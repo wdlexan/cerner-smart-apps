@@ -612,8 +612,12 @@ async function ocrImage(f){const bm=await createImageBitmap(f);const sc=bm.width
     if(n<4)return '';R/=n;G/=n;B/=n;if(B>R+50&&B>G+40)return 'L';if(R>B+60&&R>G+60&&G<110)return 'C';if(R>B+60&&R>=G)return 'H';return '';};
   const w=await Tesseract.createWorker('eng');try{await w.setParameters({tessedit_pageseg_mode:'6',preserve_interword_spaces:'1'});const r=await w.recognize(gray);
     return ocrTable(r.data,colorAt)||fixOCR(r.data.text);}finally{try{await w.terminate();}catch(e){}}}
-document.addEventListener('paste',e=>{if(S.tab!=='labs'||!curP())return;const items=[...((e.clipboardData||{}).items||[])].filter(i=>/^image\//.test(i.type));
-  if(!items.length)return;e.preventDefault();labShotFiles(items.map(i=>i.getAsFile()));});
+document.addEventListener('paste',e=>{if(S.view||S.tab!=='labs'||!curP())return;const cd=e.clipboardData||{};
+  let fs=[...(cd.items||[])].filter(i=>i.kind==='file'&&/^image\//.test(i.type)).map(i=>i.getAsFile()).filter(Boolean);
+  if(!fs.length)fs=[...(cd.files||[])].filter(f=>/^image\//.test(f.type));
+  if(!fs.length){const t=e.target,typing=t&&(t.tagName==='TEXTAREA'||t.tagName==='INPUT'||t.isContentEditable);
+    if(!typing)toast('No picture on the clipboard. Take the screenshot with Win+Shift+S (or copy the image), then press Ctrl+V here.');return;}
+  e.preventDefault();labShotFiles(fs);});
 /* ---- Tools for this patient: find a toolkit tool, keep it pinned for this patient, open it filled with this patient's labs/meds/notes ---- */
 function tkParent(){try{if(window.parent!==window&&typeof window.parent.TKOpenForNotebook==='function')return window.parent;}catch(e){}return null;}
 function tkTools(){const w=tkParent();try{return w?w.TKToolList():[];}catch(e){return [];}}
@@ -1037,7 +1041,7 @@ labs(p){const gs=labGroups(p);const show=p.labsAbnOnly?gs.filter(x=>x.vals.some(
         <td>${x.vals.slice(1,6).map(l=>`${cell(l)} <span class="mut">${fmt(l.date)}</span>`).join(' · ')}</td></tr>`).join('')}</table></div>
       <div class="actions"><button class="sm" onclick="clearLabs()">Clear all labs</button></div>`:'<div class="mut">No lab results yet. Labs in the admission note are read when you press Summarize admission, or paste more below.</div>')
   +sec('Paste lab results',`<textarea data-b="labsRaw" rows="5" placeholder="Paste results, e.g. from Results Review or a note: Sodium 128 mmol/L Low 23/11/26 04:25:00">${esc(p.labsRaw)}</textarea><div class="actions"><button class="pri" onclick="readLabsBox()">Read labs</button><button onclick="document.getElementById('labShotFile').click()">📷 Read a screenshot</button><button onclick="curP().labsRaw='';save();renderMain();">Clear box</button><input type="file" id="labShotFile" accept="image/*" multiple style="display:none" onchange="labShotFiles(this.files);this.value=''"><span class="mut">Adds to the table; duplicates are skipped. Day/month order is checked against the admission dates.</span></div>
-     <div id="labShotZone" class="mut" style="border:2px dashed var(--line);border-radius:8px;padding:12px;text-align:center;margin-top:8px" ondragover="event.preventDefault()" ondrop="event.preventDefault();labShotFiles(event.dataTransfer.files)">📷 Or press <b>Ctrl+V</b> on this tab to paste a lab screenshot (Results Review, flowsheet or a note), or drop image files here. It's read in this browser and nothing is sent anywhere. The text goes into the box above so you can check the numbers before pressing <b>Read labs</b>.</div>`,!gs.length);
+     <div id="labShotZone" tabindex="0" title="Click here, then press Ctrl+V" class="mut" style="border:2px dashed var(--line);border-radius:8px;padding:12px;text-align:center;margin-top:8px" ondragover="event.preventDefault()" ondrop="event.preventDefault();labShotFiles(event.dataTransfer.files)">📷 Or press <b>Ctrl+V</b> on this tab to paste a lab screenshot (Results Review, flowsheet or a note), or drop image files here. It's read in this browser and nothing is sent anywhere. The text goes into the box above so you can check the numbers before pressing <b>Read labs</b>.</div>`,!gs.length);
 },
 basics(p){const b='basics.';
   return sec('Code status, allergies, safety',`<div class="grid2">

@@ -80,14 +80,30 @@
     return { text: `Hello Dr. ${o.dr || "___"},\n\nThis is Wayne, hospitalist. ${body}\n\nYour help is much appreciated.\n\nThanks,\nWayne${sig ? "\n" + sig : ""}`, words: words(body) + 4 };
   }
   // Specialist list: one per line "Name | Service | cell". Kept in this browser only (localStorage), never in the public code.
+  // Also takes rows copied from Excel (tab-separated, e.g. "Choo, Kelsey<TAB>Pharmacy – Infectious Disease<TAB>250-204-2739 x6721"); a header row is skipped.
+  const cleanName = (n) => { n = String(n || "").replace(/\(\s*dr\.?\s*\)/ig, "").replace(/^dr\.?\s+/i, "").replace(/\s+/g, " ").trim();
+    const m = n.match(/^([^,]+),\s*(.+)$/); return m ? m[2] + " " + m[1] : n; }; // "Daniels, Shay-Anne (Dr)" -> "Shay-Anne Daniels"
   function parseContacts(txt) {
-    return String(txt || "").split(/\r?\n/).filter((l) => !/^\s*#/.test(l)).map((l) => l.split("|").map((x) => x.trim())).filter((p) => p[0]).map(([name, svc, cell]) => {
+    return String(txt || "").split(/\r?\n/).filter((l) => !/^\s*#/.test(l) && l.trim()).map((l) => (l.includes("|") ? l.split("|") : l.split("\t")).map((x) => x.trim()))
+      .filter((p) => p[0] && !/^name$/i.test(p[0])).map(([name, svc, cell]) => {
       if (!cell && /\d{3}/.test(svc || "")) { cell = svc; svc = ""; }
-      const s = svc ? SERVICES.find((x) => x.toLowerCase().startsWith(svc.toLowerCase())) || "" : "";
-      return { name: name.replace(/^dr\.?\s+/i, ""), service: s, cell: String(cell || "").trim() };
+      const s = svc ? SERVICES.find((x) => x.toLowerCase().startsWith(svc.toLowerCase())) || guessService(svc) : "";
+      return { name: cleanName(name), service: s, cell: String(cell || "").trim() };
     });
   }
-  const digits = (c) => { let d = String(c || "").replace(/[^\d+]/g, ""); if (/^\d{10}$/.test(d)) d = "+1" + d; else if (/^1\d{10}$/.test(d)) d = "+" + d; return d; };
+  // Excel sheet (rows from readSheet) -> contacts: finds the header row with Name / Specialty (or Service) / Phone columns
+  function sheetContacts(rows) {
+    const out = [], nums = Object.keys(rows).map(Number).sort((a, b) => a - b); let hdr = null, cN, cS, cP;
+    for (const n of nums) {
+      const r = rows[n], col = (re) => Object.keys(r).find((c) => re.test(r[c]));
+      if (!hdr) { cN = col(/^\s*(name|physician|specialist|consultant)/i); if (cN) { hdr = n; cS = col(/special|service|dept|department|division/i); cP = col(/phone|cell|mobile|pager|tel|contact/i); } continue; }
+      const r2 = rows[n]; if (!r2[cN]) continue;
+      const svc = cS ? r2[cS] || "" : "";
+      out.push({ name: cleanName(r2[cN]), service: SERVICES.find((x) => x.toLowerCase().startsWith(svc.toLowerCase().trim())) || guessService(svc), cell: cP ? r2[cP] || "" : "" });
+    }
+    return out;
+  }
+  const digits = (c) => { let d = String(c || "").split(/\s*(?:x|ext\.?|extension)\s*\d/i)[0].replace(/[^\d+]/g, ""); if (/^\d{10}$/.test(d)) d = "+1" + d; else if (/^1\d{10}$/.test(d)) d = "+" + d; return d; };
   // iPhone Messages wants sms:NUMBER&body=… ; Android wants ?body=
   function smsLink(cell, text, ios) { return "sms:" + digits(cell) + (ios ? "&" : "?") + "body=" + encodeURIComponent(text || ""); }
   // Contacts from the iPhone: vCard (.vcf) files shared from the Contacts app, or the Contact Picker where Safari has it.
@@ -198,7 +214,7 @@
       .map((o) => [o.valueString, o.valueCodeableConcept && (o.valueCodeableConcept.text || ((o.valueCodeableConcept.coding || [])[0] || {}).display), ...(o.note || []).map((n) => n.text), o.conclusion].filter(Boolean).join(" "))
       .filter((t) => t && !/no growth|negative|pending/i.test(t));
   }
-  window.ConsultWidget = { build, suggest, microText, summarizeLabs, labLine, shortName, PERTINENT, parseContacts, smsLink, SERVICES, parseVcards, guessService, contactLine, readSheet, listPatients };
+  window.ConsultWidget = { build, suggest, microText, summarizeLabs, labLine, shortName, PERTINENT, parseContacts, sheetContacts, smsLink, SERVICES, parseVcards, guessService, contactLine, readSheet, listPatients };
   if (typeof document === "undefined") return;
 
   let pt = null, probs = [], labs = [], labsLoaded = false, micro = [], probsLoaded = false, chartSaved = null, lastOv = null;
@@ -250,10 +266,10 @@
       <div class="muted">~50 words. Pick a specialist, then 💬 Text opens Messages with their number and this message filled in – you tap Send.</div>
       <div class="row"><label>Find a specialist<input id="cw-q" type="search" placeholder="type a name or service…" autocomplete="off"></label></div>
       <div class="row"><label><span>Send to <span id="cw-whonote" class="muted"></span> <a href="#" id="cw-allsvc" style="color:#0b6bcb;font-size:11.5px"></a></span><select id="cw-who"></select></label><label style="max-width:150px">Cell<input id="cw-cell" inputmode="tel" placeholder="250-555-1234"></label></div>
-      <div id="cw-ed" style="display:none;margin:4px 0"><div class="muted">One per line: <b>Name | Service | cell</b> – e.g. <code>Smith | Infectious diseases | 250-555-1234</code>. Saved in this browser/phone only.</div>
+      <div id="cw-ed" style="display:none;margin:4px 0"><div class="muted">One per line: <b>Name | Service | cell</b> – e.g. <code>Smith | Infectious diseases | 250-555-1234</code>. Or copy rows straight from an Excel list (Name, Specialty, Phone) and paste them here, or use ⬇ Import list file to open the .xlsx. Saved in this browser/phone only.</div>
         <textarea id="cw-list" style="min-height:90px" placeholder="Smith | Infectious diseases | 250-555-1234"></textarea>
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px"><span><button type="button" class="ghost" id="cw-imp">📇 From Contacts</button><input type="file" id="cw-vcf" accept=".vcf,text/vcard,text/x-vcard" multiple style="display:none"></span><button type="button" id="cw-save">Save list</button></div>
-        <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><button type="button" class="ghost" id="cw-exp">⬆ Export list</button><button type="button" class="ghost" id="cw-impf">⬇ Import list file</button><input type="file" id="cw-lf" accept=".txt,text/plain,.vcf,text/vcard" style="display:none">
+        <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><button type="button" class="ghost" id="cw-exp">⬆ Export list</button><button type="button" class="ghost" id="cw-impf">⬇ Import list file</button><input type="file" id="cw-lf" accept=".txt,text/plain,.vcf,text/vcard,.xlsx,.csv,.tsv" style="display:none">
           <span class="muted" style="flex:1;min-width:180px">Move the list between phone and desktop: Export on one (email / AirDrop / OneDrive it to yourself), Import on the other. Your sign-off line goes with it.</span></div>
         <div class="muted" id="cw-impnote" style="margin-top:3px">On iPhone: Contacts → open the specialist → Share Contact → Save to Files, then tap 📇 From Contacts and pick the file. Check the service after importing.</div></div>
       <div class="row"><label>Service<select id="cw-svc">${SERVICES.map((s) => `<option>${s}</option>`).join("")}</select></label><label>Dr.<input id="cw-dr" placeholder="name"></label></div>
@@ -392,10 +408,11 @@
       edited = false; refresh(); $("cw-q").value = ""; drawWho();
     };
     const addImported = (list) => {
-      const have = new Set(parseContacts($("cw-list").value).map((c) => c.cell.replace(/\D/g, "").slice(-10)));
-      const fresh = list.filter((c) => c.cell && !have.has(c.cell.replace(/\D/g, "").slice(-10)));
+      const key = (c) => digits(c.cell).slice(-10) || "n:" + c.name.toLowerCase();
+      const have = new Set(parseContacts($("cw-list").value).map(key));
+      const fresh = list.filter((c) => c.name && !have.has(key(c)) && (have.add(key(c)), true));
       if (fresh.length) $("cw-list").value = ($("cw-list").value.trim() ? $("cw-list").value.trim() + "\n" : "") + fresh.map(contactLine).join("\n");
-      $("cw-impnote").textContent = list.length ? `Added ${fresh.length} (${list.length - fresh.length} already in the list). Fill in any missing service, then Save list.` : "No name + phone number found in that file.";
+      $("cw-impnote").textContent = list.length ? `Added ${fresh.length} (${list.length - fresh.length} already in the list). Fill in any missing service, then Save list.` : "No names found in that file (Excel needs a Name column; Specialty and Phone columns are used if present).";
     };
     $("cw-imp").onclick = async () => {
       if (navigator.contacts && navigator.contacts.select) {
@@ -420,7 +437,19 @@
     $("cw-impf").onclick = () => $("cw-lf").click();
     $("cw-lf").onchange = async () => {
       const f = $("cw-lf").files[0]; $("cw-lf").value = ""; if (!f) return;
+      if (/\.xlsx$/i.test(f.name)) { // Excel list, e.g. the ID contact sheet: Name | Specialty | Phone Number
+        $("cw-impnote").textContent = "Reading " + f.name + "…";
+        try { const zip = await (await loadZip()).loadAsync(await f.arrayBuffer());
+          const sheets = Object.keys(zip.files).filter((k) => /^xl\/worksheets\/sheet\d+\.xml$/.test(k)).sort((a, b) => parseInt(a.match(/\d+/)) - parseInt(b.match(/\d+/)));
+          const sst = zip.file("xl/sharedStrings.xml") ? await zip.file("xl/sharedStrings.xml").async("string") : "";
+          let list = []; for (const k of sheets) list = list.concat(sheetContacts(readSheet(await zip.file(k).async("string"), sst)));
+          addImported(list);
+          if (list.length) { try { localStorage.setItem("consult-contacts", $("cw-list").value); } catch (e) {} loadContacts(); refresh(); $("cw-impnote").textContent += " Saved on this device."; }
+        } catch (e) { $("cw-impnote").textContent = "Couldn't read that Excel file" + (window.JSZip ? "." : " (no internet to load the reader?)."); }
+        return;
+      }
       let t = ""; try { t = await f.text(); } catch (e) {}
+      if (/\.csv$/i.test(f.name)) t = t.split(/\r?\n/).map((l) => (l.match(/("([^"]|"")*"|[^,]*)(,|$)/g) || []).map((c) => c.replace(/,$/, "").replace(/^"|"$/g, "").replace(/""/g, '"')).join("\t")).join("\n");
       if (/BEGIN:VCARD/i.test(t)) { addImported(parseVcards(t)); return; }
       const sig = (t.match(/^#\s*sign-off:\s*(.+)$/im) || [])[1];
       if (sig && !$("cw-sig").value.trim()) { $("cw-sig").value = sig.trim(); try { localStorage.setItem("consult-signoff", sig.trim()); } catch (e) {} }
@@ -429,6 +458,10 @@
       $("cw-impnote").textContent = $("cw-impnote").textContent.replace(/ Fill in any missing service, then Save list\./, "") + " Saved on this device.";
     };
     $("cw-vcf").onchange = async () => { let all = []; for (const f of $("cw-vcf").files) { try { all = all.concat(parseVcards(await f.text())); } catch (e) {} } $("cw-vcf").value = ""; addImported(all); };
+    $("cw-list").addEventListener("paste", (e) => {
+      const t = (e.clipboardData && e.clipboardData.getData("text/plain")) || ""; if (!t.includes("\t")) return; // copied from Excel
+      e.preventDefault(); addImported(parseContacts(t));
+    });
     loadContacts();
     $("cw-save").onclick = () => { try { localStorage.setItem("consult-contacts", $("cw-list").value); } catch (e) {} loadContacts(); $("cw-ed").style.display = "none"; };
     $("cw-text").onclick = () => {

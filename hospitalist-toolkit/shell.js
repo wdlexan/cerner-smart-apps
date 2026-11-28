@@ -4,7 +4,7 @@
    A tab is only loaded the first time you open it, and stays loaded when you switch away. */
 
 // To add a tool: put its files in tools/<folder>/ and add a line here.
-const TOOL_V = "20261128j"; // bump this whenever a tool changes, so browsers do not show a stale cached tab
+const TOOL_V = "20261128k"; // bump this whenever a tool changes, so browsers do not show a stale cached tab
 const TOOLS = [
   { key: "today", label: "Today (what changed)", tags: "what changed daily trends vitals overnight summary", path: "tools/today/index.html" },
   { key: "plist", label: "Patient list (screenshot)", tags: "patient list screenshot excel spreadsheet rounding list census floor ward ocr", path: "tools/plist/index.html" },
@@ -390,3 +390,27 @@ function describe(p) {
 function esc(s) {
   return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
+
+/* Screenshot paste into the open tab.
+   Ctrl+V goes to whichever frame has keyboard focus. After clicking a toolkit tab, the header or the side menu, focus sits in the
+   toolkit frame, not in the tab, so the tab's own paste reader (Rounding notebook labs, infection app, CHF labs, patient list …)
+   never heard the paste and nothing happened. Here an image paste that lands in the toolkit frame is handed on to the open tab
+   as the same paste, and focus moves into the tab so the next Ctrl+V goes straight there.
+   Runs on window (after document listeners), so the Import PDF screen's own paste handling keeps priority. */
+window.addEventListener("paste", (e) => {
+  if (e.defaultPrevented) return;
+  const pdf = document.getElementById("pdfdrop"); if (pdf && pdf.offsetParent) return; // Import screen is open: it reads the paste itself
+  const cd = e.clipboardData; if (!cd) return;
+  let files = Array.from(cd.items || []).filter((it) => it.kind === "file" && /^image\//.test(it.type)).map((it) => it.getAsFile()).filter(Boolean);
+  if (!files.length) files = Array.from(cd.files || []).filter((f) => /^image\//.test(f.type));
+  if (!files.length) return; // plain text paste: leave it alone
+  const f = document.querySelector("#frames iframe.on"); if (!f) return;
+  let w, d; try { w = f.contentWindow; d = f.contentDocument; } catch (err) { return; } if (!w || !d) return;
+  e.preventDefault();
+  try {
+    const dt = new w.DataTransfer(); files.forEach((x) => dt.items.add(x));
+    const ev = new w.ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true });
+    (d.activeElement && d.activeElement !== d.documentElement ? d.activeElement : d.body || d).dispatchEvent(ev);
+    try { f.focus(); w.focus(); } catch (err) {}
+  } catch (err) { console.warn("Could not pass the screenshot to the tab:", err); }
+});
