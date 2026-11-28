@@ -933,10 +933,20 @@ function consultSuggestions(p){const src=[...(p.notes||[]).map(n=>({date:n.date,
       const have=(p.consults||[]).some(c=>c.service===svc)||(p.tasks||[]).some(t=>t.cat==='Consult'&&t.text.toLowerCase().includes(svc.toLowerCase()));
       out.push({svc,phrase:phr,sent:trunc(sent,140),date:x.date,draft:!!x.draft,have});}});
   return out;}
+/* open the toolkit's Consult message screen with the service + the note sentence filled in (inside the Hospitalist Toolkit) */
+function openConsultScreen(sg){let w=null;try{if(window.parent!==window&&window.parent.ConsultWidget&&typeof window.parent.ConsultWidget.open==='function')w=window.parent;}catch(e){}
+  if(!w)return false;try{w.ConsultWidget.open({service:sg.svc,why:sg.sent.replace(/^(?:A\/P|A&P|Plan|Impression)\s*:\s*/i,''),note:`Opened from your note ("${sg.phrase}") — patient from the Rounding notebook.`});return true;}catch(e){return false;}}
+/* while typing today's note: after a short pause, a new "complex <X>" opens the consult screen once per service per day */
+let cxT=null;
+function cxLive(){const p=curP();if(!p)return;const day=(p.noteDraft||{}).date||todayStr();p._cxAsked=p._cxAsked||{};
+  const sg=consultSuggestions(p).find(x=>x.draft&&!x.have&&!p._cxAsked[x.svc+'|'+day]);if(!sg)return;
+  p._cxAsked[sg.svc+'|'+day]=1;save();
+  if(!openConsultScreen(sg))toast(`"${sg.phrase}" — suggested consult: ${sg.svc}. Save the note, then use + Consult ${sg.svc} at the top of this tab.`);}
+document.addEventListener('input',e=>{if(e.target&&e.target.dataset&&e.target.dataset.b==='noteDraft.text'){clearTimeout(cxT);cxT=setTimeout(cxLive,1200);}});
 function suggestConsultAdd(svc){const p=curP();const s=consultSuggestions(p).find(x=>x.svc===svc);if(!s)return;
   p.tasks.push({cat:'Consult',text:`${svc} consult — ${s.sent}`,due:todayStr(),done:false});
   p.consults=p.consults||[];if(!p.consults.some(c=>c.service===svc))p.consults.push({service:svc,consultant:'',date:todayStr(),status:'Requested',question:s.sent,recs:[],followup:'',text:'',added:todayStr()});
-  save();renderMain();toast(`${svc} consult added to To-do (with a Consult message button) and to the Consults tab as Requested.`);}
+  save();renderMain();const op=openConsultScreen(s);toast(`${svc} consult added to To-do and to the Consults tab as Requested.${op?' Consult message opened.':''}`);}
 function suggestConsultDismiss(svc){const p=curP();p.consultDismiss=[...new Set([...(p.consultDismiss||[]),svc])];save();renderMain();}
 function consultSuggestBox(p){const ss=consultSuggestions(p).filter(s=>!s.have);if(!ss.length)return '';
   return `<div class="card" style="border-left:4px solid var(--acc);padding:8px 12px;margin-bottom:8px"><b>Suggested consult${ss.length>1?'s':''}</b> <span class="mut">— from "complex …" in your notes</span>

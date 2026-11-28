@@ -476,6 +476,17 @@
       else if (!pt) $("cw-words").textContent = "No chart patient (demo or not launched) – type name, age and MRN.";
       sugs = ov ? suggest({ labs: [], probs, micro: [] }) : pt ? suggest({ labs, probs, micro }) : []; drawSug(); badge();
     };
+    // Open the panel from a tool (e.g. Rounding notebook: "complex infection" typed in a note) with a service and reason filled in
+    const mapSvc = (x) => { x = String(x || "").toLowerCase().trim(); if (!x) return "";
+      const alias = { "infectious diseases": "Infectious diseases", "oncology": "Medical oncology", "hepatology": "Gastroenterology", "icu / critical care": "ICU", "critical care": "ICU", "palliative care": "Palliative care", "general surgery": "General surgery", "vascular surgery": "Vascular surgery", "thoracic surgery": "Thoracic surgery", "stroke": "Neurology", "thrombosis": "Hematology" };
+      return alias[x] || SERVICES.find((s) => s.toLowerCase() === x) || SERVICES.find((s) => s.toLowerCase().startsWith(x.split(/\s+/)[0])) || "Other"; };
+    window.ConsultWidget.open = async (o) => { o = o || {};
+      if (pan.style.display !== "block") await btn.onclick();
+      const sv = mapSvc(o.service); if (sv && $("cw-svc").value !== sv) { $("cw-svc").value = sv; $("cw-svc").dispatchEvent(new Event("change")); }
+      if (o.why != null) $("cw-why").value = sv === "Other" && o.service ? o.service + ": " + o.why : o.why;
+      if (o.problem && !$("cw-prob").value) $("cw-prob").value = o.problem;
+      edited = false; refresh();
+      if (o.note) $("cw-words").textContent = o.note; };
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
