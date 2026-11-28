@@ -15,4 +15,5 @@ eq("complex partial seizure → neuro", S("Hx complex partial seizures"), ["Neur
 eq("already consulted flagged", P.consultSuggestions({ notes: [{ date: "2026-11-27", text: "complex neuro" }], noteDraft: { text: "" }, tasks: [], consults: [{ service: "Neurology" }] })[0].have, true);
 eq("dismissed hidden", S("complex neuro", { consultDismiss: ["Neurology"] }), []);
 eq("draft note counts", P.consultSuggestions({ notes: [], noteDraft: { text: "complex cardiac issues" }, tasks: [], consults: [] }).map(x => x.svc), ["Cardiology"]);
+eq("back-to-back phrases", S("pt with complex renal issues Complex neuro."), ["Nephrology", "Neurology"]);
 console.log(fail ? fail + " FAILED" : "all passed"); process.exit(fail ? 1 : 0);

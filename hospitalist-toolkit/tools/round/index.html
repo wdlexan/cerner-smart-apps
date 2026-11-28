@@ -771,7 +771,7 @@ function addSuggestion(kind,ci,ii){const c=COND.find(x=>x.id===ci);if(!c)return;
   if(kind==='pt'){addItem('discharge.ptWatch',{text:c.pt[ii]});}
   if(kind==='fu'){const f=c.fu[ii];addItem('discharge.followup',{type:f[0],what:f[1],when:f[2]});}
   toast('Added.');}
-function addNote(){const p=curP();const d=p.noteDraft;if(!d.text.trim()){toast('Write the note first.');return;}
+function addNote(){const p=curP();const d=p.noteDraft;if(!d.text.trim()){toast('Write the note first.');return;}clearTimeout(cxT);try{cxCheck(p.id+'|draft',d.text,true);}catch(e){}delete cxSeen[p.id+'|draft'];
   const ei=d.editId?p.notes.findIndex(n=>n.id===d.editId):-1;
   if(ei>=0)Object.assign(p.notes[ei],{date:d.date||p.notes[ei].date,text:d.text,course:d.course,edited:Date.now()});else p.notes.push({id:uid(),date:d.date||todayStr(),text:d.text,course:d.course});
   const mm=[applyMOST(p,d.text),applyVTE(p,d.text)].filter(Boolean).join('; ');p.noteDraft={date:todayStr(),text:'',course:''};const lc=scanLines(p);save();renderMain();const f=testsInNotes(p).length;toast((ei>=0?'Note updated':'Note saved')+(mm?' — '+mm:'')+(lc.length?' — Lines: '+lc.join(', '):'')+(()=>{const cs=consultSuggestions(p).filter(x=>!x.have);return cs.length?' — Suggested consult: '+cs.map(x=>x.svc).join(', ')+' (see top of this tab)':'';})()+(f?' — '+f+' ordered test'+(f>1?'s':'')+' found: add them on Tests to review.':'.'));}
@@ -925,9 +925,9 @@ const CX_MAP=[['Neurology',/^(?:neuro\w*|stroke|tia|seizure\w*|epilep\w*|neuromu
  ['Social Work',/^(?:social\w*|dispo\w*|discharge\w*|placement|home situation|family situation|housing|homeless\w*|caregiver\w*)/i]];
 function consultSuggestions(p){const src=[...(p.notes||[]).map(n=>({date:n.date,text:(n.text||'')+'\n'+(n.course||'')})),{date:(p.noteDraft||{}).date||todayStr(),text:(p.noteDraft||{}).text||'',draft:true}];
   const out=[],dis=p.consultDismiss||[];
-  src.forEach(x=>{const re=/\b(?:complex|complicated)\s+((?:[a-z\/'-]+[ \t]+){0,2}[a-z\/'-]+)/gi;let m;const T=String(x.text||'');
+  src.forEach(x=>{const re=/\b(?:complex|complicated)\s+(?=((?:[a-z\/'-]+[ \t]+){0,2}[a-z\/'-]+))/gi;let m;const T=String(x.text||'');
     while((m=re.exec(T))){const words=m[1].split(/\s+/);let svc=null,phr='';
-      for(let k=0;k<words.length&&!svc;k++){const w=words.slice(k).join(' ');const f=CX_MAP.find(c=>c[1].test(w));if(f){svc=f[0];phr=m[0].split(/\s+/)[0]+' '+words.slice(0,k+1).join(' ');}}
+      for(let k=0;k<words.length&&!svc;k++){const w=words.slice(k).join(' ');const f=CX_MAP.find(c=>c[1].test(w));if(f){svc=f[0];phr=m[0].trim()+' '+words.slice(0,k+1).join(' ');}}
       if(!svc)continue;const sent=(T.slice(0,m.index).split(/[.\n]/).pop()+T.slice(m.index).split(/[.\n]/)[0]).trim();
       if(dis.includes(svc)||out.some(o=>o.svc===svc))continue;
       const have=(p.consults||[]).some(c=>c.service===svc)||(p.tasks||[]).some(t=>t.cat==='Consult'&&t.text.toLowerCase().includes(svc.toLowerCase()));
@@ -936,13 +936,19 @@ function consultSuggestions(p){const src=[...(p.notes||[]).map(n=>({date:n.date,
 /* open the toolkit's Consult message screen with the service + the note sentence filled in (inside the Hospitalist Toolkit) */
 function openConsultScreen(sg){let w=null;try{if(window.parent!==window&&window.parent.ConsultWidget&&typeof window.parent.ConsultWidget.open==='function')w=window.parent;}catch(e){}
   if(!w)return false;try{w.ConsultWidget.open({service:sg.svc,why:sg.sent.replace(/^(?:A\/P|A&P|Plan|Impression)\s*:\s*/i,''),note:`Opened from your note ("${sg.phrase}") — patient from the Rounding notebook.`});return true;}catch(e){return false;}}
-/* while typing today's note: after a short pause, a new "complex <X>" opens the consult screen once per service per day */
-let cxT=null;
-function cxLive(){const p=curP();if(!p)return;const day=(p.noteDraft||{}).date||todayStr();p._cxAsked=p._cxAsked||{};
-  const sg=consultSuggestions(p).find(x=>x.draft&&!x.have&&!p._cxAsked[x.svc+'|'+day]);if(!sg)return;
-  p._cxAsked[sg.svc+'|'+day]=1;save();
-  if(!openConsultScreen(sg))toast(`"${sg.phrase}" — suggested consult: ${sg.svc}. Save the note, then use + Consult ${sg.svc} at the top of this tab.`);}
-document.addEventListener('input',e=>{if(e.target&&e.target.dataset&&e.target.dataset.b==='noteDraft.text'){clearTimeout(cxT);cxT=setTimeout(cxLive,1200);}});
+/* "complex <X>" typed in today's note or a saved note opens the consult screen: each time a NEW complex-phrase appears
+   (checked ~0.8 s after typing stops, and when the note is saved). */
+const cxSeen={};let cxT=null;
+function cxPhrases(text){return consultSuggestions({notes:[],noteDraft:{text:String(text||'')},tasks:[],consults:[]});}
+function cxCheck(key,text,fire){const now=cxPhrases(text);const was=cxSeen[key];cxSeen[key]=now.map(x=>x.svc);
+  if(!fire&&was===undefined)return;const fresh=now.filter(x=>!(was||[]).includes(x.svc));if(!fresh.length)return;
+  const sg=fresh[fresh.length-1];if(!openConsultScreen(sg))toast(`"${sg.phrase}" — suggested consult: ${sg.svc} (open the toolkit's ✉ Consult, or use + Consult ${sg.svc} at the top of Daily notes).`);}
+document.addEventListener('focusin',e=>{const t=e.target;if(!t||!t.dataset)return;const p=curP();if(!p)return;
+  if(t.dataset.b==='noteDraft.text')cxSeen[p.id+'|draft']=cxPhrases(t.value).map(x=>x.svc);
+  else if(t.dataset.l==='notes'&&t.dataset.k==='text')cxSeen[p.id+'|'+t.dataset.i]=cxPhrases(t.value).map(x=>x.svc);});
+document.addEventListener('input',e=>{const t=e.target;if(!t||!t.dataset)return;const p=curP();if(!p)return;let key=null;
+  if(t.dataset.b==='noteDraft.text')key=p.id+'|draft';else if(t.dataset.l==='notes'&&t.dataset.k==='text')key=p.id+'|'+t.dataset.i;if(!key)return;
+  const v=t.value;clearTimeout(cxT);cxT=setTimeout(()=>cxCheck(key,v,true),800);});
 function suggestConsultAdd(svc){const p=curP();const s=consultSuggestions(p).find(x=>x.svc===svc);if(!s)return;
   p.tasks.push({cat:'Consult',text:`${svc} consult — ${s.sent}`,due:todayStr(),done:false});
   p.consults=p.consults||[];if(!p.consults.some(c=>c.service===svc))p.consults.push({service:svc,consultant:'',date:todayStr(),status:'Requested',question:s.sent,recs:[],followup:'',text:'',added:todayStr()});
