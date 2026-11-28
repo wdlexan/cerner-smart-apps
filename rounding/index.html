@@ -198,7 +198,7 @@ function trunc(t,n){t=String(t||'').replace(/\s+/g,' ').trim();return t.length>n
 function template(){return {id:uid(),name:'',room:'',mrn:'',age:'',sex:'',dob:'',phn:'',address:'',phone:'',cell:'',admitDate:todayStr(),reason:'',status:'active',
   admission:{raw:'',oneLiner:'',summary:'',problems:[],detected:null,meds:[],medsRaw:''},labs:[],labsRaw:'',labsAbnOnly:false,
   basics:{code:'',allergies:'',vte:'',diet:'',mobility:'',mobilityNote:'',isolation:'',contacts:'',fp:'',consultants:'',lines:[]},
-  tools:[],notes:[],noteDraft:{date:todayStr(),text:'',course:''},tasks:[],pending:[],abx:[],watch:[],
+  tools:[],imaging:[],imagingRaw:'',imgFilter:'',consults:[],consultRaw:'',notes:[],noteDraft:{date:todayStr(),text:'',course:''},tasks:[],pending:[],abx:[],watch:[],
   discharge:{edd:'',dispo:'',barriers:'',diagnosis:'',checklist:{},custom:[],medChanges:[],followup:[],ptWatch:[]}};}
 function ensure(p){const t=template();(function merge(a,b){for(const k in b){if(a[k]===undefined)a[k]=b[k];else if(b[k]&&typeof b[k]==='object'&&!Array.isArray(b[k])&&a[k]&&typeof a[k]==='object')merge(a[k],b[k]);}})(p,t);return p;}
 const curP=()=>S.patients.find(p=>p.id===S.cur);
@@ -292,7 +292,7 @@ const COND=[
   pt:['Sudden worse shortness of breath, chest pain, or fainting: call 9-1-1.'],
   fu:[['Family physician','Anticoagulation duration and cancer screening as appropriate','In 3 months']]}
 ];
-function detectConds(p){const txt=[p.reason,p.admission.raw,p.admission.summary,p.admission.oneLiner,p.discharge.diagnosis,...p.admission.problems.map(x=>x.text),...p.notes.map(n=>n.text),...p.abx.map(a=>a.drug+' '+a.indication)].join('\n');return COND.filter(c=>c.re.test(txt));}
+function detectConds(p){const txt=[p.reason,p.admission.raw,p.admission.summary,p.admission.oneLiner,p.discharge.diagnosis,...p.admission.problems.map(x=>x.text),...(p.imaging||[]).map(x=>x.impression),...(p.consults||[]).map(c=>c.recs.map(r=>r.text).join(' ')),...p.notes.map(n=>n.text),...p.abx.map(a=>a.drug+' '+a.indication)].join('\n');return COND.filter(c=>c.re.test(txt));}
 
 /* ============ admission note parser (rules, runs in browser) ============ */
 const HEAD={cc:['chief complaint','cc','reason for admission','reason for referral','presenting complaint','reason for consult','reason for consultation'],
@@ -664,7 +664,7 @@ const TPL={'admission.meds':()=>({name:'',dose:'',route:'oral',freq:'',prn:false
  abx:()=>({drug:'',indication:'',route:'IV',start:todayStr(),days:7,ivpo:'',note:''}),watch:()=>({level:'High',item:'',plan:''}),
  'discharge.medChanges':()=>({type:'Started',med:'',reason:''}),'discharge.followup':()=>({type:'Family physician',what:'',when:'',status:'To book'}),
  'discharge.ptWatch':()=>({text:''}),'discharge.custom':()=>({text:'',done:false})};
-function addItem(path,preset){const p=curP();const arr=getP(p,path);const it=Object.assign(TPL[path](),preset||{});arr.push(it);save();renderMain();
+function addItem(path,preset){const p=curP();const arr=getP(p,path);const mk=TPL[path]||(/\.recs$/.test(path)?()=>({text:'',done:false}):()=>({}));const it=Object.assign(mk(),preset||{});arr.push(it);save();renderMain();
   if(!preset||path==='tasks'||!preset.text&&!preset.item&&!preset.test&&!preset.drug&&!preset.med&&!preset.what){const el=document.querySelector(`[data-l="${path}"][data-i="${arr.length-1}"]:not(select):not([type=date]):not([type=checkbox]):not([type=number])`);if(el){el.focus();const n=el.value.length;try{el.setSelectionRange(n,n);}catch(e){}}}}
 function delItem(path,i){const p=curP();getP(p,path).splice(i,1);save();renderMain();}
 function moveTo(path,i,to){/* reserved */}
@@ -832,7 +832,7 @@ function renderMain(){
   const p=curP();const M=document.getElementById('main');backfill(p);
   if(!p){M.innerHTML=`<div class="card"><h2 style="margin-top:0">Rounding Notebook</h2><p>Add a patient on the left, paste the admission note, and press <b>Summarize admission</b>. Chart a short note each day; when you are done, press <b>Handover summary</b> or <b>Discharge summary</b> to compile everything.</p><p class="mut">Set your working week in the bar at the top so pending tests and antibiotic stop dates that fall after your week are flagged for handover.</p></div>`;return;}
   const c=counts(p);const hd=p.admitDate?diff(p.admitDate,todayStr())+1:null;
-  const tabs=[['admission','Admission'],['meds',`Meds${p.admission.meds.length?' ('+p.admission.meds.length+')':''}`],['labs',`Labs${p.labs.length?' ('+labGroups(p).filter(x=>isAbn(x.latest)).length+' abnormal)':''}`],['basics','Basics'],['notes',`Daily notes${p.notes.length?' ('+p.notes.length+')':''}`],['tasks',`To-do${c.openTasks?' ('+c.openTasks+')':''}`],
+  const tabs=[['admission','Admission'],['meds',`Meds${p.admission.meds.length?' ('+p.admission.meds.length+')':''}`],['labs',`Labs${p.labs.length?' ('+labGroups(p).filter(x=>isAbn(x.latest)).length+' abnormal)':''}`],['imaging',`Imaging${(p.imaging||[]).length?' ('+p.imaging.length+')':''}`],['consults',`Consults${(()=>{const n=(p.consults||[]).reduce((a,c)=>a+c.recs.filter(r=>!r.done).length,0);return (p.consults||[]).length?' ('+p.consults.length+(n?' · '+n+' rec'+(n>1?'s':'')+' open':'')+')':'';})()}`],['basics','Basics'],['notes',`Daily notes${p.notes.length?' ('+p.notes.length+')':''}`],['tasks',`To-do${c.openTasks?' ('+c.openTasks+')':''}`],
     ['pending',`Tests to review${c.pend?' ('+c.pend+')':''}`],['abx',`Antibiotics${c.abxA.length?' ('+c.abxA.length+')':''}`],['watch',`Watch for${p.watch.length?' ('+p.watch.length+')':''}`],['discharge','Discharge']];
   M.innerHTML=`<div class="card"><div class="phead">
      ${B('room',p.room,'Room','text','','size="7" data-side="1"')} ${B('name',p.name,'Name','text','','size="18" data-side="1"')}
@@ -999,6 +999,135 @@ function noteGist(t,max){const lines=String(t||'').split(/\r?\n/).map(l=>l.repla
   let s=lines.map(l=>/[.!?;:]$/.test(l)?l:l+'.').join(' ').replace(/\s+/g,' ').trim();
   if(max&&s.length>max){s=s.slice(0,max);const k=s.lastIndexOf('. ');s=(k>max*0.6?s.slice(0,k+1):s)+' …';}return s;}
 function courseLines(p,n,max){const s=[...p.notes].sort((a,b)=>a.date<b.date?-1:1);return (n?s.slice(-n):s).map(x=>`- ${fmt(x.date)}${p.admitDate?' (day '+(diff(p.admitDate,x.date)+1)+')':''}: ${x.course?x.course+(max?'':' — '+noteGist(x.text,0)):noteGist(x.text,max)}`);}
+/* ============ Imaging reports + Specialist consults (paste, parsed in this browser) ============ */
+const MON={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,sept:9,oct:10,nov:11,dec:12};
+const pad2=n=>String(n).padStart(2,'0');
+/* first date in the text → yyyy-mm-dd; ambiguous dd/mm vs mm/dd returns '' so the user sets it */
+function findDate(t){t=String(t||'');let m;
+  if((m=t.match(/\b(20\d{2})[-\/.](\d{1,2})[-\/.](\d{1,2})\b/)))return `${m[1]}-${pad2(m[2])}-${pad2(m[3])}`;
+  if((m=t.match(/\b(\d{1,2})[- ]([A-Za-z]{3,4})[a-z]*[- ,]+(20\d{2})\b/))&&MON[m[2].toLowerCase()])return `${m[3]}-${pad2(MON[m[2].toLowerCase()])}-${pad2(m[1])}`;
+  if((m=t.match(/\b([A-Za-z]{3,4})[a-z]*\.?\s+(\d{1,2}),?\s+(20\d{2})\b/))&&MON[m[1].toLowerCase()])return `${m[3]}-${pad2(MON[m[1].toLowerCase()])}-${pad2(m[2])}`;
+  if((m=t.match(/\b(\d{1,2})\/(\d{1,2})\/(20\d{2})\b/))){const a=+m[1],b=+m[2];if(a>12&&b<=12)return `${m[3]}-${pad2(b)}-${pad2(a)}`;if(b>12&&a<=12)return `${m[3]}-${pad2(a)}-${pad2(b)}`;}
+  return '';}
+const SIGNOFF=/^\s*(electronically signed|signed by|dictated by|transcribed|reported by|read by|verified by|attending radiologist|radiologist:|cc:|copy to)/i;
+/* text of a section: from a heading matching re until the next ALL-CAPS heading / sign-off */
+function sectionAfter(text,re,stopRe){const ls=String(text||'').split(/\r?\n/);let on=false,out=[];
+  for(const l of ls){const t=l.trim();
+    if(!on){const m=t.match(re);if(m){on=true;const rest=t.slice(m[0].length).replace(/^[\s:–-]+/,'');if(rest)out.push(rest);}continue;}
+    if(SIGNOFF.test(t))break;
+    if(stopRe&&stopRe.test(t))break;
+    if(/^(impression|assessment|plan|recommendations?|recs|suggestions?|findings|history|hpi|history of present illness|physical exam(ination)?|exam|labs?|investigations|background|past medical history|pmhx|medications|allergies|social history|technique|comparison|clinical (history|indication)|indication)\b[^:]{0,30}:/i.test(t))break;
+    if(/^[A-Z][A-Z \/&]{3,40}:?\s*$/.test(t)&&!/^(IMPRESSION|CONCLUSION)/.test(t))break;
+    out.push(l);}
+  return out.join('\n').replace(/\n{3,}/g,'\n\n').trim();}
+/* sentence flagged only when the finding is not negated in the same sentence */
+function flaggedSentences(text,re){return String(text||'').replace(/\s+/g,' ').split(/(?<=[.;])\s+|\s(?=\d+[.)]\s)/).filter(s=>{const m=s.match(re);if(!m)return false;
+  const before=s.slice(0,m.index);return !/\b(no|not|without|negative for|free of|resolved|resolution of|rule out|r\/o|no evidence of|no definite|no new)\b[^.;]*$/i.test(before);}).map(s=>s.trim());}
+
+/* ---- Imaging ---- */
+const IMG_MODS=[['CT',/\b(CT|CTA|CTPA|CAT scan|computed tomograph)/i],['MRI',/\b(MRI|MRA|MRCP|MR\b|magnetic resonance)/i],['Ultrasound',/\b(US\b|ultrasound|sonograph|doppler|duplex)/i],
+  ['Echo',/\b(echo\w*|TTE|TEE)\b/i],['X-ray',/\b(x-?ray|XR\b|CXR|radiograph|AP\/lat|PA\/lat|chest film)/i],['Nuclear / PET',/\b(PET|nuclear|V\/Q|bone scan|MIBI|HIDA|scintigra)/i],['Fluoro / IR',/\b(fluoro\w*|swallow|angiogra\w*|IR\b|embolization|drain(age)? insertion)/i]];
+const IMG_URGENT=/\b(pulmonary embol\w*|pneumothorax|free (intraperitoneal )?air|pneumoperitoneum|dissection|h(a)?emorrhage|hematoma|bleed\w*|acute infarct\w*|occlusion|obstruction|abscess|perforat\w*|herniation|midline shift|cord compression|torsion|ischemi\w*|malignan\w*|metasta\w*|neoplas\w*|mass\b|suspicious)/i;
+const IMG_FU=/\b(recommend\w*|suggest\w*|follow[- ]?up|further (evaluation|imaging|assessment)|correlat\w* clinically|clinical correlation|repeat\b|biopsy|incidental\w*|nodule|consider\b|could be (further )?(assessed|evaluated))/i;
+function imgMod(t){const h=String(t||'').slice(0,400);const f=IMG_MODS.find(m=>m[1].test(h))||IMG_MODS.find(m=>m[1].test(t));return f?f[0]:'Other';}
+function imgExam(t){const ls=String(t||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+  for(const l of ls.slice(0,12)){const m=l.match(/^(exam(ination)?|procedure|study|exam name|test)\s*:\s*(.+)$/i);if(m)return trunc(m[3],80);}
+  const l=ls.slice(0,8).find(l=>IMG_MODS.some(m=>m[1].test(l))&&l.length<120&&!/^(history|indication|clinical|reason)/i.test(l));return l?trunc(l.replace(/^[^A-Za-z]+/,''),80):'';}
+function parseImagingReport(t){t=String(t||'').trim();if(!t)return null;
+  let imp=sectionAfter(t,/^(impression|conclusion|interpretation|summary|opinion|final (impression|diagnosis))\b[\s:]*/i);
+  if(!imp){const fi=sectionAfter(t,/^(findings|report)\b[\s:]*/i);imp=trunc(fi||t,500);}
+  const rec=sectionAfter(t,/^(recommendations?|suggestions?)\b[\s:]*/i);if(rec&&!imp.includes(rec))imp+='\nRecommendation: '+rec;
+  const fu=flaggedSentences(imp,IMG_FU).filter(s=>/recommend|suggest|follow|repeat|biopsy|further|consider/i.test(s));
+  return {date:findDate(t)||'',exam:imgExam(t)||imgMod(t),mod:imgMod(t),impression:imp,text:t,followup:fu.join(' '),reviewed:false,added:todayStr()};}
+function splitReports(raw){const ls=String(raw||'').split(/\r?\n/);const out=[];let cur=[];
+  ls.forEach(l=>{if(/^\s*(exam(ination)?|procedure|study)\s*:/i.test(l)&&cur.some(x=>/^\s*(impression|conclusion|interpretation)\b/i.test(x))){out.push(cur.join('\n'));cur=[];}cur.push(l);});
+  if(cur.join('').trim())out.push(cur.join('\n'));return out;}
+function addImagingFromBox(){const p=curP();if(!p)return;const raw=(p.imagingRaw||'').trim();if(!raw){toast('Paste an imaging report first.');return;}
+  p.imaging=p.imaging||[];let n=0,dup=0;
+  splitReports(raw).forEach(r=>{const x=parseImagingReport(r);if(!x)return;const key=(x.date+'|'+x.impression.slice(0,80)).toLowerCase();
+    if(p.imaging.some(y=>(y.date+'|'+(y.impression||'').slice(0,80)).toLowerCase()===key)){dup++;return;}p.imaging.push(x);n++;});
+  p.imagingRaw='';save();renderMain();
+  const nd=p.imaging.filter(x=>!x.date).length;toast(`${n} report${n===1?'':'s'} added${dup?', '+dup+' duplicate skipped':''}.${nd?' Set the date where it is blank (could not tell day/month order).':''}`);}
+function imgUrgent(x){return flaggedSentences(x.impression,IMG_URGENT);}
+async function imgShotFiles(files){files=[...(files||[])].filter(f=>/^image\//.test(f.type));if(!files.length){toast('No image found — copy a screenshot first (Win+Shift+S).');return;}
+  const p=curP();if(!p)return;toast('Reading '+files.length+' screenshot'+(files.length>1?'s':'')+'… (first time takes ~10 s)');
+  try{await loadTess();let txt='';for(const f of files){txt+=(txt?'\n\n':'')+await ocrPlain(f);}
+    const k=S.tab==='consults'?'consultRaw':'imagingRaw';p[k]=((p[k]||'').trim()?p[k].trim()+'\n\n':'')+txt.trim();save();renderMain();
+    toast('Screenshot read — check the text in the box, then press '+(k==='consultRaw'?'Add consult.':'Add report.'));}
+  catch(e){toast(e.message||'Could not read the screenshot.');}}
+async function ocrPlain(f){const bm=await createImageBitmap(f);const sc=bm.width<1400?2:1;const cv=document.createElement('canvas');cv.width=bm.width*sc;cv.height=bm.height*sc;
+  const cx=cv.getContext('2d');cx.imageSmoothingQuality='high';cx.drawImage(bm,0,0,cv.width,cv.height);
+  const w=await Tesseract.createWorker('eng');try{const r=await w.recognize(cv);return String(r.data.text||'').replace(/[|¦]/g,' ');}finally{try{await w.terminate();}catch(e){}}}
+document.addEventListener('paste',e=>{if((S.tab!=='imaging'&&S.tab!=='consults')||!curP())return;const items=[...((e.clipboardData||{}).items||[])].filter(i=>/^image\//.test(i.type));
+  if(!items.length)return;e.preventDefault();imgShotFiles(items.map(i=>i.getAsFile()));});
+function imgToTask(i){const p=curP();const x=p.imaging[i];if(!x)return;p.tasks.push({cat:'Review result',text:`${x.exam||x.mod} ${x.date||''}: ${trunc(x.followup||x.impression,120)}`,due:todayStr(),done:false});save();renderMain();toast('Added to To-do.');}
+function imgToFollowup(i){const p=curP();const x=p.imaging[i];if(!x)return;p.discharge.followup.push({type:'Imaging',what:trunc(`${x.exam||x.mod} ${x.date||''} — radiology recommends: ${x.followup||trunc(x.impression,150)}`,250),when:'',status:'To book'});save();renderMain();toast('Added to Discharge → Follow-up.');}
+
+const shotZone=what=>`<div class="mut" style="border:2px dashed var(--line);border-radius:8px;padding:10px;text-align:center;margin-top:8px" ondragover="event.preventDefault()" ondrop="event.preventDefault();imgShotFiles(event.dataTransfer.files)">📷 Or press <b>Ctrl+V</b> on this tab to paste a screenshot of the ${what}, or drop image files here. It's read in this browser and the text goes into the box so you can check it first.</div>`;
+VIEWS.imaging=function(p){p.imaging=p.imaging||[];const flt=p.imgFilter||'';
+  const mods=[...new Set(p.imaging.map(x=>x.mod))];
+  const list=p.imaging.map((x,i)=>({x,i})).filter(({x})=>!flt||(flt==='__rev'?!x.reviewed:flt==='__fu'?!!x.followup:x.mod===flt)).sort((a,b)=>(b.x.date||'9').localeCompare(a.x.date||'9'));
+  return sec('Paste imaging report',`<textarea data-b="imagingRaw" rows="7" placeholder="Paste one or more reports (CT, X-ray, ultrasound, MRI, echo…) from PowerChart. Each report becomes its own entry; the impression and any recommendations are pulled out.">${esc(p.imagingRaw||'')}</textarea>
+     <div class="actions"><button class="pri" onclick="addImagingFromBox()">Add report</button><button onclick="document.getElementById('imgShotFile').click()">📷 Read a screenshot</button><button onclick="curP().imagingRaw='';save();renderMain();">Clear box</button><input type="file" id="imgShotFile" accept="image/*" multiple style="display:none" onchange="imgShotFiles(this.files);this.value=''"><span class="mut">Runs in this browser only — nothing is sent anywhere.</span></div>${shotZone('report')}`,!p.imaging.length)
+  +(p.imaging.length?`<div class="actions" style="margin:6px 0"><label class="mut">Show <select data-b="imgFilter">${opt([['','All reports ('+p.imaging.length+')'],['__rev','Not yet reviewed'],['__fu','Radiology recommends follow-up'],...mods],flt)}</select></label></div>`:'')
+  +list.map(({x,i})=>{const urg=imgUrgent(x);
+    const title=`${x.date?fmt(x.date):'<span class="flag amb">no date</span>'} · ${esc(x.exam||x.mod)}${urg.length?' <span class="flag red">check finding</span>':''}${x.followup?' <span class="flag amb">follow-up recommended</span>':''}${x.reviewed?' <span class="flag grn">reviewed</span>':''}`;
+    return sec(title,`<div class="row"><label class="mut">Date ${L('imaging',i,'date',x.date,'','date')}</label>${L('imaging',i,'exam',x.exam,'Exam','text','grow')}${LS('imaging',i,'mod',IMG_MODS.map(m=>m[0]).concat('Other'),x.mod)}
+        <label class="mut"><input type="checkbox" data-l="imaging" data-i="${i}" data-k="reviewed" ${x.reviewed?'checked':''}> Reviewed</label>${X('imaging',i)}</div>
+      ${urg.length?`<div class="flag red" style="display:block;margin:6px 0">Possible significant finding: ${esc(trunc(urg.join(' '),300))}</div>`:''}
+      <label class="f">Impression<textarea data-l="imaging" data-i="${i}" data-k="impression" rows="4">${esc(x.impression)}</textarea></label>
+      <label class="f" style="margin-top:6px">Follow-up recommended by radiology ${L('imaging',i,'followup',x.followup,'e.g. CT chest in 3 months for 6 mm nodule','text','','style="width:100%"')}</label>
+      <div class="actions"><button class="sm" onclick="imgToTask(${i})">+ To-do</button><button class="sm" onclick="imgToFollowup(${i})">+ Discharge follow-up</button></div>
+      <details><summary class="mut">Full report</summary><textarea data-l="imaging" data-i="${i}" data-k="text" rows="10">${esc(x.text)}</textarea></details>`,!x.reviewed);}).join('')
+  +(p.imaging.length&&!list.length?'<div class="mut">No reports match this filter.</div>':'');};
+
+/* ---- Specialist consults ---- */
+const SERVICES=['Cardiology','Nephrology','Respirology','Gastroenterology','Hepatology','Infectious Diseases','Neurology','Endocrinology','Hematology','Oncology','Rheumatology','Geriatrics','Psychiatry','Palliative Care','General Surgery','Orthopedics','Urology','Vascular Surgery','Neurosurgery','Plastic Surgery','Thoracic Surgery','Cardiac Surgery','ENT','Ophthalmology','Dermatology','Gynecology','ICU / Critical Care','Physiatry / Rehab','Interventional Radiology','Thrombosis','Addictions','Stroke','Other'];
+const SVC_RE=[['Cardiology',/cardiolog|\bCCU\b|\bheart function/i],['Nephrology',/nephrolog|renal (service|consult)|kidney (service|consult)/i],['Respirology',/respirolog|pulmonolog|respiratory medicine/i],['Gastroenterology',/gastroenterolog|\bGI (service|consult)/i],['Hepatology',/hepatolog/i],['Infectious Diseases',/infectious disease|\bID (service|consult)/i],['Neurology',/neurolog(?!ical)/i],['Endocrinology',/endocrin/i],['Hematology',/h(a)?ematolog|thrombosis service/i],['Oncology',/oncolog/i],['Rheumatology',/rheumatolog/i],['Geriatrics',/geriatric/i],['Psychiatry',/psychiatr|consultation[- ]liaison/i],['Palliative Care',/palliative/i],['General Surgery',/general surgery|acute care surgery/i],['Orthopedics',/orthop(a)?edic/i],['Urology',/urolog/i],['Vascular Surgery',/vascular surg/i],['Neurosurgery',/neurosurg/i],['ICU / Critical Care',/\bICU\b|critical care|intensiv/i],['Physiatry / Rehab',/physiatr|rehab/i],['Addictions',/addiction|\bACT\b team|substance use/i],['Stroke',/stroke (service|team|neurolog)/i],['ENT',/\bENT\b|otolaryng/i],['Thoracic Surgery',/thoracic surg/i],['Cardiac Surgery',/cardiac surg/i],['Plastic Surgery',/plastic surg/i],['Ophthalmology',/ophthalm/i],['Dermatology',/dermatolog/i],['Gynecology',/gyn(a)?ecolog/i],['Interventional Radiology',/interventional radiolog|\bIR (consult|service)/i]];
+function consultService(t){const h=String(t||'').slice(0,600);const f=SVC_RE.find(s=>s[1].test(h))||SVC_RE.find(s=>s[1].test(t));return f?f[0]:'Other';}
+function consultDr(t){const m=String(t||'').match(/\b(?:Dr\.?|Doctor)\s+([A-Z][A-Za-z'-]+(?:\s+[A-Z]\.?(?=\s))?(?:\s+[A-Z][A-Za-z'-]+)?)/);return m?'Dr. '+m[1].trim():'';}
+function consultStatus(t){t=String(t||'');if(/sign(ing|ed)?[- ]off|will sign off|no further (input|involvement)|please re-?consult|re-?consult (us|prn|if)|happy to see again if/i.test(t))return 'Signed off';
+  if(/will (continue to )?follow|following (along|daily)|will see (again|tomorrow|daily)|will re-?assess|we will follow/i.test(t))return 'Following';return 'Seen';}
+function consultRecs(t){let s=sectionAfter(t,/^(recommendations?|recs|suggestions?|impression\s*(and|&|\/)\s*(plan|recommendations?)|assessment\s*(and|&|\/)\s*(plan|recommendations?)|plan)\b[\s:]*/i);
+  if(!s)s=sectionAfter(t,/^(impression|assessment)\b[\s:]*/i);
+  let items=s.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
+  const endAt=items.findIndex((l,k)=>k>0&&/^(we will|we'?ll|will (continue|follow|sign|see)|thank(s| you)|dr\.?\s|signed|happy to|regards|discussed with|please (do not hesitate|page|call|re-?consult))/i.test(l));if(endAt>0)items=items.slice(0,endAt);
+  const marked=items.filter(l=>/^(?:#|\d+[.)]|[-•*])/.test(l));
+  if(marked.length>=2){const out=[];items.forEach(l=>{if(/^(?:#|\d+[.)]|[-•*])/.test(l)||!out.length)out.push(l);else out[out.length-1]+=' '+l;});items=out;}
+  else if(items.length<=2)items=items.join(' ').split(/(?<=[.;])\s+(?=[A-Z])/);
+  return items.map(l=>l.replace(/^(?:#\s*\d*[.)]?|\d+[.)]|[-•*])\s*/,'').trim()).filter(l=>l.length>2).slice(0,20).map(text=>({text,done:false}));}
+function consultFollowup(t){return flaggedSentences(t,/\b(clinic|follow[- ]?up (in|with|as an outpatient)|see (him|her|them|the patient) in|outpatient)\b/i).filter(s=>/week|month|clinic|outpatient/i.test(s)).slice(0,2).join(' ');}
+function parseConsult(t){t=String(t||'').trim();if(!t)return null;
+  return {service:consultService(t),consultant:consultDr(t),date:findDate(t)||'',status:consultStatus(t),question:trunc(sectionAfter(t,/^(reason for (consult(ation)?|referral)|consult(ation)? (question|request)|question)\b[\s:]*/i),250),
+    recs:consultRecs(t),followup:consultFollowup(t),text:t,added:todayStr()};}
+function addConsultFromBox(){const p=curP();if(!p)return;const raw=(p.consultRaw||'').trim();if(!raw){toast('Paste a consult note first.');return;}
+  const c=parseConsult(raw);p.consults=p.consults||[];p.consults.push(c);p.consultRaw='';
+  const have=String(p.basics.consultants||'').toLowerCase();if(c.service!=='Other'&&!have.includes(c.service.toLowerCase()))p.basics.consultants=(p.basics.consultants?p.basics.consultants.trim()+'\n':'')+c.service+(c.consultant?' — '+c.consultant:'');
+  save();renderMain();toast(`${c.service} consult added — ${c.recs.length} recommendation${c.recs.length===1?'':'s'} found${c.date?'':'; set the date'}. Check them below.`);}
+function addConsultBlank(){const p=curP();p.consults=p.consults||[];p.consults.push({service:'Other',consultant:'',date:todayStr(),status:'Requested',question:'',recs:[],followup:'',text:'',added:todayStr()});save();renderMain();}
+function recToTask(ci,ri){const p=curP();const c=p.consults[ci],r=c&&c.recs[ri];if(!r)return;p.tasks.push({cat:'Other',text:`${c.service}: ${trunc(r.text,140)}`,due:todayStr(),done:false});save();renderMain();toast('Added to To-do.');}
+function consultToFollowup(ci){const p=curP();const c=p.consults[ci];if(!c)return;p.discharge.followup.push({type:'Specialist',what:trunc(`${c.service}${c.consultant?' ('+c.consultant+')':''}${c.followup?' — '+c.followup:''}`,250),when:'',status:'To book'});save();renderMain();toast('Added to Discharge → Follow-up.');}
+const CSTAT=['Requested','Seen','Following','Signed off'];
+VIEWS.consults=function(p){p.consults=p.consults||[];
+  const list=p.consults.map((c,i)=>({c,i})).sort((a,b)=>(b.c.date||'9').localeCompare(a.c.date||'9'));
+  return sec('Paste a specialist consult note',`<textarea data-b="consultRaw" rows="7" placeholder="Paste the consult note (e.g. Cardiology, Nephrology, ID). The service, consultant, date, recommendations and any clinic follow-up are pulled out.">${esc(p.consultRaw||'')}</textarea>
+     <div class="actions"><button class="pri" onclick="addConsultFromBox()">Add consult</button><button onclick="addConsultBlank()" title="Consult requested but not seen yet">+ Consult requested</button><button onclick="document.getElementById('conShotFile').click()">📷 Read a screenshot</button><button onclick="curP().consultRaw='';save();renderMain();">Clear box</button><input type="file" id="conShotFile" accept="image/*" multiple style="display:none" onchange="imgShotFiles(this.files);this.value=''"><span class="mut">Runs in this browser only — nothing is sent anywhere.</span></div>${shotZone('consult note')}`,!p.consults.length)
+  +list.map(({c,i})=>{const open=c.recs.filter(r=>!r.done).length;
+    const title=`${esc(c.service)}${c.consultant?' — '+esc(c.consultant):''} · ${c.date?fmt(c.date):'<span class="flag amb">no date</span>'} <span class="flag ${c.status==='Signed off'?'grn':c.status==='Requested'?'amb':''}">${esc(c.status)}</span>${open?` <span class="flag amb">${open} rec${open>1?'s':''} to action</span>`:''}`;
+    return sec(title,`<div class="row">${LS('consults',i,'service',SERVICES,c.service)}${L('consults',i,'consultant',c.consultant,'Consultant','text','','size="16"')}<label class="mut">Date ${L('consults',i,'date',c.date,'','date')}</label>${LS('consults',i,'status',CSTAT,c.status)}${X('consults',i)}</div>
+      <label class="f" style="margin-top:6px">Question asked ${L('consults',i,'question',c.question,'Why we consulted','text','','style="width:100%"')}</label>
+      <div class="mut" style="margin:8px 0 4px">Recommendations — tick when actioned</div>
+      ${c.recs.map((r,j)=>`<div class="row ${r.done?'done':''}"><input type="checkbox" data-l="consults.${i}.recs" data-i="${j}" data-k="done" ${r.done?'checked':''}>${L('consults.'+i+'.recs',j,'text',r.text,'Recommendation','text','grow')}<button class="sm" onclick="recToTask(${i},${j})" title="Add to To-do">+ To-do</button>${X('consults.'+i+'.recs',j)}</div>`).join('')}
+      <button class="sm" onclick="addItem('consults.${i}.recs')">+ Recommendation</button>
+      <label class="f" style="margin-top:8px">Outpatient follow-up from this service ${L('consults',i,'followup',c.followup,'e.g. Nephrology clinic in 4 weeks','text','','style="width:100%"')}</label>
+      <div class="actions"><button class="sm" onclick="consultToFollowup(${i})">+ Discharge follow-up</button></div>
+      ${c.text?`<details><summary class="mut">Full consult note</summary><textarea data-l="consults" data-i="${i}" data-k="text" rows="12">${esc(c.text)}</textarea></details>`:''}`,c.status!=='Signed off'||open>0);}).join('');};
+
+/* lines for handover / discharge */
+function imagingLines(p,max,len){return (p.imaging||[]).slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')).slice(0,max||99).map(x=>`- ${x.date||'date?'} ${x.exam||x.mod}: ${trunc(x.impression,len||300)}${x.followup?' [Follow-up: '+trunc(x.followup,200)+']':''}${x.reviewed?'':'  <-- not yet reviewed'}`);}
+function consultLines(p,openOnly){return (p.consults||[]).map(c=>{const recs=c.recs.filter(r=>!openOnly||!r.done);
+  return `- ${c.service}${c.consultant?' ('+c.consultant+')':''}${c.date?' '+c.date:''} [${c.status}]${recs.length?': '+recs.map(r=>trunc(r.text,160).replace(/[.;]\s*$/,'')).join('; '):''}${c.followup?' | Follow-up: '+c.followup:''}`;});}
+
 function handoverText(p){const t=todayStr(),we=S.settings.weekEnd,b=p.basics,o=[];
   o.push('=== '+ptLine(p)+' ===');
   if(p.reason)o.push('Admitted for: '+p.reason);
@@ -1009,6 +1138,8 @@ function handoverText(p){const t=todayStr(),we=S.settings.weekEnd,b=p.basics,o=[
   const pr=p.admission.problems.filter(x=>x.status!=='Resolved');if(pr.length){o.push('Problems:');pr.forEach(x=>o.push(`- ${x.text}${x.plan?' — '+x.plan:''}${x.status!=='Active'?' ['+x.status+']':''}`));}
   const cl=courseLines(p,3,400);if(cl.length){o.push('Recent course:');o.push(...cl);}
   const ab0=labGroups(p).filter(x=>isAbn(x.latest));if(ab0.length)o.push('Abnormal labs (latest): '+ab0.map(x=>labLine(x)).join('; '));
+  const il=imagingLines(p,4,200);if(il.length){o.push('Imaging (latest):');o.push(...il);}
+  if((p.consults||[]).length){o.push('Consults (open recommendations):');o.push(...consultLines(p,true));}
   const ab=p.abx.map(a=>({a,i:abxInfo(a)})).filter(x=>x.i&&x.i.left>=0);
   if(ab.length){o.push('Antibiotics:');ab.forEach(({a,i})=>o.push(`- ${a.drug} ${a.route}${a.indication?' for '+a.indication:''}: day ${i.day} of ${a.days}, last dose ${i.last}${we&&i.last>we?'  <-- ends after my week':''}${a.route==='IV'&&a.ivpo?' (IV→PO review '+a.ivpo+')':''}`));}
   const pe=p.pending.filter(x=>x.status!=='Reviewed');
@@ -1037,6 +1168,8 @@ function dischargeText(p){const d=p.discharge,b=p.basics,dc=d.edd||todayStr(),o=
   const mc=p.admission.meds.filter(m=>m.dc&&m.dc!=='Continue');
   if(d.medChanges.length||mc.length){H('Medication changes');mc.forEach(m=>o.push(`- ${m.dc}: ${medShort(m)}${m.why?' — '+m.why:''}`));d.medChanges.forEach(x=>o.push(`- ${x.type}: ${x.med}${x.reason?' — '+x.reason:''}`));}
   const labA=labGroups(p).filter(x=>x.vals.some(isAbn));if(labA.length){H('Key lab results');labA.forEach(x=>o.push('- '+labLine(x,true)));}
+  const il=imagingLines(p,0,400).map(l=>l.replace('  <-- not yet reviewed',''));if(il.length){H('Imaging');o.push(...il);}
+  if((p.consults||[]).length){H('Consultations');o.push(...consultLines(p,false));}
   const pe=p.pending.filter(x=>x.status!=='Reviewed');
   if(pe.length){H('Results pending at discharge — please follow up');pe.forEach(x=>o.push(`- ${x.test}${x.expected?' (expected '+x.expected+')':''}${x.result?': '+x.result:''}`));}
   // --- the three bold sections ---
