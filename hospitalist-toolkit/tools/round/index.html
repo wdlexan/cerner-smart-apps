@@ -13,7 +13,7 @@ header .brand{font-weight:700;font-size:16px;margin-right:auto;display:flex;alig
 .vtabs{display:inline-flex;gap:4px}.vtabs button{font-size:13px;font-weight:600;border-radius:6px 6px 0 0;padding:4px 12px;background:rgba(255,255,255,.12)}.vtabs button.on{background:#fff;color:var(--acc);border-color:#fff}
 table.plist{border-collapse:collapse;width:100%;font-size:12.5px}table.plist th{text-align:left;background:var(--acc2);position:sticky;top:0;padding:5px 6px;border-bottom:2px solid var(--line);white-space:nowrap}
 table.plist td{padding:6px;border-bottom:1px solid var(--line);vertical-align:top}table.plist tr:hover td{background:#fafcfc}
-table.plist .liss{min-width:180px;max-width:260px}table.plist td:nth-child(1),table.plist td:nth-child(3){white-space:nowrap}table.plist .liss ul{margin:3px 0 0;padding-left:16px}table.plist .ltodo{min-width:170px;max-width:250px}
+table.plist .liss{min-width:150px;max-width:220px}table.plist .lrsn{min-width:120px;max-width:180px}table.plist .lmed{min-width:150px;max-width:210px;font-size:12px}table.plist td:nth-child(1),table.plist td:nth-child(3){white-space:nowrap}table.plist .liss ul{margin:3px 0 0;padding-left:16px}table.plist .ltodo{min-width:170px;max-width:250px}
 .lchk{display:flex;gap:4px;align-items:flex-start;margin-bottom:4px;cursor:pointer}.lchk input{margin-top:2px}.laddt{width:100%;font-size:12px;padding:2px 5px;margin-top:2px;border-style:dashed}
 @media print{header,#side,.vtabs,.laddt,.plist-actions{display:none!important}table.plist{font-size:10.5px}}
 header input{padding:3px 5px;border-radius:4px;border:0}
@@ -25,6 +25,7 @@ button.x{border:0;background:none;color:var(--mut);font-size:16px;padding:0 6px}
 button.x:hover{color:var(--red)}
 header button{background:rgba(255,255,255,.15);color:#fff;border-color:rgba(255,255,255,.4)}
 .wrap{display:flex;min-height:calc(100vh - 48px)}
+body.listmode aside#side{display:none}body.listmode main#main{max-width:none}
 aside{width:330px;flex-shrink:0;background:var(--card);border-right:1px solid var(--line);padding:10px;overflow:auto}
 main{flex:1;padding:14px 18px;overflow:auto;min-width:0}
 input,select,textarea{font:inherit;color:var(--ink);border:1px solid var(--line);border-radius:5px;padding:4px 6px;background:#fff}
@@ -1152,6 +1153,15 @@ function listUndo(){const u=LIST_UNDO;if(!u)return;const p=S.patients.find(x=>x.
 function listAddTask(pid,el){const v=(el.value||'').trim();if(!v)return;const p=S.patients.find(x=>x.id===pid);if(!p)return;
   p.tasks.push({cat:'Other',text:v,due:todayStr(),done:false});save();render();
   setTimeout(()=>{const n=document.querySelector(`input[data-addfor="${pid}"]`);if(n)n.focus();},30);}
+/* key meds for the list: antibiotic countdown + insulin, anticoagulant, opioid, benzo, antipsychotic, steroid (not stopped) */
+function keyMeds(p){const out=[],t=todayStr();
+  (p.abx||[]).forEach(a=>{const i=abxInfo(a);if(i&&i.left<0)return;out.push({cls:'Abx',txt:`${a.drug}${a.route?' '+a.route:''}${i?` d${i.day}/${a.days}`:''}`,red:false});});
+  const KEEP=[['Insulin',/insulin|glargine|detemir|degludec|lispro|aspart|glulisine|\bNPH\b/i,true],['Anticoag',/^Anticoagulant$/,true],['Opioid',/^Opioid$/,true],['Benzo',/^Benzodiazepine$/,true],['Antipsych',/^Antipsychotic$/,false],['Steroid',/^Steroid$/,false],['Abx',/^Antibiotic$/,false]];
+  (p.admission.meds||[]).filter(m=>m.name&&!/^Stopped|^Held/.test(m.dc||'')).forEach(m=>{const cls=m.cls&&m.cls.length?m.cls:medClass(m.name);
+    for(const [lab,re,red] of KEEP){const hit=lab==='Insulin'?re.test(m.name):cls.some(c=>re.test(c));if(!hit)continue;
+      if(lab==='Abx'&&out.some(o=>o.cls==='Abx'&&o.txt.toLowerCase().includes(m.name.split(/\s/)[0].toLowerCase())))break;
+      out.push({cls:lab,txt:trunc(`${m.name.replace(/\s*\(.*?\)\s*/g,' ').trim()} ${m.dose||''}${m.prn?' PRN':''}`,40),red});break;}});
+  return out;}
 function listView(){const t=todayStr(),we=S.settings.weekEnd;
   const act=S.patients.filter(p=>p.status==='active').sort((a,b)=>(a.room||'~').localeCompare(b.room||'~',undefined,{numeric:true}));
   const hide=S.listHide||'';
@@ -1165,15 +1175,24 @@ function listView(){const t=todayStr(),we=S.settings.weekEnd;
         else if(x.status==='Pending'&&we&&x.expected&&x.expected>we)f='<span class="flag amb" style="font-size:10.5px">after your week</span>';
         else if(x.status==='Pending'&&x.expected&&x.expected<t)f='<span class="flag red" style="font-size:10.5px">overdue</span>';
         return `<label class="lchk"><input type="checkbox" title="Tick when reviewed" onchange="listDone('${p.id}','test',${i})"> <span>${esc(x.test)}${x.expected?' <span class="mut">('+fmt(x.expected)+')</span>':''} ${f}${x.result?'<br><span class="mut">'+esc(trunc(x.result,80))+'</span>':''}</span></label>`;}).join('')||'<span class="mut">—</span>';
+    const probs=p.admission.problems.filter(x=>x.text&&x.status!=='Resolved');
+    const km=keyMeds(p);const gN=parseFloat(r.gfr);
+    const lineCell=re=>(b.lines||[]).filter(l=>re.test(l.type||'')).map(l=>{const d=l.inserted?diff(l.inserted,t)+1:null;return `${esc(l.type)}${d?` <span class="flag ${/foley/i.test(l.type)&&d>=3?'amb':''}" style="font-size:10.5px">d${d}</span>`:''}`;}).join('<br>');
     return `<tr>
-      <td><b>${esc(r.location||'—')}</b></td>
-      <td><a href="#" onclick="listOpenP('${p.id}');return false"><b>${esc(r.name||'Unnamed')}</b></a><div class="mut">${esc([r.age,r.sex].filter(Boolean).join(' '))}${r.mrn?' · '+esc(r.mrn):''}</div>${r.contact?`<div class="mut">${esc(r.contact)}</div>`:''}</td>
+      <td><b>${esc(r.location||'—')}</b>${r.isolation?`<div class="flag amb" style="font-size:10.5px">${esc(r.isolation)}</div>`:''}</td>
+      <td>${esc(r.age)}${r.sex?' '+esc(r.sex):''}</td>
+      <td><a href="#" onclick="listOpenP('${p.id}');return false"><b>${esc(r.name||'Unnamed')}</b></a>${r.mrn?`<div class="mut">${esc(r.mrn)}</div>`:''}${r.contact?`<div class="mut">${esc(r.contact)}</div>`:''}</td>
       <td>${esc(r.admit)}${hd!=null?`<div class="mut">day ${hd}</div>`:''}${p.discharge.edd?`<div class="mut">EDD ${fmt(p.discharge.edd)}</div>`:''}</td>
-      <td>${esc((r.most||'').toUpperCase())||'<span class="flag amb">?</span>'}</td>
-      <td title="${esc(b.allergies||'')}">${b.allergies?esc(trunc(b.allergies,30)):'<span class="mut">?</span>'}</td>
-      <td>${esc(String(r.gfr||''))}</td><td>${yesNo(r.vtep)}${vteRenalWarn(p)?'<div class="flag red" style="font-size:10px" title="'+esc(vteRenalWarn(p))+'">LMWH + eGFR&lt;30</div>':''}</td><td>${yesNo(r.fp)}</td>
-      <td>${[r.iv&&'IV',r.foley&&'Foley',r.isolation&&esc(r.isolation)].filter(Boolean).join('<br>')}</td>
-      <td class="liss"><div>${esc(r.reason)}</div>${r.issues.length?'<ul>'+r.issues.map(x=>'<li>'+esc(trunc(x,110))+'</li>').join('')+'</ul>':''}</td>
+      <td>${r.most?'<b>'+esc(r.most.toUpperCase())+'</b>':'<span class="flag amb">?</span>'}</td>
+      <td title="${esc(b.allergies||'')}">${b.allergies?esc(trunc(b.allergies,28)):'<span class="flag amb">?</span>'}</td>
+      <td>${r.gfr!==''?`<span class="${gN<30?'flag red':gN<60?'flag amb':''}">${esc(String(r.gfr))}</span>`:'<span class="mut">—</span>'}</td>
+      <td title="${esc(b.vte||'')}">${b.vte?esc(trunc(b.vte,22)):'<span class="flag amb">?</span>'}${vteRenalWarn(p)?'<div class="flag red" style="font-size:10px" title="'+esc(vteRenalWarn(p))+'">LMWH + eGFR&lt;30</div>':''}</td>
+      <td>${yesNo(r.fp)}</td>
+      <td class="lrsn">${esc(trunc(r.reason,140))||'<span class="mut">—</span>'}</td>
+      <td class="liss">${probs.length?'<ul>'+probs.map(x=>`<li>${esc(trunc(x.text,60))}${x.status!=='Active'?` <span class="mut">(${esc(x.status.toLowerCase())})</span>`:''}</li>`).join('')+'</ul>':'<span class="mut">—</span>'}</td>
+      <td class="lmed">${km.map(m=>`<div><span class="badge ${m.red?'red':''}" style="margin:0 3px 2px 0">${esc(m.cls)}</span>${esc(m.txt)}</div>`).join('')||'<span class="mut">—</span>'}</td>
+      <td>${lineCell(/PIV|PICC|central|midline|IV\b|CVC/i)||'<span class="mut">—</span>'}</td>
+      <td>${lineCell(/foley|catheter/i)||'<span class="mut">—</span>'}</td>
       ${hide.includes('t')?'':`<td class="ltodo">${taskHtml}</td>`}
       ${hide.includes('r')?'':`<td class="ltodo">${testHtml}</td>`}</tr>`;}).join('');
   const nT=act.reduce((a,p)=>a+p.tasks.filter(x=>!x.done).length,0),nR=act.reduce((a,p)=>a+p.pending.filter(x=>x.status!=='Reviewed').length,0);
@@ -1181,7 +1200,7 @@ function listView(){const t=todayStr(),we=S.settings.weekEnd;
      <div class="actions plist-actions" style="margin:0"><select onchange="S.listHide=this.value;save();renderMain()">${opt([['','Show to-dos and tests'],['r','Show to-dos only'],['t','Show tests only'],['tr','Hide both']],hide)}</select>
      ${LIST_UNDO?'<button onclick="listUndo()">↶ Undo last tick</button>':''}<button onclick="window.print()">🖨 Print</button><button onclick="exportList()" title="Download as an Excel file in your VGH list format">📄 Excel</button><button class="pri" onclick="closeList()">Close list</button></div></div>
      <div class="mut" style="margin:4px 0 8px">${nT} open to-do${nT===1?'':'s'} · ${nR} test${nR===1?'':'s'} to review. Tick a box when it's done and it disappears (it stays in the patient's chart as done / reviewed). Click a name to open the patient.</div>
-     ${act.length?`<div style="overflow-x:auto"><table class="plist"><thead><tr><th>Room</th><th>Patient</th><th>Admit</th><th>MOST</th><th>Allergy</th><th>GFR</th><th>VTE</th><th>FP</th><th>Lines / iso</th><th>Reason / issues</th>${hide.includes('t')?'':'<th>To do</th>'}${hide.includes('r')?'':'<th>Tests to review</th>'}</tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="mut">No patients on My list yet.</div>'}</div>`;}
+     ${act.length?`<div style="overflow-x:auto"><table class="plist"><thead><tr><th>Room</th><th>Age</th><th>Patient</th><th>Admit</th><th>MOST</th><th>Allergy</th><th>GFR</th><th>VTEp</th><th>FP</th><th>Admission reason</th><th>Active problems</th><th>Key meds</th><th>IV</th><th>Foley</th>${hide.includes('t')?'':'<th>To do</th>'}${hide.includes('r')?'':'<th>Tests to review</th>'}</tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="mut">No patients on My list yet.</div>'}</div>`;}
 
 function handoverText(p){const t=todayStr(),we=S.settings.weekEnd,b=p.basics,o=[];
   o.push('=== '+ptLine(p)+' ===');
@@ -1330,7 +1349,7 @@ document.addEventListener('change',e=>onEdit(e,true));
 ['wkStart','wkEnd'].forEach(id=>document.getElementById(id).addEventListener('change',e=>{S.settings[id==='wkStart'?'weekStart':'weekEnd']=e.target.value;save();render();}));
 ['setFirst','setFull'].forEach(id=>document.getElementById(id).addEventListener('input',e=>{S.settings[id==='setFirst'?'first':'full']=e.target.value;save();}));
 document.getElementById('modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal();});
-function render(){renderSide();renderMain();const vn=document.getElementById('vtNote'),vl=document.getElementById('vtList');if(vn&&vl){vn.classList.toggle('on',S.view!=='list');vl.classList.toggle('on',S.view==='list');}if(typeof cloudUI==='function')try{const sd=document.getElementById('cloudSide');if(sd)sd.textContent=document.getElementById('cloudBtn').textContent;}catch(e){}}
+function render(){renderSide();renderMain();const vn=document.getElementById('vtNote'),vl=document.getElementById('vtList');if(vn&&vl){vn.classList.toggle('on',S.view!=='list');document.body.classList.toggle('listmode',S.view==='list');vl.classList.toggle('on',S.view==='list');}if(typeof cloudUI==='function')try{const sd=document.getElementById('cloudSide');if(sd)sd.textContent=document.getElementById('cloudBtn').textContent;}catch(e){}}
 let stoT=null;window.addEventListener('storage',e=>{if(e.key!==KEY||e.newValue===e.oldValue)return;clearTimeout(stoT);stoT=setTimeout(()=>{load();syncSettings();render();cloudInit();toast('Patient list updated.');},400);});
 function openHfHandout(){try{if(window.parent!==window&&typeof window.parent.showAt==='function'){window.parent.showAt('chf','handout-card','dc');return;}}catch(e){}
   window.open((location.pathname.includes('/tools/round/')?'../chf/index.html':'../hospitalist-toolkit/tools/chf/index.html')+'#handout','_blank','noopener');}
