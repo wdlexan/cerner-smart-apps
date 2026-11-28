@@ -416,6 +416,143 @@ function tidyMeds(p){let ch=false;const ms=p.admission.meds;
     for(let i=0;i<L.length-1;i++){const a=L[i],b=L[i+1];if(/\d$/.test(a.name||'')&&/^(?:mL|L|mmol|mEq)\b/i.test(b.name||'')&&(a.group||'')===(b.group||'')&&!a.dose){
       a.name=(a.name.replace(/\s*\d+$/,'')+' '+b.name.replace(/^(?:mL|L|mmol|mEq)\b\s*/i,'')).replace(/\s+/g,' ').trim();['dose','route','freq'].forEach(k=>{if(!a[k]&&b[k])a[k]=b[k];});if(b.prn)a.prn=true;L.splice(i+1,1);ch=true;}}}
   if(ch)save();}
+/* ---- PharmaNet dispensing record → current meds, compared with the home med list ----
+   Reads the PharmaNet history as pasted or downloaded (text): each fill is a date line ("Fri Nov 27 00:00:00 PST 2026"),
+   status ("Dispensed (filled)"), quantity, drug line ("SERTRALINE HCL   50 MG   CAPSULE   SIVEM PHARMACE"), directions, prescriber.
+   Read in this browser only. */
+const PN_MON={jan:0,feb:1,mar:2,apr:3,may:4,jun:5,jul:6,aug:7,sep:8,oct:9,nov:10,dec:11};
+function pnDate(l){l=String(l||'').trim();let m=l.match(/^(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*\s+([a-z]{3})[a-z]*\s+(\d{1,2})\s+[\d:]+\s+(?:[A-Z]{2,5}\s+)?(\d{4})$/i);
+  if(m&&PN_MON[m[1].toLowerCase()]!=null)return `${m[3]}-${String(PN_MON[m[1].toLowerCase()]+1).padStart(2,'0')}-${m[2].padStart(2,'0')}`;
+  m=l.match(/^(\d{4})[-\/](\d{2})[-\/](\d{2})$/);if(m)return `${m[1]}-${m[2]}-${m[3]}`;
+  m=l.match(/^(\d{1,2})[- ]([a-z]{3})[a-z]*[- ](\d{4})$/i);if(m&&PN_MON[m[2].toLowerCase()]!=null)return `${m[3]}-${String(PN_MON[m[2].toLowerCase()]+1).padStart(2,'0')}-${m[1].padStart(2,'0')}`;
+  return '';}
+const PN_SALT=/\s+(HCL|HYDROCHLORIDE|HBR|CALCIUM|SODIUM|POTASSIUM|MAGNESIUM|BISULFATE|BESYLATE|MESYLATE|MALEATE|FUMARATE|SUCCINATE|TARTRATE|CITRATE|ACETATE|SULFATE|PHOSPHATE|BROMIDE|DIHYDRATE|MONOHYDRATE|TRIHYDRATE)\b/gi;
+const pnSent=s=>{const t=String(s||'').toLowerCase().replace(/^adapted:\s*/,'').replace(/\b(\d+(?:\.\d+)?)\s*(mg|mcg|ml)\b/g,'$1 $2').replace(/\bi\.v\./g,'IV').replace(/\bdapt\b/g,'DAPT').replace(/\bin the in the\b/g,'in the');return t.charAt(0).toUpperCase()+t.slice(1);};
+const pnTitle=s=>String(s||'').toLowerCase().replace(/\b([a-z])/g,c=>c.toUpperCase()).replace(/\bHcl\b/g,'HCl').replace(/\b(Mg|Mcg|Ml)\b/g,x=>x.toLowerCase());
+function parsePharmanet(text){const ls=String(text||'').split(/\r?\n/).map(x=>x.replace(/ /g,' ').replace(/\s+$/,''));const out=[];let cur=null;
+  const end=()=>{if(!cur)return;const L=cur.lines;let i=0;const f={date:cur.date,status:'',qty:null,raw:'',name:'',strength:'',form:'',mfr:'',sig:'',prescriber:''};
+    if(L[i]&&/dispens|fill|revers|cancel|discontinu|refus|adjust/i.test(L[i]))f.status=L[i++].trim();
+    if(L[i]&&/^\d+(\.\d+)?$/.test(L[i].trim()))f.qty=parseFloat(L[i++]);
+    if(L[i]){f.raw=L[i].trim();const seg=L[i++].trim().split(/\s{2,}/);f.name=seg[0]||'';f.strength=(seg[1]||'').replace(/\s+/g,' ');f.form=seg[2]||'';f.mfr=seg[3]||'';
+      if(!f.strength){const m=f.name.match(/^(.*?)\s+(\d[\d.\/,K-]*\s*(?:MG|MCG|G|ML|UNIT|IU|%|K)\b.*)$/i);if(m){f.name=m[1];f.strength=m[2];}}}
+    const rest=L.slice(i).map(x=>x.trim()).filter(Boolean);
+    if(rest.length){if(rest.length>1&&/^[A-Z][A-Z' .-]{1,30}$/.test(rest[rest.length-1])&&!/^(TAKE|USE|APPLY|INJECT)\b/.test(rest[rest.length-1]))f.prescriber=rest.pop();f.sig=rest.join(' ');}
+    if(f.name&&!/revers|cancel/i.test(f.status))out.push(f);cur=null;};
+  ls.forEach(l=>{const d=pnDate(l);if(d){end();cur={date:d,lines:[]};return;}if(cur&&l.trim())cur.lines.push(l);});end();return out;}
+/* directions → units per dose, doses per day */
+function pnSig(sig){const s=String(sig||'').toUpperCase().replace(/\(\s*(?:DISPENSE|DISP|PHARMACY|BLISTER|COMPLIANCE)[^)]*\)?/g,' ');const prn=/AS NEEDED|WHEN NECESSARY|\bPRN\b|IF NEEDED/.test(s);
+  const num=t=>{if(!t)return null;t=t.trim();if(/^\d+\/\d+$/.test(t)){const [a,b]=t.split('/');return +a/+b;}return ({ONE:1,TWO:2,THREE:3,FOUR:4,HALF:0.5,'ONE-HALF':0.5}[t]??parseFloat(t));};
+  let lo=null,hi=null,amt=null;
+  const u=s.match(/(?:TAKE|GIVE|USE|INHALE|INSERT|CHEW|DISSOLVE|PLACE|APPLY|INJECT)\s+(\d+(?:\.\d+)?|\d+\/\d+|ONE|TWO|THREE|FOUR|HALF|ONE-HALF)(?:\s*(?:OR|TO|-)\s*(\d+(?:\.\d+)?|ONE|TWO|THREE|FOUR))?\s*(TABLETS?|TABS?|CAPSULES?|CAPS?|PUFFS?|SPRAYS?|DROPS?|PATCH(?:ES)?|SUPPOSITOR(?:Y|IES)|MG|MCG|UNITS?|ML|G)\b/);
+  if(u){lo=num(u[1]);hi=u[2]?num(u[2]):lo;if(/^(MG|MCG|UNITS?|ML|G)$/.test(u[3]))amt={n:hi,u:u[3].toLowerCase().replace(/s$/,'')};}
+  let f=0;const h=s.match(/EVERY\s+(\d+)(?:\s*(?:TO|-)\s*(\d+))?\s*HOURS?/);
+  if(h)f=24/+h[1];else if(/DIALYSIS DAYS|HEMODIALYSIS/.test(s))f=3/7;else if(/WEEKLY|ONCE A WEEK|EVERY WEEK/.test(s))f=1/7;else if(/EVERY OTHER DAY|ALTERNATE DAYS/.test(s))f=0.5;else if(/FOUR TIMES|\bQID\b/.test(s))f=4;else if(/THREE TIMES|\bTID\b/.test(s))f=3;else if(/TWICE|\bBID\b/.test(s))f=2;
+  else if(/DAILY|ONCE|BEDTIME|EVERY NIGHT|EACH NIGHT|NIGHTLY|MORNING|EVENING|\bQHS\b|\bQAM\b|AT NIGHT/.test(s))f=1;
+  const days=(s.match(/FOR\s+(\d+)\s+DAYS/)||[])[1];
+  return {lo,hi,f,prn,amt,days:days?+days:null,changed:(s.match(/\(?(DOSE (?:INCREASE|DECREASE|CHANGE)|FREQUENCY (?:INCREASE|DECREASE|CHANGE)|NEW DOSE)\)?/)||[])[1]||''};}
+// "400 MG" → 400 mg; combination "24 MG-26MG" → first part (24 mg), compared with the first part on the home list ("48-52 mg")
+function pnStrength(st){st=String(st||'');if(/\/\s*[\d.]+\s*ML\b/i.test(st))return null; // concentrations (20 mcg/0.5 mL)
+  const m=st.match(/^(\d+(?:\.\d+)?)\s*(MG|MCG|G|UNIT|IU)\b/i);return m?{n:+m[1],u:m[2].toLowerCase().replace('iu','unit'),combo:/\d\s*(?:MG|MCG)?\s*[-\/]\s*\d/i.test(st)}:null;}
+const PN_CTRL=/hydromorphone|morphine|oxycodone|codeine|tramadol|tapentadol|fentanyl|methadone|hydrocodone|buprenorphine|lorazepam|clonazepam|diazepam|alprazolam|oxazepam|temazepam|zopiclone|methylphenidate|amphetamine|lisdexamfetamine|pregabalin|gabapentin|nabilone|cannab/i;
+const PN_MME={hydromorphone:5,morphine:1,oxycodone:1.5,codeine:0.15,tramadol:0.2,tapentadol:0.4,hydrocodone:1};
+const pnKey=n=>{const v=String(n||'').match(/vitamin\s*([a-z]\d{0,2})\b/i);if(v)return 'vitamin '+v[1].toLowerCase();const k=[...medKeys(String(n||'').replace(PN_SALT,' '))][0];return k||String(n||'').toLowerCase();};
+/* group fills by drug (all strengths together), latest fill per strength, estimate whether still current */
+function pnSummary(fills){if(!fills||!fills.length)return null;const newest=fills.map(f=>f.date).sort().pop(),oldest=fills.map(f=>f.date).sort()[0];
+  const by={};fills.forEach(f=>{const k=pnKey(f.name);(by[k]=by[k]||[]).push(f);});
+  const drugs=Object.entries(by).map(([k,fs])=>{fs.sort((a,b)=>b.date.localeCompare(a.date));
+    const strengths={};fs.forEach(f=>{const s=f.strength||'?';(strengths[s]=strengths[s]||[]).push(f);});
+    const parts=Object.entries(strengths).map(([st,ff])=>{const last=ff[0],sg=pnSig(last.sig),S=pnStrength(st);
+      const perDay=sg.f&&sg.hi!=null?sg.hi*sg.f:null;const supply=perDay&&last.qty?Math.round(last.qty/perDay):null;
+      const gaps=ff.slice(0,-1).map((x,i)=>dnum(x.date)-dnum(ff[i+1].date)).filter(x=>x>0);const every=gaps.length?gaps.sort((a,b)=>a-b)[gaps.length>>1]:null;
+      const lastD=dnum(last.date),ref=dnum(newest);const cover=Math.max(supply||0,every||0,sg.days||0);
+      const current=sg.days?lastD+sg.days+2>=ref:(cover?lastD+cover*1.5+14>=ref:lastD+45>=ref);
+      let daily=null;if(S&&perDay&&!sg.amt)daily={n:S.n*perDay,u:S.u};else if(sg.amt&&sg.f)daily={n:sg.amt.n*sg.f,u:sg.amt.u};
+      const prevSig=ff.find(x=>x.sig&&x.sig.replace(/\s+/g,' ')!==last.sig.replace(/\s+/g,' '));
+      const chgSince=sg.changed?ff.filter(x=>pnSig(x.sig).changed).map(x=>x.date).sort()[0]:'';
+      return {strength:st,last,fills:ff,sig:sg,perDay,supply,every,current,daily,
+        sigChange:prevSig&&ff.indexOf(prevSig)>0?{from:prevSig.sig,date:ff[ff.indexOf(prevSig)-1].date}:null,chgSince};});
+    const cur=parts.filter(x=>x.current),use=cur.length?cur:parts;
+    let total=null;if(use.every(x=>x.daily)&&new Set(use.map(x=>x.daily.u)).size===1)total={n:use.reduce((a,x)=>a+x.daily.n,0),u:use[0].daily.u};
+    const name=pnTitle(fs[0].name.replace(PN_SALT,'').replace(/\s*\(.*?\)\s*/g,' ').replace(/\s+IN\s+POLYSORBA?T?E?\b.*$/i,'').trim())||pnTitle(fs[0].name);
+    const pres=[...new Set(fs.map(f=>f.prescriber).filter(Boolean))];
+    const d={key:k,name,fullName:fs[0].name,parts,current:cur.length>0,total,prn:use.some(x=>x.sig.prn),pres,ctrl:PN_CTRL.test(fs[0].name),
+      course:use.some(x=>x.sig.days)||medClass(fs[0].name).includes('Antibiotic'),lastDate:fs[0].date,nFills:fs.length};
+    if(d.ctrl){const qs=fs.slice().sort((a,b)=>a.date.localeCompare(b.date));const span=dnum(qs[qs.length-1].date)-dnum(qs[0].date);const S=pnStrength(qs[0].strength);
+      if(qs.length>1&&span>0&&S){const units=qs.slice(0,-1).reduce((a,f)=>a+(f.qty||0),0);const mgDay=units/span*S.n;d.avgUse={units:units/span,mg:mgDay,u:S.u,mme:PN_MME[k]&&S.u==='mg'?mgDay*PN_MME[k]:null};}
+      const p=use[0];if(p&&p.daily&&PN_MME[k]&&p.daily.u==='mg')d.maxMme=p.daily.n*PN_MME[k];}
+    return d;});
+  drugs.sort((a,b)=>(b.current-a.current)||a.name.localeCompare(b.name));
+  return {drugs,newest,oldest,nFills:fills.length};}
+const pnAmt=x=>x?(+x.n.toFixed(2))+' '+x.u:'';
+function pnLine(d){const p=d.parts.filter(x=>x.current);const use=p.length?p:d.parts;
+  return d.name+' '+use.map(x=>x.strength.toLowerCase().replace(/\s+/g,' ')).join(' + ')+(d.total&&use.length>1?' (total '+pnAmt(d.total)+'/day)':'')+' — '+pnSent(use[0].last.sig);}
+/* home list for comparison: meds under a Home heading; if the list has no headings, all of it */
+function pnHomeList(p){const ms=(p.admission.meds||[]).filter(m=>m.name&&!NOTMED.test(m.name));const h=ms.filter(m=>isHomeG(m.group));
+  if(h.length)return {list:h,label:'home med list'};if(!ms.some(m=>isInptG(m.group))&&ms.length)return {list:ms,label:'med list on this tab'};return {list:[],label:'home med list'};}
+function homeDaily(m){const f=freqN(m);const c=String(m.dose||bare(m)).match(/(?:^|\s)(\d+(?:\.\d+)?)\s*(?:mg)?\s*[-\/]\s*\d+(?:\.\d+)?\s*(mg|mcg)\b/i);
+  if(c&&f)return {n:+c[1]*f,u:c[2].toLowerCase()};const d=doseOf(m);return d&&f?{n:d.n*f,u:d.u}:null;}
+/* name keys for PharmaNet matching: combination products match by each part ("sacubitril/valsartan" = "sacubitril-valsartan"),
+   and vitamins keep their letter (vitamin E ≠ vitamin D) */
+function pnKeys(n){n=String(n||'').replace(PN_SALT,' ');const ks=new Set(),vit=n.match(/vitamin\s*([a-z]\d{0,2})\b/i);
+  if(vit){ks.add('vitamin '+vit[1].toLowerCase());return ks;}
+  medKeys(n).forEach(k=>{ks.add(k);k.split(/[-\/]/).filter(x=>x.length>3).forEach(x=>ks.add(MALIAS[x]||x));});
+  n.toLowerCase().split(/[\/\-]/).forEach(part=>medKeys(part).forEach(k=>ks.add(k)));return ks;}
+function pnCompare(p){const sm=p.pn&&p.pn.fills?pnSummary(p.pn.fills):null;if(!sm)return null;const H=pnHomeList(p);
+  const HK=H.list.map(m=>({m,k:pnKeys(m.name)}));const used=new Set();const r={sm,home:H,notHome:[],diff:[],same:[],noFill:[],older:[]};
+  sm.drugs.forEach(d=>{const dk=pnKeys(d.fullName);const hit=HK.filter(o=>[...dk].some(k=>o.k.has(k)));hit.forEach(o=>used.add(o.m));
+    if(!d.current){r.older.push({d,h:hit[0]&&hit[0].m});return;}
+    if(!hit.length){r.notHome.push({d});return;}
+    const h=hit[0].m;const hd=hit.length>1?null:homeDaily(h);
+    if(d.total&&hd&&hd.u===d.total.u){if(Math.abs(hd.n-d.total.n)<=0.05*Math.max(hd.n,d.total.n))r.same.push({d,h});else r.diff.push({d,h,hd});}
+    else r.diff.push({d,h,hd,unclear:true});});
+  r.noFill=H.list.filter(m=>!used.has(m));return r;}
+function pnFlags(sm){const o=[];sm.drugs.filter(d=>d.current).forEach(d=>{
+    if(d.ctrl){let t=`${d.name}: ${d.nFills} fill${d.nFills>1?'s':''} ${fmt(d.parts[0].fills[d.parts[0].fills.length-1].date)}–${fmt(d.lastDate)}`;
+      const p=d.parts[0];if(p.every)t+=`, dispensed every ~${p.every} d (${p.last.qty} at a time)`;
+      if(d.avgUse)t+=`; actual use ≈ ${+d.avgUse.units.toFixed(1)}/day = ${+d.avgUse.mg.toFixed(1)} ${d.avgUse.u}/day`+(d.avgUse.mme?` ≈ ${Math.round(d.avgUse.mme)} MME/day`:'');
+      if(d.maxMme)t+=` (max by directions ${Math.round(d.maxMme)} MME/day)`;
+      t+=d.pres.length>1?`; ${d.pres.length} prescribers: ${d.pres.join(', ')}`:d.pres.length?`; prescriber ${d.pres[0]}`:'';o.push(['ctrl',t]);}
+    d.parts.forEach(p=>{if(p.sigChange)o.push(['chg',`${d.name} ${p.strength.toLowerCase()}: directions changed ${fmt(p.sigChange.date)} — was "${pnSent(p.sigChange.from)}", now "${pnSent(p.last.sig)}"`]);
+      else if(p.chgSince)o.push(['chg',`${d.name}: directions say "${pnSent(p.sig.changed).toLowerCase()}" (on fills since ${fmt(p.chgSince)}${p.chgSince===sm.oldest?' or earlier':''})`]);});
+    if(d.course){const p=d.parts[0];const end=p.sig.days?addDays(p.last.date,p.sig.days):'';o.push(['course',`${d.name} ${p.strength.toLowerCase()}: ${pnSent(p.last.sig)} — filled ${fmt(p.last.date)}${end?', course ends ~'+fmt(end):''}. Continue in hospital?`]);}
+    if(d.parts.some(p=>p.every&&p.every<=8&&!d.ctrl)&&!o.some(x=>x[0]==='blister'))o.push(['blister','Most meds are dispensed weekly — likely blister packs / compliance packaging (tell the pharmacy at discharge).']);});
+  return o;}
+function pnCompareText(r){const o=[`PharmaNet review (${r.sm.nFills} fills, ${fmt(r.sm.oldest)}–${fmt(r.sm.newest)}) vs ${r.home.label}:`];
+  o.push('Filled on PharmaNet, NOT on '+r.home.label+(r.notHome.length?':':': none'));r.notHome.forEach(x=>o.push('- '+pnLine(x.d)+` (last fill ${fmt(x.d.lastDate)}${x.d.pres.length?', '+x.d.pres.join('/'):''})`));
+  if(r.diff.length){o.push('Different dose or directions:');r.diff.forEach(x=>o.push('- '+pnLine(x.d)+' | home list: '+mname(x.h)+' '+mdesc(x.h)+(x.unclear?' (check by hand)':x.hd?` (PharmaNet ${pnAmt(x.d.total)}/day vs home ${pnAmt(x.hd)}/day)`:'')));}
+  if(r.noFill.length){o.push('On '+r.home.label+', no fill in this PharmaNet record (OTC, stopped, or not taking?):');r.noFill.forEach(m=>o.push('- '+mname(m)+' '+mdesc(m)));}
+  if(r.same.length)o.push('Matches: '+r.same.map(x=>x.d.name).join(', '));
+  const fl=pnFlags(r.sm);if(fl.length){o.push('Notes:');fl.forEach(f=>o.push('- '+f[1]));}
+  if(r.older.length)o.push('Older fills, probably not current: '+r.older.map(x=>x.d.name+' (last '+fmt(x.d.lastDate)+')').join(', '));
+  return o.join('\n');}
+function readPharmanetBox(){const p=curP();const fills=parsePharmanet(p.pnRaw||'');
+  if(!fills.length){toast('No PharmaNet fills found — each fill needs a date line like "Fri Nov 27 00:00:00 PST 2026" followed by the drug.');return;}
+  p.pn={fills,read:todayStr()};p.pnRaw='';save();renderMain();const sm=pnSummary(fills);
+  toast(`Read ${fills.length} fills: ${sm.drugs.filter(d=>d.current).length} current medications.`);}
+async function pharmanetFiles(files){const f=[...(files||[])][0];if(!f)return;if(/pdf$/i.test(f.type)||/\.pdf$/i.test(f.name)){toast('PDF can\'t be read here yet — open it, select all (Ctrl+A), copy and paste into the box.');return;}
+  const p=curP();p.pnRaw=await f.text();save();readPharmanetBox();}
+function pnAddToHome(i){const p=curP();const r=pnCompare(p);const x=r&&r.notHome[i];if(!x)return;const d=x.d,part=d.parts.find(q=>q.current)||d.parts[0];
+  const g=(p.admission.meds.find(m=>isHomeG(m.group))||{}).group||'Home';const m=TPL['admission.meds']();
+  Object.assign(m,{name:d.name+' '+d.parts.filter(q=>q.current).map(q=>q.strength.toLowerCase()).join(' + '),dose:d.total&&!d.prn?'':'',freq:pnSent(part.last.sig),prn:d.prn,group:g,added:true,nameSet:true,dc:'Continue',why:'',src:'PharmaNet'});
+  m.dose=part.sig.hi!=null&&pnStrength(part.strength)?(+(part.sig.hi*pnStrength(part.strength).n).toFixed(2))+' '+pnStrength(part.strength).u:'';m.cls=medClass(m.name);
+  p.admission.meds.push(m);save();renderMain();toast('Added '+d.name+' to the home list — check the dose.');}
+function pnSection(p){const r=pnCompare(p);const box=`<textarea data-b="pnRaw" rows="4" placeholder="Paste the PharmaNet medication history here (all of it), or open / drop the downloaded file">${esc(p.pnRaw||'')}</textarea>
+    <div class="actions"><button class="pri" onclick="readPharmanetBox()">Read PharmaNet</button><button onclick="document.getElementById('pnFile').click()">📄 Open downloaded file</button><input type="file" id="pnFile" accept=".txt,.csv,.tsv,text/plain,.pdf" style="display:none" onchange="pharmanetFiles(this.files);this.value=''">
+    ${p.pn?`<button onclick="if(confirmArm('pn')){curP().pn=null;save();renderMain();}">Clear PharmaNet</button>`:''}<span class="mut">Read in this browser only. Replaces the previous PharmaNet record for this patient.</span></div>`;
+  const drop=`<div ondragover="event.preventDefault()" ondrop="event.preventDefault();pharmanetFiles(event.dataTransfer.files)">`;
+  if(!r)return sec('PharmaNet — compare with home meds',drop+box+'</div>',false);
+  const li=a=>a.map(x=>`<li>${x}</li>`).join('');const fl=pnFlags(r.sm);const ic={ctrl:'💊',chg:'✎',course:'⏳',blister:'📦'};
+  const cmp=`<div class="mcmp"><b>PharmaNet vs ${esc(r.home.label)}</b> <span class="mut">— ${r.sm.nFills} fills ${fmt(r.sm.oldest)}–${fmt(r.sm.newest)}${r.home.list.length?'':'. No home list yet: paste it in "Paste a medication list" with a "Home" heading, or add the meds below.'}</span>
+    <h4>Filled on PharmaNet, not on the ${esc(r.home.label)} (${r.notHome.length})</h4>${r.notHome.length?`<ul>${li(r.notHome.map((x,i)=>`<b>${esc(pnLine(x.d))}</b> <span class="mut">last fill ${fmt(x.d.lastDate)}${x.d.pres.length?' · '+esc(x.d.pres.join(', ')):''}</span> <button class="sm" onclick="pnAddToHome(${i})">+ Add to home list</button>`))}</ul>`:'<div class="ok">None — every current PharmaNet med is on the list.</div>'}
+    ${r.diff.length?`<h4>Different dose or directions (${r.diff.length})</h4><ul>${li(r.diff.map(x=>`<b>${esc(x.d.name)}</b>: PharmaNet ${esc(pnLine(x.d).replace(/^.*? — /,''))}${x.d.total?' ('+esc(pnAmt(x.d.total))+'/day)':''} → home list ${esc(mdesc(x.h))}${x.hd?' ('+esc(pnAmt(x.hd))+'/day)':''} <span class="${x.unclear?'mut':'kchg'}">— ${x.unclear?'check by hand':'different daily dose'}</span>`))}</ul>`:''}
+    ${r.noFill.length?`<h4>On the ${esc(r.home.label)}, no fill in this record (${r.noFill.length})</h4><div style="font-size:13px">${esc(r.noFill.map(m=>mname(m)).join(', '))} <span class="mut">— OTC, stopped, filled elsewhere, or not taking?</span></div>`:''}
+    ${r.same.length?`<div class="mut" style="font-size:12.5px;margin-top:4px">Matches (${r.same.length}): ${esc(r.same.map(x=>x.d.name).join(', '))}</div>`:''}
+    ${fl.length?`<h4>Worth knowing</h4><ul>${li(fl.map(f=>ic[f[0]]+' '+esc(f[1])))}</ul>`:''}
+    <div class="actions"><button class="sm pri" onclick="openModal('PharmaNet review',pnCompareText(pnCompare(curP())),'')">Copy for note</button><span class="mut">Matching is by drug name; daily doses are worked out from the directions — check anything unusual.</span></div></div>`;
+  const tbl=`<details><summary class="mgh">All PharmaNet medications (${r.sm.drugs.length})</summary><table class="mt" style="font-size:13px">${r.sm.drugs.map(d=>{const use=d.parts.filter(x=>x.current).length?d.parts.filter(x=>x.current):d.parts;
+      return `<tr style="${d.current?'':'opacity:.55'}"><td class="mn"><b>${esc(d.name)}</b> ${esc(use.map(x=>x.strength.toLowerCase()).join(' + '))}${d.current?'':' <span class="mut">(older)</span>'}</td><td>${esc(pnSent(use[0].last.sig))}</td><td class="mut">${fmt(d.lastDate)} · qty ${use.map(x=>x.last.qty).join('+')}${use[0].every?' · every ~'+use[0].every+' d':''}</td><td class="mut">${esc(d.pres.join(', '))}</td></tr>`;}).join('')}</table></details>`;
+  return sec(`PharmaNet — compare with home meds`,cmp+tbl+`<details style="margin-top:6px"><summary class="mgh">Load a new PharmaNet record</summary>${drop+box}</div></details>`,true);}
+
 const MEDGROUP=/^(Inpatient|Home|Prescriptions?|Documented|Outpatient|Continued|Discontinued|PRN medications|Scheduled|Continuous)\b[:\s]*/i;
 function parseMeds(text){const out=[];let group='';
   const SPLIT=/\s+(?=(?:[a-z]|[A-Z]{2,}[a-z])[A-Za-z\-]*(?:\s[a-zA-Z][A-Za-z\-]+){0,3}\s*(?:\([^)]*\))?\s*,\s*[<>]?[\d.]+)/;
@@ -423,7 +560,7 @@ function parseMeds(text){const out=[];let group='';
       if(/^[a-z][A-Za-z\-]*$/.test(body.trim())){carry+=(g?g[0]:'')+body.trim()+' ';return;}o.push(carry+f);carry='';});if(carry)o.push(carry.trim());
       return o.map(x=>{const g=x.match(/^(.*?)\b(Inpatient|Home|Prescriptions?|Documented|Outpatient)\s+(.*)$/);return g&&!g[1].trim()?x:x;});};
   String(text||'').split(/\r?\n/).forEach(line=>glue(line.split(SPLIT)).forEach(e=>{e=e.replace(/^\s*[-•*\d.)]+\s+/,'').trim();if(!e)return;
-    const g=e.match(MEDGROUP);if(g){group=g[1];e=e.slice(g[0].length).trim();}if(!e||NOTMED.test(e))return;
+    const g=e.match(MEDGROUP);if(g){group=g[1];e=e.slice(g[0].length).trim();if(/^(medications?|meds|medication list|list)\s*:?$/i.test(e))return;}if(!e||NOTMED.test(e))return;
     if(!/\d/.test(e)&&!/,/.test(e)){if(e.length<40&&!/[a-z]{3,}\s+[a-z]{3,}\s+[a-z]{3,}/.test(e))group=e.replace(/:$/,'');else if(e.length<60)out.push({name:e,dose:'',route:'',freq:'',prn:false,group,cls:medClass(e),dc:'Continue'});return;}
     e=e.replace(/(\d),(\d{3})(?!\d)/g,'$1$2'); // 1,500 mg -> 1500 mg
     const parts=[];{let d=0,cur='';for(const ch of e){if(ch==='(')d++;if(ch===')')d=Math.max(0,d-1);if(ch===','&&!d){parts.push(cur.trim());cur='';}else cur+=ch;}parts.push(cur.trim());} // commas inside (...) stay in the name
@@ -577,19 +714,39 @@ function flowsheetLabs(text){const out=[];let hdr=null;
 function ocrLines(data){if(data.lines&&data.lines.length)return data.lines;const ws=(data.words||[]).slice().sort((a,b)=>a.bbox.y0-b.bbox.y0),out=[];
   ws.forEach(w=>{const l=out.find(x=>Math.abs(x.y-w.bbox.y0)<(w.bbox.y1-w.bbox.y0)*0.6);if(l)l.words.push(w);else out.push({y:w.bbox.y0,words:[w]});});
   out.forEach(l=>l.words.sort((a,b)=>a.bbox.x0-b.bbox.x0));return out;}
+/* Results Review headers written as separate words, with the time cut off: "27 NOV 2026 0...", "Today 11:25", "Yesterday 08:10".
+   OCR may also run them together ("24NOV", "20261..."). Returns [{x,label}] in reading order. */
+function spacedDates(ws){const out=[],re=new RegExp(`^(\\d{1,2})(${MONS})[a-z]*(\\d{4})`,'i');
+  for(let k=0;k<ws.length;k++){const t=ws[k].text.trim(),nx=ws[k+1]?ws[k+1].text.trim():'';
+    if(/^(today|yesterday)$/i.test(t)){const d=new Date();if(/^y/i.test(t))d.setDate(d.getDate()-1);
+      const iso=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+      out.push({x:ws[k].bbox.x0,label:iso+(/^\d{1,2}:\d{2}$/.test(nx)?' '+nx:'')});continue;}
+    if(!/^\d{1,2}/.test(t))continue;
+    for(let n=1;n<=3&&k+n<=ws.length;n++){const j=ws.slice(k,k+n).map(w=>w.text.trim()).join('');const m=j.match(re);
+      if(m){out.push({x:ws[k].bbox.x0,label:m[1]+'-'+m[2].slice(0,3)+'-'+m[3]});k+=n-1;break;}}}
+  return out;}
+/* Results Review prints the unit after the test name ("Sodium Level  mmol/L"), and OCR garbles it ("mmoliL", "mimini1.73 sqm"):
+   drop unit-looking words from the end, and tidy names the screen cuts short. */
+function unitless(n){const ws=n.split(/\s+/);const U=/\/|^[mµu]?mo[l1i]|^u[\/il1]?[lL]$|^sq|^m?[lL]$|^\d+(\.\d+)?$|\d\.\d|^min|^mi[mn]/i;
+  while(ws.length>1&&U.test(ws[ws.length-1]))ws.pop();
+  return ws.join(' ').replace(/^e\s*glomer.*$/i,'eGFR').replace(/^Carbon Dioxide T\W*$/i,'Carbon Dioxide Total').replace(/\bP[S5]P\b/,'P5P').replace(/\.{2,}$/,'').trim();}
 function ocrTable(data,colorAt){const lines=ocrLines(data||{});
   const DW=new RegExp(`^[^0-9]*(\\d{1,2}-(?:${MONS})[a-z]*-\\d{4}|\\d{4}-\\d{2}-\\d{2}|\\d{1,2}\\/\\d{1,2}\\/\\d{2,4})(\\d{1,2}:\\d{2})?\\W*$`,'i');
   let hi=-1,cols=null;for(let i=0;i<lines.length;i++){const ws=(lines[i].words||[]).filter(w=>DW.test(w.text.trim()));if(ws.length>=2){hi=i;cols=ws;break;}}
-  if(!cols)return null;
-  const hw=lines[hi].words,col=cols.map(w=>{const m=w.text.trim().match(DW);const k=hw.indexOf(w);const nx=hw[k+1];
-    const tm=m[2]||(nx&&/^\d{1,2}:\d{2}$/.test(nx.text.trim())?nx.text.trim():'');return {x:w.bbox.x0,label:m[1]+(tm?' '+tm:'')};});
+  let col=null;
+  if(cols){const hw=lines[hi].words;col=cols.map(w=>{const m=w.text.trim().match(DW);const k=hw.indexOf(w);const nx=hw[k+1];
+    const tm=m[2]||(nx&&/^\d{1,2}:\d{2}$/.test(nx.text.trim())?nx.text.trim():'');return {x:w.bbox.x0,label:m[1]+(tm?' '+tm:'')};});}
+  else{for(let i=0;i<lines.length&&!col;i++){const c=spacedDates(lines[i].words||[]);if(c.length>=2){hi=i;col=c;}}}
+  if(!col)return null;
   const tol=Math.max(8,(col[1].x-col[0].x)*0.15);
   const rows=['Lab\t'+col.map(c=>c.label).join('\t')];
   lines.slice(hi+1).forEach(l=>{const name=[],cells=col.map(()=>[]);
     (l.words||[]).forEach(w=>{const t=w.text.trim();if(!t)return;if(w.bbox.x1<col[0].x-tol/2){name.push(t);return;}
       let k=-1;col.forEach((c,ci)=>{if(w.bbox.x0>=c.x-tol)k=ci;});if(k<0)name.push(t);else cells[k].push(w);});
     const nm=name.join(' ').replace(/^[^A-Za-z]+/,'').replace(/[\[\]|]+/g,'').trim();if(!nm)return;
-    const vals=cells.map(ws=>{const v=ws.find(w=>/\d/.test(w.text));if(!v)return null;
+    const numRow=cells.some(ws=>ws.some(w=>/\d/.test(w.text)));
+    const vals=cells.map(ws=>{const v=ws.find(w=>/\d/.test(w.text));
+      if(!v){const u=numRow&&ws.find(w=>/^[A-Za-z0-9@®©$&%]{1,3}$/.test(w.text.trim()));if(u&&data.suspects)data.suspects.push(u);return null;}
       const num=(v.text.replace(/,/g,'.').match(/[<>]?\d+(?:\.\d+)?/)||[])[0];if(!num)return null;
       let flag=colorAt?colorAt(v.bbox):'';if(!flag){const pf=ws.map(w=>w.text).join(' ').match(/\((HH|LL|H|L|C)\)/);if(pf)flag=pf[1];}
       return {num,flag};});
@@ -601,17 +758,35 @@ function ocrTable(data,colorAt){const lines=ocrLines(data||{});
     const ns=vals.filter(Boolean).map(v=>+v.num.replace(/[<>]/,'')).sort((a,b)=>a-b);
     if(ns.length>=3){const med=ns[ns.length>>1];vals.forEach(v=>{if(!v)return;const n=+v.num.replace(/[<>]/,'');if(med>0&&(n<med/4||n>med*4))v.chk=1;});}
     const nm2=nm.replace(/^l(?=[a-z])/,'L').replace(/\blon/g,'Ion').replace(/^./,c=>c.toUpperCase()).replace(/Monogytes/,'Monocytes');
-    rows.push(nm2+'\t'+vals.map(v=>v?v.num+(v.flag?' ('+v.flag+')':'')+(v.chk?' ⚠check':''):'').join('\t'));});
+    const nm3=unitless(nm2);
+    rows.push(nm3+'\t'+vals.map(v=>v?v.num+(v.flag?' ('+v.flag+')':'')+(v.chk?' ⚠check':''):'').join('\t'));});
   return rows.join('\n');}
+/* Screenshot clean-up before OCR. PowerChart Results Review has grey headers, grey label text, orange/blue values with arrow icons and
+   grid lines; plain grayscale reads it badly. Here: ink = dark text or strongly coloured text → black, everything else white;
+   thin full-width/height lines (grid) are dropped; thick dark bars (white text on a dark header) are flipped to dark-on-white. */
+function inkMask(px,out,W,H){const ink=new Uint8Array(W*H);
+  for(let i=0,k=0;k<W*H;i+=4,k++){const r=px[i],g=px[i+1],b=px[i+2],y=0.299*r+0.587*g+0.114*b,sat=Math.max(r,g,b)-Math.min(r,g,b);ink[k]=(y<170||(sat>80&&y<215))?1:0;}
+  const rowF=new Float32Array(H);for(let y=0;y<H;y++){let n=0;for(let x=0;x<W;x++)n+=ink[y*W+x];rowF[y]=n/W;}
+  for(let y=0;y<H;){if(rowF[y]<=0.5){y++;continue;}let e=y;while(e<H&&rowF[e]>0.5)e++;
+    const thick=e-y>Math.max(4,H/150);for(let yy=y;yy<e;yy++)for(let x=0;x<W;x++){const k=yy*W+x;ink[k]=thick?1-ink[k]:0;}y=e;}
+  for(let x=0;x<W;x++){let n=0;for(let y=0;y<H;y++)n+=ink[y*W+x];if(n/H>0.5)for(let y=0;y<H;y++)ink[y*W+x]=0;}
+  for(let k=0,i=0;k<W*H;k++,i+=4){const v=ink[k]?0:255;out[i]=out[i+1]=out[i+2]=v;out[i+3]=255;}}
 async function ocrImage(f){const bm=await createImageBitmap(f);const sc=bm.width<1400?3:bm.width<2400?2:1;
   const cv=document.createElement('canvas');cv.width=bm.width*sc;cv.height=bm.height*sc;const cx=cv.getContext('2d',{willReadFrequently:true});cx.imageSmoothingQuality='high';cx.drawImage(bm,0,0,cv.width,cv.height);
   const img=cx.getImageData(0,0,cv.width,cv.height),px=img.data;
   const gray=document.createElement('canvas');gray.width=cv.width;gray.height=cv.height;const gx=gray.getContext('2d');const gi=gx.createImageData(cv.width,cv.height);
-  for(let i=0;i<px.length;i+=4){const y=0.299*px[i]+0.587*px[i+1]+0.114*px[i+2];gi.data[i]=gi.data[i+1]=gi.data[i+2]=y;gi.data[i+3]=255;}gx.putImageData(gi,0,0);
+  inkMask(px,gi.data,cv.width,cv.height);gx.putImageData(gi,0,0);
   const colorAt=b=>{let R=0,G=0,B=0,n=0;for(let y=Math.max(0,b.y0|0);y<Math.min(cv.height,b.y1|0);y++)for(let x=Math.max(0,b.x0|0);x<Math.min(cv.width,b.x1|0);x++){const k=(y*cv.width+x)*4;if(px[k]+px[k+1]+px[k+2]<600){R+=px[k];G+=px[k+1];B+=px[k+2];n++;}}
     if(n<4)return '';R/=n;G/=n;B/=n;if(B>R+50&&B>G+40)return 'L';if(R>B+60&&R>G+60&&G<110)return 'C';if(R>B+60&&R>=G)return 'H';return '';};
   const w=await Tesseract.createWorker('eng');try{await w.setParameters({tessedit_pageseg_mode:'6',preserve_interword_spaces:'1'});const r=await w.recognize(gray);
-    return ocrTable(r.data,colorAt)||fixOCR(r.data.text);}finally{try{await w.terminate();}catch(e){}}}
+    // a number touching an icon (comment flag, coloured arrow) can come back as letters ("Sm" for 5, "OB" for 33): read just that cell again, digits only
+    r.data.suspects=[];let t=ocrTable(r.data,colorAt);const sus=r.data.suspects.slice(0,40);
+    if(t&&sus.length){await w.setParameters({tessedit_pageseg_mode:'7',tessedit_char_whitelist:'0123456789.<>'});
+      for(const u of sus){const b=u.bbox,ph=(b.y1-b.y0)*0.4;
+        const q=await w.recognize(gray,{rectangle:{left:Math.max(0,b.x0-ph|0),top:Math.max(0,b.y0-ph|0),width:(b.x1-b.x0+2*ph)|0,height:(b.y1-b.y0+2*ph)|0}});
+        const d=(String(q.data.text||'').match(/[<>]?\d+(?:\.\d+)?/)||[])[0];if(d)u.text=d;}
+      r.data.suspects=null;t=ocrTable(r.data,colorAt);}
+    return t||fixOCR(r.data.text);}finally{try{await w.terminate();}catch(e){}}}
 document.addEventListener('paste',e=>{if(S.view||S.tab!=='labs'||!curP())return;const cd=e.clipboardData||{};
   let fs=[...(cd.items||[])].filter(i=>i.kind==='file'&&/^image\//.test(i.type)).map(i=>i.getAsFile()).filter(Boolean);
   if(!fs.length)fs=[...(cd.files||[])].filter(f=>/^image\//.test(f.type));
@@ -1030,6 +1205,7 @@ meds(p){tidyMeds(p);const ms=p.admission.meds;const groups=[...new Set(ms.map(m=
   return sec(`Medications (${ms.length})`,ms.length?cmp+(firstInpt?'':ivfBlock)+groups.map(block).join('')
       +`<div class="mut" style="margin-top:6px">Click a dose, route or frequency to correct it (the comparison updates when you leave the box). Set "At discharge" for any med you stop, change, hold or start — it goes into the discharge summary's medication changes.</div>`
       :'<div class="mut">No medications yet. Press Summarize admission on the Admission tab, or paste a med list below.</div>')
+  +pnSection(p)
   +sec('Paste a medication list',`<textarea data-b="admission.medsRaw" rows="5" placeholder="Paste the med list (PowerChart Medications / admission med rec)">${esc(p.admission.medsRaw)}</textarea><div class="actions"><button class="pri" onclick="parseMedsBox()">Read medications</button><span class="mut">Replaces the list above.</span></div>`,!ms.length);
 },
 labs(p){const gs=labGroups(p);const show=p.labsAbnOnly?gs.filter(x=>x.vals.some(isAbn)):gs;
