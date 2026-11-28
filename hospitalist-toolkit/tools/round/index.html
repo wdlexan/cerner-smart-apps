@@ -774,7 +774,7 @@ function addSuggestion(kind,ci,ii){const c=COND.find(x=>x.id===ci);if(!c)return;
 function addNote(){const p=curP();const d=p.noteDraft;if(!d.text.trim()){toast('Write the note first.');return;}
   const ei=d.editId?p.notes.findIndex(n=>n.id===d.editId):-1;
   if(ei>=0)Object.assign(p.notes[ei],{date:d.date||p.notes[ei].date,text:d.text,course:d.course,edited:Date.now()});else p.notes.push({id:uid(),date:d.date||todayStr(),text:d.text,course:d.course});
-  const mm=[applyMOST(p,d.text),applyVTE(p,d.text)].filter(Boolean).join('; ');p.noteDraft={date:todayStr(),text:'',course:''};const lc=scanLines(p);save();renderMain();const f=testsInNotes(p).length;toast((ei>=0?'Note updated':'Note saved')+(mm?' — '+mm:'')+(lc.length?' — Lines: '+lc.join(', '):'')+(f?' — '+f+' ordered test'+(f>1?'s':'')+' found: add them on Tests to review.':'.'));}
+  const mm=[applyMOST(p,d.text),applyVTE(p,d.text)].filter(Boolean).join('; ');p.noteDraft={date:todayStr(),text:'',course:''};const lc=scanLines(p);save();renderMain();const f=testsInNotes(p).length;toast((ei>=0?'Note updated':'Note saved')+(mm?' — '+mm:'')+(lc.length?' — Lines: '+lc.join(', '):'')+(()=>{const cs=consultSuggestions(p).filter(x=>!x.have);return cs.length?' — Suggested consult: '+cs.map(x=>x.svc).join(', ')+' (see top of this tab)':'';})()+(f?' — '+f+' ordered test'+(f>1?'s':'')+' found: add them on Tests to review.':'.'));}
 function editNote(i){const p=curP();const n=p.notes[i];if(!n)return;if(!n.id)n.id=uid();
   if(p.noteDraft.text.trim()&&p.noteDraft.editId!==n.id&&!confirmArm('editnote')){toast('Today’s note has unsaved text — press Edit again to replace it with this note.');return;}
   p.noteDraft={date:n.date,text:n.text,course:n.course||'',editId:n.id};save();renderMain();
@@ -903,6 +903,44 @@ function scanLines(p,force){if(!p||!p.basics)return [];p._lineScan=p._lineScan||
       if(f.act==='rm'){const i=L.findIndex(l=>l.type===f.type&&(!l.inserted||!x.date||l.inserted<=x.date));if(i>=0){L.splice(i,1);ch.push(`${f.type} removed (${x.lab})`);}}
       else if(!L.some(l=>l.type===f.type)){L.push({type:f.type,inserted:x.date||todayStr(),plan:'',auto:true,src:x.lab,why:trunc(f.text,120)});ch.push(`${f.type} (${x.lab})`);}});});
   if(ch.length)save();return ch;}
+/* ---- "complex X" / "complicated X" in a note → suggest a consult to the matching service ---- */
+const CX_MAP=[['Neurology',/^(?:neuro\w*|stroke|tia|seizure\w*|epilep\w*|neuromuscular|movement|parkinson\w*|headache|ms\b|myasthenia)/i],
+ ['Infectious Diseases',/^(?:infect\w*|id\b|sepsis|septic|bacter\w*|endocarditis|osteomyelitis|abx|antibiotic\w*|antimicrobial|fung\w*|tb\b|hiv|cellulitis|abscess|bone and joint|prosthetic joint|uti|pyelo\w*|pneumonia)/i],
+ ['Cardiology',/^(?:cardi\w*|heart|hf\b|chf|hfref|hfpef|af\b|afib|arrhythmi\w*|acs|chest pain|valv\w*|syncope|brady\w*|tachy\w*)/i],
+ ['Nephrology',/^(?:renal|kidney|nephr\w*|aki|ckd|lytes|electrolyte\w*|hypo?natr\w*|hyper?kal\w*|hyponatremia|acid[- ]?base|dialysis)/i],
+ ['Respirology',/^(?:resp\w*|lung|pulm\w*|copd|asthma|ild|airway|pleural|effusion|ventilat\w*|bipap|niv|oxygen|o2)/i],
+ ['Hepatology',/^(?:liver|hepat\w*|cirrho\w*|ascites)/i],
+ ['Gastroenterology',/^(?:gi\b|gastro\w*|bowel|ibd|crohn\w*|colitis|bleed\w*|gib|ugib|pancrea\w*|biliary|dysphagia)/i],
+ ['Endocrinology',/^(?:endo\w*|diabet\w*|dm\b|glyc\w*|insulin|sugars?|thyroid|adrenal|pituitar\w*|calcium|hypercalc\w*)/i],
+ ['Hematology',/^(?:heme|haem\w*|hem\w*tolog\w*|anemi\w*|anaemi\w*|coag\w*|bleeding disorder|thrombo\w*|platelet\w*|hit\b|clot\w*|anticoag\w*)/i],
+ ['Oncology',/^(?:onc\w*|cancer|malignan\w*|tumou?r|metasta\w*|chemo\w*)/i],
+ ['Psychiatry',/^(?:psych\w*|mental|behavio\w*|mood|depress\w*|capacity|agitation|suicid\w*)/i],
+ ['Geriatrics',/^(?:geri\w*|frail\w*|delirium|dementia|cognit\w*|falls?|polypharm\w*)/i],
+ ['Palliative Care',/^(?:pall\w*|symptom\w*|pain|goals? of care|goc|end[- ]of[- ]life|eol|comfort)/i],
+ ['Rheumatology',/^(?:rheum\w*|vasculit\w*|autoimmun\w*|lupus|sle\b|gout|arthritis|inflammat\w*)/i],
+ ['Dermatology',/^(?:derm\w*|skin|rash\w*)/i],['Plastic Surgery',/^(?:wound\w*|pressure (?:injur|ulcer)\w*)/i],
+ ['General Surgery',/^(?:surg\w*|abdo\w*|bowel obstruction|sbo|hernia|cholecyst\w*|appendic\w*)/i],['Orthopedics',/^(?:ortho\w*|fracture\w*|hip|bone|spine|joint)/i],
+ ['Urology',/^(?:uro\w*|urinary|retention|hematuria|prostat\w*|stone\w*|catheter)/i],['Vascular Surgery',/^(?:vascular|limb|pvd|pad|aneurysm|ischemic limb)/i],
+ ['Addictions',/^(?:addict\w*|substance|withdrawal|alcohol\w*|etoh|opioid use|oud|aud)/i],
+ ['Social Work',/^(?:social\w*|dispo\w*|discharge\w*|placement|home situation|family situation|housing|homeless\w*|caregiver\w*)/i]];
+function consultSuggestions(p){const src=[...(p.notes||[]).map(n=>({date:n.date,text:(n.text||'')+'\n'+(n.course||'')})),{date:(p.noteDraft||{}).date||todayStr(),text:(p.noteDraft||{}).text||'',draft:true}];
+  const out=[],dis=p.consultDismiss||[];
+  src.forEach(x=>{const re=/\b(?:complex|complicated)\s+((?:[a-z\/'-]+[ \t]+){0,2}[a-z\/'-]+)/gi;let m;const T=String(x.text||'');
+    while((m=re.exec(T))){const words=m[1].split(/\s+/);let svc=null,phr='';
+      for(let k=0;k<words.length&&!svc;k++){const w=words.slice(k).join(' ');const f=CX_MAP.find(c=>c[1].test(w));if(f){svc=f[0];phr=m[0].split(/\s+/)[0]+' '+words.slice(0,k+1).join(' ');}}
+      if(!svc)continue;const sent=(T.slice(0,m.index).split(/[.\n]/).pop()+T.slice(m.index).split(/[.\n]/)[0]).trim();
+      if(dis.includes(svc)||out.some(o=>o.svc===svc))continue;
+      const have=(p.consults||[]).some(c=>c.service===svc)||(p.tasks||[]).some(t=>t.cat==='Consult'&&t.text.toLowerCase().includes(svc.toLowerCase()));
+      out.push({svc,phrase:phr,sent:trunc(sent,140),date:x.date,draft:!!x.draft,have});}});
+  return out;}
+function suggestConsultAdd(svc){const p=curP();const s=consultSuggestions(p).find(x=>x.svc===svc);if(!s)return;
+  p.tasks.push({cat:'Consult',text:`${svc} consult — ${s.sent}`,due:todayStr(),done:false});
+  p.consults=p.consults||[];if(!p.consults.some(c=>c.service===svc))p.consults.push({service:svc,consultant:'',date:todayStr(),status:'Requested',question:s.sent,recs:[],followup:'',text:'',added:todayStr()});
+  save();renderMain();toast(`${svc} consult added to To-do (with a Consult message button) and to the Consults tab as Requested.`);}
+function suggestConsultDismiss(svc){const p=curP();p.consultDismiss=[...new Set([...(p.consultDismiss||[]),svc])];save();renderMain();}
+function consultSuggestBox(p){const ss=consultSuggestions(p).filter(s=>!s.have);if(!ss.length)return '';
+  return `<div class="card" style="border-left:4px solid var(--acc);padding:8px 12px;margin-bottom:8px"><b>Suggested consult${ss.length>1?'s':''}</b> <span class="mut">— from "complex …" in your notes</span>
+    <div class="chips" style="margin-top:6px">${ss.map(s=>`<span style="display:inline-flex;gap:2px;align-items:center"><button class="chip" style="background:var(--acc2);border-color:var(--acc)" title="${esc(s.sent)}" onclick="suggestConsultAdd('${s.svc}')">+ Consult ${esc(s.svc)} <span class="mut">(“${esc(s.phrase)}”${s.draft?', today’s note':', '+esc(fmt(s.date))})</span></button><button class="x" title="Not needed — hide this suggestion" onclick="suggestConsultDismiss('${s.svc}')">✕</button></span>`).join('')}</div></div>`;}
 const VIEWS={
 admission(p){const d=p.admission.detected;const conds=detectConds(p);
   return sec('Paste admission note',`<textarea data-b="admission.raw" rows="9" placeholder="Paste the admission H&P / consult note here">${esc(p.admission.raw)}</textarea>
@@ -974,7 +1012,7 @@ basics(p){const b='basics.';
      <label class="f">Consultants following<textarea data-b="basics.consultants" rows="2" placeholder="e.g. Cardiology, Ortho">${esc(p.basics.consultants)}</textarea></label></div>`);
 },
 notes(p){const d=p.noteDraft;const sorted=p.notes.map((n,i)=>({n,i})).sort((a,b)=>a.n.date<b.n.date?1:-1);
-  return sec('Today’s note',`<div class="phead"><label class="mut">Date ${B('noteDraft.date',d.date,'','date')}</label><button class="sm" onclick="soapTemplate()">Insert SOAP + problem list</button><button class="sm" onclick="carryForward()">Copy last note forward</button>${p.watch.length?`<button class="sm" onclick="watchToNote()" title="Add the Watch for items (${p.watch.length}) to this note">+ Watch-for list (${p.watch.length})</button>`:''}</div>
+  return consultSuggestBox(p)+sec('Today’s note',`<div class="phead"><label class="mut">Date ${B('noteDraft.date',d.date,'','date')}</label><button class="sm" onclick="soapTemplate()">Insert SOAP + problem list</button><button class="sm" onclick="carryForward()">Copy last note forward</button>${p.watch.length?`<button class="sm" onclick="watchToNote()" title="Add the Watch for items (${p.watch.length}) to this note">+ Watch-for list (${p.watch.length})</button>`:''}</div>
       <textarea data-b="noteDraft.text" rows="9" style="margin-top:6px" placeholder="S / O / A&P …">${esc(d.text)}</textarea>
       <label class="f" style="margin-top:6px">One line for the hospital course (used in handover and discharge summary)${B('noteDraft.course',d.course,'e.g. Febrile overnight; switched ceftriaxone → pip-tazo; CT shows small effusion','text','','style="width:100%"')}</label>
       <div class="actions">${d.editId&&p.notes.some(n=>n.id===d.editId)?`<button class="pri" onclick="addNote()">Update note</button><button onclick="cancelEdit()">Cancel edit</button><span class="mut">Editing the saved note from ${esc(d.date)}</span>`:'<button class="pri" onclick="addNote()">Save note</button>'}</div>`)
@@ -987,7 +1025,7 @@ tasks(p){const t=todayStr();const cats=['Consult','Call family','Order test','Re
      ${!x.done&&x.due&&x.due<t?'<span class="flag red">Overdue</span>':''}${!x.done&&x.due===t?'<span class="flag amb">Today</span>':''}
      ${x.cat==='Consult'?`<button class="sm" onclick="consultMsg(${i})">Consult message</button>`:''}${x.cat==='Call family'&&p.basics.contacts?`<span class="mut">📞 ${esc(trunc(p.basics.contacts,60))}</span>`:''}${X('tasks',i)}</div>`;
   const all=p.tasks.map((x,i)=>({x,i}));const open=all.filter(o=>!o.x.done).sort((a,b)=>(a.x.due||'9')<(b.x.due||'9')?-1:1);const done=all.filter(o=>o.x.done);
-  return sec('Things to do',`<div class="chips" style="margin-bottom:8px">${cats.map(c=>`<button class="chip" onclick="addItem('tasks',{cat:'${c}'})">+ ${c}</button>`).join('')}</div><div class="chips" style="margin-bottom:8px"><span class="mut" style="align-self:center">Order a test:</span>${['Blood work','Blood cultures','Urine culture','CT','MRI','Ultrasound','X-ray','Echo','Pathology / biopsy','Send-out lab'].map(t=>`<button class="chip" onclick="addItem('tasks',{cat:'Order test',text:'${t} '})">+ ${t}</button>`).join('')}</div>${open.map(row).join('')||'<div class="mut">Nothing open.</div>'}`)
+  return consultSuggestBox(p)+sec('Things to do',`<div class="chips" style="margin-bottom:8px">${cats.map(c=>`<button class="chip" onclick="addItem('tasks',{cat:'${c}'})">+ ${c}</button>`).join('')}</div><div class="chips" style="margin-bottom:8px"><span class="mut" style="align-self:center">Order a test:</span>${['Blood work','Blood cultures','Urine culture','CT','MRI','Ultrasound','X-ray','Echo','Pathology / biopsy','Send-out lab'].map(t=>`<button class="chip" onclick="addItem('tasks',{cat:'Order test',text:'${t} '})">+ ${t}</button>`).join('')}</div>${open.map(row).join('')||'<div class="mut">Nothing open.</div>'}`)
   +sec(`Done (${done.length})`,done.map(row).join('')||'<div class="mut">None yet.</div>',false);
 },
 pending(p){const t=todayStr(),we=S.settings.weekEnd;
@@ -1138,7 +1176,7 @@ VIEWS.imaging=function(p){p.imaging=p.imaging||[];const flt=p.imgFilter||'';
   +(p.imaging.length&&!list.length?'<div class="mut">No reports match this filter.</div>':'');};
 
 /* ---- Specialist consults ---- */
-const SERVICES=['Cardiology','Nephrology','Respirology','Gastroenterology','Hepatology','Infectious Diseases','Neurology','Endocrinology','Hematology','Oncology','Rheumatology','Geriatrics','Psychiatry','Palliative Care','General Surgery','Orthopedics','Urology','Vascular Surgery','Neurosurgery','Plastic Surgery','Thoracic Surgery','Cardiac Surgery','ENT','Ophthalmology','Dermatology','Gynecology','ICU / Critical Care','Physiatry / Rehab','Interventional Radiology','Thrombosis','Addictions','Stroke','Other'];
+const SERVICES=['Cardiology','Nephrology','Respirology','Gastroenterology','Hepatology','Infectious Diseases','Neurology','Endocrinology','Hematology','Oncology','Rheumatology','Geriatrics','Psychiatry','Palliative Care','General Surgery','Orthopedics','Urology','Vascular Surgery','Neurosurgery','Plastic Surgery','Thoracic Surgery','Cardiac Surgery','ENT','Ophthalmology','Dermatology','Gynecology','ICU / Critical Care','Physiatry / Rehab','Interventional Radiology','Thrombosis','Addictions','Stroke','Social Work','Other'];
 const SVC_RE=[['Cardiology',/cardiolog|\bCCU\b|\bheart function/i],['Nephrology',/nephrolog|renal (service|consult)|kidney (service|consult)/i],['Respirology',/respirolog|pulmonolog|respiratory medicine/i],['Gastroenterology',/gastroenterolog|\bGI (service|consult)/i],['Hepatology',/hepatolog/i],['Infectious Diseases',/infectious disease|\bID (service|consult)/i],['Neurology',/neurolog(?!ical)/i],['Endocrinology',/endocrin/i],['Hematology',/h(a)?ematolog|thrombosis service/i],['Oncology',/oncolog/i],['Rheumatology',/rheumatolog/i],['Geriatrics',/geriatric/i],['Psychiatry',/psychiatr|consultation[- ]liaison/i],['Palliative Care',/palliative/i],['General Surgery',/general surgery|acute care surgery/i],['Orthopedics',/orthop(a)?edic/i],['Urology',/urolog/i],['Vascular Surgery',/vascular surg/i],['Neurosurgery',/neurosurg/i],['ICU / Critical Care',/\bICU\b|critical care|intensiv/i],['Physiatry / Rehab',/physiatr|rehab/i],['Addictions',/addiction|\bACT\b team|substance use/i],['Stroke',/stroke (service|team|neurolog)/i],['ENT',/\bENT\b|otolaryng/i],['Thoracic Surgery',/thoracic surg/i],['Cardiac Surgery',/cardiac surg/i],['Plastic Surgery',/plastic surg/i],['Ophthalmology',/ophthalm/i],['Dermatology',/dermatolog/i],['Gynecology',/gyn(a)?ecolog/i],['Interventional Radiology',/interventional radiolog|\bIR (consult|service)/i]];
 function consultService(t){const h=String(t||'').slice(0,600);const f=SVC_RE.find(s=>s[1].test(h))||SVC_RE.find(s=>s[1].test(t));return f?f[0]:'Other';}
 function consultDr(t){const m=String(t||'').match(/\b(?:Dr\.?|Doctor)\s+([A-Z][A-Za-z'-]+(?:\s+[A-Z]\.?(?=\s))?(?:\s+[A-Z][A-Za-z'-]+)?)/);return m?'Dr. '+m[1].trim():'';}
