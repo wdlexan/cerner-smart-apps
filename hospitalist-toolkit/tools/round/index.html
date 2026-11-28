@@ -211,7 +211,7 @@ function trunc(t,n){t=String(t||'').replace(/\s+/g,' ').trim();return t.length>n
 function template(){return {id:uid(),name:'',room:'',mrn:'',age:'',sex:'',dob:'',phn:'',address:'',phone:'',cell:'',admitDate:todayStr(),reason:'',status:'active',
   admission:{raw:'',oneLiner:'',summary:'',problems:[],detected:null,meds:[],medsRaw:''},labs:[],labsRaw:'',labsAbnOnly:false,
   basics:{code:'',allergies:'',vte:'',diet:'',mobility:'',mobilityNote:'',isolation:'',contacts:'',fp:'',consultants:'',lines:[]},
-  tools:[],imaging:[],imagingRaw:'',imgFilter:'',consults:[],consultRaw:'',notes:[],noteDraft:{date:todayStr(),text:'',course:''},tasks:[],pending:[],abx:[],watch:[],
+  tools:[],imaging:[],imagingRaw:'',contactRaw:'',imgFilter:'',consults:[],consultRaw:'',notes:[],noteDraft:{date:todayStr(),text:'',course:''},tasks:[],pending:[],abx:[],watch:[],
   discharge:{edd:'',dispo:'',barriers:'',diagnosis:'',checklist:{},custom:[],medChanges:[],followup:[],ptWatch:[]}};}
 function ensure(p){const t=template();(function merge(a,b){for(const k in b){if(a[k]===undefined)a[k]=b[k];else if(b[k]&&typeof b[k]==='object'&&!Array.isArray(b[k])&&a[k]&&typeof a[k]==='object')merge(a[k],b[k]);}})(p,t);return p;}
 const curP=()=>S.patients.find(p=>p.id===S.cur);
@@ -868,6 +868,9 @@ const VIEWS={
 admission(p){const d=p.admission.detected;const conds=detectConds(p);
   return sec('Paste admission note',`<textarea data-b="admission.raw" rows="9" placeholder="Paste the admission H&P / consult note here">${esc(p.admission.raw)}</textarea>
      <div class="actions"><button class="pri" onclick="summarizeAdmission()">Summarize admission</button><button onclick="aiAdmission()">Copy as AI prompt</button><button onclick="clearAdmission()" title="Wrong chart? Erase the pasted note, summary, problems and medications for this patient">Clear admission info</button><button onclick="hahToggle()" title="Hospital at Home admission note with the eligibility criteria (asks: caregiver or not)">🏠 Hospital at Home note</button><span class="mut">Summarize runs in this browser only — nothing is sent anywhere.</span></div>${hahPanel(p)}`,!p.admission.summary||!!(p.hah&&p.hah.open))
+  +sec('Paste contact info',`<textarea data-b="contactRaw" rows="4" placeholder="Paste family / SDM contacts from PowerChart (Patient Information → Contacts), the face sheet or a note, e.g.  Smith, Mark   Spouse   Emergency Contact, NOK   Home (250) 555-0199   Mobile 250-555-0123">${esc(p.contactRaw||'')}</textarea>
+     <div class="actions"><button class="pri" onclick="addContactsFromBox()">Add contacts</button><button onclick="document.getElementById('conInfoShot').click()">📷 Read a screenshot</button><input type="file" id="conInfoShot" accept="image/*" multiple style="display:none" onchange="contactShotFiles(this.files);this.value=''"><span class="mut" ondragover="event.preventDefault()" ondrop="event.preventDefault();contactShotFiles(event.dataTransfer.files)">or drop a screenshot on this line. Name, relationship, SDM / NOK / POA and phone numbers are pulled out; duplicates are skipped.</span></div>
+     <label class="f" style="margin-top:8px">Saved contacts (shown on the Patient list; one per line, edit freely)<textarea data-b="basics.contacts" rows="3" placeholder="Name (relationship, SDM) cell 250-555-0123">${esc(p.basics.contacts||'')}</textarea></label>`,!(p.basics.contacts||'').trim())
   +sec('Admission summary (edit freely)',`<label class="f">One-liner ${B('admission.oneLiner',p.admission.oneLiner,'e.g. 84M with CHF and CKD3 admitted with RLL pneumonia','text','','style="width:100%"')}</label>
      <label class="f" style="margin-top:6px">Summary<textarea data-b="admission.summary" rows="10">${esc(p.admission.summary)}</textarea></label>`)
   +sec('Active problems',p.admission.problems.map((x,i)=>`<div class="row">${LS('admission.problems',i,'status',['Active','Improving','Watching','Resolved'],x.status)}
@@ -1196,11 +1199,37 @@ function contactItems(p){let src=String((p.basics||{}).contacts||'').trim(),from
   if(!src&&p.admission&&p.admission.raw){const ls=String(p.admission.raw).split(/\r?\n/).filter(l=>/\b(next of kin|NOK|SDM|substitute decision|POA|power of attorney|emergency contact|contact person|primary contact|rep(?:resentative)? agreement)\b/i.test(l));
     if(ls.length){src=ls.slice(0,3).join('\n');fromNote=true;}}
   const parts=src.split(/\n|;\s*/).map(x=>x.trim()).filter(Boolean);
-  return parts.slice(0,3).map(x=>{const m=x.match(PHONE_RE);const phone=m?m[0].trim():'';
-    let who=x.replace(PHONE_RE,' ').replace(/\b(next of kin|NOK|SDM|substitute decision[- ]maker|emergency contact|contact person|primary contact|phone|tel|cell|home|mobile|contact)\b\s*[:\-]?/gi,' ').replace(/[,:;\-–\s]+$/,'').replace(/^[,:;\-–\s]+/,'').replace(/,\s*\)/g,')').replace(/\(\s*,?\s*\)/g,'').replace(/\(\s*/g,'(').replace(/\s{2,}/g,' ').trim();
+  return parts.slice(0,3).map(x=>{const ph=[];x.replace(PH_ALL,(a,l,n)=>{ph.push((l?({h:'home',c:'cell',m:'cell',mobile:'cell',w:'work'}[l.toLowerCase()]||l.toLowerCase())+' ':'')+n.trim());return a;});const phone=ph.join(' | ');
+    let who=x.replace(PH_ALL,' ').replace(/\s*\/\s*/g,' ').replace(/\b(next of kin|NOK|SDM|substitute decision[- ]maker|emergency contact|contact person|primary contact|phone|tel|cell|home|mobile|contact)\b\s*[:\-]?/gi,' ').replace(/[,:;\-–\s]+$/,'').replace(/^[,:;\-–\s]+/,'').replace(/\s{2,}/g,' ').replace(/\(\s*(?:,\s*)*/g,'(').replace(/(?:\s*,)*\s*\)/g,')').replace(/(?:,\s*){2,}/g,', ').replace(/\(\s*\)/g,'').trim();
     const role=(x.match(/\b(SDM|NOK|POA|rep(?:resentative)?)\b/i)||[])[1]||'';return {who:trunc(who,40),phone,role:role.toUpperCase(),fromNote};}).filter(c=>c.who||c.phone);}
 function contactCell(p){const cs=contactItems(p);if(!cs.length)return '<span class="flag amb" title="No family / SDM contact recorded (Basics tab)">?</span>';
-  return cs.map(c=>`<div style="margin-bottom:2px">${c.role?`<span class="badge" style="margin:0 3px 0 0">${esc(c.role)}</span>`:''}${esc(c.who)}${c.phone?`<div><a href="tel:${esc(c.phone.replace(/[^\d+x]/gi,''))}" style="white-space:nowrap">☎ ${esc(c.phone)}</a></div>`:''}</div>`).join('')+(cs[0].fromNote?'<div class="mut" style="font-size:10px">from admission note</div>':'');}
+  return cs.map(c=>`<div style="margin-bottom:2px">${c.role?`<span class="badge" style="margin:0 3px 0 0">${esc(c.role)}</span>`:''}${esc(c.who)}${c.phone?c.phone.split(' | ').map(ph=>`<div><a href="tel:${esc(ph.replace(/[^\d+x]/gi,''))}" style="white-space:nowrap">☎ ${esc(ph)}</a></div>`).join(''):''}</div>`).join('')+(cs[0].fromNote?'<div class="mut" style="font-size:10px">from admission note</div>':'');}
+/* ---- Paste contact info (PowerChart contacts / face sheet / note) → one clean line per person in Basics → contacts ---- */
+const REL_RE=/\b(spouse|husband|wife|partner|common[- ]law|son|daughter|step(?:son|daughter)|mother|father|mom|dad|parent|brother|sister|sibling|grand(?:son|daughter|child|mother|father)|niece|nephew|aunt|uncle|cousin|friend|neighbou?r|caregiver|guardian|public guardian|trustee|in[- ]law|son[- ]in[- ]law|daughter[- ]in[- ]law|ex[- ]?(?:wife|husband))\b/i;
+const ROLE_RE=/\b(SDM|substitute decision[- ]maker|NOK|next of kin|POA|power of attorney|rep(?:resentation)? agreement|representative|committee|emergency contact|primary contact)\b/gi;
+const PH_ALL=/(?:\b(home|cell|mobile|work|business|bus|office|h|c|w|m)\b\.?\s*(?:phone|ph|#)?\s*[:\-]?\s*)?((?:\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}(?:\s*(?:x|ext\.?)\s*\d{1,5})?)/gi;
+function parseContacts(raw){const lines=String(raw||'').replace(/^\s*(?:family\s*)?contacts?\s*[:\-]\s*/gim,'').replace(/(\d{4}(?:\s*(?:x|ext\.?)\s*\d{1,5})?(?:\s*\([^)]*\))?)\s*[,;]\s+(?=\D)/g,'$1\n').split(/\r?\n/).map(l=>l.replace(/\t+/g,'  ').trim()).filter(Boolean);
+  const hasNameLbl=lines.some(l=>/^(contact\s*)?name\s*[:\-]/i.test(l));const blocks=[];let cur=null;
+  lines.forEach(l=>{const startsNew=hasNameLbl?/^(contact\s*)?name\s*[:\-]/i.test(l):(/[A-Za-z]{2,}/.test(l.replace(PH_ALL,''))&&(!cur||cur.some(x=>PH_ALL.test(x))));PH_ALL.lastIndex=0;
+    if(startsNew||!cur){cur=[];blocks.push(cur);}cur.push(l);});
+  return blocks.map(b=>{const t=b.join('  ');PH_ALL.lastIndex=0;const phones=[];let m;while((m=PH_ALL.exec(t))){const lab=(m[1]||'').toLowerCase();const L={h:'home',c:'cell',m:'cell',mobile:'cell',w:'work',bus:'work',business:'work',office:'work'}[lab]||lab;if(!phones.some(x=>x.n.replace(/\D/g,'')===m[2].replace(/\D/g,'')))phones.push({l:L,n:m[2].trim()});}
+    let name='';const nm=t.match(/(?:contact\s*)?name\s*[:\-]\s*([^:]+?)(?=\s{2,}|\s+(?:relationship|relation|type|contact type|role|home|cell|mobile|work|business|phone|address)\b|$)/i);
+    let rest=t.replace(PH_ALL,' ');
+    if(nm)name=nm[1];else{const w=rest.replace(ROLE_RE,' ').replace(REL_RE,' ').replace(/\b(relationship|relation|contact type|type|role|phone|tel|address|priority|primary|secondary|yes|no)\b\s*:?/gi,' ').match(/[A-Z][A-Za-z'’-]+(?:,\s*[A-Z][A-Za-z'’-]+)?(?:\s+[A-Z][A-Za-z'’.-]+){0,2}/);name=w?w[0]:'';}
+    name=name.trim().replace(/[,;:]+$/,'');if(/^[^,]+,\s*[^,]+$/.test(name)){const [l,f]=name.split(/,\s*/);name=f+' '+l;}
+    name=name.replace(/\b([A-Z])([A-Z]+)\b/g,(x,a,b)=>a+b.toLowerCase());
+    const rel=(t.match(REL_RE)||[])[1]||'';const roles=[...new Set((t.match(ROLE_RE)||[]).map(r=>/substitute|sdm/i.test(r)?'SDM':/next of kin|nok/i.test(r)?'NOK':/power of attorney|poa/i.test(r)?'POA':/rep/i.test(r)?'Rep agreement':/emergency/i.test(r)?'emergency contact':'primary contact'))];
+    const tags=[rel.toLowerCase(),...roles].filter(Boolean).join(', ');
+    return {name,tags,phones,line:`${name||'Contact'}${tags?' ('+tags+')':''}${phones.length?' '+phones.map(x=>(x.l?x.l+' ':'')+x.n).join(' / '):''}`};}).filter(c=>c.name||c.phones.length);}
+function addContactsFromBox(){const p=curP();if(!p)return;const cs=parseContacts(p.contactRaw);if(!cs.length){toast('No names or phone numbers found — check the pasted text.');return;}
+  const have=String(p.basics.contacts||'');const digits=[];have.replace(PH_ALL,(a,l,n)=>{digits.push(n.replace(/\D/g,'').slice(-10));return a;});let n=0;
+  const add=cs.filter(c=>!(c.phones.length&&c.phones.every(x=>digits.includes(x.n.replace(/\D/g,'').slice(-10))))&&!(c.name&&!c.phones.length&&have.toLowerCase().includes(c.name.toLowerCase())));
+  if(add.length){p.basics.contacts=(have.trim()?have.trim()+'\n':'')+add.map(c=>c.line).join('\n');n=add.length;}
+  p.contactRaw='';save();renderMain();toast(n?`${n} contact${n>1?'s':''} added — check them below.`:'Those contacts are already saved.');}
+async function contactShotFiles(files){files=[...(files||[])].filter(f=>/^image\//.test(f.type));if(!files.length){toast('No image found — copy a screenshot first (Win+Shift+S).');return;}
+  const p=curP();if(!p)return;toast('Reading the screenshot… (first time takes ~10 s)');
+  try{await loadTess();let txt='';for(const f of files)txt+=(txt?'\n':'')+await ocrRows(f);p.contactRaw=((p.contactRaw||'').trim()?p.contactRaw.trim()+'\n':'')+txt.trim();save();renderMain();toast('Screenshot read — check the text, then press Add contacts.');}
+  catch(e){toast(e.message||'Could not read the screenshot.');}}
 function listView(){const t=todayStr(),we=S.settings.weekEnd;
   const act=S.patients.filter(p=>p.status==='active').sort((a,b)=>(a.room||'~').localeCompare(b.room||'~',undefined,{numeric:true}));
   const hide=S.listHide||'';
