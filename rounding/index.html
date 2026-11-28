@@ -9,7 +9,13 @@
 *{box-sizing:border-box}
 body{margin:0;font:14px/1.45 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg)}
 header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:8px 14px;background:var(--acc);color:#fff}
-header .brand{font-weight:700;font-size:16px;margin-right:auto}
+header .brand{font-weight:700;font-size:16px;margin-right:auto;display:flex;align-items:center;gap:14px}
+.vtabs{display:inline-flex;gap:4px}.vtabs button{font-size:13px;font-weight:600;border-radius:6px 6px 0 0;padding:4px 12px;background:rgba(255,255,255,.12)}.vtabs button.on{background:#fff;color:var(--acc);border-color:#fff}
+table.plist{border-collapse:collapse;width:100%;font-size:12.5px}table.plist th{text-align:left;background:var(--acc2);position:sticky;top:0;padding:5px 6px;border-bottom:2px solid var(--line);white-space:nowrap}
+table.plist td{padding:6px;border-bottom:1px solid var(--line);vertical-align:top}table.plist tr:hover td{background:#fafcfc}
+table.plist .liss{min-width:180px;max-width:260px}table.plist td:nth-child(1),table.plist td:nth-child(3){white-space:nowrap}table.plist .liss ul{margin:3px 0 0;padding-left:16px}table.plist .ltodo{min-width:170px;max-width:250px}
+.lchk{display:flex;gap:4px;align-items:flex-start;margin-bottom:4px;cursor:pointer}.lchk input{margin-top:2px}.laddt{width:100%;font-size:12px;padding:2px 5px;margin-top:2px;border-style:dashed}
+@media print{header,#side,.vtabs,.laddt,.plist-actions{display:none!important}table.plist{font-size:10.5px}}
 header input{padding:3px 5px;border-radius:4px;border:0}
 button{font:inherit;cursor:pointer;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:6px;padding:5px 10px}
 button:hover{border-color:var(--acc)}
@@ -95,7 +101,7 @@ table.mt tr.mchg td{background:#fdecea}
 </head>
 <body>
 <header>
-  <div class="brand">Rounding Notebook</div>
+  <div class="brand">Rounding Notebook <span class="vtabs"><button id="vtNote" class="on" onclick="closeList()" title="One patient at a time">📝 Notebook</button><button id="vtList" onclick="openList()" title="All patients on one page with their to-dos and tests to review">📋 Patient list</button></span></div>
   <span>My week <input type="date" id="wkStart"> to <input type="date" id="wkEnd"></span>
   <button onclick="handoverAll()">Handover — all patients</button>
   <button id="cloudBtn" onclick="cloudClick()" title="Save the notebook to a file in your OneDrive folder">☁ Link OneDrive file</button>
@@ -651,9 +657,9 @@ function parseNote(text){
 }
 
 /* ============ actions ============ */
-function addPatient(){const p=template();p.room=document.getElementById('np_room').value.trim();p.name=document.getElementById('np_name').value.trim();p.admitDate=document.getElementById('np_admit').value||todayStr();
+function addPatient(){S.view="";const p=template();p.room=document.getElementById('np_room').value.trim();p.name=document.getElementById('np_name').value.trim();p.admitDate=document.getElementById('np_admit').value||todayStr();
   S.patients.push(p);S.cur=p.id;S.tab='admission';save();render();}
-function selectP(id){S.cur=id;save();render();}
+function selectP(id){S.cur=id;S.view='';save();render();}
 function setTab(t){S.tab=t;save();renderMain();}
 let delArm=null;
 function delPatient(){const p=curP();if(!p)return;if(delArm!==p.id){delArm=p.id;toast('Press Delete again to remove this patient permanently.');setTimeout(()=>delArm=null,4000);return;}
@@ -816,7 +822,7 @@ function renderSide(){
     <input id="np_room" placeholder="Room (e.g. 7B-12)"><input id="np_name" placeholder="Name or initials"><label class="mut">Admit date <input id="np_admit" type="date" value="${todayStr()}"></label><button class="pri" onclick="addPatient()">Add patient</button></div>
     <button class="sm" id="cloudSide" style="margin-bottom:6px;display:block" onclick="cloudClick()">☁ OneDrive file</button>
     <button class="sm" style="margin-bottom:10px" onclick="openListReader()" title="Read a PowerChart patient-list screenshot, then press Send to Rounding notebook">📷 Add patients from a list screenshot</button>
-    <button class="sm" style="margin-bottom:10px" onclick="exportList()" title="Save all patients on My list as an Excel file in your VGH list format (room, age, patient, admit, MOST, allergy, GFR, VTE, FP, issues, IV, Foley, lab, to do, MRN, sex)">📄 Save my list as Excel (VGH format)</button>
+    <button class="sm" style="margin-bottom:10px" onclick="openList()" title="All patients on one page in your VGH list format, with to-dos and tests to review as tick boxes (Excel download is on that page)">📋 Patient list with to-dos</button>
     <div class="mut" style="margin-bottom:4px">My patients (${act.length})</div>${act.map(item).join('')||'<div class="mut">No patients yet.</div>'}
     ${dc.length?`<details style="margin-top:10px"><summary>Discharged (${dc.length})</summary><div class="db">${dc.map(item).join('')}</div></details>`:''}
     <div style="margin-top:12px"><button class="sm" onclick="loadDemo()">Load made-up demo patient</button></div>`;
@@ -829,7 +835,8 @@ function backfill(p){if(!p||!p.admission||!(p.admission.raw||'').trim()||(p._fil
     if(!p.basics.code)applyMOST(p,p.admission.raw);applyVTE(p,[p.admission.raw].concat((p.notes||[]).map(n=>n.text||'')).join('\n'));abxFromOrders(p);p.labs=(p.labs||[]).filter(l=>!/^(?:[munpµ]?(?:mol|g|L|mL|U|IU)\b|mmol|umol|mL\/|g\/L|mg\/L|ng\/L|U\/L|x?10\*)/i.test(l.name||''));p._fillV=BF_VER;save();}catch(e){}}
 const BF_VER=5;
 function renderMain(){
-  const p=curP();const M=document.getElementById('main');backfill(p);
+  const M=document.getElementById('main');if(S.view==='list'){M.innerHTML=listView();return;}
+  const p=curP();backfill(p);
   if(!p){M.innerHTML=`<div class="card"><h2 style="margin-top:0">Rounding Notebook</h2><p>Add a patient on the left, paste the admission note, and press <b>Summarize admission</b>. Chart a short note each day; when you are done, press <b>Handover summary</b> or <b>Discharge summary</b> to compile everything.</p><p class="mut">Set your working week in the bar at the top so pending tests and antibiotic stop dates that fall after your week are flagged for handover.</p></div>`;return;}
   const c=counts(p);const hd=p.admitDate?diff(p.admitDate,todayStr())+1:null;
   const tabs=[['admission','Admission'],['meds',`Meds${p.admission.meds.length?' ('+p.admission.meds.length+')':''}`],['labs',`Labs${p.labs.length?' ('+labGroups(p).filter(x=>isAbn(x.latest)).length+' abnormal)':''}`],['imaging',`Imaging${(p.imaging||[]).length?' ('+p.imaging.length+')':''}`],['consults',`Consults${(()=>{const n=(p.consults||[]).reduce((a,c)=>a+c.recs.filter(r=>!r.done).length,0);return (p.consults||[]).length?' ('+p.consults.length+(n?' · '+n+' rec'+(n>1?'s':'')+' open':'')+')':'';})()}`],['basics','Basics'],['notes',`Daily notes${p.notes.length?' ('+p.notes.length+')':''}`],['tasks',`To-do${c.openTasks?' ('+c.openTasks+')':''}`],
@@ -1128,6 +1135,54 @@ function imagingLines(p,max,len){return (p.imaging||[]).slice().sort((a,b)=>(b.d
 function consultLines(p,openOnly){return (p.consults||[]).map(c=>{const recs=c.recs.filter(r=>!openOnly||!r.done);
   return `- ${c.service}${c.consultant?' ('+c.consultant+')':''}${c.date?' '+c.date:''} [${c.status}]${recs.length?': '+recs.map(r=>trunc(r.text,160).replace(/[.;]\s*$/,'')).join('; '):''}${c.followup?' | Follow-up: '+c.followup:''}`;});}
 
+/* ---- My list on screen (VGH list format) with each patient's open to-dos and tests to review as tick boxes ---- */
+let LIST_UNDO=null;
+function openList(){S.view='list';save();render();}
+function closeList(){S.view='';save();render();}
+function listOpenP(id){S.view='';S.cur=id;save();render();}
+function listDone(pid,kind,i){const p=S.patients.find(x=>x.id===pid);if(!p)return;
+  if(kind==='task'){const it=p.tasks[i];if(!it)return;it.done=true;LIST_UNDO={pid,kind,i,moved:false};
+    if(it.cat==='Order test'&&!it.moved){p.pending.push({test:it.text||'Test',ordered:todayStr(),expected:'',status:'Pending',result:''});it.moved=true;LIST_UNDO.moved=true;toast('Ordered — moved to Tests to review.');}else toast('Done: '+trunc(it.text||it.cat,60));}
+  else{const it=p.pending[i];if(!it)return;LIST_UNDO={pid,kind,i,was:it.status};it.status='Reviewed';toast('Reviewed: '+trunc(it.test,60));}
+  save();render();}
+function listUndo(){const u=LIST_UNDO;if(!u)return;const p=S.patients.find(x=>x.id===u.pid);LIST_UNDO=null;if(!p){render();return;}
+  if(u.kind==='task'){const it=p.tasks[u.i];if(it){it.done=false;if(u.moved){it.moved=false;p.pending.pop();}}}
+  else{const it=p.pending[u.i];if(it)it.status=u.was;}
+  save();render();toast('Undone.');}
+function listAddTask(pid,el){const v=(el.value||'').trim();if(!v)return;const p=S.patients.find(x=>x.id===pid);if(!p)return;
+  p.tasks.push({cat:'Other',text:v,due:todayStr(),done:false});save();render();
+  setTimeout(()=>{const n=document.querySelector(`input[data-addfor="${pid}"]`);if(n)n.focus();},30);}
+function listView(){const t=todayStr(),we=S.settings.weekEnd;
+  const act=S.patients.filter(p=>p.status==='active').sort((a,b)=>(a.room||'~').localeCompare(b.room||'~',undefined,{numeric:true}));
+  const hide=S.listHide||'';
+  const rows=act.map(p=>{const r=listRow(p),b=p.basics||{};const hd=p.admitDate?diff(p.admitDate,t)+1:null;
+    const tasks=p.tasks.map((x,i)=>({x,i})).filter(o=>!o.x.done).sort((a,b)=>(a.x.due||'9').localeCompare(b.x.due||'9'));
+    const tests=p.pending.map((x,i)=>({x,i})).filter(o=>o.x.status!=='Reviewed');
+    const yesNo=v=>v==='y'?'✓':v==='n'?'<span class="mut">no</span>':'<span class="mut">?</span>';
+    const taskHtml=tasks.map(({x,i})=>{const od=x.due&&x.due<t;return `<label class="lchk"><input type="checkbox" onchange="listDone('${p.id}','task',${i})"> <span>${x.cat&&x.cat!=='Other'?'<b>'+esc(x.cat)+':</b> ':''}${esc(x.text||'')}${x.due&&x.due!==t?` <span class="flag ${od?'red':''}" style="font-size:10.5px">${od?'overdue ':''}${fmt(x.due)}</span>`:''}</span></label>`;}).join('')
+      +`<input class="laddt" data-addfor="${p.id}" placeholder="+ add to-do, Enter" onkeydown="if(event.key==='Enter'){event.preventDefault();listAddTask('${p.id}',this)}">`;
+    const testHtml=tests.map(({x,i})=>{let f='';if(x.status==='Resulted – needs review')f='<span class="flag red" style="font-size:10.5px">result back</span>';
+        else if(x.status==='Pending'&&we&&x.expected&&x.expected>we)f='<span class="flag amb" style="font-size:10.5px">after your week</span>';
+        else if(x.status==='Pending'&&x.expected&&x.expected<t)f='<span class="flag red" style="font-size:10.5px">overdue</span>';
+        return `<label class="lchk"><input type="checkbox" title="Tick when reviewed" onchange="listDone('${p.id}','test',${i})"> <span>${esc(x.test)}${x.expected?' <span class="mut">('+fmt(x.expected)+')</span>':''} ${f}${x.result?'<br><span class="mut">'+esc(trunc(x.result,80))+'</span>':''}</span></label>`;}).join('')||'<span class="mut">—</span>';
+    return `<tr>
+      <td><b>${esc(r.location||'—')}</b></td>
+      <td><a href="#" onclick="listOpenP('${p.id}');return false"><b>${esc(r.name||'Unnamed')}</b></a><div class="mut">${esc([r.age,r.sex].filter(Boolean).join(' '))}${r.mrn?' · '+esc(r.mrn):''}</div>${r.contact?`<div class="mut">${esc(r.contact)}</div>`:''}</td>
+      <td>${esc(r.admit)}${hd!=null?`<div class="mut">day ${hd}</div>`:''}${p.discharge.edd?`<div class="mut">EDD ${fmt(p.discharge.edd)}</div>`:''}</td>
+      <td>${esc((r.most||'').toUpperCase())||'<span class="flag amb">?</span>'}</td>
+      <td title="${esc(b.allergies||'')}">${b.allergies?esc(trunc(b.allergies,30)):'<span class="mut">?</span>'}</td>
+      <td>${esc(String(r.gfr||''))}</td><td>${yesNo(r.vtep)}${vteRenalWarn(p)?'<div class="flag red" style="font-size:10px" title="'+esc(vteRenalWarn(p))+'">LMWH + eGFR&lt;30</div>':''}</td><td>${yesNo(r.fp)}</td>
+      <td>${[r.iv&&'IV',r.foley&&'Foley',r.isolation&&esc(r.isolation)].filter(Boolean).join('<br>')}</td>
+      <td class="liss"><div>${esc(r.reason)}</div>${r.issues.length?'<ul>'+r.issues.map(x=>'<li>'+esc(trunc(x,110))+'</li>').join('')+'</ul>':''}</td>
+      ${hide.includes('t')?'':`<td class="ltodo">${taskHtml}</td>`}
+      ${hide.includes('r')?'':`<td class="ltodo">${testHtml}</td>`}</tr>`;}).join('');
+  const nT=act.reduce((a,p)=>a+p.tasks.filter(x=>!x.done).length,0),nR=act.reduce((a,p)=>a+p.pending.filter(x=>x.status!=='Reviewed').length,0);
+  return `<div class="card"><div class="phead" style="justify-content:space-between"><h2 style="margin:0">My patient list (${act.length})</h2>
+     <div class="actions plist-actions" style="margin:0"><select onchange="S.listHide=this.value;save();renderMain()">${opt([['','Show to-dos and tests'],['r','Show to-dos only'],['t','Show tests only'],['tr','Hide both']],hide)}</select>
+     ${LIST_UNDO?'<button onclick="listUndo()">↶ Undo last tick</button>':''}<button onclick="window.print()">🖨 Print</button><button onclick="exportList()" title="Download as an Excel file in your VGH list format">📄 Excel</button><button class="pri" onclick="closeList()">Close list</button></div></div>
+     <div class="mut" style="margin:4px 0 8px">${nT} open to-do${nT===1?'':'s'} · ${nR} test${nR===1?'':'s'} to review. Tick a box when it's done and it disappears (it stays in the patient's chart as done / reviewed). Click a name to open the patient.</div>
+     ${act.length?`<div style="overflow-x:auto"><table class="plist"><thead><tr><th>Room</th><th>Patient</th><th>Admit</th><th>MOST</th><th>Allergy</th><th>GFR</th><th>VTE</th><th>FP</th><th>Lines / iso</th><th>Reason / issues</th>${hide.includes('t')?'':'<th>To do</th>'}${hide.includes('r')?'':'<th>Tests to review</th>'}</tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="mut">No patients on My list yet.</div>'}</div>`;}
+
 function handoverText(p){const t=todayStr(),we=S.settings.weekEnd,b=p.basics,o=[];
   o.push('=== '+ptLine(p)+' ===');
   if(p.reason)o.push('Admitted for: '+p.reason);
@@ -1231,7 +1286,7 @@ function clearAll(){const b=document.getElementById('clearBtn');if(!clearArm){cl
   const st=S.settings;S=blank();S.settings=st;clearArm=false;b.textContent='Clear all patients';save();render();toast('All patients cleared from this browser.');}
 function syncSettings(){['weekStart','weekEnd'].forEach(k=>document.getElementById(k==='weekStart'?'wkStart':'wkEnd').value=S.settings[k]||'');
   document.getElementById('setFirst').value=S.settings.first||'';document.getElementById('setFull').value=S.settings.full||'';}
-function loadDemo(){const p=template();p.room='7B-12';p.name='TEST, Demo (made-up)';p.mrn='0000000';p.admitDate=addDays(todayStr(),-4);
+function loadDemo(){S.view="";const p=template();p.room='7B-12';p.name='TEST, Demo (made-up)';p.mrn='0000000';p.admitDate=addDays(todayStr(),-4);
   p.admission.raw=`Reason for admission: Right lower lobe pneumonia with acute on chronic heart failure
 History of present illness: 84 year old male with HFrEF (EF 30%), CKD 3b and atrial fibrillation on apixaban presented with 4 days of productive cough, fever and worsening dyspnea. In ER febrile 38.6, SpO2 86% RA, BNP 4200, CXR RLL consolidation with small effusion. Received ceftriaxone 2 g IV and azithromycin in ER.
 Past medical history:
@@ -1275,7 +1330,7 @@ document.addEventListener('change',e=>onEdit(e,true));
 ['wkStart','wkEnd'].forEach(id=>document.getElementById(id).addEventListener('change',e=>{S.settings[id==='wkStart'?'weekStart':'weekEnd']=e.target.value;save();render();}));
 ['setFirst','setFull'].forEach(id=>document.getElementById(id).addEventListener('input',e=>{S.settings[id==='setFirst'?'first':'full']=e.target.value;save();}));
 document.getElementById('modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal();});
-function render(){renderSide();renderMain();if(typeof cloudUI==='function')try{const sd=document.getElementById('cloudSide');if(sd)sd.textContent=document.getElementById('cloudBtn').textContent;}catch(e){}}
+function render(){renderSide();renderMain();const vn=document.getElementById('vtNote'),vl=document.getElementById('vtList');if(vn&&vl){vn.classList.toggle('on',S.view!=='list');vl.classList.toggle('on',S.view==='list');}if(typeof cloudUI==='function')try{const sd=document.getElementById('cloudSide');if(sd)sd.textContent=document.getElementById('cloudBtn').textContent;}catch(e){}}
 let stoT=null;window.addEventListener('storage',e=>{if(e.key!==KEY||e.newValue===e.oldValue)return;clearTimeout(stoT);stoT=setTimeout(()=>{load();syncSettings();render();cloudInit();toast('Patient list updated.');},400);});
 function openHfHandout(){try{if(window.parent!==window&&typeof window.parent.showAt==='function'){window.parent.showAt('chf','handout-card','dc');return;}}catch(e){}
   window.open((location.pathname.includes('/tools/round/')?'../chf/index.html':'../hospitalist-toolkit/tools/chf/index.html')+'#handout','_blank','noopener');}
