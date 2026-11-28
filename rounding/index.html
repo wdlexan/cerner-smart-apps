@@ -102,7 +102,7 @@ table.mt tr.mchg td{background:#fdecea}
 </head>
 <body>
 <header>
-  <div class="brand">Rounding Notebook <span class="vtabs"><button id="vtNote" class="on" onclick="closeList()" title="One patient at a time">📝 Notebook</button><button id="vtList" onclick="openList()" title="All patients on one page with their to-dos and tests to review">📋 Patient list</button></span></div>
+  <div class="brand">Rounding Notebook <span class="vtabs"><button id="vtNote" class="on" onclick="closeList()" title="One patient at a time">📝 Notebook</button><button id="vtList" onclick="openList()" title="All patients on one page with their to-dos and tests to review">📋 Patient list</button><button id="vtNurse" onclick="S.view='nurses';save();render()" title="Drop a screenshot of the nurse assignments">👩‍⚕️ Nurses</button></span></div>
   <span>My week <input type="date" id="wkStart"> to <input type="date" id="wkEnd"></span>
   <button onclick="handoverAll()">Handover — all patients</button>
   <button id="cloudBtn" onclick="cloudClick()" title="Save the notebook to a file in your OneDrive folder">☁ Link OneDrive file</button>
@@ -836,7 +836,7 @@ function backfill(p){if(!p||!p.admission||!(p.admission.raw||'').trim()||(p._fil
     if(!p.basics.code)applyMOST(p,p.admission.raw);applyVTE(p,[p.admission.raw].concat((p.notes||[]).map(n=>n.text||'')).join('\n'));abxFromOrders(p);p.labs=(p.labs||[]).filter(l=>!/^(?:[munpµ]?(?:mol|g|L|mL|U|IU)\b|mmol|umol|mL\/|g\/L|mg\/L|ng\/L|U\/L|x?10\*)/i.test(l.name||''));p._fillV=BF_VER;save();}catch(e){}}
 const BF_VER=5;
 function renderMain(){
-  const M=document.getElementById('main');if(S.view==='list'){M.innerHTML=listView();return;}
+  const M=document.getElementById('main');if(S.view==='list'){M.innerHTML=listView();return;}if(S.view==='nurses'){M.innerHTML=nursesView();return;}
   const p=curP();backfill(p);
   if(!p){M.innerHTML=`<div class="card"><h2 style="margin-top:0">Rounding Notebook</h2><p>Add a patient on the left, paste the admission note, and press <b>Summarize admission</b>. Chart a short note each day; when you are done, press <b>Handover summary</b> or <b>Discharge summary</b> to compile everything.</p><p class="mut">Set your working week in the bar at the top so pending tests and antibiotic stop dates that fall after your week are flagged for handover.</p></div>`;return;}
   const c=counts(p);const hd=p.admitDate?diff(p.admitDate,todayStr())+1:null;
@@ -847,7 +847,7 @@ function renderMain(){
      ${B('mrn',p.mrn,'MRN','text','','size="10"')} ${B('age',p.age,'Age','text','','size="3"')}
      <select data-b="sex">${opt([['','Sex'],'M','F','X'],p.sex)}</select>
      <label class="mut">Admitted ${B('admitDate',p.admitDate,'','date','','data-side="1"')}</label>
-     ${hd!=null?`<span class="flag grn">Hospital day ${hd}</span>`:''}</div><div class="phead" style="margin-top:6px">
+     ${hd!=null?`<span class="flag grn">Hospital day ${hd}</span>`:''}${p.nurse&&p.nurse.name?`<span class="flag ${nurseStale(p.nurse)?'amb':''}" title="${esc('Nurse from '+fmt(p.nurse.date)+' '+p.nurse.shift+' shift — edit on the Nurses tab')}" style="cursor:pointer" onclick="S.view='nurses';save();render()">RN: ${esc(p.nurse.name)}${p.nurse.phone?' ☎ '+esc(p.nurse.phone):''}</span>`:''}</div><div class="phead" style="margin-top:6px">
      <label class="mut">DOB ${B('dob',p.dob,'','date','','data-r="1"')}</label> ${B('phn',p.phn,'PHN (10 digits)','text','','size="13" inputmode="numeric"')}
      ${B('address',p.address,'Address: street, city, BC postal code','text','grow','style="flex:1;min-width:280px"')} ${B('phone',p.phone,'Home phone','text','','size="13" inputmode="tel"')} ${B('cell',p.cell,'Cell','text','','size="13" inputmode="tel"')}${p.phn&&!/^9\d{9}$/.test(String(p.phn).replace(/\D/g,''))?'<span class="flag amb">PHN should be 10 digits starting with 9</span>':''}${p.status!=='active'?'<span class="flag amb">Discharged</span>':''}
    </div>
@@ -1182,6 +1182,7 @@ function listView(){const t=todayStr(),we=S.settings.weekEnd;
       <td><b>${esc(r.location||'—')}</b>${r.isolation?`<div class="flag amb" style="font-size:10.5px">${esc(r.isolation)}</div>`:''}</td>
       <td>${esc(r.age)}${r.sex?' '+esc(r.sex):''}</td>
       <td><a href="#" onclick="listOpenP('${p.id}');return false"><b>${esc(r.name||'Unnamed')}</b></a>${r.mrn?`<div class="mut">${esc(r.mrn)}</div>`:''}${r.contact?`<div class="mut">${esc(r.contact)}</div>`:''}</td>
+      <td style="min-width:80px">${nurseCell(p)}</td>
       <td>${esc(r.admit)}${hd!=null?`<div class="mut">day ${hd}</div>`:''}${p.discharge.edd?`<div class="mut">EDD ${fmt(p.discharge.edd)}</div>`:''}</td>
       <td>${r.most?'<b>'+esc(r.most.toUpperCase())+'</b>':'<span class="flag amb">?</span>'}</td>
       <td title="${esc(b.allergies||'')}">${b.allergies?esc(trunc(b.allergies,28)):'<span class="flag amb">?</span>'}</td>
@@ -1200,7 +1201,73 @@ function listView(){const t=todayStr(),we=S.settings.weekEnd;
      <div class="actions plist-actions" style="margin:0"><select onchange="S.listHide=this.value;save();renderMain()">${opt([['','Show to-dos and tests'],['r','Show to-dos only'],['t','Show tests only'],['tr','Hide both']],hide)}</select>
      ${LIST_UNDO?'<button onclick="listUndo()">↶ Undo last tick</button>':''}<button onclick="window.print()">🖨 Print</button><button onclick="exportList()" title="Download as an Excel file in your VGH list format">📄 Excel</button><button class="pri" onclick="closeList()">Close list</button></div></div>
      <div class="mut" style="margin:4px 0 8px">${nT} open to-do${nT===1?'':'s'} · ${nR} test${nR===1?'':'s'} to review. Tick a box when it's done and it disappears (it stays in the patient's chart as done / reviewed). Click a name to open the patient.</div>
-     ${act.length?`<div style="overflow-x:auto"><table class="plist"><thead><tr><th>Room</th><th>Age</th><th>Patient</th><th>Admit</th><th>MOST</th><th>Allergy</th><th>GFR</th><th>VTEp</th><th>FP</th><th>Admission reason</th><th>Active problems</th><th>Key meds</th><th>IV</th><th>Foley</th>${hide.includes('t')?'':'<th>To do</th>'}${hide.includes('r')?'':'<th>Tests to review</th>'}</tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="mut">No patients on My list yet.</div>'}</div>`;}
+     ${act.length?`<div style="overflow-x:auto"><table class="plist"><thead><tr><th>Room</th><th>Age</th><th>Patient</th><th>RN</th><th>Admit</th><th>MOST</th><th>Allergy</th><th>GFR</th><th>VTEp</th><th>FP</th><th>Admission reason</th><th>Active problems</th><th>Key meds</th><th>IV</th><th>Foley</th>${hide.includes('t')?'':'<th>To do</th>'}${hide.includes('r')?'':'<th>Tests to review</th>'}</tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="mut">No patients on My list yet.</div>'}</div>`;}
+
+/* ---- Nurse assignments: drop a screenshot of the assignment list, match each row to a patient by room (or last name) ---- */
+const normRoom=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+function curShift(){const h=new Date().getHours();return h>=7&&h<19?'Day':'Night';}
+const NURSE_STOP=/^(RN|LPN|Name|Names|Location|MRN|Age|Sex|Status|Acuity|Notes|Comments|Assigned to|NP|CNA|PCA|UCP|Rm|Room|Bed|Pt|Patient|Nurse|Assigned|Assignment|Unit|Team|Pod|Ext|Phone|Vocera|Spectralink|Day|Night|Evening|Days|Nights|Charge|Float|Break|Relief|Mr|Mrs|Ms|Dr|And|The|To|Of|With)\.?$/i;
+function nurseFromLine(line,p){let t=' '+String(line||'').replace(/[|¦_]/g,' ')+' ';
+  /* remove the patient's own name, MRN and room so they aren't read as the nurse */
+  const pn=String(p&&p.name||'').split(/[\s,]+/).filter(w=>w.length>1);pn.forEach(w=>{t=t.replace(new RegExp('\\b'+w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b','gi'),' ');});
+  if(p&&p.mrn)t=t.replace(new RegExp(p.mrn,'g'),' ');
+  if(p&&p.room)String(p.room).split(/[\s-]+/).filter(Boolean).forEach(w=>{t=t.replace(new RegExp('\\b'+w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b','gi'),' ');});
+  let phone='';const ph=t.match(/\b(\d{3}[-\s.]\d{3}[-\s.]\d{4}|\d{3}[-.]\d{4}|\d{4,5})\b/);if(ph){phone=ph[1];t=t.replace(ph[0],' ');}
+  t=t.replace(/\b\d{6,}\b/g,' ');
+  const ws=t.split(/\s+/).filter(Boolean);let best=[],cur=[];
+  ws.forEach(w=>{const c=w.replace(/[,;:()]+$/,'').replace(/^[,;:(]+/,'');
+    if(/^[A-Z][A-Za-z'’.-]*$/.test(c)&&!NURSE_STOP.test(c)&&c.length>1||(/^[A-Z]\.?$/.test(c)&&cur.length)){cur.push(c);if(cur.length>best.length)best=cur.slice();}else cur=[];});
+  return {name:best.slice(0,3).join(' '),phone};}
+function matchNurseText(raw){const act=S.patients.filter(p=>p.status==='active');const lines=String(raw||'').split(/\r?\n/).map(l=>l.trim()).filter(l=>l.length>2);
+  const rooms=act.map(p=>({p,r:normRoom(p.room)})).filter(x=>x.r.length>=2).sort((a,b)=>b.r.length-a.r.length);
+  const hits=[],unmatched=[];
+  lines.forEach(l=>{const toks=l.split(/\s+/);let found=null;
+    for(let i=0;i<toks.length&&!found;i++)for(let k=3;k>=1&&!found;k--){const j=normRoom(toks.slice(i,i+k).join(''));const m=rooms.find(x=>x.r===j);if(m)found=m.p;}
+    if(!found)found=act.find(p=>{const last=String(p.name||'').split(/[,\s]+/)[0];return last&&last.length>=3&&new RegExp('\\b'+last.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b','i').test(l);});
+    if(found){const n=nurseFromLine(l,found);if(n.name||n.phone)hits.push({p:found,line:l,...n});else unmatched.push(l);}else unmatched.push(l);});
+  return {hits,unmatched};}
+function applyNurses(){const raw=(S.nurseRaw||'').trim();if(!raw){toast('Drop or paste the assignment screenshot first.');return;}
+  const {hits,unmatched}=matchNurseText(raw);const shift=S.nurseShift||curShift(),date=todayStr();const seen=new Set();
+  hits.forEach(h=>{if(seen.has(h.p.id))return;seen.add(h.p.id);h.p.nurse={name:h.name,phone:h.phone,shift,date,line:h.line};});
+  S.nurseUnmatched=unmatched.filter(l=>/[A-Za-z]{3,}/.test(l)&&!l.split(/\s+/).every(w=>NURSE_STOP.test(w.replace(/[^A-Za-z]/g,''))||!/[A-Za-z]/.test(w))).slice(0,40);save();render();
+  const act=S.patients.filter(p=>p.status==='active').length;
+  toast(`${seen.size} of ${act} patients matched to a nurse.${seen.size<act?' Fill in the rest below, or pick a patient for an unmatched line.':''} Check the names — screenshots can misread.`);}
+async function nurseShotFiles(files){files=[...(files||[])].filter(f=>/^image\//.test(f.type));if(!files.length){toast('No image found — copy a screenshot first (Win+Shift+S).');return;}
+  toast('Reading the assignment screenshot… (first time takes ~10 s)');
+  try{await loadTess();let txt='';for(const f of files)txt+=(txt?'\n':'')+await ocrRows(f);S.nurseRaw=txt.trim();save();applyNurses();}
+  catch(e){toast(e.message||'Could not read the screenshot.');}}
+async function ocrRows(f){const bm=await createImageBitmap(f);const sc=bm.width<1400?3:bm.width<2400?2:1;const cv=document.createElement('canvas');cv.width=bm.width*sc;cv.height=bm.height*sc;
+  const cx=cv.getContext('2d');cx.imageSmoothingQuality='high';cx.drawImage(bm,0,0,cv.width,cv.height);
+  const w=await Tesseract.createWorker('eng');try{await w.setParameters({tessedit_pageseg_mode:'6',preserve_interword_spaces:'1'});const r=await w.recognize(cv);return String(r.data.text||'').replace(/[|¦]/g,' ');}finally{try{await w.terminate();}catch(e){}}}
+document.addEventListener('paste',e=>{if(S.view!=='nurses')return;const items=[...((e.clipboardData||{}).items||[])].filter(i=>/^image\//.test(i.type));
+  if(!items.length)return;e.preventDefault();nurseShotFiles(items.map(i=>i.getAsFile()));});
+function setNurse(pid,k,v){const p=S.patients.find(x=>x.id===pid);if(!p)return;p.nurse=p.nurse||{name:'',phone:'',shift:S.nurseShift||curShift(),date:todayStr()};p.nurse[k]=v;
+  if(k==='name'||k==='phone'){p.nurse.date=todayStr();p.nurse.shift=S.nurseShift||curShift();}save();}
+function assignLine(idx,pid){const l=(S.nurseUnmatched||[])[idx];const p=S.patients.find(x=>x.id===pid);if(!l||!p)return;const n=nurseFromLine(l,p);
+  p.nurse={name:n.name,phone:n.phone,shift:S.nurseShift||curShift(),date:todayStr(),line:l};S.nurseUnmatched.splice(idx,1);save();render();toast('Assigned — check the name.');}
+function clearNurses(){if(!confirmArm('nurses')){toast('Press "Clear all" again to remove every nurse assignment.');return;}S.patients.forEach(p=>{delete p.nurse;});S.nurseUnmatched=[];S.nurseRaw='';save();render();}
+function nurseStale(n){return !n||!n.name||n.date!==todayStr()||n.shift!==curShift();}
+function nurseCell(p){const n=p.nurse;if(!n||!(n.name||n.phone))return '<span class="mut">—</span>';
+  return `<span ${nurseStale(n)?'class="mut" title="From '+esc(fmt(n.date)+' '+n.shift)+' shift — may be out of date"':''}>${esc(n.name)}${n.phone?`<div class="mut">☎ ${esc(n.phone)}</div>`:''}${nurseStale(n)?`<div class="mut" style="font-size:10.5px">${esc(fmt(n.date)+' '+(n.shift||'').toLowerCase())}</div>`:''}</span>`;}
+function nursesView(){const act=S.patients.filter(p=>p.status==='active').sort((a,b)=>(a.room||'~').localeCompare(b.room||'~',undefined,{numeric:true}));
+  const shift=S.nurseShift||curShift();const um=S.nurseUnmatched||[];
+  return `<div class="card"><div class="phead" style="justify-content:space-between"><h2 style="margin:0">Nurse assignments</h2>
+    <div class="actions" style="margin:0"><label class="mut">Shift <select onchange="S.nurseShift=this.value;save()">${opt(['Day','Night'],shift)}</select></label><button onclick="clearNurses()">Clear all</button></div></div>
+    <div class="mut" style="margin:4px 0 8px">Rows are matched to your patients by room (or last name). The nurse then shows on the Patient list and on each patient's page. Read in this browser only — nothing is sent anywhere.</div>
+    <div class="mut" style="border:2px dashed var(--acc);border-radius:8px;padding:16px;text-align:center;background:var(--acc2)" ondragover="event.preventDefault()" ondrop="event.preventDefault();nurseShotFiles(event.dataTransfer.files)">
+      📷 <b>Drop the assignment screenshot here</b>, or press <b>Ctrl+V</b> on this page to paste it (Win+Shift+S to take one).
+      <div style="margin-top:6px"><button onclick="document.getElementById('nurseShotFile').click()">Choose image…</button><input type="file" id="nurseShotFile" accept="image/*" multiple style="display:none" onchange="nurseShotFiles(this.files);this.value=''"></div></div>
+    <details style="margin-top:8px" ${S.nurseRaw&&um.length?'open':''}><summary class="mut">Text read from the screenshot (fix and re-match if needed)</summary>
+      <textarea id="nurseRaw" rows="7" oninput="S.nurseRaw=this.value;save()" placeholder="Or type / paste lines like: 7B-12  Jane Smith  ext 4521">${esc(S.nurseRaw||'')}</textarea>
+      <div class="actions"><button class="pri" onclick="applyNurses()">Match to patients</button></div></details></div>
+  <div class="card"><table class="plist"><thead><tr><th>Room</th><th>Patient</th><th>Nurse</th><th>Phone / ext</th><th>Updated</th><th class="mut">Row read from screenshot</th></tr></thead><tbody>
+    ${act.map(p=>{const n=p.nurse||{};return `<tr><td><b>${esc(p.room||'—')}</b></td><td><a href="#" onclick="listOpenP('${p.id}');return false">${esc(p.name||'Unnamed')}</a></td>
+      <td><input value="${esc(n.name||'')}" placeholder="Nurse name" size="18" onchange="setNurse('${p.id}','name',this.value)"></td>
+      <td><input value="${esc(n.phone||'')}" placeholder="ext / phone" size="11" onchange="setNurse('${p.id}','phone',this.value)"></td>
+      <td>${n.name?`<span class="${nurseStale(n)?'flag amb':'flag grn'}" style="font-size:11px">${esc(fmt(n.date)+' '+(n.shift||'').toLowerCase())}</span>`:'<span class="mut">—</span>'}</td>
+      <td class="mut" style="font-size:11.5px">${esc(trunc(n.line||'',70))}</td></tr>`;}).join('')||'<tr><td colspan="6" class="mut">No patients on My list yet.</td></tr>'}
+  </tbody></table>
+  ${um.length?`<div style="margin-top:12px"><b>Rows not matched to a patient</b> <span class="mut">— pick the patient if one belongs to yours</span>${um.map((l,i)=>`<div class="row"><span class="grow" style="font-size:12.5px">${esc(l)}</span><select onchange="if(this.value)assignLine(${i},this.value)"><option value="">Assign to…</option>${act.map(p=>`<option value="${p.id}">${esc((p.room||'—')+' · '+(p.name||'Unnamed'))}</option>`).join('')}</select></div>`).join('')}</div>`:''}</div>`;}
 
 function handoverText(p){const t=todayStr(),we=S.settings.weekEnd,b=p.basics,o=[];
   o.push('=== '+ptLine(p)+' ===');
@@ -1349,7 +1416,7 @@ document.addEventListener('change',e=>onEdit(e,true));
 ['wkStart','wkEnd'].forEach(id=>document.getElementById(id).addEventListener('change',e=>{S.settings[id==='wkStart'?'weekStart':'weekEnd']=e.target.value;save();render();}));
 ['setFirst','setFull'].forEach(id=>document.getElementById(id).addEventListener('input',e=>{S.settings[id==='setFirst'?'first':'full']=e.target.value;save();}));
 document.getElementById('modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal();});
-function render(){renderSide();renderMain();const vn=document.getElementById('vtNote'),vl=document.getElementById('vtList');if(vn&&vl){vn.classList.toggle('on',S.view!=='list');document.body.classList.toggle('listmode',S.view==='list');vl.classList.toggle('on',S.view==='list');}if(typeof cloudUI==='function')try{const sd=document.getElementById('cloudSide');if(sd)sd.textContent=document.getElementById('cloudBtn').textContent;}catch(e){}}
+function render(){renderSide();renderMain();const vn=document.getElementById('vtNote'),vl=document.getElementById('vtList');if(vn&&vl){vn.classList.toggle('on',!S.view);vl.classList.toggle('on',S.view==='list');const vr=document.getElementById('vtNurse');if(vr)vr.classList.toggle('on',S.view==='nurses');document.body.classList.toggle('listmode',S.view==='list'||S.view==='nurses');}if(typeof cloudUI==='function')try{const sd=document.getElementById('cloudSide');if(sd)sd.textContent=document.getElementById('cloudBtn').textContent;}catch(e){}}
 let stoT=null;window.addEventListener('storage',e=>{if(e.key!==KEY||e.newValue===e.oldValue)return;clearTimeout(stoT);stoT=setTimeout(()=>{load();syncSettings();render();cloudInit();toast('Patient list updated.');},400);});
 function openHfHandout(){try{if(window.parent!==window&&typeof window.parent.showAt==='function'){window.parent.showAt('chf','handout-card','dc');return;}}catch(e){}
   window.open((location.pathname.includes('/tools/round/')?'../chf/index.html':'../hospitalist-toolkit/tools/chf/index.html')+'#handout','_blank','noopener');}
