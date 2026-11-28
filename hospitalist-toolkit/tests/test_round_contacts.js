@@ -12,4 +12,7 @@ eq("labelled blocks", L("Name: Nordstrom, Mark\nRelationship: Husband\nContact T
   ["Mark Nordstrom (husband, SDM) home 250-555-0199", "Amy Nordstrom (daughter) cell 778-555-0123"]);
 eq("one line, two people", L("Contacts: son David 604 555 1212 (SDM), friend Paula 250-555-7788"), ["David (son, SDM) 604 555 1212", "Paula (friend) 250-555-7788"]);
 eq("note sentence", L("Emergency contact: Lisa Wong (sister) 250.555.0101"), ["Lisa Wong (sister, emergency contact) 250.555.0101"]);
+eq("PowerChart card, copied as text", L("Name\tRelationship to Patient\nTaggart, Cheryl\tSister - EC\nPrimary Phone\tMobile Phone\n(250) 588-6565\t--"), ["Cheryl Taggart (sister, emergency contact) (250) 588-6565"]);
+eq("PowerChart card, screenshot text (wrapped)", L("Name Relationship to\nTaggart, Cheryl Patient\nSister - EC\nPrimary Phone Mobile Phone\n(250) 588- --\n6565"), ["Cheryl Taggart (sister, emergency contact) (250) 588-6565"]);
+eq("two cards", L("Name Relationship to Patient\nTaggart, Cheryl Sister - EC\nPrimary Phone Mobile Phone\n(250) 588-6565 --\nName Relationship to Patient\nTaggart, Bob Brother - NOK\nPrimary Phone Mobile Phone\n-- 778-555-0101"), ["Cheryl Taggart (sister, emergency contact) (250) 588-6565", "Bob Taggart (brother, NOK) 778-555-0101"]);
 console.log(fail ? fail + " FAILED" : "all passed"); process.exit(fail ? 1 : 0);
