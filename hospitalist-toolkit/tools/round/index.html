@@ -846,8 +846,8 @@ function renderMain(){
   const p=curP();backfill(p);
   if(!p){M.innerHTML=`<div class="card"><h2 style="margin-top:0">Rounding Notebook</h2><p>Add a patient on the left, paste the admission note, and press <b>Summarize admission</b>. Chart a short note each day; when you are done, press <b>Handover summary</b> or <b>Discharge summary</b> to compile everything.</p><p class="mut">Set your working week in the bar at the top so pending tests and antibiotic stop dates that fall after your week are flagged for handover.</p></div>`;return;}
   const c=counts(p);const hd=p.admitDate?diff(p.admitDate,todayStr())+1:null;
-  const tabs=[['admission','Admission'],['meds',`Meds${p.admission.meds.length?' ('+p.admission.meds.length+')':''}`],['labs',`Labs${p.labs.length?' ('+labGroups(p).filter(x=>isAbn(x.latest)).length+' abnormal)':''}`],['imaging',`Imaging${(p.imaging||[]).length?' ('+p.imaging.length+')':''}`],['consults',`Consults${(()=>{const n=(p.consults||[]).reduce((a,c)=>a+c.recs.filter(r=>!r.done).length,0);return (p.consults||[]).length?' ('+p.consults.length+(n?' · '+n+' rec'+(n>1?'s':'')+' open':'')+')':'';})()}`],['basics','Basics'],['notes',`Daily notes${p.notes.length?' ('+p.notes.length+')':''}`],['tasks',`To-do${c.openTasks?' ('+c.openTasks+')':''}`],
-    ['pending',`Tests to review${c.pend?' ('+c.pend+')':''}`],['abx',`Antibiotics${c.abxA.length?' ('+c.abxA.length+')':''}`],['watch',`Watch for${p.watch.length?' ('+p.watch.length+')':''}`],['discharge','Discharge']];
+  const tabs=[['admission','Admission'],['meds',`Meds${p.admission.meds.length?' ('+p.admission.meds.length+')':''}`],['labs',`Labs${p.labs.length?' ('+labGroups(p).filter(x=>isAbn(x.latest)).length+' abnormal)':''}`],['imaging',`Imaging${(p.imaging||[]).length?' ('+p.imaging.length+')':''}`],['consults',`Consults${(()=>{const n=(p.consults||[]).reduce((a,c)=>a+c.recs.filter(r=>!r.done).length,0);return (p.consults||[]).length?' ('+p.consults.length+(n?' · '+n+' rec'+(n>1?'s':'')+' open':'')+')':'';})()}`],['basics','Basics'],['notes',`Daily notes${p.notes.length?' ('+p.notes.length+')':''}`],['watch',`Watch for${p.watch.length?' ('+p.watch.length+')':''}`],['tasks',`To-do${c.openTasks?' ('+c.openTasks+')':''}`],
+    ['pending',`Tests to review${c.pend?' ('+c.pend+')':''}`],['abx',`Antibiotics${c.abxA.length?' ('+c.abxA.length+')':''}`],['discharge','Discharge']];
   M.innerHTML=`<div class="card"><div class="phead">
      ${B('room',p.room,'Room','text','','size="7" data-side="1"')} ${B('name',p.name,'Name','text','','size="18" data-side="1"')}
      ${B('mrn',p.mrn,'MRN','text','','size="10"')} ${B('age',p.age,'Age','text','','size="3"')}
@@ -864,6 +864,13 @@ function renderMain(){
    <div id="tabbody">${(VIEWS[S.tab]||VIEWS.admission)(p)}</div>`;
 }
 
+function watchLine(x){return `- [${x.level}] ${x.item}${x.plan?' → '+x.plan:''}`;}
+function watchToNote(i){const p=curP();const items=(i==null?[...p.watch].sort((a,b)=>'HML'.indexOf(a.level[0])-'HML'.indexOf(b.level[0])):[p.watch[i]]).filter(x=>x&&x.item);
+  if(!items.length){toast('No watch-for items to add.');return;}const d=p.noteDraft;let t=d.text||'';
+  const add=items.map(watchLine).filter(l=>!t.includes(l));if(!add.length){toast('Already in today’s note.');return;}
+  if(!/(^|\n)Watch for:/.test(t))t=(t.trim()?t.replace(/\s+$/,'')+'\n\n':'')+'Watch for:\n'+add.join('\n');
+  else{const k=t.search(/(^|\n)Watch for:/);const after=t.slice(k).replace(/^\n?Watch for:\n?/,'');const m=after.match(/^(?:- .*(?:\n|$))*/)[0];const at=k+(t[k]==='\n'?1:0)+'Watch for:\n'.length+m.length;t=t.slice(0,at).replace(/\n?$/,'\n')+add.join('\n')+(t.slice(at)?'\n'+t.slice(at).replace(/^\n/,''):'');}
+  d.text=t;if(!d.date)d.date=todayStr();save();renderMain();toast(`${add.length} watch-for item${add.length>1?'s':''} added to today’s note (Daily notes tab).`);}
 const VIEWS={
 admission(p){const d=p.admission.detected;const conds=detectConds(p);
   return sec('Paste admission note',`<textarea data-b="admission.raw" rows="9" placeholder="Paste the admission H&P / consult note here">${esc(p.admission.raw)}</textarea>
@@ -935,7 +942,7 @@ basics(p){const b='basics.';
      <label class="f">Consultants following<textarea data-b="basics.consultants" rows="2" placeholder="e.g. Cardiology, Ortho">${esc(p.basics.consultants)}</textarea></label></div>`);
 },
 notes(p){const d=p.noteDraft;const sorted=p.notes.map((n,i)=>({n,i})).sort((a,b)=>a.n.date<b.n.date?1:-1);
-  return sec('Today’s note',`<div class="phead"><label class="mut">Date ${B('noteDraft.date',d.date,'','date')}</label><button class="sm" onclick="soapTemplate()">Insert SOAP + problem list</button><button class="sm" onclick="carryForward()">Copy last note forward</button></div>
+  return sec('Today’s note',`<div class="phead"><label class="mut">Date ${B('noteDraft.date',d.date,'','date')}</label><button class="sm" onclick="soapTemplate()">Insert SOAP + problem list</button><button class="sm" onclick="carryForward()">Copy last note forward</button>${p.watch.length?`<button class="sm" onclick="watchToNote()" title="Add the Watch for items (${p.watch.length}) to this note">+ Watch-for list (${p.watch.length})</button>`:''}</div>
       <textarea data-b="noteDraft.text" rows="9" style="margin-top:6px" placeholder="S / O / A&P …">${esc(d.text)}</textarea>
       <label class="f" style="margin-top:6px">One line for the hospital course (used in handover and discharge summary)${B('noteDraft.course',d.course,'e.g. Febrile overnight; switched ceftriaxone → pip-tazo; CT shows small effusion','text','','style="width:100%"')}</label>
       <div class="actions">${d.editId&&p.notes.some(n=>n.id===d.editId)?`<button class="pri" onclick="addNote()">Update note</button><button onclick="cancelEdit()">Cancel edit</button><span class="mut">Editing the saved note from ${esc(d.date)}</span>`:'<button class="pri" onclick="addNote()">Save note</button>'}</div>`)
@@ -981,7 +988,7 @@ abx(p){const we=S.settings.weekEnd,edd=p.discharge.edd;const un=untrackedAbx(p);
 },
 watch(p){const conds=detectConds(p);
   return sec('What to watch out for',p.watch.map((x,i)=>`<div class="row">${LS('watch',i,'level',['High','Medium','Low'],x.level)}<span class="flag ${x.level==='High'?'red':x.level==='Medium'?'amb':'grn'}">${x.level}</span>
-      ${L('watch',i,'item',x.item,'Watch for…','text','grow')}${L('watch',i,'plan',x.plan,'If… then…','text','grow')}${X('watch',i)}</div>`).join('')+`<button class="sm" onclick="addItem('watch')">+ Watch item</button>`)
+      ${L('watch',i,'item',x.item,'Watch for…','text','grow')}${L('watch',i,'plan',x.plan,'If… then…','text','grow')}<button class="sm" title="Add this item to today's daily note" onclick="watchToNote(${i})">→ Note</button>${X('watch',i)}</div>`).join('')+`<div class="actions"><button class="sm" onclick="addItem('watch')">+ Watch item</button>${p.watch.length?`<button class="sm pri" onclick="watchToNote()">📝 Add all to today’s note</button>`:''}</div>`)
   +sec('Suggestions for this patient',conds.length?conds.map(c=>`<div style="margin-bottom:8px"><b>${esc(c.label)}</b><div class="chips" style="margin-top:3px">${c.watch.map((w,j)=>`<button class="chip" title="${esc(w[1])}" onclick="addSuggestion('watch','${c.id}',${j})">+ ${esc(w[0])}</button>`).join('')}</div></div>`).join(''):'<div class="mut">No conditions recognized from the admission, problems or notes yet.</div>');
 },
 discharge(p){const conds=detectConds(p);const pend=p.pending.filter(x=>x.status!=='Reviewed');
