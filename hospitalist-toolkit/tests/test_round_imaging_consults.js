@@ -5,7 +5,8 @@ const a = html.indexOf("/* ============ Imaging reports + Specialist consults"),
 const c = html.indexOf("/* ---- Specialist consults ---- */"), d = html.indexOf("const CSTAT=");
 const src = "function trunc(t,n){t=String(t||'').replace(/\\s+/g,' ').trim();return t.length>n?t.slice(0,n-1)+'…':t;}const todayStr=()=>'2026-11-28';const document={addEventListener(){}};"
   + html.slice(a, b) + html.slice(c, d);
-const P = new Function(src + "; return {parseImagingReport, splitReports, imgUrgent, parseConsult, findDate};")();
+const h1 = html.indexOf("/* radiology reports inside a pasted note"), h2 = html.indexOf("function parseNote(text){");
+const P = new Function(src + html.slice(h1, h2) + "; return {parseImagingReport, splitReports, imgUrgent, parseConsult, findDate, imagingFromNote};")();
 let fail = 0;
 const eq = (n, g, w) => { const o = JSON.stringify(g) === JSON.stringify(w); if (!o) fail++; console.log((o ? "ok   " : "FAIL ") + n + ": got " + JSON.stringify(g) + (o ? "" : ", want " + JSON.stringify(w))); };
 
@@ -47,4 +48,8 @@ r = P.parseImagingReport("US abdomen 2026-11-20\nIMPRESSION: 2 cm adrenal lesion
 eq("recommendation section kept", /Adrenal protocol CT suggested/.test(r.followup), true);
 eq("signed off", P.parseConsult("ID consult\nRecommendations: stop abx. We will sign off, please reconsult if needed.").status, "Signed off");
 
+const note = "Diagnostic Results\n(11/24/2026 03:49 PST CT Chest for PE w/ Contrast)\n IMPRESSION:\n 1.  Negative study for pulmonary embolism.\n2.  Mild tree-in-bud opacity at the right lung base. [1]\n[1] CT Chest for PE w/ Contrast; Su DR, Ning 11/24/2026 03:49 PST\n\nAssessment/Plan\n1. Pneumonia";
+const fr = P.imagingFromNote(note);
+eq("report in admission note found", fr.map(x => [x.date, x.exam, x.mod]), [["2026-11-24", "CT Chest for PE w/ Contrast", "CT"]]);
+eq("impression without footnote marker", /\[1\]|Su DR|Pneumonia/.test(fr[0].impression), false);
 console.log(fail ? fail + " FAILED" : "all passed"); process.exit(fail ? 1 : 0);
