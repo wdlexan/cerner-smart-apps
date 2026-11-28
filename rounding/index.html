@@ -13,7 +13,7 @@ header .brand{font-weight:700;font-size:16px;margin-right:auto;display:flex;alig
 .vtabs{display:inline-flex;gap:4px}.vtabs button{font-size:13px;font-weight:600;border-radius:6px 6px 0 0;padding:4px 12px;background:rgba(255,255,255,.12)}.vtabs button.on{background:#fff;color:var(--acc);border-color:#fff}
 table.plist{border-collapse:collapse;width:100%;font-size:12.5px}table.plist th{text-align:left;background:var(--acc2);position:sticky;top:0;padding:5px 6px;border-bottom:2px solid var(--line);white-space:nowrap}
 table.plist td{padding:6px;border-bottom:1px solid var(--line);vertical-align:top}table.plist tr:hover td{background:#fafcfc}
-table.plist .liss{min-width:150px;width:16%}table.plist .lpmh{min-width:120px;width:12%}table.plist .lrsn{min-width:110px;width:11%}table.plist .lcon{min-width:110px;max-width:150px;font-size:12px}table.plist .lmed{min-width:100px;max-width:150px;font-size:12px}table.plist td:nth-child(1),table.plist td.ladm{white-space:nowrap}table.plist .liss ul{margin:3px 0 0;padding-left:16px}table.plist .ltodo{min-width:130px;max-width:190px}
+table.plist .liss{min-width:150px;width:16%}table.plist .lpmh{min-width:120px;width:12%}table.plist .lrsn{min-width:110px;width:11%}table.plist .liv{min-width:70px;max-width:130px;font-size:12px}table.plist .lcon{min-width:110px;max-width:150px;font-size:12px}table.plist .lmed{min-width:100px;max-width:150px;font-size:12px}table.plist td:nth-child(1),table.plist td.ladm{white-space:nowrap}table.plist .liss ul{margin:3px 0 0;padding-left:16px}table.plist .ltodo{min-width:130px;max-width:190px}
 .lchk{display:flex;gap:4px;align-items:flex-start;margin-bottom:4px;cursor:pointer}.lchk input{margin-top:2px}.laddt{width:100%;font-size:12px;padding:2px 5px;margin-top:2px;border-style:dashed}
 table.plist.compact{font-size:11.5px;line-height:1.25}table.plist.compact td{padding:3px 5px}table.plist.compact th{padding:3px 5px;font-size:11.5px}
 table.plist.compact .cc{max-height:136px;overflow:hidden;position:relative}table.plist.compact .cc.more{cursor:pointer}table.plist.compact .cc.more::after{content:'⋯ more';position:absolute;bottom:0;right:0;background:linear-gradient(90deg,transparent,#fff 45%);padding-left:18px;color:var(--acc);font-size:10.5px;font-weight:600}
@@ -403,10 +403,18 @@ function fillDischargeMeds(){const p=curP();const r=compareMeds(p.admission.meds
 let MOPEN={};
 function addMed(g){const p=curP();const m=TPL['admission.meds']();m.group=g;p.admission.meds.push(m);save();renderMain();
   const el=document.querySelector(`[data-l="admission.meds"][data-i="${p.admission.meds.length-1}"][data-k="name"]`);if(el)el.focus();}
+/* IV fluids: normal saline, RL, D5W, Plasma-Lyte, 2/3-1/3, KCl in NS, bicarb drip … (not flushes / locks) */
+const IVF_RE=/\b(?:normal saline|(?:0\.9|0\.45)\s*%?\s*(?:sodium chloride|nacl|ns)|sodium chloride\s*(?:0\.9|0\.45)|half[- ]normal|ringer'?s|lactated|plasma-?lyte|D5W|D10W|D5\s*(?:NS|1\/2\s*NS|0\.45|W)|dextrose\s*\d+\s*%|2\/3\s*[-–]?\s*1\/3|two[- ]thirds|maintenance (?:IV )?fluids?|IV fluids?|IVF|bolus)\b|\bNS\b|\bRL\b|\bLR\b|\bKCl\b.*\b(?:in|\/)\s*(?:NS|D5W|sodium chloride|normal saline)|sodium bicarbonate.*(?:infusion|drip|150\s*mmol)/i;
+const isIVF=m=>{const t=(m.name||'')+' '+(m.dose||'');if(/flush|lock|irrigat|nebul|inhal|eye|ear|nasal|topical/i.test(t+' '+(m.route||'')))return false;const v=String(m.dose||'').match(/(\d+)\s*mL/i);if(v&&+v[1]<=20)return false;return IVF_RE.test(t);};
+function ivfLine(m){const rate=(String(m.freq||'')+' '+String(m.dose||'')).match(/(\d+(?:\.\d+)?)\s*mL\s*\/\s*(?:h|hr|hour)\b/i);
+  return `${(m.name||'').replace(/\s*\(([^)]*)\)\s*$/,(x,y)=>' ('+y+')')}${m.dose&&!/mL\s*\/\s*h/i.test(m.dose)&&!String(m.name||'').replace(/\s/g,'').toLowerCase().includes(String(m.dose).replace(/\s/g,'').toLowerCase())?' '+m.dose:''}${rate?' @ '+rate[1]+' mL/h':m.freq?' · '+m.freq:''}${m.prn?' PRN':''}`.replace(/\s+/g,' ').trim();}
 function tidyMeds(p){let ch=false;const ms=p.admission.meds;
   const keep=ms.filter(m=>!NOTMED.test(m.name||''));if(keep.length!==ms.length){p.admission.meds=keep;ch=true;}
   p.admission.meds.forEach(m=>{ // repair lines read before the 1,500 mg fix: dose "1", route "500 mg = 3 tab", freq "oral, TID"
     if(/^\d{1,3}$/.test(m.dose||'')&&/^\d{3}\s*[a-z]/i.test(m.route||'')){m.dose=m.dose+m.route;const f=String(m.freq||'').split(/\s*,\s*/);m.route=f.length>1?f.shift():'';m.freq=f.join(', ');ch=true;}});
+  { const L=p.admission.meds; // a name split across two lines: "Normal Saline 1000" + "mL (NS 1000 mL)"
+    for(let i=0;i<L.length-1;i++){const a=L[i],b=L[i+1];if(/\d$/.test(a.name||'')&&/^(?:mL|L|mmol|mEq)\b/i.test(b.name||'')&&(a.group||'')===(b.group||'')&&!a.dose){
+      a.name=(a.name.replace(/\s*\d+$/,'')+' '+b.name.replace(/^(?:mL|L|mmol|mEq)\b\s*/i,'')).replace(/\s+/g,' ').trim();['dose','route','freq'].forEach(k=>{if(!a[k]&&b[k])a[k]=b[k];});if(b.prn)a.prn=true;L.splice(i+1,1);ch=true;}}}
   if(ch)save();}
 const MEDGROUP=/^(Inpatient|Home|Prescriptions?|Documented|Outpatient|Continued|Discontinued|PRN medications|Scheduled|Continuous)\b[:\s]*/i;
 function parseMeds(text){const out=[];let group='';
@@ -978,10 +986,13 @@ meds(p){tidyMeds(p);const ms=p.admission.meds;const groups=[...new Set(ms.map(m=
   const row=(m,i)=>`<tr class="${m.dc&&m.dc!=='Continue'?'mchg':''}"><td class="mn">${m.added&&!m.nameSet?L('admission.meds',i,'name',m.name,'Medication name','text','med grow','size="26" data-r="1"'):`<b>${esc(m.name.replace(/\s*\((.*?)\)/,(x,y)=>' ('+y+')'))}</b>`}${(m.cls||[]).map(c=>` <span class="badge ${/Anticoag|Opioid|Benzo|Insulin|Antipsych/.test(c)?'red':''}">${esc(c)}</span>`).join('')}</td>
       <td class="md">${L('admission.meds',i,'dose',m.dose,'dose','text','med','size="13" data-r="1" title="Dose — edit if wrong"')}${L('admission.meds',i,'route',m.route,'route','text','med','size="6" data-r="1"')}${L('admission.meds',i,'freq',String(m.freq||'').replace(/,?\s*PRN\b/i,''),'how often','text','med','size="14" data-r="1"')}<label class="mut" style="font-size:12px;white-space:nowrap"><input type="checkbox" data-l="admission.meds" data-i="${i}" data-k="prn" ${m.prn?'checked':''}> PRN</label>${m.edited?' <span class="badge" title="You changed this line">edited</span>':''}</td>
       <td class="mx">${LS('admission.meds',i,'dc',DCO,m.dc||'Continue')}${m.dc&&m.dc!=='Continue'?L('admission.meds',i,'why',m.why||'','Reason','text','','size="14"'):''}${X('admission.meds',i)}</td></tr>`;
-  const block=(g)=>{const list=ms.map((m,i)=>({m,i})).filter(o=>(o.m.group||'')===g);const sch=list.filter(o=>!o.m.prn),prn=list.filter(o=>o.m.prn);
+  const ivf=ms.map((m,i)=>({m,i})).filter(o=>isIVF(o.m));const ivfIdx=new Set(ivf.map(o=>o.i));
+  const ivfBlock=ivf.length?`<details class="mgrp inpt" open style="border-left:4px solid #0b6bcb"><summary class="mgh">💧 IV fluids <span class="mut">(${ivf.length}) — also shown in the IV column of the Patient list</span></summary><table class="mt">${ivf.map(o=>row(o.m,o.i)).join('')}</table></details>`:'';
+  const firstInpt=groups.find(g=>!!g&&!isHomeG(g));
+  const block=(g)=>{const list=ms.map((m,i)=>({m,i})).filter(o=>(o.m.group||'')===g&&!ivfIdx.has(o.i));if(!list.length)return (g===firstInpt?ivfBlock:'');const sch=list.filter(o=>!o.m.prn),prn=list.filter(o=>o.m.prn);
     const inpt=!!g&&!isHomeG(g);
     const op=MOPEN[g]!==false;
-    return `<details class="mgrp ${inpt?'inpt':''}" ${op?'open':''} data-g="${esc(g)}" ontoggle="MOPEN[this.dataset.g]=this.open"><summary class="mgh">${esc(g||'Medications')} <span class="mut">(${list.length})</span></summary>
+    return (g===firstInpt?ivfBlock:'')+`<details class="mgrp ${inpt?'inpt':''}" ${op?'open':''} data-g="${esc(g)}" ontoggle="MOPEN[this.dataset.g]=this.open"><summary class="mgh">${esc(g||'Medications')} <span class="mut">(${list.length})</span></summary>
       ${sch.length?`<div class="msub">Scheduled (${sch.length})</div><table class="mt">${sch.map(o=>row(o.m,o.i)).join('')}</table>`:''}
       ${prn.length?`<div class="msub">PRN (${prn.length})</div><table class="mt">${prn.map(o=>row(o.m,o.i)).join('')}</table>`:''}
       <button class="sm" style="margin-top:4px" onclick="addMed('${esc(g)}')">+ Add ${inpt?'inpatient':g?esc(g.toLowerCase()):''} med</button></details>`;};
@@ -994,7 +1005,7 @@ meds(p){tidyMeds(p);const ms=p.admission.meds;const groups=[...new Set(ms.map(m=
       ${cr.newIn.length?`<h4>New in hospital (${cr.newIn.length})</h4><div style="font-size:13px">${esc(cr.newIn.map(mname).join(', '))}</div>`:''}
       <div class="actions"><button class="sm pri" onmousedown="event.preventDefault()" onclick="refreshMedCompare()" title="Compare the Home and Inpatient lists again after your changes">↻ Refresh comparison</button><button class="sm" onclick="copyMedCompare()">Copy list</button>${cr.held.length?' <button class="sm" onclick="markHeldMeds()">Mark held home meds as "Held" for discharge</button>':''}
       <span class="mut">Matching is by drug name — check combination products and brand names.</span></div></div>`:(ms.length?`<div class="mcmp"><b>Home vs inpatient</b> <span class="mut">— needs a Home list and a hospital list (Inpatient / Scheduled / Continuous). Paste both into "Paste a medication list", with the "Home" heading above the home meds.</span></div>`:'');
-  return sec(`Medications (${ms.length})`,ms.length?cmp+groups.map(block).join('')
+  return sec(`Medications (${ms.length})`,ms.length?cmp+(firstInpt?'':ivfBlock)+groups.map(block).join('')
       +`<div class="mut" style="margin-top:6px">Click a dose, route or frequency to correct it (the comparison updates when you leave the box). Set "At discharge" for any med you stop, change, hold or start — it goes into the discharge summary's medication changes.</div>`
       :'<div class="mut">No medications yet. Press Summarize admission on the Admission tab, or paste a med list below.</div>')
   +sec('Paste a medication list',`<textarea data-b="admission.medsRaw" rows="5" placeholder="Paste the med list (PowerChart Medications / admission med rec)">${esc(p.admission.medsRaw)}</textarea><div class="actions"><button class="pri" onclick="parseMedsBox()">Read medications</button><span class="mut">Replaces the list above.</span></div>`,!ms.length);
@@ -1256,6 +1267,7 @@ function listAddTask(pid,el){const v=(el.value||'').trim();if(!v)return;const p=
   p.tasks.push({cat:'Other',text:v,due:todayStr(),done:false});save();render();
   setTimeout(()=>{const n=document.querySelector(`input[data-addfor="${pid}"]`);if(n)n.focus();},30);}
 /* key meds for the list: antibiotic countdown + insulin, anticoagulant, opioid, benzo, antipsychotic, steroid (not stopped) */
+function abbrIVF(t){return String(t||'').replace(/normal saline|sodium chloride 0\.9\s*%|0\.9\s*%\s*(?:sodium chloride|nacl)/ig,'NS').replace(/ringer'?s lactate|lactated ringer'?s/ig,'RL').replace(/\s*\((?:NS|RL)\s*([\d.]+\s*m?L)\)/i,' $1').replace(/\s*\((?:NS|RL)\)/i,'').replace(/\s+/g,' ').trim();}
 function keyMeds(p){const out=[],t=todayStr();
   (p.abx||[]).forEach(a=>{const i=abxInfo(a);if(i&&i.left<0)return;out.push({cls:'Abx',txt:`${a.drug}${a.route?' '+a.route:''}${i?` d${i.day}/${a.days}`:''}`,red:false});});
   const KEEP=[['Insulin',/insulin|glargine|detemir|degludec|lispro|aspart|glulisine|\bNPH\b/i,true],['Anticoag',/^Anticoagulant$/,true],['Opioid',/^Opioid$/,true],['Benzo',/^Benzodiazepine$/,true],['Antipsych',/^Antipsychotic$/,false],['Steroid',/^Steroid$/,false],['Abx',/^Antibiotic$/,false]];
@@ -1358,7 +1370,8 @@ function listView(){const t=todayStr(),we=S.settings.weekEnd;S.patients.filter(p
       <td class="liss">${probs.length?'<ul>'+probs.map(x=>`<li>${esc(trunc(abbr(headOnly(x.text)),50))}${x.status!=='Active'?` <span class="mut">(${esc(x.status.toLowerCase())})</span>`:''}</li>`).join('')+'</ul>':'<span class="mut">—</span>'}</td>
       <td class="liss lpmh">${pm.length?'<ul>'+pm.map(x=>`<li>${esc(trunc(x,40))}</li>`).join('')+'</ul>':'<span class="mut">—</span>'}</td>
       <td class="lmed">${km.map(m=>`<div><span class="badge ${m.red?'red':''}" style="margin:0 3px 2px 0">${esc(m.cls)}</span>${esc(m.txt)}</div>`).join('')||'<span class="mut">—</span>'}</td>
-      <td>${lineCell(/PIV|PICC|central|midline|IV\b|CVC/i)||'<span class="mut">—</span>'}</td>
+      <td class="liv">${(()=>{const ln=lineCell(/PIV|PICC|central|midline|IV\b|CVC/i);const fl=(p.admission.meds||[]).filter(m=>isIVF(m)&&!/^Stopped|^Held/.test(m.dc||''));
+        return (ln||'')+(fl.length?`<div style="margin-top:2px">${fl.map(m=>`<div title="${esc(ivfLine(m))}">💧 ${esc(trunc(abbrIVF(ivfLine(m)),34))}</div>`).join('')}</div>`:'')||'<span class="mut">—</span>';})()}</td>
       <td>${lineCell(/foley|catheter/i)||'<span class="mut">—</span>'}</td>
       ${hide.includes('t')?'':`<td class="ltodo">${taskHtml}</td>`}
       ${hide.includes('r')?'':`<td class="ltodo">${testHtml}</td>`}</tr>`;}).join('');
