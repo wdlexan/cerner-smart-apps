@@ -13,8 +13,14 @@ header .brand{font-weight:700;font-size:16px;margin-right:auto;display:flex;alig
 .vtabs{display:inline-flex;gap:4px}.vtabs button{font-size:13px;font-weight:600;border-radius:6px 6px 0 0;padding:4px 12px;background:rgba(255,255,255,.12)}.vtabs button.on{background:#fff;color:var(--acc);border-color:#fff}
 table.plist{border-collapse:collapse;width:100%;font-size:12.5px}table.plist th{text-align:left;background:var(--acc2);position:sticky;top:0;padding:5px 6px;border-bottom:2px solid var(--line);white-space:nowrap}
 table.plist td{padding:6px;border-bottom:1px solid var(--line);vertical-align:top}table.plist tr:hover td{background:#fafcfc}
-table.plist .liss{min-width:150px;max-width:220px}table.plist .lrsn{min-width:120px;max-width:180px}table.plist .lmed{min-width:150px;max-width:210px;font-size:12px}table.plist td:nth-child(1),table.plist td:nth-child(3){white-space:nowrap}table.plist .liss ul{margin:3px 0 0;padding-left:16px}table.plist .ltodo{min-width:170px;max-width:250px}
+table.plist .liss{min-width:200px;width:20%}table.plist .lrsn{min-width:150px;width:14%}table.plist .lmed{min-width:110px;max-width:160px;font-size:12px}table.plist td:nth-child(1),table.plist td:nth-child(5){white-space:nowrap}table.plist .liss ul{margin:3px 0 0;padding-left:16px}table.plist .ltodo{min-width:130px;max-width:190px}
 .lchk{display:flex;gap:4px;align-items:flex-start;margin-bottom:4px;cursor:pointer}.lchk input{margin-top:2px}.laddt{width:100%;font-size:12px;padding:2px 5px;margin-top:2px;border-style:dashed}
+table.plist.compact{font-size:11.5px;line-height:1.25}table.plist.compact td{padding:3px 5px}table.plist.compact th{padding:3px 5px;font-size:11.5px}
+table.plist.compact .cc{max-height:136px;overflow:hidden;position:relative}table.plist.compact .cc.more{cursor:pointer}table.plist.compact .cc.more::after{content:'⋯ more';position:absolute;bottom:0;right:0;background:linear-gradient(90deg,transparent,#fff 45%);padding-left:18px;color:var(--acc);font-size:10.5px;font-weight:600}
+table.plist.compact tr.open .cc{max-height:none}table.plist.compact tr.open .cc.more::after{content:none}
+table.plist.compact .ltodo .cc{overflow-y:auto}table.plist.compact .lchk{margin-bottom:1px;min-width:0}table.plist.compact .lchk>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+table.plist.compact .liss ul{padding:0;margin:0;list-style:none}table.plist.compact .liss li{display:inline}table.plist.compact .liss li+li::before{content:' · ';color:var(--mut)}
+table.plist.compact .lmed .badge{font-size:9.5px;padding:0 4px}table.plist.compact .laddt{font-size:11px;padding:1px 4px}table.plist.compact .flag{font-size:10px!important}
 @media print{header,#side,.vtabs,.laddt,.plist-actions{display:none!important}table.plist{font-size:10.5px}}
 header input{padding:3px 5px;border-radius:4px;border:0}
 button{font:inherit;cursor:pointer;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:6px;padding:5px 10px}
@@ -836,7 +842,7 @@ function backfill(p){if(!p||!p.admission||!(p.admission.raw||'').trim()||(p._fil
     if(!p.basics.code)applyMOST(p,p.admission.raw);applyVTE(p,[p.admission.raw].concat((p.notes||[]).map(n=>n.text||'')).join('\n'));abxFromOrders(p);p.labs=(p.labs||[]).filter(l=>!/^(?:[munpµ]?(?:mol|g|L|mL|U|IU)\b|mmol|umol|mL\/|g\/L|mg\/L|ng\/L|U\/L|x?10\*)/i.test(l.name||''));p._fillV=BF_VER;save();}catch(e){}}
 const BF_VER=5;
 function renderMain(){
-  const M=document.getElementById('main');if(S.view==='list'){M.innerHTML=listView();return;}if(S.view==='nurses'){M.innerHTML=nursesView();return;}
+  const M=document.getElementById('main');if(S.view==='list'){M.innerHTML=listView();compactList(M);return;}if(S.view==='nurses'){M.innerHTML=nursesView();return;}
   const p=curP();backfill(p);
   if(!p){M.innerHTML=`<div class="card"><h2 style="margin-top:0">Rounding Notebook</h2><p>Add a patient on the left, paste the admission note, and press <b>Summarize admission</b>. Chart a short note each day; when you are done, press <b>Handover summary</b> or <b>Discharge summary</b> to compile everything.</p><p class="mut">Set your working week in the bar at the top so pending tests and antibiotic stop dates that fall after your week are flagged for handover.</p></div>`;return;}
   const c=counts(p);const hd=p.admitDate?diff(p.admitDate,todayStr())+1:null;
@@ -1162,6 +1168,10 @@ function keyMeds(p){const out=[],t=todayStr();
       if(lab==='Abx'&&out.some(o=>o.cls==='Abx'&&o.txt.toLowerCase().includes(m.name.split(/\s/)[0].toLowerCase())))break;
       out.push({cls:lab,txt:trunc(`${m.name.replace(/\s*\(.*?\)\s*/g,' ').trim()} ${m.dose||''}${m.prn?' PRN':''}`,40),red});break;}});
   return out;}
+function compactList(M){const tb=M.querySelector('table.plist.compact');if(!tb)return;
+  tb.querySelectorAll('tbody td').forEach(td=>{const d=document.createElement('div');d.className='cc';while(td.firstChild)d.appendChild(td.firstChild);td.appendChild(d);
+    if(!td.classList.contains('ltodo')&&d.scrollHeight>d.clientHeight+2){d.classList.add('more');d.title='Click to show all';}});
+  tb.querySelectorAll('tbody tr').forEach(tr=>tr.addEventListener('click',e=>{if(e.target.closest('input,a,button,label,select'))return;if(tr.querySelector('.cc.more')||tr.classList.contains('open'))tr.classList.toggle('open');}));}
 function listView(){const t=todayStr(),we=S.settings.weekEnd;
   const act=S.patients.filter(p=>p.status==='active').sort((a,b)=>(a.room||'~').localeCompare(b.room||'~',undefined,{numeric:true}));
   const hide=S.listHide||'';
@@ -1182,10 +1192,10 @@ function listView(){const t=todayStr(),we=S.settings.weekEnd;
       <td><b>${esc(r.location||'—')}</b>${r.isolation?`<div class="flag amb" style="font-size:10.5px">${esc(r.isolation)}</div>`:''}</td>
       <td>${esc(r.age)}${r.sex?' '+esc(r.sex):''}</td>
       <td><a href="#" onclick="listOpenP('${p.id}');return false"><b>${esc(r.name||'Unnamed')}</b></a>${r.mrn?`<div class="mut">${esc(r.mrn)}</div>`:''}${r.contact?`<div class="mut">${esc(r.contact)}</div>`:''}</td>
-      <td style="min-width:80px">${nurseCell(p)}</td>
+      <td style="min-width:56px">${nurseCell(p)}</td>
       <td>${esc(r.admit)}${hd!=null?`<div class="mut">day ${hd}</div>`:''}${p.discharge.edd?`<div class="mut">EDD ${fmt(p.discharge.edd)}</div>`:''}</td>
       <td>${r.most?'<b>'+esc(r.most.toUpperCase())+'</b>':'<span class="flag amb">?</span>'}</td>
-      <td title="${esc(b.allergies||'')}">${b.allergies?esc(trunc(b.allergies,28)):'<span class="flag amb">?</span>'}</td>
+      <td title="${esc(b.allergies||'Allergies not recorded')}">${r.allergy==='y'?'<b class="flag red">Yes</b>':r.allergy==='n'?'No':'<span class="flag amb">?</span>'}</td>
       <td>${r.gfr!==''?`<span class="${gN<30?'flag red':gN<60?'flag amb':''}">${esc(String(r.gfr))}</span>`:'<span class="mut">—</span>'}</td>
       <td title="${esc(b.vte||'')}">${b.vte?esc(trunc(b.vte,22)):'<span class="flag amb">?</span>'}${vteRenalWarn(p)?'<div class="flag red" style="font-size:10px" title="'+esc(vteRenalWarn(p))+'">LMWH + eGFR&lt;30</div>':''}</td>
       <td>${yesNo(r.fp)}</td>
@@ -1198,10 +1208,10 @@ function listView(){const t=todayStr(),we=S.settings.weekEnd;
       ${hide.includes('r')?'':`<td class="ltodo">${testHtml}</td>`}</tr>`;}).join('');
   const nT=act.reduce((a,p)=>a+p.tasks.filter(x=>!x.done).length,0),nR=act.reduce((a,p)=>a+p.pending.filter(x=>x.status!=='Reviewed').length,0);
   return `<div class="card"><div class="phead" style="justify-content:space-between"><h2 style="margin:0">My patient list (${act.length})</h2>
-     <div class="actions plist-actions" style="margin:0"><select onchange="S.listHide=this.value;save();renderMain()">${opt([['','Show to-dos and tests'],['r','Show to-dos only'],['t','Show tests only'],['tr','Hide both']],hide)}</select>
+     <div class="actions plist-actions" style="margin:0"><select title="Row size" onchange="S.listDense=this.value;save();renderMain()">${opt([['','Compact rows (~4 cm)'],['full','Full rows']],S.listDense||'')}</select><select onchange="S.listHide=this.value;save();renderMain()">${opt([['','Show to-dos and tests'],['r','Show to-dos only'],['t','Show tests only'],['tr','Hide both']],hide)}</select>
      ${LIST_UNDO?'<button onclick="listUndo()">↶ Undo last tick</button>':''}<button onclick="window.print()">🖨 Print</button><button onclick="exportList()" title="Download as an Excel file in your VGH list format">📄 Excel</button><button class="pri" onclick="closeList()">Close list</button></div></div>
      <div class="mut" style="margin:4px 0 8px">${nT} open to-do${nT===1?'':'s'} · ${nR} test${nR===1?'':'s'} to review. Tick a box when it's done and it disappears (it stays in the patient's chart as done / reviewed). Click a name to open the patient.</div>
-     ${act.length?`<div style="overflow-x:auto"><table class="plist"><thead><tr><th>Room</th><th>Age</th><th>Patient</th><th>RN</th><th>Admit</th><th>MOST</th><th>Allergy</th><th>GFR</th><th>VTEp</th><th>FP</th><th>Admission reason</th><th>Active problems</th><th>Key meds</th><th>IV</th><th>Foley</th>${hide.includes('t')?'':'<th>To do</th>'}${hide.includes('r')?'':'<th>Tests to review</th>'}</tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="mut">No patients on My list yet.</div>'}</div>`;}
+     ${act.length?`<div style="overflow-x:auto"><table class="plist ${S.listDense==='full'?'':'compact'}"><thead><tr><th>Room</th><th>Age</th><th>Patient</th><th>RN</th><th>Admit</th><th>MOST</th><th>Allergy</th><th>GFR</th><th>VTEp</th><th>FP</th><th>Admission reason</th><th>Active problems</th><th>Key meds</th><th>IV</th><th>Foley</th>${hide.includes('t')?'':'<th>To do</th>'}${hide.includes('r')?'':'<th>Tests to review</th>'}</tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="mut">No patients on My list yet.</div>'}</div>`;}
 
 /* ---- Nurse assignments: drop a screenshot of the assignment list, match each row to a patient by room (or last name) ---- */
 const normRoom=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
