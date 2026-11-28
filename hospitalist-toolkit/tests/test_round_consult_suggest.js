@@ -1,7 +1,7 @@
 /* node tests/test_round_consult_suggest.js - "complex X" in notes → consult suggestion */
 const fs = require("fs");
 const s = fs.readFileSync(__dirname + "/../tools/round/index.html", "utf8");
-const a = s.indexOf("const CX_MAP="), b = s.indexOf("function suggestConsultAdd(");
+const a = s.indexOf("const CX_MAP="), b = s.indexOf("/* open the toolkit's Consult message screen");
 const P = new Function("function trunc(t,n){return String(t||'').slice(0,n);}const todayStr=()=>'2026-11-28';" + s.slice(a, b) + "; return {consultSuggestions};")();
 let fail = 0;
 const eq = (n, g, w) => { const o = JSON.stringify(g) === JSON.stringify(w); if (!o) fail++; console.log((o ? "ok   " : "FAIL ") + n + ": got " + JSON.stringify(g) + (o ? "" : ", want " + JSON.stringify(w))); };
