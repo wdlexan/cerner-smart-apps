@@ -444,10 +444,21 @@ function problemFromBlock(lines){lines=lines.map(l=>l.replace(/^\s*(?:#\s*\d*[.)
   while((mm=BR.exec(head))){const before=head.slice(0,mm.index);if(mm[0][0]==='.'&&/(?:\b(?:Dr|Mr|Mrs|Ms|St|vs|approx|e\.g|i\.e|Hx|Pt|pt|No)|\b[A-Z])$/.test(before))continue;text=before;rest=head.slice(mm.index+mm[0].length);break;}
   const w=text.split(/\s+/);if(w.length>12){rest=w.slice(10).join(' ')+(rest?' '+rest:'');text=w.slice(0,10).join(' ')+'…';}
   const plan=[rest,...lines.slice(1)].filter(Boolean).join('; ');return {text:text.replace(/[,.]$/,''),status:'Active',plan:trunc(plan,600)};}
-function problemsFromAP(apLines,joined){const blocks=[];let cur=[];apLines.forEach(l=>{if(!l.trim()){if(cur.length)blocks.push(cur);cur=[];}else cur.push(l);});if(cur.length)blocks.push(cur);
+/* Lines that are plan actions (not problems) attach to the problem above them; admin lines (MOST, dispo, length of stay) are not problems. */
+const AP_ACT=/^(?:plan|continue|cont'?d?\b|start|restart|resume|stop|hold|d\/c\b|discontinue|monitor|administer|give|consider|follow|f\/u\b|repeat|recheck|check|trend|titrate|wean|down[- ]?titrate|up[- ]?titrate|increase|decrease|reduce|switch|change|add|order|obtain|consult|refer|ask|arrange|send|encourage|ambulate|mobili[sz]e|keep|maintain|avoid|target|aim|goal|will\b|to\b|may\b|can\b|if\b|pending|await|appreciate|re-?assess|daily\b|q\d|iv\b|po\b|o2\b|abx\b|vaccin|counsel|educat|discuss|review)/i;
+const AP_ADMIN=/^(?:most\b|code(?:\s+status)?\b|dispo(?:sition)?\b|est(?:imated)?\.?\s+(?:length of stay|los|discharge|dc)\b|los\b|edd\b|expected (?:discharge|length of stay)\b|goals of care\b|goc\b)/i;
+const apStrip=l=>String(l||'').replace(/^\s*(?:#\s*\d*[.)]?|\d+[.)]|[-•*])\s*/,'').trim();
+function apAdminLines(apLines){return (apLines||[]).map(apStrip).filter(l=>AP_ADMIN.test(l)&&!/^(?:most|code)/i.test(l));}
+function problemsFromAP(apLines,joined){apLines=(apLines||[]).filter(l=>!AP_ADMIN.test(apStrip(l)));
+  const blocks=[];let cur=[];apLines.forEach(l=>{if(!l.trim()){if(cur.length)blocks.push(cur);cur=[];}else cur.push(l);});if(cur.length)blocks.push(cur);
   let out;
   if(blocks.length>=2)out=blocks.map(problemFromBlock);
-  else{const ls=apLines.filter(l=>/^\s*(?:#|\d+[.)]|[-•*])/.test(l));out=(ls.length?ls:String(joined||'').split(/(?<=[.;])\s+/).filter(x=>x.length>3).slice(0,8)).map(l=>problemFromBlock([l]));}
+  else{const marked=apLines.some(l=>/^\s*(?:#|\d+[.)]|[-•*])/.test(l));
+    const src=marked?apLines.filter(l=>l.trim()):String(joined||'').split(/(?<=[.;])\s+/).filter(x=>x.length>3).slice(0,8);
+    /* group: a line that reads like an action (Plan…, Continue…, Monitor…) or an unnumbered line joins the problem above it */
+    const gs=[];src.forEach(l=>{const isMarked=/^\s*(?:#|\d+[.)]|[-•*])/.test(l);const t=apStrip(l);if(!t)return;
+      if(gs.length&&(AP_ACT.test(t)||(marked&&!isMarked)))gs[gs.length-1].push(t);else gs.push([t]);});
+    out=gs.map(problemFromBlock);}
   return out.filter(Boolean).slice(0,15);}
 function rebuildProblems(){const p=curP();if(!p.admission.raw.trim()){toast('No admission note pasted.');return;}if(p.admission.problems.length&&!confirmArm('prob'))return;
   const r=parseNote(p.admission.raw);p.admission.problems=r.problems;p.admission.summary=r.summary;save();renderMain();toast(r.problems.length+' problems made from the note.');}
@@ -633,7 +644,8 @@ function parseNote(text){
     (j('social')||j('func'))&&('Social / function: '+trunc([j('social'),j('func')].filter(Boolean).join(' '),300)),
     labs.length?(()=>{const tmp={labs:labs};const ab=labGroups(tmp).filter(x=>isAbn(x.latest));return 'Abnormal results: '+(ab.length?ab.map(x=>labLine(x)).join('; '):'none flagged')+' (full table on Labs tab)';})():(j('inv')&&('Key results: '+trunc(j('inv'),400))),
     code&&('Code status: '+code),
-    problems.length&&('Impression / plan:\n'+problems.map(p=>'- '+p.text+(p.plan?' — '+p.plan:'')).join('\n'))
+    problems.length&&('Impression / plan:\n'+problems.map(p=>'- '+p.text+(p.plan?' — '+p.plan:'')).join('\n')),
+    apAdminLines(apLines).length&&('Disposition / length of stay:\n'+apAdminLines(apLines).map(l=>'- '+l).join('\n'))
   ].filter(Boolean).join('\n');
   return {age,sex,code,oneLiner,summary,problems,abx,meds,labs,allergies:trunc(j('allergies'),150),cc:trunc(j('cc'),150),found:Object.keys(sec).filter(k=>k!=='pre'&&sec[k].length)};
 }
@@ -846,7 +858,7 @@ admission(p){const d=p.admission.detected;const conds=detectConds(p);
      <label class="f" style="margin-top:6px">Summary<textarea data-b="admission.summary" rows="10">${esc(p.admission.summary)}</textarea></label>`)
   +sec('Active problems',p.admission.problems.map((x,i)=>`<div class="row">${LS('admission.problems',i,'status',['Active','Improving','Watching','Resolved'],x.status)}
       ${L('admission.problems',i,'text',x.text,'Problem','text','grow',x.status==='Resolved'?'style="opacity:.6"':'')}${L('admission.problems',i,'plan',x.plan,'Plan / status','text','grow')}${X('admission.problems',i)}</div>`).join('')
-      +`<button class="sm" onclick="addItem('admission.problems')">+ Problem</button> <button class="sm" onclick="rebuildProblems()">Rebuild problems from note</button> <button class="sm" onclick="clearProblems()">Clear all problems</button><div class="mut" style="margin-top:4px">Each block after a blank line in the plan becomes a problem: its first words are the problem, the lines under it are the plan.</div>`)
+      +`<button class="sm" onclick="addItem('admission.problems')">+ Problem</button> <button class="sm" onclick="rebuildProblems()">Rebuild problems from note</button> <button class="sm" onclick="clearProblems()">Clear all problems</button><div class="mut" style="margin-top:4px">Each block after a blank line in the plan becomes a problem: its first words are the problem, the lines under it are the plan. Without blank lines, numbered lines that start with an action (Plan, Continue, Monitor…) go under the problem above them.</div>`)
   +sec('Found in the note',`${d&&d.abx.length?`<div class="mut">Antibiotics mentioned — add to the countdown:</div><div class="chips" style="margin:4px 0 10px">${d.abx.map(a=>`<button class="chip" onclick="addAbx('${a}')">+ ${esc(a)}</button>`).join('')}</div>`:''}
       ${conds.length?`<div class="mut">Conditions recognized: ${conds.map(c=>esc(c.label)).join(', ')}. Suggestions are on the Watch for and Discharge tabs.</div>`:'<div class="mut">Nothing recognized yet — press Summarize admission.</div>'}
       ${d&&d.found.length?`<div class="mut" style="margin-top:6px">Note sections read: ${d.found.join(', ')}</div>`:''}`,!!d);
