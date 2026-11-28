@@ -13,7 +13,7 @@ header .brand{font-weight:700;font-size:16px;margin-right:auto;display:flex;alig
 .vtabs{display:inline-flex;gap:4px}.vtabs button{font-size:13px;font-weight:600;border-radius:6px 6px 0 0;padding:4px 12px;background:rgba(255,255,255,.12)}.vtabs button.on{background:#fff;color:var(--acc);border-color:#fff}
 table.plist{border-collapse:collapse;width:100%;font-size:12.5px}table.plist th{text-align:left;background:var(--acc2);position:sticky;top:0;padding:5px 6px;border-bottom:2px solid var(--line);white-space:nowrap}
 table.plist td{padding:6px;border-bottom:1px solid var(--line);vertical-align:top}table.plist tr:hover td{background:#fafcfc}
-table.plist .liss{min-width:200px;width:20%}table.plist .lrsn{min-width:150px;width:14%}table.plist .lmed{min-width:110px;max-width:160px;font-size:12px}table.plist td:nth-child(1),table.plist td:nth-child(5){white-space:nowrap}table.plist .liss ul{margin:3px 0 0;padding-left:16px}table.plist .ltodo{min-width:130px;max-width:190px}
+table.plist .liss{min-width:150px;width:16%}table.plist .lpmh{min-width:120px;width:12%}table.plist .lrsn{min-width:110px;width:11%}table.plist .lmed{min-width:100px;max-width:150px;font-size:12px}table.plist td:nth-child(1),table.plist td:nth-child(5){white-space:nowrap}table.plist .liss ul{margin:3px 0 0;padding-left:16px}table.plist .ltodo{min-width:130px;max-width:190px}
 .lchk{display:flex;gap:4px;align-items:flex-start;margin-bottom:4px;cursor:pointer}.lchk input{margin-top:2px}.laddt{width:100%;font-size:12px;padding:2px 5px;margin-top:2px;border-style:dashed}
 table.plist.compact{font-size:11.5px;line-height:1.25}table.plist.compact td{padding:3px 5px}table.plist.compact th{padding:3px 5px;font-size:11.5px}
 table.plist.compact .cc{max-height:136px;overflow:hidden;position:relative}table.plist.compact .cc.more{cursor:pointer}table.plist.compact .cc.more::after{content:'⋯ more';position:absolute;bottom:0;right:0;background:linear-gradient(90deg,transparent,#fff 45%);padding-left:18px;color:var(--acc);font-size:10.5px;font-weight:600}
@@ -1172,6 +1172,24 @@ function compactList(M){const tb=M.querySelector('table.plist.compact');if(!tb)r
   tb.querySelectorAll('tbody td').forEach(td=>{const d=document.createElement('div');d.className='cc';while(td.firstChild)d.appendChild(td.firstChild);td.appendChild(d);
     if(!td.classList.contains('ltodo')&&d.scrollHeight>d.clientHeight+2){d.classList.add('more');d.title='Click to show all';}});
   tb.querySelectorAll('tbody tr').forEach(tr=>tr.addEventListener('click',e=>{if(e.target.closest('input,a,button,label,select'))return;if(tr.querySelector('.cc.more')||tr.classList.contains('open'))tr.classList.toggle('open');}));}
+/* short clinical abbreviations for the compact list (longest phrases first) */
+const ABBR=[[/heart failure with reduced ejection fraction/gi,'HFrEF'],[/heart failure with preserved ejection fraction/gi,'HFpEF'],[/heart failure with mildly reduced ejection fraction/gi,'HFmrEF'],
+ [/acute on chronic/gi,'AoC'],[/congestive heart failure/gi,'CHF'],[/heart failure/gi,'HF'],[/atrial fibrillation/gi,'AF'],[/atrial flutter/gi,'AFL'],
+ [/(?:type 2 diabetes(?: mellitus)?|diabetes mellitus,? type 2|diabetes mellitus type ii|type ii diabetes|t2dm|dm2|dm ?ii)/gi,'T2DM'],[/(?:type 1 diabetes(?: mellitus)?|diabetes mellitus,? type 1)/gi,'T1DM'],[/diabetes mellitus/gi,'DM'],
+ [/hypertension/gi,'HTN'],[/hyperlipid(?:a)?emia/gi,'HLD'],[/dyslipid(?:a)?emia/gi,'DLD'],[/chronic kidney disease/gi,'CKD'],[/acute kidney injury/gi,'AKI'],[/end[- ]stage (?:renal|kidney) disease/gi,'ESRD'],[/hemodialysis|haemodialysis/gi,'HD'],
+ [/coronary artery disease/gi,'CAD'],[/non[- ]?st[- ]elevation myocardial infarction/gi,'NSTEMI'],[/st[- ]elevation myocardial infarction/gi,'STEMI'],[/myocardial infarction/gi,'MI'],
+ [/coronary artery bypass graft(?:ing)?/gi,'CABG'],[/percutaneous coronary intervention/gi,'PCI'],[/aortic stenosis/gi,'AS'],[/mitral regurgitation/gi,'MR'],[/peripheral (?:arterial|vascular) disease/gi,'PAD'],
+ [/chronic obstructive pulmonary disease/gi,'COPD'],[/obstructive sleep apn(?:o)?ea/gi,'OSA'],[/community[- ]acquired pneumonia/gi,'CAP'],[/hospital[- ]acquired pneumonia/gi,'HAP'],[/aspiration pneumonia/gi,'asp PNA'],[/pneumonia/gi,'PNA'],
+ [/pulmonary embol(?:ism|us)/gi,'PE'],[/deep vein thrombosis|deep venous thrombosis/gi,'DVT'],[/venous thromboembolism/gi,'VTE'],
+ [/cerebrovascular accident/gi,'CVA'],[/transient isch(?:a)?emic attack/gi,'TIA'],[/gastro-?(?:o)?esophageal reflux(?: disease)?/gi,'GERD'],[/upper gastrointestinal bleed(?:ing)?|upper gi bleed(?:ing)?/gi,'UGIB'],[/lower gastrointestinal bleed(?:ing)?|lower gi bleed(?:ing)?/gi,'LGIB'],[/gastrointestinal bleed(?:ing)?|gi bleed(?:ing)?/gi,'GIB'],
+ [/urinary tract infection/gi,'UTI'],[/benign prostatic hyperplasia|benign prostatic hypertrophy/gi,'BPH'],[/osteoarthritis/gi,'OA'],[/rheumatoid arthritis/gi,'RA'],[/parkinson'?s disease/gi,'PD'],[/multiple sclerosis/gi,'MS'],
+ [/major depressive disorder/gi,'MDD'],[/generali[sz]ed anxiety disorder/gi,'GAD'],[/alcohol use disorder/gi,'AUD'],[/opioid use disorder/gi,'OUD'],[/total hip arthroplasty|total hip replacement/gi,'THA'],[/total knee arthroplasty|total knee replacement/gi,'TKA'],
+ [/(right|left) (upper|middle|lower) lobe/gi,(m,a,b)=>a[0].toUpperCase()+b[0].toUpperCase()+'L'],[/history of/gi,'hx'],[/status post/gi,'s/p'],[/secondary to/gi,'2/2'],[/exacerbation/gi,'exac'],[/\bwith\b/gi,'w/'],[/\bwithout\b/gi,'w/o'],[/hypothyroidism/gi,'hypoT'],[/hyperthyroidism/gi,'hyperT'],[/\band\b/gi,'&']];
+function abbr(t){t=String(t||'');ABBR.forEach(([re,v])=>{t=t.replace(re,v);});t=t.replace(/\bCKD,? (?:stage|G) ?(\w+)/gi,'CKD$1');return t.replace(/\s{2,}/g,' ').trim();}
+/* heading only: drop the plan / detail after ':', ' - ', '(' or ';' */
+function headOnly(t){return String(t||'').replace(/^\s*(?:#\s*\d*[.)]?|\d+[.)]|[-•*])\s*/,'').split(/\s*(?::|;|\s[-–—]\s|\(|,\s*(?=(?:on|for|plan|cont|start|stop|hold|s\/p|baseline|last|recent|eGFR|Cr|EF|LVEF|A1c|HbA1c|managed|treated|followed|diet|well|poorly|previously|diagnosed|dx)\b))/i)[0].trim();}
+function pmhxItems(p,r){let src=r.pmhx;if(!src&&p.admission.raw){const m=String(p.admission.raw).match(/(?:^|\n)\s*(?:past medical history|pmhx|pmh)\s*[:\-]?\s*\n?([\s\S]*?)(?:\n\s*\n|\n\s*[A-Z][A-Za-z \/&]{2,40}:)/i);if(m)src=m[1].replace(/\n/g,';');}
+  return [...new Set(String(src||'').split(/\s*[;\n]\s*|\s*,\s+(?=[A-Z])/).map(x=>abbr(headOnly(x))).filter(x=>x.length>1))];}
 function listView(){const t=todayStr(),we=S.settings.weekEnd;
   const act=S.patients.filter(p=>p.status==='active').sort((a,b)=>(a.room||'~').localeCompare(b.room||'~',undefined,{numeric:true}));
   const hide=S.listHide||'';
@@ -1185,7 +1203,7 @@ function listView(){const t=todayStr(),we=S.settings.weekEnd;
         else if(x.status==='Pending'&&we&&x.expected&&x.expected>we)f='<span class="flag amb" style="font-size:10.5px">after your week</span>';
         else if(x.status==='Pending'&&x.expected&&x.expected<t)f='<span class="flag red" style="font-size:10.5px">overdue</span>';
         return `<label class="lchk"><input type="checkbox" title="Tick when reviewed" onchange="listDone('${p.id}','test',${i})"> <span>${esc(x.test)}${x.expected?' <span class="mut">('+fmt(x.expected)+')</span>':''} ${f}${x.result?'<br><span class="mut">'+esc(trunc(x.result,80))+'</span>':''}</span></label>`;}).join('')||'<span class="mut">—</span>';
-    const probs=p.admission.problems.filter(x=>x.text&&x.status!=='Resolved');
+    const probs=p.admission.problems.filter(x=>x.text&&x.status!=='Resolved');const pm=pmhxItems(p,r);
     const km=keyMeds(p);const gN=parseFloat(r.gfr);
     const lineCell=re=>(b.lines||[]).filter(l=>re.test(l.type||'')).map(l=>{const d=l.inserted?diff(l.inserted,t)+1:null;return `${esc(l.type)}${d?` <span class="flag ${/foley/i.test(l.type)&&d>=3?'amb':''}" style="font-size:10.5px">d${d}</span>`:''}`;}).join('<br>');
     return `<tr>
@@ -1199,8 +1217,9 @@ function listView(){const t=todayStr(),we=S.settings.weekEnd;
       <td>${r.gfr!==''?`<span class="${gN<30?'flag red':gN<60?'flag amb':''}">${esc(String(r.gfr))}</span>`:'<span class="mut">—</span>'}</td>
       <td title="${esc(b.vte||'')}">${b.vte?esc(trunc(b.vte,22)):'<span class="flag amb">?</span>'}${vteRenalWarn(p)?'<div class="flag red" style="font-size:10px" title="'+esc(vteRenalWarn(p))+'">LMWH + eGFR&lt;30</div>':''}</td>
       <td>${yesNo(r.fp)}</td>
-      <td class="lrsn">${esc(trunc(r.reason,140))||'<span class="mut">—</span>'}</td>
-      <td class="liss">${probs.length?'<ul>'+probs.map(x=>`<li>${esc(trunc(x.text,60))}${x.status!=='Active'?` <span class="mut">(${esc(x.status.toLowerCase())})</span>`:''}</li>`).join('')+'</ul>':'<span class="mut">—</span>'}</td>
+      <td class="lrsn">${esc(trunc(abbr(r.reason),140))||'<span class="mut">—</span>'}</td>
+      <td class="liss">${probs.length?'<ul>'+probs.map(x=>`<li>${esc(trunc(abbr(headOnly(x.text)),50))}${x.status!=='Active'?` <span class="mut">(${esc(x.status.toLowerCase())})</span>`:''}</li>`).join('')+'</ul>':'<span class="mut">—</span>'}</td>
+      <td class="liss lpmh">${pm.length?'<ul>'+pm.map(x=>`<li>${esc(trunc(x,40))}</li>`).join('')+'</ul>':'<span class="mut">—</span>'}</td>
       <td class="lmed">${km.map(m=>`<div><span class="badge ${m.red?'red':''}" style="margin:0 3px 2px 0">${esc(m.cls)}</span>${esc(m.txt)}</div>`).join('')||'<span class="mut">—</span>'}</td>
       <td>${lineCell(/PIV|PICC|central|midline|IV\b|CVC/i)||'<span class="mut">—</span>'}</td>
       <td>${lineCell(/foley|catheter/i)||'<span class="mut">—</span>'}</td>
@@ -1211,7 +1230,7 @@ function listView(){const t=todayStr(),we=S.settings.weekEnd;
      <div class="actions plist-actions" style="margin:0"><select title="Row size" onchange="S.listDense=this.value;save();renderMain()">${opt([['','Compact rows (~4 cm)'],['full','Full rows']],S.listDense||'')}</select><select onchange="S.listHide=this.value;save();renderMain()">${opt([['','Show to-dos and tests'],['r','Show to-dos only'],['t','Show tests only'],['tr','Hide both']],hide)}</select>
      ${LIST_UNDO?'<button onclick="listUndo()">↶ Undo last tick</button>':''}<button onclick="window.print()">🖨 Print</button><button onclick="exportList()" title="Download as an Excel file in your VGH list format">📄 Excel</button><button class="pri" onclick="closeList()">Close list</button></div></div>
      <div class="mut" style="margin:4px 0 8px">${nT} open to-do${nT===1?'':'s'} · ${nR} test${nR===1?'':'s'} to review. Tick a box when it's done and it disappears (it stays in the patient's chart as done / reviewed). Click a name to open the patient.</div>
-     ${act.length?`<div style="overflow-x:auto"><table class="plist ${S.listDense==='full'?'':'compact'}"><thead><tr><th>Room</th><th>Age</th><th>Patient</th><th>RN</th><th>Admit</th><th>MOST</th><th>Allergy</th><th>GFR</th><th>VTEp</th><th>FP</th><th>Admission reason</th><th>Active problems</th><th>Key meds</th><th>IV</th><th>Foley</th>${hide.includes('t')?'':'<th>To do</th>'}${hide.includes('r')?'':'<th>Tests to review</th>'}</tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="mut">No patients on My list yet.</div>'}</div>`;}
+     ${act.length?`<div style="overflow-x:auto"><table class="plist ${S.listDense==='full'?'':'compact'}"><thead><tr><th>Room</th><th>Age</th><th>Patient</th><th>RN</th><th>Admit</th><th>MOST</th><th>Allergy</th><th>GFR</th><th>VTEp</th><th>FP</th><th>Admission reason</th><th>Active problems</th><th>PMHx</th><th>Key meds</th><th>IV</th><th>Foley</th>${hide.includes('t')?'':'<th>To do</th>'}${hide.includes('r')?'':'<th>Tests to review</th>'}</tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="mut">No patients on My list yet.</div>'}</div>`;}
 
 /* ---- Nurse assignments: drop a screenshot of the assignment list, match each row to a patient by room (or last name) ---- */
 const normRoom=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
