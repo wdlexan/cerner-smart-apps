@@ -1,0 +1,21 @@
+/* node tests/test_round_lines.js - Rounding notebook: lines / tubes read from notes */
+const fs = require("fs");
+const s = fs.readFileSync(__dirname + "/../tools/round/index.html", "utf8");
+const a = s.indexOf("const LINE_T="), b = s.indexOf("function scanLines(");
+const P = new Function("function trunc(t,n){return String(t||'').slice(0,n);}" + s.slice(a, b) + "; return {linesFromText};")();
+let fail = 0;
+const eq = (n, g, w) => { const o = JSON.stringify(g) === JSON.stringify(w); if (!o) fail++; console.log((o ? "ok   " : "FAIL ") + n + ": got " + JSON.stringify(g) + (o ? "" : ", want " + JSON.stringify(w))); };
+const F = t => P.linesFromText(t).map(x => x.act + ":" + x.type);
+eq("placed iv", F("placed iv"), ["add:PIV"]);
+eq("IV antibiotic is not a line", F("Continue IV ceftriaxone. IV fluids at 75 mL/h."), []);
+eq("foley inserted", F("Foley inserted for retention, 900 mL drained."), ["add:Foley"]);
+eq("foley removed", F("Foley removed this am, voiding."), ["rm:Foley"]);
+eq("plan to remove is not removal", F("Plan to remove foley tomorrow."), []);
+eq("PICC present", F("PICC R arm, ok for 6 weeks abx"), ["add:PICC"]);
+eq("PICC requested only", F("Will request PICC for home IV abx."), []);
+eq("no foley", F("No foley. Voiding well."), []);
+eq("IV tissued and resited", F("IV tissued overnight, resited L hand."), ["rm:PIV", "add:PIV"]);
+eq("in-out cath not foley", F("In and out cath for 600 mL."), []);
+eq("NG and chest tube", F("NG tube placed, CXR confirms position. Chest tube to suction."), ["add:NG tube", "add:Chest tube"]);
+eq("unable to place IV", F("Unable to place IV, US-guided attempt pending."), []);
+console.log(fail ? fail + " FAILED" : "all passed"); process.exit(fail ? 1 : 0);

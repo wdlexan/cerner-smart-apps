@@ -774,7 +774,7 @@ function addSuggestion(kind,ci,ii){const c=COND.find(x=>x.id===ci);if(!c)return;
 function addNote(){const p=curP();const d=p.noteDraft;if(!d.text.trim()){toast('Write the note first.');return;}
   const ei=d.editId?p.notes.findIndex(n=>n.id===d.editId):-1;
   if(ei>=0)Object.assign(p.notes[ei],{date:d.date||p.notes[ei].date,text:d.text,course:d.course,edited:Date.now()});else p.notes.push({id:uid(),date:d.date||todayStr(),text:d.text,course:d.course});
-  const mm=[applyMOST(p,d.text),applyVTE(p,d.text)].filter(Boolean).join('; ');p.noteDraft={date:todayStr(),text:'',course:''};save();renderMain();const f=testsInNotes(p).length;toast((ei>=0?'Note updated':'Note saved')+(mm?' — '+mm:'')+(f?' — '+f+' ordered test'+(f>1?'s':'')+' found: add them on Tests to review.':'.'));}
+  const mm=[applyMOST(p,d.text),applyVTE(p,d.text)].filter(Boolean).join('; ');p.noteDraft={date:todayStr(),text:'',course:''};const lc=scanLines(p);save();renderMain();const f=testsInNotes(p).length;toast((ei>=0?'Note updated':'Note saved')+(mm?' — '+mm:'')+(lc.length?' — Lines: '+lc.join(', '):'')+(f?' — '+f+' ordered test'+(f>1?'s':'')+' found: add them on Tests to review.':'.'));}
 function editNote(i){const p=curP();const n=p.notes[i];if(!n)return;if(!n.id)n.id=uid();
   if(p.noteDraft.text.trim()&&p.noteDraft.editId!==n.id&&!confirmArm('editnote')){toast('Today’s note has unsaved text — press Edit again to replace it with this note.');return;}
   p.noteDraft={date:n.date,text:n.text,course:n.course||'',editId:n.id};save();renderMain();
@@ -843,7 +843,7 @@ function backfill(p){if(!p||!p.admission||!(p.admission.raw||'').trim()||(p._fil
 const BF_VER=5;
 function renderMain(){
   const M=document.getElementById('main');if(S.view==='list'){M.innerHTML=listView();compactList(M);return;}if(S.view==='nurses'){M.innerHTML=nursesView();return;}
-  const p=curP();backfill(p);
+  const p=curP();backfill(p);if(p){const lc=scanLines(p);if(lc.length)setTimeout(()=>toast('Lines from notes: '+lc.join(', ')),50);}
   if(!p){M.innerHTML=`<div class="card"><h2 style="margin-top:0">Rounding Notebook</h2><p>Add a patient on the left, paste the admission note, and press <b>Summarize admission</b>. Chart a short note each day; when you are done, press <b>Handover summary</b> or <b>Discharge summary</b> to compile everything.</p><p class="mut">Set your working week in the bar at the top so pending tests and antibiotic stop dates that fall after your week are flagged for handover.</p></div>`;return;}
   const c=counts(p);const hd=p.admitDate?diff(p.admitDate,todayStr())+1:null;
   const tabs=[['admission','Admission'],['meds',`Meds${p.admission.meds.length?' ('+p.admission.meds.length+')':''}`],['labs',`Labs${p.labs.length?' ('+labGroups(p).filter(x=>isAbn(x.latest)).length+' abnormal)':''}`],['imaging',`Imaging${(p.imaging||[]).length?' ('+p.imaging.length+')':''}`],['consults',`Consults${(()=>{const n=(p.consults||[]).reduce((a,c)=>a+c.recs.filter(r=>!r.done).length,0);return (p.consults||[]).length?' ('+p.consults.length+(n?' · '+n+' rec'+(n>1?'s':'')+' open':'')+')':'';})()}`],['basics','Basics'],['notes',`Daily notes${p.notes.length?' ('+p.notes.length+')':''}`],['watch',`Watch for${p.watch.length?' ('+p.watch.length+')':''}`],['tasks',`To-do${c.openTasks?' ('+c.openTasks+')':''}`],
@@ -875,6 +875,34 @@ function watchToNote(i){const p=curP();const items=(i==null?[...p.watch].sort((a
   if(!/(^|\n)Watch for:/.test(t))t=(t.trim()?t.replace(/\s+$/,'')+'\n\n':'')+'Watch for:\n'+add.join('\n');
   else{const k=t.search(/(^|\n)Watch for:/);const after=t.slice(k).replace(/^\n?Watch for:\n?/,'');const m=after.match(/^(?:- .*(?:\n|$))*/)[0];const at=k+(t[k]==='\n'?1:0)+'Watch for:\n'.length+m.length;t=t.slice(0,at).replace(/\n?$/,'\n')+add.join('\n')+(t.slice(at)?'\n'+t.slice(at).replace(/^\n/,''):'');}
   d.text=t;if(!d.date)d.date=todayStr();save();renderMain();toast(`${add.length} watch-for item${add.length>1?'s':''} added to today’s note (Daily notes tab).`);}
+/* ---- Lines & tubes read from the admission note and daily notes → Basics → Lines (dated from the note), removed when a note says so ---- */
+const LINE_T=[
+ ['PIV',/\b(?:PIV|peripheral (?:IV|line|cannula)|(?:placed|inserted|started|re-?sited|new|second|2nd|another|has an?|with an?)\s+(?:an?\s+)?(?:PIV|IV)|IV\s+(?:placed|inserted|started|re-?sited|in situ|access|site|cannula|catheter|line|in place)|saline lock|hep(?:arin)?[- ]lock|IV cannula)\b/i],
+ ['PICC',/\bPICC\b/i],
+ ['Central line',/\b(?:central (?:venous )?(?:line|catheter)|CVC|CVL|triple[- ]lumen|(?:IJ|internal jugular|femoral|subclavian) (?:line|CVC|catheter)|hickman|port-?a-?cath)\b/i],
+ ['Foley',/\b(?:foley|indwelling (?:urinary )?cath(?:eter)?|IDC|urinary catheter)\b/i],
+ ['NG tube',/\b(?:NG ?tube|NGT|nasogastric(?: tube)?|NJ tube|dob+hoff|feeding tube)\b/i],
+ ['Chest tube',/\b(?:chest tube|chest drain|pigtail(?: catheter| drain)?|pleurx|intercostal drain)\b/i],
+ ['Surgical drain',/\b(?:JP drain|jackson[- ]pratt|hemovac|surgical drain|wound drain|blake drain)\b/i]];
+const LINE_RM=/\b(?:removed|remove|pulled|d\/c'?d|dc'?d|d\/c|discontinued|taken out|came out|fell out|dislodged|tissued|infiltrated|lost|out)\b/i;
+const LINE_NEG=/\b(?:no|not|without|declin\w*|refus\w*|plan\w*|consider\w*|request\w*|book\w*|order\w*|will|would|needs?|need for|await\w*|pending|if|possibl\w*|may|might|could|unable|unsuccessful|failed|difficult|avoid\w*|hold off|tomorrow|tmrw|once|when)\b/i;
+function lineHash(t){t=String(t||'');let h=0;for(let i=0;i<t.length;i++)h=(h*31+t.charCodeAt(i))|0;return h+':'+t.length;}
+function linesFromText(text){const out=[];String(text||'').split(/(?<=[.;!?])\s+|\n+/).forEach(sn=>{const s=sn.trim();if(!s)return;
+  LINE_T.forEach(([type,re])=>{let m=s.match(re);
+    if(!m&&type==='PIV'&&LINE_RM.test(s))m=s.match(/\b(?:PIV|IV)\b(?!\s*(?:antibiotic|abx|fluid|ceftriaxone|vanc|pip|meropenem|cefazolin|lasix|furosemide|iron|pantoprazole|metoprolol|steroid|methylpred|dex))/i);
+    if(!m)return;if(type==='Foley'&&/\bin[- ]?(?:and[- ])?out\b/i.test(s))return;
+    const before=s.slice(0,m.index),after=s.slice(m.index+m[0].length);
+    if(LINE_RM.test(before+' '+after.slice(0,40))){if(!/\b(?:plan\w*|will|consider\w*|if|tomorrow|tmrw|once|when|aim|ok to|can)\b/i.test(s)){out.push({type,act:'rm',text:s});if(/\b(?:re-?sited|replaced|new (?:one|line|IV|PIV)|re-?inserted|exchanged)\b/i.test(s))out.push({type,act:'add',text:s});}return;}
+    if(LINE_NEG.test(before)||/\b(?:unsuccessful|failed|unable)\b/i.test(s))return;
+    out.push({type,act:'add',text:s});});});return out;}
+function scanLines(p,force){if(!p||!p.basics)return [];p._lineScan=p._lineScan||{};const ch=[];
+  const src=[{k:'adm',date:p.admitDate,text:(p.admission||{}).raw,lab:'admission note'}].concat((p.notes||[]).map(n=>({k:n.id,date:n.date,text:(n.text||'')+'\n'+(n.course||''),lab:'note '+fmt(n.date)})))
+    .filter(x=>String(x.text||'').trim()).sort((a,b)=>(a.date||'').localeCompare(b.date||''));
+  src.forEach(x=>{const h=lineHash(x.text);if(!force&&p._lineScan[x.k]===h)return;p._lineScan[x.k]=h;
+    linesFromText(x.text).forEach(f=>{const L=p.basics.lines;
+      if(f.act==='rm'){const i=L.findIndex(l=>l.type===f.type&&(!l.inserted||!x.date||l.inserted<=x.date));if(i>=0){L.splice(i,1);ch.push(`${f.type} removed (${x.lab})`);}}
+      else if(!L.some(l=>l.type===f.type)){L.push({type:f.type,inserted:x.date||todayStr(),plan:'',auto:true,src:x.lab,why:trunc(f.text,120)});ch.push(`${f.type} (${x.lab})`);}});});
+  if(ch.length)save();return ch;}
 const VIEWS={
 admission(p){const d=p.admission.detected;const conds=detectConds(p);
   return sec('Paste admission note',`<textarea data-b="admission.raw" rows="9" placeholder="Paste the admission H&P / consult note here">${esc(p.admission.raw)}</textarea>
@@ -940,7 +968,7 @@ basics(p){const b='basics.';
    </div>`)
   +sec('Lines, tubes and catheters',p.basics.lines.map((x,i)=>{const d=diff(x.inserted,todayStr());return `<div class="row">${LS('basics.lines',i,'type',['PIV','PICC','Central line','Foley','NG tube','Chest tube','Surgical drain','Other'],x.type)}
       <label class="mut">Inserted ${L('basics.lines',i,'inserted',x.inserted,'','date','','data-r="1"')}</label>${d!=null?`<span class="flag ${x.type==='Foley'&&d>=3?'amb':'grn'}">Day ${d+1}</span>`:''}
-      ${L('basics.lines',i,'plan',x.plan,'Indication / plan to remove','text','grow')}${X('basics.lines',i)}</div>`}).join('')+`<button class="sm" onclick="addItem('basics.lines')">+ Line / tube</button><div class="mut" style="margin-top:4px">Foley day 3 or later is flagged — review whether it is still needed.</div>`)
+      ${x.auto?`<span class="badge" title="${esc(x.why||'')}">from ${esc(x.src||'note')}</span>`:''}${L('basics.lines',i,'plan',x.plan,'Indication / plan to remove','text','grow')}${X('basics.lines',i)}</div>`}).join('')+`<button class="sm" onclick="addItem('basics.lines')">+ Line / tube</button> <button class="sm" onclick="const c=scanLines(curP(),true);renderMain();toast(c.length?'Found: '+c.join(', '):'Nothing new found in the notes.')" title="Read the admission note and all daily notes again for IV, PICC, central line, Foley, NG, chest tube, drains">Re-read notes for lines</button><div class="mut" style="margin-top:4px">Lines and tubes mentioned in the admission note or daily notes (e.g. "placed IV", "Foley inserted", "PICC R arm") are added automatically with that note's date, and taken off when a note says removed / pulled / d/c'd. Foley day 3 or later is flagged — review whether it is still needed.</div>`)
   +sec('People',`<div class="grid2"><label class="f">Family / SDM contacts<textarea data-b="basics.contacts" rows="2" placeholder="Name, relationship, phone">${esc(p.basics.contacts)}</textarea></label>
      <label class="f">Family physician<textarea data-b="basics.fp" rows="2" placeholder="Dr. name / none (unattached)">${esc(p.basics.fp)}</textarea></label>
      <label class="f">Consultants following<textarea data-b="basics.consultants" rows="2" placeholder="e.g. Cardiology, Ortho">${esc(p.basics.consultants)}</textarea></label></div>`);
@@ -1241,7 +1269,7 @@ async function contactShotFiles(files){files=[...(files||[])].filter(f=>/^image\
   const p=curP();if(!p)return;toast('Reading the screenshot… (first time takes ~10 s)');
   try{await loadTess();let txt='';for(const f of files)txt+=(txt?'\n':'')+await ocrRows(f);p.contactRaw=((p.contactRaw||'').trim()?p.contactRaw.trim()+'\n':'')+txt.trim();save();renderMain();toast('Screenshot read — check the text, then press Add contacts.');}
   catch(e){toast(e.message||'Could not read the screenshot.');}}
-function listView(){const t=todayStr(),we=S.settings.weekEnd;
+function listView(){const t=todayStr(),we=S.settings.weekEnd;S.patients.filter(p=>p.status==='active').forEach(p=>scanLines(p));
   const act=S.patients.filter(p=>p.status==='active').sort((a,b)=>(a.room||'~').localeCompare(b.room||'~',undefined,{numeric:true}));
   const hide=S.listHide||'';
   const rows=act.map(p=>{const r=listRow(p),b=p.basics||{};const hd=p.admitDate?diff(p.admitDate,t)+1:null;
