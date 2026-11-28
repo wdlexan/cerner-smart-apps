@@ -865,6 +865,10 @@ function renderMain(){
 }
 
 function watchLine(x){return `- [${x.level}] ${x.item}${x.plan?' → '+x.plan:''}`;}
+function watchInNote(p,x){return !!x.item&&String(p.noteDraft.text||'').includes(watchLine(x));}
+function watchNoteToggle(i,on){const p=curP();const x=p.watch[i];if(!x)return;if(on){watchToNote(i);return;}
+  const d=p.noteDraft;let t=String(d.text||'').split('\n').filter(l=>l!==watchLine(x)).join('\n');
+  t=t.replace(/\n*Watch for:\s*$/,'').replace(/(^|\n)Watch for:\n(?=\n|$)/,'$1');d.text=t.replace(/\n{3,}/g,'\n\n');save();renderMain();toast('Taken out of today’s note.');}
 function watchToNote(i){const p=curP();const items=(i==null?[...p.watch].sort((a,b)=>'HML'.indexOf(a.level[0])-'HML'.indexOf(b.level[0])):[p.watch[i]]).filter(x=>x&&x.item);
   if(!items.length){toast('No watch-for items to add.');return;}const d=p.noteDraft;let t=d.text||'';
   const add=items.map(watchLine).filter(l=>!t.includes(l));if(!add.length){toast('Already in today’s note.');return;}
@@ -988,7 +992,7 @@ abx(p){const we=S.settings.weekEnd,edd=p.discharge.edd;const un=untrackedAbx(p);
 },
 watch(p){const conds=detectConds(p);
   return sec('What to watch out for',p.watch.map((x,i)=>`<div class="row">${LS('watch',i,'level',['High','Medium','Low'],x.level)}<span class="flag ${x.level==='High'?'red':x.level==='Medium'?'amb':'grn'}">${x.level}</span>
-      ${L('watch',i,'item',x.item,'Watch for…','text','grow')}${L('watch',i,'plan',x.plan,'If… then…','text','grow')}<button class="sm" title="Add this item to today's daily note" onclick="watchToNote(${i})">→ Note</button>${X('watch',i)}</div>`).join('')+`<div class="actions"><button class="sm" onclick="addItem('watch')">+ Watch item</button>${p.watch.length?`<button class="sm pri" onclick="watchToNote()">📝 Add all to today’s note</button>`:''}</div>`)
+      ${L('watch',i,'item',x.item,'Watch for…','text','grow')}${L('watch',i,'plan',x.plan,'If… then…','text','grow')}${x.item?`<label class="chip" style="cursor:pointer;white-space:nowrap;${watchInNote(p,x)?'background:var(--acc2);border-color:var(--acc)':''}" title="Tick to put this item in today's daily note; untick to take it out"><input type="checkbox" ${watchInNote(p,x)?'checked':''} onchange="watchNoteToggle(${i},this.checked)"> Today's note</label>`:''}${X('watch',i)}</div>`).join('')+`<div class="actions"><button class="sm" onclick="addItem('watch')">+ Watch item</button>${p.watch.length?`<button class="sm pri" onclick="watchToNote()">📝 Add all to today’s note</button>`:''}</div>`)
   +sec('Suggestions for this patient',conds.length?conds.map(c=>`<div style="margin-bottom:8px"><b>${esc(c.label)}</b><div class="chips" style="margin-top:3px">${c.watch.map((w,j)=>`<button class="chip" title="${esc(w[1])}" onclick="addSuggestion('watch','${c.id}',${j})">+ ${esc(w[0])}</button>`).join('')}</div></div>`).join(''):'<div class="mut">No conditions recognized from the admission, problems or notes yet.</div>');
 },
 discharge(p){const conds=detectConds(p);const pend=p.pending.filter(x=>x.status!=='Reviewed');
