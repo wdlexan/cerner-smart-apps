@@ -4,7 +4,7 @@
    A tab is only loaded the first time you open it, and stays loaded when you switch away. */
 
 // To add a tool: put its files in tools/<folder>/ and add a line here.
-const TOOL_V = "20261128p"; // bump this whenever a tool changes, so browsers do not show a stale cached tab
+const TOOL_V = "20261129a"; // bump this whenever a tool changes, so browsers do not show a stale cached tab
 const TOOLS = [
   { key: "today", label: "Today (what changed)", tags: "what changed daily trends vitals overnight summary", path: "tools/today/index.html" },
   { key: "plist", label: "Patient list (screenshot)", tags: "patient list screenshot excel spreadsheet rounding list census floor ward ocr", path: "tools/plist/index.html" },
@@ -126,11 +126,14 @@ async function start(client) {
   window.TK = { patientId: client.patient.id, isPdfPatient: /^pdfpt-/.test(client.patient.id), switchPatient, backToCerner }; // used by the PDF import button
   try { $("patient").textContent = describe(await client.patient.read()); }
   catch (e) { $("patient").textContent = "Patient " + client.patient.id; }
-  if (POCKET) pocketChip();
+  const ptName = $("patient").textContent, nbPt = /^pdfpt-nb-/.test(client.patient.id); // nbPt: the tabs are on a Rounding notebook patient
+  if (POCKET) pocketChip(nbPt ? ptName : "");
   else if (window.TK.isPdfPatient) pdfPatientChip();
   let testMode = false; try { testMode = sessionStorage.getItem("toolkit-test") === "1"; } catch (e) {}
-  // Test mode: the sandbox test patient is only there so the tabs can load; do not show its name (Forms and Consult use the Rounding notebook patient instead)
-  if (testMode) $("patient").innerHTML = `<span style="background:#fff3cd;color:#7a4b00;border-radius:10px;padding:1px 8px;font-weight:700;margin-right:6px">TEST MODE · open sandbox, no login</span>`;
+  // Test mode: the sandbox test patient is only there so the tabs can load; do not show its name (Forms and Consult use the Rounding notebook patient instead).
+  // When the tabs follow a Rounding notebook patient, show that patient's name so it is clear whose labs fill the tabs.
+  if (testMode) $("patient").innerHTML = `<span style="background:#fff3cd;color:#7a4b00;border-radius:10px;padding:1px 8px;font-weight:700;margin-right:6px">TEST MODE · open sandbox, no login</span>` +
+    (nbPt ? `<span style="background:#e3effb;color:#0b3d6b;border-radius:10px;padding:1px 8px;font-weight:700;margin-right:6px">📓 Rounding notebook patient</span>${esc(ptName)}` : "");
   $("msg").remove();
 
   buildNav();
@@ -273,6 +276,8 @@ function show(key) {
   if (POCKET) { const b = document.querySelector(`#tabs button[data-k="${key}"]`); if (b) b.scrollIntoView({ inline: "center", block: "nearest" }); }
   history.replaceState(null, "", "#" + key);
   try { localStorage.setItem(TAB_KEY, key); } catch (e) {}
+  // chart tabs follow the patient open in the Rounding notebook (notebook-open.js): test/pocket mode switches, a Cerner launch offers
+  if (window.TKSyncNotebook) try { window.TKSyncNotebook(key); } catch (e) { console.warn("notebook sync", e); }
 }
 
 // Each tool has its own blue title bar with the patient's name; the toolkit header already shows it.
@@ -305,7 +310,9 @@ function backToCerner() {
 function pdfPatientChip() {
   let r = null; try { r = JSON.parse(sessionStorage.getItem("pdfpt-return") || "null"); } catch (e) {}
   const el = $("patient");
-  el.innerHTML = `<span style="background:#fde8e8;color:#7a1b1b;border-radius:10px;padding:1px 8px;font-weight:700;margin-right:6px">PDF-only patient</span>${esc(el.textContent)}` +
+  const nb = /^pdfpt-nb-/.test((window.TK && window.TK.patientId) || "");
+  el.innerHTML = (nb ? `<span style="background:#e3effb;color:#0b3d6b;border-radius:10px;padding:1px 8px;font-weight:700;margin-right:6px">📓 Rounding notebook patient</span>`
+    : `<span style="background:#fde8e8;color:#7a1b1b;border-radius:10px;padding:1px 8px;font-weight:700;margin-right:6px">PDF-only patient</span>`) + esc(el.textContent) +
     (r && r.patient ? ` <button id="tocerner" style="margin-left:8px;background:#fff;color:#0b6bcb;border:0;border-radius:6px;padding:3px 9px;font-size:12px;cursor:pointer" title="${esc(r.label || "")}">Back to Cerner patient</button>` : "");
   const b = document.getElementById("tocerner"); if (b) b.onclick = backToCerner;
 }
@@ -335,8 +342,9 @@ function pocketFit(frame) {
   let t; new d.defaultView.MutationObserver(() => { clearTimeout(t); t = setTimeout(fix, 300); }).observe(d.body, { childList: true, subtree: true });
 }
 
-function pocketChip() {
-  $("patient").innerHTML = `<span style="background:#e6f4ea;color:#14532d;border-radius:10px;padding:1px 8px;font-weight:700">Pocket · not connected to Cerner</span>`;
+function pocketChip(nbName) {
+  $("patient").innerHTML = `<span style="background:#e6f4ea;color:#14532d;border-radius:10px;padding:1px 8px;font-weight:700">Pocket · not connected to Cerner</span>` +
+    (nbName ? ` <span style="background:#e3effb;color:#0b3d6b;border-radius:10px;padding:1px 8px;font-weight:700;margin:0 6px">📓 Rounding notebook patient</span>${esc(nbName)}` : "");
   const b = document.getElementById("pdfbar"); if (b) b.remove(); // no Import PDF on the phone (keeps patient documents off the device)
 }
 

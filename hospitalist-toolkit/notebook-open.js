@@ -3,7 +3,8 @@
    them, this turns the notebook patient into a local "PDF-only" patient (ID pdfpt-nb-<notebook id>), the same mechanism as
    Import PDF > "Open as a separate patient": pdf-overlay.js answers every chart request from these items, and nothing goes to Cerner.
    Items: labs (Observation, LOINC-coded by pdf-extract.js), hospital medication orders (MedicationRequest), the admission note and
-   daily notes (DocumentReference). Kept only in this browser tab (sessionStorage) and rebuilt from the notebook each time. Written by Claude. */
+   daily notes (DocumentReference). Kept only in this browser tab (sessionStorage) and rebuilt from the notebook each time. Written by Claude.
+   TKSyncNotebook (Nov 2026): opening a chart tab from the menus also follows the notebook's open patient (see below). */
 (function () {
   const KEY = (pid) => "pdfimport:" + pid;
   const X = () => window.PdfExtract;
@@ -11,6 +12,20 @@
     [/\s+level$/i, ""], [/^hemoglobin whole blood/i, "Hemoglobin"]];
   const labName = (n) => ALIAS.reduce((s, [re, to]) => s.replace(re, to), String(n || "").trim());
   const isHome = (g) => /home|prescri|documented|outpatient/i.test(g || "");
+  const NB_KEY = "rounding-notebook-v1", SIG_KEY = "nb-active-sig", DISMISS_KEY = "nb-offer-dismissed", GUARD_KEY = "nb-switch-guard";
+  // Tabs that do not follow one patient (lists, the notebook itself, AI, consult box): never switch patient for these
+  const NO_FOLLOW = ["today", "plist", "round", "crit", "ai", "consult"];
+  /* The patient open in the Rounding notebook right now (its saved list in this browser), or null */
+  function nbOpen() {
+    let S = null; try { S = JSON.parse(localStorage.getItem(NB_KEY) || "null"); } catch (e) {}
+    return (S && S.cur && (S.patients || []).find((x) => x.id === S.cur)) || null;
+  }
+  /* Fingerprint of everything build() copies, so a tab can tell when labs/meds/notes were added in the notebook since the last copy */
+  function sig(p) {
+    const a = p.admission || {}, s = JSON.stringify([p.id, p.name, p.age, p.sex, p.dob, p.phn, p.mrn, p.labs || [], a.meds || [], a.raw || "", p.admitDate || "", (p.notes || []).map((n) => [n.date, n.text])]);
+    let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
+    return (h >>> 0).toString(36) + "." + s.length;
+  }
 
   function patientResource(id, p) {
     const raw = String(p.name || "").trim(); let family = "", given = "";
@@ -45,6 +60,7 @@
     let l = []; try { l = JSON.parse(sessionStorage.getItem("pdfpatients") || "[]"); } catch (e) {}
     l = l.filter((x) => x.id !== id); l.push({ id, label: [st.patient.name[0].text, "(Rounding notebook)"].join(" "), at: Date.now() });
     sessionStorage.setItem("pdfpatients", JSON.stringify(l));
+    sessionStorage.setItem(SIG_KEY, id + "|" + sig(p));
     return { id, n: items.length };
   }
 
@@ -61,6 +77,50 @@
     try { localStorage.setItem(TAB_KEY, key); } catch (e) {}
     window.TK.switchPatient(id); return "";
   };
+  /* Called by shell.js every time a tab is shown. Keeps the chart tabs (Electrolytes, AKI, Sodium…) on the patient open in the
+     Rounding notebook, so labs, meds and notes typed or pasted there fill the tabs' lab fields.
+     - Test mode, pocket mode, or already on a notebook patient: follow the notebook automatically (the sandbox/blank patient is only a placeholder).
+     - Opened from PowerChart on a real Cerner patient: never switch silently; show a bar offering to use the notebook patient instead.
+     - Same notebook patient but labs/meds/notes changed in the notebook since the last copy: refresh the copy and reload the chart tabs. */
+  window.TKSyncNotebook = function (key) {
+    hideOffer();
+    if (!X() || !window.TK || !window.TK.switchPatient || NO_FOLLOW.includes(key)) return;
+    const p = nbOpen(); if (!p) return;
+    const id = "pdfpt-nb-" + p.id;
+    if (window.TK.patientId === id) {
+      if (sessionStorage.getItem(SIG_KEY) !== id + "|" + sig(p)) { build(p); reloadChartTabs(); }
+      return;
+    }
+    let test = false; try { test = sessionStorage.getItem("toolkit-test") === "1"; } catch (e) {}
+    const follow = test || window.TK_POCKET === true || /^pdfpt-nb-/.test(window.TK.patientId || "");
+    if (!follow) return offer(p, key);
+    // loop guard: if a switch to this patient just happened and did not take, stop rather than reload forever
+    let g = null; try { g = JSON.parse(sessionStorage.getItem(GUARD_KEY) || "null"); } catch (e) {}
+    if (g && g.id === id && Date.now() - g.at < 8000) return;
+    sessionStorage.setItem(GUARD_KEY, JSON.stringify({ id, at: Date.now() }));
+    build(p);
+    try { localStorage.setItem(TAB_KEY, key); } catch (e) {}
+    window.TK.switchPatient(id);
+  };
+  function reloadChartTabs() {
+    document.querySelectorAll("#frames iframe").forEach((f) => { if (!OWN_PATIENTS.includes(f.dataset.k)) try { f.contentWindow.location.reload(); } catch (e) {} });
+  }
+  function hideOffer() { const b = document.getElementById("nboffer"); if (b) b.remove(); }
+  function offer(p, key) {
+    let d = []; try { d = JSON.parse(sessionStorage.getItem(DISMISS_KEY) || "[]"); } catch (e) {}
+    if (d.includes(p.id)) return;
+    const hdr = document.querySelector("header"); if (!hdr) return;
+    const bar = document.createElement("div"); bar.id = "nboffer";
+    bar.style.cssText = "display:flex;flex-wrap:wrap;align-items:center;gap:8px;background:#fff4e5;color:#6b4a00;border-radius:8px;padding:6px 10px;margin:6px 0 8px;font-size:13px";
+    const nm = String(p.name || "Notebook patient").replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
+    bar.innerHTML = `<span>📓 <b>${nm}</b> is open in the Rounding notebook. This tab shows the Cerner patient in the header, not the notebook patient.</span>
+      <button type="button" id="nbuse" style="background:#0b6bcb;color:#fff;border:0;border-radius:6px;padding:4px 10px;font-size:12px;cursor:pointer">Use ${nm}'s notebook labs, meds &amp; notes in the tabs</button>
+      <button type="button" id="nbno" style="background:transparent;color:#6b4a00;border:1px solid #e0c48a;border-radius:6px;padding:4px 10px;font-size:12px;cursor:pointer">Stay on the Cerner patient</button>`;
+    hdr.appendChild(bar);
+    bar.querySelector("#nbuse").onclick = () => { build(p); try { localStorage.setItem(TAB_KEY, key); } catch (e) {} window.TK.switchPatient("pdfpt-nb-" + p.id); };
+    bar.querySelector("#nbno").onclick = () => { d.push(p.id); try { sessionStorage.setItem(DISMISS_KEY, JSON.stringify(d)); } catch (e) {} hideOffer(); };
+  }
+  window.__nbTest = { sig, nbOpen, build, NO_FOLLOW };
   window.TKToolList = () => TOOLS.filter((t) => !OWN_PATIENTS.includes(t.key) && !["today", "plist", "crit", "ai", "consult"].includes(t.key)).map((t) => ({ key: t.key, label: t.label, tags: t.tags || "" }));
   window.TKCurrentNotebookPt = () => { const id = (window.TK && window.TK.patientId) || ""; return /^pdfpt-nb-/.test(id) ? id.slice(9) : ""; };
 })();

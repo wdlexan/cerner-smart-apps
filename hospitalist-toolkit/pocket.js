@@ -11,12 +11,17 @@
   const PID = "pdfpt-pocket", KEY = "pocket-mode";
   try {
     ["toolkit-target", "pdfpt-return", "toolkit-test"].forEach((k) => sessionStorage.removeItem(k));
+    // Keep a Rounding notebook patient chosen in this tab (notebook-open.js copies its labs/meds/notes into pdfimport:pdfpt-nb-…);
+    // otherwise start on the blank pocket patient. Either way the server address stays fake, so nothing reaches Cerner.
+    let keep = null;
+    try { const prev = JSON.parse(sessionStorage.getItem(KEY) || "null"), pid = prev && prev.tokenResponse && prev.tokenResponse.patient;
+      if (/^pdfpt-nb-/.test(pid || "") && sessionStorage.getItem("pdfimport:" + pid)) keep = pid; } catch (e) {}
     sessionStorage.setItem("SMART_KEY", JSON.stringify(KEY));
     sessionStorage.setItem(KEY, JSON.stringify({
       key: KEY,
       serverUrl: "https://offline.invalid/fhir", // not a real address: nothing can be sent to Cerner from pocket mode
       clientId: "pocket-mode",
-      tokenResponse: { patient: PID }
+      tokenResponse: { patient: keep || PID }
     }));
     sessionStorage.setItem("pdfimport:" + PID, JSON.stringify({
       items: [], files: [],

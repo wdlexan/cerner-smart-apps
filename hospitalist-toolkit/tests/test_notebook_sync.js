@@ -1,0 +1,74 @@
+/* node tests/test_notebook_sync.js : a Rounding notebook patient's pasted labs reach the chart tabs' lab fields (Electrolytes as the example),
+   and the toolkit follows the notebook's open patient (test mode switches; a Cerner launch only offers). */
+const ss = {}, ls = {};
+global.sessionStorage = { getItem: (k) => (k in ss ? ss[k] : null), setItem: (k, v) => (ss[k] = String(v)), removeItem: (k) => delete ss[k] };
+global.localStorage = { getItem: (k) => (k in ls ? ls[k] : null), setItem: (k, v) => (ls[k] = String(v)) };
+global.window = global;
+let barShown = false;
+global.document = { body: null, addEventListener() {}, querySelectorAll: () => [], getElementById: (id) => (id === "nboffer" && barShown ? { remove: () => (barShown = false) } : null),
+  querySelector: (q) => (q === "header" ? { appendChild: () => (barShown = true) } : null), createElement: () => ({ style: {}, querySelector: () => ({}) }) };
+require("../pdf-extract.js"); require("../pdf-overlay.js");
+global.TOOLS = [{ key: "lytes" }, { key: "round" }, { key: "aki" }, { key: "plist" }]; global.OWN_PATIENTS = ["round", "plist"]; global.TAB_KEY = "toolkit-tab";
+require("../notebook-open.js");
+const C = require("../tools/lytes/chart.js"), T = window.__pdfOverlayTest;
+let fail = 0; const ok = (n, c, x) => { if (!c) fail++; console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? " | " + JSON.stringify(x).slice(0, 300) : "")); };
+
+// a made-up patient shaped like the user's screenshot: labs as the notebook stores them (Cerner names, "Level" suffix)
+const L = (name, value, unit, flag) => ({ name, value, unit, flag: flag || "", date: "2026-11-23", time: "04:25" });
+const pt = { id: "abc123", name: "Testpatient, Anna", age: "35", sex: "F", admitDate: "2026-11-23", status: "active",
+  labs: [L("WBC", "2.6", "x10*9/L", "Low"), L("Hemoglobin", "131", "g/L", "Low"), L("Platelet Count", "117", "x10*9/L", "Low"), L("Sodium Level", "141", "mmol/L"),
+    L("Potassium Level", "3.5", "mmol/L"), L("Chloride Level", "103", "mmol/L"), L("Carbon Dioxide Total", "31", "mmol/L"), L("Creatinine Level", "83", "umol/L"),
+    L("C Reactive Protein", "32.5", "mg/L", "High"), Object.assign(L("Glucose Level Random", "5", "mmol/L"), { date: "2026-11-22", time: "10:06" })],
+  admission: { meds: [{ name: "ondansetron", dose: "4 mg", route: "IV", freq: "q8h PRN", group: "Inpatient" }], raw: "Hyperemesis" }, notes: [] };
+ls["rounding-notebook-v1"] = JSON.stringify({ cur: pt.id, patients: [pt] });
+
+const NB = window.__nbTest;
+ok("nbOpen finds the notebook's open patient", NB.nbOpen() && NB.nbOpen().id === "abc123");
+const { id } = NB.build(pt);
+ok("notebook patient id", id === "pdfpt-nb-abc123");
+const st = JSON.parse(ss["pdfimport:" + id]);
+const labs = st.items.filter((r) => r.resourceType === "Observation");
+ok("all 10 notebook labs became chart lab results", labs.length === 10, labs.map((r) => r.code && r.code.text));
+
+// what the Electrolytes tab gets when it searches the chart for labs
+const res = T.localResult("Observation?patient=" + id + "&category=laboratory&date=ge2026-11-01", { flat: true }, st, id);
+const f = C.parse({ patient: st.patient, obs: res, medreqs: st.items.filter((r) => r.resourceType === "MedicationRequest") }, { now: new Date("2026-11-29T09:00:00").getTime() });
+const last = (k) => (f.c[k].length ? f.c[k][f.c[k].length - 1].v : null);
+ok("Electrolytes: potassium 3.5", last("K") === 3.5, f.c.K);
+ok("Electrolytes: creatinine 83 (for eGFR)", last("creatinine") === 83, f.c.creatinine);
+ok("Electrolytes: total CO2 31", last("tCO2") === 31, f.c.tCO2);
+ok("Electrolytes: sodium 141", last("Na") === 141);
+ok("Electrolytes: glucose 5", last("glucose") === 5);
+ok("Electrolytes: age 35 and female (eGFR)", f.age >= 34 && f.age <= 35 && f.sex === "female", [f.age, f.sex]);
+ok("Electrolytes: no Mg / PO4 / Ca (not drawn)", !f.c.Mg.length && !f.c.phos.length && !f.c.Ca.length);
+ok("Electrolytes: ondansetron in the med list", f.medNames.some((m) => /ondansetron/i.test(m)), f.medNames);
+
+// sync: test mode follows the notebook patient
+let switched = null; window.TK = { patientId: "12724066", switchPatient: (x) => (switched = x) };
+ss["toolkit-test"] = "1";
+window.TKSyncNotebook("round"); ok("notebook tab itself never switches", switched === null);
+window.TKSyncNotebook("lytes"); ok("test mode: opening Electrolytes switches to the notebook patient", switched === id);
+ok("test mode: remembers Electrolytes as the tab to reopen", ls["toolkit-tab"] === "lytes");
+switched = null; window.TKSyncNotebook("lytes"); ok("loop guard stops a repeat switch", switched === null);
+// already on the notebook patient: nothing to do unless the notebook changed
+window.TK.patientId = id; delete ss["nb-switch-guard"];
+window.TKSyncNotebook("lytes"); ok("same patient, unchanged: no switch", switched === null);
+const before = ss["nb-active-sig"];
+pt.labs.push(L("Magnesium Level", "0.62", "mmol/L", "Low")); ls["rounding-notebook-v1"] = JSON.stringify({ cur: pt.id, patients: [pt] });
+window.TKSyncNotebook("lytes");
+ok("new Mg pasted in the notebook: copy refreshed", ss["nb-active-sig"] !== before && switched === null);
+const st2 = JSON.parse(ss["pdfimport:" + id]);
+const f2 = C.parse({ patient: st2.patient, obs: T.localResult("Observation?patient=" + id + "&category=laboratory", { flat: true }, st2, id) }, { now: new Date("2026-11-29T09:00:00").getTime() });
+ok("Electrolytes now sees magnesium 0.62", f2.c.Mg.length === 1 && f2.c.Mg[0].v === 0.62, f2.c.Mg);
+// a different notebook patient picked while already following the notebook: follow it
+const pt2 = Object.assign({}, pt, { id: "zzz9", name: "Other, Person" }); ls["rounding-notebook-v1"] = JSON.stringify({ cur: "zzz9", patients: [pt, pt2] });
+window.TKSyncNotebook("aki"); ok("following the notebook: new notebook patient is followed", switched === "pdfpt-nb-zzz9");
+
+// real Cerner launch: never switch silently, offer instead
+delete ss["toolkit-test"]; delete ss["nb-switch-guard"]; switched = null; window.TK.patientId = "12724066";
+window.TKSyncNotebook("lytes"); ok("Cerner patient: no silent switch", switched === null);
+ok("Cerner patient: offer bar shown", barShown === true);
+window.TKSyncNotebook("plist"); ok("offer bar hidden on list tabs", barShown === false);
+ss["nb-offer-dismissed"] = JSON.stringify(["zzz9"]); window.TKSyncNotebook("lytes"); ok("dismissed offer stays hidden for that patient", barShown === false);
+
+console.log(fail ? fail + " FAILED" : "all passed"); process.exit(fail ? 1 : 0);
