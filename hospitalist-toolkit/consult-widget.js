@@ -360,6 +360,16 @@
         const zip = await (await loadZip()).loadAsync(await f.arrayBuffer());
         const first = Object.keys(zip.files).filter((k) => /^xl\/worksheets\/sheet\d+\.xml$/.test(k)).sort((a, b) => parseInt(a.match(/\d+/)) - parseInt(b.match(/\d+/)))[0];
         const sst = zip.file("xl/sharedStrings.xml") ? await zip.file("xl/sharedStrings.xml").async("string") : "";
+        // a specialist list (Name + Specialty/Phone/Email columns) chosen here by mistake goes to the specialist list instead of the patient picker
+        const sheets = Object.keys(zip.files).filter((k) => /^xl\/worksheets\/sheet\d+\.xml$/.test(k));
+        let docs = []; for (const k of sheets) docs = docs.concat(sheetContacts(readSheet(await zip.file(k).async("string"), sst)));
+        if (docs.length) {
+          const before = parseContacts($("cw-list").value).length; addImported(docs);
+          try { localStorage.setItem("consult-contacts", $("cw-list").value); } catch (e) {} loadContacts(); refresh();
+          const added = parseContacts($("cw-list").value).length - before;
+          $("cw-words").textContent = `That's a specialist list: ${added} specialist${added === 1 ? "" : "s"} added to Send to (${docs.length - added} already there). Specialists without a phone number are included; type their cell once if you want to text them.`;
+          return;
+        }
         xPts = listPatients(readSheet(await zip.file(first).async("string"), sst));
         $("cw-xp").innerHTML = `<option value="">– pick a patient (${xPts.length}) –</option>` + xPts.map((p, i) => `<option value="${i}">${[p.room, p.name, p.age].filter(Boolean).join(" · ").replace(/</g, "&lt;")}</option>`).join("");
         $("cw-words").textContent = xPts.length ? `${xPts.length} patients from ${f.name}` : "No patients found in that file (expects your VGH list format).";
