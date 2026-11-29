@@ -81,7 +81,7 @@
   }
   // Specialist list: one per line "Name | Service | cell". Kept in this browser only (localStorage), never in the public code.
   // Also takes rows copied from Excel (tab-separated, e.g. "Choo, Kelsey<TAB>Pharmacy – Infectious Disease<TAB>250-204-2739 x6721"); a header row is skipped.
-  const cleanName = (n) => { n = String(n || "").replace(/\(\s*dr\.?\s*\)/ig, "").replace(/^dr\.?\s+/i, "").replace(/\s+/g, " ").trim();
+  const cleanName = (n) => { n = String(n || "").replace(/\s*\([^)]*\)?\s*$/, "").replace(/\(\s*dr\.?\s*\)/ig, "").replace(/^dr\.?\s+/i, "").replace(/\s+/g, " ").trim();
     const m = n.match(/^([^,]+),\s*(.+)$/); return m ? m[2] + " " + m[1] : n; }; // "Daniels, Shay-Anne (Dr)" -> "Shay-Anne Daniels"
   function parseContacts(txt) {
     return String(txt || "").split(/\r?\n/).filter((l) => !/^\s*#/.test(l) && l.trim()).map((l) => (l.includes("|") ? l.split("|") : l.split("\t")).map((x) => x.trim()))
@@ -96,7 +96,10 @@
     const out = [], nums = Object.keys(rows).map(Number).sort((a, b) => a - b); let hdr = null, cN, cS, cP;
     for (const n of nums) {
       const r = rows[n], col = (re) => Object.keys(r).find((c) => re.test(r[c]));
-      if (!hdr) { cN = col(/^\s*(name|physician|specialist|consultant)/i); if (cN) { hdr = n; cS = col(/special|service|dept|department|division/i); cP = col(/phone|cell|mobile|pager|tel|contact/i); } continue; }
+      if (!hdr) { // header = a short "Name" cell with a Specialty / Phone / Email column beside it (title rows above the table are skipped)
+        const cN2 = col(/^\s*(full\s+)?(name|physician|specialist|consultant|doctor)s?\s*:?\s*$/i), cS2 = col(/^\s*(specialt|service|dept|department|division|discipline)/i),
+          cP2 = col(/^\s*(phone|cell|mobile|pager|tel)/i), cE2 = col(/^\s*e-?mail/i);
+        if (cN2 && (cS2 || cP2 || cE2)) { hdr = n; cN = cN2; cS = cS2; cP = cP2; } continue; }
       const r2 = rows[n]; if (!r2[cN]) continue;
       const svc = cS ? r2[cS] || "" : "";
       out.push({ name: cleanName(r2[cN]), service: SERVICES.find((x) => x.toLowerCase().startsWith(svc.toLowerCase().trim())) || guessService(svc), cell: cP ? r2[cP] || "" : "" });
