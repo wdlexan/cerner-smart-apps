@@ -170,6 +170,7 @@
     <details class="card" open><summary><span>Already on treatment: follow-up</span></summary><div class="body plan" id="fu"></div></details>
     <details class="card"><summary><span>The algorithm (reference)</span></summary><div class="body scroll"><p><a href="BC-CTC-COVID-algorithm-hospitalized-2025-04.pdf" target="_blank" rel="noopener">📄 Open the original algorithm PDF (BC CTC, April 2025)</a> · <a href="https://www.bccdc.ca/health-professionals/clinical-resources/covid-19-care/treatments" target="_blank" rel="noopener">Check BCCDC for a newer version</a></p><div id="alg"></div></div></details>
     <details class="card"><summary><span>Notes and rationale (reference)</span></summary><div class="body plan" id="why"></div></details>
+    <details class="card" open><summary><span>BC vs NIH and other guidelines</span><span class="muted">remdesivir, tocilizumab, anticoagulation</span></summary><div class="body scroll plan" id="guides"></div></details>
     <details class="card" open><summary><span>Note draft</span></summary><div class="body" id="note"></div></details>
     <div class="src">Source: BC COVID Therapeutics Committee (CTC), <a href="BC-CTC-COVID-algorithm-hospitalized-2025-04.pdf" target="_blank" rel="noopener"><i>Algorithm for Treatment of COVID-19 in Hospitalized Patients</i> (PDF)</a>, April 2025 (newest version: <a href="https://www.bccdc.ca/health-professionals/clinical-resources/covid-19-care/treatments" target="_blank" rel="noopener">BCCDC COVID-19 treatments</a>), with accompanying notes and rationale (RECOVERY, REMAP-CAP, COV-BARRIER, SOLIDARITY, NIH mpRCT). Paxlovid interaction screen: written by Claude, not from the CTC; check <a href="https://www.covid19-druginteractions.org/checker" target="_blank" rel="noopener">covid19-druginteractions.org</a> and pharmacy. UNVERIFIED.</div>
   </main>
@@ -177,10 +178,10 @@
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@2.5.2/build/fhir-client.js"></script>
   <script src="../../pdf-overlay.js?v=20261129a"></script>
   <script src="../../notedraft.js?v=20261125a"></script>
-  <script src="rules.js?v=20261129a"></script>
+  <script src="rules.js?v=20261129b"></script>
   <script src="chart.js?v=20261129b"></script>
   <script src="samples.js?v=20261129a"></script>
-  <script src="app.js?v=20261129a"></script>
+  <script src="app.js?v=20261129b"></script>
   <script src="../../subtabs.js?v=20261121f"></script>
   <script>SubTabs.mount({ store: "covid", top: ["#tiles", "Chart alerts"], dotSel: ".alert.urgent, .tile.t3", tabs: [
       {"key": "assess", "label": "Assess", "match": ["Patient and situation", "Severity", "Treatment plan"]},
@@ -190,6 +191,7 @@
       {"key": "doses", "label": "Doses", "match": ["Doses by kidney"]},
       {"key": "fu", "label": "Follow-up", "match": ["Already on treatment"]},
       {"key": "ref", "label": "Algorithm", "match": ["The algorithm", "Notes and rationale"]},
+      {"key": "guides", "label": "BC vs other guidelines", "match": ["BC vs NIH"]},
       {"key": "note", "label": "Note draft", "match": ["Note draft"]}] });</script>
 </body>
 </html>

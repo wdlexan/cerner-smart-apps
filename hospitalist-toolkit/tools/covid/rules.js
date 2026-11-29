@@ -197,7 +197,7 @@
     } else if (L === "severe") {
       if (x.on.pax) rows.antiviral = st("stop", "Stop nirmatrelvir/ritonavir: the patient has progressed to severe disease");
       else if (x.on.rdv) rows.antiviral = st("done", "Remdesivir ordered: may complete a 5-day course", "Do not prolong or extend treatment.");
-      else rows.antiviral = st("not", "Remdesivir is NOT recommended in severe COVID (non-formulary in BC)", "Expert consultation only if deteriorating within 48 h on first-line therapy, very high risk (e.g. elderly on rituximab) or recurrent / recalcitrant infection.");
+      else rows.antiviral = st("not", "Remdesivir is NOT recommended in severe COVID (non-formulary in BC)", "Expert consultation only if deteriorating within 48 h on first-line therapy, very high risk (e.g. elderly on rituximab) or recurrent / recalcitrant infection. BC differs here: NIH (final 2024), IDSA and Ontario Health recommend remdesivir for hospitalized patients on low-flow O2 (see Other guidelines).");
     } else rows.antiviral = (x.on.pax || x.on.rdv) ? st("stop", "Stop antivirals: critical COVID") : st("not", "Remdesivir is NOT recommended in critical COVID");
     // anticoagulation
     if (x.on.otherAC) rows.ac = st("done", "Already on a full-dose anticoagulant for another reason (" + x.on.otherAC + "): continue it, no added prophylaxis", L === "mild" || L === "asymptomatic" ? "Check interactions if an antiviral is started." : "Therapeutic anticoagulation for COVID is not needed on top of it.");

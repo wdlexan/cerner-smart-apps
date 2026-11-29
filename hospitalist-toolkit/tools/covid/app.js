@@ -77,6 +77,35 @@ const WHY = [
   ["Antivirals", ["Mild-moderate, high risk: nirmatrelvir/ritonavir within 5 days of onset; remdesivir within 7 days if Paxlovid cannot be used.", "Severe: remdesivir not recommended (SOLIDARITY benefit not seen at today's lower mortality; non-formulary in BC). Expert consultation for deterioration on optimal therapy, very high risk (elderly on rituximab) or recurrent / recalcitrant infection.", "Critical: remdesivir not recommended."]],
   ["Anticoagulation", ["Severe: therapeutic LMWH can be considered without high bleeding risk; start within 72 h of admission; 14 days or discharge; continue if they later need organ support and bleeding risk stays low.", "Pooled RCTs: fewer major thrombotic events (OR 0.47), possibly more major bleeding (OR 1.45), more organ-support-free days (OR 1.29), no mortality difference. Benefit more likely with high D-dimer.", "Critical: prophylactic LMWH. Starting therapeutic anticoagulation after > 48 h of organ support is likely harmful (NIH mpRCT). Already on it before organ support: stay on it."]]];
 
+/* ---------- BC vs other guidelines (UNVERIFIED summary written by Claude, Nov 2026) ---------- */
+const GUIDES = { cols: ["BC CTC (April 2025)", "NIH (final update Feb 29, 2024; panel closed, archived)", "Ontario Health (July 2025)"],
+  rows: [
+    ["Remdesivir: hospitalized, no O2, high risk", "Paxlovid first; remdesivir (3 days) within 7 days only if Paxlovid cannot be used", "Remdesivir for immunocompromised or other high-risk patients", "Paxlovid first; remdesivir (3 days) within 7 days if Paxlovid cannot be used"],
+    ["Remdesivir: severe (low-flow O2)", "NOT recommended (non-formulary); expert consult only for deterioration on optimal therapy, very high-risk host, recurrent / recalcitrant infection", "Recommended: alone for minimal O2; dexamethasone + remdesivir for most patients on conventional O2", "Recommended with dexamethasone: 200 mg day 1, then 100 mg daily days 2-5 (or until discharge)"],
+    ["Remdesivir: HFNC / NIV", "NOT recommended", "Add in selected patients: immunocompromised, ongoing viral replication, or within 10 days of onset", "No new start; finish a course started for severe disease"],
+    ["Remdesivir: ventilator / ECMO", "NOT recommended (stop antivirals)", "Insufficient evidence for or against", "No new start; finish the course"],
+    ["Dexamethasone", "Severe and critical: 6 mg x 10 days or discharge; not without O2", "Not without O2; with dexamethasone on conventional O2 (minimal O2: remdesivir alone) and all HFNC / NIV / ventilated", "Severe and critical: 6 mg x 10 days or discharge"],
+    ["Second immunomodulator: severe (low-flow)", "Baricitinib may be considered if CRP ≥ 50 or ferritin ≥ 1000; tocilizumab only if baricitinib contraindicated (supply prioritized for critical)", "Add baricitinib or tocilizumab for rapidly increasing O2 needs with systemic inflammation (no CRP cut-off)", "Only when severe disease progresses to new respiratory support"],
+    ["Second immunomodulator: critical", "Tocilizumab + dexamethasone; add baricitinib if still worsening from inflammation", "Dexamethasone + baricitinib (preferred) or tocilizumab, added promptly", "Tocilizumab or baricitinib + dexamethasone (choice by route, contraindications)"],
+    ["Tocilizumab dose", "400 mg IV x 1 (capped; supply)", "8 mg/kg actual body weight, max 800 mg, single dose", "Weight-banded: 400 mg (> 40-65 kg), 600 mg (> 65-90 kg), 800 mg (> 90 kg)"],
+    ["Baricitinib, eGFR 15-29", "2 mg every 2nd day", "1 mg daily", "Renal adjustment (not detailed in the summary)"],
+    ["Anticoagulation: severe (low-flow)", "Therapeutic LMWH may be considered if no high bleeding risk; start within 72 h of admission; 14 days or discharge", "Therapeutic heparin if D-dimer above ULN and no increased bleeding risk (not in pregnancy)", "Not in the drug-therapy summary"],
+    ["Anticoagulation: critical", "Prophylactic LMWH; stay on therapeutic if started before organ support", "Prophylactic; against therapeutic dosing for VTE prevention; switch to prophylactic on ICU transfer", "Not in the drug-therapy summary"]],
+  notes: ["IDSA (living guideline, still updated) also suggests remdesivir for hospitalized patients with severe COVID-19 on supplemental oxygen who are not on mechanical ventilation, and its 2025 update covers antivirals for mild-moderate disease.",
+    "Why BC differs on remdesivir: the CTC notes that the SOLIDARITY survival benefit (14.6% vs 16.3%) was not seen when mortality was lower, current mortality is about half of SOLIDARITY's, and observational benefit has disappeared in late Omicron with hybrid immunity.",
+    "Why BC differs on tocilizumab: scarce IL-6 blocker supply in Canada, so it is reserved for critical illness, where the benefit is largest.",
+    "The NIH COVID-19 Treatment Guidelines stopped updating on February 29, 2024 and the website was taken down in August 2024; IDSA and specialty societies now keep US guidance."],
+  sources: [["BC CTC algorithm (April 2025)", "BC-CTC-COVID-algorithm-hospitalized-2025-04.pdf"], ["BCCDC COVID-19 treatments", "https://www.bccdc.ca/health-professionals/clinical-resources/covid-19-care/treatments"],
+    ["NIH Table 2c, hospitalized adults (Feb 29, 2024, archived copy)", "https://adsp.nm.org/uploads/1/4/3/0/143064172/nih_hosp_adult_guideline.pdf"], ["Ontario Health summary (July 2025)", "https://www.ontariohealth.ca/content/dam/ontariohealth/documents/summary-of-recommendations-for-drug-therapy-for-adults-with-covid-19.pdf"],
+    ["IDSA COVID-19 guideline", "https://www.idsociety.org/practice-guideline/covid-19-guideline-treatment-and-management/"]] };
+function drawGuides(level) {
+  const hot = { mild: [0], severe: [1, 5, 9], critical: [2, 3, 6, 10] }[level] || [];
+  const base = document.querySelector('script[src*="covid/app.js"]'); const pdf = base ? base.src.replace(/app\.js.*$/, "") + GUIDES.sources[0][1] : GUIDES.sources[0][1];
+  $("guides").innerHTML = `<p>BC's algorithm is deliberately narrower than US and Ontario guidance in a few places. Rows that apply to this patient's severity are outlined.</p>` +
+    `<table class="alg"><thead><tr><th></th>${GUIDES.cols.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${GUIDES.rows.map(([n, ...c], i) => `<tr><td class="${hot.includes(i) ? "cur" : ""}"><b>${esc(n)}</b></td>${c.map((x, j) => `<td class="${hot.includes(i) ? "cur" : ""}">${j === 0 ? "<b>" + esc(x) + "</b>" : esc(x)}</td>`).join("")}</tr>`).join("")}</tbody></table>` +
+    ul(GUIDES.notes.map(esc)) + `<p class="src">Sources: ${GUIDES.sources.map(([t, u], i) => `<a href="${i === 0 ? pdf : u}" target="_blank" rel="noopener">${esc(t)}</a>`).join(" · ")}. Summary written by Claude from these documents, UNVERIFIED; follow the BC algorithm and local pharmacy / ID in BC.</p>`;
+}
+
 /* ---------- draw ---------- */
 function draw() {
   const x = facts(); state.x = x;
@@ -169,6 +198,7 @@ function draw() {
   // reference
   $("alg").innerHTML = `<table class="alg"><thead><tr><th></th>${ALG.cols.map((c, i) => `<th class="${ALG.key[i] === sev.level ? "cur" : ""}">${esc(c)}</th>`).join("")}</tr></thead><tbody>${ALG.rows.map(([n, cells]) => `<tr><td><b>${esc(n)}</b></td>${cells.map((c, i) => `<td class="${ALG.key[i] === sev.level ? "cur" : ""}">${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>` +
     `<p class="muted">${esc(ALG.risk)}</p><p class="muted">${esc(ALG.bleed)}</p><p class="muted">Reflection points: assess the trajectory (do not treat patients improving on their own); deteriorating in 48 h despite first-line therapy, excessively high risk (e.g. elderly on rituximab) or recurrent / recalcitrant severe infection: seek expert consultation.</p>`;
+  drawGuides(sev.level);
   $("why").innerHTML = WHY.map(([h, a]) => `<h3>${esc(h)}</h3>${ul(a.map(esc))}`).join("");
 
   if (state.note) state.note.update();
