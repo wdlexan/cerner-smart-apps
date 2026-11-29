@@ -332,7 +332,7 @@ const MEDCLASS=[['Anticoagulant',/apixaban|rivaroxaban|edoxaban|dabigatran|warfa
  ['BP / heart',/pril\b|sartan\b|olol\b|dipine\b|diltiazem|verapamil|digoxin|amiodarone|hydralazine|nitrate|isosorbide|sacubitril/i],
  ['Anticholinergic',/oxybutynin|tolterodine|diphenhydramine|dimenhydrinate|hydroxyzine|amitriptyline|nortriptyline|benztropine|scopolamine|paroxetine/i]];
 const medClass=n=>MEDCLASS.filter(c=>c[1].test(n)).map(c=>c[0]);
-const NOTMED=/^(\(\d+\)$|\.?HAH Patient|Medications \(\d+\)|Medications Based on|Date BPMH|BPMH\b|Best Possible Medication|Compliance\b|Comments?\s*:|Last dose|Self-directed|Patient (is )?(taking|not taking)|Info(rmation)? source|Source\s*:|Pharmacy\s*:|Notes?\s*:)/i;
+const NOTMED=/^(No (active |current |known )?(home |outpatient )?(medications?|meds)\b|None documented|(Home )?med(ication)?s? (not|un)\w* documented|\(\d+\)$|\.?HAH Patient|Medications \(\d+\)|Medications Based on|Date BPMH|BPMH\b|Best Possible Medication|Compliance\b|Comments?\s*:|Last dose|Self-directed|Patient (is )?(taking|not taking)|Info(rmation)? source|Source\s*:|Pharmacy\s*:|Notes?\s*:)/i;
 /* ---- home vs inpatient comparison ---- */
 const MALIAS={'lomotil':'diphenoxylate','lenoltec':'acetaminophen','tylenol#3':'acetaminophen','imodium':'loperamide','loperamide':'loperamide','zofran':'ondansetron','flomax':'tamsulosin','ventolin':'salbutamol','eltroxin':'levothyroxine','acetylsalicylic':'aspirin','asa':'aspirin','lasix':'furosemide','tylenol':'acetaminophen','gravol':'dimenhydrinate','senokot':'senna','glysennid':'senna','synthroid':'levothyroxine','eltroxin':'levothyroxine','coumadin':'warfarin','eliquis':'apixaban','xarelto':'rivaroxaban','lipitor':'atorvastatin','crestor':'rosuvastatin','norvasc':'amlodipine','altace':'ramipril','lopresor':'metoprolol','glucophage':'metformin','diamicron':'gliclazide','zyloprim':'allopurinol','pantoloc':'pantoprazole','tecta':'pantoprazole','losec':'omeprazole','prevacid':'lansoprazole','neurontin':'gabapentin','lyrica':'pregabalin','lax-a-day':'polyethylene','restoralax':'polyethylene','peg':'polyethylene','colace':'docusate','lantus':'insulin glargine','basaglar':'insulin glargine','toujeo':'insulin glargine','tresiba':'insulin degludec','levemir':'insulin detemir','novorapid':'insulin aspart','humalog':'insulin lispro','jardiance':'empagliflozin','forxiga':'dapagliflozin','ozempic':'semaglutide','januvia':'sitagliptin','entresto':'sacubitril'};
 const BADW=/^(tab|tabs|tablet|cap|capsule|ec|er|sr|xl|cr|la|inj|injection|oral|topical|rectal|range|dose|adult|extra|strength|micro|kwikpen|pen|solution|susp|liquid|suppository|patch|gel|cream|ointment)$/i;
@@ -555,11 +555,11 @@ function pnSection(p){const r=pnCompare(p);const box=`<textarea data-b="pnRaw" r
 
 const MEDGROUP=/^(Inpatient|Home|Prescriptions?|Documented|Outpatient|Continued|Discontinued|PRN medications|Scheduled|Continuous)\b[:\s]*/i;
 function parseMeds(text){const out=[];let group='';
-  const SPLIT=/\s+(?=(?:[a-z]|[A-Z]{2,}[a-z])[A-Za-z\-]*(?:\s[a-zA-Z][A-Za-z\-]+){0,3}\s*(?:\([^)]*\))?\s*,\s*[<>]?[\d.]+)/;
+  const SPLIT=/(?<!\d)\s+(?!(?:mL|mg|mcg|g|L|units?|mmol|mEq)\b)(?=(?:[a-z]|[A-Z]{2,}[a-z])[A-Za-z\-]*(?:\s[a-zA-Z][A-Za-z\-]+){0,3}\s*(?:\([^)]*\))?\s*,\s*[<>]?[\d.]+)/;
   const glue=arr=>{const o=[];let carry='';arr.forEach(f=>{const g=f.match(MEDGROUP);const body=g?f.slice(g[0].length):f;
       if(/^[a-z][A-Za-z\-]*$/.test(body.trim())){carry+=(g?g[0]:'')+body.trim()+' ';return;}o.push(carry+f);carry='';});if(carry)o.push(carry.trim());
       return o.map(x=>{const g=x.match(/^(.*?)\b(Inpatient|Home|Prescriptions?|Documented|Outpatient)\s+(.*)$/);return g&&!g[1].trim()?x:x;});};
-  String(text||'').split(/\r?\n/).forEach(line=>glue(line.split(SPLIT)).forEach(e=>{e=e.replace(/^\s*[-•*\d.)]+\s+/,'').trim();if(!e)return;
+  String(text||'').split(/\r?\n/).map(l=>l.replace(/(\d),(\d{3})(?!\d)/g,'$1$2')).forEach(line=>glue(line.split(SPLIT)).forEach(e=>{e=e.replace(/^\s*[-•*\d.)]+\s+/,'').trim();if(!e)return;
     const g=e.match(MEDGROUP);if(g){group=g[1];e=e.slice(g[0].length).trim();if(/^(medications?|meds|medication list|list)\s*:?$/i.test(e))return;}if(!e||NOTMED.test(e))return;
     if(!/\d/.test(e)&&!/,/.test(e)){if(e.length<40&&!/[a-z]{3,}\s+[a-z]{3,}\s+[a-z]{3,}/.test(e))group=e.replace(/:$/,'');else if(e.length<60)out.push({name:e,dose:'',route:'',freq:'',prn:false,group,cls:medClass(e),dc:'Continue'});return;}
     e=e.replace(/(\d),(\d{3})(?!\d)/g,'$1$2'); // 1,500 mg -> 1500 mg
@@ -1178,7 +1178,8 @@ admission(p){const d=p.admission.detected;const conds=detectConds(p);
       ${conds.length?`<div class="mut">Conditions recognized: ${conds.map(c=>esc(c.label)).join(', ')}. Suggestions are on the Watch for and Discharge tabs.</div>`:'<div class="mut">Nothing recognized yet — press Summarize admission.</div>'}
       ${d&&d.found.length?`<div class="mut" style="margin-top:6px">Note sections read: ${d.found.join(', ')}</div>`:''}`,!!d);
 },
-meds(p){tidyMeds(p);const ms=p.admission.meds;const groups=[...new Set(ms.map(m=>m.group||''))];
+meds(p){tidyMeds(p);const ms=p.admission.meds;
+  const noBpmh=/BPMH not completed|No active home medications|No home medications documented/i.test(p.admission.raw||'')&&!ms.some(m=>isHomeG(m.group));const groups=[...new Set(ms.map(m=>m.group||''))];
   const DCO=[['Continue','Continue'],['Stopped','Stopped'],['Dose changed','Dose changed'],['Held — restart later','Held'],['New this admission','New']];
   const row=(m,i)=>`<tr class="${m.dc&&m.dc!=='Continue'?'mchg':''}"><td class="mn">${m.added&&!m.nameSet?L('admission.meds',i,'name',m.name,'Medication name','text','med grow','size="26" data-r="1"'):`<b>${esc(m.name.replace(/\s*\((.*?)\)/,(x,y)=>' ('+y+')'))}</b>`}${(m.cls||[]).map(c=>` <span class="badge ${/Anticoag|Opioid|Benzo|Insulin|Antipsych/.test(c)?'red':''}">${esc(c)}</span>`).join('')}</td>
       <td class="md">${L('admission.meds',i,'dose',m.dose,'dose','text','med','size="13" data-r="1" title="Dose — edit if wrong"')}${L('admission.meds',i,'route',m.route,'route','text','med','size="6" data-r="1"')}${L('admission.meds',i,'freq',String(m.freq||'').replace(/,?\s*PRN\b/i,''),'how often','text','med','size="14" data-r="1"')}<label class="mut" style="font-size:12px;white-space:nowrap"><input type="checkbox" data-l="admission.meds" data-i="${i}" data-k="prn" ${m.prn?'checked':''}> PRN</label>${m.edited?' <span class="badge" title="You changed this line">edited</span>':''}</td>
@@ -1205,6 +1206,7 @@ meds(p){tidyMeds(p);const ms=p.admission.meds;const groups=[...new Set(ms.map(m=
   return sec(`Medications (${ms.length})`,ms.length?cmp+(firstInpt?'':ivfBlock)+groups.map(block).join('')
       +`<div class="mut" style="margin-top:6px">Click a dose, route or frequency to correct it (the comparison updates when you leave the box). Set "At discharge" for any med you stop, change, hold or start — it goes into the discharge summary's medication changes.</div>`
       :'<div class="mut">No medications yet. Press Summarize admission on the Admission tab, or paste a med list below.</div>')
+  +(noBpmh?`<div class="mcmp"><b>No home med list in the admission note</b> <span class="mut">— BPMH not completed / no home meds documented. Load the PharmaNet record below and use “+ Add to home list”.</span></div>`:'')
   +pnSection(p)
   +sec('Paste a medication list',`<textarea data-b="admission.medsRaw" rows="5" placeholder="Paste the med list (PowerChart Medications / admission med rec)">${esc(p.admission.medsRaw)}</textarea><div class="actions"><button class="pri" onclick="parseMedsBox()">Read medications</button><span class="mut">Replaces the list above.</span></div>`,!ms.length);
 },
