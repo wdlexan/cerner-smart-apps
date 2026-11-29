@@ -921,11 +921,24 @@ function summarizeAdmission(){const p=curP();labCtx(p);const raw=p.admission.raw
   const dm=parseDemo(raw);['dob','phn','mrn','address','phone','cell'].forEach(k=>{if(dm[k]&&(!p[k]||(k==='address'&&dm[k].startsWith(p[k])&&dm[k].length>p[k].length)))p[k]=dm[k];});if(!p.age&&p.dob)p.age=ageFrom(p.dob);
   if(!p.age&&r.age)p.age=r.age;if(!p.sex&&r.sex)p.sex=r.sex;if(!p.reason&&r.cc)p.reason=r.cc;
   const mm=applyMOST(p,raw);if(!p.basics.code&&r.code)p.basics.code=r.code;if(!p.basics.allergies&&r.allergies)p.basics.allergies=r.allergies;
-  if(r.meds.length)p.admission.meds=r.meds;const nl=mergeLabs(p,r.labs);applyVTE(p,raw);const ab=abxFromOrders(p);if(ab.length)setTimeout(()=>toast('Antibiotics recorded from the orders: '+ab.join(', ')),2600);
+  if(r.meds.length){const mine=p.admission.meds.filter(m=>m.added||m.src);p.admission.meds=r.meds.concat(mine.filter(m=>!medOnList(r.meds,m)));}const nl=mergeLabs(p,r.labs);applyVTE(p,raw);const ab=abxFromOrders(p);if(ab.length)setTimeout(()=>toast('Antibiotics recorded from the orders: '+ab.join(', ')),2600);
   const reps=imagingFromNote(raw);let ni=0;p.imaging=p.imaging||[];reps.forEach(x=>{const k=(x.date+'|'+x.impression.slice(0,80)).toLowerCase();if(!p.imaging.some(y=>(y.date+'|'+(y.impression||'').slice(0,80)).toLowerCase()===k)){p.imaging.push(x);ni++;}});
   if(reps.length&&!/\nImaging:/.test(p.admission.summary))p.admission.summary+='\nImaging:\n'+reps.map(x=>`- ${x.exam} (${x.date}): ${trunc(x.impression.replace(/\s*\n\s*/g,' '),260)}`).join('\n');
   p.admission.detected={abx:r.abx,found:r.found};save();render();toast(`Summary made — ${r.meds.length} meds, ${nl} lab results read`+(reps.length?`, ${reps.length} imaging report${reps.length>1?'s':''} found${ni?' → Imaging tab':''}`:'')+(Object.keys(dm).length?', '+Object.keys(dm).map(k=>k.toUpperCase()).join('/')+' found':'')+'. Edit anything that is wrong.');}
-function parseMedsBox(){const p=curP();const m=parseMeds(p.admission.medsRaw);if(!m.length){toast('No medications found in the pasted text.');return;}p.admission.meds=m;p.admission.medsRaw='';const ab=abxFromOrders(p);applyVTE(p,'');save();renderMain();renderSide();toast(m.length+' medications read.'+(ab.length?' Antibiotics recorded: '+ab.join(', ')+'.':''));}
+/* same drug, same dose and route, same side (home vs inpatient) already on the list */
+function medOnList(ms,x){const norm=d=>String(d||'').toLowerCase().replace(/\s+/g,'');const side=g=>isHomeG(g)?'h':'i';const k=medKeys(x.name);
+  return ms.some(y=>y!==x&&side(y.group)===side(x.group)&&[...medKeys(y.name)].some(q=>k.has(q))&&norm(y.dose)===norm(x.dose)&&norm(y.route)===norm(x.route));}
+/* Paste box adds to the list (never replaces it). "Home" / "Inpatient" puts every pasted med under that heading;
+   "Use headings" keeps the Home / Inpatient headings in the pasted text. A med already on the list (same drug, same dose,
+   same home/inpatient side) is skipped. */
+function parseMedsBox(){const p=curP();const as=p.admission.medsAs||'Home';const m=parseMeds(p.admission.medsRaw);
+  if(!m.length){toast('No medications found in the pasted text.');return;}
+  const ms=p.admission.meds;const homeName=(ms.find(x=>isHomeG(x.group))||{}).group||'Home',inptName=(ms.find(x=>x.group&&isInptG(x.group)&&!isHomeG(x.group))||{}).group||'Inpatient';
+  m.forEach(x=>{if(as==='Home')x.group=homeName;else if(as==='Inpatient')x.group=inptName;else if(!x.group)x.group=homeName;});
+  const add=m.filter(x=>!medOnList(ms,x));add.forEach(x=>{x.added=true;ms.push(x);});p.admission.medsRaw='';
+  const ab=abxFromOrders(p);applyVTE(p,'');save();renderMain();renderSide();
+  const where=as==='auto'?'':` to ${as==='Home'?'home':'inpatient'} meds`;
+  toast(`${add.length} medication${add.length===1?'':'s'} added${where}`+(m.length>add.length?`; ${m.length-add.length} already on the list, skipped`:'')+'.'+(ab.length?' Antibiotics recorded: '+ab.join(', ')+'.':''));}
 function readLabsBox(){const p=curP();labCtx(p);let l=parseLabs(p.labsRaw);const fl=flowsheetLabs(p.labsRaw);if(fl.length>l.length)l=fl;if(!l.length){toast('No lab results with dates found — paste rows like "Sodium 128 mmol/L Low 23/11/26 04:25".');return;}const n=mergeLabs(p,l);p.labsRaw='';save();renderMain();toast(`${l.length} results read, ${n} new.`);}
 function clearDcMeds(){const p=curP();if(!confirmArm('dcmeds'))return;p.discharge.medChanges=[];save();renderMain();}
 /* The toolkit's Consult button asks the open tab for its patient: give it the Rounding notebook's current patient, not the Cerner one */
@@ -1208,7 +1221,7 @@ meds(p){tidyMeds(p);const ms=p.admission.meds;
       :'<div class="mut">No medications yet. Press Summarize admission on the Admission tab, or paste a med list below.</div>')
   +(noBpmh?`<div class="mcmp"><b>No home med list in the admission note</b> <span class="mut">— BPMH not completed / no home meds documented. Load the PharmaNet record below and use “+ Add to home list”.</span></div>`:'')
   +pnSection(p)
-  +sec('Paste a medication list',`<textarea data-b="admission.medsRaw" rows="5" placeholder="Paste the med list (PowerChart Medications / admission med rec)">${esc(p.admission.medsRaw)}</textarea><div class="actions"><button class="pri" onclick="parseMedsBox()">Read medications</button><span class="mut">Replaces the list above.</span></div>`,!ms.length);
+  +sec('Add medications (paste)',`<textarea data-b="admission.medsRaw" rows="5" placeholder="Paste home meds or inpatient meds (PowerChart Medications, med rec, BPMH, a typed list…) — choose which below">${esc(p.admission.medsRaw)}</textarea><div class="actions"><label class="mut" style="display:flex;align-items:center;gap:6px">These are <select onchange="curP().admission.medsAs=this.value;save()">${[['Home','Home meds'],['Inpatient','Inpatient meds'],['auto','Use the headings in the paste']].map(([v,t])=>`<option value="${v}" ${(p.admission.medsAs||'Home')===v?'selected':''}>${t}</option>`).join('')}</select></label><button class="pri" onclick="parseMedsBox()">Add medications</button><span class="mut">Adds to the list above — nothing is deleted. Meds already on the list are skipped.</span></div>`,true);
 },
 labs(p){const gs=labGroups(p);const show=p.labsAbnOnly?gs.filter(x=>x.vals.some(isAbn)):gs;
   const cell=l=>`<span class="${isAbn(l)?(/Critical/.test(l.flag)?'flag red':'flag amb'):''}">${esc(l.value)}${l.flag?' '+esc(/Critical/.test(l.flag)?l.flag:l.flag[0]):''}</span>`;
