@@ -13,7 +13,8 @@ header .brand{font-weight:700;font-size:16px;margin-right:auto;display:flex;alig
 .vtabs{display:inline-flex;gap:4px}.vtabs button{font-size:13px;font-weight:600;border-radius:6px 6px 0 0;padding:4px 12px;background:rgba(255,255,255,.12)}.vtabs button.on{background:#fff;color:var(--acc);border-color:#fff}
 table.plist{border-collapse:collapse;width:100%;font-size:12.5px}table.plist th{text-align:left;background:var(--acc2);position:sticky;top:0;padding:5px 6px;border-bottom:2px solid var(--line);white-space:nowrap}
 table.plist td{padding:6px;border-bottom:1px solid var(--line);vertical-align:top}table.plist tbody tr:nth-child(even) td{background:#fff8d6}table.plist.compact tbody tr:nth-child(even) .cc.more::after{background:linear-gradient(90deg,transparent,#fff8d6 45%)}table.plist tr:hover td{background:#fafcfc}
-table.plist .liss{min-width:120px;width:13.5%}table.plist .lpmh{min-width:144px;width:14.4%}table.plist .lrsn{min-width:73px;width:7.3%}table.plist .liv{min-width:70px;max-width:130px;font-size:12px}table.plist .lcon{min-width:55px;max-width:75px;font-size:12px}
+table.plist .liss{min-width:120px;width:13.5%}table.plist .lpmh{min-width:144px;width:14.4%}table.plist .lrsn{min-width:73px;width:7.3%}table.plist .liv{min-width:70px;max-width:130px;font-size:12px}table.plist .lcon{min-width:105px;max-width:140px;font-size:12px}
+table.plist .lsm{width:1%;padding-left:3px;padding-right:3px;font-size:11.5px}table.plist th.lsm{font-size:11px}table.plist td.lvte{max-width:58px;overflow-wrap:anywhere}
 table.plist .lrn{min-width:28px;max-width:40px}table.plist .lmed{min-width:180px;max-width:270px;font-size:12px}table.plist td:nth-child(1),table.plist td.ladm{white-space:nowrap}table.plist .liss ul{margin:3px 0 0;padding-left:16px}table.plist .ltodo{min-width:130px;max-width:190px}
 .lchk{display:flex;gap:4px;align-items:flex-start;margin-bottom:4px;cursor:pointer}.lchk input{margin-top:2px}.laddt{width:100%;font-size:12px;padding:2px 5px;margin-top:2px;border-style:dashed}
 table.plist.compact{font-size:11.5px;line-height:1.25}table.plist.compact td{padding:3px 5px}table.plist.compact th{padding:3px 5px;font-size:11.5px}
@@ -1684,10 +1685,10 @@ function listView(){const t=todayStr(),we=S.settings.weekEnd;S.patients.filter(p
       <td class="lrn">${nurseCell(p)}</td>
       <td class="lcon">${contactCell(p)}</td>
       <td class="ladm">${esc(r.admit)}${hd!=null?`<div class="mut">day ${hd}</div>`:''}${p.discharge.edd?`<div class="mut">EDD ${fmt(p.discharge.edd)}</div>`:''}</td>
-      <td>${r.most?'<b>'+esc(r.most.toUpperCase())+'</b>':'<span class="flag amb">?</span>'}</td>
-      <td title="${esc(b.allergies||'Allergies not recorded')}">${r.allergy==='y'?'<b class="flag red">Yes</b>':r.allergy==='n'?'No':'<span class="flag amb">?</span>'}</td>
-      <td>${r.gfr!==''?`<span class="${gN<30?'flag red':gN<60?'flag amb':''}">${esc(String(r.gfr))}</span>`:'<span class="mut">—</span>'}</td>
-      <td title="${esc(b.vte||'')}">${b.vte?esc(trunc(b.vte,22)):'<span class="flag amb">?</span>'}${vteRenalWarn(p)?'<div class="flag red" style="font-size:10px" title="'+esc(vteRenalWarn(p))+'">LMWH + eGFR&lt;30</div>':''}</td>
+      <td class="lsm">${r.most?'<b>'+esc(r.most.toUpperCase())+'</b>':'<span class="flag amb">?</span>'}</td>
+      <td class="lsm" title="${esc(b.allergies||'Allergies not recorded')}">${r.allergy==='y'?'<b class="flag red">Yes</b>':r.allergy==='n'?'No':'<span class="flag amb">?</span>'}</td>
+      <td class="lsm">${r.gfr!==''?`<span class="${gN<30?'flag red':gN<60?'flag amb':''}">${esc(String(r.gfr))}</span>`:'<span class="mut">—</span>'}</td>
+      <td class="lsm lvte" title="${esc(b.vte||'')}">${b.vte?esc(trunc(b.vte,22)):'<span class="flag amb">?</span>'}${vteRenalWarn(p)?'<div class="flag red" style="font-size:10px" title="'+esc(vteRenalWarn(p))+'">LMWH + eGFR&lt;30</div>':''}</td>
       <td>${yesNo(r.fp)}</td>
       <td class="lrsn">${esc(trunc(abbr(r.reason),140))||'<span class="mut">—</span>'}</td>
       <td class="liss">${probs.length?'<ul>'+probs.map(x=>`<li>${esc(trunc(abbr(headOnly(x.text)),50))}${x.status!=='Active'?` <span class="mut">(${esc(x.status.toLowerCase())})</span>`:''}</li>`).join('')+'</ul>':'<span class="mut">—</span>'}</td>
@@ -1703,7 +1704,7 @@ function listView(){const t=todayStr(),we=S.settings.weekEnd;S.patients.filter(p
      <div class="actions plist-actions" style="margin:0"><select title="Row size" onchange="S.listDense=this.value;save();renderMain()">${opt([['','Compact rows (~4 cm)'],['full','Full rows']],S.listDense||'')}</select><select onchange="S.listHide=this.value;save();renderMain()">${opt([['','Show to-dos and tests'],['r','Show to-dos only'],['t','Show tests only'],['tr','Hide both']],hide)}</select>
      ${LIST_UNDO?'<button onclick="listUndo()">↶ Undo last tick</button>':''}<button onclick="window.print()">🖨 Print</button><button onclick="exportList()" title="Download as an Excel file in your VGH list format">📄 Excel</button><button class="pri" onclick="closeList()">Close list</button></div></div>
      <div class="mut" style="margin:4px 0 8px">${nT} open to-do${nT===1?'':'s'} · ${nR} test${nR===1?'':'s'} to review. Tick a box when it's done and it disappears (it stays in the patient's chart as done / reviewed). Click a name to open the patient.</div>
-     ${act.length?`<div style="overflow-x:auto"><table class="plist ${S.listDense==='full'?'':'compact'}"><thead><tr><th>Room</th><th>Age</th><th>Patient</th><th>RN</th><th>Contact</th><th>Admit</th><th>MOST</th><th>Allergy</th><th>GFR</th><th>VTEp</th><th>FP</th><th>Admission reason</th><th>Active problems</th><th>PMHx</th><th>Key meds</th><th>IV</th><th>Foley</th>${hide.includes('t')?'':'<th>To do</th>'}${hide.includes('r')?'':'<th>Tests to review</th>'}</tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="mut">No patients on My list yet.</div>'}</div>`;}
+     ${act.length?`<div style="overflow-x:auto"><table class="plist ${S.listDense==='full'?'':'compact'}"><thead><tr><th>Room</th><th>Age</th><th>Patient</th><th>RN</th><th>Contact</th><th>Admit</th><th class="lsm">MOST</th><th class="lsm">Allergy</th><th class="lsm">GFR</th><th class="lsm">VTEp</th><th>FP</th><th>Admission reason</th><th>Active problems</th><th>PMHx</th><th>Key meds</th><th>IV</th><th>Foley</th>${hide.includes('t')?'':'<th>To do</th>'}${hide.includes('r')?'':'<th>Tests to review</th>'}</tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="mut">No patients on My list yet.</div>'}</div>`;}
 
 /* ---- Nurse assignments: drop a screenshot of the assignment list, match each row to a patient by room (or last name) ---- */
 const normRoom=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
