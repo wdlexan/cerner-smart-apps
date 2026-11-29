@@ -1000,6 +1000,52 @@ function editNote(i){const p=curP();const n=p.notes[i];if(!n)return;if(!n.id)n.i
 function cancelEdit(){const p=curP();p.noteDraft={date:todayStr(),text:'',course:''};save();renderMain();toast('Edit cancelled — the saved note is unchanged.');}
 function carryForward(){const p=curP();const last=[...p.notes].sort((a,b)=>a.date<b.date?1:-1)[0];if(!last){toast('No previous note to carry forward.');return;}
   p.noteDraft.text=last.text;save();renderMain();toast('Last note copied into today’s draft — edit what changed.');}
+/* ---- Next-day note draft from the last saved note ----
+   Rule-based (no AI): carries yesterday's numbers forward with today's value when a newer lab is loaded, turns yesterday's plan
+   sentences into things to check today, adds antibiotic day, open tests and to-dos. Every line is a prompt to edit, not a finding. */
+const PN_NUMS=[['Na',/\b(?:na|sodium)\s*(?:of|is|was|=|:)?\s*(\d{3})\b/i,/^sodium/i],['K',/\b(?:k|potassium)\s*(?:of|is|was|=|:)?\s*(\d(?:\.\d)?)\b(?!\s*(?:g|kg|mg))/i,/^potassium/i],
+  ['Cr',/\b(?:cr|creat(?:inine)?)\s*(?:of|is|was|=|:)?\s*(\d{2,4})\b/i,/^creat/i],['eGFR',/\be?gfr\s*(?:of|is|was|=|:)?\s*(\d{1,3})\b/i,/glomer|^e?gfr/i],
+  ['Hb',/\b(?:hb|hgb|ha?emoglobin)\s*(?:of|is|was|=|:)?\s*(\d{2,3})\b/i,/^(ha?emoglobin|hgb|hb)\b/i],['WBC',/\bwbc\s*(?:of|is|was|=|:)?\s*(\d{1,2}(?:\.\d)?)\b/i,/^(wbc|white)/i],
+  ['Plt',/\b(?:plt|platelets?)\s*(?:of|is|was|=|:)?\s*(\d{2,4})\b/i,/^platelet/i],['INR',/\binr\s*(?:of|is|was|=|:)?\s*(\d(?:\.\d{1,2})?)\b/i,/^inr|internat/i],
+  ['CRP',/\bcrp\s*(?:of|is|was|=|:)?\s*(\d{1,3}(?:\.\d)?)\b/i,/^(crp|c-reactive|c reactive)/i],['Glucose',/\b(?:glucose|bg|cbg|sugars?)\s*(?:of|is|was|=|:)?\s*(\d{1,2}(?:\.\d)?)\b/i,/^glucose/i],
+  ['Wt',/\b(?:wt|weight)\s*(?:of|is|was|=|:)?\s*(\d{2,3}(?:\.\d)?)\s*kg/i,null,'kg'],['BP',/\bbp\s*(?:of|is|was|=|:)?\s*(\d{2,3}\/\d{2,3})/i,null],
+  ['HR',/\b(?:hr|heart rate|pulse)\s*(?:of|is|was|=|:)?\s*(\d{2,3})\b/i,null],['SpO2',/\b(?:spo2|o2 sats?|sats?)\s*(?:of|is|was|=|:)?\s*(\d{2,3})\s*%/i,null,'%'],
+  ['Temp',/\b(?:temp|tmax|t)\s*(?:of|is|was|=|:)?\s*(3\d\.\d|4[01]\.\d)\b/i,null]];
+const PN_PLAN=/\b(will|plan(?:ned|s)?|start(?:ed|ing)?|stop(?:ped)?|cut(?:ting)? (?:down|back)|reduc(?:e|ed|ing)|decreas(?:e|ed)|increas(?:e|ed)|hold(?:ing)?|held|resum(?:e|ed)|re-?check|repeat|check|follow(?:\s|-)?up|f\/u|consult(?:ed)?|refer(?:red)?|await(?:ing)?|pending|order(?:ed)?|wean(?:ing)?|switch(?:ed)?|chang(?:e|ed)|add(?:ed)?|d\/c|discontinu|monitor|titrat|give|gave|book(?:ed)?|arrange)\b/i;
+const PN_CHECKS=[[/lasix|furosemide|torsemide|metolazone|diures|spironolactone/i,'weight, fluid balance / urine output, SOB and oedema, Na / K / Cr'],
+  [/\b(lytes|electrolytes|bloodwork|labs|bw)\b/i,"today's lytes / Cr"],[/heparin|enoxaparin|apixaban|rivaroxaban|dabigatran|warfarin|\binr\b|anticoag/i,'bleeding, Hb'+'' ],
+  [/warfarin|\binr\b/i,'INR'],[/insulin|glucose|sugars|\bbg\b|metformin|gliclazide/i,'glucose trend, hypos'],[/\bo2\b|oxygen|wean|nasal prong|\bnp\b|hfnc/i,'O2 requirement / SpO2'],
+  [/hydromorphone|morphine|oxycodone|opioid|dilaudid|tramadol/i,'pain, sedation, bowels'],[/potassium|\bkcl\b|k replace/i,'K'],[/magnesium|\bmg replace/i,'Mg'],
+  [/amlodipine|metoprolol|bisoprolol|ramipril|perindopril|hydralazine|labetalol|nifedipine|candesartan|sacubitril|entresto|\bbp\b|hypotens|hypertens/i,'BP / HR'],
+  [/\b(ivf|iv fluids?|saline|ringer|maintenance fluid)\b/i,'volume status, Na / Cr — still need IV fluids?'],[/prednisone|dexamethasone|methylpred|hydrocortisone|steroid/i,'glucose, steroid day'],
+  [/discharge|home (?:tomorrow|today|soon)|d\/c home/i,'discharge readiness: PT/OT, home supports, med rec, follow-up'],[/consult|refer|seen by|recs?\b/i,'consultant recommendations'],
+  [/delirium|confus|agitat/i,'CAM / cognition, sleep, lines and catheters'],[/fever|febrile|sepsis|infection|cultures?/i,'temp, WBC / CRP, cultures']];
+function pnSentences(t){return String(t||'').split(/\r?\n/).flatMap(l=>l.split(/(?<=[.;])\s+(?=[A-Za-z#-])/)).map(x=>x.replace(/^[\s\-•*#]+/,'').trim()).filter(x=>x.length>2);}
+function predictNote(p,last,date){date=date||todayStr();const hd=p.admitDate?diff(p.admitDate,date)+1:'';const o=[];const txt=last.text||'';
+  const ab=p.abx.map(a=>{const i=abxInfo(a,date);return i&&i.left>=0?`${a.drug} day ${i.day}/${a.days}`:''}).filter(Boolean).join(', ');
+  o.push(`${hd?'Hospital day '+hd+' — ':''}draft from the ${fmt(last.date)} note: check and edit every line before saving${ab?'\nAbx: '+ab:''}`);
+  const sents=pnSentences(txt),plan=[],rest=[];const numsIn=s=>PN_NUMS.some(([,re])=>re.test(s));
+  sents.forEach(s=>{if(PN_PLAN.test(s))plan.push(s);else if(!(numsIn(s)&&s.length<45))rest.push(s);});
+  if(rest.length)o.push('S: ('+(diff(last.date,date)===1?'yesterday':fmt(last.date))+': '+rest.join(' ').replace(/\s+/g,' ').slice(0,300)+')\n   Today: ');else o.push('S: ');
+  const nums=[];PN_NUMS.forEach(([lab,re,lre,u])=>{const m=txt.match(re);if(!m)return;let now='__';
+    if(lre){const hit=(p.labs||[]).filter(l=>lre.test(l.name||'')&&l.date>last.date&&l.date<=date).sort((a,b)=>(a.date+(a.time||''))<(b.date+(b.time||''))?1:-1)[0];
+      if(hit)now=hit.value+(hit.date!==date?' ('+fmt(hit.date)+')':'');}
+    nums.push(`${lab} ${m[1]}${u?' '+u:''} → ${now}${u&&now==='__'?' '+u:''}`);});
+  o.push('O: '+(nums.length?nums.join(' | '):''));
+  o.push('A/P:');
+  if(plan.length){o.push((diff(last.date,date)===1?"Yesterday's":fmt(last.date))+" plan → today:");plan.forEach(s=>{const ch=[...new Set(PN_CHECKS.filter(([re])=>re.test(s)).map(c=>c[1]))];o.push(`- ${s.replace(/\.$/,'')}${ch.length?' → check '+ch.join('; '):''}: __`);});}
+  const probs=(p.admission.problems||[]).filter(x=>x.status!=='Resolved');if(probs.length)o.push(probs.map(x=>'# '+x.text+': ').join('\n'));
+  const pend=(p.pending||[]).filter(x=>x.status!=='Reviewed'&&x.test).map(x=>x.test);if(pend.length)o.push('Pending: '+pend.join(', '));
+  const td=(p.tasks||[]).filter(t=>!t.done&&t.text).map(t=>t.text);if(td.length)o.push('To do: '+td.join('; '));
+  return o.join('\n');}
+function draftFromLast(force){const p=curP();const d=p.noteDraft;const last=[...p.notes].filter(n=>!d.date||n.date<d.date||force).sort((a,b)=>a.date<b.date?1:-1)[0];
+  if(!last){toast('No earlier note to draft from.');return;}
+  if(d.text.trim()&&d.autoText!==d.text&&!confirmArm('predict')){toast('Today’s note has text — press again to replace it with a draft from the last note.');return;}
+  d.text=predictNote(p,last,d.date||todayStr());d.autoFrom=last.id;d.autoText=d.text;save();renderMain();toast('Drafted from the '+fmt(last.date)+' note — edit before saving.');}
+/* open the Notes tab on a new day with an empty draft: pre-fill it from the most recent earlier note (once) */
+function autoDraft(p){const d=p.noteDraft;if(d.editId||d.text.trim())return;const t=todayStr();if(!d.date||d.date<t)d.date=t;
+  const last=[...p.notes].filter(n=>n.date<d.date).sort((a,b)=>a.date<b.date?1:-1)[0];if(!last||d.autoFrom===last.id||p.notes.some(n=>n.date===d.date))return;
+  d.text=predictNote(p,last,d.date);d.autoFrom=last.id;d.autoText=d.text;save();}
 function soapTemplate(){const p=curP();const hd=p.admitDate?diff(p.admitDate,p.noteDraft.date||todayStr())+1:'';
   const ab=p.abx.map(a=>{const i=abxInfo(a,p.noteDraft.date);return i?`${a.drug} day ${i.day}/${a.days}`:''}).filter(Boolean).join(', ');
   p.noteDraft.text=(p.noteDraft.text?p.noteDraft.text+'\n\n':'')+`Hospital day ${hd}${ab?' | Abx: '+ab:''}\nS: \nO: \nA/P:\n`+p.admission.problems.filter(x=>x.status!=='Resolved').map(x=>'# '+x.text+': ').join('\n');save();renderMain();}
@@ -1251,9 +1297,9 @@ basics(p){const b='basics.';
      <label class="f">Family physician<textarea data-b="basics.fp" rows="2" placeholder="Dr. name / none (unattached)">${esc(p.basics.fp)}</textarea></label>
      <label class="f">Consultants following<textarea data-b="basics.consultants" rows="2" placeholder="e.g. Cardiology, Ortho">${esc(p.basics.consultants)}</textarea></label></div>`);
 },
-notes(p){const d=p.noteDraft;const sorted=p.notes.map((n,i)=>({n,i})).sort((a,b)=>a.n.date<b.n.date?1:-1);
-  return consultSuggestBox(p)+sec('Today’s note',`<div class="phead"><label class="mut">Date ${B('noteDraft.date',d.date,'','date')}</label><button class="sm" onclick="soapTemplate()">Insert SOAP + problem list</button><button class="sm" onclick="carryForward()">Copy last note forward</button>${p.watch.length?`<button class="sm" onclick="watchToNote()" title="Add the Watch for items (${p.watch.length}) to this note">+ Watch-for list (${p.watch.length})</button>`:''}</div>
-      <textarea data-b="noteDraft.text" rows="9" style="margin-top:6px" placeholder="S / O / A&P …">${esc(d.text)}</textarea>
+notes(p){autoDraft(p);const d=p.noteDraft;const sorted=p.notes.map((n,i)=>({n,i})).sort((a,b)=>a.n.date<b.n.date?1:-1);
+  return consultSuggestBox(p)+sec('Today’s note',`<div class="phead"><label class="mut">Date ${B('noteDraft.date',d.date,'','date')}</label><button class="sm" onclick="soapTemplate()">Insert SOAP + problem list</button><button class="sm" onclick="draftFromLast()" title="Draft today's note from the last saved note: yesterday's numbers with today's labs, yesterday's plan as things to check">✨ Draft from last note</button><button class="sm" onclick="carryForward()">Copy last note forward</button>${p.watch.length?`<button class="sm" onclick="watchToNote()" title="Add the Watch for items (${p.watch.length}) to this note">+ Watch-for list (${p.watch.length})</button>`:''}</div>
+      ${d.autoFrom&&d.text===d.autoText?'<div class="mut" style="margin-top:6px;font-size:12.5px">✨ Drafted from the last note — yesterday\'s numbers carried forward (→ __ = today\'s value to fill in), yesterday\'s plan as things to check. Edit every line before saving.</div>':''}<textarea data-b="noteDraft.text" rows="14" style="margin-top:6px" placeholder="S / O / A&P …">${esc(d.text)}</textarea>
       <label class="f" style="margin-top:6px">One line for the hospital course (used in handover and discharge summary)${B('noteDraft.course',d.course,'e.g. Febrile overnight; switched ceftriaxone → pip-tazo; CT shows small effusion','text','','style="width:100%"')}</label>
       <div class="actions">${d.editId&&p.notes.some(n=>n.id===d.editId)?`<button class="pri" onclick="addNote()">Update note</button><button onclick="cancelEdit()">Cancel edit</button><span class="mut">Editing the saved note from ${esc(d.date)}</span>`:'<button class="pri" onclick="addNote()">Save note</button>'}</div>`)
   +sec(`Saved notes (${p.notes.length})`,sorted.map(({n,i})=>`<div class="note"><div class="phead">${L('notes',i,'date',n.date,'','date','','data-r="1"')}<b>${p.admitDate?'Hospital day '+(diff(p.admitDate,n.date)+1):''}</b><span style="flex:1"></span><span class="mut" style="font-size:12px">${n.edited?'edited '+new Date(n.edited).toLocaleString('en-CA',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})+' · ':''}changes save as you type</span><button class="sm" onclick="editNote(${i})">✎ Edit</button>${X('notes',i)}</div>
