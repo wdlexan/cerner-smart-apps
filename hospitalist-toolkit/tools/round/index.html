@@ -588,6 +588,61 @@ function parseLabs(text){const out=[];
     flag={H:'High',L:'Low',HH:'Critical High',LL:'Critical Low',A:'Abnormal'}[flag]||flag;
     out.push({name,value:m[2],unit,flag,date:d.iso,time:d.t});}
   return out;}
+/* ---- undated free-text labs ("White blood cell count 3.1 hemoglobin 136 platelets 120 Sodium 136 potassium 4.1 ...") ----
+   Dictated or typed lab lists have no date, so parseLabs() skips them. Used only when parseLabs/flowsheetLabs find nothing.
+   Each result gets the date passed in (admission date for the admission note, today for the Labs paste box) and src:'note' so the
+   Labs tab shows "date from note". A line counts only if it holds 2+ different labs, so "potassium chloride 20 mmol" or
+   "sodium 2 g diet" in a plan is not read as a result. Flags use typical adult ranges (UNVERIFIED, written by Claude). */
+const FREE_LABS=[ // [pattern, name, unit, low, high]
+  [/white (?:blood )?(?:cell|cells|count)(?: count)?|\bwbc\b|\bwcc\b|leukocyte count/i,'WBC','x10*9/L',4,11],
+  [/h(?:a)?emoglobin|\bhgb\b|\bhb\b/i,'Hemoglobin','g/L',120,170],
+  [/platelets?(?: count)?|\bplt\b/i,'Platelet Count','x10*9/L',150,400],
+  [/neutrophils?|\bneuts?\b|\banc\b/i,'Neutrophils','x10*9/L',2,7.5],
+  [/sodium|\bna\b/i,'Sodium','mmol/L',135,145],
+  [/potassium|\bk\b/i,'Potassium','mmol/L',3.5,5],
+  [/chloride|\bcl\b/i,'Chloride','mmol/L',98,107],
+  [/bicarbonate|\bbicarb\b|\bhco3\b|total co2|\bco2\b/i,'Carbon Dioxide Total','mmol/L',22,29],
+  [/ionized calcium|ionised calcium|\bica\b/i,'Calcium Ionized','mmol/L',1.12,1.32],
+  [/calcium|\bca\b/i,'Calcium','mmol/L',2.1,2.6],
+  [/magnesium|\bmg\b/i,'Magnesium','mmol/L',0.7,1],
+  [/phosph(?:orus|ate)|\bpo4\b/i,'Phosphate','mmol/L',0.8,1.5],
+  [/\begfr\b|\bgfr\b/i,'eGFR','mL/min/1.73m2',60,null],
+  [/creatinine|\bcreat\b|\bcr\b/i,'Creatinine','umol/L',45,110],
+  [/\burea\b|\bbun\b/i,'Urea','mmol/L',2.5,8],
+  [/glucose|\bbg\b/i,'Glucose','mmol/L',3.6,11],
+  [/(?:total )?bilirubin|\bt\.? ?bili\b|\bbili\b/i,'Bilirubin Total','umol/L',null,21],
+  [/\balt\b/i,'ALT','U/L',null,40],
+  [/\bast\b/i,'AST','U/L',null,40],
+  [/alk(?:aline)? phos(?:phatase)?|\balp\b/i,'Alkaline Phosphatase','U/L',40,130],
+  [/\bggt\b/i,'GGT','U/L',null,60],
+  [/albumin|\balb\b/i,'Albumin','g/L',35,50],
+  [/lipase/i,'Lipase','U/L',null,60],
+  [/c[- ]?reactive protein|\bcrp\b/i,'C Reactive Protein','mg/L',null,10],
+  [/lactate|lactic acid/i,'Lactate','mmol/L',null,2],
+  [/\binr\b/i,'INR','',null,1.2],
+  [/\bptt\b|\baptt\b/i,'PTT','s',null,40],
+  [/troponin|\btrop\b/i,'Troponin','ng/L',null,null],
+  [/\btsh\b/i,'TSH','mU/L',0.3,4.5],
+  [/ferritin/i,'Ferritin','ug/L',null,null],
+  [/procalcitonin|\bpct\b/i,'Procalcitonin','ug/L',null,0.5],
+  [/\bck\b|creatine kinase/i,'Creatine Kinase','U/L',null,200],
+  [/\bldh\b/i,'LDH','U/L',null,250],
+  [/a1c|hba1c/i,'Hemoglobin A1c','%',null,6]];
+function freeLabs(text,date){const out=[];if(!date)return out;
+  const NAME='(?:'+FREE_LABS.map(x=>x[0].source).join('|')+')';
+  String(text||'').split(/\r?\n|;/).forEach(line=>{
+    const found=[];let ua=null;
+    // urinalysis: keep the words as a text result (stops at the next lab name)
+    const u=line.match(new RegExp('\\b(?:urinalysis|\\bua\\b|urine dip(?:stick)?)\\s*:?\\s*([\\s\\S]*?)(?=\\s+'+NAME+'\\s*(?:of|is|was|:|=)?\\s*[<>]?\\d|$)','i'));
+    if(u&&/\d\+|positive|negative|trace|nitrite|leuk|blood|protein|ketone/i.test(u[1]))ua=u[1].replace(/[\s,.;]+$/,'').replace(/\s+(?:positive|negative) for$/i,'').trim();
+    const RE=new RegExp('(?:^|[\\s,(])('+NAME+')\\s*(?:of|is|was|level|count|:|=)?\\s*([<>]?\\d+(?:\\.\\d+)?)(?!\\s*(?:\\+|mg\\b|mcg|mEq|meq|units?\\b|tabs?\\b|g\\b|%\\s*(?:dextrose|nacl)|x\\s*\\d|mmol\\s+(?:po|iv|oral)))','gi');
+    let m;while((m=RE.exec(line))){const nm=m[1],def=FREE_LABS.find(x=>new RegExp('^(?:'+x[0].source+')$','i').test(nm.trim()));if(!def)continue;
+      if(/chloride|replacement|supplement|\bkcl\b|sulfate|gluconate|carbonate|phosphate\s+\d+\s*mmol/i.test(line.slice(Math.max(0,m.index-18),m.index+nm.length+2))&&def[1]!=='Chloride'&&!/^chloride$/i.test(nm.trim()))continue;
+      if(found.some(f=>f.name===def[1]))continue;
+      const v=parseFloat(m[2].replace(/[<>]/,''));const flag=def[3]!=null&&v<def[3]?'Low':def[4]!=null&&v>def[4]?'High':'';
+      found.push({name:def[1],value:m[2],unit:def[2],flag,date,time:'',src:'note'});}
+    if(found.length>=2||(found.length&&ua)){out.push(...found);if(ua)out.push({name:'Urinalysis',value:ua,unit:'',flag:/\d\+|positive|nitrite/i.test(ua)?'Abnormal':'',date,time:'',src:'note'});}});
+  return out;}
 function mergeLabs(p,list){let n=0;list.forEach(l=>{if(!p.labs.some(x=>x.name.toLowerCase()===l.name.toLowerCase()&&x.date===l.date&&x.time===l.time&&x.value===l.value)){p.labs.push(l);n++;}});return n;}
 function labGroups(p){const g={};p.labs.forEach(l=>{const k=l.name.toLowerCase();(g[k]=g[k]||{name:l.name,unit:l.unit,vals:[]}).vals.push(l);});
   return Object.values(g).map(x=>{x.vals.sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time));x.latest=x.vals[0];x.first=x.vals[x.vals.length-1];return x;});}
@@ -851,7 +906,7 @@ function parseNote(text){
   const apLines=(sec.ap||[]);
   const problems=problemsFromAP(apLines,j('ap'));
   const abx=ABX.filter(a=>a[1].test(all)).map(a=>a[0]);
-  const meds=parseMeds((sec.meds||[]).join('\n'));let labs=parseLabs((sec.inv||[]).join('\n'));if(!labs.length)labs=parseLabs(all);
+  const meds=parseMeds((sec.meds||[]).join('\n'));let labs=parseLabs((sec.inv||[]).join('\n'));if(!labs.length)labs=parseLabs(all);if(!labs.length){const cp=typeof curP==='function'?curP():null;labs=freeLabs((sec.inv||[]).length?(sec.inv||[]).join('\n'):all,(cp&&cp.admitDate)||todayStr());}
   const summary=[
     j('cc')&&('Reason for admission: '+trunc(j('cc'),200)),
     hpi&&('HPI: '+trunc(hpi,700)),
@@ -940,7 +995,7 @@ function parseMedsBox(){const p=curP();const as=p.admission.medsAs||'Home';const
   const ab=abxFromOrders(p);applyVTE(p,'');save();renderMain();renderSide();
   const where=as==='auto'?'':` to ${as==='Home'?'home':'inpatient'} meds`;
   toast(`${add.length} medication${add.length===1?'':'s'} added${where}`+(m.length>add.length?`; ${m.length-add.length} already on the list, skipped`:'')+'.'+(ab.length?' Antibiotics recorded: '+ab.join(', ')+'.':''));}
-function readLabsBox(){const p=curP();labCtx(p);let l=parseLabs(p.labsRaw);const fl=flowsheetLabs(p.labsRaw);if(fl.length>l.length)l=fl;if(!l.length){toast('No lab results with dates found — paste rows like "Sodium 128 mmol/L Low 23/11/26 04:25".');return;}const n=mergeLabs(p,l);p.labsRaw='';save();renderMain();toast(`${l.length} results read, ${n} new.`);}
+function readLabsBox(){const p=curP();labCtx(p);let l=parseLabs(p.labsRaw);const fl=flowsheetLabs(p.labsRaw);if(fl.length>l.length)l=fl;let undated=false;if(!l.length){l=freeLabs(p.labsRaw,todayStr());undated=l.length>0;}if(!l.length){toast('No lab results found — paste rows like "Sodium 128 mmol/L Low 23/11/26 04:25".');return;}const n=mergeLabs(p,l);p.labsRaw='';save();renderMain();toast(`${l.length} results read, ${n} new.`+(undated?' No dates in the paste: dated today, check them.':''));}
 function clearDcMeds(){const p=curP();if(!confirmArm('dcmeds'))return;p.discharge.medChanges=[];save();renderMain();}
 /* The toolkit's Consult button asks the open tab for its patient: give it the Rounding notebook's current patient, not the Cerner one */
 window.consultPatient=function(){const p=curP();if(!p)return null;let n=String(p.name||'').trim();if(/,/.test(n))n=n.split(',').map(x=>x.trim()).filter(Boolean).reverse().join(' ');
@@ -1275,7 +1330,7 @@ labs(p){const gs=labGroups(p);const show=p.labsAbnOnly?gs.filter(x=>x.vals.some(
   const arrow=x=>{if(x.vals.length<2)return '';const a=parseFloat(x.vals[1].value),b=parseFloat(x.latest.value);if(isNaN(a)||isNaN(b)||a===b)return '→';return b>a?'↑':'↓';};
   return sec(`Lab results (${gs.length} tests)`,gs.length?`<label class="mut"><input type="checkbox" data-b="labsAbnOnly" ${p.labsAbnOnly?'checked':''}> Abnormal only</label>
       <div style="overflow:auto"><table style="border-collapse:collapse;width:100%;margin-top:6px;font-size:13px"><tr style="text-align:left;color:var(--mut)"><th style="padding:4px">Test</th><th>Latest</th><th></th><th>Date</th><th>Earlier values (newest first)</th></tr>
-      ${show.map(x=>`<tr style="border-top:1px solid var(--line)"><td style="padding:4px"><b>${esc(x.name)}</b> <span class="mut">${esc(x.unit||'')}</span></td><td>${cell(x.latest)}</td><td>${arrow(x)}</td><td class="mut">${fmt(x.latest.date)} ${esc(x.latest.time)}</td>
+      ${show.map(x=>`<tr style="border-top:1px solid var(--line)"><td style="padding:4px"><b>${esc(x.name)}</b> <span class="mut">${esc(x.unit||'')}</span></td><td>${cell(x.latest)}</td><td>${arrow(x)}</td><td class="mut">${fmt(x.latest.date)} ${esc(x.latest.time)}${x.latest.src==='note'?' <span class="badge" title="No date was written with this result: the admission date (admission note) or the day it was pasted (Labs box) is used. Check it.">date from note</span>':''}</td>
         <td>${x.vals.slice(1,6).map(l=>`${cell(l)} <span class="mut">${fmt(l.date)}</span>`).join(' · ')}</td></tr>`).join('')}</table></div>
       <div class="actions"><button class="sm" onclick="clearLabs()">Clear all labs</button></div>`:'<div class="mut">No lab results yet. Labs in the admission note are read when you press Summarize admission, or paste more below.</div>')
   +sec('Paste lab results',`<textarea data-b="labsRaw" rows="5" placeholder="Paste results, e.g. from Results Review or a note: Sodium 128 mmol/L Low 23/11/26 04:25:00">${esc(p.labsRaw)}</textarea><div class="actions"><button class="pri" onclick="readLabsBox()">Read labs</button><button onclick="document.getElementById('labShotFile').click()">📷 Read a screenshot</button><button onclick="curP().labsRaw='';save();renderMain();">Clear box</button><input type="file" id="labShotFile" accept="image/*" multiple style="display:none" onchange="labShotFiles(this.files);this.value=''"><span class="mut">Adds to the table; duplicates are skipped. Day/month order is checked against the admission dates.</span></div>

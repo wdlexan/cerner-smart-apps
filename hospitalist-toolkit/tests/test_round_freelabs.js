@@ -1,0 +1,33 @@
+/* node tests/test_round_freelabs.js : undated, dictated-style lab lists in the Rounding notebook (freeLabs). Made-up values only. */
+const fs = require("fs"), path = require("path");
+const html = fs.readFileSync(path.join(__dirname, "../tools/round/index.html"), "utf8");
+const a = html.indexOf("const FREE_LABS="), b = html.indexOf("function mergeLabs(");
+const { freeLabs } = new Function(html.slice(a, b) + "; return { freeLabs };")();
+const X = require("../pdf-extract.js");
+let fail = 0; const ok = (n, c, x) => { if (!c) fail++; console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? " | " + JSON.stringify(x).slice(0, 400) : "")); };
+
+const txt = "White blood cell count 3.1 hemoglobin 136 platelets 120 Sodium 136 potassium 4.1 Calcium 2.23, magnesium 0.8, phosphorus 0.73 Creatinine 71 eGFR 93 Bilirubin 7 ALT 22 GGT 16 albumin 36 Lipase 33 CRP 25 point Urinalysis 4+ blood 3+ leukocytes positive for";
+const L = freeLabs(txt, "2026-11-28"), v = (n) => (L.find((x) => x.name === n) || {}).value;
+const want = { WBC: "3.1", Hemoglobin: "136", "Platelet Count": "120", Sodium: "136", Potassium: "4.1", Calcium: "2.23", Magnesium: "0.8", Phosphate: "0.73",
+  Creatinine: "71", eGFR: "93", "Bilirubin Total": "7", ALT: "22", GGT: "16", Albumin: "36", Lipase: "33", "C Reactive Protein": "25" };
+Object.entries(want).forEach(([n, w]) => ok(n + " " + w, v(n) === w, L.map((x) => x.name + "=" + x.value)));
+ok("17 results (16 numbers + urinalysis)", L.length === 17, L.map((x) => x.name + "=" + x.value));
+ok("urinalysis kept as words", /4\+ blood 3\+ leukocytes/.test(v("Urinalysis") || ""), v("Urinalysis"));
+ok("all dated to the given date and tagged", L.every((x) => x.date === "2026-11-28" && x.src === "note"));
+ok("flags: WBC low, platelets low, CRP high, K normal", L.find((x) => x.name === "WBC").flag === "Low" && L.find((x) => x.name === "Platelet Count").flag === "Low" && L.find((x) => x.name === "C Reactive Protein").flag === "High" && !L.find((x) => x.name === "Potassium").flag);
+ok("'25 point' does not make an extra result", !L.some((x) => /point/i.test(x.name)));
+
+// not lab results
+ok("med line ignored", freeLabs("Potassium chloride 20 mmol PO BID, magnesium sulfate 2 g IV once", "2026-11-28").length === 0, freeLabs("Potassium chloride 20 mmol PO BID, magnesium sulfate 2 g IV once", "2026-11-28"));
+ok("single mention in a plan ignored", freeLabs("Plan: recheck potassium 4 hours after replacement", "2026-11-28").length === 0);
+ok("no date, nothing", freeLabs(txt, "").length === 0);
+ok("separate lines each read", freeLabs("Na 128, K 5.9\nHb 82 plt 45", "2026-11-28").length === 4);
+
+// each name is one the toolkit tabs recognise (pdf-extract, used when the notebook patient is opened in a tab)
+const ALIAS = [[/^carbon dioxide(?: total)?/i, "Bicarbonate"], [/\s+level$/i, ""]];
+L.filter((x) => x.name !== "Urinalysis").forEach((l) => {
+  const n = ALIAS.reduce((s, [re, to]) => s.replace(re, to), l.name);
+  const r = X.fromText(`${n} ${l.value} ${l.unit}`.trim(), {}); const it = (r.items || []).find((i) => i.kind === "lab");
+  ok("tabs recognise " + l.name, !!it && it.value === parseFloat(l.value), r.items);
+});
+console.log(fail ? fail + " FAILED" : "all passed"); process.exit(fail ? 1 : 0);
