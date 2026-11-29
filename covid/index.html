@@ -41,7 +41,14 @@
     .verdict { border-radius:10px; padding:10px 14px; margin:8px 0; } .verdict .big { font-size:17px; font-weight:700; }
     .chip { display:inline-block; padding:1px 8px; border-radius:10px; font-size:12px; font-weight:600; }
     .c-have { background:var(--g-bg); color:var(--g-ink); } .c-miss { background:var(--a-bg); color:var(--a-ink); } .c-bad { background:var(--r-bg); color:var(--r-ink); }
-    .inputs fieldset { border:1px solid var(--line); border-radius:8px; padding:6px 12px 8px; margin:6px 0; } .inputs legend { font-weight:600; font-size:13px; padding:0 4px; }
+    .inputs fieldset { border:1px solid var(--line); border-radius:8px; padding:0 0 8px; margin:8px 0; overflow:hidden; min-width:0; }
+    .inputs legend { float:left; width:100%; margin:0 0 8px; padding:8px 12px; font-size:15px; font-weight:700; background:var(--b-bg); color:var(--b-ink); border-left:5px solid var(--accent); cursor:pointer; user-select:none; }
+    .inputs legend::before { content:"▾"; display:inline-block; width:16px; text-align:center; transition:transform .15s; }
+    .inputs legend:hover { filter:brightness(0.97); } .inputs legend:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
+    .inputs legend .auto { font-weight:600; }
+    .inputs fieldset > :not(legend) { clear:both; margin-left:12px; margin-right:12px; }
+    .inputs fieldset.fs-closed { padding-bottom:0; } .inputs fieldset.fs-closed > legend { margin-bottom:0; } .inputs fieldset.fs-closed > legend::before { transform:rotate(-90deg); }
+    .inputs fieldset.fs-closed > :not(legend) { display:none; }
     .auto { font-size:11px; color:var(--accent); margin-left:3px; }
     .dd { border:1px solid var(--line); border-radius:8px; padding:6px 10px; margin:6px 0; } .dd > summary { cursor:pointer; font-weight:600; } .ddb { margin-top:6px; }
     .rep { border:1px solid var(--line); border-radius:8px; padding:8px 12px; margin:6px 0; } .rep .ttl { font-weight:600; }
@@ -175,6 +182,15 @@
     <div class="src">Source: BC COVID Therapeutics Committee (CTC), <a href="../hospitalist-toolkit/tools/covid/BC-CTC-COVID-algorithm-hospitalized-2025-04.pdf" target="_blank" rel="noopener"><i>Algorithm for Treatment of COVID-19 in Hospitalized Patients</i> (PDF)</a>, April 2025 (newest version: <a href="https://www.bccdc.ca/health-professionals/clinical-resources/covid-19-care/treatments" target="_blank" rel="noopener">BCCDC COVID-19 treatments</a>), with accompanying notes and rationale (RECOVERY, REMAP-CAP, COV-BARRIER, SOLIDARITY, NIH mpRCT). Paxlovid interaction screen: written by Claude, not from the CTC; check <a href="https://www.covid19-druginteractions.org/checker" target="_blank" rel="noopener">covid19-druginteractions.org</a> and pharmacy. UNVERIFIED.</div>
   </main>
 
+  <script>
+  /* Collapsible input sections: click (or Enter/Space on) a blue heading to hide/show it */
+  document.querySelectorAll('.inputs fieldset > legend').forEach(function (lg) {
+    lg.tabIndex = 0; lg.setAttribute('role', 'button'); lg.setAttribute('aria-expanded', 'true'); lg.title = 'Click to collapse / expand';
+    function tog() { var fs = lg.parentNode; var c = fs.classList.toggle('fs-closed'); lg.setAttribute('aria-expanded', c ? 'false' : 'true'); }
+    lg.addEventListener('click', tog);
+    lg.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tog(); } });
+  });
+  </script>
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@2.5.2/build/fhir-client.js"></script>
   <script src="../hospitalist-toolkit/notedraft.js?v=20261125a"></script>
   <script src="../hospitalist-toolkit/tools/covid/rules.js?v=20261129b"></script>
