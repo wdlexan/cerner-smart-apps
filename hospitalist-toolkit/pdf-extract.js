@@ -128,7 +128,8 @@
     L("hcv", "hepatitis c(?: antibody)?|\\bhcv\\b", null, "Hepatitis C antibody", "", TXT),
     L("hiv", "\\bhiv\\b(?: 1\\/2)?(?: ag\\/ab)?", null, "HIV", "", TXT),
     L("vzv", "varicella(?: zoster)?(?: igg)?|\\bvzv\\b", null, "Varicella zoster IgG", "", TXT),
-    L("cmv", "cytomegalovirus|\\bcmv\\b", null, "CMV", "", TXT)
+    L("cmv", "cytomegalovirus|\\bcmv\\b", null, "CMV", "", TXT),
+    L("sarscov2", "sars.?cov.?2(?: (?:rna|pcr|naat|nat|antigen|ag))*|covid.?19 (?:pcr|naat|swab|test|antigen)|covid (?:pcr|swab|test)", "94500-6", "SARS-CoV-2 RNA", "", TXT)
   ];
   const URINE = /\burin(?:e|ary|alysis)\b|\bu\/?a\b(?=\s*[:(]|\s{2})|\bdipstick\b|\/hpf\b/i;
   const TEXTVAL = /^[^\n\d]{0,40}?\b(not detected|non-?reactive|not immune|negative|positive|detected|reactive|indeterminate|immune|present|absent|neg|pos)\b/i;
@@ -292,6 +293,9 @@
       if ((m = /(?:\bRR\b|resp(?:iratory)? rate)[:\s]*(\d{1,2})(?!\d)/i.exec(ln))) { const v = +m[1]; if (v >= 4 && v <= 70) add({ key: "rr", label: "Respiratory rate", value: v, unit: "/min" }); }
       if ((m = /(?:spo2|o2 sat(?:uration)?|oxygen saturation|sat)[:\s]*(\d{2,3})\s*%/i.exec(ln))) { const v = +m[1]; if (v >= 50 && v <= 100) add({ key: "spo2", label: "Oxygen saturation", value: v, unit: "%" }); }
       if ((m = /(?:\btemp(?:erature)?\b(?:\s*\([^)]*\))?|^\s*T(?:\s*\([^)]*\))?\s*:)[:\s]*(\d{2}(?:\.\d)?)\s*°?\s*([CF])?/i.exec(ln))) { let v = +m[1]; const f = (m[2] || "").toUpperCase() === "F" || v > 50; if (f) v = Math.round(((v - 32) * 5) / 9 * 10) / 10; if (v >= 30 && v <= 43) add({ key: "temp", label: "Temperature", value: v, unit: "degC" }); }
+      // oxygen: "4 L NP", "O2 2 L/min nasal cannula", "HFNC 60 L FiO2 70%"
+      if ((m = /(?:(?:\bo2\b|oxygen|hfnc|high.?flow|optiflow|airvo)[^\d\n]{0,15}?(\d{1,2})\s*(?:l|lpm|l\/min)\b|\b(\d{1,2})\s*(?:l|lpm|l\/min)\s*(?:\/\s*min\s*)?(?:of\s+)?(?:np|nc|nasal|by nasal|via|o2|oxygen|hfnc|high.?flow|optiflow|airvo|face ?mask|fm|nrb|venturi)\b)/i.exec(ln))) { const v = +(m[1] || m[2]); if (v >= 0.5 && v <= 80) add({ key: "o2flow", label: "Oxygen flow rate", value: v, unit: "L/min" }); }
+      if ((m = /\bfio2[:\s=]*(?:(\d{2,3})\s*%|(0?\.\d{1,2}|1\.0))/i.exec(ln))) { const v = m[1] ? +m[1] : Math.round(+m[2] * 100); if (v >= 21 && v <= 100) add({ key: "fio2", label: "FiO2", value: v, unit: "%" }); }
       if ((m = /(?:\bweight\b|\bwt\b)[:\s]*(\d{2,3}(?:\.\d)?)\s*(kg|lbs?|lb)\b/i.exec(ln))) { let v = +m[1]; const u = m[2].toLowerCase(); if (u.startsWith("lb")) v = Math.round(v * 0.45359237 * 10) / 10; if (v >= 20 && v <= 400) add({ key: "wt", label: "Weight", value: v, unit: "kg" }); }
     });
     return out;
@@ -566,7 +570,7 @@
       const cat = [{ coding: [{ system: "http://terminology.hl7.org/CodeSystem/observation-category", code: "vital-signs" }] }];
       if (it.key === "bp") return Object.assign({ resourceType: "Observation", category: cat, code: { coding: [{ system: "http://loinc.org", code: "85354-9", display: "Blood pressure panel" }], text: "Blood pressure" }, effectiveDateTime: when,
         component: [{ code: { coding: [{ system: "http://loinc.org", code: "8480-6", display: "Systolic blood pressure" }], text: "Systolic blood pressure" }, valueQuantity: { value: it.value, unit: "mm[Hg]" } }, { code: { coding: [{ system: "http://loinc.org", code: "8462-4", display: "Diastolic blood pressure" }], text: "Diastolic blood pressure" }, valueQuantity: { value: it.value2, unit: "mm[Hg]" } }] }, base);
-      const L = { hr: ["8867-4", "Heart rate"], rr: ["9279-1", "Respiratory rate"], spo2: ["59408-5", "Oxygen saturation"], temp: ["8310-5", "Body temperature"], wt: ["29463-7", "Body weight"] }[it.key];
+      const L = { hr: ["8867-4", "Heart rate"], rr: ["9279-1", "Respiratory rate"], spo2: ["59408-5", "Oxygen saturation"], temp: ["8310-5", "Body temperature"], wt: ["29463-7", "Body weight"], o2flow: ["3151-8", "Oxygen flow rate"], fio2: ["3150-0", "Inhaled oxygen concentration"] }[it.key];
       return Object.assign({ resourceType: "Observation", category: cat, code: { coding: [{ system: "http://loinc.org", code: L[0], display: L[1] }], text: L[1] }, effectiveDateTime: when, valueQuantity: { value: it.value, unit: it.unit } }, base);
     }
     if (it.kind === "med") return { resourceType: "MedicationRequest", id, status: it.held ? "on-hold" : "active", intent: "order", subject: base.subject, meta: base.meta, authoredOn: when, medicationCodeableConcept: { text: it.text } }; // the text already holds dose and directions

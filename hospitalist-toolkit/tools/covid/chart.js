@@ -92,7 +92,7 @@
     const posT = f.tests.filter((x) => x.pos); f.firstPos = posT.length ? posT[0] : null; f.lastTest = f.tests.length ? f.tests[f.tests.length - 1] : null;
     (raw.medreqs || []).forEach((m) => {
       if (/entered-in-error|cancelled/.test(m.status || "")) return;
-      const text = medText(m); if (!text) return;
+      const text = medText(m).replace(/,(?!\d{3})\s*/g, " ").replace(/\s{2,}/g, " ").trim(); if (!text) return; // "Heparin, 5000 units, subcut" (pasted lists) reads like an order
       f.meds.push({ text, status: m.status || "", t: tOf(m) });
     });
     const active = f.meds.filter((m) => !/stopped|completed|on-hold|revoked/.test(m.status)).map((m) => m.text);

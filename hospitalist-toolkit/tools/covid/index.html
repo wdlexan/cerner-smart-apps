@@ -70,7 +70,7 @@
     <div class="sub">Sorts the patient into asymptomatic, mild-moderate, severe or critical COVID-19 from oxygen and organ support, then walks the algorithm: dexamethasone, baricitinib or tocilizumab (inflammatory markers, contraindications), who needs an antiviral (risk factors, symptom-onset window, Paxlovid interactions, renal doses), anticoagulation (bleeding risk, 72-hour window), what to do with treatment already started, and a note draft.</div>
   </header>
   <main>
-    <div class="banner"><b>Decision-support draft. It orders nothing.</b> Rules were written by Claude from the BC COVID Therapeutics Committee <i>Algorithm for Treatment of COVID-19 in Hospitalized Patients</i> (April 2025) and its notes, and have <b>not been verified</b>: check them against the current CTC algorithm, the BC Clinical Practice Guide, pharmacy and ID before real use. For <b>adult, non-pregnant</b> patients only. The Paxlovid interaction screen is not part of the algorithm: use the Liverpool COVID-19 Drug Interactions checker and pharmacy. Use made-up or Cerner sandbox patients until Island Health approves real data.</div>
+    <div class="banner"><b>Decision-support draft. It orders nothing.</b> Rules were written by Claude from the BC COVID Therapeutics Committee <i>Algorithm for Treatment of COVID-19 in Hospitalized Patients</i> (April 2025) and its notes, and have <b>not been verified</b>: check them against the current CTC algorithm, the BC Clinical Practice Guide, pharmacy and ID before real use. For <b>adult, non-pregnant</b> patients only. The Paxlovid interaction screen is not part of the algorithm: use the Liverpool COVID-19 Drug Interactions checker and pharmacy. Use made-up or Cerner sandbox patients until Island Health approves real data. <a href="BC-CTC-COVID-algorithm-hospitalized-2025-04.pdf" target="_blank" rel="noopener">Open the algorithm PDF</a>.</div>
 
     <details class="card inputs" open>
       <summary><span>Patient and situation</span><span class="muted" id="ptsum"></span></summary>
@@ -168,16 +168,17 @@
     <details class="card" open><summary><span>Doses by kidney function</span></summary><div class="body scroll" id="doses"></div></details>
 
     <details class="card" open><summary><span>Already on treatment: follow-up</span></summary><div class="body plan" id="fu"></div></details>
-    <details class="card"><summary><span>The algorithm (reference)</span></summary><div class="body scroll" id="alg"></div></details>
+    <details class="card"><summary><span>The algorithm (reference)</span></summary><div class="body scroll"><p><a href="BC-CTC-COVID-algorithm-hospitalized-2025-04.pdf" target="_blank" rel="noopener">📄 Open the original algorithm PDF (BC CTC, April 2025)</a> · <a href="https://www.bccdc.ca/health-professionals/clinical-resources/covid-19-care/treatments" target="_blank" rel="noopener">Check BCCDC for a newer version</a></p><div id="alg"></div></div></details>
     <details class="card"><summary><span>Notes and rationale (reference)</span></summary><div class="body plan" id="why"></div></details>
     <details class="card" open><summary><span>Note draft</span></summary><div class="body" id="note"></div></details>
-    <div class="src">Source: BC COVID Therapeutics Committee (CTC), <i>Algorithm for Treatment of COVID-19 in Hospitalized Patients</i>, April 2025, with accompanying notes and rationale (RECOVERY, REMAP-CAP, COV-BARRIER, SOLIDARITY, NIH mpRCT). Paxlovid interaction screen: written by Claude, not from the CTC; check <a href="https://www.covid19-druginteractions.org/checker" target="_blank" rel="noopener">covid19-druginteractions.org</a> and pharmacy. UNVERIFIED.</div>
+    <div class="src">Source: BC COVID Therapeutics Committee (CTC), <a href="BC-CTC-COVID-algorithm-hospitalized-2025-04.pdf" target="_blank" rel="noopener"><i>Algorithm for Treatment of COVID-19 in Hospitalized Patients</i> (PDF)</a>, April 2025 (newest version: <a href="https://www.bccdc.ca/health-professionals/clinical-resources/covid-19-care/treatments" target="_blank" rel="noopener">BCCDC COVID-19 treatments</a>), with accompanying notes and rationale (RECOVERY, REMAP-CAP, COV-BARRIER, SOLIDARITY, NIH mpRCT). Paxlovid interaction screen: written by Claude, not from the CTC; check <a href="https://www.covid19-druginteractions.org/checker" target="_blank" rel="noopener">covid19-druginteractions.org</a> and pharmacy. UNVERIFIED.</div>
   </main>
 
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@2.5.2/build/fhir-client.js"></script>
+  <script src="../../pdf-overlay.js?v=20261129a"></script>
   <script src="../../notedraft.js?v=20261125a"></script>
   <script src="rules.js?v=20261129a"></script>
-  <script src="chart.js?v=20261129a"></script>
+  <script src="chart.js?v=20261129b"></script>
   <script src="samples.js?v=20261129a"></script>
   <script src="app.js?v=20261129a"></script>
   <script src="../../subtabs.js?v=20261121f"></script>

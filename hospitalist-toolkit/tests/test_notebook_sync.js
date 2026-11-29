@@ -71,4 +71,17 @@ ok("Cerner patient: offer bar shown", barShown === true);
 window.TKSyncNotebook("plist"); ok("offer bar hidden on list tabs", barShown === false);
 ss["nb-offer-dismissed"] = JSON.stringify(["zzz9"]); window.TKSyncNotebook("lytes"); ok("dismissed offer stays hidden for that patient", barShown === false);
 
+// COVID tab on a notebook patient: labs, the PCR, oxygen and dialysis from the notebook reach it (made-up patient)
+{ const CV = require("../tools/covid/chart.js"), CR = require("../tools/covid/rules.js");
+  const hd = { id: "hd1", name: "Testperson, Dialysis", age: "60", sex: "F", admitDate: "2026-11-28", status: "active",
+    labs: [L("C Reactive Protein", "96", "mg/L", "High"), L("Ferritin", "1200", "ug/L", "High"), L("Creatinine Level", "640", "umol/L", "High"), L("Lymphocytes", "0.6", "x10*9/L"), L("SARS-CoV-2 PCR", "Detected", "", "Abnormal")].map((l) => Object.assign(l, { date: "2026-11-28" })),
+    admission: { raw: "60F with COVID-19 pneumonia.\nPast medical history:\nEnd stage renal disease on hemodialysis\nType 2 diabetes\n\nExam: SpO2 92% on 4 L NP. CXR bilateral infiltrates.", meds: [{ name: "Heparin", dose: "5000 units", route: "subcut", freq: "BID", group: "Inpatient" }] }, notes: [] };
+  const { id: hid } = NB.build(hd), sth = JSON.parse(ss["pdfimport:" + hid]), q = (u) => T.localResult(u, { flat: true }, sth, hid);
+  const fc = CV.parse({ patient: sth.patient, obs: q("Observation?patient=" + hid + "&category=vital-signs").concat(q("Observation?patient=" + hid + "&category=laboratory")), medreqs: q("MedicationRequest?patient=" + hid), conditions: q("Condition?patient=" + hid) }, { now: new Date("2026-11-29T09:00:00").getTime() });
+  ok("COVID tab: CRP 96 and ferritin 1200", fc.l.crp && fc.l.crp[0].v === 96 && fc.l.ferritin && fc.l.ferritin[0].v === 1200, fc.l);
+  ok("COVID tab: positive SARS-CoV-2 PCR", !!fc.firstPos, fc.tests);
+  ok("COVID tab: O2 4 L/min from the admission note", fc.v.flow && fc.v.flow[0].v === 4, fc.v);
+  ok("COVID tab: ESRD / dialysis on the problem list", !!fc.prob.esrd, fc.probText);
+  ok("COVID tab: heparin prophylaxis seen", fc.cls.proph.length === 1, fc.cls);
+  ok("COVID: 4 L for COVID -> severe, no remdesivir", CR.severity({ o2: "lowflow", flow: 4, symptomatic: true, cause: "covid" }).level === "severe"); }
 console.log(fail ? fail + " FAILED" : "all passed"); process.exit(fail ? 1 : 0);

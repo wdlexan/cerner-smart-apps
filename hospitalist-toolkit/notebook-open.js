@@ -22,7 +22,7 @@
   }
   /* Fingerprint of everything build() copies, so a tab can tell when labs/meds/notes were added in the notebook since the last copy */
   function sig(p) {
-    const a = p.admission || {}, s = JSON.stringify([p.id, p.name, p.age, p.sex, p.dob, p.phn, p.mrn, p.labs || [], a.meds || [], a.raw || "", p.admitDate || "", (p.notes || []).map((n) => [n.date, n.text])]);
+    const a = p.admission || {}, s = JSON.stringify([p.id, p.name, p.age, p.sex, p.dob, p.phn, p.mrn, p.labs || [], a.meds || [], a.raw || "", (a.problems || []).map((x) => x && x.text), p.admitDate || "", (p.notes || []).map((n) => [n.date, n.text])]);
     let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
     return (h >>> 0).toString(36) + "." + s.length;
   }
@@ -53,6 +53,14 @@
     const meds = ((p.admission && p.admission.meds) || []).filter((m) => m.name && !isHome(m.group) && !/discontinued/i.test(m.group || ""));
     meds.forEach((m) => push(X().toResource({ kind: "med", text: [m.name, m.dose, m.route, m.freq].filter(Boolean).join(", "), label: m.name.split(/\s+/)[0], t: Date.now() }, ctx)));
     const adm = (p.admission && p.admission.raw) || "";
+    // problems (diagnoses / past history) and vital signs incl. oxygen ("4 L NP", FiO2) read from the admission note and daily notes,
+    // so tabs that use the problem list or O2 (COVID, Falls, CHF…) fill in too. Labs come only from the notebook's Labs list (no duplicates).
+    const fromNote = (text, t) => { let r = null; try { r = X().fromText(text, { now: Date.now() }); } catch (e) { return; }
+      ((r && r.items) || []).filter((i) => i.kind === "condition" || i.kind === "vital").forEach((i) => { if (!i.t) i.t = t; push(X().toResource(i, ctx)); }); };
+    const admT = p.admitDate ? new Date(p.admitDate + "T12:00:00").getTime() : Date.now();
+    if (adm.trim()) fromNote(adm, admT);
+    ((p.admission && p.admission.problems) || []).filter((x) => x && x.text && !/resolved/i.test(x.status || "")).forEach((x) => push(X().toResource({ kind: "condition", key: "dx", label: String(x.text).split(/\n/)[0].slice(0, 120), icd: "", t: admT }, ctx)));
+    (p.notes || []).forEach((n) => { if ((n.text || "").trim()) fromNote(n.text, n.date ? new Date(n.date + "T12:00:00").getTime() : Date.now()); });
     if (adm.trim()) push(X().docResource(adm, Object.assign({}, ctx, { fileName: "Admission note" }), p.admitDate ? new Date(p.admitDate + "T12:00:00").getTime() : null));
     (p.notes || []).forEach((n, i) => { if ((n.text || "").trim()) push(X().docResource(n.text, Object.assign({}, ctx, { fileName: "Daily note " + (n.date || i + 1) }), n.date ? new Date(n.date + "T12:00:00").getTime() : null)); });
     const st = { patient: patientResource(id, p), items, files: [{ name: "Rounding notebook", ids: items.map((x) => x.id), at: Date.now(), text: "" }] };
