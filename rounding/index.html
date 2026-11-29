@@ -13,7 +13,8 @@ header .brand{font-weight:700;font-size:16px;margin-right:auto;display:flex;alig
 .vtabs{display:inline-flex;gap:4px}.vtabs button{font-size:13px;font-weight:600;border-radius:6px 6px 0 0;padding:4px 12px;background:rgba(255,255,255,.12)}.vtabs button.on{background:#fff;color:var(--acc);border-color:#fff}
 table.plist{border-collapse:collapse;width:100%;font-size:12.5px}table.plist th{text-align:left;background:var(--acc2);position:sticky;top:0;padding:5px 6px;border-bottom:2px solid var(--line);white-space:nowrap}
 table.plist td{padding:6px;border-bottom:1px solid var(--line);vertical-align:top}table.plist tr:hover td{background:#fafcfc}
-table.plist .liss{min-width:150px;width:16%}table.plist .lpmh{min-width:120px;width:12%}table.plist .lrsn{min-width:110px;width:11%}table.plist .liv{min-width:70px;max-width:130px;font-size:12px}table.plist .lcon{min-width:110px;max-width:150px;font-size:12px}table.plist .lmed{min-width:100px;max-width:150px;font-size:12px}table.plist td:nth-child(1),table.plist td.ladm{white-space:nowrap}table.plist .liss ul{margin:3px 0 0;padding-left:16px}table.plist .ltodo{min-width:130px;max-width:190px}
+table.plist .liss{min-width:150px;width:16%}table.plist .lpmh{min-width:144px;width:14.4%}table.plist .lrsn{min-width:73px;width:7.3%}table.plist .liv{min-width:70px;max-width:130px;font-size:12px}table.plist .lcon{min-width:55px;max-width:75px;font-size:12px}
+table.plist .lrn{min-width:28px;max-width:40px}table.plist .lmed{min-width:150px;max-width:225px;font-size:12px}table.plist td:nth-child(1),table.plist td.ladm{white-space:nowrap}table.plist .liss ul{margin:3px 0 0;padding-left:16px}table.plist .ltodo{min-width:130px;max-width:190px}
 .lchk{display:flex;gap:4px;align-items:flex-start;margin-bottom:4px;cursor:pointer}.lchk input{margin-top:2px}.laddt{width:100%;font-size:12px;padding:2px 5px;margin-top:2px;border-style:dashed}
 table.plist.compact{font-size:11.5px;line-height:1.25}table.plist.compact td{padding:3px 5px}table.plist.compact th{padding:3px 5px;font-size:11.5px}
 table.plist.compact .cc{max-height:136px;overflow:hidden;position:relative}table.plist.compact .cc.more{cursor:pointer}table.plist.compact .cc.more::after{content:'⋯ more';position:absolute;bottom:0;right:0;background:linear-gradient(90deg,transparent,#fff 45%);padding-left:18px;color:var(--acc);font-size:10.5px;font-weight:600}
@@ -1625,7 +1626,7 @@ function listView(){const t=todayStr(),we=S.settings.weekEnd;S.patients.filter(p
       <td><b>${esc(r.location||'—')}</b>${r.isolation?`<div class="flag amb" style="font-size:10.5px">${esc(r.isolation)}</div>`:''}</td>
       <td>${esc(r.age)}${r.sex?' '+esc(r.sex):''}</td>
       <td><a href="#" onclick="listOpenP('${p.id}');return false"><b>${esc(r.name||'Unnamed')}</b></a>${r.mrn?`<div class="mut">${esc(r.mrn)}</div>`:''}</td>
-      <td style="min-width:56px">${nurseCell(p)}</td>
+      <td class="lrn">${nurseCell(p)}</td>
       <td class="lcon">${contactCell(p)}</td>
       <td class="ladm">${esc(r.admit)}${hd!=null?`<div class="mut">day ${hd}</div>`:''}${p.discharge.edd?`<div class="mut">EDD ${fmt(p.discharge.edd)}</div>`:''}</td>
       <td>${r.most?'<b>'+esc(r.most.toUpperCase())+'</b>':'<span class="flag amb">?</span>'}</td>
