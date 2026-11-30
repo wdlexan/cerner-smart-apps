@@ -644,7 +644,26 @@ function freeLabs(text,date){const out=[];if(!date)return out;
       found.push({name:def[1],value:m[2],unit:def[2],flag,date,time:'',src:'note'});}
     if(found.length>=2||(found.length&&ua)){out.push(...found);if(ua)out.push({name:'Urinalysis',value:ua,unit:'',flag:/\d\+|positive|nitrite/i.test(ua)?'Abnormal':'',date,time:'',src:'note'});}});
   return out;}
-function mergeLabs(p,list){let n=0;list.forEach(l=>{if(!p.labs.some(x=>x.name.toLowerCase()===l.name.toLowerCase()&&x.date===l.date&&x.time===l.time&&x.value===l.value)){p.labs.push(l);n++;}});return n;}
+function mergeLabs(p,list){let n=0;const added=[];list.forEach(l=>{if(!p.labs.some(x=>x.name.toLowerCase()===l.name.toLowerCase()&&x.date===l.date&&x.time===l.time&&x.value===l.value)){p.labs.push(l);n++;added.push(l);}});try{rbcAlertCheck(p,added);}catch(e){}return n;}
+/* ---- Red cell transfusion alert: newest Hb < 70 g/L, or < 80 g/L when cardiac disease/ACS is in the admission note or notes ---- */
+const RBC_HB=/^(?:h(?:a)?emoglobin|hgb|hb)$/i,RBC_CARD=/\b(?:ACS|NSTEMI|STEMI|acute coronary|unstable angina|coronary artery disease|CAD|ischemic heart|ischaemic heart|myocardial infarct\w*)\b|\bMI\b/;
+function hbGL(l){let v=parseFloat(l.value);if(isNaN(v))return null;if(/g\s*\/\s*dl/i.test(l.unit||'')||v<30)v*=10;return Math.round(v);}
+function rbcAlertCheck(p,added){const hb=(added||[]).filter(l=>RBC_HB.test(String(l.name||'').trim())&&hbGL(l)!==null);if(!hb.length)return;
+  const key=l=>(l.date||'')+(l.time||'');const newest=hb.sort((a,b)=>key(a)<key(b)?1:-1)[0];
+  if((p.labs||[]).some(x=>RBC_HB.test(String(x.name||'').trim())&&hbGL(x)!==null&&key(x)>key(newest)))return; // a later Hb is already on file
+  const v=hbGL(newest);const txt=[p.admission&&p.admission.raw].concat((p.notes||[]).map(n=>n.text||'')).join('\n');const card=RBC_CARD.test(txt);
+  let thr=null;if(v<70)thr='Hb < 70 g/L (general transfusion threshold)';else if(card&&v<80)thr='Hb < 80 g/L (cardiac disease/ACS noted in chart)';
+  if(thr)setTimeout(()=>rbcAlertShow(v,thr,newest.date),150);}
+function rbcAlertShow(v,thr,date){rbcAlertClose();const d=document.createElement('div');d.id='rbcAlert';d.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;z-index:99;padding:16px';
+  d.onclick=e=>{if(e.target===d)rbcAlertClose();};
+  d.innerHTML='<div style="background:#fff;color:#222;border-radius:10px;max-width:420px;width:100%;padding:16px;box-shadow:0 8px 30px rgba(0,0,0,.35)"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:17px;color:#b00020">🩸 Red cell Transfusion</b><button class="x" onclick="rbcAlertClose()" title="Dismiss">✕</button></div>'
+   +'<p style="margin:12px 0 4px"><b>Detected Hb:</b> '+v+' g/L'+(date?' ('+esc(fmt(date))+')':'')+'</p><p style="margin:4px 0 12px"><b>Threshold triggered:</b> '+esc(thr)+'</p>'
+   +'<div style="display:flex;gap:8px;justify-content:flex-end"><button class="pri" onclick="rbcAlertCopy()">Copy to Daily Note / To-Do</button><button onclick="rbcAlertClose()">Dismiss</button></div></div>';
+  d.dataset.line='Hb '+v+' g/L — '+thr+'. Consider red cell transfusion (type & screen, consent, single-unit then reassess).';document.body.appendChild(d);}
+function rbcAlertClose(){const d=document.getElementById('rbcAlert');if(d)d.remove();}
+function rbcAlertCopy(){const d=document.getElementById('rbcAlert');const p=curP();if(!d||!p)return;const line=d.dataset.line;
+  p.noteDraft=p.noteDraft||{date:todayStr(),text:'',course:''};if(!p.noteDraft.text.includes(line))p.noteDraft.text=(p.noteDraft.text?p.noteDraft.text.replace(/\s+$/,'')+'\n':'')+line;
+  p.tasks.push({cat:'Other',text:line,due:todayStr(),done:false});save();rbcAlertClose();renderMain();toast('Added to Daily note draft and To-do.');}
 function labGroups(p){const g={};p.labs.forEach(l=>{const k=l.name.toLowerCase();(g[k]=g[k]||{name:l.name,unit:l.unit,vals:[]}).vals.push(l);});
   return Object.values(g).map(x=>{x.vals.sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time));x.latest=x.vals[0];x.first=x.vals[x.vals.length-1];return x;});}
 const isAbn=l=>!!l.flag&&!/^normal$/i.test(l.flag);
