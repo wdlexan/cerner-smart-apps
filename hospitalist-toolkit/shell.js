@@ -4,7 +4,7 @@
    A tab is only loaded the first time you open it, and stays loaded when you switch away. */
 
 // To add a tool: put its files in tools/<folder>/ and add a line here.
-const TOOL_V = "20261129h"; // bump this whenever a tool changes, so browsers do not show a stale cached tab
+const TOOL_V = "20261129w"; // bump this whenever a tool changes, so browsers do not show a stale cached tab
 const TOOLS = [
   { key: "today", label: "Today (what changed)", tags: "what changed daily trends vitals overnight summary", path: "tools/today/index.html" },
   { key: "plist", label: "Patient list (screenshot)", tags: "patient list screenshot excel spreadsheet rounding list census floor ward ocr", path: "tools/plist/index.html" },
@@ -21,6 +21,7 @@ const TOOLS = [
   { key: "risk",  label: "Risk screen", tags: "risk screen pressure injury ulcer nutrition sleep dysphagia falls",          path: "tools/risk/index.html" },
   { key: "wound", label: "Wound care", tags: "wound care dressing dressings pressure injury ulcer bedsore decubitus sacral heel stage braden npwt vac negative pressure foam hydrocolloid alginate hydrofibre aquacel hydrogel silver iodine honey skin tear diabetic foot venous arterial dehiscence fungating iad incontinence dermatitis nswoc photo picture image review ai", path: "tools/wound/index.html" },
   { key: "opioid", label: "Opioid safety", tags: "opioid safety narcotics naloxone morphine oxycodone hydromorphone",       path: "tools/opioid/index.html" },
+  { key: "withdrawal", label: "Withdrawal (alcohol, opioids, GHB…)", tags: "withdrawal alcohol etoh ethanol drinking dts delirium tremens ciwa ciwa-ar pawss thiamine wernicke ghb gbl phenibut benzodiazepine benzo bromazolam etizolam opioid heroin fentanyl oud cows suboxone buprenorphine micro-dosing methadone kadian oat naloxone cocaine methamphetamine meth crystal stimulant crash cannabis marijuana weed thc hyperemesis gabapentin pregabalin baclofen intrathecal pump kratom xylazine tranq medetomidine nicotine nrt varenicline smoking addiction substance use", path: "tools/withdrawal/index.html" },
   { key: "pain",  label: "Pain management", tags: "pain management analgesia",      path: "tools/pain/index.html" },
   { key: "abx",   label: "Antibiotics", tags: "antibiotics antimicrobial stewardship iv po switch duration",          path: "tools/abx/index.html" },
   { key: "abxmap", label: "Antibiotic chooser (body map)", tags: "antibiotic chooser body map which antibiotic empiric choice site lung skin bladder kidney prostate colon gallbladder joint brain sinus dental groin sepsis c diff allergy mrsa esbl pseudomonas", path: "tools/abxmap/index.html" },
@@ -159,7 +160,7 @@ const GROUPS = [
   { name: "GI & endo", keys: ["liver", "sbo", "ibd", "dm", "edr"] },
   { name: "Infection", keys: ["abx", "abxmap", "hahabx", "inf", "covid", "fuo", "asplenia"] },
   { name: "Onc & heme", keys: ["onc", "tox", "bsab", "pc", "g6pd", "sero"] },
-  { name: "Safety", keys: ["ddi", "supp", "deprx", "meds", "opioid", "pain", "risk", "wound", "cw", "dx"] },
+  { name: "Safety", keys: ["ddi", "supp", "deprx", "meds", "opioid", "withdrawal", "pain", "risk", "wound", "cw", "dx"] },
   { name: "Admit & discharge", keys: ["ed", "hah", "hip", "consult", "mobility", "discharge", "dcclinic", "forms"] }];
 const short = (label) => label.replace(/\s*\(.*?\)\s*/g, " ").trim();
 function buildNav() {

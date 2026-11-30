@@ -40,6 +40,8 @@
       words: ["infection", "sepsis", "septic", "source", "necrotizing", "nec fasc", "abscess", "fever", "lactate", "rigor", "dental", "sinusitis", "joint infection"] },
     { key: "fuo", hint: "Fever of unknown origin: staged work-up, HLH and Still's scores, GCA, when to get PET-CT",
       words: ["fuo\\b", "unknown origin", "unexplained fever", "prolonged fever", "persistent fever", "fever not settling", "night sweats", "drug fever", "hlh", "ferritin", "still.?s disease"] },
+    { key: "withdrawal", hint: "Withdrawal: alcohol (CIWA-Ar, PAWSS, thiamine), GHB, benzodiazepines, opioids (COWS, buprenorphine/methadone), stimulants, cannabis, gabapentinoids, baclofen, xylazine, nicotine",
+      words: ["withdraw", "ciwa", "\\bcows\\b", "pawss", "delirium tremens", "\\bdts?\\b", "alcohol use", "etoh", "heavy drink", "ghb\\b", "\\bgbl\\b", "opioid use disorder", "\\boud\\b", "heroin", "fentanyl use", "suboxone", "buprenorph", "methadone", "kadian", "cocaine", "methamphet", "crystal meth", "cannabis", "hyperemesis", "xylazine", "kratom", "f1[0-9]\\."] },
     { key: "asplenia", hint: "Asplenia: OPSI check, pneumonia antibiotics without a spleen, vaccines due (PCV20, MenACWY, MenB, Hib), prophylaxis and standby antibiotic",
       words: ["asplen", "hyposplen", "splenectom", "no spleen", "without a spleen", "post.?splenectomy", "opsi\\b", "howell.?jolly", "sickle cell", "hbss\\b", "z90\\.81", "d73\\.0", "capnocytophaga", "standby antibiotic", "pill in (the )?pocket", "menveo", "bexsero", "trumenba", "menacwy", "menb\\b", "prevnar", "pcv20", "pneumovax"] },
     { key: "covid", hint: "COVID-19 in hospital (BC CTC algorithm): severity, dexamethasone, baricitinib / tocilizumab, Paxlovid or remdesivir, anticoagulation",

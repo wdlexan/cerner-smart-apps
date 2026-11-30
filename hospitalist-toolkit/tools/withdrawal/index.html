@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Withdrawal</title>
+  <style>
+    :root { --bg:#f5f7fa; --card:#fff; --ink:#1f2933; --muted:#5f6c7b; --accent:#0b6bcb; --line:#dde3ea;
+            --r-bg:#fde8e8; --r-ink:#9b1c1c; --a-bg:#fff1d6; --a-ink:#8a5200; --b-bg:#e3eefc; --b-ink:#0b4a99; --g-bg:#e4f4ea; --g-ink:#1d6b3a; --warn-bg:#fff4e5; --warn-line:#f0c27b; }
+    @media (prefers-color-scheme: dark) { :root { --bg:#111418; --card:#1a1f26; --ink:#e8edf2; --muted:#9aa7b5; --accent:#6aa9ff; --line:#2b333d;
+            --r-bg:#4a1d1d; --r-ink:#ffb3b3; --a-bg:#4a3511; --a-ink:#ffd38a; --b-bg:#14325c; --b-ink:#a9cdff; --g-bg:#16361f; --g-ink:#9be0b1; --warn-bg:#3a2e15; --warn-line:#6b5420; } }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); }
+    header { padding:14px 20px; border-bottom:1px solid var(--line); background:var(--card); }
+    header h1 { margin:0; font-size:19px; } header .sub { font-size:13px; color:var(--muted); margin-top:2px; }
+    main { max-width:1000px; margin:16px auto 40px; padding:0 16px; display:grid; gap:14px; }
+    .banner { background:var(--warn-bg); border:1px solid var(--warn-line); border-radius:8px; padding:10px 14px; font-size:13px; }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:10px; font-size:13.5px; }
+    .card > summary { padding:10px 16px; font-weight:700; font-size:15px; cursor:pointer; display:flex; justify-content:space-between; gap:10px; }
+    .card > .body { padding:0 16px 14px; }
+    select, input, button, textarea { font:inherit; font-size:13px; padding:5px 8px; border:1px solid var(--line); border-radius:6px; background:var(--card); color:var(--ink); }
+    button { cursor:pointer; } button.primary { border-color:var(--accent); color:var(--accent); }
+    input[type=number] { width:78px; } input.typed { border-color:var(--accent); font-weight:600; }
+    .row { display:flex; flex-wrap:wrap; gap:10px 16px; align-items:center; margin:8px 0; }
+    .inl { display:inline-flex; gap:6px; align-items:center; }
+    .muted { color:var(--muted); } .err { color:var(--r-ink); }
+    .tiles { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:6px; align-items:start; }
+    .tile { border-radius:8px; padding:5px 10px; border:1px solid var(--line); background:var(--card); }
+    .tile .k { font-size:10.5px; color:var(--muted); text-transform:uppercase; letter-spacing:.03em; }
+    .tile .big { font-size:14px; font-weight:700; margin:1px 0; line-height:1.25; }
+    .tile .s { font-size:11px; line-height:1.3; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+    .t0 { background:var(--g-bg); color:var(--g-ink); } .t1 { background:var(--b-bg); color:var(--b-ink); } .t2 { background:var(--a-bg); color:var(--a-ink); } .t3 { background:var(--r-bg); color:var(--r-ink); }
+    .t0 .k, .t1 .k, .t2 .k, .t3 .k { color:inherit; opacity:.8; }
+    .alert { border-left:4px solid; border-radius:6px; padding:8px 12px; margin:6px 0; } .alert b { margin-right:6px; }
+    .alert.urgent { background:var(--r-bg); color:var(--r-ink); } .alert.action { background:var(--a-bg); color:var(--a-ink); } .alert.info { background:var(--b-bg); color:var(--b-ink); }
+    table { border-collapse:collapse; width:100%; font-size:13px; }
+    th, td { border-bottom:1px solid var(--line); padding:5px 8px; text-align:left; vertical-align:top; }
+    th { color:var(--muted); font-weight:600; } td.num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+    td.hi { color:var(--r-ink); font-weight:600; } .scroll { overflow-x:auto; }
+    .plan h3 { font-size:14px; margin:12px 0 4px; } .plan ul, .plan ol { margin:4px 0 8px 18px; padding:0; } .plan li { margin:3px 0; }
+    .verdict { border-radius:10px; padding:10px 14px; margin:8px 0; } .verdict .big { font-size:17px; font-weight:700; }
+    .chip { display:inline-block; padding:1px 8px; border-radius:10px; font-size:12px; font-weight:600; }
+    .c-have { background:var(--g-bg); color:var(--g-ink); } .c-miss { background:var(--a-bg); color:var(--a-ink); } .c-bad { background:var(--r-bg); color:var(--r-ink); }
+    .inputs fieldset { border:1px solid var(--line); border-radius:8px; padding:6px 12px 8px; margin:6px 0; } .inputs legend { font-weight:600; font-size:13px; padding:0 4px; }
+    .auto { font-size:11px; color:var(--accent); margin-left:3px; }
+    .dd { border:1px solid var(--line); border-radius:8px; padding:6px 10px; margin:6px 0; } .dd > summary { cursor:pointer; font-weight:600; } .ddb { margin-top:6px; }
+    .rep { border:1px solid var(--line); border-radius:8px; padding:8px 12px; margin:6px 0; } .rep .ttl { font-weight:600; }
+    .handout { border:1px dashed var(--line); border-radius:8px; padding:10px 14px; background:var(--card); max-height:440px; overflow:auto; }
+    .src { font-size:12px; color:var(--muted); margin-top:8px; }
+    @media print { .noprint { display:none; } }
+    .num3 { width:64px; } .subrow { display:grid; grid-template-columns: 1fr auto; gap:4px 12px; align-items:center; padding:3px 0; border-bottom:1px dashed var(--line); }
+    .score-sel select { width:100%; } .scoregrid { display:grid; grid-template-columns: minmax(200px, 1fr) 2fr; gap:6px 12px; align-items:center; } .scoregrid .h { font-size:11.5px; color:var(--muted); }
+    .bigscore { font-size:22px; font-weight:700; margin-right:8px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Withdrawal: alcohol, GHB, benzodiazepines, opioids, stimulants, cannabis and others</h1>
+    <div class="sub">Reads the problem list, medications (OAT, benzodiazepines, gabapentinoids, baclofen), urine drug screen, ethanol level, electrolytes and vitals. Shows where the patient is in each withdrawal timeline, scores CIWA-Ar, COWS and PAWSS, and drafts the plan and note. Read-only.</div>
+  </header>
+  <main>
+    <div class="banner"><b>Decision-support draft. It orders nothing.</b> Written by Claude from BCCSU guidance (high-risk drinking and AUD 2019; opioid use disorder 2023), ASAM alcohol withdrawal guideline 2020 and published reviews, and <b>not verified</b>. Check doses against the Island Health order sets and pharmacy; involve addiction medicine (RACE line / Addiction Medicine Consult Service) early. Use made-up or Cerner sandbox patients until Island Health approves real data.</div>
+    <div class="tiles" id="tiles"></div>
+    <details class="card" open><summary><span>Chart alerts</span><span class="muted" id="alertsum"></span></summary><div class="body" id="alerts"></div></details>
+
+    <details class="card inputs" open>
+      <summary><span>Patient and substances</span><span class="muted" id="ptsum"></span></summary>
+      <div class="body">
+        <div id="pstatus" class="muted">Open from Cerner to read the chart, or pick a made-up patient:</div>
+        <div class="row"><select id="testsel"><option value="">Made-up patient…</option></select><button id="clear" hidden>Clear</button></div>
+        <div id="errs" class="err" style="font-size:12.5px"></div>
+        <fieldset><legend>Substances used <span class="auto">ticked from problem list, meds and urine drug screen; tick or untick</span></legend><div id="sublist"></div>
+          <div class="muted" style="font-size:12px">Hours since last use: the timeline and the seizure / delirium windows use this. Ask the patient, family, paramedics; PharmaNet shows the last fill.</div></fieldset>
+        <fieldset><legend>History and risks</legend><div class="row">
+          <label class="inl"><input type="checkbox" id="prevSz"> Previous withdrawal seizure</label>
+          <label class="inl"><input type="checkbox" id="prevDt"> Previous delirium tremens</label>
+          <label class="inl"><input type="checkbox" id="fentanyl"> Fentanyl in the supply they use</label>
+          <label class="inl"><input type="checkbox" id="onOAT"> On OAT <input id="oatName" size="22" placeholder="e.g. methadone 60 mg"></label>
+          <label class="inl"><input type="checkbox" id="cirrhosis"> Cirrhosis</label>
+          <label class="inl"><input type="checkbox" id="osa"> OSA</label>
+          <label class="inl"><input type="checkbox" id="copd"> COPD</label>
+          <label class="inl"><input type="checkbox" id="wernicke"> Confusion, ataxia or eye signs (possible Wernicke)</label></div></fieldset>
+        <fieldset><legend>Numbers <span class="auto">latest from the chart; type to override</span></legend><div class="row">
+          <label class="inl">Age <input type="number" id="n-age" class="num3"></label>
+          <label class="inl">Ethanol <input type="number" step="0.1" id="n-ethanol" class="num3"> mmol/L</label>
+          <label class="inl">Na <input type="number" id="n-na" class="num3"></label><label class="inl">K <input type="number" step="0.1" id="n-k" class="num3"></label>
+          <label class="inl">Mg <input type="number" step="0.01" id="n-mg" class="num3"></label><label class="inl">PO4 <input type="number" step="0.01" id="n-po4" class="num3"></label>
+          <label class="inl">Glucose <input type="number" step="0.1" id="n-glu" class="num3"></label><label class="inl">CK <input type="number" id="n-ck" class="num3"></label>
+          <label class="inl">Platelets <input type="number" id="n-plt" class="num3"></label><label class="inl">QTc <input type="number" id="n-qtc" class="num3"> ms</label>
+          <label class="inl">HR <input type="number" id="n-hr" class="num3"></label><label class="inl">Temp <input type="number" step="0.1" id="n-temp" class="num3"> °C</label></div>
+          <div class="muted" id="udsline" style="font-size:12px"></div></fieldset>
+      </div>
+    </details>
+    <details class="card" open><summary><span>Where they are in the timeline</span></summary><div class="body scroll" id="timeline"></div></details>
+    <details class="card" open><summary><span>Plan now</span></summary><div class="body plan" id="plan"></div></details>
+
+    <details class="card inputs" open><summary><span>CIWA-Ar (alcohol)</span><span class="muted" id="ciwasum"></span></summary><div class="body" id="ciwa"></div></details>
+    <details class="card inputs" open><summary><span>COWS (opioids)</span><span class="muted" id="cowssum"></span></summary><div class="body" id="cows"></div></details>
+    <details class="card inputs" open><summary><span>PAWSS (risk of complicated alcohol withdrawal)</span><span class="muted" id="pawsssum"></span></summary><div class="body" id="pawss"></div></details>
+
+    <div id="subcards" style="display:contents"></div>
+
+    <details class="card" open><summary><span>Before discharge</span></summary><div class="body plan">
+      <ul><li>Naloxone kit and teaching for anyone using opioids or street drugs (fentanyl is in much of the stimulant and benzodiazepine supply).</li>
+      <li>OAT: bridging prescription faxed to the community pharmacy, dose given today documented, no gap over weekends.</li>
+      <li>Alcohol: naltrexone or acamprosate started; community withdrawal management / treatment bed or Access &amp; Assessment Centre referral.</li>
+      <li>Tobacco: NRT or varenicline continued (BC Smoking Cessation Program); QuitNow.</li>
+      <li>Safer-use supplies, never use alone (Lifeguard app, NORS line 1-888-688-6677), hepatitis C / HIV testing, vaccines (hepatitis A/B, tetanus).</li>
+      <li>Driving: advise not to drive while impaired or sedated; withdrawal seizure may need a report (Seizure tab).</li></ul></div></details>
+
+    <details class="card" open><summary><span>Note draft</span></summary><div class="body" id="note"></div></details>
+    <div class="src">Sources: BCCSU Provincial Guideline for the Clinical Management of High-Risk Drinking and Alcohol Use Disorder (2019); BCCSU/BC Ministry of Health Treatment of Opioid Use Disorder guideline (2023); ASAM Clinical Practice Guideline on Alcohol Withdrawal Management (2020); Sullivan JT et al. CIWA-Ar, Br J Addict 1989; Wesson DR, Ling W. COWS, J Psychoactive Drugs 2003; Maldonado JR et al. PAWSS, Alcohol 2015; Kamal RM et al. GHB withdrawal review, Eur Addict Res 2017; Lexicomp benzodiazepine equivalents; CDC/health advisories on xylazine and medetomidine (2023–2025). UNVERIFIED.</div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/fhirclient@2.5.2/build/fhir-client.js"></script>
+  <script src="../../pdf-overlay.js?v=20261129a"></script>
+  <script src="../../notedraft.js?v=20261125a"></script>
+  <script src="rules.js?v=20261129a"></script>
+  <script src="chart.js?v=20261129a"></script>
+  <script src="samples.js?v=20261129a"></script>
+  <script src="app.js?v=20261129b"></script>
+  <script src="../../subtabs.js?v=20261121f"></script>
+  <script>SubTabs.mount({ store: "withdrawal", top: ["#tiles", "Chart alerts"], dotSel: ".alert.urgent, .tile.t3", tabs: [
+      {"key": "assess", "label": "Assess", "match": ["Patient and substances", "Where they are", "Plan now"]},
+      {"key": "scores", "label": "Scores", "match": ["CIWA-Ar", "COWS", "PAWSS"]},
+      {"key": "etoh", "label": "Alcohol", "match": ["#sub-etoh"]},
+      {"key": "sed", "label": "GHB & sedatives", "match": ["#sub-ghb", "#sub-benzo", "#sub-gaba", "#sub-baclofen"]},
+      {"key": "opioid", "label": "Opioids", "match": ["#sub-opioid", "#sub-kratom", "#sub-xylazine"]},
+      {"key": "stim", "label": "Stimulants & cannabis", "match": ["#sub-stim", "#sub-cannabis"]},
+      {"key": "nic", "label": "Nicotine", "match": ["#sub-nicotine"]},
+      {"key": "dc", "label": "Discharge", "match": ["Before discharge"]},
+      {"key": "note", "label": "Note draft", "match": ["Note draft"]}] });</script>
+</body>
+</html>
