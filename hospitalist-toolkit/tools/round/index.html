@@ -642,6 +642,8 @@ function freeLabs(text,date){const out=[];if(!date)return out;
       if(found.some(f=>f.name===def[1]))continue;
       const v=parseFloat(m[2].replace(/[<>]/,''));const flag=def[3]!=null&&v<def[3]?'Low':def[4]!=null&&v>def[4]?'High':'';
       found.push({name:def[1],value:m[2],unit:def[2],flag,date,time:'',src:'note'});}
+    {const sh=line.match(/^\s*(?:h(?:a)?emoglobin|hgb|hb|hg)\s*[:=]?\s*(\d+(?:\.\d+)?)\s*(g\s*\/\s*d?l)?(?:\s*(?:[(\[]?\s*\d+(?:\.\d+)?\s*[-–]\s*\d+(?:\.\d+)?\s*[)\]]?|low|high|critical|[lh]))*\s*$/i); // shorthand "hb 60" / "hg: 60 g/L (120-170)"
+      if(sh){let v=parseFloat(sh[1]);if(/dl/i.test(sh[2]||'')||v<30)v=Math.round(v*100)/10;out.push({name:'Hemoglobin',value:String(v),unit:'g/L',flag:v<120?'Low':v>170?'High':'',date,time:'',src:'note'});return;}}
     if(found.length>=2||(found.length&&ua)){out.push(...found);if(ua)out.push({name:'Urinalysis',value:ua,unit:'',flag:/\d\+|positive|nitrite/i.test(ua)?'Abnormal':'',date,time:'',src:'note'});}});
   return out;}
 function mergeLabs(p,list){let n=0;const added=[];list.forEach(l=>{if(!p.labs.some(x=>x.name.toLowerCase()===l.name.toLowerCase()&&x.date===l.date&&x.time===l.time&&x.value===l.value)){p.labs.push(l);n++;added.push(l);}});try{rbcAlertCheck(p,added);}catch(e){}return n;}
@@ -656,7 +658,7 @@ function rbcAlertCheck(p,added){const hb=(added||[]).filter(l=>RBC_HB.test(Strin
   if(thr)setTimeout(()=>rbcAlertShow(v,thr,newest.date),150);}
 function rbcAlertShow(v,thr,date){rbcAlertClose();const d=document.createElement('div');d.id='rbcAlert';d.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;z-index:99;padding:16px';
   d.onclick=e=>{if(e.target===d)rbcAlertClose();};
-  d.innerHTML='<div style="background:#fff;color:#222;border-radius:10px;max-width:420px;width:100%;padding:16px;box-shadow:0 8px 30px rgba(0,0,0,.35)"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:17px;color:#b00020">🩸 Red cell Transfusion</b><button class="x" onclick="rbcAlertClose()" title="Dismiss">✕</button></div>'
+  d.innerHTML='<div style="background:#fff;color:#222;border-radius:10px;max-width:420px;width:100%;padding:16px;box-shadow:0 8px 30px rgba(0,0,0,.35)"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:17px;color:#b00020">🩸 Anemia &amp; Transfusion Management</b><button class="x" onclick="rbcAlertClose()" title="Dismiss">✕</button></div>'
    +'<p style="margin:12px 0 4px"><b>Detected Hb:</b> '+v+' g/L'+(date?' ('+esc(fmt(date))+')':'')+'</p><p style="margin:4px 0 12px"><b>Threshold triggered:</b> '+esc(thr)+'</p>'
    +'<div style="display:flex;gap:8px;justify-content:flex-end"><button class="pri" onclick="rbcAlertCopy()">Copy to Daily Note / To-Do</button><button onclick="rbcAlertClose()">Dismiss</button></div></div>';
   d.dataset.line='Hb '+v+' g/L — '+thr+'. Consider red cell transfusion (type & screen, consent, single-unit then reassess).';document.body.appendChild(d);}
