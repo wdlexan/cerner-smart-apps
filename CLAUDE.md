@@ -16,3 +16,24 @@
 - `rounding/index.html` is just a redirect to `../hospitalist-toolkit/tools/round/index.html` (keeps the query string and #hash) so old bookmarks still work. Do not put app code back in it.
 - Admission note → Tests to review parsing lives in `hospitalist-toolkit/tools/round/index.html` (`admTestsFound` / `syncAdmTests`). Auto-added tests carry `src:'adm'`; tests removed by hand are remembered in `p.admTestKeys` and not re-added.
 - `transfusion-alert.js` does not exist in the repo yet.
+
+## Prompt Shortcuts
+When I start a message with one of these shortcut commands, expand and execute the matching template immediately without scanning unrelated code:
+
+- **`/lab-alert [LAB] [CONDITION] | [TITLE] | [MANAGEMENT]`**
+  In `hospitalist-toolkit/tools/round/index.html`, inside `mergeLabs` (do not rewrite unrelated tabs), when `[LAB]` matches `[CONDITION]`, open a dismissible modal titled `[TITLE]` showing `[MANAGEMENT]` and a "Copy to Daily Note" button. Keep edits minimal and push to main.
+
+- **`/admission-parse [PHRASE] -> [TARGET_TAB]`**
+  In `hospitalist-toolkit/tools/round/index.html`, find the `Summarize admission` parser (do not rewrite unrelated tabs). Detect phrases matching `[PHRASE]` and auto-add them to the `[TARGET_TAB]` tab, skipping duplicates. Keep edits minimal and push to main.
+
+- **`/summary-format [SUMMARY_TYPE] | [NEW_FIELD] from [SOURCE_TAB]`**
+  In `hospitalist-toolkit/tools/round/index.html`, locate the `[SUMMARY_TYPE]` generator function. Update the output format to include `[NEW_FIELD]` pulled from the `[SOURCE_TAB]` tab. Keep edits minimal and push to main.
+
+- **`/tool-edit [FILE_PATH] #[HASH_ROUTE] | [CHANGE]`**
+  In `[FILE_PATH]`, find the `#[HASH_ROUTE]` section. Add `[CHANGE]` matching existing styling. Keep edits minimal and push to main.
+
+- **`/bundle [FILE_PATH] | 1. [C1] 2. [C2] 3. [C3]`**
+  In `[FILE_PATH]`, make those surgical edits without refactoring surrounding code, and push to main.
+
+- **`/inspect [FILE_PATH] | [FUNCTION_NAME] | [QUESTION]`**
+  In `[FILE_PATH]`, inspect only `[FUNCTION_NAME]` and answer `[QUESTION]` in 3 bullet points. Do not edit or push yet.
