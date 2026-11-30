@@ -93,6 +93,26 @@
       <tr><td>Domperidone</td><td>Short course metoclopramide (if no Parkinson disease)</td></tr></table>` },
     tis: { label: 'About the Tisdale score', html: `<p>Validated in cardiac-unit inpatients to predict QTc prolongation (&gt;500 ms or ↑&gt;60 ms). ≤6 low, 7–10 moderate, ≥11 high. Tisdale JE et al., <i>Circ Cardiovasc Qual Outcomes</i> 2013;6:479-87. Use as a guide only outside cardiac units.</p>` }
   };
+  const QT_CAUSES = `<div class="ref">
+    <h4>Drugs (most common reversible cause)</h4><ul>
+      <li><b>Antiarrhythmics:</b> class IA (quinidine, procainamide, disopyramide) and class III (sotalol, dofetilide, amiodarone).</li>
+      <li><b>Antimicrobials:</b> macrolides, fluoroquinolones, azole antifungals.</li>
+      <li><b>Psychotropics:</b> haloperidol and other antipsychotics, citalopram/escitalopram, TCAs; also methadone and ondansetron.</li>
+      <li><b>Risk multipliers:</b> taking 2 or more QT-prolonging drugs, CYP3A4 inhibitors that raise drug levels, rapid IV dosing, and doses not adjusted for kidney or liver dysfunction.</li></ul>
+    <h4>Electrolyte and metabolic causes</h4><ul>
+      <li>Low K, Mg, or Ca.</li>
+      <li>Hypothyroidism, hypoparathyroidism (through low calcium), and adrenal insufficiency.</li>
+      <li>Starvation or anorexia nervosa, hypothermia, cirrhosis, and electrolyte shifts from renal failure or dialysis.</li></ul>
+    <h4>Cardiac causes</h4><ul>
+      <li>Bradycardia and AV block.</li>
+      <li>Acute MI or ischemia, and HFrEF.</li>
+      <li>Cardiomyopathy, Takotsubo, myocarditis, and LVH.</li></ul>
+    <h4>Neurologic causes</h4><ul>
+      <li>Subarachnoid hemorrhage, stroke, raised ICP: deep, wide "cerebral" T waves.</li></ul>
+    <h4>Congenital long QT syndrome</h4><ul>
+      <li>Think of it with syncope, seizures, or a family history of sudden death, or when the QTc stays long after acquired causes are corrected.</li>
+      <li>About 30% of patients with drug-induced QT prolongation carry a variant in one of the major LQTS genes, which the drug unmasks. Offer genetic testing when the patient is under 40, has a baseline QTc over 440 ms, or has had arrhythmic events.</li>
+      <li>Heavy athletic training can mimic LQTS. It reverses after 3–4 months of detraining.</li></ul></div>`;
   const REF_SS = {
     manage: { label: 'Management', html: `<ul>
       <li>Stop all serotonergic drugs. Most cases resolve within 24 h (longer with fluoxetine, MAOIs, long-acting drugs).</li>
@@ -208,6 +228,7 @@
       sec('Tisdale QT risk score', `<div class="row"><span class="score">${t.score}</span><span class="sev ${t.band === 'Low' ? 'Low' : t.band}">${t.band} risk</span><span class="small muted">≤6 low · 7–10 moderate · ≥11 high</span></div>
         <table>${t.items.map(i => `<tr><td class="${i.on ? 'ok' : 'no'}">${i.on ? '✓' : '✗'}</td><td>${esc(i.label)}</td><td>${i.pts}</td></tr>`).join('')}</table>
         <p class="small muted">Items come from the Patient data tab – edit there to recalculate.</p>`, true) +
+      sec('Causes of QT prolongation', QT_CAUSES, false) +
       sec('QT reference', refBlock('qt', REF_QT), false);
 
     // Serotonin
