@@ -1,0 +1,6 @@
+{
+  "statusLine": {
+    "type": "command",
+    "command": "bash /home/user/cerner-smart-apps/.claude/statusline.sh"
+  }
+}
