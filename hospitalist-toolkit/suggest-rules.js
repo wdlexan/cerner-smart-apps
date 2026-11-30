@@ -44,6 +44,8 @@
       words: ["withdraw", "ciwa", "\\bcows\\b", "pawss", "delirium tremens", "\\bdts?\\b", "alcohol use", "etoh", "heavy drink", "ghb\\b", "\\bgbl\\b", "opioid use disorder", "\\boud\\b", "heroin", "fentanyl use", "suboxone", "buprenorph", "methadone", "kadian", "cocaine", "methamphet", "crystal meth", "cannabis", "hyperemesis", "xylazine", "kratom", "f1[0-9]\\."] },
     { key: "asplenia", hint: "Asplenia: OPSI check, pneumonia antibiotics without a spleen, vaccines due (PCV20, MenACWY, MenB, Hib), prophylaxis and standby antibiotic",
       words: ["asplen", "hyposplen", "splenectom", "no spleen", "without a spleen", "post.?splenectomy", "opsi\\b", "howell.?jolly", "sickle cell", "hbss\\b", "z90\\.81", "d73\\.0", "capnocytophaga", "standby antibiotic", "pill in (the )?pocket", "menveo", "bexsero", "trumenba", "menacwy", "menb\\b", "prevnar", "pcv20", "pneumovax"] },
+    { key: "rbc", hint: "Red cell transfusion: threshold for this patient (70, 80 with heart disease, 100 in acute MI), symptoms, bleeding, iron first, single unit",
+      words: ["anemi", "anaemi", "low h(a)?emoglobin", "low hb\\b", "low hgb", "transfus", "prbc", "packed (red )?cells", "\\bunits? of blood", "melena", "melaena", "hematemesis", "gi bleed", "symptomatic anemia", "iron deficien", "d50\\.", "d64\\.9"] },
     { key: "covid", hint: "COVID-19 in hospital (BC CTC algorithm): severity, dexamethasone, baricitinib / tocilizumab, Paxlovid or remdesivir, anticoagulation",
       words: ["covid", "sars.?cov", "coronavirus", "u07\\.1", "paxlovid", "nirmatrelvir", "remdesivir", "baricitinib", "tocilizumab", "positive swab"] },
     { key: "hahabx", hint: "Hospital at Home IV antibiotics: TID-or-less options, elastomeric balls, what can go home",

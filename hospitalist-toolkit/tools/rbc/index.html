@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Red cell transfusion</title>
+  <style>
+    :root { --bg:#f5f7fa; --card:#fff; --ink:#1f2933; --muted:#5f6c7b; --accent:#0b6bcb; --line:#dde3ea;
+            --r-bg:#fde8e8; --r-ink:#9b1c1c; --a-bg:#fff1d6; --a-ink:#8a5200; --b-bg:#e3eefc; --b-ink:#0b4a99; --g-bg:#e4f4ea; --g-ink:#1d6b3a; --warn-bg:#fff4e5; --warn-line:#f0c27b; }
+    @media (prefers-color-scheme: dark) { :root { --bg:#111418; --card:#1a1f26; --ink:#e8edf2; --muted:#9aa7b5; --accent:#6aa9ff; --line:#2b333d;
+            --r-bg:#4a1d1d; --r-ink:#ffb3b3; --a-bg:#4a3511; --a-ink:#ffd38a; --b-bg:#14325c; --b-ink:#a9cdff; --g-bg:#16361f; --g-ink:#9be0b1; --warn-bg:#3a2e15; --warn-line:#6b5420; } }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); }
+    header { padding:14px 20px; border-bottom:1px solid var(--line); background:var(--card); }
+    header h1 { margin:0; font-size:19px; } header .sub { font-size:13px; color:var(--muted); margin-top:2px; }
+    main { max-width:1000px; margin:16px auto 40px; padding:0 16px; display:grid; gap:14px; }
+    .banner { background:var(--warn-bg); border:1px solid var(--warn-line); border-radius:8px; padding:10px 14px; font-size:13px; }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:10px; font-size:13.5px; }
+    .card > summary { padding:10px 16px; font-weight:700; font-size:15px; cursor:pointer; display:flex; justify-content:space-between; gap:10px; }
+    .card > .body { padding:0 16px 14px; }
+    select, input, button, textarea { font:inherit; font-size:13px; padding:5px 8px; border:1px solid var(--line); border-radius:6px; background:var(--card); color:var(--ink); }
+    button { cursor:pointer; } button.primary { border-color:var(--accent); color:var(--accent); }
+    input[type=number] { width:78px; } input.typed { border-color:var(--accent); font-weight:600; }
+    .row { display:flex; flex-wrap:wrap; gap:10px 16px; align-items:center; margin:8px 0; }
+    .inl { display:inline-flex; gap:6px; align-items:center; }
+    .muted { color:var(--muted); } .err { color:var(--r-ink); }
+    .tiles { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:6px; align-items:start; }
+    .tile { border-radius:8px; padding:5px 10px; border:1px solid var(--line); background:var(--card); }
+    .tile .k { font-size:10.5px; color:var(--muted); text-transform:uppercase; letter-spacing:.03em; }
+    .tile .big { font-size:14px; font-weight:700; margin:1px 0; line-height:1.25; }
+    .tile .s { font-size:11px; line-height:1.3; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+    .t0 { background:var(--g-bg); color:var(--g-ink); } .t1 { background:var(--b-bg); color:var(--b-ink); } .t2 { background:var(--a-bg); color:var(--a-ink); } .t3 { background:var(--r-bg); color:var(--r-ink); }
+    .t0 .k, .t1 .k, .t2 .k, .t3 .k { color:inherit; opacity:.8; }
+    .alert { border-left:4px solid; border-radius:6px; padding:8px 12px; margin:6px 0; } .alert b { margin-right:6px; }
+    .alert.urgent { background:var(--r-bg); color:var(--r-ink); } .alert.action { background:var(--a-bg); color:var(--a-ink); } .alert.info { background:var(--b-bg); color:var(--b-ink); }
+    table { border-collapse:collapse; width:100%; font-size:13px; }
+    th, td { border-bottom:1px solid var(--line); padding:5px 8px; text-align:left; vertical-align:top; }
+    th { color:var(--muted); font-weight:600; } td.num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+    td.hi { color:var(--r-ink); font-weight:600; } .scroll { overflow-x:auto; }
+    .plan h3 { font-size:14px; margin:12px 0 4px; } .plan ul, .plan ol { margin:4px 0 8px 18px; padding:0; } .plan li { margin:3px 0; }
+    .verdict { border-radius:10px; padding:10px 14px; margin:8px 0; } .verdict .big { font-size:17px; font-weight:700; }
+    .chip { display:inline-block; padding:1px 8px; border-radius:10px; font-size:12px; font-weight:600; }
+    .c-have { background:var(--g-bg); color:var(--g-ink); } .c-miss { background:var(--a-bg); color:var(--a-ink); } .c-bad { background:var(--r-bg); color:var(--r-ink); }
+    .inputs fieldset { border:1px solid var(--line); border-radius:8px; padding:0 0 8px; margin:8px 0; overflow:hidden; min-width:0; }
+    .inputs legend { float:left; width:100%; margin:0 0 8px; padding:8px 12px; font-size:15px; font-weight:700; background:var(--b-bg); color:var(--b-ink); border-left:5px solid var(--accent); cursor:pointer; user-select:none; }
+    .inputs legend::before { content:"▾"; display:inline-block; width:16px; text-align:center; transition:transform .15s; }
+    .inputs legend:hover { filter:brightness(0.97); } .inputs legend:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
+    .inputs legend .auto { font-weight:400; font-size:12px; margin-left:10px; opacity:.85; }
+    .inputs fieldset > :not(legend) { clear:both; margin-left:12px; margin-right:12px; }
+    .inputs fieldset.fs-closed { padding-bottom:0; } .inputs fieldset.fs-closed > legend { margin-bottom:0; } .inputs fieldset.fs-closed > legend::before { transform:rotate(-90deg); }
+    .inputs fieldset.fs-closed > :not(legend) { display:none; }
+    .verdict { border-radius:10px; padding:12px 16px; margin:8px 0; border-left:6px solid; } .verdict .big { font-size:18px; font-weight:700; }
+    .v-give { background:var(--r-bg); color:var(--r-ink); } .v-consider { background:var(--a-bg); color:var(--a-ink); } .v-watch { background:var(--b-bg); color:var(--b-ink); }
+    .v-not { background:var(--g-bg); color:var(--g-ink); } .v-urgent { background:var(--r-bg); color:var(--r-ink); } .v-info { background:var(--bg); color:var(--ink); }
+    .sit label.inl { min-width:46%; } @media (max-width:700px) { .sit label.inl { min-width:100%; } }
+    .thr { font-size:11px; font-weight:700; padding:0 6px; border-radius:8px; background:var(--b-bg); color:var(--b-ink); margin-left:4px; white-space:nowrap; }
+    .ref td { white-space:normal; vertical-align:top; } .ref td:nth-child(2) { font-weight:700; white-space:nowrap; } tr.cur td { background:var(--b-bg); }
+    .spark { width:100%; max-width:640px; height:170px; } .spark text { font-size:11px; fill:var(--muted); }
+    .src { font-size:12px; color:var(--muted); margin-top:8px; }
+    .dd { border:1px solid var(--line); border-radius:8px; padding:6px 10px; margin:6px 0; } .dd > summary { cursor:pointer; font-weight:600; } .ddb { margin-top:6px; }
+    .lookup { border:1px solid var(--line); border-radius:8px; padding:8px 12px; margin:6px 0; background:var(--bg); }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Red cell transfusion: when to transfuse</h1>
+    <div class="sub">Picks the hemoglobin threshold for this patient's situation (general ward, heart disease, acute MI, hip fracture, GI or variceal bleed, brain injury, oncology, palliative), checks symptoms and active bleeding, then says transfuse one unit, wait, or don't. Also the anemia work-up to send first, alternatives such as IV iron, how to give it safely (single unit, rate, TACO, irradiated cells) and a note draft.</div>
+  </header>
+  <main>
+    <div class="banner"><b>Decision-support draft. It orders nothing.</b> Rules were written by Claude from the AABB 2023 international red cell guideline, the AABB 2025 acute MI guideline, ACC/AHA 2025 ACS, MINT, TRAIN and HEMOTION, ACG 2021 and Baveno VII for GI bleeding, Choosing Wisely Canada and Island Health "Using Blood Wisely". They have <b>not been verified</b>: check them against Island Health transfusion medicine policy and the blood bank before real use. Adults only. Hb in g/L. Use made-up or Cerner sandbox patients until Island Health approves real data.</div>
+
+    <div id="tiles" class="tiles"></div>
+    <details class="card" open><summary><span>Chart alerts</span><span class="muted" id="alertsum"></span></summary><div class="body" id="alerts"></div></details>
+
+    <details class="card inputs" open>
+      <summary><span>Patient and situation</span><span class="muted" id="ptsum"></span></summary>
+      <div class="body">
+        <div id="pstatus" class="muted">Open from Cerner to read the chart, or pick a made-up patient:</div>
+        <div class="row"><select id="testsel"><option value="">Made-up patient…</option></select><button id="clear" hidden>Clear</button></div>
+        <div id="errs" class="err" style="font-size:12.5px"></div>
+        <fieldset><legend>Hemoglobin <span class="auto">blank = from the chart</span></legend>
+          <div class="row">
+            <label class="inl">Hb now <input type="number" id="hb" step="1"> g/L</label>
+            <span class="muted" id="hbinfo"></span>
+          </div>
+          <div class="row">
+            <label class="inl">My general ward threshold <select id="general"><option value="70">70 g/L (AABB 2023, Choosing Wisely, Island Health)</option><option value="80">80 g/L (my practice)</option></select></label>
+          </div>
+        </fieldset>
+        <fieldset><legend>Situation <span class="auto">ticked from the problem list: check</span></legend>
+          <div class="row sit" id="sitbox"></div>
+        </fieldset>
+        <fieldset><legend>Bleeding and symptoms <span class="auto">the chart cannot tell: tick at the bedside</span></legend>
+          <div class="row"><label class="inl"><input type="checkbox" id="bleedingNow"> <b>Actively bleeding now</b> (ongoing losses, unstable, or Hb falling fast)</label></div>
+          <div class="row sit" id="symbox"></div>
+        </fieldset>
+        <fieldset><legend>Giving it safely <span class="auto">ticked from the chart: check</span></legend>
+          <div class="row">
+            <label class="inl"><input type="checkbox" id="tacoTick"> TACO risk (age over 65, heart failure, kidney disease, positive balance, on O2)</label>
+            <label class="inl"><input type="checkbox" id="irrTick"> Needs irradiated red cells</label>
+            <label class="inl"><input type="checkbox" id="jw"> Declines blood (e.g. Jehovah's Witness)</label>
+          </div>
+        </fieldset>
+      </div>
+    </details>
+
+    <details class="card" open><summary><span>Decision</span><span class="muted" id="decsum"></span></summary><div class="body plan" id="dec"></div></details>
+    <details class="card" open><summary><span>Hemoglobin trend</span><span class="muted" id="trendsum"></span></summary><div class="body" id="trend"></div></details>
+
+    <details class="card" open><summary><span>Before you transfuse: anemia work-up</span><span class="muted">send before the first unit</span></summary><div class="body scroll" id="work"></div></details>
+    <details class="card" open><summary><span>Alternatives to transfusion</span></summary><div class="body plan" id="alt"></div></details>
+
+    <details class="card" open><summary><span>How to give it safely</span><span class="muted">single unit, rate, TACO, special products</span></summary><div class="body plan" id="safe"></div></details>
+    <details class="card" open><summary><span>Reactions: what to watch for</span></summary><div class="body plan" id="react"></div></details>
+
+    <details class="card" open><summary><span>Indications by situation</span><span class="muted">pick one from the pull-down, or see the whole table</span></summary><div class="body" id="ref"></div></details>
+    <details class="card"><summary><span>The evidence (trials)</span></summary><div class="body plan" id="trials"></div></details>
+
+    <details class="card" open><summary><span>Note draft</span></summary><div class="body" id="note"></div></details>
+    <div class="src">Sources: Carson JL et al. Red Blood Cell Transfusion: 2023 AABB International Guidelines. JAMA 2023;330:1892. AABB Red Cell Transfusion in Acute Myocardial Infarction guideline, Ann Intern Med 2025;178:1469. 2025 ACC/AHA/ACEP/NAEMSP/SCAI ACS guideline. MINT, NEJM 2023;389:2446. TRAIN, JAMA 2024. HEMOTION, NEJM 2024. ACG upper GI bleeding guideline 2021; International Consensus Group, Ann Intern Med 2019. Baveno VII 2022. Choosing Wisely Canada: Transfusion Medicine (CSTM), Internal Medicine (CSIM), Hematology, Palliative Care. Island Health Medical Staff, <a href="https://medicalstaff.islandhealth.ca/sites/default/files/working-for-change/choosing-wisely/using-blood-wisely-overview.pdf" target="_blank" rel="noopener">Using Blood Wisely</a>. Canadian Blood Services Clinical Guide to Transfusion. UNVERIFIED.</div>
+  </main>
+
+  <script>
+  /* Collapsible input sections: click (or Enter/Space on) a blue heading to hide/show it */
+  document.querySelectorAll('.inputs fieldset > legend').forEach(function (lg) {
+    lg.tabIndex = 0; lg.setAttribute('role', 'button'); lg.setAttribute('aria-expanded', 'true'); lg.title = 'Click to collapse / expand';
+    function tog() { var fs = lg.parentNode; var c = fs.classList.toggle('fs-closed'); lg.setAttribute('aria-expanded', c ? 'false' : 'true'); }
+    lg.addEventListener('click', tog);
+    lg.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tog(); } });
+  });
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/fhirclient@2.5.2/build/fhir-client.js"></script>
+  <script src="../../notedraft.js?v=20261125a"></script>
+  <script src="rules.js?v=20261129a"></script>
+  <script src="chart.js?v=20261129a"></script>
+  <script src="samples.js?v=20261129a"></script>
+  <script src="app.js?v=20261129a"></script>
+  <script src="../../subtabs.js?v=20261121f"></script>
+  <script>SubTabs.mount({ store: "rbc", top: ["#tiles", "Chart alerts"], dotSel: ".alert.urgent, .tile.t3", tabs: [
+      {"key": "assess", "label": "Assess", "match": ["Patient and situation", "Decision", "Hemoglobin trend"]},
+      {"key": "before", "label": "Before you transfuse", "match": ["Before you transfuse", "Alternatives"]},
+      {"key": "safe", "label": "Giving it safely", "match": ["How to give", "Reactions"]},
+      {"key": "ref", "label": "Indications by situation", "match": ["Indications by situation", "The evidence"]},
+      {"key": "note", "label": "Note draft", "match": ["Note draft"]}] });</script>
+</body>
+</html>

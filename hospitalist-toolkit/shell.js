@@ -28,6 +28,7 @@ const TOOLS = [
   { key: "hahabx", label: "HaH antibiotics (home IV)", tags: "hospital at home hah opat home iv antibiotics elastomeric ball continuous infusion cadd pump nurse visits bid tid meropenem ertapenem piperacillin tazobactam cloxacillin cefazolin probenecid penicillin ceftazidime vancomycin", path: "tools/hahabx/index.html" },
   { key: "fuo",   label: "Fever of unknown origin (FUO)", tags: "fuo fever of unknown origin pyrexia prolonged fever unexplained fever nosocomial fever neutropenic fever drug fever hlh hscore still disease yamaguchi gca giant cell arteritis temporal arteritis pet-ct pet ct endocarditis culture negative tb tuberculosis lymphoma ferritin night sweats relative bradycardia", path: "tools/fuo/index.html" },
   { key: "asplenia", label: "Asplenia (no spleen)", tags: "asplenia asplenic hyposplenia hyposplenism splenectomy no spleen post-splenectomy opsi overwhelming post splenectomy infection sickle cell howell-jolly encapsulated pneumococcal vaccine pcv20 pcv21 prevnar pneumovax ppv23 meningococcal menacwy menveo menquadfi nimenrix menb bexsero trumenba hib vaccine booster prophylaxis penicillin v standby antibiotic pill in pocket capnocytophaga dog bite babesia malaria pneumonia ceftriaxone", path: "tools/asplenia/index.html" },
+  { key: "rbc", label: "Red cell transfusion", tags: "transfusion transfuse red cells rbc prbc packed red blood cells blood hemoglobin haemoglobin hb hgb anemia anaemia threshold restrictive liberal 70 80 100 g/l acs mi mint hip fracture focus gi bleed varices tbi sickle palliative single unit taco trali irradiated iron deficiency iv iron monoferric ferritin choosing wisely using blood wisely jehovah", path: "tools/rbc/index.html" },
   { key: "covid", label: "COVID-19 (hospitalized)", tags: "covid covid-19 sars-cov-2 coronavirus positive swab pcr incidental paxlovid nirmatrelvir ritonavir remdesivir dexamethasone baricitinib tocilizumab actemra olumiant therapeutic anticoagulation lmwh ctc algorithm bc covid therapeutics committee severe critical high flow optiflow crp ferritin", path: "tools/covid/index.html" },
   { key: "inf",   label: "Infections by site", tags: "infections sepsis pneumonia uti cellulitis source",   path: "tools/infections/index.html" },
   { key: "cw",    label: "Choosing Wisely", tags: "choosing wisely low value tests overuse",      path: "tools/cw/index.html", keepHeader: true }, // its header holds the Look back control
@@ -159,7 +160,7 @@ const GROUPS = [
   { name: "Neuro", keys: ["neuro", "stroke", "seizure", "dementia", "pd", "ae", "cryo"] },
   { name: "GI & endo", keys: ["liver", "sbo", "ibd", "dm", "edr"] },
   { name: "Infection", keys: ["abx", "abxmap", "hahabx", "inf", "covid", "fuo", "asplenia"] },
-  { name: "Onc & heme", keys: ["onc", "tox", "bsab", "pc", "g6pd", "sero"] },
+  { name: "Onc & heme", keys: ["onc", "tox", "bsab", "pc", "rbc", "g6pd", "sero"] },
   { name: "Safety", keys: ["ddi", "supp", "deprx", "meds", "opioid", "withdrawal", "pain", "risk", "wound", "cw", "dx"] },
   { name: "Admit & discharge", keys: ["ed", "hah", "hip", "consult", "mobility", "discharge", "dcclinic", "forms"] }];
 const short = (label) => label.replace(/\s*\(.*?\)\s*/g, " ").trim();
