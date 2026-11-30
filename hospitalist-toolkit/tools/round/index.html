@@ -981,7 +981,7 @@ function summarizeAdmission(){const p=curP();labCtx(p);const raw=p.admission.raw
   if(r.meds.length){const mine=p.admission.meds.filter(m=>m.added||m.src);p.admission.meds=r.meds.concat(mine.filter(m=>!medOnList(r.meds,m)));}const nl=mergeLabs(p,r.labs);applyVTE(p,raw);const ab=abxFromOrders(p);if(ab.length)setTimeout(()=>toast('Antibiotics recorded from the orders: '+ab.join(', ')),2600);
   const reps=imagingFromNote(raw);let ni=0;p.imaging=p.imaging||[];reps.forEach(x=>{const k=(x.date+'|'+x.impression.slice(0,80)).toLowerCase();if(!p.imaging.some(y=>(y.date+'|'+(y.impression||'').slice(0,80)).toLowerCase()===k)){p.imaging.push(x);ni++;}});
   if(reps.length&&!/\nImaging:/.test(p.admission.summary))p.admission.summary+='\nImaging:\n'+reps.map(x=>`- ${x.exam} (${x.date}): ${trunc(x.impression.replace(/\s*\n\s*/g,' '),260)}`).join('\n');
-  p.admission.detected={abx:r.abx,found:r.found};save();render();toast(`Summary made — ${r.meds.length} meds, ${nl} lab results read`+(reps.length?`, ${reps.length} imaging report${reps.length>1?'s':''} found${ni?' → Imaging tab':''}`:'')+(Object.keys(dm).length?', '+Object.keys(dm).map(k=>k.toUpperCase()).join('/')+' found':'')+'. Edit anything that is wrong.');}
+  p.admission.detected={abx:r.abx,found:r.found};const nAdmT=syncAdmTests(p);if(nAdmT)setTimeout(()=>toast('Added to Tests to review: '+syncAdmTests.last.join(', ')),5200);save();render();toast(`Summary made — ${r.meds.length} meds, ${nl} lab results read`+(reps.length?`, ${reps.length} imaging report${reps.length>1?'s':''} found${ni?' → Imaging tab':''}`:'')+(Object.keys(dm).length?', '+Object.keys(dm).map(k=>k.toUpperCase()).join('/')+' found':'')+'. Edit anything that is wrong.');}
 /* same drug, same dose and route, same side (home vs inpatient) already on the list */
 function medOnList(ms,x){const norm=d=>String(d||'').toLowerCase().replace(/\s+/g,'');const side=g=>isHomeG(g)?'h':'i';const k=medKeys(x.name);
   return ms.some(y=>y!==x&&side(y.group)===side(x.group)&&[...medKeys(y.name)].some(q=>k.has(q))&&norm(y.dose)===norm(x.dose)&&norm(y.route)===norm(x.route));}
@@ -1121,6 +1121,41 @@ function testsInNotes(p){const have=p.pending.map(x=>(x.test||'').toLowerCase())
     const name=trunc(cl.slice(m.index).split(/\s+(?:to|for|in|on|at|by|tomorrow|today|tonight|this|r\/o|rule|if|when|before|after|since)\b|,/i)[0].trim(),40);if(have.some(h=>h.includes(name.toLowerCase().split(' ')[0]))||out.some(o=>o.name===name))return;out.push({name,clause:trunc(cl,90),date:n.date});}));
   return out;}
 function addTestFromNote(i){const p=curP();const f=testsInNotes(p)[i];if(!f)return;addItem('pending',{test:f.name,ordered:f.date||todayStr()});toast(f.name+' added to Tests to review.');}
+/* ---- admission note → Tests to review: "have ordered: ct scan of chest", "will get cbc" ---- */
+const ADM_TRIG=/\b(?:(?:have|has|had|i've|ive|we've|i|we)\s+)?(?:already\s+)?(?:ordered|order(?:ing)?|will\s+(?:get|order|send|obtain|check|repeat|arrange|book|request|do)|to\s+(?:get|order|obtain)|plan(?:ning)?\s+(?:to\s+(?:get|order)|for)|pending|awaiting|await|sent\s+(?:off\s+)?|requested|booked|arranged|f\/u)\b\s*[:\-–]?\s*/i;
+const ADM_TESTWORD=/\b(ct|cta|mri|mra|mrcp|ultrasound|u\/s|us|doppler|dopplers|x-?ray|xr|cxr|axr|kub|echo(?:cardiogram)?|tte|tee|ecg|ekg|holter|eeg|emg|ncs|pfts?|spirometry|v\/q|vq|scan|pet|bone scan|hida|angiogram|angio|cultures?|c&s|cbc|lytes|electrolytes|creatinine|cr|bun|urea|egfr|lfts?|liver enzymes|bili(?:rubin)?|lipase|amylase|albumin|troponins?|trop|bnp|nt-?probnp|d-?dimer|inr|ptt|coags?|fibrinogen|tsh|t4|b12|folate|ferritin|iron studies|tsat|retic(?:ulocyte)?s?|ldh|haptoglobin|smear|crp|esr|procalcitonin|lactate|abg|vbg|blood gas|a1c|hba1c|lipids?|lipid panel|glucose|calcium|ca|mg|magnesium|phos(?:phate)?|cortisol|ammonia|ck|cpk|urinalysis|ua|urine|stool|c\.?\s?diff|swab|covid|flu|rvp|blood work|bloodwork|bloods|labs?|panel|biopsy|paracentesis|thoracentesis|lp|lumbar puncture|endoscopy|colonoscopy|gastroscopy|egd|ercp|scope|bronch(?:oscopy)?|sleep study|serology|ana|anca|spep|upep|psa|cea|ca-?125|hiv|hep(?:atitis)?\s?[abc]?|sputum|levels?)\b/i;
+const ADM_UP=/\b(ct|cta|mri|mra|mrcp|cxr|axr|kub|tte|tee|ecg|ekg|eeg|emg|ncs|pfts?|pet|hida|cbc|bun|egfr|lfts?|bnp|nt-?probnp|inr|ptt|tsh|t4|b12|ldh|crp|esr|abg|vbg|a1c|hba1c|ck|cpk|ua|lp|egd|ercp|rvp|ana|anca|spep|upep|psa|cea|hiv|c&s|us|v\/q)\b/gi;
+const ADM_NEG=/\b(no need|not needed|hold off|cancel(?:l?ed)?|declined|refused|resulted|showed|shows|was negative|was positive|unremarkable|already done|done in (?:er|ed))\b/i;
+function admTestName(s){s=String(s||'').replace(/^\s*[-•*\d.)]+\s*/,'').replace(/^(?:a|an|the|stat|urgent|repeat|a repeat|some|also|then)\s+/i,'').trim();
+  s=s.split(/\s+(?:to|for|in|on|at|by|tomorrow|tmrw|today|tonight|this|r\/o|rule|if|when|before|after|since|given|as|once|pending|asap|stat|now|please)\b/i)[0].replace(/[.:\s]+$/,'').trim();
+  s=s.replace(/\bct\s*(?:scan)?\s*(?:of\s+)?(?:the\s+)?(?=[a-z])/i,'CT ').replace(/\bmri\s*(?:scan)?\s*(?:of\s+)?(?:the\s+)?(?=[a-z])/i,'MRI ').replace(/\b(ultrasound|u\/s)\s*(?:of\s+)?(?:the\s+)?(?=[a-z])/i,'US ');
+  s=s.replace(/\babdo(?:men)?\s*(?:and|&|\/)\s*pelvis\b/i,'abdomen/pelvis').replace(/\s{2,}/g,' ').trim();
+  s=s.replace(ADM_UP,m=>m.toUpperCase());
+  return s?s.charAt(0).toUpperCase()+s.slice(1):'';}
+function admTestKey(s){return String(s||'').toLowerCase().replace(/\b(scan|of|the|test|level|levels)\b/g,'').replace(/[^a-z0-9]/g,'');}
+function admTestsFound(raw){const out=[];const lines=String(raw||'').split(/\r?\n/);
+  const push=chunk=>{chunk.split(/\s*(?:,|;|\s\+\s|\band\b(?!\s*pelvis)|&(?!\s*pelvis))\s*/i).forEach(x=>{const n=admTestName(x);if(!n||n.split(/\s+/).length>6||!ADM_TESTWORD.test(n))return;
+    const k=admTestKey(n);if(k&&!out.some(o=>o.key===k))out.push({name:n,key:k});});};
+  for(let i=0;i<lines.length;i++){const sents=lines[i].split(/(?<=[.;])\s+/);
+    for(let s=0;s<sents.length;s++){const L=sents[s];const m=L.match(ADM_TRIG);if(!m||ADM_NEG.test(L))continue;
+    const rest=L.slice(m.index+m[0].length).trim();
+    if(!rest&&s===sents.length-1&&!L.slice(0,m.index).replace(/^\s*(?:plan|investigations?|tests?)\s*[:\-]?\s*/i,'').trim()){ // "Have ordered:" with the tests on the lines below
+      for(let j=i+1;j<lines.length;j++){const n=lines[j].trim();if(!n||/^[A-Za-z][A-Za-z /&]{1,30}:\s*$/.test(n))break;if(ADM_NEG.test(n))continue;push(n.replace(/^[-•*\d.)]+\s*/,''));i=j;}
+      continue;}
+    if(rest)push(rest.replace(/[.;]+$/,''));}}
+  return out;}
+/* adds new ones to Tests to review; a test removed by hand is not added back (remembered in p.admTestKeys) */
+function syncAdmTests(p){if(!p||!p.admission||!p.admission.raw)return 0;p.admTestKeys=p.admTestKeys||[];p.pending=p.pending||[];
+  const have=p.pending.map(x=>admTestKey(x.test));let n=0;const names=[];
+  admTestsFound(p.admission.raw).forEach(f=>{if(p.admTestKeys.includes(f.key))return;p.admTestKeys.push(f.key);
+    if(have.some(h=>h&&(h===f.key||h.includes(f.key)||f.key.includes(h))))return;
+    p.pending.push({test:f.name,ordered:p.admitDate||todayStr(),expected:'',status:'Pending',result:'',src:'adm'});n++;names.push(f.name);});
+  if(n)syncAdmTests.last=names;return n;}
+let admT=null;
+document.addEventListener('input',e=>{const t=e.target;if(!t||!t.dataset||t.dataset.b!=='admission.raw')return;clearTimeout(admT);
+  admT=setTimeout(()=>{const p=curP();if(!p)return;const n=syncAdmTests(p);if(!n)return;save();
+    const c=p.pending.filter(x=>x.status!=='Reviewed').length;const b=[...document.querySelectorAll('.tabs .tab')].find(x=>/setTab\('pending'\)/.test(x.getAttribute('onclick')||''));if(b)b.textContent='Tests to review ('+c+')';
+    toast('Added to Tests to review: '+syncAdmTests.last.join(', '));},900);});
 function abxInfo(a,ref){if(!a.start||!a.days)return null;ref=ref||todayStr();const day=diff(a.start,ref)+1;const last=addDays(a.start,Number(a.days)-1);return {day,last,left:Number(a.days)-day,pct:Math.max(0,Math.min(100,day/Number(a.days)*100))};}
 
 /* ============ rendering ============ */
@@ -1166,7 +1201,7 @@ function backfill(p){if(!p||!p.admission||!(p.admission.raw||'').trim()||(p._fil
 const BF_VER=5;
 function renderMain(){
   const M=document.getElementById('main');if(S.view==='list'){M.innerHTML=listView();compactList(M);return;}if(S.view==='nurses'){M.innerHTML=nursesView();return;}
-  const p=curP();backfill(p);if(p){const lc=scanLines(p);if(lc.length)setTimeout(()=>toast('Lines from notes: '+lc.join(', ')),50);}
+  const p=curP();backfill(p);if(p&&syncAdmTests(p))save();if(p){const lc=scanLines(p);if(lc.length)setTimeout(()=>toast('Lines from notes: '+lc.join(', ')),50);}
   if(!p){M.innerHTML=`<div class="card"><h2 style="margin-top:0">Rounding Notebook</h2><p>Add a patient on the left, paste the admission note, and press <b>Summarize admission</b>. Chart a short note each day; when you are done, press <b>Handover summary</b> or <b>Discharge summary</b> to compile everything.</p><p class="mut">Set your working week in the bar at the top so pending tests and antibiotic stop dates that fall after your week are flagged for handover.</p></div>`;return;}
   const c=counts(p);const hd=p.admitDate?diff(p.admitDate,todayStr())+1:null;
   const tabs=[['admission','Admission'],['meds',`Meds${p.admission.meds.length?' ('+p.admission.meds.length+')':''}`],['labs',`Labs${p.labs.length?' ('+labGroups(p).filter(x=>isAbn(x.latest)).length+' abnormal)':''}`],['imaging',`Imaging${(p.imaging||[]).length?' ('+p.imaging.length+')':''}`],['consults',`Consults${(()=>{const n=(p.consults||[]).reduce((a,c)=>a+c.recs.filter(r=>!r.done).length,0);return (p.consults||[]).length?' ('+p.consults.length+(n?' · '+n+' rec'+(n>1?'s':'')+' open':'')+')':'';})()}`],['basics','Basics'],['notes',`Daily notes${p.notes.length?' ('+p.notes.length+')':''}`],['watch',`Watch for${p.watch.length?' ('+p.watch.length+')':''}`],['tasks',`To-do${c.openTasks?' ('+c.openTasks+')':''}`],
@@ -1379,7 +1414,7 @@ pending(p){const t=todayStr(),we=S.settings.weekEnd;
   return sec('Tests to review',`${!we?'<div class="flag amb" style="display:inline-block;margin-bottom:6px">Set "My week" at the top to flag tests due after your week</div>':''}`+p.pending.map((x,i)=>{
      let f='';if(x.status==='Pending'){if(we&&x.expected&&x.expected>we)f='<span class="flag amb">After your week — hand over</span>';else if(x.expected&&x.expected<t)f='<span class="flag red">Overdue — chase</span>';}
      if(x.status==='Resulted – needs review')f='<span class="flag red">Review</span>';
-     return `<div class="row ${x.status==='Reviewed'?'done':''}">${L('pending',i,'test',x.test,'Test (e.g. CT chest, blood cultures, biopsy)','text','grow')}
+     return `<div class="row ${x.status==='Reviewed'?'done':''}">${L('pending',i,'test',x.test,'Test (e.g. CT chest, blood cultures, biopsy)','text','grow')}${x.src==='adm'?'<span class="mut" title="Added automatically from the admission note (have ordered / will get …). Remove with ✕ if not needed — it will not come back.">📝 from adm note</span>':''}
        <label class="mut">Ordered ${L('pending',i,'ordered',x.ordered,'','date')}</label><label class="mut">Expected ${L('pending',i,'expected',x.expected,'','date')}</label>
        ${LS('pending',i,'status',st,x.status)}${f}${L('pending',i,'result',x.result,'Result / action','text','grow')}${X('pending',i)}</div>`;}).join('')
      +(()=>{const f=testsInNotes(p);return f.length?`<div style="margin-top:10px" class="mut">Found in your daily notes — click to add:</div><div class="chips">${f.map((x,i)=>`<button class="chip" title="${esc(x.clause)}" onclick="addTestFromNote(${i})">+ ${esc(x.name)} <span class="mut">(${fmt(x.date)}: ${esc(trunc(x.clause,50))})</span></button>`).join('')}</div>`:'';})()

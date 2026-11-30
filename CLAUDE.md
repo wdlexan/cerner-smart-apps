@@ -11,6 +11,8 @@
 2. When editing admission note parsing, map phrases like "have ordered:" and "will get" directly into the "Tests to review" list.
 3. After making edits, summarize the exact lines changed and push to GitHub when requested.
 
-## Verified file locations (checked Nov 30 2026)
-- The Admission / Tests to review rounding UI ("Rounding Notebook") is in `rounding/index.html`, with an identical copy at `hospitalist-toolkit/tools/round/index.html`. Keep the two in sync when editing the admission note parsing.
+## Verified file locations (updated Nov 30 2026)
+- **Rounding Notebook (Admission, Meds, Labs, Imaging, Consults, Basics, Daily notes, Watch for, To-do, Tests to review):** `hospitalist-toolkit/tools/round/index.html` is the single source of truth. Edit only this file.
+- `rounding/index.html` is just a redirect to `../hospitalist-toolkit/tools/round/index.html` (keeps the query string and #hash) so old bookmarks still work. Do not put app code back in it.
+- Admission note → Tests to review parsing lives in `hospitalist-toolkit/tools/round/index.html` (`admTestsFound` / `syncAdmTests`). Auto-added tests carry `src:'adm'`; tests removed by hand are remembered in `p.admTestKeys` and not re-added.
 - `transfusion-alert.js` does not exist in the repo yet.
