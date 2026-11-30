@@ -988,7 +988,9 @@ function medOnList(ms,x){const norm=d=>String(d||'').toLowerCase().replace(/\s+/
 /* Paste box adds to the list (never replaces it). "Home" / "Inpatient" puts every pasted med under that heading;
    "Use headings" keeps the Home / Inpatient headings in the pasted text. A med already on the list (same drug, same dose,
    same home/inpatient side) is skipped. */
-function parseMedsBox(){const p=curP();const as=p.admission.medsAs||'Home';const m=parseMeds(p.admission.medsRaw);
+function parseMedsBox(){const p=curP();const as=p.admission.medsAs||'Home';
+  const nchk=(String(p.admission.medsRaw||'').match(/⚠check/g)||[]).length;if(nchk){toast(`${nchk} line${nchk>1?'s are':' is'} marked ⚠check — fix the drug name/dose against the screenshot and delete the mark, then press Add medications.`);const ta=document.querySelector('[data-b="admission.medsRaw"]');if(ta){ta.focus();const i=ta.value.indexOf('⚠check');if(i>=0)ta.setSelectionRange(i,i+6);}return;}
+  const m=parseMeds(p.admission.medsRaw);
   if(!m.length){toast('No medications found in the pasted text.');return;}
   const ms=p.admission.meds;const homeName=(ms.find(x=>isHomeG(x.group))||{}).group||'Home',inptName=(ms.find(x=>x.group&&isInptG(x.group)&&!isHomeG(x.group))||{}).group||'Inpatient';
   m.forEach(x=>{if(as==='Home')x.group=homeName;else if(as==='Inpatient')x.group=inptName;else if(!x.group)x.group=homeName;});
@@ -1324,7 +1326,8 @@ meds(p){tidyMeds(p);const ms=p.admission.meds;
       :'<div class="mut">No medications yet. Press Summarize admission on the Admission tab, or paste a med list below.</div>')
   +(noBpmh?`<div class="mcmp"><b>No home med list in the admission note</b> <span class="mut">— BPMH not completed / no home meds documented. Load the PharmaNet record below and use “+ Add to home list”.</span></div>`:'')
   +pnSection(p)
-  +sec('Add medications (paste)',`<textarea data-b="admission.medsRaw" rows="5" placeholder="Paste home meds or inpatient meds (PowerChart Medications, med rec, BPMH, a typed list…) — choose which below">${esc(p.admission.medsRaw)}</textarea><div class="actions"><label class="mut" style="display:flex;align-items:center;gap:6px">These are <select onchange="curP().admission.medsAs=this.value;save()">${[['Home','Home meds'],['Inpatient','Inpatient meds'],['auto','Use the headings in the paste']].map(([v,t])=>`<option value="${v}" ${(p.admission.medsAs||'Home')===v?'selected':''}>${t}</option>`).join('')}</select></label><button class="pri" onclick="parseMedsBox()">Add medications</button><span class="mut">Adds to the list above — nothing is deleted. Meds already on the list are skipped.</span></div>`,true);
+  +sec('Add medications (paste)',`<textarea data-b="admission.medsRaw" rows="5" placeholder="Paste home meds or inpatient meds (PowerChart Medications, med rec, BPMH, a typed list…) — choose which below">${esc(p.admission.medsRaw)}</textarea><div class="actions"><label class="mut" style="display:flex;align-items:center;gap:6px">These are <select onchange="curP().admission.medsAs=this.value;save()">${[['Home','Home meds'],['Inpatient','Inpatient meds'],['auto','Use the headings in the paste']].map(([v,t])=>`<option value="${v}" ${(p.admission.medsAs||'Home')===v?'selected':''}>${t}</option>`).join('')}</select></label><button class="pri" onclick="parseMedsBox()">Add medications</button><button onclick="document.getElementById('medShotFile').click()">📷 Read a screenshot</button><input type="file" id="medShotFile" accept="image/*" multiple style="display:none" onchange="medShotFiles(this.files);this.value=''"><span class="mut">Adds to the list above — nothing is deleted. Meds already on the list are skipped.</span></div>
+     <div tabindex="0" title="Click here, then press Ctrl+V" class="mut" style="border:2px dashed var(--line);border-radius:8px;padding:12px;text-align:center;margin-top:8px" ondragover="event.preventDefault()" ondrop="event.preventDefault();medShotFiles(event.dataTransfer.files)">📷 Or press <b>Ctrl+V</b> on this tab to paste a medication screenshot (PowerChart Medications / MAR, med rec, BPMH or a note), or drop image files here. It's read in this browser and nothing is sent anywhere. The text goes into the box above — <b>check every drug name and dose against the screenshot</b> (lines the reader was unsure of are marked ⚠check) before pressing <b>Add medications</b>.</div>`,true);
 },
 labs(p){const gs=labGroups(p);const show=p.labsAbnOnly?gs.filter(x=>x.vals.some(isAbn)):gs;
   const cell=l=>`<span class="${isAbn(l)?(/Critical/.test(l.flag)?'flag red':'flag amb'):''}">${esc(l.value)}${l.flag?' '+esc(/Critical/.test(l.flag)?l.flag:l.flag[0]):''}</span>`;
@@ -1497,6 +1500,32 @@ async function ocrPlain(f){const bm=await createImageBitmap(f);const sc=bm.width
   const w=await Tesseract.createWorker('eng');try{const r=await w.recognize(cv);return String(r.data.text||'').replace(/[|¦]/g,' ');}finally{try{await w.terminate();}catch(e){}}}
 document.addEventListener('paste',e=>{if((S.tab!=='imaging'&&S.tab!=='consults')||!curP())return;const items=[...((e.clipboardData||{}).items||[])].filter(i=>/^image\//.test(i.type));
   if(!items.length)return;e.preventDefault();imgShotFiles(items.map(i=>i.getAsFile()));});
+/* ---- Medication screenshots: OCR in this browser (Tesseract). Text goes into the paste box to be checked, then Add medications.
+   Lines with a low-confidence word that holds a number or looks like a drug name get "⚠check"; Add medications refuses until those are cleared. */
+function fixMedOCR(t){return String(t||'').replace(/[|¦]/g,' ')
+  .replace(/(\d)[oO](?=\d|\s*(?:mg|mcg|g|mL|units?|rng|mq|meg|mcq)\b)/g,'$10').replace(/(^|[\s,(])[oO](?=\.\d)/g,'$10')
+  .replace(/(\d)\s*(?:rng|mq|rnq|mgl)\b/gi,'$1 mg').replace(/(\d)\s*(?:meg|mcq|rncg)\b/gi,'$1 mcg').replace(/(\d)\s*(?:ml|rnL|mI)\b/g,'$1 mL')
+  .replace(/(^|[\s,(])\.(\d)/g,'$10.$2')   // ".5 mg" -> "0.5 mg" (leading zero)
+  .replace(/(\d)\s*[lI](?=\s*(?:tab|cap|puff|drop))/gi,'$1 ')
+  .replace(/[ \t]+/g,' ');}
+async function ocrMeds(f){const bm=await createImageBitmap(f);const sc=bm.width<1400?3:bm.width<2400?2:1;const cv=document.createElement('canvas');cv.width=bm.width*sc;cv.height=bm.height*sc;
+  const cx=cv.getContext('2d');cx.imageSmoothingQuality='high';cx.drawImage(bm,0,0,cv.width,cv.height);
+  const w=await Tesseract.createWorker('eng');try{await w.setParameters({tessedit_pageseg_mode:'6',preserve_interword_spaces:'1'});const r=await w.recognize(cv);const d=r.data||{};
+    const lines=(d.lines&&d.lines.length)?d.lines:null;
+    if(!lines)return fixMedOCR(d.text);
+    return lines.map(l=>{const txt=fixMedOCR(l.text).trim();if(!txt)return '';
+      const unsure=(l.words||[]).some(wd=>wd.confidence<75&&(/\d/.test(wd.text)||/^[A-Za-z][a-z]{3,}/.test(wd.text)));
+      return unsure?txt+'  ⚠check':txt;}).filter(Boolean).join('\n');}
+  finally{try{await w.terminate();}catch(e){}}}
+async function medShotFiles(files){files=[...(files||[])].filter(f=>f&&/^image\//.test(f.type));if(!files.length){toast('No image found — copy a screenshot first (Win+Shift+S).');return;}
+  const p=curP();if(!p)return;toast('Reading '+files.length+' screenshot'+(files.length>1?'s':'')+'… (first time takes ~10 s)');
+  try{await loadTess();let txt='';for(const f of files){txt+=(txt?'\n':'')+await ocrMeds(f);}
+    const a=p.admission;a.medsRaw=((a.medsRaw||'').trim()?a.medsRaw.trim()+'\n':'')+txt.trim();save();renderMain();
+    const n=(txt.match(/⚠check/g)||[]).length;
+    toast(`Screenshot read${n?` — ${n} line${n>1?'s':''} marked ⚠check`:''}. Check each drug and dose against the screenshot, choose Home or Inpatient, then press Add medications.`);}
+  catch(e){toast(e.message||'Could not read the screenshot.');}}
+document.addEventListener('paste',e=>{if(S.view||S.tab!=='meds'||!curP())return;const items=[...((e.clipboardData||{}).items||[])].filter(i=>/^image\//.test(i.type));
+  if(!items.length)return;e.preventDefault();medShotFiles(items.map(i=>i.getAsFile()));});
 function imgToTask(i){const p=curP();const x=p.imaging[i];if(!x)return;p.tasks.push({cat:'Review result',text:`${x.exam||x.mod} ${x.date||''}: ${trunc(x.followup||x.impression,120)}`,due:todayStr(),done:false});save();renderMain();toast('Added to To-do.');}
 function imgToFollowup(i){const p=curP();const x=p.imaging[i];if(!x)return;p.discharge.followup.push({type:'Imaging',what:trunc(`${x.exam||x.mod} ${x.date||''} — radiology recommends: ${x.followup||trunc(x.impression,150)}`,250),when:'',status:'To book'});save();renderMain();toast('Added to Discharge → Follow-up.');}
 
