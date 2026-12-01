@@ -84,4 +84,15 @@ ss["nb-offer-dismissed"] = JSON.stringify(["zzz9"]); window.TKSyncNotebook("lyte
   ok("COVID tab: ESRD / dialysis on the problem list", !!fc.prob.esrd, fc.probText);
   ok("COVID tab: heparin prophylaxis seen", fc.cls.proph.length === 1, fc.cls);
   ok("COVID: 4 L for COVID -> severe, no remdesivir", CR.severity({ o2: "lowflow", flow: 4, symptomatic: true, cause: "covid" }).level === "severe"); }
+// Echo report pasted in the notebook's Imaging tab reaches the chart copy as a document the Aortic stenosis tab can find
+{ const ep = { id: "echo1", name: "Testperson, Echo", age: "80", sex: "M", admitDate: "2026-11-28", status: "active", labs: [], admission: { raw: "", meds: [] }, notes: [],
+    imaging: [{ date: "2026-11-27", exam: "Echocardiogram TTE", mod: "Echo", impression: "Severe aortic stenosis, Vmax 4.4 m/s, mean gradient 46 mmHg, AVA 0.72 cm2.", text: "Echo report\nVmax 4.4 m/s MG 46 mmHg AVA 0.72 cm2" },
+      { date: "2026-11-26", exam: "CT Chest", mod: "CT", impression: "Clear.", text: "CT chest clear" }] };
+  const { id: eid } = NB.build(ep), est = JSON.parse(ss["pdfimport:" + eid]), docs = est.items.filter((r) => r.resourceType === "DocumentReference");
+  const ed = docs.find((d) => /echo/i.test((d.type && d.type.text || "") + " " + (d.description || "")));
+  ok("imaging echo copied as an Echo report document", !!ed, docs.map((d) => d.description));
+  ok("echo document text has the AVA", ed && Buffer.from(ed.content[0].attachment.data, "base64").toString().includes("0.72"), ed);
+  ok("non-echo imaging (CT) not copied as an echo document", docs.filter((d) => /echo/i.test(d.description || "")).length === 1);
+  const s1 = NB.sig(ep); ep.imaging[0].text += " edited"; ok("editing the echo in Imaging changes the sync fingerprint", NB.sig(ep) !== s1);
+}
 console.log(fail ? fail + " FAILED" : "all passed"); process.exit(fail ? 1 : 0);
