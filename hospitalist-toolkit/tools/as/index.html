@@ -611,7 +611,7 @@ show(location.hash.slice(1)||'echo');
 async function smart(){
   let inChart=false;try{inChart=/[?&](code|state|complete)=/.test(location.search)||!!sessionStorage.getItem('SMART_KEY')}catch(e){}
   if(!(window.FHIR&&inChart)||/[?&]demo=/.test(location.search))return false;
-  try{const client=await FHIR.oauth2.ready();const p=await client.patient.read();
+  try{const client=await FHIR.oauth2.ready();nbPid=nbOf(client.patient.id);const p=await client.patient.read();
     const age=p.birthDate?Math.floor((Date.now()-new Date(p.birthDate))/3.15576e10):null;
     if(age!=null)$('age').value=age;if(p.gender)$('sex').value=p.gender==='female'?'F':p.gender==='male'?'M':'';
     const nm=p.name&&p.name[0]?[(p.name[0].given||[]).join(' '),p.name[0].family].join(' ').trim():'';
@@ -652,7 +652,30 @@ async function smart(){
     if(txt){$('paste').value=txt;$('sampleNote').textContent='Latest echo report pulled from the chart. Check the values below.';read()}
     else{$('sampleNote').textContent='No echo report found in the chart: paste one above.';update(true)}
     return true}catch(e){$('pt').textContent='Chart launch failed: paste mode.';return false}}
-smart().then(ok=>{if(ok)return;const m=location.search.match(/[?&]demo=(\d+)/);loadSample(m?Math.max(0,+m[1]-1):2)});
+/* ---- Keep the echo with the Rounding-notebook patient (localStorage 'rounding-notebook-v1' → patient.echoAS) ----
+   Only when this tab is on a notebook patient (chart id "pdfpt-nb-<id>"). Never for a real Cerner chart or a made-up sample.
+   Saves the raw report text, every measurement box, and peakVelocity / meanGradient / valveArea / computedGrade; restores them on open
+   (saved edits win over the echo re-read from the chart). notebook-open.js only refreshes the chart copy, so it never touches echoAS. */
+const NB_KEY='rounding-notebook-v1';let nbPid=null,nbLive=false,nbT=null;
+function nbOf(id){const m=/^pdfpt-nb-(.+)$/.exec(String(id||''));return m?m[1]:null}
+function nbPatient(S){return S&&(S.patients||[]).find(x=>x.id===nbPid)||null}
+function nbSave(){nbT=null;if(!nbPid||!nbLive)return;
+  try{const S=JSON.parse(localStorage.getItem(NB_KEY)||'null');const p=nbPatient(S);if(!p)return;
+    const v=V(),R=grade(v),vals={},edited=[];for(const [k] of F){vals[k]=$('f_'+k).value;if(/edited/.test($('s_'+k).textContent))edited.push(k)}
+    const raw=$('paste').value;
+    if(!raw.trim()&&!Object.values(vals).some(x=>x!==''))delete p.echoAS;
+    else p.echoAS={raw,vals,edited,peakVelocity:v.vmax,meanGradient:v.mg,valveArea:v.ava,computedGrade:R.type==='none'?null:R.label,gradeType:R.type,savedAt:Date.now()};
+    S.savedAt=Date.now();localStorage.setItem(NB_KEY,JSON.stringify(S))}catch(e){}}
+function nbQueue(){if(nbPid&&nbLive){clearTimeout(nbT);nbT=setTimeout(nbSave,250)}}
+function nbRestore(){if(!nbPid)return;
+  try{const e=(nbPatient(JSON.parse(localStorage.getItem(NB_KEY)||'null'))||{}).echoAS;if(!e)return;
+    $('paste').value=e.raw||'';for(const [k] of F){$('f_'+k).value=(e.vals||{})[k]||'';$('s_'+k).textContent=(e.edited||[]).includes(k)?' edited':((e.vals||{})[k]?' saved':'')}
+    $('sampleNote').textContent='Echo restored from the Rounding notebook'+(e.savedAt?' (saved '+new Date(e.savedAt).toLocaleString()+')':'')+'. Check the values below.';update()}catch(x){}}
+document.addEventListener('input',nbQueue);document.addEventListener('change',nbQueue);
+$('readBtn').addEventListener('click',nbQueue);$('clearBtn').addEventListener('click',nbQueue);
+$('sampleSel').addEventListener('change',nbQueue);
+window.addEventListener('pagehide',()=>{if(nbT){clearTimeout(nbT);nbSave()}});
+smart().then(ok=>{if(!ok){const m=location.search.match(/[?&]demo=(\d+)/);loadSample(m?Math.max(0,+m[1]-1):2)}nbRestore();nbLive=true});
 }
 </script>
 </body>

@@ -37,3 +37,198 @@ When I start a message with one of these shortcut commands, expand and execute t
 
 - **`/inspect [FILE_PATH] | [FUNCTION_NAME] | [QUESTION]`**
   In `[FILE_PATH]`, inspect only `[FUNCTION_NAME]` and answer `[QUESTION]` in 3 bullet points. Do not edit or push yet.
+
+## UI → file/function map (all in `hospitalist-toolkit/tools/round/index.html`)
+**Rounding notebook → Admission tab → "Paste contact info"**
+
+| UI element | Location (approx. line) | Code |
+|---|---|---|
+| Admission tab renderer | ~1348 | `VIEWS.admission(p)` |
+| "Paste contact info" section + textarea (`data-b="contactRaw"`) | ~1351 | `sec('Paste contact info', …)` |
+| Drag-drop screenshot onto box | ~1351 | `ondrop` → `contactShotFiles(files)` |
+| "Add contacts" button | ~1352 | `addContactsFromBox()` (~1746) |
+| "📷 Read a screenshot" button / `#conInfoShot` file input | ~1352 | `contactShotFiles()` (~1754) |
+| Ctrl+V screenshot paste (Admission tab only) | ~1751 | global `document` `paste` listener |
+| Screenshot OCR | ~758 / ~1835 | `loadTess()` / `ocrRows(f)` (Tesseract) |
+| Text parsing → one line per person | ~1725–1745 | `cardClean()`, `parseContacts()`, `ROLE_RE`, `REL_RE`, `PH_ALL` |
+| "Saved contacts" textarea (`data-b="basics.contacts"`) | ~1353 | stored in `p.basics.contacts` (dupes skipped by last-10-digit phone match) |
+| Raw pasted text storage | ~217 | `p.contactRaw` (cleared after Add) |
+| Patient-list contact column | ~1710–1720, ~1779 | `contactItems(p)`, `contactCell(p)` (falls back to NOK/SDM lines in admission note) |
+| Basics tab "People" field | ~1420 | `basics.contacts` (same data) |
+| Consult/summary output | ~1888, ~2030 | `Contacts:` line; list `contact:` field |
+
+Line numbers drift; grep the function names.
+
+## Infection menu → file map (`hospitalist-toolkit/shell.js:162` group `Infection`; keys in `shell.js` ~26–33)
+`index.html` is only a shell; every tab is an iframe of `tools/<dir>/index.html`. Go straight to these files. Each tool = `index.html` + the JS files below (all under `hospitalist-toolkit/tools/`). Card titles are rendered by the JS (`<h2>/<h3>` strings), not in the HTML, so grep the JS for them. Most tools share `rules.js` (logic/data), `app.js` (UI render), `chart.js` (chart-note/FHIR reading), `samples.js` (demo patients).
+
+| Tab label (key) | Dir | Main JS (edit here) | Other files | Card titles (rendered by JS) |
+|---|---|---|---|---|
+| Antibiotics (`abx`) | `abx/` | `abx.js` (UI), `abx-rules.js` | `abx.css`, `abx-echo.js`, `abx-echoreport.js`, `abx-history.js`, `abx-icons.js`, `abx-ai-config.js`, `abx-mock.js`, `abx-classes.js`, `abx-classes-pages.js`, `abx-classes.html/.pdf` | Antimicrobials by day · Duration · IV → PO · Renal dosing · Echo needed? (`abx-echo.js`) · Antibiotic history (`abx-history.js`). HTML ids: `#patient #abxref #banner #ab-tab` |
+| Antibiotic chooser, body map (`abxmap`) | `abxmap/` | `app.js`, `rules.js` | `chart.js`, `extra-sites.js`, `samples.js`, `body.jpg`; **reuses** `../infections/infections-data.js` and `../abx/abx-classes-pages.js` | Matches this patient's resistance risk · site panel in `#panel`, site buttons `#siteBtns`, susceptibility `#suscCard/#suscOut` |
+| HaH antibiotics, home IV (`hahabx`) | `hahabx/` | `app.js`, `rules.js` | — | (static h2 in HTML) This patient's IV antibiotics · Options by organism (fewest nurse visits first) · 24-hour elastomeric – compatible · Cannot go in a 24-hour elastomeric – and workarounds. IDs `#secPt #secOpt #secElasto #secNo` |
+| Infections by site (`inf`) | `infections/` | `app.js` | `infections-data.js` (the site/organism/antibiotic data), `demo-patients.js` | Think TB? · Site of infection · Blood · Imaging · Cultures / other · Penicillin / beta-lactam allergy · Call the surgeon · All sites. HTML id `#banner` only |
+| COVID-19, hospitalized (`covid`) | `covid/` | `app.js`, `rules.js` | `chart.js`, `samples.js`, `BC-CTC-COVID-algorithm-hospitalized-2025-04.pdf` | Risk factors for severe disease · Timing · Doses for eGFR · Steroid · Immunomodulator · Inflammatory markers · Baricitinib check · High bleeding risk features · All follow-up rules. IDs `#tiles #alerts #sev #plan #av #ddi #im #ac #doses #fu #alg #why #guides #note` |
+| Fever of unknown origin (`fuo`) | `fuo/` | `app.js`, `rules.js` | `chart.js`, `samples.js` | Who to involve · patient handout (`#handout`): Fever that has not been explained yet · Keep a fever diary · Tests still pending · Because of your situation · Call 911… · Call your doctor or clinic · Your follow-up. IDs `#ticks #tiles #alerts #plan #curve #clues #drugs #ddx #allddx #w1–#w3 #hs #yam #gcain #gcaout #tx #fu` |
+| Asplenia (`asplenia`) | `asplenia/` | `app.js`, `rules.js` | `chart.js`, `samples.js` | Sepsis / possible OPSI · Antibiotics · Vaccines due · Before discharge · What OPSI looks like · How this differs from usual CAP · Step-down and duration · Daily prophylaxis · Standby antibiotic · Why · patient handout (`#handout`): Your spleen and infections · Fever is an emergency for you · Your daily antibiotic · Your vaccines · Animal bites, ticks and travel. IDs `#tiles #alerts #plan #sp #opsi #curb #abx #otherinf #recnote #rec #vx #vxref #pr #prc #causes #dc #note` |
+
+Shared by all Infection tools: `../../pdf-overlay.js`, `../../subtabs.js`, `../../notedraft.js` (covid, asplenia). Script `?v=` cache-bust query strings in each `index.html` need bumping when a JS file changes. Card-title lists come from a grep of `<h2>/<h3>` strings, so cards using other markup may be missing.
+
+## hospitalist-toolkit/ directory tree + tab map (generated 2026-12-01; every `.html`/`.js` file; non-code files omitted)
+Format: `folder/ ← tab \`key\` "Label in shell.js" [menu group]: files`. Tab keys/labels/paths come from `TOOLS` in `hospitalist-toolkit/shell.js` (~lines 20–60); menu groups from `PINNED`/`GROUPS` (~line 155). Menu groups: Pinned = Today, Patient list, Rounding notebook; the rest are the dropdowns Chart, Heart & lung, Kidney, Neuro, GI & endo, Infection, Onc & heme, Safety, Admit & discharge. The `echo` tab (`Echo compare`, group Heart & lung) lives **outside** this folder at `/echo/index.html` (path `../echo/index.html`). The top-level files below (`shell.js`, `launch*.html`, `setup.html`, `pocket*`, `suggest*`, etc.) are shell infrastructure, not tabs. Other non-code folders (`pocket-icons/`, `sample-pdfs/` PDFs) are omitted. Regenerate rather than hand-edit if folders change.
+
+```
+hospitalist-toolkit/: consult-widget.js, index.html, launch-standalone.html, launch-test.html, launch.html, notebook-open.js, notedraft.js, pdf-extract.js, pdf-import.js, pdf-overlay.js, pocket-build.js, pocket-files.js, pocket-sw.js, pocket.js, setup.html, shell.js, subtabs.js, suggest-rules.js, suggest.js, tabpolish.js
+  sample-pdfs/: index.js
+  tests/: test_abxmap.js, test_acidbase.js, test_acls.js, test_acs.js, test_af.js, test_aki.js, test_asplenia.js, test_chf.js, test_consult.js, test_consult_widget.js, test_covid.js, test_daily.js, test_dcclinic.js, test_ddi.js, test_deprx.js, test_discharge.js, test_extract.js, test_forms_acuteneuro.js, test_forms_edith.js, test_forms_headache.js, test_forms_hfc.js, test_forms_umac.js, test_fuo.js, test_hah_matrices.js, test_hahabx.js, test_hip.js, test_hyperna.js, test_hypona.js, test_ild.js, test_imaging.js, test_liver.js, test_lytes.js, test_mobility.js, test_neuro.js, test_notebook_sync.js, test_onc.js, test_overlay.js, test_pc.js, test_pd.js, test_pleural.js, test_plist.js, test_rbc.js, test_round_consult_suggest.js, test_round_contacts.js, test_round_freelabs.js, test_round_imaging_consults.js, test_round_lines.js, test_round_problems.js, test_sbo.js, test_secondlook.js, test_serology_criteria.js, test_serology_pdfs.js, test_suggest.js, test_supp.js, test_transplant.js, test_withdrawal.js
+  tools/
+    abx/  ← tab `abx` "Antibiotics" [Infection]: abx-ai-config.js, abx-classes-pages.js, abx-classes.html, abx-classes.js, abx-echo.js, abx-echoreport.js, abx-history.js, abx-icons.js, abx-mock.js, abx-rules.js, abx.js, index.html
+    abxmap/  ← tab `abxmap` "Antibiotic chooser (body map)" [Infection]: app.js, chart.js, extra-sites.js, index.html, rules.js, samples.js
+    acidbase/  ← tab `acidbase` "Acid-base" [Kidney]: app.js, chart.js, index.html, infosheet.html, reference.js, rta-infosheet.html, rta.js, rules.js, samples.js
+    acls/  ← tab `acls` "ACLS (code & peri-arrest)" [Heart & lung]: app.js, chart.js, index.html, rules.js, samples.js
+    acs/  ← tab `acs` "NSTEMI (ACS)" [Heart & lung]: app.js, chart.js, index.html, rules.js, samples.js
+    ae/  ← tab `ae` "Autoimmune encephalitis" [Neuro]: ae-mock.js, app.js, config.js, index.html, interact.js, mitogen-fill.js
+    af/  ← tab `af` "AF (acute illness)" [Heart & lung]: app.js, chart.js, index.html, rules.js, samples.js
+    ai/  ← tab `ai` "AI summary" [Chart]: app.js, index.html
+    aki/  ← tab `aki` "AKI" [Kidney]: app.js, chart.js, index.html, reference.js, rules.js, samples.js
+    as/  ← tab `as` "Aortic stenosis" [Heart & lung]: index.html
+    asplenia/  ← tab `asplenia` "Asplenia (no spleen)" [Infection]: app.js, chart.js, index.html, rules.js, samples.js
+    bispecific/  ← tab `bsab` "CRS/ICANS (bispecific)" [Onc & heme]: app.js, chart.js, index.html, protocol.js, rules.js, samples.js
+    calc/  ← tab `calc` "Calculators" [Chart]: calculators.js, index.html
+    chf/  ← tab `chf` "Heart failure (CHF)" [Heart & lung]: app.js, chart.js, echo.js, handout.js, index.html, ischemia.js, labshot.js, rules.js, samples.js
+    consult/  ← tab `consult` "Consult summary" [Admit & discharge]: app.js, chart.js, index.html, rules.js, samples.js
+    covid/  ← tab `covid` "COVID-19 (hospitalized)" [Infection]: app.js, chart.js, index.html, rules.js, samples.js
+    critical/  ← tab `crit` "Critical labs → MRP" [Chart]: app.js, config.js, index.html
+    cryo/  ← tab `cryo` "Cryoneurolysis" [Neuro]: app.js, index.html
+    cw/  ← tab `cw` "Choosing Wisely" [Safety]: cw-mock.js, cw.js, index.html
+    dcclinic/  ← tab `dcclinic` "Discharge Clinic (South Island)" [Admit & discharge]: app.js, index.html, rules.js, samples.js
+    ddi/  ← tab `ddi` "Drug interactions (QT, serotonin, seizure)" [Safety]: app.js, index.html, rules.js
+    dementia/  ← tab `dementia` "Dementia workup" [Neuro]: app.js, brainmap.js, demo-patients.js, index.html, interact.js, safety.js
+    deprx/  ← tab `deprx` "Deprescribing" [Safety]: app.js, chart.js, content.js, index.html, rules.js, samples.js
+    diabetes/  ← tab `dm` "Diabetes (inpatient)" [GI & endo]: dm-criteria.js, dm-mock.js, dm.js, index.html
+    discharge/  ← tab `discharge` "Discharge note" [Admit & discharge]: app.js, chart.js, index.html, rules.js, samples.js
+    dx/  ← tab `dx` "Diagnosis check" [Safety]: dx-mock.js, dx.js, index.html
+    ed/  ← tab `ed` "ED screen" [Admit & discharge]: app.js, criteria-loader.js, index.html
+    edr/  ← tab `edr` "Eating disorder (ED)" [GI & endo]: edr-criteria.js, edr-mock.js, edr.js, index.html
+    exam/  ← tab `exam` "Physical exam" [Chart]: app.js, index.html
+    forms/  ← tab `forms` "Forms" [Admit & discharge]: app.js, bccancer.js, config.js, form41.js, forms.js, index.html
+    fuo/  ← tab `fuo` "Fever of unknown origin (FUO)" [Infection]: app.js, chart.js, index.html, rules.js, samples.js
+    g6pd/  ← tab `g6pd` "G6PD check" [Onc & heme]: app.js, index.html
+    hah/  ← tab `hah` "Hospital at Home" [Admit & discharge]: app.js, criteria-loader.js, hah-matrices.js, index.html
+    hahabx/  ← tab `hahabx` "HaH antibiotics (home IV)" [Infection]: app.js, index.html, rules.js
+    hip/  ← tab `hip` "Hip fracture" [Admit & discharge]: app.js, chart.js, index.html, note.js, rules.js, samples.js
+    hypona/  ← tab `hypona` "Sodium (hypo / hyper)" [Kidney]: app.js, chart.js, extras.js, hyper.js, hyperui.js, index.html, interact.js, note.js, rules.js, samples.js
+    ibd/  ← tab `ibd` "IBD flowsheet (Crohn/UC)" [GI & endo]: app.js, asuc.js, chart.js, data.js, eim.js, index.html, labcards.js, pathway.js, rules.js, samples.js, surgery.js, tdm.js, vte.js
+    ild/  ← tab `ild` "ILD (interstitial lung disease)" [Heart & lung]: app.js, chart.js, content.js, index.html, rules.js, samples.js
+    infections/  ← tab `inf` "Infections by site" [Infection]: app.js, demo-patients.js, index.html, infections-data.js
+    labs/  ← tab `labs` "Labs" [Chart]: app.js, index.html
+    liver/  ← tab `liver` "Liver (cirrhosis)" [GI & endo]: app.js, chart.js, clinical.js, extras.js, index.html, interact.js, note.js, rules.js, samples.js, scores.js
+    lytes/  ← tab `lytes` "Electrolytes (K, PO4, Ca, Mg)" [Kidney]: app.js, chart.js, hypercalcemia.html, index.html, infosheets.js, magnesium.html, phosphate.html, potassium.html, reference.js, rules.js, samples.js
+    meds/  ← tab `meds` "Meds review (Beers)" [Safety]: app.js, beers-data.js, index.html
+    mobility/  ← tab `mobility` "Mobility & discharge" [Admit & discharge]: app.js, chart.js, index.html, note.js, rules.js, samples.js
+    neuro/  ← tab `neuro` "Neuro (non-stroke)" [Neuro]: app.js, chart.js, index.html, reference.js, rules.js, samples.js
+    notes/  ← tab `notes` "Notes" [Chart]: app.js, index.html
+    onc/  ← tab `onc` "Oncology (common cancers)" [Onc & heme]: app.js, chart.js, content.js, druglist.js, drugs.js, index.html, prostate-drugs.html, rules.js, samples.js
+    opioid/  ← tab `opioid` "Opioid safety" [Safety]: index.html, opioid-mock.js, opioid.js
+    pain/  ← tab `pain` "Pain management" [Safety]: app.js, demo-patients.js, drugs.js, index.html
+    pc/  ← tab `pc` "Peritoneal carcinomatosis" [Onc & heme]: app.js, chart.js, index.html, rules.js, samples.js
+    pd/  ← tab `pd` "Parkinson disease" [Neuro]: app.js, chart.js, index.html, note.js, rules.js, samples.js
+    pleural/  ← tab `pleural` "Pleural effusion" [Heart & lung]: app.js, chart.js, index.html, rules.js, samples.js
+    plist/  ← tab `plist` "Patient list (screenshot)" [Pinned]: chart.js, daily.js, dailyui.js, index.html, parse.js, xlsx.js
+    rbc/  ← tab `rbc` "Red cell transfusion" [Onc & heme]: app.js, chart.js, index.html, rules.js, samples.js
+    risk/  ← tab `risk` "Risk screen" [Safety]: app.js, index.html, rules.js
+    round/  ← tab `round` "Rounding notebook" [Pinned]: index.html
+    sbo/  ← tab `sbo` "Small bowel obstruction (SBO)" [GI & endo]: app.js, chart.js, index.html, rules.js, samples.js
+    seizure/  ← tab `seizure` "Seizure" [Neuro]: aed-data.js, app.js, demo-patients.js, index.html, mv2351-fill.js
+    serology/  ← tab `sero` "Autoimmune serology" [Onc & heme]: app.js, criteria.js, demo.js, engine.js, index.html, order-guide.js
+    stroke/  ← tab `stroke` "Stroke follow-up" [Neuro]: index.html, interact.js, stroke-criteria.js, stroke-mock.js, stroke.js
+    supp/  ← tab `supp` "Supplement interactions" [Safety]: app.js, index.html, rules.js
+    today/  ← tab `today` "Today (what changed)" [Pinned]: app.js, index.html
+    tox/  ← tab `tox` "Oncology toxicity" [Onc & heme]: app.js, index.html, test-patients.js, toxicity-data.js
+    transplant/  ← tab `ktx` "Kidney transplant" [Kidney]: app.js, chart.js, engine.js, index.html, infections.js, npo.js, rules-data.js, samples.js
+    watch/  ← tab `watch` "Watch-ahead" [Chart]: ai-config.js, ai.js, app.js, chart.js, dx.js, index.html, rules.js, samples.js, secondlook.js, sl-ui.js
+    withdrawal/  ← tab `withdrawal` "Withdrawal (alcohol, opioids, GHB…)" [Safety]: app.js, chart.js, index.html, rules.js, samples.js
+    wound/  ← tab `wound` "Wound care" [Safety]: index.html
+```
+
+## Tab key → folder → test lookup (all 68 tabs; generated 2026-12-01 from `shell.js` `TOOLS` + `ls tests/`)
+**RULE: when the user mentions a tab name or key (e.g. `acls`, `abx`, `round`, `hahabx`), go straight to `hospitalist-toolkit/tools/<dir>/` and `hospitalist-toolkit/tests/test_<key>.js` using the table below. Do NOT search the repository.**
+Caveats the table resolves: (1) the folder name is NOT always the key: `crit`→`critical/`, `inf`→`infections/`, `bsab`→`bispecific/`, `ktx`→`transplant/`, `dm`→`diabetes/`, `sero`→`serology/`, and `echo` lives outside the toolkit at `/echo/index.html`. (2) 38 of the 68 tabs have a test file (named `test_<key>.js`, `test_<folder>.js` or by feature); the other 30 have none, so say so rather than hunting. (3) Some tests are named by feature, listed below (`test_round_*.js`, `test_forms_*.js`, …). (4) Tests are plain Node scripts in `hospitalist-toolkit/tests/` (run `node tests/test_<name>.js` from `hospitalist-toolkit/`); `tests/fixtures/` holds their inputs. (5) Tool files: `index.html` always; `app.js`/`rules.js`/`chart.js`/`samples.js` only where marked, otherwise see the directory tree above for the real filenames.
+
+Cross-cutting tests (no single tab): `test_suggest.js` (suggest.js), `test_overlay.js` (pdf-overlay.js), `test_extract.js` (pdf-extract.js), `test_imaging.js`, `test_consult_widget.js` (consult-widget.js).
+
+| Key | Folder `tools/…` | index | app | rules | chart | samples | Test(s) in `tests/` |
+|---|---|---|---|---|---|---|---|
+| `today` | `today/` | ✓ | ✓ | – | – | – | none |
+| `plist` | `plist/` | ✓ | – | – | ✓ | – | `test_plist.js`, `test_daily.js` |
+| `round` | `round/` | ✓ | – | – | – | – | `test_round_*.js`, `test_notebook_sync.js` |
+| `labs` | `labs/` | ✓ | ✓ | – | – | – | none |
+| `crit` | `critical/` | ✓ | ✓ | – | – | – | none |
+| `notes` | `notes/` | ✓ | ✓ | – | – | – | none |
+| `exam` | `exam/` | ✓ | ✓ | – | – | – | none |
+| `deprx` | `deprx/` | ✓ | ✓ | ✓ | ✓ | ✓ | `test_deprx.js` |
+| `meds` | `meds/` | ✓ | ✓ | – | – | – | none |
+| `ddi` | `ddi/` | ✓ | ✓ | ✓ | – | – | `test_ddi.js` |
+| `supp` | `supp/` | ✓ | ✓ | ✓ | – | – | `test_supp.js` |
+| `g6pd` | `g6pd/` | ✓ | ✓ | – | – | – | none |
+| `risk` | `risk/` | ✓ | ✓ | ✓ | – | – | none |
+| `wound` | `wound/` | ✓ | – | – | – | – | none |
+| `opioid` | `opioid/` | ✓ | – | – | – | – | none |
+| `withdrawal` | `withdrawal/` | ✓ | ✓ | ✓ | ✓ | ✓ | `test_withdrawal.js` |
+| `pain` | `pain/` | ✓ | ✓ | – | – | – | none |
+| `abx` | `abx/` | ✓ | – | – | – | – | none |
+| `abxmap` | `abxmap/` | ✓ | ✓ | ✓ | ✓ | ✓ | `test_abxmap.js` |
+| `hahabx` | `hahabx/` | ✓ | ✓ | ✓ | – | – | `test_hahabx.js` |
+| `fuo` | `fuo/` | ✓ | ✓ | ✓ | ✓ | ✓ | `test_fuo.js` |
+| `asplenia` | `asplenia/` | ✓ | ✓ | ✓ | ✓ | ✓ | `test_asplenia.js` |
+| `rbc` | `rbc/` | ✓ | ✓ | ✓ | ✓ | ✓ | `test_rbc.js` |
+| `covid` | `covid/` | ✓ | ✓ | ✓ | ✓ | ✓ | `test_covid.js` |
+| `inf` | `infections/` | ✓ | ✓ | – | – | – | none |
+| `cw` | `cw/` | ✓ | – | – | – | – | none |
+| `dx` | `dx/` | ✓ | – | – | – | – | none |
+| `ed` | `ed/` | ✓ | ✓ | – | – | – | none |
+| `hah` | `hah/` | ✓ | ✓ | – | – | – | `test_hah_matrices.js` |
+| `calc` | `calc/` | ✓ | – | – | – | – | none |
+| `ai` | `ai/` | ✓ | ✓ | – | – | – | none |
+| `pc` | `pc/` | ✓ | ✓ | ✓ | ✓ | ✓ | `test_pc.js` |
+| `ild` | `ild/` | ✓ | ✓ | ✓ | ✓ | ✓ | `test_ild.js` |
+| `onc` | `onc/` | ✓ | ✓ | ✓ | ✓ | ✓ | `test_onc.js` |
+| `tox` | `tox/` | ✓ | ✓ | – | – | – | none |
+| `watch` | `watch/` | ✓ | ✓ | ✓ | ✓ | ✓ | `test_secondlook.js` |
+| `bsab` | `bispecific/` | ✓ | ✓ | ✓ | ✓ | ✓ | none |
+| `ibd` | `ibd/` | ✓ | ✓ | ✓ | ✓ | ✓ | none |
+| `liver` | `liver/` | ✓ | ✓ | ✓ | ✓ | ✓ | `test_liver.js` |
+| `cryo` | `cryo/` | ✓ | ✓ | – | – | – | none |
+| `sbo` | `sbo/` | ✓ | ✓ | ✓ | ✓ | ✓ | `test_sbo.js` |
+| `hypona` | `hypona/` | ✓ | ✓ | ✓ | ✓ | ✓ | `test_hypona.js`, `test_hyperna.js` |
+| `hip` | `hip/` | ✓ | ✓ | ✓ | ✓ | ✓ | `test_hip.js` |
+| `consult` | `consult/` | ✓ | ✓ | ✓ | ✓ | ✓ | `test_consult.js` |
+| `mobility` | `mobility/` | ✓ | ✓ | ✓ | ✓ | ✓ | `test_mobility.js` |
+| `discharge` | `discharge/` | ✓ | ✓ | ✓ | ✓ | ✓ | `test_discharge.js` |
+| `dcclinic` | `dcclinic/` | ✓ | ✓ | ✓ | – | ✓ | `test_dcclinic.js` |
+| `pd` | `pd/` | ✓ | ✓ | ✓ | ✓ | ✓ | `test_pd.js` |
+| `dementia` | `dementia/` | ✓ | ✓ | – | – | – | none |
+| `aki` | `aki/` | ✓ | ✓ | ✓ | ✓ | ✓ | `test_aki.js` |
+| `as` | `as/` | ✓ | – | – | – | – | none |
+| `echo` | `../echo/` (outside toolkit) | ✓ | – | – | – | – | none |
+| `chf` | `chf/` | ✓ | ✓ | ✓ | ✓ | ✓ | `test_chf.js` |
+| `acs` | `acs/` | ✓ | ✓ | ✓ | ✓ | ✓ | `test_acs.js` |
+| `pleural` | `pleural/` | ✓ | ✓ | ✓ | ✓ | ✓ | `test_pleural.js` |
+| `af` | `af/` | ✓ | ✓ | ✓ | ✓ | ✓ | `test_af.js` |
+| `acls` | `acls/` | ✓ | ✓ | ✓ | ✓ | ✓ | `test_acls.js` |
+| `lytes` | `lytes/` | ✓ | ✓ | ✓ | ✓ | ✓ | `test_lytes.js` |
+| `acidbase` | `acidbase/` | ✓ | ✓ | ✓ | ✓ | ✓ | `test_acidbase.js` |
+| `ktx` | `transplant/` | ✓ | ✓ | – | ✓ | ✓ | `test_transplant.js` |
+| `dm` | `diabetes/` | ✓ | – | – | – | – | none |
+| `stroke` | `stroke/` | ✓ | – | – | – | – | none |
+| `seizure` | `seizure/` | ✓ | ✓ | – | – | – | none |
+| `neuro` | `neuro/` | ✓ | ✓ | ✓ | ✓ | ✓ | `test_neuro.js` |
+| `edr` | `edr/` | ✓ | – | – | – | – | none |
+| `sero` | `serology/` | ✓ | ✓ | – | – | – | `test_serology_criteria.js`, `test_serology_pdfs.js` |
+| `ae` | `ae/` | ✓ | ✓ | – | – | – | none |
+| `forms` | `forms/` | ✓ | ✓ | – | – | – | `test_forms_*.js` |
+
+## Commit and push rule (standing instruction)
+- After **every edit**, commit and push immediately, without asking. Push to the session's `claude/*` branch only; never push to `main` directly.
+- `.github/workflows/auto-merge-claude.yml` merges every pushed `claude/**` branch into `main` and deletes the branch. Anywhere the shortcuts above say "push to main", that means push the `claude/*` branch and let the workflow merge it.
+- If the workflow merge conflicts, the run fails and the branch is kept: tell the user instead of forcing anything.

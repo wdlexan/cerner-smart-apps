@@ -1,0 +1,41 @@
+name: Auto-merge claude/* into main
+
+# Whenever a claude/** branch is pushed, merge that exact commit into main and delete the branch.
+# If the merge conflicts (or main rejects the push), the job fails and the branch is kept for a human.
+on:
+  push:
+    branches: ['claude/**']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: auto-merge-claude
+  cancel-in-progress: false
+
+jobs:
+  merge:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Merge into main and delete the branch
+        env:
+          BRANCH: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin main
+          git checkout -B main origin/main
+          if git merge-base --is-ancestor "$SHA" main; then
+            echo "$BRANCH is already in main."
+          else
+            git merge --no-ff "$SHA" -m "Merge $BRANCH into main"
+            git push origin main
+          fi
+          # Delete only if the branch still points at the commit we merged (a newer push would start its own run).
+          git push origin --delete "$BRANCH" --force-with-lease="refs/heads/$BRANCH:$SHA" || echo "Branch moved or already gone; left as is."
