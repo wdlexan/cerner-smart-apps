@@ -28,6 +28,7 @@ header input{padding:3px 5px;border-radius:4px;border:0}
 button{font:inherit;cursor:pointer;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:6px;padding:5px 10px}
 button:hover{border-color:var(--acc)}
 button.pri{background:var(--acc);color:#fff;border-color:var(--acc)}
+a.pri{font:inherit;cursor:pointer;border:1px solid var(--acc);background:var(--acc);color:#fff;border-radius:6px;padding:5px 10px;text-decoration:none;display:inline-block}
 button.sm{padding:2px 7px;font-size:12px}
 button.x{border:0;background:none;color:var(--mut);font-size:16px;padding:0 6px}
 button.x:hover{color:var(--red)}
@@ -874,10 +875,15 @@ document.addEventListener('paste',e=>{if(S.view||S.tab!=='labs'||!curP())return;
 /* ---- Tools for this patient: find a toolkit tool, keep it pinned for this patient, open it filled with this patient's labs/meds/notes ---- */
 function tkParent(){try{if(window.parent!==window&&typeof window.parent.TKOpenForNotebook==='function')return window.parent;}catch(e){}return null;}
 function tkTools(){const w=tkParent();try{return w?w.TKToolList():[];}catch(e){return [];}}
-function toolBar(p){const list=tkTools();if(!list.length)return '';const pins=(p.tools||[]).map(k=>list.find(t=>t.key===k)).filter(Boolean);
+const ADM_PROMPT=`Act as an experienced hospitalist. Using the information below (HPI, past history, medications, allergies, exam, labs, imaging), write a concise admission note with these headings: Chief complaint; HPI; Past medical/surgical history; Home medications; Allergies; Social/functional history; Review of systems; Physical exam; Data (labs, imaging, ECG); Assessment (one-line summary); Problem-based plan (numbered, with diagnosis, rationale, orders, and contingencies); VTE prophylaxis; Code status/MOST; Disposition and anticipated length of stay. Do not invent findings; write "not documented" where information is missing.
+
+[PASTE PATIENT INFORMATION HERE]`;
+function admNoteCopy(){try{navigator.clipboard.writeText(ADM_PROMPT).catch(()=>{});}catch(e){}toast('Admission note prompt copied — paste into Copilot');}
+function admNoteBtn(){return `<a class="pri" href="https://copilot.cloud.microsoft/chat" target="_blank" rel="noopener noreferrer" onclick="admNoteCopy()" style="margin-left:5px">Create admission note</a>`;}
+function toolBar(p){const list=tkTools();if(!list.length)return admNoteBtn();const pins=(p.tools||[]).map(k=>list.find(t=>t.key===k)).filter(Boolean);
   return `<span class="ptools" style="display:inline-flex;flex-wrap:wrap;gap:5px;align-items:center;margin-left:10px;position:relative">
     ${pins.map(t=>`<span class="chip" style="display:inline-flex;align-items:center;gap:4px;cursor:pointer" title="Open ${esc(t.label)} with this patient's labs, meds and notes"><span onclick="openTool('${t.key}')">🔧 ${esc(t.label.replace(/\s*\(.*?\)\s*/g,' ').trim())}</span><span onclick="unpinTool('${t.key}')" title="Remove from this patient" style="opacity:.6">✕</span></span>`).join('')}
-    <input id="ptoolq" type="search" placeholder="🔍 Find a tool for this patient" autocomplete="off" style="width:220px" oninput="toolMatches()" onkeydown="if(event.key==='Enter'){const b=document.querySelector('#ptoolres button');if(b)b.click();}else if(event.key==='Escape'){this.value='';toolMatches();}" onblur="setTimeout(()=>{const r=document.getElementById('ptoolres');if(r)r.hidden=true;},200)">
+    <input id="ptoolq" type="search" placeholder="🔍 Find a tool for this patient" autocomplete="off" style="width:220px" oninput="toolMatches()" onkeydown="if(event.key==='Enter'){const b=document.querySelector('#ptoolres button');if(b)b.click();}else if(event.key==='Escape'){this.value='';toolMatches();}" onblur="setTimeout(()=>{const r=document.getElementById('ptoolres');if(r)r.hidden=true;},200)">${admNoteBtn()}
     <div id="ptoolres" hidden style="position:absolute;top:100%;right:0;z-index:30;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.15);min-width:280px;max-height:320px;overflow:auto"></div></span>`;}
 function toolMatches(){const q=document.getElementById('ptoolq'),res=document.getElementById('ptoolres');if(!q||!res)return;
   const norm=x=>String(x||'').toLowerCase().replace(/[^a-z0-9]+/g,' ');const words=norm(q.value).split(' ').filter(Boolean);
