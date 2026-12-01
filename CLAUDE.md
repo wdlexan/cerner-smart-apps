@@ -227,3 +227,8 @@ Cross-cutting tests (no single tab): `test_suggest.js` (suggest.js), `test_overl
 | `sero` | `serology/` | ✓ | ✓ | – | – | – | `test_serology_criteria.js`, `test_serology_pdfs.js` |
 | `ae` | `ae/` | ✓ | ✓ | – | – | – | none |
 | `forms` | `forms/` | ✓ | ✓ | – | – | – | `test_forms_*.js` |
+
+## Commit and push rule (standing instruction)
+- After **every edit**, commit and push immediately, without asking. Push to the session's `claude/*` branch only; never push to `main` directly.
+- `.github/workflows/auto-merge-claude.yml` merges every pushed `claude/**` branch into `main` and deletes the branch. Anywhere the shortcuts above say "push to main", that means push the `claude/*` branch and let the workflow merge it.
+- If the workflow merge conflicts, the run fails and the branch is kept: tell the user instead of forcing anything.
