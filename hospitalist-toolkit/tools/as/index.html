@@ -667,8 +667,9 @@ function nbSave(){nbT=null;if(!nbPid||!nbLive)return;
     else p.echoAS={raw,vals,edited,peakVelocity:v.vmax,meanGradient:v.mg,valveArea:v.ava,computedGrade:R.type==='none'?null:R.label,gradeType:R.type,savedAt:Date.now()};
     S.savedAt=Date.now();localStorage.setItem(NB_KEY,JSON.stringify(S))}catch(e){}}
 function nbQueue(){if(nbPid&&nbLive){clearTimeout(nbT);nbT=setTimeout(nbSave,250)}}
-function nbRestore(){if(!nbPid)return;
-  try{const e=(nbPatient(JSON.parse(localStorage.getItem(NB_KEY)||'null'))||{}).echoAS;if(!e)return;
+function nbRestore(){if(!nbPid){$('sampleNote').textContent+=' (Not on a Rounding notebook patient, so this echo will not be saved.)';return}
+  try{const S=JSON.parse(localStorage.getItem(NB_KEY)||'null');if(!nbPatient(S)){$('sampleNote').textContent+=' (Rounding notebook patient not found in this browser, so nothing is saved.)';return}
+    const e=nbPatient(S).echoAS;if(!e){$('sampleNote').textContent+=' (Rounding notebook patient: no echo saved yet. Paste or enter one and it is kept automatically.)';return}
     $('paste').value=e.raw||'';for(const [k] of F){$('f_'+k).value=(e.vals||{})[k]||'';$('s_'+k).textContent=(e.edited||[]).includes(k)?' edited':((e.vals||{})[k]?' saved':'')}
     $('sampleNote').textContent='Echo restored from the Rounding notebook'+(e.savedAt?' (saved '+new Date(e.savedAt).toLocaleString()+')':'')+'. Check the values below.';update()}catch(x){}}
 document.addEventListener('input',nbQueue);document.addEventListener('change',nbQueue);
