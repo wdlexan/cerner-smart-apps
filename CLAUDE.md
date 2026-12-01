@@ -150,3 +150,80 @@ hospitalist-toolkit/: consult-widget.js, index.html, launch-standalone.html, lau
     withdrawal/  ← tab `withdrawal` "Withdrawal (alcohol, opioids, GHB…)" [Safety]: app.js, chart.js, index.html, rules.js, samples.js
     wound/  ← tab `wound` "Wound care" [Safety]: index.html
 ```
+
+## Tab key → folder → test lookup (all 68 tabs; generated 2026-12-01 from `shell.js` `TOOLS` + `ls tests/`)
+**RULE: when the user mentions a tab name or key (e.g. `acls`, `abx`, `round`, `hahabx`), go straight to `hospitalist-toolkit/tools/<dir>/` and `hospitalist-toolkit/tests/test_<key>.js` using the table below. Do NOT search the repository.**
+Caveats the table resolves: (1) the folder name is NOT always the key: `crit`→`critical/`, `inf`→`infections/`, `bsab`→`bispecific/`, `ktx`→`transplant/`, `dm`→`diabetes/`, `sero`→`serology/`, and `echo` lives outside the toolkit at `/echo/index.html`. (2) 38 of the 68 tabs have a test file (named `test_<key>.js`, `test_<folder>.js` or by feature); the other 30 have none, so say so rather than hunting. (3) Some tests are named by feature, listed below (`test_round_*.js`, `test_forms_*.js`, …). (4) Tests are plain Node scripts in `hospitalist-toolkit/tests/` (run `node tests/test_<name>.js` from `hospitalist-toolkit/`); `tests/fixtures/` holds their inputs. (5) Tool files: `index.html` always; `app.js`/`rules.js`/`chart.js`/`samples.js` only where marked, otherwise see the directory tree above for the real filenames.
+
+Cross-cutting tests (no single tab): `test_suggest.js` (suggest.js), `test_overlay.js` (pdf-overlay.js), `test_extract.js` (pdf-extract.js), `test_imaging.js`, `test_consult_widget.js` (consult-widget.js).
+
+| Key | Folder `tools/…` | index | app | rules | chart | samples | Test(s) in `tests/` |
+|---|---|---|---|---|---|---|---|
+| `today` | `today/` | ✓ | ✓ | – | – | – | none |
+| `plist` | `plist/` | ✓ | – | – | ✓ | – | `test_plist.js`, `test_daily.js` |
+| `round` | `round/` | ✓ | – | – | – | – | `test_round_*.js`, `test_notebook_sync.js` |
+| `labs` | `labs/` | ✓ | ✓ | – | – | – | none |
+| `crit` | `critical/` | ✓ | ✓ | – | – | – | none |
+| `notes` | `notes/` | ✓ | ✓ | – | – | – | none |
+| `exam` | `exam/` | ✓ | ✓ | – | – | – | none |
+| `deprx` | `deprx/` | ✓ | ✓ | ✓ | ✓ | ✓ | `test_deprx.js` |
+| `meds` | `meds/` | ✓ | ✓ | – | – | – | none |
+| `ddi` | `ddi/` | ✓ | ✓ | ✓ | – | – | `test_ddi.js` |
+| `supp` | `supp/` | ✓ | ✓ | ✓ | – | – | `test_supp.js` |
+| `g6pd` | `g6pd/` | ✓ | ✓ | – | – | – | none |
+| `risk` | `risk/` | ✓ | ✓ | ✓ | – | – | none |
+| `wound` | `wound/` | ✓ | – | – | – | – | none |
+| `opioid` | `opioid/` | ✓ | – | – | – | – | none |
+| `withdrawal` | `withdrawal/` | ✓ | ✓ | ✓ | ✓ | ✓ | `test_withdrawal.js` |
+| `pain` | `pain/` | ✓ | ✓ | – | – | – | none |
+| `abx` | `abx/` | ✓ | – | – | – | – | none |
+| `abxmap` | `abxmap/` | ✓ | ✓ | ✓ | ✓ | ✓ | `test_abxmap.js` |
+| `hahabx` | `hahabx/` | ✓ | ✓ | ✓ | – | – | `test_hahabx.js` |
+| `fuo` | `fuo/` | ✓ | ✓ | ✓ | ✓ | ✓ | `test_fuo.js` |
+| `asplenia` | `asplenia/` | ✓ | ✓ | ✓ | ✓ | ✓ | `test_asplenia.js` |
+| `rbc` | `rbc/` | ✓ | ✓ | ✓ | ✓ | ✓ | `test_rbc.js` |
+| `covid` | `covid/` | ✓ | ✓ | ✓ | ✓ | ✓ | `test_covid.js` |
+| `inf` | `infections/` | ✓ | ✓ | – | – | – | none |
+| `cw` | `cw/` | ✓ | – | – | – | – | none |
+| `dx` | `dx/` | ✓ | – | – | – | – | none |
+| `ed` | `ed/` | ✓ | ✓ | – | – | – | none |
+| `hah` | `hah/` | ✓ | ✓ | – | – | – | `test_hah_matrices.js` |
+| `calc` | `calc/` | ✓ | – | – | – | – | none |
+| `ai` | `ai/` | ✓ | ✓ | – | – | – | none |
+| `pc` | `pc/` | ✓ | ✓ | ✓ | ✓ | ✓ | `test_pc.js` |
+| `ild` | `ild/` | ✓ | ✓ | ✓ | ✓ | ✓ | `test_ild.js` |
+| `onc` | `onc/` | ✓ | ✓ | ✓ | ✓ | ✓ | `test_onc.js` |
+| `tox` | `tox/` | ✓ | ✓ | – | – | – | none |
+| `watch` | `watch/` | ✓ | ✓ | ✓ | ✓ | ✓ | `test_secondlook.js` |
+| `bsab` | `bispecific/` | ✓ | ✓ | ✓ | ✓ | ✓ | none |
+| `ibd` | `ibd/` | ✓ | ✓ | ✓ | ✓ | ✓ | none |
+| `liver` | `liver/` | ✓ | ✓ | ✓ | ✓ | ✓ | `test_liver.js` |
+| `cryo` | `cryo/` | ✓ | ✓ | – | – | – | none |
+| `sbo` | `sbo/` | ✓ | ✓ | ✓ | ✓ | ✓ | `test_sbo.js` |
+| `hypona` | `hypona/` | ✓ | ✓ | ✓ | ✓ | ✓ | `test_hypona.js`, `test_hyperna.js` |
+| `hip` | `hip/` | ✓ | ✓ | ✓ | ✓ | ✓ | `test_hip.js` |
+| `consult` | `consult/` | ✓ | ✓ | ✓ | ✓ | ✓ | `test_consult.js` |
+| `mobility` | `mobility/` | ✓ | ✓ | ✓ | ✓ | ✓ | `test_mobility.js` |
+| `discharge` | `discharge/` | ✓ | ✓ | ✓ | ✓ | ✓ | `test_discharge.js` |
+| `dcclinic` | `dcclinic/` | ✓ | ✓ | ✓ | – | ✓ | `test_dcclinic.js` |
+| `pd` | `pd/` | ✓ | ✓ | ✓ | ✓ | ✓ | `test_pd.js` |
+| `dementia` | `dementia/` | ✓ | ✓ | – | – | – | none |
+| `aki` | `aki/` | ✓ | ✓ | ✓ | ✓ | ✓ | `test_aki.js` |
+| `as` | `as/` | ✓ | – | – | – | – | none |
+| `echo` | `../echo/` (outside toolkit) | ✓ | – | – | – | – | none |
+| `chf` | `chf/` | ✓ | ✓ | ✓ | ✓ | ✓ | `test_chf.js` |
+| `acs` | `acs/` | ✓ | ✓ | ✓ | ✓ | ✓ | `test_acs.js` |
+| `pleural` | `pleural/` | ✓ | ✓ | ✓ | ✓ | ✓ | `test_pleural.js` |
+| `af` | `af/` | ✓ | ✓ | ✓ | ✓ | ✓ | `test_af.js` |
+| `acls` | `acls/` | ✓ | ✓ | ✓ | ✓ | ✓ | `test_acls.js` |
+| `lytes` | `lytes/` | ✓ | ✓ | ✓ | ✓ | ✓ | `test_lytes.js` |
+| `acidbase` | `acidbase/` | ✓ | ✓ | ✓ | ✓ | ✓ | `test_acidbase.js` |
+| `ktx` | `transplant/` | ✓ | ✓ | – | ✓ | ✓ | `test_transplant.js` |
+| `dm` | `diabetes/` | ✓ | – | – | – | – | none |
+| `stroke` | `stroke/` | ✓ | – | – | – | – | none |
+| `seizure` | `seizure/` | ✓ | ✓ | – | – | – | none |
+| `neuro` | `neuro/` | ✓ | ✓ | ✓ | ✓ | ✓ | `test_neuro.js` |
+| `edr` | `edr/` | ✓ | – | – | – | – | none |
+| `sero` | `serology/` | ✓ | ✓ | – | – | – | `test_serology_criteria.js`, `test_serology_pdfs.js` |
+| `ae` | `ae/` | ✓ | ✓ | – | – | – | none |
+| `forms` | `forms/` | ✓ | ✓ | – | – | – | `test_forms_*.js` |
