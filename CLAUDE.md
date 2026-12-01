@@ -37,3 +37,24 @@ When I start a message with one of these shortcut commands, expand and execute t
 
 - **`/inspect [FILE_PATH] | [FUNCTION_NAME] | [QUESTION]`**
   In `[FILE_PATH]`, inspect only `[FUNCTION_NAME]` and answer `[QUESTION]` in 3 bullet points. Do not edit or push yet.
+
+## UI → file/function map (all in `hospitalist-toolkit/tools/round/index.html`)
+**Rounding notebook → Admission tab → "Paste contact info"**
+
+| UI element | Location (approx. line) | Code |
+|---|---|---|
+| Admission tab renderer | ~1348 | `VIEWS.admission(p)` |
+| "Paste contact info" section + textarea (`data-b="contactRaw"`) | ~1351 | `sec('Paste contact info', …)` |
+| Drag-drop screenshot onto box | ~1351 | `ondrop` → `contactShotFiles(files)` |
+| "Add contacts" button | ~1352 | `addContactsFromBox()` (~1746) |
+| "📷 Read a screenshot" button / `#conInfoShot` file input | ~1352 | `contactShotFiles()` (~1754) |
+| Ctrl+V screenshot paste (Admission tab only) | ~1751 | global `document` `paste` listener |
+| Screenshot OCR | ~758 / ~1835 | `loadTess()` / `ocrRows(f)` (Tesseract) |
+| Text parsing → one line per person | ~1725–1745 | `cardClean()`, `parseContacts()`, `ROLE_RE`, `REL_RE`, `PH_ALL` |
+| "Saved contacts" textarea (`data-b="basics.contacts"`) | ~1353 | stored in `p.basics.contacts` (dupes skipped by last-10-digit phone match) |
+| Raw pasted text storage | ~217 | `p.contactRaw` (cleared after Add) |
+| Patient-list contact column | ~1710–1720, ~1779 | `contactItems(p)`, `contactCell(p)` (falls back to NOK/SDM lines in admission note) |
+| Basics tab "People" field | ~1420 | `basics.contacts` (same data) |
+| Consult/summary output | ~1888, ~2030 | `Contacts:` line; list `contact:` field |
+
+Line numbers drift; grep the function names.
