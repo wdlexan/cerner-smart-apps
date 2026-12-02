@@ -110,10 +110,12 @@ table.mt tr.mchg td{background:#fdecea}
 .tplbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:2px 0 6px}.tplpill{display:inline-flex;border:1px solid #bfdfe4;border-radius:14px;overflow:hidden;background:var(--acc2)}.tplpill button{border:0;background:transparent;color:var(--acc);font-size:12px;padding:3px 9px;cursor:pointer}.tplpill .tplcp{border-left:1px solid #bfdfe4;padding:3px 7px}.tplpill button:hover{background:#d4ebef}
 .probcard.act{background:#fefce8;border:1px solid #fde68a;border-radius:8px;padding:10px 12px;margin-bottom:10px}.probcard.act input,.probcard.act textarea,.probcard.act select{background:#fff}
 .nudge{background:#fffbeb;border:1px solid #fde68a;border-left:5px solid #d97706;border-radius:8px;padding:8px 12px;margin-bottom:8px}.rdybar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px}.rdy{border:1px solid;border-radius:14px;padding:3px 10px;font:inherit;font-size:12px;cursor:pointer;background:#fff;text-align:left}.rdy small{display:block;font-size:10.5px;opacity:.85}.rdy.ok{background:#dcfce7;border-color:#16a34a;color:#14532d}.rdy.warn{background:#fef3c7;border-color:#d97706;color:#78350f}.rdy.bad{background:#fee2e2;border-color:#dc2626;color:#7f1d1d}.rdy.todo{background:#f1f5f9;border-color:#cbd5e1;color:#475569}.scrow{display:flex;gap:8px;align-items:center;margin:2px 0}
+.ppills{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}.ppill{border:2px solid var(--c);color:var(--c);background:#fff;border-radius:16px;padding:4px 16px;font:inherit;font-weight:600;cursor:pointer}.ppill.on{background:var(--c);color:#fff}.ppill small{font-weight:400;opacity:.85}.psum{background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin-bottom:8px;display:flex;flex-direction:column;gap:4px}.pbadge{display:inline-block;border:1px solid;border-radius:12px;padding:0 8px;font-size:12px;font-weight:600;cursor:pointer;margin:0 4px 2px 0;white-space:nowrap}
 .labv{cursor:pointer;border-bottom:1px dashed var(--mut)}.labv:hover,.labv:focus{background:var(--acc2);outline:none}.labin{padding:1px 4px;font:inherit;width:auto}
 </style>
 <script src="../../js/diagnosis-templates.js?v=20261202c"></script>
 <script src="../../js/round-workflow.js?v=20261202d"></script>
+<script src="../../js/physio-tracker.js?v=20261202e"></script>
 </head>
 <body>
 <header>
@@ -220,7 +222,7 @@ function trunc(t,n){t=String(t||'').replace(/\s+/g,' ').trim();return t.length>n
 function template(){return {id:uid(),name:'',room:'',mrn:'',age:'',sex:'',dob:'',phn:'',address:'',phone:'',cell:'',admitDate:todayStr(),reason:'',status:'active',
   admission:{raw:'',oneLiner:'',summary:'',problems:[],detected:null,meds:[],medsRaw:''},labs:[],labsRaw:'',labsAbnOnly:false,
   basics:{code:'',allergies:'',vte:'',diet:'',mobility:'',mobilityNote:'',isolation:'',contacts:'',fp:'',consultants:'',lines:[],sdmName:'',sdmPhone:'',codeConfirmed:'',familyLog:''},
-  tools:[],autoProb:true,imaging:[],imagingRaw:'',contactRaw:'',imgFilter:'',consults:[],consultRaw:'',notes:[],noteDraft:{date:todayStr(),text:'',course:''},tasks:[],pending:[],abx:[],watch:[],
+  tools:[],physio:{note:'',summary:null,auto:'',override:'',short:'',updated:'',summarizedNote:'',todos:[]},autoProb:true,imaging:[],imagingRaw:'',contactRaw:'',imgFilter:'',consults:[],consultRaw:'',notes:[],noteDraft:{date:todayStr(),text:'',course:''},tasks:[],pending:[],abx:[],watch:[],
   discharge:{edd:'',dispo:'',barriers:'',diagnosis:'',checklist:{},custom:[],medChanges:[],followup:[],ptWatch:[]}};}
 function ensure(p){const t=template();(function merge(a,b){for(const k in b){if(a[k]===undefined)a[k]=b[k];else if(b[k]&&typeof b[k]==='object'&&!Array.isArray(b[k])&&a[k]&&typeof a[k]==='object')merge(a[k],b[k]);}})(p,t);return p;}
 const curP=()=>S.patients.find(p=>p.id===S.cur);
@@ -1497,13 +1499,13 @@ function renderMain(){
   if(!p){M.innerHTML=`<div class="card"><h2 style="margin-top:0">Rounding Notebook</h2><p>Add a patient on the left, paste the admission note, and press <b>Summarize admission</b>. Chart a short note each day; when you are done, press <b>Handover summary</b> or <b>Discharge summary</b> to compile everything.</p><p class="mut">Set your working week in the bar at the top so pending tests and antibiotic stop dates that fall after your week are flagged for handover.</p></div>`;return;}
   const c=counts(p);const hd=p.admitDate?diff(p.admitDate,todayStr())+1:null;
   const tabs=[['admission','Admission'],['meds',`Meds${p.admission.meds.length?' ('+p.admission.meds.length+')':''}`],['labs',`Labs${p.labs.length?' ('+labGroups(p).filter(x=>isAbn(x.latest)).length+' abnormal)':''}`],['imaging',`Imaging${(p.imaging||[]).length?' ('+p.imaging.length+')':''}`],['consults',`Consults${(()=>{const n=(p.consults||[]).reduce((a,c)=>a+c.recs.filter(r=>!r.done).length,0);return (p.consults||[]).length?' ('+p.consults.length+(n?' · '+n+' rec'+(n>1?'s':'')+' open':'')+')':'';})()}`],['basics','Basics'],['notes',`Daily notes${p.notes.length?' ('+p.notes.length+')':''}`],['problems',`Problems${(p.admission.problems||[]).length?' ('+probActive(p)+')':''}`],['watch',`Watch for${p.watch.length?' ('+p.watch.length+')':''}`],['tasks',`To-do${c.openTasks?' ('+c.openTasks+')':''}`],
-    ['pending',`Tests to review${c.pend?' ('+c.pend+')':''}`],['abx',`Antibiotics${c.abxA.length?' ('+c.abxA.length+')':''}`],['discharge','Discharge']];
+    ['pending',`Tests to review${c.pend?' ('+c.pend+')':''}`],['abx',`Antibiotics${c.abxA.length?' ('+c.abxA.length+')':''}`],['discharge','Discharge'],['physio',physioTabLabel(p)]].sort((a,b)=>PT_TAB_ORDER.indexOf(a[0])-PT_TAB_ORDER.indexOf(b[0]));
   M.innerHTML=`<div class="card"><div class="phead">
      ${B('room',p.room,'Room','text','','size="7" data-side="1"')} ${B('name',p.name,'Name','text','','size="18" data-side="1"')}
      ${B('mrn',p.mrn,'MRN','text','','size="10"')} ${B('age',p.age,'Age','text','','size="3"')}
      <select data-b="sex">${opt([['','Sex'],'M','F','X'],p.sex)}</select>
      <label class="mut">Admitted ${B('admitDate',p.admitDate,'','date','','data-side="1"')}</label>
-     ${hd!=null?`<span class="flag grn">Hospital day ${hd}</span>`:''}${p.nurse&&p.nurse.name?`<span class="flag ${nurseStale(p.nurse)?'amb':''}" title="${esc('Nurse from '+fmt(p.nurse.date)+' '+p.nurse.shift+' shift — edit on the Nurses tab')}" style="cursor:pointer" onclick="S.view='nurses';save();render()">RN: ${esc(p.nurse.name)}${p.nurse.phone?' ☎ '+esc(p.nurse.phone):''}</span>`:''}</div><div class="phead" style="margin-top:6px">
+     ${hd!=null?`<span class="flag grn">Hospital day ${hd}</span>`:''}<span id="physioHdr">${physioBadge(p)}</span>${p.nurse&&p.nurse.name?`<span class="flag ${nurseStale(p.nurse)?'amb':''}" title="${esc('Nurse from '+fmt(p.nurse.date)+' '+p.nurse.shift+' shift — edit on the Nurses tab')}" style="cursor:pointer" onclick="S.view='nurses';save();render()">RN: ${esc(p.nurse.name)}${p.nurse.phone?' ☎ '+esc(p.nurse.phone):''}</span>`:''}</div><div class="phead" style="margin-top:6px">
      <label class="mut">DOB ${B('dob',p.dob,'','date','','data-r="1"')}</label> ${B('phn',p.phn,'PHN (10 digits)','text','','size="13" inputmode="numeric"')}
      ${B('address',p.address,'Address: street, city, BC postal code','text','grow','style="flex:1;min-width:280px"')} ${B('phone',p.phone,'Home phone','text','','size="13" inputmode="tel"')} ${B('cell',p.cell,'Cell','text','','size="13" inputmode="tel"')}${p.phn&&!/^9\d{9}$/.test(String(p.phn).replace(/\D/g,''))?'<span class="flag amb">PHN should be 10 digits starting with 9</span>':''}${p.status!=='active'?'<span class="flag amb">Discharged</span>':''}
    </div>
@@ -1940,6 +1942,34 @@ document.addEventListener('toggle',e=>{const d=e.target;if(d&&d.dataset&&d.datas
 /* put the pieces on the existing tabs */
 (function(){const w=(k,f)=>{const o=VIEWS[k];VIEWS[k]=function(p){return f(o,p);};};
   w('watch',(o,p)=>nudgeCards(p)+o(p));w('pending',(o,p)=>loopChips(p)+o(p));w('basics',(o,p)=>readinessBar(p)+o(p)+gocSection(p));w('problems',(o,p)=>o(p)+scoresSection(p));})();
+/* ---- Physio / Mobility tab (logic: ../../js/physio-tracker.js, window.PT; state on p.physio, saved with the patient and in the JSON export) ---- */
+const PT_TAB_ORDER=['admission','basics','physio','labs','imaging','consults','notes','problems','watch','tasks','pending','meds','abx','discharge'];
+function physioTabLabel(p){const v=window.PT?PT.view(p.physio):null;return v?`Physio <span style="color:${v.hex}" aria-hidden="true">●</span> ${esc(v.name)}`:'Physio';}
+/* colour badge + short label ("Yellow: 1PA w/ 4WW"); inList: clicking opens that patient on the Physio tab */
+function physioBadge(p,inList){const v=window.PT?PT.view(p.physio):null;if(!v)return '';const go=inList?`S.tab='physio';listOpenP('${p.id}')`:`setTab('physio')`;
+  return `<span class="pbadge" style="color:${v.hex};border-color:${v.hex};background:${v.hex}1a" onclick="${go}" title="${esc(v.title+(v.manual?' (set by you)':' (from the PT note)'))}. Click to open the Physio tab">${esc(v.name+(v.short?': '+v.short:''))}</span>`;}
+function physioOutHtml(p){const f=PT.state(p),v=PT.view(f),eff=v?v.key:'';
+  const pills=PT.ORDER.map(k=>{const c=PT.COLORS[k];return `<button type="button" class="ppill${eff===k?' on':''}" style="--c:${c.hex}" onclick="physioPick('${k}')" title="${esc(c.title)}" aria-pressed="${eff===k}">${c.name}${f.auto===k&&f.override&&f.override!==k?' <small>auto</small>':''}</button>`;}).join('');
+  const sm=f.summary,row=(t,x)=>`<div><b>${t}</b> ${x?esc(x):'<span class="mut">not mentioned</span>'}</div>`;
+  const card=sm?`<div class="psum" style="border-left:5px solid ${v?v.hex:'#94a3b8'}">${row('Current Mobility / Transfers:',sm.mobility)}${row('Gait Aid &amp; Weight-Bearing:',sm.gait)}${row('PT Plan / Recommendation:',sm.plan)}</div>`:'<div class="mut">Paste a PT / OT note above and press Summarize &amp; Classify, or pick a colour.</div>';
+  return `<div class="ppills">${pills}${f.override?'<button type="button" class="sm" onclick="physioPick(\'\')">Back to auto</button>':''}</div>`
+    +(v?`<div class="mut" style="margin-bottom:6px"><b style="color:${v.hex}">${esc(v.name)}</b> — ${esc(v.title)}${v.manual?' · set by you'+(f.auto?' (note suggests '+esc(PT.COLORS[f.auto].name)+')':''):' · from the note'}${f.updated?' · '+esc(fmt(f.updated)):''}</div>`:'')+card
+    +`<div class="actions"><button type="button" class="pri" onclick="physioAddTodo()">Add PT To-Do</button><span class="mut">${v&&v.key?esc(PT.TODO[v.key]):'Pick a colour first.'}</span></div>`
+    +((f.todos||[]).length?`<div class="mut" style="margin-top:6px">Added to To-do: ${f.todos.slice(-3).map(t=>esc(fmt(t.date))+' ('+esc(PT.COLORS[t.color]?PT.COLORS[t.color].name:'')+')').join(', ')}</div>`:'');}
+VIEWS.physio=function(p){if(!window.PT)return sec('Physio','<div class="mut">The physio script (js/physio-tracker.js) did not load.</div>');const f=PT.state(p);
+  return sec('Last Physio / OT Note',`<textarea data-b="physio.note" rows="8" placeholder="Paste the latest PT / OT note, e.g. 1-person assist for transfers, ambulates 20 m with 4WW, WBAT. Continue inpatient PT.">${esc(f.note)}</textarea>
+    <div class="actions"><button type="button" class="pri" onclick="physioSummarize()">Summarize &amp; Classify</button><button type="button" class="sm" onclick="physioClear()">Clear note</button><span class="mut">Also runs when you paste or click away. It reads keywords only, so check the colour.</span></div>`,true)
+    +sec('Mobility status &amp; summary',`<div id="physioOut">${physioOutHtml(p)}</div>`,true);};
+/* repaint only the parts that show the status, so typing / focus in the note box is not disturbed */
+function physioRefresh(p){const o=document.getElementById('physioOut');if(o)o.innerHTML=physioOutHtml(p);const tb=document.querySelector(".tabs .tab[onclick=\"setTab('physio')\"]");if(tb)tb.innerHTML=physioTabLabel(p);const h=document.getElementById('physioHdr');if(h)h.innerHTML=physioBadge(p);}
+function physioSummarize(auto){const p=curP();if(!p||!window.PT)return;if(!(PT.state(p).note||'').trim()){if(!auto)toast('Paste a PT / OT note first.');return;}const r=PT.apply(p,todayStr());save();physioRefresh(p);
+  if(!auto)toast(r.color?'Classified '+PT.COLORS[r.color].name+' ('+PT.COLORS[r.color].title+'). Click another colour to change it.':'No mobility keywords found: pick a colour.');}
+function physioPick(k){const p=curP();if(!p||!window.PT)return;PT.setOverride(p,k);save();physioRefresh(p);}
+function physioClear(){const p=curP();if(!p||!window.PT)return;if(!confirmArm('physioclear'))return;const f=PT.state(p);f.note='';f.summary=null;f.auto='';f.override='';f.short='';f.summarizedNote='';f.updated='';save();renderMain();toast('Physio note cleared (To-dos already added stay on the To-do list).');}
+function physioAddTodo(){const p=curP();if(!p||!window.PT)return;const r=PT.addTodo(p,todayStr());if(!r){toast('Pick a status colour (or summarize a note) first.');return;}
+  if(r.dup){toast('That PT To-do is already on the list.');return;}save();renderMain();toast('Added to To-do: '+r.text);}
+document.addEventListener('paste',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.b==='physio.note')setTimeout(()=>physioSummarize(true),0);});
+document.addEventListener('focusout',e=>{const t=e.target,p=curP();if(t&&t.dataset&&t.dataset.b==='physio.note'&&p&&window.PT&&PT.needsSummary(PT.state(p)))physioSummarize(true);});
 VIEWS.imaging=function(p){p.imaging=p.imaging||[];const flt=p.imgFilter||'';
   const mods=[...new Set(p.imaging.map(x=>x.mod))];
   const list=p.imaging.map((x,i)=>({x,i})).filter(({x})=>!flt||(flt==='__rev'?!x.reviewed:flt==='__fu'?!!x.followup:x.mod===flt)).sort((a,b)=>(b.x.date||'9').localeCompare(a.x.date||'9'));
@@ -2136,7 +2166,7 @@ function listView(){const t=todayStr(),we=S.settings.weekEnd;S.patients.filter(p
       <td class="liv">${(()=>{const ln=lineCell(/PIV|PICC|central|midline|IV\b|CVC/i);const fl=(p.admission.meds||[]).filter(m=>isIVF(m)&&!/^Stopped|^Held/.test(m.dc||''));
         return (ln||'')+(fl.length?`<div style="margin-top:2px">${fl.map(m=>`<div title="${esc(ivfLine(m))}">💧 ${esc(trunc(abbrIVF(ivfLine(m)),34))}</div>`).join('')}</div>`:'')||'<span class="mut">—</span>';})()}</td>
       <td>${lineCell(/foley|catheter/i)||'<span class="mut">—</span>'}</td>
-      ${hide.includes('t')?'':`<td class="ltodo">${taskHtml}</td>`}
+      ${hide.includes('t')?'':`<td class="ltodo">${physioBadge(p,true)}${taskHtml}</td>`}
       ${hide.includes('r')?'':`<td class="ltodo">${testHtml}</td>`}</tr>`;}).join('');
   const nT=act.reduce((a,p)=>a+p.tasks.filter(x=>!x.done).length,0),nR=act.reduce((a,p)=>a+p.pending.filter(x=>x.status!=='Reviewed').length,0);
   return `<div class="card"><div class="phead" style="justify-content:space-between"><h2 style="margin:0">My patient list (${act.length})</h2>
