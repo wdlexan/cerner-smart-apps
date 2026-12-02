@@ -214,7 +214,7 @@ function trunc(t,n){t=String(t||'').replace(/\s+/g,' ').trim();return t.length>n
 function template(){return {id:uid(),name:'',room:'',mrn:'',age:'',sex:'',dob:'',phn:'',address:'',phone:'',cell:'',admitDate:todayStr(),reason:'',status:'active',
   admission:{raw:'',oneLiner:'',summary:'',problems:[],detected:null,meds:[],medsRaw:''},labs:[],labsRaw:'',labsAbnOnly:false,
   basics:{code:'',allergies:'',vte:'',diet:'',mobility:'',mobilityNote:'',isolation:'',contacts:'',fp:'',consultants:'',lines:[]},
-  tools:[],imaging:[],imagingRaw:'',contactRaw:'',imgFilter:'',consults:[],consultRaw:'',notes:[],noteDraft:{date:todayStr(),text:'',course:''},tasks:[],pending:[],abx:[],watch:[],
+  tools:[],autoProb:true,imaging:[],imagingRaw:'',contactRaw:'',imgFilter:'',consults:[],consultRaw:'',notes:[],noteDraft:{date:todayStr(),text:'',course:''},tasks:[],pending:[],abx:[],watch:[],
   discharge:{edd:'',dispo:'',barriers:'',diagnosis:'',checklist:{},custom:[],medChanges:[],followup:[],ptWatch:[]}};}
 function ensure(p){const t=template();(function merge(a,b){for(const k in b){if(a[k]===undefined)a[k]=b[k];else if(b[k]&&typeof b[k]==='object'&&!Array.isArray(b[k])&&a[k]&&typeof a[k]==='object')merge(a[k],b[k]);}})(p,t);return p;}
 const curP=()=>S.patients.find(p=>p.id===S.cur);
@@ -1067,6 +1067,66 @@ function clearAdmission(){const p=curP();if(!p)return;if(!confirmArm('adm')){toa
   const a=p.admission;a.raw='';a.oneLiner='';a.summary='';a.problems=[];a.detected=null;a.meds=[];a.medsRaw='';save();render();
   toast('Admission info cleared.'+(p.labs.length?' Labs read from the note are still on the Labs tab — use "Clear all labs" there if they belong to another patient.':''));}
 function clearProblems(){const p=curP();if(!p||!p.admission.problems.length)return;if(!confirmArm('problems'))return;p.admission.problems=[];save();renderMain();toast('All problems cleared for this patient.');}
+
+/* ---- Problems tab: its own list (kept in p.admission.problems), synced from Daily notes, feeds the Discharge summary ---- */
+const probActive=p=>(p.admission.problems||[]).filter(x=>x.text&&x.status!=='Resolved').length;
+const cleanProbPlan=t=>trunc(String(t||'').replace(/_{2,}/g,'').replace(/\s*;\s*(?=;|$)/g,'').replace(/^[\s;:\-–]+|[\s;:\-–]+$/g,'').trim(),600);
+/* "# CHF: improving, diuresing" (the notebook's own note drafts) or "# CHF" with plan lines under it; falls back to the A/P parser */
+function notesProblems(text){const out=[];let cur=null;
+  const flush=()=>{if(cur){out.push({text:cur.text.replace(/[,.]$/,'').trim(),plan:cleanProbPlan(cur.plan.join('; '))});cur=null;}};
+  String(text||'').split(/\r?\n/).forEach(l=>{
+    const m=l.match(/^\s*#\s*\d*[.)]?\s*([^:–—\n]{2,80}?)\s*(?::|\s[-–—]\s)\s*(.*)$/),h=!m&&l.match(/^\s*#\s*\d*[.)]?\s*([^:\n]{2,80})$/);
+    if(m||h){flush();cur={text:(m||h)[1],plan:m&&m[2].trim()?[m[2].trim()]:[]};return;}
+    if(!cur)return;const t=l.trim();
+    if(!t||/^(?:S|O|A\/P|Pending|To do)\s*:/i.test(t)||/^(?:hospital day|most\b|dispo)/i.test(t)){flush();return;}
+    cur.plan.push(t.replace(/^[-•*]\s*/,''));});flush();
+  if(out.length||typeof parseNote!=='function')return out;
+  try{return parseNote(text).problems.filter(x=>x&&x.text&&!/^(?:yesterday|plan\b|pending|to do|hospital day|dispo)/i.test(x.text)).map(x=>({text:x.text,plan:cleanProbPlan(x.plan)}));}catch(e){return [];}}
+const PROB_ABBR=[[/\b(?:aki|arf)\b/g,'kidney injury'],[/\b(?:chf|hf|hfref|hfpef)\b/g,'heart failure'],[/\b(?:cap|hap|vap)\b/g,'pneumonia'],[/\buti\b/g,'urinary tract infection'],[/\b(?:htn)\b/g,'hypertension'],[/\b(?:t2dm|t1dm|dm2|dm)\b/g,'diabetes'],[/\b(?:afib|a fib|af)\b/g,'atrial fibrillation'],[/\bckd\b/g,'chronic kidney disease'],[/\bcopd\b/g,'chronic obstructive pulmonary disease'],[/\bgib\b/g,'gi bleed'],[/\bdvt\b/g,'deep vein thrombosis'],[/\b(?:ards)\b/g,'respiratory distress']];
+const probKey=t=>PROB_ABBR.reduce((a,[re,to])=>a.replace(re,to),String(t||'').toLowerCase().replace(/[.\/]/g,' ')).replace(/\(.*?\)/g,' ').replace(/[^a-z0-9 ]+/g,' ').replace(/\b(?:the|of|and|with|on|due|to|a|an|acute|chronic|new|known|history|hx|possible|likely)\b/g,' ').replace(/\s+/g,' ').trim();
+function probMatch(a,b){const x=probKey(a),y=probKey(b);if(!x||!y)return false;if(x===y)return true;
+  const wb=(h,n)=>n.length>=4&&(' '+h+' ').includes(' '+n+' ');if(wb(x,y)||wb(y,x))return true;
+  const tx=new Set(x.split(' ').filter(w=>w.length>=3)),ty=new Set(y.split(' ').filter(w=>w.length>=3));if(!tx.size||!ty.size)return false;
+  const sh=[...tx].filter(w=>ty.has(w)).length;return sh>=1&&sh/Math.min(tx.size,ty.size)>=0.67&&sh/Math.max(tx.size,ty.size)>=0.5;}
+function probResolvedText(t){t=String(t||'');const re=/\b(?:resolved|signed off|no longer (?:an issue|active|requires?|needed))\b/ig;let m;
+  while((m=re.exec(t))){const pre=t.slice(Math.max(0,m.index-22),m.index);if(/\b(?:not yet|not|nor|partially|partly|incompletely|barely|yet to be|to be|until|if|when|once|awaiting)\s*$/i.test(pre))continue;return true;}return false;}
+/* one dated line per note in the problem's course; a line the user edited by hand is never overwritten */
+function probCourseAdd(pr,date,text){const day=fmt(date)||date,line=day+': '+text,pre=day+': ';const lines=String(pr.course||'').split('\n').filter(x=>x.trim()),gen=pr.syncLines=pr.syncLines||[];
+  if(lines.includes(line))return false;const k=lines.findIndex(x=>x.startsWith(pre)&&gen.includes(x));
+  if(k>=0){gen[gen.indexOf(lines[k])]=line;lines[k]=line;}else if(lines.some(x=>x.startsWith(pre)))return false;else{lines.push(line);gen.push(line);}
+  pr.course=lines.join('\n');return true;}
+/* Reads every daily note: updates each matching problem's plan + dated course, marks problems Resolved, adds newly documented ones.
+   Safe to run again: nothing changes when the notes have not changed. A plan the user edited by hand is kept (counted in .kept). */
+function syncProblemsFromNotes(p){const r={updated:0,resolved:0,reopened:0,added:0,kept:0,changed:false};
+  const notes=[...(p.notes||[])].filter(n=>(n.text||'').trim()).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);if(!notes.length)return r;
+  const probs=p.admission.problems=p.admission.problems||[],last=new Map(),touched=new Set(),fresh=new Set();
+  notes.forEach(n=>notesProblems(n.text).forEach(np=>{if(!np.text)return;const isRes=probResolvedText(np.text+' '+np.plan);if(!np.plan&&!isRes)return;
+    let pr=probs.find(x=>x.text&&probMatch(x.text,np.text));
+    if(!pr){pr={text:np.text,status:'Active',plan:'',course:'',src:'daily'};probs.push(pr);fresh.add(pr);touched.add(pr);}
+    if(probCourseAdd(pr,n.date,trunc(np.plan||'Resolved',300)))touched.add(pr);
+    const prev=last.get(pr);last.set(pr,{date:n.date,plan:np.plan||(prev&&prev.plan)||'',res:isRes});}));
+  last.forEach((m,pr)=>{
+    if(m.plan&&m.plan!==pr.plan){const synced=Object.prototype.hasOwnProperty.call(pr,'syncedPlan');
+      if(!synced||!pr.plan||pr.plan===pr.syncedPlan){if(pr.plan&&!synced&&!pr.admPlan)pr.admPlan=pr.plan;pr.plan=m.plan;pr.syncedPlan=m.plan;touched.add(pr);}else r.kept++;}
+    else if(m.plan&&!Object.prototype.hasOwnProperty.call(pr,'syncedPlan'))pr.syncedPlan=m.plan;
+    if(m.res){if(pr.status!=='Resolved'){pr.status='Resolved';pr.resolvedOn=m.date;pr.autoResolved=true;r.resolved++;touched.add(pr);}else if(!pr.resolvedOn){pr.resolvedOn=m.date;touched.add(pr);}}
+    else if(pr.autoResolved&&pr.status==='Resolved'){pr.status='Active';pr.autoResolved=false;delete pr.resolvedOn;r.reopened++;touched.add(pr);}});
+  r.added=fresh.size;r.updated=[...touched].filter(x=>!fresh.has(x)).length;r.changed=touched.size>0;return r;}
+const probSyncText=r=>[r.updated&&r.updated+' updated',r.resolved&&r.resolved+' marked resolved',r.reopened&&r.reopened+' reopened',r.added&&r.added+' added'].filter(Boolean).join(', ');
+function syncProblemsClick(){const p=curP();if(!p)return;if(!(p.notes||[]).some(n=>(n.text||'').trim())){toast('No daily notes to read yet. Save a note on the Daily notes tab first.');return;}
+  const r=syncProblemsFromNotes(p);if(r.changed)save();renderMain();
+  toast(r.changed?'Problems synced from daily notes: '+probSyncText(r)+'.'+(r.kept?' ('+r.kept+' plan'+(r.kept>1?'s':'')+' you edited by hand kept.)':''):'Problems already match the daily notes.'+(r.kept?' ('+r.kept+' hand-edited plan'+(r.kept>1?'s':'')+' kept.)':''));}
+/* Discharge summary: "Course by problem" straight from the Problems list, active and resolved apart */
+function probCourseLines(p){const pl=(p.admission.problems||[]).filter(x=>x.text&&x.text.trim()),o=[];
+  const blk=x=>{const res=x.status==='Resolved',r=[`- ${x.text} [${res?'resolved'+(x.resolvedOn?' '+fmt(x.resolvedOn):''):(x.status||'Active').toLowerCase()}]`];
+    if(x.admPlan)r.push('    On admission: '+x.admPlan);
+    const cl=String(x.course||'').split('\n').map(l=>l.trim()).filter(Boolean);cl.forEach(l=>r.push('    '+l));
+    const pn=String(x.plan||'').trim();if(pn&&(!cl.length||!cl.join(' ').includes(pn.slice(0,40))))r.push((res?'    ':'    Plan: ')+pn);return r;};
+  const act=pl.filter(x=>x.status!=='Resolved'),res=pl.filter(x=>x.status==='Resolved');
+  if(act.length){o.push('Active problems at discharge:');act.forEach(x=>o.push(...blk(x)));}
+  if(res.length){o.push((act.length?'\n':'')+'Resolved during admission:');res.forEach(x=>o.push(...blk(x)));}
+  return o;}
+/* ---- end Problems tab helpers ---- */
 function clearLabs(){const p=curP();if(!confirmArm('labs'))return;p.labs=[];save();renderMain();}
 let armKey=null;function confirmArm(k){if(armKey===k){armKey=null;return true;}armKey=k;toast('Press again to confirm.');setTimeout(()=>{if(armKey===k)armKey=null;},4000);return false;}
 function addAbx(name){addItem('abx',{drug:name,route:IVONLY.test(name)?'IV':'PO',start:curP().admitDate||todayStr()});toast(name+' added to the antibiotic tracker.');}
@@ -1078,7 +1138,7 @@ function addSuggestion(kind,ci,ii){const c=COND.find(x=>x.id===ci);if(!c)return;
 function addNote(){const p=curP();const d=p.noteDraft;if(!d.text.trim()){toast('Write the note first.');return;}clearTimeout(cxT);try{cxCheck(p.id+'|draft',d.text,true);}catch(e){}delete cxSeen[p.id+'|draft'];
   const ei=d.editId?p.notes.findIndex(n=>n.id===d.editId):-1;
   if(ei>=0)Object.assign(p.notes[ei],{date:d.date||p.notes[ei].date,text:d.text,course:d.course,edited:Date.now()});else p.notes.push({id:uid(),date:d.date||todayStr(),text:d.text,course:d.course});
-  const mm=[applyMOST(p,d.text),applyVTE(p,d.text)].filter(Boolean).join('; ');p.noteDraft={date:todayStr(),text:'',course:''};const lc=scanLines(p);save();renderMain();const f=testsInNotes(p).length;toast((ei>=0?'Note updated':'Note saved')+(mm?' — '+mm:'')+(lc.length?' — Lines: '+lc.join(', '):'')+(()=>{const cs=consultSuggestions(p).filter(x=>!x.have);return cs.length?' — Suggested consult: '+cs.map(x=>x.svc).join(', ')+' (see top of this tab)':'';})()+(f?' — '+f+' ordered test'+(f>1?'s':'')+' found: add them on Tests to review.':'.'));}
+  const mm=[applyMOST(p,d.text),applyVTE(p,d.text)].filter(Boolean).join('; ');p.noteDraft={date:todayStr(),text:'',course:''};const lc=scanLines(p);const sp=p.autoProb!==false?syncProblemsFromNotes(p):null;save();renderMain();const f=testsInNotes(p).length;toast((ei>=0?'Note updated':'Note saved')+(sp&&sp.changed?' — Problems: '+probSyncText(sp):'')+(mm?' — '+mm:'')+(lc.length?' — Lines: '+lc.join(', '):'')+(()=>{const cs=consultSuggestions(p).filter(x=>!x.have);return cs.length?' — Suggested consult: '+cs.map(x=>x.svc).join(', ')+' (see top of this tab)':'';})()+(f?' — '+f+' ordered test'+(f>1?'s':'')+' found: add them on Tests to review.':'.'));}
 function editNote(i){const p=curP();const n=p.notes[i];if(!n)return;if(!n.id)n.id=uid();
   if(p.noteDraft.text.trim()&&p.noteDraft.editId!==n.id&&!confirmArm('editnote')){toast('Today’s note has unsaved text — press Edit again to replace it with this note.');return;}
   p.noteDraft={date:n.date,text:n.text,course:n.course||'',editId:n.id};save();renderMain();
@@ -1233,7 +1293,7 @@ function renderMain(){
   const p=curP();backfill(p);if(p&&syncAdmTests(p))save();if(p){const lc=scanLines(p);if(lc.length)setTimeout(()=>toast('Lines from notes: '+lc.join(', ')),50);}
   if(!p){M.innerHTML=`<div class="card"><h2 style="margin-top:0">Rounding Notebook</h2><p>Add a patient on the left, paste the admission note, and press <b>Summarize admission</b>. Chart a short note each day; when you are done, press <b>Handover summary</b> or <b>Discharge summary</b> to compile everything.</p><p class="mut">Set your working week in the bar at the top so pending tests and antibiotic stop dates that fall after your week are flagged for handover.</p></div>`;return;}
   const c=counts(p);const hd=p.admitDate?diff(p.admitDate,todayStr())+1:null;
-  const tabs=[['admission','Admission'],['meds',`Meds${p.admission.meds.length?' ('+p.admission.meds.length+')':''}`],['labs',`Labs${p.labs.length?' ('+labGroups(p).filter(x=>isAbn(x.latest)).length+' abnormal)':''}`],['imaging',`Imaging${(p.imaging||[]).length?' ('+p.imaging.length+')':''}`],['consults',`Consults${(()=>{const n=(p.consults||[]).reduce((a,c)=>a+c.recs.filter(r=>!r.done).length,0);return (p.consults||[]).length?' ('+p.consults.length+(n?' · '+n+' rec'+(n>1?'s':'')+' open':'')+')':'';})()}`],['basics','Basics'],['notes',`Daily notes${p.notes.length?' ('+p.notes.length+')':''}`],['watch',`Watch for${p.watch.length?' ('+p.watch.length+')':''}`],['tasks',`To-do${c.openTasks?' ('+c.openTasks+')':''}`],
+  const tabs=[['admission','Admission'],['meds',`Meds${p.admission.meds.length?' ('+p.admission.meds.length+')':''}`],['labs',`Labs${p.labs.length?' ('+labGroups(p).filter(x=>isAbn(x.latest)).length+' abnormal)':''}`],['imaging',`Imaging${(p.imaging||[]).length?' ('+p.imaging.length+')':''}`],['consults',`Consults${(()=>{const n=(p.consults||[]).reduce((a,c)=>a+c.recs.filter(r=>!r.done).length,0);return (p.consults||[]).length?' ('+p.consults.length+(n?' · '+n+' rec'+(n>1?'s':'')+' open':'')+')':'';})()}`],['basics','Basics'],['notes',`Daily notes${p.notes.length?' ('+p.notes.length+')':''}`],['problems',`Problems${(p.admission.problems||[]).length?' ('+probActive(p)+')':''}`],['watch',`Watch for${p.watch.length?' ('+p.watch.length+')':''}`],['tasks',`To-do${c.openTasks?' ('+c.openTasks+')':''}`],
     ['pending',`Tests to review${c.pend?' ('+c.pend+')':''}`],['abx',`Antibiotics${c.abxA.length?' ('+c.abxA.length+')':''}`],['discharge','Discharge']];
   M.innerHTML=`<div class="card"><div class="phead">
      ${B('room',p.room,'Room','text','','size="7" data-side="1"')} ${B('name',p.name,'Name','text','','size="18" data-side="1"')}
@@ -1353,9 +1413,6 @@ admission(p){const d=p.admission.detected;const conds=detectConds(p);
      <label class="f" style="margin-top:8px">Saved contacts (shown on the Patient list; one per line, edit freely)<textarea data-b="basics.contacts" rows="3" placeholder="Name (relationship, SDM) cell 250-555-0123">${esc(p.basics.contacts||'')}</textarea></label></div>`,!(p.basics.contacts||'').trim())
   +sec('Admission summary (edit freely)',`<label class="f">One-liner ${B('admission.oneLiner',p.admission.oneLiner,'e.g. 84M with CHF and CKD3 admitted with RLL pneumonia','text','','style="width:100%"')}</label>
      <label class="f" style="margin-top:6px">Summary<textarea data-b="admission.summary" rows="10">${esc(p.admission.summary)}</textarea></label>`)
-  +sec('Active problems',p.admission.problems.map((x,i)=>`<div class="row">${LS('admission.problems',i,'status',['Active','Improving','Watching','Resolved'],x.status)}
-      ${L('admission.problems',i,'text',x.text,'Problem','text','grow',x.status==='Resolved'?'style="opacity:.6"':'')}${L('admission.problems',i,'plan',x.plan,'Plan / status','text','grow')}${X('admission.problems',i)}</div>`).join('')
-      +`<button class="sm" onclick="addItem('admission.problems')">+ Problem</button> <button class="sm" onclick="rebuildProblems()">Rebuild problems from note</button> <button class="sm" onclick="clearProblems()">Clear all problems</button><div class="mut" style="margin-top:4px">Each block after a blank line in the plan becomes a problem: its first words are the problem, the lines under it are the plan. Without blank lines, numbered lines that start with an action (Plan, Continue, Monitor…) go under the problem above them.</div>`)
   +sec('Found in the note',`${d&&d.abx.length?`<div class="mut">Antibiotics mentioned — add to the countdown:</div><div class="chips" style="margin:4px 0 10px">${d.abx.map(a=>`<button class="chip" onclick="addAbx('${a}')">+ ${esc(a)}</button>`).join('')}</div>`:''}
       ${conds.length?`<div class="mut">Conditions recognized: ${conds.map(c=>esc(c.label)).join(', ')}. Suggestions are on the Watch for and Discharge tabs.</div>`:'<div class="mut">Nothing recognized yet — press Summarize admission.</div>'}
       ${d&&d.found.length?`<div class="mut" style="margin-top:6px">Note sections read: ${d.found.join(', ')}</div>`:''}`,!!d);
@@ -1472,7 +1529,8 @@ watch(p){const conds=detectConds(p);
   +sec('Suggestions for this patient',conds.length?conds.map(c=>`<div style="margin-bottom:8px"><b>${esc(c.label)}</b><div class="chips" style="margin-top:3px">${c.watch.map((w,j)=>`<button class="chip" title="${esc(w[1])}" onclick="addSuggestion('watch','${c.id}',${j})">+ ${esc(w[0])}</button>`).join('')}</div></div>`).join(''):'<div class="mut">No conditions recognized from the admission, problems or notes yet.</div>');
 },
 discharge(p){const conds=detectConds(p);const pend=p.pending.filter(x=>x.status!=='Reviewed');
-  return sec('Discharge plan',`<div class="grid2"><label class="f">Estimated discharge date ${B('discharge.edd',p.discharge.edd,'','date','','data-side="1"')}</label>
+  return sec('Course by problem (from the Problems tab)',`<div class="mut">${probActive(p)} active, ${(p.admission.problems||[]).filter(x=>x.text&&x.status==='Resolved').length} resolved. The discharge summary lists active and resolved problems apart, each with its plan and dated course. <button class="sm" onclick="setTab('problems')">Open Problems</button></div>`)
+  +sec('Discharge plan',`<div class="grid2"><label class="f">Estimated discharge date ${B('discharge.edd',p.discharge.edd,'','date','','data-side="1"')}</label>
       <label class="f">Going to<select data-b="discharge.dispo">${opt([['','Not decided'],'Home','Home with home care','Assisted living','Long-term care','Rehab / GR','Transitional care','Hospice','Other hospital','Other'],p.discharge.dispo)}</select></label>
       <label class="f">Barriers to discharge ${B('discharge.barriers',p.discharge.barriers,'e.g. awaiting PT, home care start, family meeting')}</label>
       <label class="f">Discharge diagnosis ${B('discharge.diagnosis',p.discharge.diagnosis,'Main diagnosis')}</label></div>`)
@@ -1594,6 +1652,16 @@ function imgToTask(i){const p=curP();const x=p.imaging[i];if(!x)return;p.tasks.p
 function imgToFollowup(i){const p=curP();const x=p.imaging[i];if(!x)return;p.discharge.followup.push({type:'Imaging',what:trunc(`${x.exam||x.mod} ${x.date||''} — radiology recommends: ${x.followup||trunc(x.impression,150)}`,250),when:'',status:'To book'});save();renderMain();toast('Added to Discharge → Follow-up.');}
 
 const shotZone=what=>`<div class="mut" style="border:2px dashed var(--line);border-radius:8px;padding:10px;text-align:center;margin-top:8px" ondragover="event.preventDefault()" ondrop="event.preventDefault();imgShotFiles(event.dataTransfer.files)">📷 Or press <b>Ctrl+V</b> on this tab to paste a screenshot of the ${what}, or drop image files here. It's read in this browser and the text goes into the box so you can check it first.</div>`;
+VIEWS.problems=function(p){const pr=p.admission.problems=p.admission.problems||[];const ix=pr.map((x,i)=>({x,i}));
+  const act=ix.filter(o=>o.x.status!=='Resolved'),res=ix.filter(o=>o.x.status==='Resolved');
+  const row=o=>{const x=o.x,i=o.i;return `<div class="row">${LS('admission.problems',i,'status',['Active','Improving','Watching','Resolved'],x.status)}
+      ${L('admission.problems',i,'text',x.text,'Problem','text','grow',x.status==='Resolved'?'style="opacity:.6"':'')}${L('admission.problems',i,'plan',x.plan,'Plan / status','text','grow')}${X('admission.problems',i)}</div>
+    <div style="margin:0 0 10px 0">${x.admPlan?`<div class="mut">On admission: ${esc(x.admPlan)}</div>`:''}${LT('admission.problems',i,'course',x.course||'','Course: one dated line per day (Sync from daily notes fills this in; edit freely)',2)}</div>`;};
+  return sec(`Active problems (${act.length})`,act.map(row).join('')
+      +`<button class="sm" onclick="addItem('admission.problems')">+ Problem</button> <button class="sm" onclick="syncProblemsClick()" title="Reads every daily note: updates each problem's plan and course, marks resolved problems, adds new ones">Sync from daily notes</button> <button class="sm" onclick="rebuildProblems()">Rebuild problems from note</button> <button class="sm" onclick="clearProblems()">Clear all problems</button>
+      <label class="mut" style="display:block;margin-top:6px"><input type="checkbox" data-b="autoProb" ${p.autoProb!==false?'checked':''}> Update automatically when a daily note is saved</label>
+      <div class="mut" style="margin-top:4px">Problems come from the admission note (Rebuild) and from the "# Problem: plan" lines in your daily notes (Sync). A plan you type over by hand is not replaced by Sync. The Discharge summary's "Course by problem" is built from this list.</div>`)
+    +(res.length?sec(`Resolved problems (${res.length})`,res.map(row).join('')):'');};
 VIEWS.imaging=function(p){p.imaging=p.imaging||[];const flt=p.imgFilter||'';
   const mods=[...new Set(p.imaging.map(x=>x.mod))];
   const list=p.imaging.map((x,i)=>({x,i})).filter(({x})=>!flt||(flt==='__rev'?!x.reviewed:flt==='__fu'?!!x.followup:x.mod===flt)).sort((a,b)=>(b.x.date||'9').localeCompare(a.x.date||'9'));
@@ -1897,7 +1965,7 @@ function dischargeText(p){const d=p.discharge,b=p.basics,dc=d.edd||todayStr(),o=
   H('Discharge diagnosis');o.push(d.diagnosis||p.reason||'—');
   const other=p.admission.problems.filter(x=>x.text&&x.text!==d.diagnosis);if(d.diagnosis&&other.length){o.push('Other issues this admission: '+other.map(x=>x.text+(x.status==='Resolved'?' (resolved)':'')).join('; '));}
   H('Presentation');o.push(p.admission.oneLiner||trunc(p.admission.summary,500)||'—');
-  if(p.admission.problems.length){H('Hospital course by problem');p.admission.problems.forEach(x=>o.push(`- ${x.text}${x.plan?': '+x.plan:''}${x.status?' ['+x.status+']':''}`));}
+  {const pc=probCourseLines(p);if(pc.length){H('Course by problem');o.push(...pc);}}
   const cl=courseLines(p,0,0);if(cl.length){H('Course timeline');o.push(...cl);}
   if(p.abx.length){H('Antibiotics');p.abx.forEach(a=>{const i=abxInfo(a,dc);if(!i){o.push('- '+a.drug);return;}
      o.push(`- ${a.drug} ${a.route}${a.indication?' for '+a.indication:''}: started ${a.start}, ${a.days}-day course. `+(i.left>0?`CONTINUE at home — last dose ${i.last} (${i.left} more day${i.left>1?'s':''} after discharge).`:`Completed${i.last?' '+i.last:''}.`));});}
@@ -1954,7 +2022,7 @@ function handoverAll(){const act=S.patients.filter(p=>p.status==='active').sort(
   if(!act.length){toast('No active patients.');return;}
   const hdr=`HANDOVER — ${act.length} patients — ${todayStr()}${S.settings.weekEnd?' (my week ends '+S.settings.weekEnd+')':''}`;
   openModal('Handover — all patients',hdr+'\n\n'+act.map(handoverText).join('\n\n'),AI_HO);}
-function showDischarge(){const p=curP();openModal('Discharge summary — '+(p.name||p.room||'patient'),dischargeText(p),AI_DC);}
+function showDischarge(){const p=curP();if(p.autoProb!==false&&syncProblemsFromNotes(p).changed)save();openModal('Discharge summary — '+(p.name||p.room||'patient'),dischargeText(p),AI_DC);}
 function aiAdmission(){const p=curP();if(!p.admission.raw.trim()){toast('Paste the admission note first.');return;}
   openModal('Admission note — AI prompt',p.admission.raw,'Summarize this hospital admission note for a hospitalist: one-line summary, PMHx, home meds, allergies, code status, and a numbered problem list with the plan for each. Also list antibiotics with start dates, pending tests, and things to watch for. Do not add facts not in the note.');}
 
@@ -2004,6 +2072,7 @@ function onEdit(e,isChange){const t=e.target;if(!t.closest('#main'))return;const
     if(t.dataset.k==='name'){it.cls=medClass(it.name);if(it.name.trim())it.nameSet=true;}}}
   if(t.dataset.b==='dob'&&p.dob){const a=ageFrom(p.dob);if(a)p.age=a;}
   if(t.dataset.l==='notes'){const it=p.notes[+t.dataset.i];if(it)it.edited=Date.now();}
+  if(t.dataset.l==='admission.problems'&&t.dataset.k==='status'){const it=p.admission.problems[+t.dataset.i];if(it){it.autoResolved=false;if(it.status==='Resolved'){if(!it.resolvedOn)it.resolvedOn=todayStr();}else delete it.resolvedOn;}}
   if(t.dataset.l==='tasks'&&t.dataset.k==='done'){const it=p.tasks[+t.dataset.i];if(it&&it.done&&it.cat==='Order test'&&!it.moved){
     p.pending.push({test:it.text||'Test',ordered:todayStr(),expected:'',status:'Pending',result:''});it.moved=true;toast('Ordered — moved to Tests to review.');}}
   save();if(rer)render();else if(t.dataset.side)renderSide();}
