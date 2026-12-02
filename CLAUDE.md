@@ -2,7 +2,7 @@
 - Only read and edit the specific file(s) named in the prompt; do NOT grep or scan other files in `hospitalist-toolkit/` unless explicitly asked.
 - Separate data/logic edits from UI wiring: if a prompt targets a logic/data file (e.g., `js/diagnosis-templates.js`), do not touch UI/HTML files unless requested.
 - Do NOT run Playwright/browser tests or update `CLAUDE.md` unless the user explicitly asks for them in the prompt.
-- Always push completed commits directly to `main`.
+- Always commit and push completed work to the active `claude/*` branch (never directly to `main`); the auto-merge workflow merges it into `main`.
 
 ## Data Priority Rule
 - When pulling patient vitals, labs, medications, allergies, or clinical context in any module, always check live cached Cerner FHIR resources (`Observation`, `MedicationRequest`, `MedicationStatement`, `AllergyIntolerance`, `Condition`) first, and fall back to regex parsing the pasted admission history text if FHIR data is absent or running in standalone mode.
