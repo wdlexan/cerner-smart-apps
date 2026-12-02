@@ -330,8 +330,9 @@ function detectConds(p){const txt=[p.reason,p.admission.raw,p.admission.summary,
 const HEAD={cc:['chief complaint','cc','reason for admission','reason for referral','presenting complaint','reason for consult','reason for consultation'],
  hpi:['history of present illness','hpi','history of presenting illness','presenting illness','history of the presenting illness'],
  pmhx:['past medical history','pmhx','pmh','medical history','past history','past medical/surgical history','past medical and surgical history'],
- meds:['medications','home medications','meds','medications prior to admission','current medications','outpatient medications','home meds','medication list'],
+ meds:['medications & allergies','medications and allergies','meds & allergies','meds and allergies','medications','home medications','meds','medications prior to admission','current medications','outpatient medications','home meds','medication list'],
  allergies:['allergies','allergy','drug allergies'],
+ fam:['family history','family hx','fhx','fh'],vit:['vitals','vital signs','vitals on admission'],ros:['review of systems','ros'],surg:['surgical history','past surgical history','psh','pshx'],
  social:['social history','social hx','sh','social'],func:['functional status','function','baseline function','functional history','baseline'],
  exam:['physical exam','physical examination','exam','examination','objective','pe','on examination'],
  inv:['labs','investigations','laboratory','results','diagnostics','imaging','lab results','laboratory data','diagnostic results','diagnostic imaging','radiology','imaging results','radiology results'],
@@ -1069,12 +1070,13 @@ function parseNote(text){
   String(text||'').split(/\r?\n/).forEach(line=>{
     const L=line.trim();if(!L){(sec[curK]=sec[curK]||[]).push('');return;}
     const m=L.match(/^([A-Za-z][A-Za-z &\/]{0,45}?)\s*(?::|-{1,2}|–)\s*(.*)$/);
-    const whole=L.replace(/[:\s]+$/,'').toLowerCase();
+    const whole=L.replace(/^[#*\s]+/,'').replace(/[:*\s]+$/,'').toLowerCase();
     if(REP_HEAD.test(L)&&curK==='inv')sinceRep=0;else sinceRep++;
     /* a radiology report's IMPRESSION / FINDINGS inside the results section is part of the report, not the A/P */
     const hk=HMAP[whole]?whole:(m?m[1].trim().toLowerCase():'');
     if(curK==='inv'&&/^(impression|conclusion|findings)$/.test(hk)&&(sinceRep<8||/^[A-Z][A-Z\s]*:?/.test(L)&&/^[A-Z\s]+$/.test(hk.toUpperCase())&&L.slice(0,hk.length)===L.slice(0,hk.length).toUpperCase())){(sec.inv=sec.inv||[]).push(L);return;}
     if(HMAP[whole]){curK=HMAP[whole];sec[curK]=sec[curK]||[];return;}
+    if(curK==='pmhx'&&/^#{1,6}\s+\S/.test(L)){curK='other';sec.other=sec.other||[];return;}   // a markdown # heading ends the PMHx section
     const lm=L.match(/^(Labs?|Lab results|Laboratory|Investigations|Results)\s*(\([^)]*\))\s*(.*)$/i);if(lm){curK='inv';(sec.inv=sec.inv||[]).push(L);return;}
     if(m&&HMAP[m[1].trim().toLowerCase()]){curK=HMAP[m[1].trim().toLowerCase()];sec[curK]=sec[curK]||[];if(m[2])sec[curK].push(m[2]);return;}
     (sec[curK]=sec[curK]||[]).push(L);
@@ -1161,7 +1163,7 @@ function parseDemo(t){t=String(t||'');const o={};const MON={jan:1,feb:2,mar:3,ap
   const cp=tel(new RegExp('\\b(?:Cell(?:\\s*Phone)?|Mobile(?:\\s*Phone)?)\\s*(?:#|No\\.?)?\\s*[:#-]\\s*'+P,'i'));if(cp)o.cell=cp;
   return o;}
 function summarizeAdmission(){const p=curP();labCtx(p);const raw=p.admission.raw;if(!raw.trim()){toast('Paste the admission note first.');return;}
-  const r=parseNote(raw);p.admission.oneLiner=r.oneLiner;p.admission.summary=r.summary;
+  const r=parseNote(raw);p.admission.oneLiner=r.oneLiner;p.admission.summary=r.summary;pmhxAutoFill(p);
   if(!p.admission.problems.length)p.admission.problems=r.problems;
   const dm=parseDemo(raw);['dob','phn','mrn','address','phone','cell'].forEach(k=>{if(dm[k]&&(!p[k]||(k==='address'&&dm[k].startsWith(p[k])&&dm[k].length>p[k].length)))p[k]=dm[k];});if(!p.age&&p.dob)p.age=ageFrom(p.dob);
   if(!p.age&&r.age)p.age=r.age;if(!p.sex&&r.sex)p.sex=r.sex;if(!p.reason&&r.cc)p.reason=r.cc;
@@ -1300,7 +1302,7 @@ const tplLabel=t=>t.title.replace(/\s+\/\s+.*$/,'');
 const tplRes=t=>t.keywords.map(k=>new RegExp('\\b'+String(k).trim().replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b','i'));
 /* whole-word keyword match (\bkeyword\b) in the active problems first, then admission / daily note text */
 function tplMatches(p){const prob=(p.admission.problems||[]).filter(x=>x.text&&x.status!=='Resolved').map(x=>x.text+' '+(x.plan||'')).join('\n');
-  const other=[p.reason,p.admission.oneLiner,p.admission.summary,p.admission.raw,...(p.notes||[]).map(n=>n.text)].filter(Boolean).join('\n');
+  const other=[p.reason,p.admission.oneLiner,p.admission.summary,p.admission.raw,pmhxList(p).join('\n'),...(p.notes||[]).map(n=>n.text)].filter(Boolean).join('\n');
   const out=[];tplAll().forEach(t=>{const re=tplRes(t),inP=re.some(r=>r.test(prob));if(inP||re.some(r=>r.test(other)))out.push({t,src:inP?'problem list':'notes'});});
   return out.sort((a,b)=>(a.src==='problem list'?0:1)-(b.src==='problem list'?0:1));}
 /* where to put the template: after a "# ..." heading (and its plan lines) that names this diagnosis, else null */
@@ -1518,7 +1520,7 @@ function renderMain(){
   if(!p){M.innerHTML=`<div class="card"><h2 style="margin-top:0">Rounding Notebook</h2><p>Add a patient on the left, paste the admission note, and press <b>Summarize admission</b>. Chart a short note each day; when you are done, press <b>Handover summary</b> or <b>Discharge summary</b> to compile everything.</p><p class="mut">Set your working week in the bar at the top so pending tests and antibiotic stop dates that fall after your week are flagged for handover.</p></div>`;return;}
   const c=counts(p);const hd=p.admitDate?diff(p.admitDate,todayStr())+1:null;
   const tabs=[['admission','Admission'],['meds',`Meds${p.admission.meds.length?' ('+p.admission.meds.length+')':''}`],['labs',`Labs${p.labs.length?' ('+labGroups(p).filter(x=>isAbn(x.latest)).length+' abnormal)':''}`],['imaging',`Imaging${(p.imaging||[]).length?' ('+p.imaging.length+')':''}`],['consults',`Consults${(()=>{const n=(p.consults||[]).reduce((a,c)=>a+c.recs.filter(r=>!r.done).length,0);return (p.consults||[]).length?' ('+p.consults.length+(n?' · '+n+' rec'+(n>1?'s':'')+' open':'')+')':'';})()}`],['basics','Basics'],['notes',`Daily notes${p.notes.length?' ('+p.notes.length+')':''}`],['problems',`Problems${(p.admission.problems||[]).length?' ('+probActive(p)+')':''}`],['watch',`Watch for${p.watch.length?' ('+p.watch.length+')':''}`],['tasks',`To-do${c.openTasks?' ('+c.openTasks+')':''}`],
-    ['pending',`Tests to review${c.pend?' ('+c.pend+')':''}`],['abx',`Antibiotics${c.abxA.length?' ('+c.abxA.length+')':''}`],['discharge','Discharge'+barrierTag(p)],['physio',physioTabLabel(p)]].sort((a,b)=>PT_TAB_ORDER.indexOf(a[0])-PT_TAB_ORDER.indexOf(b[0]));
+    ['pmhx',`PMHx${pmhxList(p).length?' ('+pmhxList(p).length+')':''}`],['pending',`Tests to review${c.pend?' ('+c.pend+')':''}`],['abx',`Antibiotics${c.abxA.length?' ('+c.abxA.length+')':''}`],['discharge','Discharge'+barrierTag(p)],['physio',physioTabLabel(p)]].sort((a,b)=>PT_TAB_ORDER.indexOf(a[0])-PT_TAB_ORDER.indexOf(b[0]));
   M.innerHTML=`<div class="card"><div class="phead">
      ${B('room',p.room,'Room','text','','size="7" data-side="1"')} ${B('name',p.name,'Name','text','','size="18" data-side="1"')}
      ${B('mrn',p.mrn,'MRN','text','','size="10"')} ${B('age',p.age,'Age','text','','size="3"')}
@@ -1880,7 +1882,7 @@ const shotZone=what=>`<div class="mut" style="border:2px dashed var(--line);bord
 VIEWS.problems=function(p){const pr=p.admission.problems=p.admission.problems||[];const ix=pr.map((x,i)=>({x,i}));
   const act=ix.filter(o=>o.x.status!=='Resolved'),res=ix.filter(o=>o.x.status==='Resolved');
   const row=o=>{const x=o.x,i=o.i,on=x.status!=='Resolved';return `<div class="probcard${on?' act':''}"><div class="row">${LS('admission.problems',i,'status',['Active','Improving','Watching','Resolved'],x.status)}
-      ${L('admission.problems',i,'text',x.text,'Problem','text','grow',x.status==='Resolved'?'style="opacity:.6"':'')}${L('admission.problems',i,'plan',x.plan,'Plan / status','text','grow')}${X('admission.problems',i)}</div>
+      ${L('admission.problems',i,'text',x.text,'Problem','text','grow',x.status==='Resolved'?'style="opacity:.6"':'')}${L('admission.problems',i,'plan',x.plan,'Plan / status','text','grow')}${x.text&&pmhxHas(p,x.text)?'<span class="chip" title="Already in the PMHx tab">✓ PMHx</span>':x.text?`<button class="sm" type="button" title="Add this to the PMHx tab (and the Patient List PMHx column)" onclick="pmhxPromote(${i})">+ PMHx</button>`:''}${X('admission.problems',i)}</div>
     <div style="margin:${on?'0':'0 0 10px 0'}">${x.admPlan?`<div class="mut">On admission: ${esc(x.admPlan)}</div>`:''}${LT('admission.problems',i,'course',x.course||'','Course: one dated line per day (Sync from daily notes fills this in; edit freely)',2)}</div></div>`;};
   return sec(`Active problems (${act.length})`,act.map(row).join('')
       +`<button class="sm" onclick="addItem('admission.problems')">+ Problem</button> <button class="sm" onclick="syncProblemsClick()" title="Reads every daily note: updates each problem's plan and course, marks resolved problems, adds new ones">Sync from daily notes</button> <button class="sm" onclick="rebuildProblems()">Rebuild problems from note</button> <button class="sm" onclick="clearProblems()">Clear all problems</button>
@@ -1961,7 +1963,7 @@ document.addEventListener('toggle',e=>{const d=e.target;if(d&&d.dataset&&d.datas
 (function(){const w=(k,f)=>{const o=VIEWS[k];VIEWS[k]=function(p){return f(o,p);};};
   w('watch',(o,p)=>fallCard(p)+bsWatchCard(p)+nudgeCards(p)+o(p));w('pending',(o,p)=>loopChips(p)+o(p));w('basics',(o,p)=>readinessBar(p)+fallRow(p)+bsCard(p)+o(p)+gocSection(p));w('problems',(o,p)=>o(p)+scoresSection(p));})();
 /* ---- Physio / Mobility tab (logic: ../../js/physio-tracker.js, window.PT; state on p.physio, saved with the patient and in the JSON export) ---- */
-const PT_TAB_ORDER=['admission','basics','physio','labs','imaging','consults','notes','problems','watch','tasks','pending','meds','abx','discharge'];
+const PT_TAB_ORDER=['admission','basics','physio','labs','imaging','consults','notes','problems','pmhx','watch','tasks','pending','meds','abx','discharge'];
 function physioTabLabel(p){const v=window.PT?PT.view(p.physio):null;return v?`Physio <span style="color:${v.hex}" aria-hidden="true">●</span> ${esc(v.name)}`:'Physio';}
 /* colour badge + short label ("Yellow: 1PA w/ 4WW"); inList: clicking opens that patient on the Physio tab */
 function physioBadge(p,inList){const v=window.PT?PT.view(p.physio):null;if(!v)return '';const go=inList?`S.tab='physio';listOpenP('${p.id}')`:`setTab('physio')`;
@@ -2173,8 +2175,6 @@ const ABBR=[[/heart failure with reduced ejection fraction/gi,'HFrEF'],[/heart f
 function abbr(t){t=String(t||'');ABBR.forEach(([re,v])=>{t=t.replace(re,v);});t=t.replace(/\bCKD,? (?:stage|G) ?(\w+)/gi,'CKD$1');return t.replace(/\s{2,}/g,' ').trim();}
 /* heading only: drop the plan / detail after ':', ' - ', '(' or ';' */
 function headOnly(t){return String(t||'').replace(/^\s*(?:#\s*\d*[.)]?|\d+[.)]|[-•*])\s*/,'').split(/\s*(?::|;|\s[-–—]\s|\(|,\s*(?=(?:on|for|plan|cont|start|stop|hold|s\/p|baseline|last|recent|eGFR|Cr|EF|LVEF|A1c|HbA1c|managed|treated|followed|diet|well|poorly|previously|diagnosed|dx)\b))/i)[0].trim();}
-function pmhxItems(p,r){let src=r.pmhx;if(!src&&p.admission.raw){const m=String(p.admission.raw).match(/(?:^|\n)\s*(?:past medical history|pmhx|pmh)\s*[:\-]?\s*\n?([\s\S]*?)(?:\n\s*\n|\n\s*[A-Z][A-Za-z \/&]{2,40}:)/i);if(m)src=m[1].replace(/\n/g,';');}
-  return [...new Set(String(src||'').split(/\s*[;\n]\s*|\s*,\s+(?=[A-Z])/).map(x=>abbr(headOnly(x))).filter(x=>x.length>1))];}
 /* Isolation pills for the patient list: Airborne = red, Droplet = blue, Contact (incl. C. diff) = amber, Neutropenic = purple.
    Empty / None / Standard (and old patients with no value) = a muted dash. Never throws. */
 function isoPills(v){v=String(v==null?'':v).trim();
@@ -2186,6 +2186,53 @@ function isoPills(v){v=String(v==null?'':v).trim();
   if(/neutropeni|protective|reverse/i.test(v))f.push(['neu','Neutropenic']);
   if(!f.length)f.push(['oth',trunc(v,18)]);
   return f.map(x=>`<span class="iso ${x[0]}" title="${esc(v)}">${esc(x[1])}</span>`).join('');}
+/* ---- PMHx tab: p.pmhxList = array of strings (undefined until the tab is first opened / auto-filled); p.pmhxAuto stays true while the list is still what auto-fill wrote.
+   Sources, in order: cached Cerner FHIR Condition (problem-list-item) via window.parent.TKFhirData, then the Past Medical History section of the pasted admission note.
+   The Patient List PMHx column, its export row, the discharge summary and the diagnosis-template matcher all read pmhxList(p). ---- */
+const PMHX_STOP=/^(?:medications?(?:\s*(?:&|and|\/)\s*allergies)?|meds(?:\s*(?:&|and)\s*allergies)?|allerg(?:y|ies)(?:\s*(?:&|and)\s*\w+)?|home med(?:ication)?s?|medications? prior to admission|current medications|outpatient medications|social(?: history| hx)?|sh|family(?: history| hx)?|fh|fhx|physical exam(?:ination)?|exam|vitals?|vital signs|investigations?|labs?|laboratory(?: data)?|results|imaging|hpi|history of (?:the )?present(?:ing)? illness|review of systems|ros|assessment(?: (?:and|&) plan)?|a\/p|plan|impression|code status|goals of care|functional status|surgical history|past surgical history|psh|pshx)$/i;
+const pmhxKey=t=>String(t||'').toLowerCase().replace(/[^a-z0-9]+/g,'');
+const PMHX_SPLIT=/\s*[;\n]\s*|\s*,\s+(?=[A-Z])/;
+/* tidy a list: heading words and "Medications & Allergies" are never conditions; raw=true keeps what the user typed (no abbreviation / heading-only shortening) */
+function pmhxClean(list,raw){const seen={},out=[];(list||[]).forEach(x=>{let t=String(x||'').replace(/^[\s\-•*\d.)#]+/,'').trim();if(!raw)t=abbr(headOnly(t));t=t.replace(/[\s.;,:]+$/,'').trim();
+  if(t.length<2||PMHX_STOP.test(t)||/^(none|nil|n\/a|unremarkable|see above)$/i.test(t)||(/\bmedications?\b/i.test(t)&&/\b(?:&|and)\s*allerg/i.test(t)))return;const k=pmhxKey(t);if(!k||seen[k])return;seen[k]=1;out.push(t);});return out;}
+/* the Past Medical History section of an admission note: stops at the next heading (Medications, Allergies, Home Meds, Social, Family, Physical Exam, Vitals, Investigations, ... or a markdown # header) */
+function pmhxFromNote(raw){const ls=String(raw||'').split(/\r?\n/),hre=/^\s*(?:#{1,6}\s*)?(?:\*\*)?\s*(past medical\/surgical history|past medical and surgical history|past medical history|pmhx|pmh|medical history|past history)\s*(?:\*\*)?\s*([:\-–])?\s*(.*)$/i;
+  let i=-1,rest='';for(let k=0;k<ls.length;k++){const m=ls[k].match(hre);if(m&&(!m[3]||m[2])){i=k;rest=m[3]||'';break;}}if(i<0)return [];
+  const parts=[];if(rest.trim())parts.push(rest.trim());
+  for(let j=i+1;j<ls.length;j++){const t=ls[j].trim();if(!t){if(parts.length)break;continue;}if(/^#{1,6}\s/.test(t))break;
+    const h=t.replace(/^[*\s]+/,'').replace(/[*\s]*[:\-–]*\s*$/,'');if(PMHX_STOP.test(h))break;const hm=t.match(/^[*\s]*([A-Za-z][A-Za-z \/&]{1,40}?)[*\s]*:/);if(hm&&PMHX_STOP.test(hm[1].trim()))break;parts.push(t);}
+  return pmhxClean(parts.join('\n').split(PMHX_SPLIT));}
+function pmhxFromAdmission(p){let it=pmhxFromNote(p.admission.raw);if(!it.length){const sp=String(p.admission.summary||'').split('\n').find(l=>/^PMHx:/i.test(l));if(sp)it=pmhxClean(sp.replace(/^PMHx:\s*/i,'').split(PMHX_SPLIT));}return it;}
+async function pmhxFhir(p){let fd=null;try{const w=window.parent;if(w&&w!==window&&typeof w.TKFhirData==='function')fd=await w.TKFhirData({id:p.id,mrn:p.mrn,phn:p.phn});}catch(e){}return pmhxClean(((fd&&fd.conditions)||[]).map(c=>c&&c.text));}
+function pmhxMerge(){const out=[],seen={};[].slice.call(arguments).forEach(l=>(l||[]).forEach(x=>{const k=pmhxKey(x);if(k&&!seen[k]){seen[k]=1;out.push(x);}}));return out;}
+const pmhxList=p=>Array.isArray(p.pmhxList)?p.pmhxList:pmhxFromAdmission(p);
+const pmhxHas=(p,t)=>{const k=pmhxKey(abbr(headOnly(t))),k2=pmhxKey(t);return pmhxList(p).some(x=>{const y=pmhxKey(x);return y===k||y===k2;});};
+function pmhxSet(p,items,auto,raw){p.pmhxList=pmhxClean(items,raw);p.pmhxAuto=!!auto;
+  if(p.admission&&/^PMHx:/im.test(p.admission.summary||''))p.admission.summary=p.admission.summary.replace(/^PMHx:.*$/im,'PMHx: '+(p.pmhxList.length?trunc(p.pmhxList.join('; '),500):'—'));}   // Patient List and discharge read the new list at their next render
+/* after the admission note is summarized: fill the list while it is still unedited */
+function pmhxAutoFill(p){if(Array.isArray(p.pmhxList)&&p.pmhxAuto!==true)return;const it=pmhxFromAdmission(p);if(it.length||Array.isArray(p.pmhxList))pmhxSet(p,it,true);pmhxRefresh(p,true);}
+/* merge FHIR conditions + admission note into the list (your own lines stay); returns how many were added */
+async function pmhxRefresh(p,quiet){const f=await pmhxFhir(p),a=pmhxFromAdmission(p),base=Array.isArray(p.pmhxList)?p.pmhxList:[];
+  const merged=base.length?pmhxMerge(base,f,a):pmhxMerge(f,a),added=merged.length-base.length;
+  if(added>0||!Array.isArray(p.pmhxList)){pmhxSet(p,merged,base.length?p.pmhxAuto===true:true,true);save();if(curP()===p&&S.tab==='pmhx'&&!S.view)renderMain();}
+  if(!quiet)toast(added>0?added+' condition'+(added>1?'s':'')+' added from '+(f.length?'FHIR / ':'')+'the admission note.':'PMHx already has everything found in '+(f.length?'FHIR and ':'')+'the admission note.');return added;}
+const pmhxFhirDone={};
+VIEWS.pmhx=function(p){if(!Array.isArray(p.pmhxList)){pmhxSet(p,pmhxFromAdmission(p),true);save();}   // seeds from what the Patient List PMHx cell shows
+  if(!pmhxFhirDone[p.id]){pmhxFhirDone[p.id]=1;pmhxRefresh(p,true);}
+  const it=p.pmhxList;
+  return sec(`Past medical history (${it.length})`,`<div class="mut" style="margin-bottom:6px">One condition per line. Shown in the Patient List PMHx column and the discharge summary. Pulled from Cerner problem-list conditions first, then the admission note.</div>
+    <textarea id="pmhxBox" rows="${Math.min(18,Math.max(5,it.length+2))}" oninput="pmhxEdit(this.value)" onblur="pmhxBlur(this.value)" placeholder="HFrEF&#10;Paroxysmal AF&#10;HTN&#10;T2DM&#10;Stage 3a CKD">${esc(it.join('\n'))}</textarea>
+    <div class="actions"><input id="pmhxAdd" placeholder="+ Add condition…" aria-label="Add a condition" style="flex:1;min-width:200px" onkeydown="if(event.key==='Enter'){event.preventDefault();pmhxAdd(this.value);}"><button class="sm" type="button" onclick="pmhxAdd(document.getElementById('pmhxAdd').value)">Add</button>
+      <button class="sm" type="button" onclick="pmhxRefresh(curP())">Refresh from Admission / FHIR</button><button class="sm" type="button" onclick="pmhxCopy()">Copy PMHx</button></div>
+    <div class="mut" style="margin-top:6px">Patient List: <b>${esc(it.join(' · ')||'—')}</b></div>`);}
+function pmhxEdit(v){const p=curP();if(!p)return;p.pmhxList=String(v).split('\n').map(x=>x.trim()).filter(Boolean);p.pmhxAuto=false;save();}
+function pmhxBlur(v){const p=curP();if(!p)return;pmhxSet(p,String(v).split('\n'),false,true);save();renderMain();}
+function pmhxAdd(v){const p=curP();if(!p)return;const n=pmhxClean(String(v||'').split(/[;\n]/),true);if(!n.length)return;pmhxSet(p,pmhxMerge(pmhxList(p),n),false,true);save();renderMain();setTimeout(()=>{const e=document.getElementById('pmhxAdd');if(e)e.focus();},0);}
+function pmhxPromote(i){const p=curP();if(!p)return;const x=(p.admission.problems||[])[i];if(!x||!x.text)return;const t=abbr(headOnly(x.text));if(pmhxHas(p,x.text)){toast('Already in PMHx.');return;}
+  pmhxSet(p,pmhxMerge(pmhxList(p),[t]),false,true);save();renderMain();toast('Added “'+t+'” to PMHx.');}
+function pmhxCopy(){const p=curP();if(!p)return;const it=pmhxList(p);if(!it.length){toast('PMHx is empty.');return;}const t='Past medical history:\n'+it.map(x=>'- '+x).join('\n');try{navigator.clipboard.writeText(t).catch(()=>{});}catch(e){}toast('PMHx copied.');}
+function pmhxItems(p,r){if(Array.isArray(p.pmhxList))return p.pmhxList.slice();const a=pmhxFromAdmission(p);return a.length?a:pmhxClean(String((r&&r.pmhx)||'').split(PMHX_SPLIT));}
+/* ---- end PMHx tab ---- */
 /* contacts for the list: Basics → contacts, else NOK / SDM / emergency-contact lines in the admission note */
 const PHONE_RE=/(?:\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}(?:\s*(?:x|ext\.?)\s*\d{1,5})?/i;
 function contactItems(p){let src=String((p.basics||{}).contacts||'').trim(),fromNote=false;
@@ -2265,7 +2312,7 @@ function listView(){const t=todayStr(),we=S.settings.weekEnd;S.patients.filter(p
       <td class="lrsn">${esc(trunc(abbr(r.reason),140))||'<span class="mut">—</span>'}</td>
       <td class="liss">${probs.length?'<ul>'+probs.map(x=>`<li>${esc(trunc(abbr(headOnly(x.text)),50))}${x.status!=='Active'?` <span class="mut">(${esc(x.status.toLowerCase())})</span>`:''}</li>`).join('')+'</ul>':'<span class="mut">—</span>'}</td>
       <td class="lsm liso">${isoPills(r.isolation)}</td>
-      <td class="liss lpmh">${pm.length?'<ul>'+pm.map(x=>`<li>${esc(trunc(x,40))}</li>`).join('')+'</ul>':'<span class="mut">—</span>'}</td>
+      <td class="liss lpmh">${pm.length?esc(pm.map(x=>trunc(x,40)).join(' · ')):'<span class="mut">—</span>'}</td>
       <td class="lmed">${km.map(m=>`<div><span class="badge ${m.red?'red':''}" style="margin:0 3px 2px 0">${esc(m.cls)}</span>${esc(m.txt)}</div>`).join('')||'<span class="mut">—</span>'}</td>
       <td class="liv">${(()=>{const ln=lineCell(/PIV|PICC|central|midline|IV\b|CVC/i);const fl=(p.admission.meds||[]).filter(m=>isIVF(m)&&!/^Stopped|^Held/.test(m.dc||''));
         return (ln||'')+(fl.length?`<div style="margin-top:2px">${fl.map(m=>`<div title="${esc(ivfLine(m))}">💧 ${esc(trunc(abbrIVF(ivfLine(m)),34))}</div>`).join('')}</div>`:'')||'<span class="mut">—</span>';})()}</td>
@@ -2376,6 +2423,7 @@ function dischargeText(p){const d=p.discharge,b=p.basics,dc=d.edd||todayStr(),o=
   H('Reason for admission');o.push(p.reason||'—');
   H('Discharge diagnosis');o.push(d.diagnosis||p.reason||'—');
   const other=p.admission.problems.filter(x=>x.text&&x.text!==d.diagnosis);if(d.diagnosis&&other.length){o.push('Other issues this admission: '+other.map(x=>x.text+(x.status==='Resolved'?' (resolved)':'')).join('; '));}
+  {const pm=pmhxList(p);H('Past Medical History');if(pm.length)pm.forEach(x=>o.push('- '+x));else o.push('—');}
   H('Presentation');o.push(p.admission.oneLiner||trunc(p.admission.summary,500)||'—');
   {const pc=probCourseLines(p);if(pc.length){H('Course by problem');o.push(...pc);}}
   const cl=courseLines(p,0,0);if(cl.length){H('Course timeline');o.push(...cl);}
@@ -2511,7 +2559,7 @@ const PLIST_DIR=location.pathname.includes('/tools/round/')?'../plist/':'../hosp
 function loadScript(src,test){return test()?Promise.resolve():new Promise((ok,bad)=>{const sc=document.createElement('script');sc.src=src;sc.onload=()=>test()?ok():bad(new Error('did not load: '+src));sc.onerror=()=>bad(new Error('could not load '+src+' (network blocked?)'));document.head.appendChild(sc);});}
 const yn=(t,noRe)=>{t=String(t||'').trim();if(!t)return '';return noRe.test(t)?'n':'y';};
 function listRow(p){const b=p.basics||{},lab=labGroups(p);const gfr=lab.find(x=>/gfr/i.test(x.name));
-  const sumPm=(p.admission.summary||'').split('\n').find(l=>/^PMHx:/i.test(l));const pmhx=sumPm?sumPm.replace(/^PMHx:\s*/i,''):'';
+  const sumPm=(p.admission.summary||'').split('\n').find(l=>/^PMHx:/i.test(l));const pmhx=Array.isArray(p.pmhxList)?p.pmhxList.join(', '):(sumPm?sumPm.replace(/^PMHx:\s*/i,''):'');
   const md=d=>{const x=new Date(d+'T00:00');return isNaN(x)?'':x.getDate()+'-'+x.toLocaleString('en-CA',{month:'short'}).replace('.','');};
   const issues=p.admission.problems.filter(x=>x.text&&x.status!=='Resolved').map(x=>x.text+(x.plan?': '+trunc(x.plan.replace(/^[-–\s]+/,''),60):''));
   p.abx.forEach(a=>{const i=abxInfo(a);issues.push(`${a.drug}${a.start?' ('+md(a.start)+(i?' – '+md(i.last):'')+')':''}`);});
