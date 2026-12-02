@@ -117,6 +117,7 @@ table.mt tr.mchg td{background:#fdecea}
 <script src="../../js/diagnosis-templates.js?v=20261202c"></script>
 <script src="../../js/round-workflow.js?v=20261202d"></script>
 <script src="../../js/physio-tracker.js?v=20261202f"></script>
+<script src="../../js/discharge-barriers.js?v=20261202g"></script>
 </head>
 <body>
 <header>
@@ -1500,7 +1501,7 @@ function renderMain(){
   if(!p){M.innerHTML=`<div class="card"><h2 style="margin-top:0">Rounding Notebook</h2><p>Add a patient on the left, paste the admission note, and press <b>Summarize admission</b>. Chart a short note each day; when you are done, press <b>Handover summary</b> or <b>Discharge summary</b> to compile everything.</p><p class="mut">Set your working week in the bar at the top so pending tests and antibiotic stop dates that fall after your week are flagged for handover.</p></div>`;return;}
   const c=counts(p);const hd=p.admitDate?diff(p.admitDate,todayStr())+1:null;
   const tabs=[['admission','Admission'],['meds',`Meds${p.admission.meds.length?' ('+p.admission.meds.length+')':''}`],['labs',`Labs${p.labs.length?' ('+labGroups(p).filter(x=>isAbn(x.latest)).length+' abnormal)':''}`],['imaging',`Imaging${(p.imaging||[]).length?' ('+p.imaging.length+')':''}`],['consults',`Consults${(()=>{const n=(p.consults||[]).reduce((a,c)=>a+c.recs.filter(r=>!r.done).length,0);return (p.consults||[]).length?' ('+p.consults.length+(n?' · '+n+' rec'+(n>1?'s':'')+' open':'')+')':'';})()}`],['basics','Basics'],['notes',`Daily notes${p.notes.length?' ('+p.notes.length+')':''}`],['problems',`Problems${(p.admission.problems||[]).length?' ('+probActive(p)+')':''}`],['watch',`Watch for${p.watch.length?' ('+p.watch.length+')':''}`],['tasks',`To-do${c.openTasks?' ('+c.openTasks+')':''}`],
-    ['pending',`Tests to review${c.pend?' ('+c.pend+')':''}`],['abx',`Antibiotics${c.abxA.length?' ('+c.abxA.length+')':''}`],['discharge','Discharge'],['physio',physioTabLabel(p)]].sort((a,b)=>PT_TAB_ORDER.indexOf(a[0])-PT_TAB_ORDER.indexOf(b[0]));
+    ['pending',`Tests to review${c.pend?' ('+c.pend+')':''}`],['abx',`Antibiotics${c.abxA.length?' ('+c.abxA.length+')':''}`],['discharge','Discharge'+barrierTag(p)],['physio',physioTabLabel(p)]].sort((a,b)=>PT_TAB_ORDER.indexOf(a[0])-PT_TAB_ORDER.indexOf(b[0]));
   M.innerHTML=`<div class="card"><div class="phead">
      ${B('room',p.room,'Room','text','','size="7" data-side="1"')} ${B('name',p.name,'Name','text','','size="18" data-side="1"')}
      ${B('mrn',p.mrn,'MRN','text','','size="10"')} ${B('age',p.age,'Age','text','','size="3"')}
@@ -1737,10 +1738,9 @@ watch(p){const conds=detectConds(p);
   +sec('Suggestions for this patient',conds.length?conds.map(c=>`<div style="margin-bottom:8px"><b>${esc(c.label)}</b><div class="chips" style="margin-top:3px">${c.watch.map((w,j)=>`<button class="chip" title="${esc(w[1])}" onclick="addSuggestion('watch','${c.id}',${j})">+ ${esc(w[0])}</button>`).join('')}</div></div>`).join(''):'<div class="mut">No conditions recognized from the admission, problems or notes yet.</div>');
 },
 discharge(p){const conds=detectConds(p);const pend=p.pending.filter(x=>x.status!=='Reviewed');
-  return sec('Course by problem (from the Problems tab)',`<div class="mut">${probActive(p)} active, ${(p.admission.problems||[]).filter(x=>x.text&&x.status==='Resolved').length} resolved. The discharge summary lists active and resolved problems apart, each with its plan and dated course. <button class="sm" onclick="setTab('problems')">Open Problems</button></div>`)
+  return barrierCard(p)+sec('Course by problem (from the Problems tab)',`<div class="mut">${probActive(p)} active, ${(p.admission.problems||[]).filter(x=>x.text&&x.status==='Resolved').length} resolved. The discharge summary lists active and resolved problems apart, each with its plan and dated course. <button class="sm" onclick="setTab('problems')">Open Problems</button></div>`)
   +sec('Discharge plan',`<div class="grid2"><label class="f">Estimated discharge date ${B('discharge.edd',p.discharge.edd,'','date','','data-side="1"')}</label>
       <label class="f">Going to<select data-b="discharge.dispo">${opt([['','Not decided'],'Home','Home with home care','Assisted living','Long-term care','Rehab / GR','Transitional care','Hospice','Other hospital','Other'],p.discharge.dispo)}</select></label>
-      <label class="f">Barriers to discharge ${B('discharge.barriers',p.discharge.barriers,'e.g. awaiting PT, home care start, family meeting')}</label>
       <label class="f">Discharge diagnosis ${B('discharge.diagnosis',p.discharge.diagnosis,'Main diagnosis')}</label></div>`)
   +sec(`Discharge checklist (${counts(p).ckDone}/${DCHK.length})`,DCHK.map(c=>`<label class="row" style="cursor:pointer"><input type="checkbox" data-b="discharge.checklist.${c[0]}" ${p.discharge.checklist[c[0]]?'checked':''}><span class="${p.discharge.checklist[c[0]]?'done':''}">${c[1]}</span></label>`).join('')
       +p.discharge.custom.map((x,i)=>`<div class="row"><input type="checkbox" data-l="discharge.custom" data-i="${i}" data-k="done" ${x.done?'checked':''}>${L('discharge.custom',i,'text',x.text,'Other discharge item','text','grow')}${X('discharge.custom',i)}</div>`).join('')
@@ -1908,7 +1908,7 @@ function loopReview(id){const p=curP(),x=(p.loop||[]).find(y=>y.id===id);if(!x)r
   const nk=x.text.toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();(p.pending||[]).forEach(t=>{const tn=String(t.test||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();if(tn&&nk&&(tn===nk||tn.indexOf(nk)>=0||nk.indexOf(tn)>=0)){t.status='Reviewed';if(!t.result)t.result=res;}});
   save();renderMain();toast(pr?'Reviewed. Added to the Course of "'+pr.text+'".':'Reviewed. No matching problem, so the line went to today’s note draft.');}
 /* 5. readiness */
-function rdyData(p){const al=safetyEval(p,p.labs||[],[]).length,prev=RW.prior(p,todayStr()),ch=prev?RW.diff(prev,RW.snapshot(p,{now:todayStr()})):[],rec=(p.consults||[]).reduce((a,c)=>a+c.recs.filter(r=>!r.done).length,0);return RW.readiness(p,{alerts:al,changes:ch,openRecs:rec});}
+function rdyData(p){const al=safetyEval(p,p.labs||[],[]).length,prev=RW.prior(p,todayStr()),ch=prev?RW.diff(prev,RW.snapshot(p,{now:todayStr()})):[],rec=(p.consults||[]).reduce((a,c)=>a+c.recs.filter(r=>!r.done).length,0);return RW.readiness(Object.assign({},p,{discharge:Object.assign({},p.discharge,{barriers:barrierAllied(p)})}),{alerts:al,changes:ch,openRecs:rec});}
 function readinessBar(p){if(!window.RW)return '';return `<div class="rdybar">${rdyData(p).map(x=>`<button class="rdy ${x.state}" onclick="rdyCycle('${x.id}')" title="${esc(x.detail)}. Click to override the colour${x.manual?' (set by you; keep clicking to return to automatic)':''}">${esc(x.label)}${x.manual?' ✎':''}<small>${esc(trunc(x.detail,34))}</small></button>`).join('')}
   <label class="mut" style="margin-left:6px">Target discharge ${B('discharge.edd',p.discharge.edd,'','date','','data-side="1"')}</label><button class="sm" onclick="copyDcBlock()">Copy Discharge Summary Block</button></div>`;}
 function rdyCycle(id){const p=curP();p.ready=p.ready||{};const seq=['','ok','warn','bad'],nx=seq[(seq.indexOf(p.ready[id]||'')+1)%seq.length];if(nx)p.ready[id]=nx;else delete p.ready[id];save();renderMain();}
@@ -1982,6 +1982,25 @@ function fallCard(p){if(!window.PT)return '';const r=PT.fallRisk(p);if(!r.on)ret
 function fallCopy(){const p=curP();if(!p||!window.PT)return;const line='- '+PT.fallPlanLine(p);rwAppendDraft(p,line);save();try{navigator.clipboard.writeText(line).catch(()=>{});}catch(e){}toast('Added to today’s note plan and copied.');}
 document.addEventListener('paste',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.b==='physio.note')setTimeout(()=>physioSummarize(true),0);});
 document.addEventListener('focusout',e=>{const t=e.target,p=curP();if(t&&t.dataset&&t.dataset.b==='physio.note'&&p&&window.PT&&PT.needsSummary(PT.state(p)))physioSummarize(true);});
+/* ---- Barriers to Discharge (logic in ../../js/discharge-barriers.js, window.DB; text + flags stored in p.discharge: barriers, barriersEdited, barrierAuto) ---- */
+function barrierCtx(p){const now=todayStr(),snap=window.RW?RW.snapshot(p,{now}):null,pv=window.PT?PT.view(p.physio):null,fall=window.PT?PT.fallRisk(p):{on:false,reasons:[]};let alerts=[];
+  try{alerts=safPending(p.id,safetyEval(p,p.labs||[],[])).map(a=>a.title);}catch(e){}
+  const abx=(p.abx||[]).map(a=>({a,i:abxInfo(a,now)})).filter(o=>o.i&&o.i.left>=0).map(o=>({drug:o.a.drug,route:o.a.route||'',day:o.i.day,days:Number(o.a.days)||null}));
+  return {now,abx,o2:snap?snap.o2:null,vitals:snap?snap.vitals:{},alerts,physio:pv?{key:pv.key,name:pv.name,title:pv.title,short:pv.short}:null,fall};}
+const barrierScan=p=>DB.scan(p,barrierCtx(p));
+/* the text shown: what you wrote once you have edited it (or an old one-line barrier), else a live scan of the chart */
+function barrierEff(p){const d=p.discharge||{};if(!window.DB)return {edited:true,text:d.barriers||''};if(d.barriersEdited===true||(d.barriers&&!d.barrierAuto))return {edited:true,text:d.barriers||''};return {edited:false,text:DB.text(barrierScan(p))};}
+const barrierPlain=p=>window.DB?DB.plain(barrierEff(p).text):'';
+function barrierAllied(p){if(!window.DB)return '';const b=DB.parse(barrierEff(p).text).byDomain;return b.func.concat(b.soc,b.other).join('; ');}
+function barrierTag(p){if(!window.DB)return '';const n=DB.count(barrierEff(p).text);return n?` (${n} barrier${n>1?'s':''})`:'';}
+function barrierTouched(){const p=curP();if(!p||!window.DB)return;const d=p.discharge;if(d.barriersEdited===true)return;d.barriersEdited=true;d.barrierAuto=DB.autoLines(barrierScan(p));}
+function barrierCard(p){if(!window.DB)return '';const e=barrierEff(p),n=DB.count(e.text);
+  return sec(`Barriers to Discharge${n?' ('+n+')':''}`,`<textarea data-b="discharge.barriers" rows="${Math.min(16,Math.max(4,e.text.split('\n').length+1))}" oninput="barrierTouched()" placeholder="No barriers found in the chart. Add any by hand, one per line.">${esc(e.text)}</textarea>
+    <div class="actions"><button type="button" class="pri" onclick="barrierRefresh()">Refresh from Chart</button><button type="button" class="sm" onclick="barrierCopy()">Copy Barriers</button><span class="mut">${e.edited?'Edited by you. Refresh re-scans the chart and keeps the lines you added.':'Follows the chart automatically until you edit the box.'}</span></div>
+    <div class="mut" style="margin-top:4px">Scanned from the admission note, Physio, labs / safety alerts, meds, antibiotics, consults and Tests to review. Keyword rules: edit anything that is wrong.</div>`,true);}
+function barrierRefresh(){const p=curP();if(!p||!window.DB)return;const d=p.discharge,sc=barrierScan(p),m=DB.merge(barrierEff(p).text,d.barrierAuto||[],sc);d.barrierAuto=DB.autoLines(sc);
+  if(m.user.length){d.barriers=m.text;d.barriersEdited=true;}else{d.barriers='';d.barriersEdited=false;}save();renderMain();toast('Barriers re-scanned from the chart ('+DB.count(m.text)+')'+(m.user.length?', keeping '+m.user.length+' line'+(m.user.length>1?'s':'')+' you added.':'.'));}
+function barrierCopy(){const p=curP();if(!p||!window.DB)return;const l=DB.parse(barrierEff(p).text).all;if(!l.length){toast('No barriers to copy.');return;}const t='Barriers to Discharge / Disposition:\n'+l.map(x=>'- '+x).join('\n');try{navigator.clipboard.writeText(t).catch(()=>{});}catch(e){}toast('Copied '+l.length+' barrier'+(l.length>1?'s':'')+'.');}
 VIEWS.imaging=function(p){p.imaging=p.imaging||[];const flt=p.imgFilter||'';
   const mods=[...new Set(p.imaging.map(x=>x.mod))];
   const list=p.imaging.map((x,i)=>({x,i})).filter(({x})=>!flt||(flt==='__rev'?!x.reviewed:flt==='__fu'?!!x.followup:x.mod===flt)).sort((a,b)=>(b.x.date||'9').localeCompare(a.x.date||'9'));
@@ -2272,7 +2291,7 @@ function handoverText(p){const t=todayStr(),we=S.settings.weekEnd,b=p.basics,o=[
   const td=p.tasks.filter(x=>!x.done);if(td.length){o.push('To do:');td.forEach(x=>o.push(`- [${x.cat}] ${x.text}${x.due?' (due '+x.due+')':''}`));}
   if(p.watch.length){o.push('Watch for:');[...p.watch].sort((a,b)=>'HML'.indexOf(a.level[0])-'HML'.indexOf(b.level[0])).forEach(x=>o.push(`- [${x.level}] ${x.item}${x.plan?' → '+x.plan:''}`));}
   const d=p.discharge;const left=DCHK.length-counts(p).ckDone;
-  o.push(`Dispo: ${d.dispo||'not decided'}${d.edd?' | EDD '+d.edd:''}${d.barriers?' | Barriers: '+d.barriers:''} | Discharge checklist ${DCHK.length-left}/${DCHK.length}`);
+  o.push(`Dispo: ${d.dispo||'not decided'}${d.edd?' | EDD '+d.edd:''}${barrierPlain(p)?' | Barriers: '+barrierPlain(p):''} | Discharge checklist ${DCHK.length-left}/${DCHK.length}`);
   if(b.contacts)o.push('Contacts: '+b.contacts.replace(/\n/g,'; '));
   if(b.consultants)o.push('Consultants: '+b.consultants.replace(/\n/g,'; '));
   return o.join('\n');}
@@ -2306,6 +2325,7 @@ function dischargeText(p){const d=p.discharge,b=p.basics,dc=d.edd||todayStr(),o=
   if(sup.length)o.push('Arranged: '+sup.join('; '));
   if(b.lines.length)b.lines.forEach(l=>o.push(`Going home with: ${l.type} (inserted ${l.inserted})${l.plan?' — '+l.plan:''}`));
   if(b.diet)o.push('Diet: '+b.diet);
+  {const bl=window.DB?DB.parse(barrierEff(p).text).all:[];if(bl.length){H('Barriers to Discharge / Disposition');bl.forEach(l=>o.push('- '+l));}}
   H('Follow up');
   const fu=d.followup.map(x=>`- ${x.type}: ${x.what}${x.when?' — '+x.when:''}${x.status?' ['+x.status+']':''}`);
   p.abx.forEach(a=>{const i=abxInfo(a,dc);if(i&&i.left>0)fu.push(`- Complete ${a.drug} — last dose ${i.last}`);});
