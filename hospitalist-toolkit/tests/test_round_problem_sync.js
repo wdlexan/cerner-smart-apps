@@ -5,7 +5,7 @@ const line = (start) => html.slice(html.indexOf(start), html.indexOf("\n", html.
 const grab = (a, b) => html.slice(html.indexOf(a), html.indexOf(b));
 const src = line("const todayStr") + "\n" + line("function dnum(") + "\n" + line("function trunc(") + "\n" + line("function fmt(") + "\n"
   + grab("/* ---- Problems tab:", "/* ---- end Problems tab helpers ---- */");
-const P = new Function(src + "; return {syncProblemsFromNotes, probCourseLines, notesProblems, probMatch, probResolvedText};")();
+const P = new Function("window", src + "; return {syncProblemsFromNotes, probCourseLines, notesProblems, probMatch, probResolvedText};")({});
 let fail = 0;
 const ok = (n, c, x) => { if (!c) fail++; console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? " | " + JSON.stringify(x).slice(0, 400) : "")); };
 

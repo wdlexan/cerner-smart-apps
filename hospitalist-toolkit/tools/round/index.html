@@ -107,7 +107,9 @@ table.mt select,table.mt input{font-size:12px;padding:1px 4px}
 table.mt .badge{font-size:10px;margin:0 0 0 3px}
 table.mt tr.mchg td{background:#fdecea}
 @media print{header,aside,.tabs,.actions,#datapanel{display:none}}
+.tplbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:2px 0 6px}.tplpill{display:inline-flex;border:1px solid #bfdfe4;border-radius:14px;overflow:hidden;background:var(--acc2)}.tplpill button{border:0;background:transparent;color:var(--acc);font-size:12px;padding:3px 9px;cursor:pointer}.tplpill .tplcp{border-left:1px solid #bfdfe4;padding:3px 7px}.tplpill button:hover{background:#d4ebef}
 </style>
+<script src="../../js/diagnosis-templates.js?v=20261202b"></script>
 </head>
 <body>
 <header>
@@ -1069,6 +1071,8 @@ function clearAdmission(){const p=curP();if(!p)return;if(!confirmArm('adm')){toa
 function clearProblems(){const p=curP();if(!p||!p.admission.problems.length)return;if(!confirmArm('problems'))return;p.admission.problems=[];save();renderMain();toast('All problems cleared for this patient.');}
 
 /* ---- Problems tab: its own list (kept in p.admission.problems), synced from Daily notes, feeds the Discharge summary ---- */
+/* a template line the user left exactly as inserted (no [__] filled in, e.g. "- Monitor: daily weights…") is boilerplate, not course */
+const tplStaticLine=t=>(window.DIAGNOSIS_TEMPLATES||[]).some(x=>x.body.split('\n').includes(t));
 const probActive=p=>(p.admission.problems||[]).filter(x=>x.text&&x.status!=='Resolved').length;
 const cleanProbPlan=t=>trunc(String(t||'').replace(/_{2,}/g,'').replace(/\s*;\s*(?=;|$)/g,'').replace(/^[\s;:\-–]+|[\s;:\-–]+$/g,'').trim(),600);
 /* "# CHF: improving, diuresing" (the notebook's own note drafts) or "# CHF" with plan lines under it; falls back to the A/P parser */
@@ -1076,10 +1080,10 @@ function notesProblems(text){const out=[];let cur=null;
   const flush=()=>{if(cur){out.push({text:cur.text.replace(/[,.]$/,'').trim(),plan:cleanProbPlan(cur.plan.join('; '))});cur=null;}};
   String(text||'').split(/\r?\n/).forEach(l=>{
     const m=l.match(/^\s*#\s*\d*[.)]?\s*([^:–—\n]{2,80}?)\s*(?::|\s[-–—]\s)\s*(.*)$/),h=!m&&l.match(/^\s*#\s*\d*[.)]?\s*([^:\n]{2,80})$/);
-    if(m||h){flush();cur={text:(m||h)[1],plan:m&&m[2].trim()?[m[2].trim()]:[]};return;}
+    if(m||h){flush();cur={text:(m||h)[1],plan:m&&m[2].trim()&&!/\[_+\]/.test(m[2])?[m[2].trim()]:[]};return;}
     if(!cur)return;const t=l.trim();
     if(!t||/^(?:S|O|A\/P|Pending|To do)\s*:/i.test(t)||/^(?:hospital day|most\b|dispo)/i.test(t)){flush();return;}
-    cur.plan.push(t.replace(/^[-•*]\s*/,''));});flush();
+    if(/\[_+\]/.test(t)||tplStaticLine(t))return;cur.plan.push(t.replace(/^[-•*]\s*/,''));});flush();
   if(out.length||typeof parseNote!=='function')return out;
   try{return parseNote(text).problems.filter(x=>x&&x.text&&!/^(?:yesterday|plan\b|pending|to do|hospital day|dispo)/i.test(x.text)).map(x=>({text:x.text,plan:cleanProbPlan(x.plan)}));}catch(e){return [];}}
 const PROB_ABBR=[[/\b(?:aki|arf)\b/g,'kidney injury'],[/\b(?:chf|hf|hfref|hfpef)\b/g,'heart failure'],[/\b(?:cap|hap|vap)\b/g,'pneumonia'],[/\buti\b/g,'urinary tract infection'],[/\b(?:htn)\b/g,'hypertension'],[/\b(?:t2dm|t1dm|dm2|dm)\b/g,'diabetes'],[/\b(?:afib|a fib|af)\b/g,'atrial fibrillation'],[/\bckd\b/g,'chronic kidney disease'],[/\bcopd\b/g,'chronic obstructive pulmonary disease'],[/\bgib\b/g,'gi bleed'],[/\bdvt\b/g,'deep vein thrombosis'],[/\b(?:ards)\b/g,'respiratory distress']];
@@ -1127,6 +1131,45 @@ function probCourseLines(p){const pl=(p.admission.problems||[]).filter(x=>x.text
   if(res.length){o.push((act.length?'\n':'')+'Resolved during admission:');res.forEach(x=>o.push(...blk(x)));}
   return o;}
 /* ---- end Problems tab helpers ---- */
+
+/* ---- Diagnosis templates: pill bar above Today's note (templates in ../../js/diagnosis-templates.js) ---- */
+const tplAll=()=>window.DIAGNOSIS_TEMPLATES||[];
+const tplLabel=t=>t.title.replace(/\s+\/\s+.*$/,'');
+const tplRes=t=>t.keywords.map(k=>new RegExp('\\b'+String(k).trim().replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b','i'));
+/* whole-word keyword match (\bkeyword\b) in the active problems first, then admission / daily note text */
+function tplMatches(p){const prob=(p.admission.problems||[]).filter(x=>x.text&&x.status!=='Resolved').map(x=>x.text+' '+(x.plan||'')).join('\n');
+  const other=[p.reason,p.admission.oneLiner,p.admission.summary,p.admission.raw,...(p.notes||[]).map(n=>n.text)].filter(Boolean).join('\n');
+  const out=[];tplAll().forEach(t=>{const re=tplRes(t),inP=re.some(r=>r.test(prob));if(inP||re.some(r=>r.test(other)))out.push({t,src:inP?'problem list':'notes'});});
+  return out.sort((a,b)=>(a.src==='problem list'?0:1)-(b.src==='problem list'?0:1));}
+/* where to put the template: after a "# ..." heading (and its plan lines) that names this diagnosis, else null */
+function tplHeadingEnd(v,t){const re=tplRes(t),ls=v.split('\n');let off=0;
+  for(let i=0;i<ls.length;i++){if(/^\s*#/.test(ls[i])&&re.some(r=>r.test(ls[i]))){let end=off+ls[i].length,j=i+1;
+    while(j<ls.length&&ls[j].trim()&&!/^\s*#/.test(ls[j])&&!/^(?:S|O|A\/P|Pending|To do)\s*:/i.test(ls[j].trim())){end+=1+ls[j].length;j++;}return end;}
+    off+=ls[i].length+1;}
+  return null;}
+function tplPlace(v,t,cursor,selStart,selEnd){let pos=v.length,body=t.body;
+  if(cursor){pos=selStart;}
+  else{const h=tplHeadingEnd(v,t);if(h!=null)pos=h;else body='# '+tplLabel(t)+':\n'+body;}
+  const end=cursor?selEnd:pos,before=v.slice(0,pos),after=v.slice(end);let ins=body;
+  if(before&&!before.endsWith('\n'))ins='\n'+ins;if(after&&!after.startsWith('\n'))ins+='\n';
+  return {pos,end,ins};}
+function tplInsert(id){const t=tplAll().find(x=>x.id===id),ta=document.querySelector('[data-b="noteDraft.text"]');if(!t||!ta)return;
+  const r=tplPlace(ta.value,t,!!window.__tplCursor,ta.selectionStart,ta.selectionEnd);
+  ta.focus();ta.setSelectionRange(r.pos,r.end);
+  let done=false;try{done=document.execCommand('insertText',false,r.ins);}catch(e){}
+  if(!done||ta.value.indexOf(r.ins)<0){ta.setRangeText(r.ins,r.pos,r.end,'end');ta.dispatchEvent(new Event('input',{bubbles:true}));}
+  window.__tplCursor=true;ta.setSelectionRange(r.pos+r.ins.length,r.pos+r.ins.length);
+  const ln=ta.value.slice(0,r.pos).split('\n').length;ta.scrollTop=Math.max(0,(ln-3)*18);toast('Inserted the '+tplLabel(t)+' template — fill in the [__] blanks.');}
+function tplCopy(id){const t=tplAll().find(x=>x.id===id);if(!t)return;const txt='# '+tplLabel(t)+':\n'+t.body;
+  const fb=()=>{const a=document.createElement('textarea');a.value=txt;document.body.appendChild(a);a.select();let ok=false;try{ok=document.execCommand('copy');}catch(e){}a.remove();toast(ok?'Copied the '+tplLabel(t)+' template.':'Could not copy — use the + button instead.');};
+  try{navigator.clipboard.writeText(txt).then(()=>toast('Copied the '+tplLabel(t)+' template.'),fb);}catch(e){fb();}}
+function tplPick(inp){const q=String(inp.value||'').trim().toLowerCase();if(!q)return;
+  const t=tplAll().find(x=>x.title.toLowerCase()===q||x.id===q||tplLabel(x).toLowerCase()===q);inp.value='';if(!t){toast('No template named that — pick one from the list.');return;}tplInsert(t.id);}
+function tplBar(p){const all=tplAll();window.__tplCursor=false;if(!all.length)return '';const m=tplMatches(p);
+  const pill=o=>`<span class="tplpill" title="${esc(o.t.title)}${o.src?' — matched in the '+o.src:''}"><button type="button" onclick="tplInsert('${o.t.id}')">+ ${esc(tplLabel(o.t))} Template</button><button type="button" class="tplcp" title="Copy this template to the clipboard" aria-label="Copy ${esc(o.t.title)} template" onclick="tplCopy('${o.t.id}')">⧉</button></span>`;
+  return `<div class="tplbar" id="tplbar"><span class="mut">Templates:</span>${m.length?m.map(pill).join(''):'<span class="mut">none matched this patient</span>'}<input list="tplList" id="tplPick" placeholder="Find a template…" aria-label="Find a diagnosis template" onchange="tplPick(this)" style="width:170px;margin-left:auto"><datalist id="tplList">${all.map(t=>`<option value="${esc(t.title)}">${esc(t.category)}</option>`).join('')}</datalist></div>`;}
+document.addEventListener('focusin',e=>{if(e.target&&e.target.dataset&&e.target.dataset.b==='noteDraft.text')window.__tplCursor=true;});
+/* ---- end Diagnosis templates ---- */
 function clearLabs(){const p=curP();if(!confirmArm('labs'))return;p.labs=[];save();renderMain();}
 let armKey=null;function confirmArm(k){if(armKey===k){armKey=null;return true;}armKey=k;toast('Press again to confirm.');setTimeout(()=>{if(armKey===k)armKey=null;},4000);return false;}
 function addAbx(name){addItem('abx',{drug:name,route:IVONLY.test(name)?'IV':'PO',start:curP().admitDate||todayStr()});toast(name+' added to the antibiotic tracker.');}
@@ -1480,7 +1523,7 @@ basics(p){const b='basics.';
 },
 notes(p){autoDraft(p);const d=p.noteDraft;const sorted=p.notes.map((n,i)=>({n,i})).sort((a,b)=>a.n.date<b.n.date?1:-1);
   return consultSuggestBox(p)+sec('Today’s note',`<div class="phead"><label class="mut">Date ${B('noteDraft.date',d.date,'','date')}</label><button class="sm" onclick="soapTemplate()">Insert SOAP + problem list</button><button class="sm" onclick="draftFromLast()" title="Draft today's note from the last saved note: yesterday's numbers with today's labs, yesterday's plan as things to check">✨ Draft from last note</button><button class="sm" onclick="carryForward()">Copy last note forward</button>${p.watch.length?`<button class="sm" onclick="watchToNote()" title="Add the Watch for items (${p.watch.length}) to this note">+ Watch-for list (${p.watch.length})</button>`:''}</div>
-      ${d.autoFrom&&d.text===d.autoText?'<div class="mut" style="margin-top:6px;font-size:12.5px">✨ Drafted from the last note — yesterday\'s numbers carried forward (→ __ = today\'s value to fill in), yesterday\'s plan as things to check. Edit every line before saving.</div>':''}<textarea data-b="noteDraft.text" rows="14" style="margin-top:6px" placeholder="S / O / A&P …">${esc(d.text)}</textarea>
+      ${d.autoFrom&&d.text===d.autoText?'<div class="mut" style="margin-top:6px;font-size:12.5px">✨ Drafted from the last note — yesterday\'s numbers carried forward (→ __ = today\'s value to fill in), yesterday\'s plan as things to check. Edit every line before saving.</div>':''}${tplBar(p)}<textarea data-b="noteDraft.text" rows="14" style="margin-top:6px" placeholder="S / O / A&P …">${esc(d.text)}</textarea>
       <label class="f" style="margin-top:6px">One line for the hospital course (used in handover and discharge summary)${B('noteDraft.course',d.course,'e.g. Febrile overnight; switched ceftriaxone → pip-tazo; CT shows small effusion','text','','style="width:100%"')}</label>
       <div class="actions">${d.editId&&p.notes.some(n=>n.id===d.editId)?`<button class="pri" onclick="addNote()">Update note</button><button onclick="cancelEdit()">Cancel edit</button><span class="mut">Editing the saved note from ${esc(d.date)}</span>`:'<button class="pri" onclick="addNote()">Save note</button>'}</div>`)
   +sec(`Saved notes (${p.notes.length})`,sorted.map(({n,i})=>`<div class="note"><div class="phead">${L('notes',i,'date',n.date,'','date','','data-r="1"')}<b>${p.admitDate?'Hospital day '+(diff(p.admitDate,n.date)+1):''}</b><span style="flex:1"></span><span class="mut" style="font-size:12px">${n.edited?'edited '+new Date(n.edited).toLocaleString('en-CA',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})+' · ':''}changes save as you type</span><button class="sm" onclick="editNote(${i})">✎ Edit</button>${X('notes',i)}</div>
