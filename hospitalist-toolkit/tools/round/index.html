@@ -652,25 +652,128 @@ function freeLabs(text,date){const out=[];if(!date)return out;
     if(found.length>=2||(found.length&&ua)){out.push(...found);if(ua)out.push({name:'Urinalysis',value:ua,unit:'',flag:/\d\+|positive|nitrite/i.test(ua)?'Abnormal':'',date,time:'',src:'note'});}});
   return out;}
 function mergeLabs(p,list){let n=0;const added=[];list.forEach(l=>{if(!p.labs.some(x=>labSame(x,l))){p.labs.push(l);n++;added.push(l);}});try{rbcAlertCheck(p,added);}catch(e){}return n;}
-/* ---- Red cell transfusion alert: newest Hb < 70 g/L, or < 80 g/L when cardiac disease/ACS is in the admission note or notes ---- */
-const RBC_HB=/^(?:h(?:a)?emoglobin|hgb|hb)$/i,RBC_CARD=/\b(?:ACS|NSTEMI|STEMI|acute coronary|unstable angina|coronary artery disease|CAD|ischemic heart|ischaemic heart|myocardial infarct\w*)\b|\bMI\b/;
+/* ---- Clinical Safety Alerts: one stacked pop-up for every safety rule that fires (replaces the old Hb-only dialog) ----
+   Rules (decision support, UNVERIFIED, written by Claude: check against local protocols):
+     anemia  Hb < 70 g/L, or < 80 g/L with cardiac history (ACS / CAD / MI / HFrEF) in the note or problem list
+     aki     eGFR < 30, or Cr > 150 umol/L, or Cr >= 1.5x a documented baseline, AND an active ACEi/ARB/ARNI, SGLT2i, NSAID, DOAC or LMWH
+     bleed   active-bleeding words (melena, hematemesis, GI bleed, hematuria, hemoptysis...) or Hb < 80 g/L, AND an active anticoagulant, antiplatelet or NSAID
+     labs    K >= 5.5 or <= 3.2, Na <= 125 or >= 150, lactate >= 2.0 mmol/L, platelets < 50
+   Checked after labs are read or edited, after the admission note is summarised, after a daily note is saved and when a patient is opened. Values come from the
+   notebook's labs, plus the chart's FHIR Observations / active medications when the toolkit is on this patient's own Cerner chart. Medicines marked held / stopped /
+   discontinued (or "hold ramipril" in the plan) do not count. A dismissed alert stays closed for that patient (localStorage tk_safety_dismissed, entries like "hb:78")
+   until a trigger value gets worse; a value that recovers forgets its dismissal. */
+const RBC_HB=/^(?:h(?:a)?emoglobin|hgb|hb)$/i,RBC_CARD=/\b(?:ACS|NSTEMI|STEMI|acute coronary|unstable angina|coronary artery disease|CAD|ischemic heart|ischaemic heart|ischemic cardiomyopathy|myocardial infarct\w*|HFrEF|heart failure with reduced|reduced ejection fraction)\b|\bMI\b/;
 function hbGL(l){let v=parseFloat(l.value);if(isNaN(v))return null;if(/g\s*\/\s*dl/i.test(l.unit||'')||v<30)v*=10;return Math.round(v);}
-function rbcAlertCheck(p,added){const hb=(added||[]).filter(l=>RBC_HB.test(String(l.name||'').trim())&&hbGL(l)!==null);if(!hb.length)return;
-  const key=l=>(l.date||'')+(l.time||'');const newest=hb.sort((a,b)=>key(a)<key(b)?1:-1)[0];
-  if((p.labs||[]).some(x=>RBC_HB.test(String(x.name||'').trim())&&hbGL(x)!==null&&key(x)>key(newest)))return; // a later Hb is already on file
-  const v=hbGL(newest);const txt=[p.admission&&p.admission.raw].concat((p.notes||[]).map(n=>n.text||'')).join('\n');const card=RBC_CARD.test(txt);
-  let thr=null;if(v<70)thr='Hb < 70 g/L (general transfusion threshold)';else if(card&&v<80)thr='Hb < 80 g/L (cardiac disease/ACS noted in chart)';
-  if(thr)setTimeout(()=>rbcAlertShow(v,thr,newest.date),150);}
-function rbcAlertShow(v,thr,date){rbcAlertClose();const d=document.createElement('div');d.id='rbcAlert';d.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;z-index:99;padding:16px';
-  d.onclick=e=>{if(e.target===d)rbcAlertClose();};
-  d.innerHTML='<div style="background:#fff;color:#222;border-radius:10px;max-width:420px;width:100%;padding:16px;box-shadow:0 8px 30px rgba(0,0,0,.35)"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:17px;color:#b00020">🩸 Anemia &amp; Transfusion Management</b><button class="x" onclick="rbcAlertClose()" title="Dismiss">✕</button></div>'
-   +'<p style="margin:12px 0 4px"><b>Detected Hb:</b> '+v+' g/L'+(date?' ('+esc(fmt(date))+')':'')+'</p><p style="margin:4px 0 12px"><b>Threshold triggered:</b> '+esc(thr)+'</p>'
-   +'<div style="display:flex;gap:8px;justify-content:flex-end"><button class="pri" onclick="rbcAlertCopy()">Copy to Daily Note / To-Do</button><button onclick="rbcAlertClose()">Dismiss</button></div></div>';
-  d.dataset.line='Hb '+v+' g/L — '+thr+'. Consider red cell transfusion (type & screen, consent, single-unit then reassess).';document.body.appendChild(d);}
-function rbcAlertClose(){const d=document.getElementById('rbcAlert');if(d)d.remove();}
-function rbcAlertCopy(){const d=document.getElementById('rbcAlert');const p=curP();if(!d||!p)return;const line=d.dataset.line;
-  p.noteDraft=p.noteDraft||{date:todayStr(),text:'',course:''};if(!p.noteDraft.text.includes(line))p.noteDraft.text=(p.noteDraft.text?p.noteDraft.text.replace(/\s+$/,'')+'\n':'')+line;
-  p.tasks.push({cat:'Other',text:line,due:todayStr(),done:false});save();rbcAlertClose();renderMain();toast('Added to Daily note draft and To-do.');}
+const SAF_NAMES={hb:RBC_HB,cr:/^creatinine\b(?!.*\b(?:urine|random|clearance|ratio)\b)/i,egfr:/^(?:e?gfr)\b|\begfr\b/i,k:/^potassium\b(?!.*\b(?:urine|random)\b)/i,na:/^sodium\b(?!.*\b(?:urine|random)\b)/i,lact:/^(?:lactate|lactic acid)\b/i,plt:/^platelets?\b/i};
+const SAF_DRUGS={raas:'ramipril|perindopril|lisinopril|enalapril|trandolapril|captopril|candesartan|losartan|valsartan|irbesartan|telmisartan|sacubitril[\\s/-]*valsartan|entresto',
+  sglt2:'empagliflozin|dapagliflozin|canagliflozin|jardiance|forxiga|invokana',nsaid:'naproxen|ibuprofen|ketorolac|diclofenac|celecoxib|indomethacin|meloxicam|naprosyn|advil|motrin',
+  doac:'apixaban|rivaroxaban|dabigatran|edoxaban|eliquis|xarelto',lmwh:'enoxaparin|dalteparin|tinzaparin|lovenox|fragmin',warfarin:'warfarin|coumadin',heparin:'heparin',
+  antiplt:'aspirin|acetylsalicylic acid|clopidogrel|ticagrelor|prasugrel|plavix|brilinta|ASA(?=[^.\\n]{0,20}\\d+\\s*mg)'};
+const SAF_RE=Object.fromEntries(Object.keys(SAF_DRUGS).map(k=>[k,new RegExp('\\b(?:'+SAF_DRUGS[k]+')\\b','gi')]));
+const SAF_SKIP=/\b(?:discontinued|d\/c'?d?|stopped|held|holding|withheld|hold\s+(?!if\b)|not taking|no longer|allerg\w*|intoleran\w*|adverse|angioedema|contraindicat\w*|plan to|will start|consider|switch(?:ed)? to)\b|\bstop\s+(?!date\b|:)[a-z]|\b(?:start|initiate|begin)\s+(?!date\b|:)[a-z]/i;
+const SAF_BLEED=/\b(?:melena|melaena|hematemesis|haematemesis|hematochezia|(?:upper |lower )?(?:GI|gastrointestinal) bleed(?:ing)?|UGIB|LGIB|GIB|hematuria|haematuria|hemoptysis|haemoptysis)\b/gi;
+function safFhirName(r){if(!r||typeof r!=='object')return '';let n='';const cc=r.medicationCodeableConcept;if(cc)n=cc.text||((cc.coding||[]).map(c=>c.display).filter(Boolean)[0])||'';
+  if(!n&&r.medicationReference){n=r.medicationReference.display||'';if(!n&&/^#/.test(r.medicationReference.reference||'')){const c=(r.contained||[]).find(x=>x.id===r.medicationReference.reference.slice(1));if(c&&c.code)n=c.code.text||((c.code.coding||[]).map(k=>k.display).filter(Boolean)[0])||'';}}
+  const d=(r.dosageInstruction||r.dosage||[])[0]||{};return (n+' '+(d.text||'')).trim();}
+/* active drugs by class from: the structured med list, the chart's active orders, and the pasted med list / admission note (free text skips held / stopped / "plan to start") */
+function safDrugs(p,fmeds){const lines=[];
+  ((p.admission&&p.admission.meds)||[]).forEach(m=>{if(!m.name||/stop|discontinu|hold/i.test((m.dc||'')+' '+(m.group||'')))return;lines.push({t:[m.name,m.dose,m.route,m.freq].filter(Boolean).join(' ')});});
+  if(p.basics&&p.basics.vte==='LMWH')lines.push({t:'enoxaparin (VTE prophylaxis)'});
+  (fmeds||[]).forEach(r=>{const st=String(r&&r.status||'').toLowerCase();if(st&&st!=='active'&&st!=='intended')return;const n=safFhirName(r);if(n)lines.push({t:n});});
+  const any=l=>Object.keys(SAF_RE).some(k=>{SAF_RE[k].lastIndex=0;const h=SAF_RE[k].test(l);SAF_RE[k].lastIndex=0;return h;});let skipSec=false;
+  [p.admission&&p.admission.medsRaw,p.admission&&p.admission.raw].forEach(txt=>String(txt||'').split(/\n|;\s+(?=[A-Za-z])/).forEach(raw=>{const l=raw.trim();if(!l)return;
+    if(/^[A-Za-z][A-Za-z /&()'-]{2,45}:?$/.test(l)&&!any(l)){skipSec=/discontinued|stopped|held|not taking|allerg/i.test(l);return;}if(skipSec)return;lines.push({t:l,free:true});}));
+  const out={};Object.keys(SAF_RE).forEach(k=>(out[k]=[]));
+  lines.forEach(L=>Object.keys(SAF_RE).forEach(k=>{const re=SAF_RE[k];re.lastIndex=0;let m;
+    while((m=re.exec(L.t))){if(L.free){const cs=Math.max(L.t.lastIndexOf(',',m.index),L.t.lastIndexOf(';',m.index))+1,c=L.t.slice(m.index).search(/[,;]/),ce=c<0?L.t.length:m.index+c;if(SAF_SKIP.test(L.t.slice(cs,ce)))continue;}
+      const nm=m[0].toLowerCase(),dose=(L.t.slice(m.index+m[0].length,m.index+m[0].length+40).match(/\d+(?:\.\d+)?\s*(?:mg|mcg|g|units?)\b/i)||[''])[0];
+      if(!out[k].some(x=>x.split(' ')[0]===nm.split(' ')[0]))out[k].push((nm+(dose?' '+dose.replace(/\s+/g,' '):'')).trim());}
+    re.lastIndex=0;}));
+  return out;}
+function safNum(key,l){let v=parseFloat(String(l.value).replace(/^[<>]=?/,''));if(isNaN(v))return null;const u=String(l.unit||'');
+  if(key==='hb')return hbGL(l);if(key==='cr')return Math.round(/mg\s*\/\s*dl/i.test(u)?v*88.4:v);if(key==='lact'&&/mg\s*\/\s*dl/i.test(u))return +(v*0.111).toFixed(1);return v;}
+function safLatest(labs,key){let best=null;labs.forEach(l=>{if(!l||!l.name||!SAF_NAMES[key].test(String(l.name).trim()))return;const v=safNum(key,l);if(v==null)return;const t=(l.date||'')+(l.time||'');
+  if(!best||t>best.t)best={v,t,date:l.date,edited:!!l.edited};});return best;}
+const safList=a=>a.join(', ');
+/* evaluate every rule: [{key,title,icon,tone:[bg,border,ink],facts:[..],actions:[..],short,triggers:[{p,v,d}]}] (d: -1 lower is worse, 1 higher is worse, 0 any change) */
+function safetyEval(p,labs,fmeds){const A=[],L={};Object.keys(SAF_NAMES).forEach(k=>(L[k]=safLatest(labs,k)));const dr=safDrugs(p,fmeds);
+  const probs=((p.admission&&p.admission.problems)||[]).filter(x=>x&&x.text&&x.status!=='Resolved').map(x=>x.text+' '+(x.plan||'')).join('\n');
+  const notes=[...(p.notes||[])].sort((a,b)=>(a.date||'')<(b.date||'')?1:-1),adm=(p.admission&&p.admission.raw)||'';
+  const allTxt=[adm,probs].concat(notes.map(n=>n.text||'')).join('\n'),recent=[adm,probs].concat(notes.slice(0,2).map(n=>n.text||'')).join('\n');
+  const dt=x=>x&&x.date?' ('+fmt(x.date)+')':'';
+  // 1. anemia (the original rule)
+  if(L.hb){const card=RBC_CARD.test(allTxt);let thr=null;if(L.hb.v<70)thr='Hb < 70 g/L (general transfusion threshold)';else if(card&&L.hb.v<80)thr='Hb < 80 g/L (cardiac disease / ACS noted in the chart)';
+    if(thr)A.push({key:'anemia',title:'Anemia & Transfusion Management',icon:'🩸',tone:['#fef2f2','#b91c1c','#7f1d1d'],facts:['Detected Hb: '+L.hb.v+' g/L'+dt(L.hb),'Threshold triggered: '+thr],
+      actions:['Consider red cell transfusion (type & screen, consent, single-unit then reassess)','Look for a bleeding source and review anticoagulants / antiplatelets'],
+      short:'Anemia: Hb '+L.hb.v+' g/L'+dt(L.hb)+' — '+thr+'. Consider red cell transfusion (type & screen, consent, single-unit then reassess).',triggers:[{p:'hb',v:L.hb.v,d:-1}]});}
+  // 2. AKI + nephrotoxins
+  {const nephro=[].concat(dr.raas,dr.sglt2,dr.nsaid,dr.doac,dr.lmwh);const bm=allTxt.match(/\bbaseline\s+(?:serum\s+)?(?:creatinine|Cr)\b[^0-9\n]{0,15}(\d{1,3}(?:\.\d+)?)\s*(mg\/dL|[uµ]mol\/L)?/i);
+    let base=null;if(bm){let b=parseFloat(bm[1]);if(/mg\/dL/i.test(bm[2]||'')||b<15)b*=88.4;base=Math.round(b);}
+    const tr=[],facts=[];if(L.egfr&&L.egfr.v<30){tr.push({p:'egfr',v:L.egfr.v,d:-1});facts.push('eGFR '+L.egfr.v+dt(L.egfr)+' (< 30)');}
+    if(L.cr&&(L.cr.v>150||(base&&L.cr.v>=1.5*base))){tr.push({p:'cr',v:L.cr.v,d:1});facts.push('Cr '+L.cr.v+' umol/L'+dt(L.cr)+(L.cr.v>150?' (> 150)':'')+(base&&L.cr.v>=1.5*base?' ('+(L.cr.v/base).toFixed(1)+'x baseline '+base+')':''));}
+    if(tr.length&&nephro.length){facts.push('Active: '+safList(nephro));
+      A.push({key:'aki',title:'AKI / Renal Dosing & Nephrotoxin Hold',icon:'🧪',tone:['#fffbeb','#b45309','#78350f'],facts,
+        actions:['Hold ACEi/ARB/ARNI, SGLT2 inhibitors, NSAIDs and other nephrotoxins','Review renal dosing of DOAC / LMWH and other renally cleared drugs','Check volume status, urine output and obstruction; repeat Cr and K'],
+        short:'AKI/renal: '+facts.join('; ')+'. Hold ACEi/ARB, SGLT2i, NSAIDs and nephrotoxins; review renal dosing (DOAC/LMWH); repeat Cr/K.',triggers:tr});}}
+  // 3. active bleeding + antithrombotics
+  {const ah=[].concat(dr.doac,dr.lmwh,dr.warfarin,dr.heparin),ap=dr.antiplt,ns=dr.nsaid,risk=[].concat(ah,ap,ns);const kws=[];
+    let m;SAF_BLEED.lastIndex=0;while((m=SAF_BLEED.exec(recent))){const pre=recent.slice(Math.max(0,m.index-30),m.index);
+      if(/\b(?:no|denies|denied|without|negative for|nil|r\/o|rule out|history of|h\/o|hx of|previous|prior|remote|resolved)\s*(?:\w+\s+){0,2}$/i.test(pre))continue;const w=m[0].toLowerCase().replace(/^(?:upper |lower )/,'');if(kws.indexOf(w)<0)kws.push(w);}
+    const lowHb=L.hb&&L.hb.v<80,tr=[],facts=[];if(kws.length){kws.sort();tr.push({p:'bleedkw',v:kws.join('+'),d:0});facts.push('Bleeding noted: '+kws.join(', '));}
+    if(lowHb){tr.push({p:'bleedhb',v:L.hb.v,d:-1});facts.push('Hb '+L.hb.v+' g/L'+dt(L.hb)+' (< 80)');}
+    if(tr.length&&risk.length){facts.push('Active: '+safList(risk));const ugi=kws.some(k=>/melena|melaena|hematemesis|haematemesis|gi bleed|gastrointestinal|ugib|gib/.test(k));
+      A.push({key:'bleed',title:'Active Bleeding: Anticoagulant / Antiplatelet Hold',icon:'⛔',tone:['#fdf2f8','#9d174d','#831843'],facts,
+        actions:['Hold anticoagulants, antiplatelets and NSAIDs pending bleeding assessment (weigh thrombotic risk, e.g. recent stent, mechanical valve)','Type & screen, large-bore IV access, repeat Hb'].concat(ugi?['Upper GI bleed suspected: start IV PPI and arrange endoscopy per local protocol']:[]),
+        short:'Bleeding risk: '+facts.join('; ')+'. Hold anticoagulants/antiplatelets/NSAIDs; type & screen, repeat Hb'+(ugi?'; IV PPI if UGIB suspected':'')+'.',triggers:tr});}}
+  // 4. critical electrolytes / labs
+  {const tr=[],facts=[],acts=[],sh=[];const add=(p,v,d,f,a)=>{tr.push({p,v,d});facts.push(f);a.forEach(x=>acts.push(x));sh.push(f+' — '+a[0]);};
+    if(L.k&&L.k.v>=5.5)add('khi',L.k.v,1,'K '+L.k.v+' mmol/L'+dt(L.k)+' (≥ 5.5)',['STAT ECG','Repeat K STAT (non-hemolyzed sample)','Hold K-raising drugs (ACEi/ARB, MRA, K supplements, NSAIDs); treat per hyperkalemia protocol if ECG changes or K ≥ 6.0']);
+    if(L.k&&L.k.v<=3.2)add('klo',L.k.v,-1,'K '+L.k.v+' mmol/L'+dt(L.k)+' (≤ 3.2)',['ECG / telemetry','Check Mg; replace K (and Mg) per protocol and recheck','Review diuretics and GI losses']);
+    if(L.na&&L.na.v<=125)add('nalo',L.na.v,-1,'Na '+L.na.v+' mmol/L'+dt(L.na)+' (≤ 125)',['Repeat Na STAT; assess symptoms and volume status','Serum osmolality, urine osmolality and urine Na','Do not correct faster than 8–10 mmol/L in 24 h; stop thiazides / offending drugs']);
+    if(L.na&&L.na.v>=150)add('nahi',L.na.v,1,'Na '+L.na.v+' mmol/L'+dt(L.na)+' (≥ 150)',['Repeat Na STAT; assess volume status and free-water deficit','Replace free water; lower Na by no more than 10 mmol/L in 24 h; neuro checks','Review diuretics / osmotic agents']);
+    if(L.lact&&L.lact.v>=2)add('lact',L.lact.v,1,'Lactate '+L.lact.v+' mmol/L'+dt(L.lact)+' (≥ 2.0)',['Repeat lactate in 2 h','Look for sepsis / hypoperfusion / ischemia; cultures and fluids if sepsis suspected','Review metformin and other drug causes']);
+    if(L.plt&&L.plt.v<50)add('plt',L.plt.v,-1,'Platelets '+L.plt.v+' x10⁹/L'+dt(L.plt)+' (< 50)',['Repeat CBC and smear (exclude clumping)','Look for bleeding; hold anticoagulants, antiplatelets and NSAIDs','Consider DIC, HIT, TTP and drug causes; hematology if < 20 or bleeding']);
+    if(tr.length)A.push({key:'labs',title:'Critical Electrolyte / Lab Guardrails',icon:'⚠️',tone:['#eff6ff','#1d4ed8','#1e3a8a'],facts,actions:acts.filter((x,i)=>acts.indexOf(x)===i),short:'Critical labs: '+sh.join('; ')+'.',triggers:tr});}
+  return A;}
+/* dismissals: localStorage tk_safety_dismissed = { patientId: ["hb:78", "cr:178", ...] } */
+const SAF_KEY='tk_safety_dismissed';let safMem=null;
+function safDismissed(pid){let o=safMem;try{const r=localStorage.getItem(SAF_KEY);if(r)o=JSON.parse(r);}catch(e){}if(!o||typeof o!=='object')o={};const a=o[pid];const m={};
+  (Array.isArray(a)?a:[]).forEach(s=>{const i=String(s).lastIndexOf(':');if(i>0){const v=String(s).slice(i+1);m[String(s).slice(0,i)]=/^-?\d+(?:\.\d+)?$/.test(v)?+v:v;}});return m;}
+function safStore(pid,m){let o={};try{o=JSON.parse(localStorage.getItem(SAF_KEY)||'{}')||{};}catch(e){o=safMem||{};}const a=Object.keys(m).map(k=>k+':'+m[k]);if(a.length)o[pid]=a;else delete o[pid];safMem=o;try{localStorage.setItem(SAF_KEY,JSON.stringify(o));}catch(e){}}
+const safWorse=(t,was)=>t.d===0?String(t.v)!==String(was):t.d<0?t.v<was:t.v>was;
+const safHidden=(m,al)=>al.triggers.every(t=>m[t.p]!==undefined&&!safWorse(t,m[t.p]));
+/* alerts still to show for this patient; also forgets dismissals whose value has recovered (so a later relapse shows again) */
+function safPending(pid,alerts){const m=safDismissed(pid),live={};alerts.forEach(a=>a.triggers.forEach(t=>(live[t.p]=1)));let ch=false;Object.keys(m).forEach(k=>{if(!live[k]){delete m[k];ch=true;}});if(ch)safStore(pid,m);return alerts.filter(a=>!safHidden(m,a));}
+function safRecord(pid,alerts){const m=safDismissed(pid);alerts.forEach(a=>a.triggers.forEach(t=>{m[t.p]=t.v;}));safStore(pid,m);}
+function safFhirLabs(fd){return ((fd&&fd.source==='cerner'&&fd.observations)||[]).map(o=>{const q=o.valueQuantity;if(!q||q.value==null)return null;const t=o.effectiveDateTime||o.issued||'';
+  return {name:(o.code&&(o.code.text||((o.code.coding||[]).map(c=>c.display).filter(Boolean)[0])))||'',value:String(q.value),unit:q.unit||q.code||'',date:t.slice(0,10),time:t.slice(11,16)};}).filter(Boolean);}
+let SAF_TOKEN=0,SAF_CUR=[];
+/* evaluate now (and show the pop-up if anything is pending). Called from mergeLabs, lab edits, note save, summarize, patient open. */
+function safetyCheck(p,delay){if(!p)return;const tok=++SAF_TOKEN;setTimeout(async()=>{if(tok!==SAF_TOKEN)return;
+  let fd=null;try{fd=await tplFhirData(p);}catch(e){}if(tok!==SAF_TOKEN||curP()!==p)return;
+  const labs=(p.labs||[]).concat(safFhirLabs(fd)),al=safetyEval(p,labs,fd&&fd.source==='cerner'?fd.meds:[]),pend=safPending(p.id,al);
+  if(pend.length)safetyShow(pend);else safetyClose();},delay==null?150:delay);}
+function rbcAlertCheck(p){safetyCheck(p);}                 // old name, still called from mergeLabs and the lab editor
+function safetyClose(){const d=document.getElementById('safetyAlerts');if(d)d.remove();document.removeEventListener('keydown',safKey,true);}
+function safKey(e){if(e.key==='Escape'){e.stopPropagation();safetyDismiss();}}
+function safetyShow(alerts){SAF_CUR=alerts;let d=document.getElementById('safetyAlerts');const first=!d;if(first){d=document.createElement('div');d.id='safetyAlerts';
+  d.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;z-index:99;padding:16px';d.onclick=e=>{if(e.target===d)safetyDismiss();};document.body.appendChild(d);document.addEventListener('keydown',safKey,true);}
+  d.innerHTML='<div role="dialog" aria-modal="true" aria-label="Clinical Safety Alerts" style="background:#fff;color:#222;border-radius:10px;max-width:560px;width:100%;max-height:90vh;display:flex;flex-direction:column;box-shadow:0 8px 30px rgba(0,0,0,.35)">'
+   +'<div style="display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid #e5e7eb"><b style="font-size:17px">Clinical Safety Alerts ('+alerts.length+')</b><button class="x" onclick="safetyDismiss()" title="Dismiss" aria-label="Dismiss">✕</button></div>'
+   +'<div style="overflow:auto;padding:12px 16px;display:flex;flex-direction:column;gap:10px">'+alerts.map((a,i)=>`<div style="background:${a.tone[0]};border:1px solid ${a.tone[1]};border-left:6px solid ${a.tone[1]};border-radius:8px;padding:10px 12px">
+      <div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b style="color:${a.tone[2]}">${a.icon} ${esc(a.title)}</b><button class="sm" onclick="safetyCopyOne(${i})" title="Copy this alert">Copy</button></div>
+      <ul style="margin:6px 0 4px 18px;padding:0">${a.facts.map(f=>'<li>'+esc(f)+'</li>').join('')}</ul><div style="font-weight:600;margin-top:4px">Recommended</div><ul style="margin:2px 0 0 18px;padding:0">${a.actions.map(f=>'<li>'+esc(f)+'</li>').join('')}</ul></div>`).join('')
+   +'<div class="mut" style="font-size:12px">Decision support only: check the values and your local protocols.</div></div>'
+   +'<div style="display:flex;gap:8px;justify-content:flex-end;padding:12px 16px;border-top:1px solid #e5e7eb"><button class="pri" onclick="safetyCopyAll()">Copy All to Daily Note / To-Do</button><button onclick="safetyDismiss()">Dismiss</button></div></div>';}
+function safClip(txt,msg){const done=()=>toast(msg);try{navigator.clipboard.writeText(txt).then(done,done);}catch(e){done();}}
+function safetyCopyOne(i){const a=SAF_CUR[i];if(a)safClip('- '+a.short,'Copied: '+a.title+'.');}
+function safetyDismiss(){const p=curP();if(p&&SAF_CUR.length)safRecord(p.id,SAF_CUR);safetyClose();}
+/* adds one bullet per alert to today's note draft and a To-Do each (no duplicates), copies the bullets, records the dismissal */
+function safetyCopyAll(){const p=curP();if(!p||!SAF_CUR.length)return;const lines=SAF_CUR.map(a=>'- '+a.short);
+  p.noteDraft=p.noteDraft||{date:todayStr(),text:'',course:''};const add=lines.filter(l=>!(p.noteDraft.text||'').includes(l));
+  if(add.length)p.noteDraft.text=((p.noteDraft.text||'').replace(/\s+$/,'')?(p.noteDraft.text.replace(/\s+$/,'')+'\n'):'')+add.join('\n');
+  SAF_CUR.forEach(a=>{if(!p.tasks.some(t=>t.text===a.short&&!t.done))p.tasks.push({cat:'Other',text:a.short,due:todayStr(),done:false});});
+  const n=SAF_CUR.length;safRecord(p.id,SAF_CUR);safetyClose();save();renderMain();safClip('Clinical safety alerts:\n'+lines.join('\n'),n+' alert'+(n>1?'s':'')+' added to the Daily note draft and To-Do, and copied.');}
 /* ---- Labs tab: click a value or date to edit it by hand (to test an alert or override a result) ----
    The edit is stored on the lab itself in p.labs (so it is saved per patient in localStorage and carried by TKSyncNotebook / notebook-open.js, which copy p.labs to the
    chart tabs): l.orig keeps the original value / flag / date / time, l.edited marks it. H/L is re-checked against typical adult ranges (FREE_LABS; UNVERIFIED);
@@ -990,7 +1093,7 @@ function parseNote(text){
 /* ============ actions ============ */
 function addPatient(){S.view="";const p=template();p.room=document.getElementById('np_room').value.trim();p.name=document.getElementById('np_name').value.trim();p.admitDate=document.getElementById('np_admit').value||todayStr();
   S.patients.push(p);S.cur=p.id;S.tab='admission';save();render();}
-function selectP(id){S.cur=id;S.view='';save();render();}
+function selectP(id){S.cur=id;S.view='';save();render();try{safetyCheck(curP(),400);}catch(e){}}
 function setTab(t){S.tab=t;save();renderMain();}
 let delArm=null;
 function delPatient(){const p=curP();if(!p)return;if(delArm!==p.id){delArm=p.id;toast('Press Delete again to remove this patient permanently.');setTimeout(()=>delArm=null,4000);return;}
@@ -1235,7 +1338,7 @@ function addSuggestion(kind,ci,ii){const c=COND.find(x=>x.id===ci);if(!c)return;
 function addNote(){const p=curP();const d=p.noteDraft;if(!d.text.trim()){toast('Write the note first.');return;}clearTimeout(cxT);try{cxCheck(p.id+'|draft',d.text,true);}catch(e){}delete cxSeen[p.id+'|draft'];
   const ei=d.editId?p.notes.findIndex(n=>n.id===d.editId):-1;
   if(ei>=0)Object.assign(p.notes[ei],{date:d.date||p.notes[ei].date,text:d.text,course:d.course,edited:Date.now()});else p.notes.push({id:uid(),date:d.date||todayStr(),text:d.text,course:d.course});
-  const mm=[applyMOST(p,d.text),applyVTE(p,d.text)].filter(Boolean).join('; ');p.noteDraft={date:todayStr(),text:'',course:''};const lc=scanLines(p);const sp=p.autoProb!==false?syncProblemsFromNotes(p):null;save();renderMain();const f=testsInNotes(p).length;toast((ei>=0?'Note updated':'Note saved')+(sp&&sp.changed?' — Problems: '+probSyncText(sp):'')+(mm?' — '+mm:'')+(lc.length?' — Lines: '+lc.join(', '):'')+(()=>{const cs=consultSuggestions(p).filter(x=>!x.have);return cs.length?' — Suggested consult: '+cs.map(x=>x.svc).join(', ')+' (see top of this tab)':'';})()+(f?' — '+f+' ordered test'+(f>1?'s':'')+' found: add them on Tests to review.':'.'));}
+  const mm=[applyMOST(p,d.text),applyVTE(p,d.text)].filter(Boolean).join('; ');p.noteDraft={date:todayStr(),text:'',course:''};const lc=scanLines(p);const sp=p.autoProb!==false?syncProblemsFromNotes(p):null;save();renderMain();try{safetyCheck(p);}catch(e){}const f=testsInNotes(p).length;toast((ei>=0?'Note updated':'Note saved')+(sp&&sp.changed?' — Problems: '+probSyncText(sp):'')+(mm?' — '+mm:'')+(lc.length?' — Lines: '+lc.join(', '):'')+(()=>{const cs=consultSuggestions(p).filter(x=>!x.have);return cs.length?' — Suggested consult: '+cs.map(x=>x.svc).join(', ')+' (see top of this tab)':'';})()+(f?' — '+f+' ordered test'+(f>1?'s':'')+' found: add them on Tests to review.':'.'));}
 function editNote(i){const p=curP();const n=p.notes[i];if(!n)return;if(!n.id)n.id=uid();
   if(p.noteDraft.text.trim()&&p.noteDraft.editId!==n.id&&!confirmArm('editnote')){toast('Today’s note has unsaved text — press Edit again to replace it with this note.');return;}
   p.noteDraft={date:n.date,text:n.text,course:n.course||'',editId:n.id};save();renderMain();
@@ -1829,7 +1932,7 @@ function consultLines(p,openOnly){return (p.consults||[]).map(c=>{const recs=c.r
 let LIST_UNDO=null;
 function openList(){S.view='list';save();render();}
 function closeList(){S.view='';save();render();}
-function listOpenP(id){S.view='';S.cur=id;save();render();}
+function listOpenP(id){S.view='';S.cur=id;save();render();try{safetyCheck(curP(),400);}catch(e){}}
 function listDone(pid,kind,i){const p=S.patients.find(x=>x.id===pid);if(!p)return;
   if(kind==='task'){const it=p.tasks[i];if(!it)return;it.done=true;LIST_UNDO={pid,kind,i,moved:false};
     if(it.cat==='Order test'&&!it.moved){p.pending.push({test:it.text||'Test',ordered:todayStr(),expected:'',status:'Pending',result:''});it.moved=true;LIST_UNDO.moved=true;toast('Ordered — moved to Tests to review.');}else toast('Done: '+trunc(it.text||it.cat,60));}
