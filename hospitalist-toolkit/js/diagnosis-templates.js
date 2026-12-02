@@ -111,6 +111,112 @@
         "- Plan: resume home regimen once stable and eating; outpatient follow-up [__]"].join("\n") }
   ];
 
+  /* ---------- custom templates layered on the defaults (localStorage "tk_custom_diagnosis_templates") ----------
+     Stored as an array of records, one per id:
+       { id, title?, keywords?, category?, body? }   brand-new template (all four fields) or an override of a default id (only the fields that differ)
+       { id, deleted: true }                          hides a default template (`hidden: true` is accepted as the same flag)
+     getAllTemplates() = defaults with overrides applied, hidden ones removed, custom ones appended; it is re-read on every call, so edits show up at once
+     (window.DIAGNOSIS_TEMPLATES is a live getter for it, which is what the notebook's matcher and pill bar read). */
+  const TEMPLATES_KEY = "tk_custom_diagnosis_templates";
+  const ID_RE = /^[a-z0-9][a-z0-9_-]{0,47}$/;                       // ids end up in onclick="tplInsert('<id>')": keep them to a safe slug
+  const KW_RE = /^[A-Za-z0-9](?:[A-Za-z0-9 ./+&'-]{0,58}[A-Za-z0-9])?$/;   // whole-word matching needs a letter or digit at both ends
+  const MAX_BODY = 20000;
+  let memRaw = null, memDirty = false, lastPersisted = true;         // memory copy: used when localStorage is missing or blocked (private window, Node) or a write failed
+  const lsOf = () => { try { return typeof localStorage !== "undefined" ? localStorage : (root.localStorage || null); } catch (e) { return null; } };
+  const readRaw = () => { if (memDirty) return memRaw; const ls = lsOf(); if (ls) { try { const r = ls.getItem(TEMPLATES_KEY); if (r != null) return r; } catch (e) {} } return memRaw; };
+  /* always updates the in-memory copy so the change shows at once; lastPersisted says whether it also reached localStorage (reported as persisted:false + warning) */
+  function writeRaw(raw) {
+    const ls = lsOf(); memRaw = raw; lastPersisted = false;
+    if (ls) { try { if (raw == null) ls.removeItem(TEMPLATES_KEY); else ls.setItem(TEMPLATES_KEY, raw); lastPersisted = true; } catch (e) {} }
+    memDirty = !lastPersisted; return true;
+  }
+  const saveInfo = () => (lastPersisted ? { persisted: true } : { persisted: false, warning: "Saved for this session only: the browser blocked or filled its storage." });
+  const defById = (id) => DIAGNOSIS_TEMPLATES.find((t) => t.id === id) || null;
+  const slugOf = (t) => String(t || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "template";
+  /* validate one record. partial: only the fields present are checked (overrides of a default id). Returns { rec } or { error } */
+  function cleanRecord(r, partial) {
+    if (!r || typeof r !== "object" || Array.isArray(r)) return { error: "not an object" };
+    const id = typeof r.id === "string" ? r.id.trim() : ""; if (!ID_RE.test(id)) return { error: "id must be 1-48 lowercase letters, digits, - or _" };
+    if (r.deleted === true || r.hidden === true) return { rec: { id, deleted: true } };
+    const o = { id }, has = (k) => r[k] !== undefined && r[k] !== null;
+    if (has("title") || !partial) { const t = String(r.title == null ? "" : r.title).replace(/[\u0000-\u001f]/g, " ").trim(); if (!t || t.length > 120) return { error: "title is required (max 120 characters)" }; o.title = t; }
+    if (has("category") || !partial) { const c = String(r.category == null || r.category === "" ? "Custom" : r.category).replace(/[\u0000-\u001f]/g, " ").trim(); if (c.length > 60) return { error: "category too long (max 60)" }; o.category = c || "Custom"; }
+    if (has("keywords") || !partial) {
+      const ks = (Array.isArray(r.keywords) ? r.keywords : typeof r.keywords === "string" ? r.keywords.split(",") : []).map((k) => String(k).trim()).filter(Boolean);
+      if (!ks.length || ks.length > 50) return { error: "1-50 keywords are required" };
+      const bad = ks.find((k) => !KW_RE.test(k)); if (bad) return { error: "keyword \"" + bad.slice(0, 30) + "\" must start and end with a letter or digit" };
+      o.keywords = ks.filter((k, i) => ks.indexOf(k) === i);
+    }
+    if (has("body") || !partial) { const b = String(r.body == null ? "" : r.body).replace(/\r\n?/g, "\n").replace(/\s+$/, ""); if (!b.trim()) return { error: "body is required" }; if (b.length > MAX_BODY) return { error: "body too long (max " + MAX_BODY + " characters)" }; o.body = b; }
+    return { rec: o };
+  }
+  function readRecords() {
+    const raw = readRaw(); if (!raw) return [];
+    let a; try { a = JSON.parse(raw); } catch (e) { return []; }
+    if (a && !Array.isArray(a) && Array.isArray(a.records)) a = a.records;
+    if (!Array.isArray(a)) return [];
+    const seen = {}, out = [];
+    a.forEach((r) => { const c = cleanRecord(r, !!(r && typeof r.id === "string" && defById(r.id.trim()))); if (c.rec && !seen[c.rec.id]) { seen[c.rec.id] = 1; out.push(c.rec); } });   // damaged or unsafe records are ignored, never thrown
+    return out;
+  }
+  function writeRecords(recs) { return writeRaw(recs.length ? JSON.stringify(recs) : null); }
+  let cacheRaw, cacheVal = null;
+  function getAllTemplates() {
+    const raw = readRaw(); if (cacheVal && raw === cacheRaw) return cacheVal;
+    const recs = readRecords(), by = {}; recs.forEach((r) => (by[r.id] = r));
+    const out = [], freeze = (t, source) => { t.keywords = t.keywords.slice(); t.source = source; Object.freeze(t.keywords); return Object.freeze(t); };
+    DIAGNOSIS_TEMPLATES.forEach((d) => { const r = by[d.id]; if (r && r.deleted) return; out.push(freeze(Object.assign({}, d, r || {}), r ? "override" : "default")); });
+    recs.forEach((r) => { if (!r.deleted && !defById(r.id)) out.push(freeze({ id: r.id, title: r.title, keywords: r.keywords, category: r.category, body: r.body }, "custom")); });
+    cacheRaw = raw; cacheVal = Object.freeze(out); return cacheVal;
+  }
+  /* saveCustomTemplate({ id?, title, keywords, category?, body }) -> { ok, id, template } or { ok:false, error }. A default id is overridden (only the changed fields are stored);
+     a new id (or none: one is made from the title) adds a custom template; saving over a hidden default shows it again.
+     persisted:false + warning means it only reached this page's memory (storage blocked or full). */
+  function saveCustomTemplate(tpl) {
+    const input = Object.assign({}, tpl || {});
+    if (!input.id) { const base = slugOf(input.title); let id = base, n = 2; const taken = (x) => !!defById(x) || readRecords().some((r) => r.id === x); while (taken(id)) id = base.slice(0, 44) + "-" + n++; input.id = id; }
+    const c = cleanRecord(input, false); if (c.error) return { ok: false, error: c.error };
+    let rec = c.rec; const d = defById(rec.id);
+    if (d) { const diff = { id: rec.id }; ["title", "category", "body"].forEach((k) => { if (rec[k] !== d[k]) diff[k] = rec[k]; }); if (JSON.stringify(rec.keywords) !== JSON.stringify(d.keywords)) diff.keywords = rec.keywords; rec = diff; }
+    const recs = readRecords().filter((r) => r.id !== rec.id);
+    if (Object.keys(rec).length > 1) recs.push(rec);                  // saved text identical to the default: nothing to store (same as resetting it)
+    writeRecords(recs);
+    return Object.assign({ ok: true, id: rec.id, template: getAllTemplates().find((t) => t.id === rec.id) || null }, saveInfo());
+  }
+  /* deleteCustomTemplate(id): removes a custom template; hides a default (or overridden default). true if anything changed. */
+  function deleteCustomTemplate(id) {
+    id = String(id || "").trim(); const recs = readRecords(), cur = recs.find((r) => r.id === id), d = defById(id);
+    if (!d && !cur) return false; if (cur && cur.deleted) return false;
+    const next = recs.filter((r) => r.id !== id); if (d) next.push({ id, deleted: true });
+    return writeRecords(next);
+  }
+  /* resetTemplateToDefault(id): drops the override / hidden flag so the built-in version comes back. false for a custom-only id or one with nothing stored. */
+  function resetTemplateToDefault(id) {
+    id = String(id || "").trim(); if (!defById(id)) return false;
+    const recs = readRecords(); if (!recs.some((r) => r.id === id)) return false;
+    return writeRecords(recs.filter((r) => r.id !== id));
+  }
+  /* exportTemplatesJson(): the custom layer only (new templates, overrides, hidden flags) as a JSON string that importTemplatesJson() accepts. */
+  function exportTemplatesJson() { return JSON.stringify({ app: "diagnosis-templates", version: 1, exportedAt: new Date().toISOString(), records: readRecords() }, null, 2); }
+  /* importTemplatesJson(jsonStr): merges records by id (an imported record replaces the stored one). Bad records are skipped and reported, never thrown.
+     Accepts the export format or a bare array. -> { ok, imported, skipped:[{id,error}] } */
+  function importTemplatesJson(jsonStr) {
+    let a; try { a = JSON.parse(String(jsonStr)); } catch (e) { return { ok: false, imported: 0, skipped: [], error: "Not valid JSON." }; }
+    if (a && !Array.isArray(a) && Array.isArray(a.records)) a = a.records;
+    if (!Array.isArray(a)) return { ok: false, imported: 0, skipped: [], error: "Expected a list of templates." };
+    if (a.length > 200) return { ok: false, imported: 0, skipped: [], error: "Too many templates (max 200)." };
+    const recs = readRecords(), skipped = []; let n = 0;
+    a.forEach((r) => {
+      const isDef = !!(r && typeof r.id === "string" && defById(r.id.trim())), c = cleanRecord(r, isDef);
+      if (c.error) { skipped.push({ id: r && typeof r.id === "string" ? r.id.slice(0, 48) : "", error: c.error }); return; }
+      let rec = c.rec; const d = defById(rec.id);
+      if (d && !rec.deleted) { const diff = { id: rec.id }; ["title", "category", "body"].forEach((k) => { if (rec[k] !== undefined && rec[k] !== d[k]) diff[k] = rec[k]; }); if (rec.keywords && JSON.stringify(rec.keywords) !== JSON.stringify(d.keywords)) diff.keywords = rec.keywords; rec = diff; }
+      const i = recs.findIndex((x) => x.id === rec.id); if (i >= 0) recs.splice(i, 1); if (Object.keys(rec).length > 1 || rec.deleted) recs.push(rec); n++;
+    });
+    writeRecords(recs);
+    return Object.assign({ ok: true, imported: n, skipped }, saveInfo());
+  }
+
   /* ---------- GDMT for the CHF template: which heart-failure drugs is the patient on? ---------- */
   const GDMT_CLASSES = {
     aceiArbArni: ["ramipril", "perindopril", "lisinopril", "enalapril", "trandolapril", "candesartan", "valsartan", "losartan", "irbesartan", "telmisartan", "sacubitril/valsartan", "entresto"],
@@ -346,16 +452,19 @@
   /* populateTemplate(templateBody, { templateId, admissionText, problemListText, fhirData: { observations, meds }, medText, medListPresent, now })
      Fills the blanks it can find (CHF today) and leaves every other [__] untouched so the clinician can see what is still missing. */
   function populateTemplate(body, ctx) {
-    ctx = ctx || {}; const id = ctx.templateId || (DIAGNOSIS_TEMPLATES.find((t) => t.body === body) || {}).id;
+    ctx = ctx || {}; const id = ctx.templateId || (getAllTemplates().find((t) => t.body === body) || {}).id;
     if (id === "diabetes") { const d = extractPatientContext(ctx).diabetes;
-      return String(body).split("\n").map((l) => { const sl = DM_SLOTS.find((x) => x.re.test(l)); return sl ? fillBlanks(l, sl.vals(d)) : l; }).join("\n"); }
+      return String(body).split("\n").map((l) => { const sl = DM_SLOTS.find((x) => x.re.test(l)); return sl && countBlanks(l) === sl.vals({}).length ? fillBlanks(l, sl.vals(d)) : l; }).join("\n"); }
     if (id !== "chf") return body;
     const c = chfContext(ctx);
-    return String(body).split("\n").map((l) => { const sl = CHF_SLOTS.find((x) => x.re.test(l)); if (!sl) return l; if (sl.whole) return sl.whole(l, c); return fillBlanks(sl.pre ? sl.pre(l, c) : l, sl.vals(c)); }).join("\n");
+    return String(body).split("\n").map((l) => { const sl = CHF_SLOTS.find((x) => x.re.test(l)); if (!sl) return l; if (countBlanks(l) !== (sl.whole ? 5 : sl.vals({}).length)) return l; if (sl.whole) return sl.whole(l, c); return fillBlanks(sl.pre ? sl.pre(l, c) : l, sl.vals(c)); }).join("\n");
   }
 
   root.populateTemplate = populateTemplate; root.countTemplateBlanks = countBlanks;
-  root.DIAGNOSIS_TEMPLATES = DIAGNOSIS_TEMPLATES;
+  // window.DIAGNOSIS_TEMPLATES stays the name the notebook reads, now a live getter: defaults + the user's custom layer
+  try { Object.defineProperty(root, "DIAGNOSIS_TEMPLATES", { get: getAllTemplates, set() {}, configurable: true, enumerable: true }); } catch (e) { root.DIAGNOSIS_TEMPLATES = DIAGNOSIS_TEMPLATES; }
+  root.getAllTemplates = getAllTemplates; root.saveCustomTemplate = saveCustomTemplate; root.deleteCustomTemplate = deleteCustomTemplate;
+  root.resetTemplateToDefault = resetTemplateToDefault; root.exportTemplatesJson = exportTemplatesJson; root.importTemplatesJson = importTemplatesJson;
   root.DIABETES_MEDS = DIABETES_MEDS; root.extractPatientContext = extractPatientContext; root.GDMT_CLASSES = GDMT_CLASSES; root.extractGdmtFromMeds = extractGdmtFromMeds; root.applyGdmtToBody = applyGdmtToBody;
-  if (typeof module !== "undefined" && module.exports) module.exports = { DIAGNOSIS_TEMPLATES, DIABETES_MEDS, extractPatientContext, GDMT_CLASSES, extractGdmtFromMeds, applyGdmtToBody, populateTemplate, countTemplateBlanks: countBlanks, CHF_SLOTS };
+  if (typeof module !== "undefined" && module.exports) module.exports = { DIAGNOSIS_TEMPLATES, getAllTemplates, saveCustomTemplate, deleteCustomTemplate, resetTemplateToDefault, exportTemplatesJson, importTemplatesJson, TEMPLATES_KEY, DIABETES_MEDS, extractPatientContext, GDMT_CLASSES, extractGdmtFromMeds, applyGdmtToBody, populateTemplate, countTemplateBlanks: countBlanks, CHF_SLOTS };
 })(typeof window !== "undefined" ? window : globalThis);
