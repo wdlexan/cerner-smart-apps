@@ -95,4 +95,28 @@ ss["nb-offer-dismissed"] = JSON.stringify(["zzz9"]); window.TKSyncNotebook("lyte
   ok("non-echo imaging (CT) not copied as an echo document", docs.filter((d) => /echo/i.test(d.description || "")).length === 1);
   const s1 = NB.sig(ep); ep.imaging[0].text += " edited"; ok("editing the echo in Imaging changes the sync fingerprint", NB.sig(ep) !== s1);
 }
-console.log(fail ? fail + " FAILED" : "all passed"); process.exit(fail ? 1 : 0);
+// TKFhirData (diagnosis-template auto-fill): only this notebook patient's own chart data is ever returned
+(async () => {
+  const okAsync = ok;
+  const resp = (u) => /^Observation.*category=laboratory/.test(u) ? [{ resourceType: "Observation", status: "final", code: { coding: [{ code: "2823-3" }] }, valueQuantity: { value: 4.1, unit: "mmol/L" }, effectiveDateTime: "2026-12-02T05:00:00Z" }, { resourceType: "Observation", code: { text: "x" }, valueString: "skip me" }]
+    : /^MedicationRequest/.test(u) ? [{ resourceType: "MedicationRequest", status: "active", medicationCodeableConcept: { text: "ramipril 5 mg" } }, { resourceType: "MedicationRequest", status: "stopped", medicationCodeableConcept: { text: "old" } }] : [];
+  const client = (id, ident) => { let calls = 0; return { calls: () => calls, patient: { id, read: async () => ({ identifier: ident || [] }) }, request: async (u) => { calls++; return resp(u); } }; };
+  let c = client("pdfpt-nb-abc123"); window.CONSULT_CTX = { client: c };
+  let d = await window.TKFhirData({ id: "abc123" });
+  okAsync("TKFhirData: the notebook patient's own copy returns observations (quantities only) and active meds", d.observations.length === 1 && d.meds.length === 1 && d.meds[0].medicationCodeableConcept.text === "ramipril 5 mg", d);
+  window.CONSULT_CTX = { client: client("pdfpt-nb-other") }; d = await window.TKFhirData({ id: "abc123" });
+  okAsync("TKFhirData: a different notebook patient's copy returns nothing", d.observations.length === 0 && d.meds.length === 0 && d.source === "none", d);
+  c = client("12345", [{ value: "9876543210" }]); window.CONSULT_CTX = { client: c };
+  d = await window.TKFhirData({ id: "abc123", mrn: "", phn: "9876 543 210" });
+  okAsync("TKFhirData: a Cerner chart with the same PHN is returned", d.observations.length === 1 && d.source === "cerner", d);
+  const n = c.calls(); await window.TKFhirData({ id: "abc123", phn: "9876543210" });
+  okAsync("TKFhirData: a Cerner chart is cached (no new requests)", c.calls() === n, [n, c.calls()]);
+  window.CONSULT_CTX = { client: client("67890", [{ value: "1111111111" }]) }; d = await window.TKFhirData({ id: "abc123", phn: "9876543210" });
+  okAsync("TKFhirData: a Cerner chart for another person returns nothing", d.observations.length === 0 && d.source === "none", d);
+  d = await window.TKFhirData({ id: "abc123" });
+  okAsync("TKFhirData: a notebook patient with no MRN / PHN cannot be matched to a Cerner chart", d.source === "none", d);
+  window.CONSULT_CTX = undefined; d = await window.TKFhirData({ id: "abc123" });
+  okAsync("TKFhirData: no toolkit client returns nothing", d.source === "none");
+  console.log(fail ? fail + " FAILED" : "all passed"); process.exit(fail ? 1 : 0);
+})();
+

@@ -132,6 +132,35 @@
     bar.querySelector("#nbno").onclick = () => { d.push(p.id); try { sessionStorage.setItem(DISMISS_KEY, JSON.stringify(d)); } catch (e) {} hideOffer(); };
   }
   window.__nbTest = { sig, nbOpen, build, NO_FOLLOW };
+  /* Chart data for the Rounding notebook's diagnosis-template auto-fill (js/diagnosis-templates.js populateTemplate): Observations (vitals + labs) and active
+     MedicationRequest / MedicationStatement. Only returned when the toolkit is on this notebook patient's own copy (pdfpt-nb-<id>) or on a Cerner chart whose
+     MRN / PHN matches the notebook patient, so another patient's values can never land in the note. A real Cerner chart is cached for 5 minutes (sessionStorage);
+     the notebook copy is local and rebuilt on every sync, so it is read fresh. */
+  window.TKFhirData = async function (nb) {
+    const none = { observations: [], meds: [], source: "none" };
+    try {
+      const client = window.CONSULT_CTX && window.CONSULT_CTX.client; if (!client || !client.patient || !nb) return none;
+      const pid = String(client.patient.id || ""), local = /^pdfpt-nb-/.test(pid);
+      if (local) { if (pid !== "pdfpt-nb-" + nb.id) return none; }
+      else {
+        const dig = (x) => String(x || "").replace(/\D/g, ""), mine = [nb.mrn, nb.phn].map(dig).filter(Boolean); if (!mine.length) return none;
+        let pat; try { pat = await client.patient.read(); } catch (e) { return none; }
+        if (!(pat.identifier || []).some((i) => mine.indexOf(dig(i.value)) >= 0)) return none;
+      }
+      const CK = "tk-fhirdata:" + pid;
+      if (!local) { try { const c = JSON.parse(sessionStorage.getItem(CK) || "null"); if (c && Date.now() - c.at < 5 * 60 * 1000) return c.data; } catch (e) {} }
+      const get = async (u) => { try { const r = await client.request(u, { flat: true }); return Array.isArray(r) ? r : []; } catch (e) { return []; } };
+      const [vit, lab, mr, ms] = await Promise.all([get("Observation?patient=" + pid + "&category=vital-signs&_count=100"), get("Observation?patient=" + pid + "&category=laboratory&_count=100"),
+        get("MedicationRequest?patient=" + pid + "&_count=100"), get("MedicationStatement?patient=" + pid + "&_count=100")]);
+      const observations = vit.concat(lab).filter((o) => o && o.valueQuantity && o.valueQuantity.value != null)
+        .map((o) => ({ resourceType: "Observation", status: o.status, code: o.code, valueQuantity: o.valueQuantity, effectiveDateTime: o.effectiveDateTime, issued: o.issued }));
+      const meds = mr.concat(ms).filter((m) => m && /^(active|intended)$/i.test(m.status || "active"))
+        .map((m) => ({ resourceType: m.resourceType, status: m.status, medicationCodeableConcept: m.medicationCodeableConcept, medicationReference: m.medicationReference, contained: m.contained, dosageInstruction: m.dosageInstruction, dosage: m.dosage }));
+      const data = { observations, meds, source: local ? "notebook-copy" : "cerner" };
+      if (!local) try { sessionStorage.setItem(CK, JSON.stringify({ at: Date.now(), data })); } catch (e) {}
+      return data;
+    } catch (e) { return none; }
+  };
   window.TKToolList = () => TOOLS.filter((t) => !OWN_PATIENTS.includes(t.key) && !["today", "plist", "crit", "ai", "consult"].includes(t.key)).map((t) => ({ key: t.key, label: t.label, tags: t.tags || "" }));
   window.TKCurrentNotebookPt = () => { const id = (window.TK && window.TK.patientId) || ""; return /^pdfpt-nb-/.test(id) ? id.slice(9) : ""; };
 })();

@@ -10,9 +10,9 @@
         "- Type / trigger: [HFrEF / HFpEF], EF [__]%; trigger [__]",
         "- Volume: wt [__] kg (dry [__]), I/O [__], JVP / edema / crackles [__], O2 [__]",
         "- Diuresis: furosemide [__] mg IV [__]; target net [__] L/day; switch to PO when [__]",
-        "- Monitor: daily weights, strict I/O, lytes + Cr daily (K, Mg)",
+        "- Monitor: daily weights, strict I/O, lytes + Cr daily: K [__], Mg [__], Cr [__]",
         "- GDMT: ACEi/ARB/ARNI [__], beta-blocker [__], MRA [__], SGLT2i [__]; hold if [__]",
-        "- Tests: troponin / BNP [__], ECG [__], echo [__]",
+        "- Tests: troponin [__], BNP / NT-proBNP [__], ECG [__], echo [__]",
         "- Plan: 2 g Na diet, fluid limit [__]; dry weight [__]; HF clinic follow-up [__]"].join("\n") },
     { id: "copd", title: "COPD Exacerbation", category: "Respiratory",
       keywords: ["copd", "aecopd", "chronic obstructive pulmonary disease"],
@@ -102,6 +102,184 @@
         "- Rhythm control / cardioversion: [__] (onset < 48 h vs anticoagulated >= 3 wk or TEE)",
         "- Plan: telemetry; IV to PO rate control [__]; cardiology follow-up [__]"].join("\n") }
   ];
+
+  /* ---------- GDMT for the CHF template: which heart-failure drugs is the patient on? ---------- */
+  const GDMT_CLASSES = {
+    aceiArbArni: ["ramipril", "perindopril", "lisinopril", "enalapril", "trandolapril", "candesartan", "valsartan", "losartan", "irbesartan", "telmisartan", "sacubitril/valsartan", "entresto"],
+    betaBlocker: ["bisoprolol", "carvedilol", "metoprolol", "metoprolol succinate", "metoprolol tartrate", "nebivolol"],
+    mra: ["spironolactone", "eplerenone", "finerenone"],
+    sglt2i: ["empagliflozin", "jardiance", "dapagliflozin", "forxiga", "canagliflozin"]
+  };
+  const GDMT_HOLD = "SBP < 95, K > 5.2, or Cr > 30% rise";
+  const GDMT_LABELS = { aceiArbArni: "ACEi/ARB/ARNI", betaBlocker: "beta-blocker", mra: "MRA", sglt2i: "SGLT2i" };
+  const gdmtNameRe = (n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\//g, "[\\s/-]*").replace(/ /g, "\\s+");
+  const GDMT_ALL = Object.keys(GDMT_CLASSES).flatMap((cls) => GDMT_CLASSES[cls].map((n) => ({ cls, n })))
+    .sort((a, b) => b.n.length - a.n.length);                                   // longest first so "sacubitril/valsartan" wins over "valsartan"
+  const GDMT_RE = new RegExp("\\b(?:" + GDMT_ALL.map((x) => gdmtNameRe(x.n)).join("|") + ")\\b", "gi");
+  const clsOf = (word) => { const w = word.toLowerCase().replace(/[\s/-]+/g, "/"); const hit = GDMT_ALL.find((x) => x.n.replace(/ /g, "/") === w) || GDMT_ALL.find((x) => w.startsWith(x.n.split(" ")[0]));
+    return hit ? hit.cls : null; };
+  /* free-text lines that mean "not on it now" (held, stopped, allergy) or "not yet" (plan to start). Not applied to FHIR order text, which can say "stop: <date>". */
+  const GDMT_SKIP = /\b(?:discontinued|d\/c'?d?|stopped|held|holding|withheld|hold\s+(?!if\b)|not taking|no longer|allerg\w*|intoleran\w*|adverse|angioedema|contraindicat\w*|plan to|will start|consider|switch(?:ed)? to)\b|\bstop\s+(?!date\b|:)[a-z]|\b(?:start|initiate|begin)\s+(?!date\b|:)[a-z]/i;
+  const GDMT_SKIP_HEAD = /discontinued|stopped|held|not taking|allerg/i;
+  function gdmtDoseText(seg) {
+    const o = [];
+    const salt = seg.match(/^\s*(succinate|tartrate|xl|er|cr|sr)\b/i); if (salt) o.push(salt[1].toLowerCase());
+    const dose = seg.match(/(\d+(?:\.\d+)?(?:\s*\/\s*\d+(?:\.\d+)?)?)\s*(mg|mcg|µg|g)\b/i); if (dose) o.push(dose[1].replace(/\s+/g, "") + " " + dose[2].toLowerCase());
+    const route = seg.match(/\b(po|oral(?:ly)?|sl|iv)\b/i); if (route) o.push(/^(po|oral)/i.test(route[1]) ? "PO" : route[1].toUpperCase());
+    const fr = seg.match(/\b(once daily|twice daily|three times daily|daily|qd|od|bid|tid|qhs|qam|nightly|every (?:day|morning|evening)|every \d+ hours?|q\d+h|weekly)\b/i);
+    if (fr) { const f = fr[1].toLowerCase(); o.push(/^(once daily|daily|qd|od|every (?:day|morning|evening))$/.test(f) ? "daily" : /^(twice daily|bid)$/.test(f) ? "BID" : /^(three times daily|tid)$/.test(f) ? "TID" : f === "qhs" || f === "nightly" ? "QHS" : f === "qam" ? "every morning" : f); }
+    return o;
+  }
+  /* one pasted/typed med line -> [{cls, text}]; free = true applies the "held / stopped / allergy / plan to start" skips */
+  function gdmtFromLine(line, free) {
+    const out = []; const ms = []; let m; GDMT_RE.lastIndex = 0;
+    while ((m = GDMT_RE.exec(line))) ms.push({ i: m.index, e: m.index + m[0].length, w: m[0] });
+    ms.forEach((x, k) => {
+      const next = ms[k + 1], segEnd = Math.min(next ? next.i : line.length, x.e + 70), seg = line.slice(x.e, segEnd);
+      if (free) { const cs = Math.max(line.lastIndexOf(",", x.i), line.lastIndexOf(";", x.i)) + 1, ce = (() => { const c = line.slice(x.e).search(/[,;]/); return c < 0 ? line.length : x.e + c; })();
+        if (GDMT_SKIP.test(line.slice(cs, Math.min(ce, next ? next.i : line.length)))) return; }
+      const cls = clsOf(x.w); if (!cls) return;
+      const name = x.w.toLowerCase().replace(/\s*[\s/-]\s*/g, (s) => (/\//.test(s) || /valsartan$/i.test(x.w) && /sacubitril/i.test(x.w) ? "/" : " ")).replace(/\s+/g, " ");
+      out.push({ cls, name, text: [name].concat(gdmtDoseText(seg)).join(" ") });
+    });
+    return out;
+  }
+  function fhirMedLine(r) {
+    if (!r || typeof r !== "object") return null;
+    const st = String(r.status || "").toLowerCase(); if (st && st !== "active" && st !== "intended") return null;   // active / intended only
+    let name = ""; const cc = r.medicationCodeableConcept;
+    if (cc) name = cc.text || ((cc.coding || []).map((c) => c.display).filter(Boolean)[0]) || "";
+    if (!name && r.medicationReference) { const ref = r.medicationReference; name = ref.display || "";
+      if (!name && /^#/.test(ref.reference || "")) { const c = (r.contained || []).find((x) => x.id === ref.reference.slice(1)); if (c && c.code) name = c.code.text || ((c.code.coding || []).map((k) => k.display).filter(Boolean)[0]) || ""; } }
+    const d = (r.dosageInstruction || r.dosage || [])[0] || {}; let dose = d.text || "";
+    if (!dose) { const q = ((d.doseAndRate || [])[0] || {}).doseQuantity; if (q && q.value != null) dose += q.value + " " + (q.unit || q.code || "");
+      const route = d.route && (d.route.text || ((d.route.coding || [])[0] || {}).display); if (route) dose += " " + route;
+      const t = d.timing; if (t) { const rp = t.repeat || {}, per = String(rp.periodUnit || "d");
+        dose += " " + ((t.code && t.code.text) || (rp.frequency === 1 && (rp.period || 1) === 1 && per === "d" ? "daily" : rp.frequency === 2 && (rp.period || 1) === 1 && per === "d" ? "BID" : rp.frequency === 3 && (rp.period || 1) === 1 && per === "d" ? "TID" : "")); } }
+    return (name + " " + dose).trim();
+  }
+  /* Is there any medication list at all in this text? (a "Medications:" heading or dose-like lines) */
+  const gdmtTextHasList = (t) => /\b(?:medications?|meds)\b\s*[:(]?/i.test(t) && /\d\s*(?:mg|mcg|g|units?|ml)\b/i.test(t) || (String(t).match(/\d\s*(?:mg|mcg)\b/gi) || []).length >= 2;
+  /* extractGdmtFromMeds(fhirMeds, admissionText, opts): FHIR MedicationRequest / MedicationStatement first (active / intended), then the pasted
+     admission / pre-admission medication text for any class FHIR did not show. Returns for each class "ramipril 5 mg PO daily", "none" (a med list exists,
+     no drug of that class) or "[__]" (no med list at all), plus hold = GDMT_HOLD and source per class ("fhir" / "note"). opts.medListPresent: the caller has a structured med list. */
+  function extractGdmtFromMeds(fhirMeds, admissionText, opts) {
+    const fh = (Array.isArray(fhirMeds) ? fhirMeds : []).map(fhirMedLine).filter(Boolean);
+    const text = String(admissionText || ""), res = { hold: GDMT_HOLD, source: {}, listAvailable: false };
+    const found = {}; Object.keys(GDMT_CLASSES).forEach((c) => (found[c] = []));
+    const add = (hits, src) => hits.forEach((h) => { const arr = found[h.cls]; if (arr.some((x) => x.name === h.name || x.name.split(" ")[0] === h.name.split(" ")[0])) return; arr.push({ name: h.name, text: h.text, src }); });
+    fh.forEach((l) => add(gdmtFromLine(l, false), "fhir"));
+    let skipSec = false;
+    text.split(/\n|;\s+(?=[A-Za-z])/).forEach((raw) => {
+      const l = raw.trim(); if (!l) return;
+      if (/^[A-Za-z][A-Za-z /&()'-]{2,45}:?$/.test(l) && !GDMT_RE.test(l)) { skipSec = GDMT_SKIP_HEAD.test(l); GDMT_RE.lastIndex = 0; return; }
+      GDMT_RE.lastIndex = 0; if (skipSec) return;
+      add(gdmtFromLine(l, true), "note");
+    });
+    res.listAvailable = fh.length > 0 || !!(opts && opts.medListPresent) || gdmtTextHasList(text);
+    Object.keys(GDMT_CLASSES).forEach((c) => { const f = found[c];
+      res[c] = f.length ? f.map((x) => x.text).join(" + ") : (res.listAvailable ? "none" : "[__]"); res.source[c] = f.length ? (f.every((x) => x.src === "fhir") ? "fhir" : f.some((x) => x.src === "fhir") ? "fhir+note" : "note") : null; });
+    return res;
+  }
+  /* put the extracted drugs into the template's "- GDMT: …" line (CHF); other templates are returned unchanged */
+  function applyGdmtToBody(body, g) {
+    if (!g) return body;
+    const line = "- GDMT: ACEi/ARB/ARNI " + g.aceiArbArni + ", beta-blocker " + g.betaBlocker + ", MRA " + g.mra + ", SGLT2i " + g.sglt2i + "; hold if " + g.hold;
+    return String(body).split("\n").map((l) => (/^- GDMT:/.test(l) ? line : l)).join("\n");
+  }
+  /* ---------- populateTemplate: fill [__] blanks from the admission note + FHIR chart data ---------- */
+  const BLANK = /\[(?:__|[^\[\]]*\/[^\[\]]*)\]/g;                       // "[__]" or a choice such as "[HFrEF / HFpEF]"
+  const countBlanks = (t) => (String(t).match(BLANK) || []).length;
+  const fillBlanks = (line, vals) => { let i = 0; return line.replace(BLANK, (m) => { const v = vals[i++]; return v == null || v === "" ? m : String(v); }); };
+  const numOf = (x) => parseFloat(String(x).replace(/,/g, ""));
+  const cleanNum = (n) => String(+n.toFixed(1));
+  const kgOf = (v, unit) => { const n = numOf(v); if (!isFinite(n)) return null; const u = String(unit || "kg");
+    return cleanNum(/^g$/i.test(u) ? n / 1000 : /lb|pound/i.test(u) ? n * 0.45359237 : n); };
+  const tOf = (o) => Date.parse(o.effectiveDateTime || o.issued || (o.meta && o.meta.lastUpdated) || "") || 0;
+  const oName = (o) => [(o.code && o.code.text) || ""].concat(((o.code && o.code.coding) || []).map((c) => c.display || "")).join(" ");
+  function obsLatest(obs, loincs, nameRe, notRe) {
+    const c = (obs || []).filter((o) => o && o.valueQuantity && o.valueQuantity.value != null && !/entered-in-error|cancelled/i.test(o.status || "")
+      && (((o.code && o.code.coding) || []).some((k) => loincs.indexOf(String(k.code)) >= 0) || (nameRe && nameRe.test(oName(o)) && !(notRe && notRe.test(oName(o))))));
+    c.sort((a, b) => tOf(b) - tOf(a)); return c[0] || null;
+  }
+  const qty = (o) => { const q = o.valueQuantity, u = q.unit || q.code || ""; return { v: +q.value, u: u === "[lb_av]" ? "lb" : u }; };
+  const asOf = (o, now) => { const t = tOf(o); return t && now - t > 2 * 864e5 ? " (" + new Date(t).toLocaleDateString("en-CA", { month: "short", day: "numeric", timeZone: "UTC" }) + ")" : ""; };  // flag values older than 2 days
+  const LOOP_RE = /\b(furosemide|lasix|bumetanide|torsemide)\b/gi;
+  function loopFromLine(line, free) {
+    LOOP_RE.lastIndex = 0; const m = LOOP_RE.exec(line); if (!m) return null;
+    const seg = line.slice(m.index + m[0].length, m.index + m[0].length + 80);
+    if (free) { const cs = Math.max(line.lastIndexOf(",", m.index), line.lastIndexOf(";", m.index)) + 1; const ce = line.slice(m.index).search(/[,;]/);
+      if (GDMT_SKIP.test(line.slice(cs, ce < 0 ? line.length : m.index + ce))) return null; }
+    const dose = seg.match(/(\d+(?:\.\d+)?)\s*mg\b/i), route = seg.match(/\b(po|oral(?:ly)?|iv|im|sc)\b/i), fr = gdmtDoseText(seg).filter((x) => /^(daily|BID|TID|QHS|every morning|q\d+h|every \d+ hours?)$/i.test(x))[0];
+    return { name: /lasix/i.test(m[0]) ? "furosemide" : m[0].toLowerCase(), dose: dose ? dose[1] : null, route: route ? (/^(po|oral)/i.test(route[1]) ? "PO" : route[1].toUpperCase()) : null, freq: fr || null };
+  }
+  const trimPhrase = (x) => String(x || "").replace(/\s+/g, " ").replace(/[\s,;:.\-–]+$/, "").replace(/\s+(?:and|with|but|no|denies)$/i, "").trim();
+  function chfContext(ctx) {
+    const adm = String(ctx.admissionText || ""), prob = String(ctx.problemListText || ""), txt = adm + "\n" + prob, now = ctx.now || Date.now();
+    const fd = ctx.fhirData || {}, obs = fd.observations || [], meds = fd.meds || [], c = {};
+    const m = (re, t) => (t || txt).match(re);
+    // type + EF (the note first, then a coded LVEF result)
+    let e = m(/\b(?:lvef|l\.?v\.?\s*ef|ejection\s+fraction|EF)\b[^0-9%\n]{0,30}?(\d{1,2})(?:\s*(?:-|–|to)\s*(\d{1,2}))?\s*%/i);
+    if (e && (+e[1] < 5 || +e[1] > 80)) e = null;
+    c.ef = e ? e[1] + (e[2] ? "-" + e[2] : "") : null; let efNum = e ? +e[1] : null;
+    if (c.ef == null) { const o = obsLatest(obs, ["10230-1", "18010-0"], /ejection fraction|lvef/i); if (o) { const q = qty(o); if (q.v >= 5 && q.v <= 80) { c.ef = cleanNum(q.v); efNum = q.v; } } }
+    const types = [["HFmrEF", /\bHFmrEF\b|mildly reduced ejection fraction/i], ["HFrEF", /\bHFrEF\b|reduced ejection fraction/i], ["HFpEF", /\bHFpEF\b|preserved ejection fraction/i]]
+      .map(([n, re]) => { const x = txt.search(re); return x < 0 ? null : [x, n]; }).filter(Boolean).sort((a, b) => a[0] - b[0]);
+    c.hfType = types.length ? types[0][1] : efNum == null ? null : efNum <= 40 ? "HFrEF" : efNum < 50 ? "HFmrEF" : "HFpEF";
+    const t1 = m(/\b(?:precipitant|precipitating (?:factor|cause)|trigger)s?\b[^:\n]{0,25}[:\-]\s*([^\n.;]{3,90})/i), t2 = m(/\b(?:precipitated by|triggered by|exacerbated by|decompensated (?:due to|in the setting of|after))\s+([^\n.;]{3,90})/i);
+    c.trigger = t1 ? trimPhrase(t1[1]) : t2 ? trimPhrase(t2[1]) : null;
+    // volume: weight, dry weight, I/O, exam, O2
+    const w = obsLatest(obs, ["29463-7", "3141-9"], /body weight|^\s*weight\b/i);
+    if (w) { const q = qty(w); c.wt = kgOf(q.v, q.u); }      // a bare number: the template already says "kg"
+    else { const wm = m(/(?<!dry\s)\b(?:weight|wt)\b\s*(?:on admission\s*)?[:\-]?\s*(?:is\s+)?(\d{2,3}(?:\.\d{1,2})?)\s*(kg|lbs?|pounds?)\b/i); c.wt = wm ? kgOf(wm[1], wm[2]) : null; }
+    const dm = m(/\bdry\s*(?:weight|wt)\b\s*(?:is|of|:|-|~|approx\.?|around)?\s*(\d{2,3}(?:\.\d{1,2})?)\s*(kg|lbs?|pounds?)\b/i); c.dry = dm ? kgOf(dm[1], dm[2]) + " kg" : null;
+    const io = m(/\b(?:net\s+)?(?:I\s*\/\s*O|intake\s*\/\s*output)\b\s*[:\-]?\s*([+-]?\d[\d,]*\s*(?:mL|ml|L)?(?:\s*(?:net|positive|negative))?)/i); c.io = io ? trimPhrase(io[1]) : null;
+    const jvp = m(/\bJVP\b[^.\n;,]{0,45}/i), ed = m(/\b(?:[0-4]\+\s*)?(?:(?:pitting|peripheral|bilateral|lower[- ]extremity|leg)\s+)*edema\b[^.\n;,]{0,30}/i), cr = m(/\b(?:(?:bibasilar|bilateral|basilar)\s+)?(?:crackles|rales)\b[^.\n;,]{0,25}/i);
+    c.exam = jvp || ed || cr ? [jvp ? trimPhrase(jvp[0]) : "JVP [__]", ed ? trimPhrase(ed[0]) : "edema [__]", cr ? trimPhrase(cr[0]) : "crackles [__]"].join("; ") : null;
+    const sp = obsLatest(obs, ["59408-5", "2708-6"], /spo2|oxygen saturation|o2 sat/i), fl = obsLatest(obs, ["3151-8"], /oxygen flow|inhaled oxygen flow/i);
+    if (sp) { const q = qty(sp), f = fl ? qty(fl) : null; c.o2 = "SpO2 " + cleanNum(q.v) + "%" + (f && f.v ? " on " + cleanNum(f.v) + " L/min" : "") + asOf(sp, now); }
+    else { const om = m(/\bSpO2\b\s*[:\-]?\s*(\d{2,3})\s*%?(?:\s*(?:on|@|with)\s*(\d+(?:\.\d+)?\s*L(?:\/min)?(?:\s*(?:NP|NC|nasal prongs?|nasal cannula))?|room air|RA\b|(?:high[- ]flow|HFNC|BiPAP|CPAP|NRB|non-rebreather|venturi)[^.\n;,]*))?/i);
+      c.o2 = om ? "SpO2 " + om[1] + "%" + (om[2] ? " on " + (/^ra$/i.test(om[2].trim()) ? "room air" : trimPhrase(om[2])) : "") : null; }
+    // diuretic (only an IV order fills the "IV" line), fluid limit, net target
+    const loops = meds.map(fhirMedLine).filter(Boolean).map((l) => loopFromLine(l, false)).concat(txt.split(/\n|;\s+(?=[A-Za-z])/).map((l) => loopFromLine(l, true))).filter(Boolean);
+    c.loop = loops.filter((x) => x.route === "IV" && x.dose)[0] || null;
+    const nt = m(/\bnet\s+(?:negative|-)\s*(\d(?:\.\d)?)(?:\s*(?:-|–|to)\s*(\d(?:\.\d)?))?\s*L/i); c.net = nt ? "-" + nt[1] + (nt[2] ? " to -" + nt[2] : "") : null;
+    const fm = m(/\bfluid\s+(?:restriction|limit)\b[^0-9\n]{0,15}(\d(?:\.\d)?)\s*L/i); c.fluid = fm ? fm[1] + " L" : null;
+    // labs
+    const lab = (loincs, re, notRe) => { const o = obsLatest(obs, loincs, re, notRe); if (!o) return null; const q = qty(o); return { name: oName(o), v: q.v, u: q.u, s: String(q.v) + (q.u ? " " + q.u : "") + asOf(o, now) }; };
+    const k = lab(["2823-3", "6298-4"], /\bpotassium\b/i), mg = lab(["19123-9"], /\bmagnesium\b/i), cr2 = lab(["2160-0", "38483-4"], /\bcreatinine\b/i, /urine|random|ratio|clearance|egfr/i);
+    c.k = k && k.s; c.mg = mg && mg.s; c.cr = cr2 && cr2.s;
+    const tr = lab(["6598-7", "10839-9", "89579-7", "67151-1", "49563-0", "42757-5"], /troponin/i);
+    c.trop = tr ? tr.s : (() => { const x = m(/\b(?:hs-?)?(?:troponin|trop)\s*(?:I|T)?\s*[:\-]?\s*(\d[\d,.]*)\s*(ng\/L|ng\/mL|ug\/L)?/i); return x ? x[1] + (x[2] ? " " + x[2] : "") : null; })();
+    const bn = lab(["30934-4", "33762-6", "71425-3", "83107-3"], /\bnt[- ]?pro[- ]?bnp\b|\bbnp\b|natriuretic/i);
+    c.bnp = bn ? (/nt[- ]?pro/i.test(bn.name) ? "NT-proBNP " : "BNP ") + bn.s : (() => { const x = m(/\b(NT-?pro-?BNP|BNP)\b\s*[:\-]?\s*(\d[\d,]*(?:\.\d+)?)\s*(pg\/mL|ng\/L)?/i); return x ? (/nt/i.test(x[1]) ? "NT-proBNP " : "BNP ") + x[2] + (x[3] ? " " + x[3] : "") : null; })();
+    // the first ECG / echo mention that reads like a result (not "ECG ordered", not "on echo. Next sentence")
+    const result = (re, ok) => { const g = new RegExp(re.source, "gi"); let x; while ((x = g.exec(txt))) { const t = x[1].trim(); if (t && ok(t) && !/^(?:ordered|pending|to be|requested|planned|not done|done|today|tomorrow)\b/i.test(t)) return trimPhrase(t.split(/\.\s/)[0]); } return null; };
+    c.ecg = result(/\b(?:ECG|EKG)\b[ \t]*(?:[:\-]|showed|shows|with|revealed)?[ \t]*([^\n]{3,100})/, (t) => /\w/.test(t[0]));
+    c.echo = result(/\b(?:echo(?:cardiogram)?|TTE)\b[ \t]*(?:[:\-]|showed|shows|with|revealed)?[ \t]*([^\n]{3,120})/, (t) => /\w/.test(t[0]) && /\d|\bEF\b|ventric|valve|\bMR\b|\bAS\b|hypokines|regurg|stenosis|LVH|dilated|reduced|preserved/i.test(t));
+    c.gdmt = extractGdmtFromMeds(meds, adm + "\n" + (ctx.medText || ""), { medListPresent: !!ctx.medListPresent });
+    return c;
+  }
+  const CHF_SLOTS = [
+    { re: /^- Type \/ trigger:/, vals: (c) => [c.hfType, c.ef, c.trigger] },
+    { re: /^- Volume:/, vals: (c) => [c.wt, c.dry, c.io, c.exam, c.o2] },
+    { re: /^- Diuresis:/, pre: (l, c) => (c.loop ? l.replace(/furosemide/, c.loop.name) : l), vals: (c) => [c.loop && c.loop.dose, c.loop && c.loop.freq, c.net, null] },
+    { re: /^- Monitor:/, vals: (c) => [c.k, c.mg, c.cr] },
+    { re: /^- GDMT:/, whole: (l, c) => applyGdmtToBody(l, c.gdmt) },
+    { re: /^- Tests:/, vals: (c) => [c.trop, c.bnp, c.ecg, c.echo] },
+    { re: /^- Plan:/, vals: (c) => [c.fluid, c.dry, null] }
+  ];
+  /* populateTemplate(templateBody, { templateId, admissionText, problemListText, fhirData: { observations, meds }, medText, medListPresent, now })
+     Fills the blanks it can find (CHF today) and leaves every other [__] untouched so the clinician can see what is still missing. */
+  function populateTemplate(body, ctx) {
+    ctx = ctx || {}; const id = ctx.templateId || (DIAGNOSIS_TEMPLATES.find((t) => t.body === body) || {}).id;
+    if (id !== "chf") return body;
+    const c = chfContext(ctx);
+    return String(body).split("\n").map((l) => { const sl = CHF_SLOTS.find((x) => x.re.test(l)); if (!sl) return l; if (sl.whole) return sl.whole(l, c); return fillBlanks(sl.pre ? sl.pre(l, c) : l, sl.vals(c)); }).join("\n");
+  }
+
+  root.populateTemplate = populateTemplate; root.countTemplateBlanks = countBlanks;
   root.DIAGNOSIS_TEMPLATES = DIAGNOSIS_TEMPLATES;
-  if (typeof module !== "undefined" && module.exports) module.exports = { DIAGNOSIS_TEMPLATES };
+  root.GDMT_CLASSES = GDMT_CLASSES; root.extractGdmtFromMeds = extractGdmtFromMeds; root.applyGdmtToBody = applyGdmtToBody;
+  if (typeof module !== "undefined" && module.exports) module.exports = { DIAGNOSIS_TEMPLATES, GDMT_CLASSES, extractGdmtFromMeds, applyGdmtToBody, populateTemplate, countTemplateBlanks: countBlanks, CHF_SLOTS };
 })(typeof window !== "undefined" ? window : globalThis);

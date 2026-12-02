@@ -6,7 +6,7 @@ const line = (start) => html.slice(html.indexOf(start), html.indexOf("\n", html.
 const grab = (a, b) => html.slice(html.indexOf(a), html.indexOf(b));
 const src = line("function trunc(") + "\n" + line("function dnum(") + "\n" + line("function fmt(") + "\n"
   + grab("/* ---- Problems tab:", "/* ---- end Problems tab helpers ---- */")
-  + grab("const tplAll=", "function tplInsert(");
+  + grab("const tplAll=", "async function tplInsert(");
 const W = { DIAGNOSIS_TEMPLATES: T };
 const P = new Function("window", src + "; return {tplMatches, tplPlace, tplHeadingEnd, tplLabel, notesProblems};")(W);
 let fail = 0;

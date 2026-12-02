@@ -109,7 +109,7 @@ table.mt tr.mchg td{background:#fdecea}
 @media print{header,aside,.tabs,.actions,#datapanel{display:none}}
 .tplbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:2px 0 6px}.tplpill{display:inline-flex;border:1px solid #bfdfe4;border-radius:14px;overflow:hidden;background:var(--acc2)}.tplpill button{border:0;background:transparent;color:var(--acc);font-size:12px;padding:3px 9px;cursor:pointer}.tplpill .tplcp{border-left:1px solid #bfdfe4;padding:3px 7px}.tplpill button:hover{background:#d4ebef}
 </style>
-<script src="../../js/diagnosis-templates.js?v=20261202b"></script>
+<script src="../../js/diagnosis-templates.js?v=20261202c"></script>
 </head>
 <body>
 <header>
@@ -1153,16 +1153,35 @@ function tplPlace(v,t,cursor,selStart,selEnd){let pos=v.length,body=t.body;
   const end=cursor?selEnd:pos,before=v.slice(0,pos),after=v.slice(end);let ins=body;
   if(before&&!before.endsWith('\n'))ins='\n'+ins;if(after&&!after.startsWith('\n'))ins+='\n';
   return {pos,end,ins};}
-function tplInsert(id){const t=tplAll().find(x=>x.id===id),ta=document.querySelector('[data-b="noteDraft.text"]');if(!t||!ta)return;
-  const r=tplPlace(ta.value,t,!!window.__tplCursor,ta.selectionStart,ta.selectionEnd);
+/* Context for populateTemplate: the pasted admission note + med list, the active problems, and chart data (FHIR Observations / medications from the toolkit shell
+   when this notebook patient is the chart, else the notebook's own pasted labs) */
+function tplLabObs(p){return (p.labs||[]).map(l=>{const v=parseFloat(String(l.value).replace(/[^\d.\-]/g,''));if(!isFinite(v))return null;
+  return {resourceType:'Observation',status:'final',code:{text:l.name},valueQuantity:{value:v,unit:l.unit||''},effectiveDateTime:(l.date||todayStr())+'T'+(l.time||'06:00')+':00'};}).filter(Boolean);}
+async function tplFhirData(p){let fd=null;
+  try{const w=window.parent;if(w&&w!==window&&typeof w.TKFhirData==='function')fd=await w.TKFhirData({id:p.id,mrn:p.mrn,phn:p.phn});}catch(e){}
+  if(fd&&((fd.observations||[]).length||(fd.meds||[]).length))return fd;
+  return {observations:tplLabObs(p),meds:[],source:'notebook'};}
+async function tplContext(p,id){const a=p.admission||{},meds=(a.meds||[]).filter(m=>m.name&&!/stop|discontinu|hold/i.test((m.dc||'')+' '+(m.group||''))).map(m=>[m.name,m.dose,m.route,m.freq].filter(Boolean).join(' '));
+  return {templateId:id,admissionText:a.raw||'',medText:[meds.join('\n'),a.medsRaw||''].filter(Boolean).join('\n'),medListPresent:meds.length>0||!!(a.medsRaw||'').trim(),
+    problemListText:(a.problems||[]).filter(x=>x.text&&x.status!=='Resolved').map(x=>x.text+(x.plan?': '+x.plan:'')).join('\n'),fhirData:await tplFhirData(p)};}
+async function tplBodyFor(t,p){const P=window.populateTemplate,C=window.countTemplateBlanks;if(!P||!C)return {body:t.body,filled:0,left:0};
+  try{const body=P(t.body,await tplContext(p,t.id));const b0=C(t.body),b1=C(body);return {body,filled:b0-b1,left:b1};}catch(e){return {body:t.body,filled:0,left:C(t.body)};}}
+const tplFillNote=b=>b.filled>0?' '+b.filled+' blank'+(b.filled>1?'s':'')+' filled from the note / chart; '+b.left+' left as [__].':' Fill in the [__] blanks.';
+async function tplInsert(id){const t=tplAll().find(x=>x.id===id),ta=document.querySelector('[data-b="noteDraft.text"]');if(!t||!ta)return;const p=curP(),v0=ta.value,sel={s:ta.selectionStart,e:ta.selectionEnd,c:!!window.__tplCursor};
+  const b=await tplBodyFor(t,p);const same=ta.isConnected&&ta.value===v0;
+  const r=tplPlace(ta.value,Object.assign({},t,{body:b.body}),same?sel.c:!!window.__tplCursor,same?sel.s:ta.selectionStart,same?sel.e:ta.selectionEnd);
   ta.focus();ta.setSelectionRange(r.pos,r.end);
   let done=false;try{done=document.execCommand('insertText',false,r.ins);}catch(e){}
   if(!done||ta.value.indexOf(r.ins)<0){ta.setRangeText(r.ins,r.pos,r.end,'end');ta.dispatchEvent(new Event('input',{bubbles:true}));}
   window.__tplCursor=true;ta.setSelectionRange(r.pos+r.ins.length,r.pos+r.ins.length);
-  const ln=ta.value.slice(0,r.pos).split('\n').length;ta.scrollTop=Math.max(0,(ln-3)*18);toast('Inserted the '+tplLabel(t)+' template — fill in the [__] blanks.');}
-function tplCopy(id){const t=tplAll().find(x=>x.id===id);if(!t)return;const txt='# '+tplLabel(t)+':\n'+t.body;
-  const fb=()=>{const a=document.createElement('textarea');a.value=txt;document.body.appendChild(a);a.select();let ok=false;try{ok=document.execCommand('copy');}catch(e){}a.remove();toast(ok?'Copied the '+tplLabel(t)+' template.':'Could not copy — use the + button instead.');};
-  try{navigator.clipboard.writeText(txt).then(()=>toast('Copied the '+tplLabel(t)+' template.'),fb);}catch(e){fb();}}
+  const ln=ta.value.slice(0,r.pos).split('\n').length;ta.scrollTop=Math.max(0,(ln-3)*18);toast('Inserted the '+tplLabel(t)+' template.'+tplFillNote(b));}
+function tplCopy(id){const t=tplAll().find(x=>x.id===id),p=curP();if(!t)return;
+  const pr=tplBodyFor(t,p).then(b=>({txt:'# '+tplLabel(t)+':\n'+b.body,b}));
+  const ok=r=>toast('Copied the '+tplLabel(t)+' template.'+tplFillNote(r.b));
+  const fb=r=>{const a=document.createElement('textarea');a.value=r.txt;document.body.appendChild(a);a.select();let k=false;try{k=document.execCommand('copy');}catch(e){}a.remove();k?ok(r):toast('Could not copy — use the + button instead.');};
+  const viaText=r=>{try{return navigator.clipboard.writeText(r.txt).then(()=>ok(r),()=>fb(r));}catch(e){fb(r);}};
+  try{if(window.ClipboardItem&&navigator.clipboard&&navigator.clipboard.write){navigator.clipboard.write([new ClipboardItem({'text/plain':pr.then(r=>new Blob([r.txt],{type:'text/plain'}))})]).then(()=>pr.then(ok),()=>pr.then(viaText));return;}}catch(e){}
+  pr.then(viaText);}
 function tplPick(inp){const q=String(inp.value||'').trim().toLowerCase();if(!q)return;
   const t=tplAll().find(x=>x.title.toLowerCase()===q||x.id===q||tplLabel(x).toLowerCase()===q);inp.value='';if(!t){toast('No template named that — pick one from the list.');return;}tplInsert(t.id);}
 function tplBar(p){const all=tplAll();window.__tplCursor=false;if(!all.length)return '';const m=tplMatches(p);
