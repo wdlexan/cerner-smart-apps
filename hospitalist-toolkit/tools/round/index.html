@@ -333,7 +333,8 @@ const HEAD={cc:['chief complaint','cc','reason for admission','reason for referr
  exam:['physical exam','physical examination','exam','examination','objective','pe','on examination'],
  inv:['labs','investigations','laboratory','results','diagnostics','imaging','lab results','laboratory data','diagnostic results','diagnostic imaging','radiology','imaging results','radiology results'],
  ap:['assessment and plan','assessment & plan','impression and plan','impression & plan','impression','assessment','a/p','a&p','plan','assessment/plan'],
- code:['code status','goals of care','most','goc']};
+ code:['code status','goals of care','most','goc'],
+ pl:['working diagnoses','working diagnosis','admitting diagnoses','admitting diagnosis','admission diagnoses','admission diagnosis','principal diagnosis','problem list','active problems','active problem list','diagnoses']};
 const HMAP={};for(const k in HEAD)HEAD[k].forEach(h=>HMAP[h]=k);
 /* ---- medication list parser (Cerner style: "name (brand), dose, route, frequency, PRN" one after another) ---- */
 const MEDCLASS=[['Anticoagulant',/apixaban|rivaroxaban|edoxaban|dabigatran|warfarin|enoxaparin|dalteparin|tinzaparin|heparin|fondaparinux/i],
@@ -646,7 +647,9 @@ const FREE_LABS=[ // [pattern, name, unit, low, high]
 function freeLabs(text,date){const out=[];if(!date)return out;
   const NAME='(?:'+FREE_LABS.map(x=>x[0].source).join('|')+')';
   String(text||'').split(/\r?\n|;/).forEach(line=>{
-    const found=[];let ua=null;
+    const found=[];let ua=null;let trend=false;
+    /* "eGFR drop from 48 to 26 mL/min" / "Cr rose from 90 to 180": keep the current (last) value */
+    line=line.replace(/\b(e?gfr|creatinine|creat|cr)\s+(?:drop(?:ped|s)?|fell|falling|decreas\w+|declin\w+|down|worsen\w*|ris(?:e|es|en|ing)|rose|increas\w+|up|went|changed?|trend\w*)\s+(?:from\s+)?\d+(?:\.\d+)?\s*(?:[a-z\/.]+(?:\/1\.73\s?m2?)?\s+)?(?:to|->|→)\s*(?=\d)/gi,(a,n)=>{trend=true;return n+' ';});
     // urinalysis: keep the words as a text result (stops at the next lab name)
     const u=line.match(new RegExp('\\b(?:urinalysis|\\bua\\b|urine dip(?:stick)?)\\s*:?\\s*([\\s\\S]*?)(?=\\s+'+NAME+'\\s*(?:of|is|was|:|=)?\\s*[<>]?\\d|$)','i'));
     if(u&&/\d\+|positive|negative|trace|nitrite|leuk|blood|protein|ketone/i.test(u[1]))ua=u[1].replace(/[\s,.;]+$/,'').replace(/\s+(?:positive|negative) for$/i,'').trim();
@@ -658,7 +661,7 @@ function freeLabs(text,date){const out=[];if(!date)return out;
       found.push({name:def[1],value:m[2],unit:def[2],flag,date,time:'',src:'note'});}
     {const sh=line.match(/^\s*(?:h(?:a)?emoglobin|hgb|hb|hg)\s*[:=]?\s*(\d+(?:\.\d+)?)\s*(g\s*\/\s*d?l)?(?:\s*(?:[(\[]?\s*\d+(?:\.\d+)?\s*[-–]\s*\d+(?:\.\d+)?\s*[)\]]?|low|high|critical|[lh]))*\s*$/i); // shorthand "hb 60" / "hg: 60 g/L (120-170)"
       if(sh){let v=parseFloat(sh[1]);if(/dl/i.test(sh[2]||'')||v<30)v=Math.round(v*100)/10;out.push({name:'Hemoglobin',value:String(v),unit:'g/L',flag:v<120?'Low':v>170?'High':'',date,time:'',src:'note'});return;}}
-    if(found.length>=2||(found.length&&ua)){out.push(...found);if(ua)out.push({name:'Urinalysis',value:ua,unit:'',flag:/\d\+|positive|nitrite/i.test(ua)?'Abnormal':'',date,time:'',src:'note'});}});
+    if(found.length>=2||(found.length&&ua)||(found.length&&trend)){out.push(...found);if(ua)out.push({name:'Urinalysis',value:ua,unit:'',flag:/\d\+|positive|nitrite/i.test(ua)?'Abnormal':'',date,time:'',src:'note'});}});
   return out;}
 function mergeLabs(p,list){let n=0;const added=[];list.forEach(l=>{if(!p.labs.some(x=>labSame(x,l))){p.labs.push(l);n++;added.push(l);}});try{rbcAlertCheck(p,added);}catch(e){}return n;}
 /* ---- Clinical Safety Alerts: one stacked pop-up for every safety rule that fires (replaces the old Hb-only dialog) ----
@@ -1082,7 +1085,9 @@ function parseNote(text){
   const oneLiner=trunc((hpi.match(/^.*?[.!?](\s|$).*?[.!?](\s|$)/)||[hpi])[0],350);
   const pmhxLines=(sec.pmhx||[]).map(x=>x.replace(/^[-•*\d.)\s]+/,'').trim()).filter(Boolean);
   const apLines=(sec.ap||[]);
-  const problems=problemsFromAP(apLines,j('ap'));
+  let problems=problemsFromAP(apLines,j('ap'));
+  /* a "Working diagnoses / Problem list" section: one problem per line (used when the note has no Assessment & Plan) */
+  if(!problems.length){const plL=(sec.pl||[]).map(x=>x.trim()).filter(Boolean);if(plL.length)problems=plL.map(l=>problemFromBlock([l])).filter(Boolean).slice(0,15);}
   const abx=ABX.filter(a=>a[1].test(all)).map(a=>a[0]);
   const meds=parseMeds((sec.meds||[]).join('\n'));let labs=parseLabs((sec.inv||[]).join('\n'));if(!labs.length)labs=parseLabs(all);if(!labs.length){const cp=typeof curP==='function'?curP():null;labs=freeLabs((sec.inv||[]).length?(sec.inv||[]).join('\n'):all,(cp&&cp.admitDate)||todayStr());}
   const summary=[
@@ -1129,7 +1134,10 @@ function parseDemo(t){t=String(t||'');const o={};const MON={jan:1,feb:2,mar:3,ap
     else if(x=v.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/)){let a=+x[1],b=+x[2];if(b>12&&a<=12)[a,b]=[b,a];[d,mo,y]=[a,b,x[3]];} // dd/mm/yyyy unless impossible
     if(y&&mo&&d&&+mo<=12&&+d<=31)o.dob=`${y}-${pad(mo)}-${pad(d)}`;}
   const ph=t.match(/\b(?:BC\s*)?(?:PHN|Personal Health (?:Number|No\.?|#))\s*[:#-]?\s*(9[\d\s-]{9,13})/i);if(ph){const dg=ph[1].replace(/\D/g,'').slice(0,10);if(/^9\d{9}$/.test(dg))o.phn=dg;}
-  const mr=t.match(/\b(?:MRN|Medical Record (?:Number|No\.?|#))\s*[:#-]?\s*([A-Z]{0,2}\d{5,10})\b/i);if(mr)o.mrn=mr[1];
+  const mr=t.match(/\b(?:MRN|Medical Record (?:Number|No\.?|#))\s*[:#-]?\s*([A-Z0-9]{0,6}-?\d{5,10})\b/i);if(mr)o.mrn=mr[1];
+  const nmM=t.match(/\b(?:Patient|Pt)\s*Name\s*[:#-]\s*([^\n]+)/i);if(nmM){const nm=nmM[1].replace(/\s*\(.*$/,'').replace(/\s+or\s+.*$/i,'').replace(/\s{2,}.*$/,'').replace(/[,;:\s]+$/,'').trim();if(nm.length>2&&nm.length<60)o.name=nm;}
+  const sxM=t.match(/\b(?:Sex(?:\s*\/\s*Gender)?|Gender)\s*[:#-]\s*(male|female|man|woman|m|f)\b/i);if(sxM)o.sex=/^(m|male|man)$/i.test(sxM[1])?'M':'F';
+  const agM=t.match(/\bAge\s*[:#-]\s*(\d{1,3})\b/i);if(agM&&+agM[1]<125)o.age=agM[1];
   const ad=t.match(/\b(?:Home\s+)?Address\s*[:#-]\s*([^\n]{6,140})/i);if(ad){let a1=ad[1].replace(/\s*(Phone|Tel|Home Phone|Cell)\b.*$/i,'').trim().replace(/[,;]$/,'');
     if(!/\b[A-Z]\d[A-Z]\s?\d[A-Z]\d\b/i.test(a1)){const after=t.slice(ad.index+ad[0].length).split('\n').map(l=>l.trim()).filter(Boolean)[0]||'';
       if(/\b[A-Z]\d[A-Z]\s?\d[A-Z]\d\b/i.test(after)&&after.length<90&&!/:/.test(after))a1+=', '+after;} // second line: "Langford, British Columbia V9B 0W6"
@@ -1154,6 +1162,8 @@ function summarizeAdmission(){const p=curP();labCtx(p);const raw=p.admission.raw
   if(!p.admission.problems.length)p.admission.problems=r.problems;
   const dm=parseDemo(raw);['dob','phn','mrn','address','phone','cell'].forEach(k=>{if(dm[k]&&(!p[k]||(k==='address'&&dm[k].startsWith(p[k])&&dm[k].length>p[k].length)))p[k]=dm[k];});if(!p.age&&p.dob)p.age=ageFrom(p.dob);
   if(!p.age&&r.age)p.age=r.age;if(!p.sex&&r.sex)p.sex=r.sex;if(!p.reason&&r.cc)p.reason=r.cc;
+  if(dm.name&&!p.name)p.name=dm.name;if(dm.sex&&!p.sex)p.sex=dm.sex;if(dm.age&&!p.age)p.age=dm.age;
+  p.basics=p.basics||{};if(!String(p.basics.contacts||'').trim()){const cl=raw.split(/\r?\n/).filter(l=>/\b(?:emergency contact|next of kin|NOK|SDM|substitute decision)\b/i.test(l)&&PHONE_RE.test(l));if(cl.length){try{const cs=parseContacts(cl.slice(0,3).join('\n'));if(cs.length)p.basics.contacts=cs.map(c=>c.line).join('\n');}catch(e){}}}
   const mm=applyMOST(p,raw);if(!p.basics.code&&r.code)p.basics.code=r.code;if(!p.basics.allergies&&r.allergies)p.basics.allergies=r.allergies;
   if(r.meds.length){const mine=p.admission.meds.filter(m=>m.added||m.src);p.admission.meds=r.meds.concat(mine.filter(m=>!medOnList(r.meds,m)));}const nl=mergeLabs(p,r.labs);applyVTE(p,raw);const ab=abxFromOrders(p);if(ab.length)setTimeout(()=>toast('Antibiotics recorded from the orders: '+ab.join(', ')),2600);
   const reps=imagingFromNote(raw);let ni=0;p.imaging=p.imaging||[];reps.forEach(x=>{const k=(x.date+'|'+x.impression.slice(0,80)).toLowerCase();if(!p.imaging.some(y=>(y.date+'|'+(y.impression||'').slice(0,80)).toLowerCase()===k)){p.imaging.push(x);ni++;}});
@@ -2168,7 +2178,7 @@ function contactItems(p){let src=String((p.basics||{}).contacts||'').trim(),from
     if(ls.length){src=ls.slice(0,3).join('\n');fromNote=true;}}
   const parts=src.split(/\n|;\s*/).map(x=>x.trim()).filter(Boolean);
   return parts.slice(0,3).map(x=>{const ph=[];x.replace(PH_ALL,(a,l,n)=>{ph.push((l?({h:'home',c:'cell',m:'cell',mobile:'cell',w:'work'}[l.toLowerCase()]||l.toLowerCase())+' ':'')+n.trim());return a;});const phone=ph.join(' | ');
-    let who=x.replace(PH_ALL,' ').replace(/\s*\/\s*/g,' ').replace(/\b(next of kin|NOK|SDM|substitute decision[- ]maker|emergency contact|contact person|primary contact|phone|tel|cell|home|mobile|contact)\b\s*[:\-]?/gi,' ').replace(/[,:;\-–\s]+$/,'').replace(/^[,:;\-–\s]+/,'').replace(/\s{2,}/g,' ').replace(/\(\s*(?:,\s*)*/g,'(').replace(/(?:\s*,)*\s*\)/g,')').replace(/(?:,\s*){2,}/g,', ').replace(/\(\s*\)/g,'').trim();
+    let who=x.replace(PH_ALL,' ').replace(/\s*\/\s*/g,' ').replace(/\b(next of kin|NOK|SDM|substitute decision[- ]maker|emergency contact|contact person|primary contact|phone|tel|cell|home|mobile|contact)\b\s*[:\-]?/gi,' ').replace(/[,:;\-–—\s]+$/,'').replace(/^[,:;\-–—\s]+/,'').replace(/\s{2,}/g,' ').replace(/\(\s*(?:,\s*)*/g,'(').replace(/(?:\s*,)*\s*\)/g,')').replace(/(?:,\s*){2,}/g,', ').replace(/\(\s*\)/g,'').trim();
     const role=(x.match(/\b(SDM|NOK|POA|rep(?:resentative)?)\b/i)||[])[1]||'';return {who:trunc(who,40),phone,role:role.toUpperCase(),fromNote};}).filter(c=>c.who||c.phone);}
 function contactCell(p){const cs=contactItems(p);if(!cs.length)return '<span class="flag amb" title="No family / SDM contact recorded (Basics tab)">?</span>';
   return cs.map(c=>`<div style="margin-bottom:2px">${c.role?`<span class="badge" style="margin:0 3px 0 0">${esc(c.role)}</span>`:''}${esc(c.who)}${c.phone?c.phone.split(' | ').map(ph=>`<div><a href="tel:${esc(ph.replace(/[^\d+x]/gi,''))}" style="white-space:nowrap">☎ ${esc(ph)}</a></div>`).join(''):''}</div>`).join('')+(cs[0].fromNote?'<div class="mut" style="font-size:10px">from admission note</div>':'');}
