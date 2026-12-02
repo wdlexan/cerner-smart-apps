@@ -2,7 +2,7 @@
 - Only read and edit the specific file(s) named in the prompt; do NOT grep or scan other files in `hospitalist-toolkit/` unless explicitly asked.
 - Separate data/logic edits from UI wiring: if a prompt targets a logic/data file (e.g., `js/diagnosis-templates.js`), do not touch UI/HTML files unless requested.
 - Do NOT run Playwright/browser tests or update `CLAUDE.md` unless the user explicitly asks for them in the prompt.
-- Always commit and push completed work to the active `claude/*` branch (never directly to `main`); the auto-merge workflow merges it into `main`.
+- Always commit and push completed work directly to `main`, not to a `claude/*` feature branch.
 
 ## Data Priority Rule
 - When pulling patient vitals, labs, medications, allergies, or clinical context in any module, always check live cached Cerner FHIR resources (`Observation`, `MedicationRequest`, `MedicationStatement`, `AllergyIntolerance`, `Condition`) first, and fall back to regex parsing the pasted admission history text if FHIR data is absent or running in standalone mode.
@@ -240,9 +240,9 @@ Cross-cutting tests (no single tab): `test_suggest.js` (suggest.js), `test_overl
 | `forms` | `forms/` | ✓ | ✓ | – | – | – | `test_forms_*.js` |
 
 ## Commit and push rule (standing instruction)
-- After **every edit**, commit and push immediately, without asking. Push to the session's `claude/*` branch only; never push to `main` directly.
-- `.github/workflows/auto-merge-claude.yml` merges every pushed `claude/**` branch into `main` and deletes the branch. Anywhere the shortcuts above say "push to main", that means push the `claude/*` branch and let the workflow merge it.
-- If the workflow merge conflicts, the run fails and the branch is kept: tell the user instead of forcing anything.
+- After **every edit**, commit and push immediately, without asking. Push directly to `main` (`git push origin HEAD:main`); do not use `claude/*` feature branches.
+- Anywhere the shortcuts above say "push to main", that is the rule. `.github/workflows/auto-merge-claude.yml` still merges any `claude/**` branch that does get pushed (and deletes it), but it is not part of the normal flow.
+- If `main` has moved and the push is rejected, fetch and merge (or rebase your own unpushed commits) and push again; do not force-push `main`.
 
 ## Rounding notebook: Problems tab (`hospitalist-toolkit/tools/round/index.html`)
 - Own tab right after Daily notes, label `Problems (n active)`: `VIEWS.problems`. Data stays in `p.admission.problems` (`{text,status,plan,course,admPlan,resolvedOn,autoResolved,syncedPlan,syncLines,src}`), so older code that reads it is unchanged. Buttons: `+ Problem`, `Sync from daily notes`, `Rebuild problems from note`, `Clear all problems`; checkbox `p.autoProb` (default on) syncs when a daily note is saved (`addNote`).
