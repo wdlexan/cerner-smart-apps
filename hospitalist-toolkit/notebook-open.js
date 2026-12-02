@@ -163,4 +163,122 @@
   };
   window.TKToolList = () => TOOLS.filter((t) => !OWN_PATIENTS.includes(t.key) && !["today", "plist", "crit", "ai", "consult"].includes(t.key)).map((t) => ({ key: t.key, label: t.label, tags: t.tags || "" }));
   window.TKCurrentNotebookPt = () => { const id = (window.TK && window.TK.patientId) || ""; return /^pdfpt-nb-/.test(id) ? id.slice(9) : ""; };
+  /* ---- "Edit templates": a button on the Rounding notebook's Templates bar and a modal for the diagnosis templates ----
+     The notebook runs in an iframe (#frames iframe[data-k="round"]); its Templates bar (#tplbar, built by tplBar() in tools/round/index.html) is re-created whenever
+     that tab re-renders, so a MutationObserver inside the iframe puts the button back each time. The modal is built in the iframe's own document and uses the
+     template functions that js/diagnosis-templates.js defines there (getAllTemplates, saveCustomTemplate, ...). After a save / reset / delete / import the pill bar
+     and dropdown are rebuilt in place (no page reload). Only works when the notebook is open inside the toolkit (this file is not loaded by the standalone page). */
+  (function () {
+    const NEED = ["getAllTemplates", "saveCustomTemplate", "deleteCustomTemplate", "resetTemplateToDefault", "exportTemplatesJson", "importTemplatesJson"];
+    const NEW = "__new__";
+    function refreshBar(win) {
+      const doc = win.document, bar = doc.getElementById("tplbar"); if (!bar) return;
+      try {
+        const p = win.eval("curP()"); if (!p || typeof win.tplBar !== "function") throw new Error("no notebook patient");
+        const keep = win.__tplCursor, box = doc.createElement("div"); box.innerHTML = win.tplBar(p) || ""; win.__tplCursor = keep;   // tplBar() output is escaped by the notebook
+        let nb = box.firstElementChild;
+        if (!nb) { nb = doc.createElement("div"); nb.className = "tplbar"; nb.id = "tplbar"; nb.innerHTML = '<span class="mut">Templates: none</span>'; }
+        bar.replaceWith(nb);                                            // the observer below adds the Edit button to the new bar
+      } catch (e) { try { win.renderMain(); } catch (e2) {} }
+    }
+    function openEditor(win) {
+      const doc = win.document; if (doc.getElementById("tpl-editor")) return;
+      if (NEED.some((n) => typeof win[n] !== "function")) { win.alert("The template editor needs js/diagnosis-templates.js, which did not load."); return; }
+      const h = (tag, attrs, ...kids) => { const e = doc.createElement(tag); Object.keys(attrs || {}).forEach((k) => { if (k === "style") e.style.cssText = attrs[k]; else if (k === "text") e.textContent = attrs[k]; else e.setAttribute(k, attrs[k]); }); kids.forEach((c) => c && e.appendChild(typeof c === "string" ? doc.createTextNode(c) : c)); return e; };
+      const BTN = "border:1px solid #bfdfe4;border-radius:6px;background:#fff;color:#0b6bcb;font:inherit;padding:5px 10px;cursor:pointer", PRI = "border:1px solid #0b6bcb;border-radius:6px;background:#0b6bcb;color:#fff;font:inherit;padding:5px 12px;cursor:pointer";
+      const INP = "width:100%;box-sizing:border-box;border:1px solid #cfd8e0;border-radius:6px;padding:6px 8px;font:inherit";
+      const overlay = h("div", { id: "tpl-editor", style: "position:fixed;inset:0;z-index:2000;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;padding:14px" });
+      const dlg = h("div", { role: "dialog", "aria-modal": "true", "aria-label": "Edit templates", style: "background:#fff;color:#1f2933;border-radius:10px;box-shadow:0 12px 40px rgba(0,0,0,.3);width:min(940px,100%);max-height:92vh;display:flex;flex-direction:column;font:13px system-ui,sans-serif" });
+      const closeBtn = h("button", { type: "button", style: BTN, text: "Close", "aria-label": "Close" });
+      const head = h("div", { style: "display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid #e3e8ee" }, h("b", { text: "Edit templates", style: "font-size:15px;flex:1" }), closeBtn);
+      const list = h("div", { style: "width:250px;flex:none;overflow:auto;border-right:1px solid #e3e8ee;padding:6px;display:flex;flex-direction:column;gap:3px" });
+      const title = h("input", { type: "text", style: INP, "aria-label": "Title", maxlength: "120" }), kw = h("input", { type: "text", style: INP, "aria-label": "Keywords, comma separated", placeholder: "e.g. chf, heart failure, adhf" });
+      const body = h("textarea", { style: INP + ";min-height:240px;resize:vertical;font-family:ui-monospace,Consolas,monospace;font-size:12.5px", "aria-label": "Body", placeholder: "- line one [__]\n- line two [__]" });
+      const lab = (t, el, extra) => h("label", { style: "display:block;margin-bottom:8px" + (extra || "") }, h("div", { text: t, style: "font-weight:600;margin-bottom:3px" }), el);
+      const status = h("div", { style: "min-height:18px;margin-top:4px;font-size:12.5px;color:#0b6bcb", role: "status", "aria-live": "polite" });
+      const form = h("div", { style: "flex:1;min-width:0;overflow:auto;padding:12px 14px" }, lab("Title", title), lab("Keywords (comma-separated; matched as whole words)", kw), lab("Body (one bullet per line; [__] marks a blank to fill)", body), status);
+      const newBtn = h("button", { type: "button", style: BTN, text: "+ New Template" }), saveBtn = h("button", { type: "button", style: PRI, text: "Save" }), resetBtn = h("button", { type: "button", style: BTN, text: "Reset to Default" });
+      const expBtn = h("button", { type: "button", style: BTN, text: "Export JSON" }), impBtn = h("button", { type: "button", style: BTN, text: "Import JSON" });
+      const impText = h("textarea", { style: INP + ";min-height:90px;font-family:ui-monospace,Consolas,monospace;font-size:12px", "aria-label": "Template JSON to import", placeholder: "Paste exported JSON here, or choose a file" });
+      const impFile = h("input", { type: "file", accept: ".json,application/json" }), impGo = h("button", { type: "button", style: PRI, text: "Import" }), impCancel = h("button", { type: "button", style: BTN, text: "Cancel" });
+      const impPanel = h("div", { style: "display:none;padding:8px 14px;border-top:1px solid #e3e8ee;background:#f7f9fb" }, impText, h("div", { style: "display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap" }, impFile, impGo, impCancel));
+      const foot = h("div", { style: "display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 14px;border-top:1px solid #e3e8ee" }, newBtn, saveBtn, resetBtn, h("span", { style: "flex:1" }), expBtn, impBtn);
+      dlg.append(head, h("div", { style: "display:flex;min-height:0;flex:1" }, list, form), impPanel, foot); overlay.appendChild(dlg); doc.body.appendChild(overlay);
+
+      let sel = null, snap = { t: "", k: "", b: "" }, arm = "", armT = 0;
+      const say = (m, bad) => { status.textContent = m || ""; status.style.color = bad ? "#b00020" : "#0b6bcb"; };
+      const cur = () => (sel && sel !== NEW ? win.getAllTemplates().find((x) => x.id === sel) || null : null);
+      const dirty = () => title.value !== snap.t || kw.value !== snap.k || body.value !== snap.b;
+      const armed = (k) => { if (arm === k) { arm = ""; return true; } arm = k; clearTimeout(armT); armT = win.setTimeout(() => { arm = ""; syncButtons(); }, 4000); return false; };
+      function syncButtons() {
+        const t = cur(); resetBtn.disabled = sel === NEW || !t; resetBtn.style.opacity = resetBtn.disabled ? ".5" : "1";
+        resetBtn.textContent = arm === "reset" ? "Click again to confirm" : t && t.source === "custom" ? "Delete template" : "Reset to Default";
+        resetBtn.title = t && t.source === "custom" ? "Delete this custom template" : "Put the built-in version back";
+      }
+      function load(t) { sel = t ? t.id : NEW; title.value = t ? t.title : ""; kw.value = t ? t.keywords.join(", ") : ""; body.value = t ? t.body : "- ";
+        snap = { t: title.value, k: kw.value, b: body.value }; arm = ""; syncButtons(); renderList(); }
+      function renderList() {
+        list.textContent = ""; const all = win.getAllTemplates();
+        all.forEach((t) => { const b = h("button", { type: "button", style: "text-align:left;border:0;border-radius:6px;padding:6px 8px;font:inherit;cursor:pointer;background:" + (t.id === sel ? "#e3effb" : "transparent") + ";color:#1f2933;font-weight:" + (t.id === sel ? "600" : "400") }, h("span", { text: t.title }),
+          t.source === "default" ? null : h("span", { text: t.source === "custom" ? "  (custom)" : "  (edited)", style: "color:#6b7785;font-size:11px;font-weight:400" })); b.addEventListener("click", () => choose(t.id)); list.appendChild(b); });
+        if (sel === NEW) list.appendChild(h("div", { text: "New template (not saved yet)", style: "padding:6px 8px;color:#6b7785;font-style:italic" }));
+        if (!all.length && sel !== NEW) list.appendChild(h("div", { text: "No templates. Use + New Template or Import JSON.", style: "padding:6px 8px;color:#6b7785" }));
+      }
+      function choose(id) { if (id === sel) return; if (dirty() && !armed("switch")) { say("Unsaved changes. Click again to discard them.", true); return; } say(""); load(win.getAllTemplates().find((x) => x.id === id)); }
+      newBtn.addEventListener("click", () => { if (dirty() && !armed("new")) { say("Unsaved changes. Click again to discard them.", true); return; } say(""); load(null); title.focus(); });
+      saveBtn.addEventListener("click", () => {
+        const c = cur(), r = win.saveCustomTemplate({ id: c ? c.id : undefined, title: title.value, keywords: kw.value, category: c ? c.category : "Custom", body: body.value });
+        if (!r.ok) { say(r.error, true); return; }
+        load(r.template); refreshBar(win); say("Saved." + (r.persisted === false ? " " + r.warning : ""), r.persisted === false);
+      });
+      resetBtn.addEventListener("click", () => {
+        const c = cur(); if (!c) return; const isCustom = c.source === "custom";
+        if ((isCustom || c.source === "override" || dirty()) && !armed("reset")) { syncButtons(); say(isCustom ? "Click again to delete this template." : "Click again to discard your edits and restore the built-in version.", true); return; }
+        if (isCustom) { win.deleteCustomTemplate(c.id); const rest = win.getAllTemplates(); load(rest[0] || null); say("Deleted."); }
+        else { win.resetTemplateToDefault(c.id); load(win.getAllTemplates().find((x) => x.id === c.id)); say("Restored the built-in version."); }
+        refreshBar(win);
+      });
+      expBtn.addEventListener("click", () => {
+        const json = win.exportTemplatesJson(), n = JSON.parse(json).records.length;
+        try { const url = win.URL.createObjectURL(new win.Blob([json], { type: "application/json" })), a = h("a", { href: url, download: "diagnosis-templates.json" }); doc.body.appendChild(a); a.click(); a.remove(); win.setTimeout(() => win.URL.revokeObjectURL(url), 1500); } catch (e) {}
+        try { win.navigator.clipboard.writeText(json).catch(() => {}); } catch (e) {}
+        say(n ? "Exported " + n + " template change" + (n > 1 ? "s" : "") + " (downloaded and copied)." : "No custom changes yet: exported an empty file (downloaded and copied).");
+      });
+      impBtn.addEventListener("click", () => { impPanel.style.display = impPanel.style.display === "none" ? "block" : "none"; if (impPanel.style.display === "block") impText.focus(); });
+      impCancel.addEventListener("click", () => { impPanel.style.display = "none"; impText.value = ""; });
+      impFile.addEventListener("change", () => { const f = impFile.files && impFile.files[0]; if (!f) return; const fr = new win.FileReader(); fr.onload = () => { impText.value = String(fr.result || ""); }; fr.readAsText(f); });
+      impGo.addEventListener("click", () => {
+        if (!impText.value.trim()) { say("Paste the JSON or choose a file first.", true); return; }
+        const r = win.importTemplatesJson(impText.value);
+        if (!r.ok) { say(r.error || "Import failed.", true); return; }
+        const sk = r.skipped.length ? " Skipped " + r.skipped.length + ": " + r.skipped.slice(0, 3).map((s) => (s.id || "?") + " (" + s.error + ")").join("; ") + (r.skipped.length > 3 ? "…" : "") : "";
+        impText.value = ""; impFile.value = ""; impPanel.style.display = "none";
+        const keep = cur(); load(keep || win.getAllTemplates()[0] || null); refreshBar(win);
+        say("Imported " + r.imported + " template" + (r.imported === 1 ? "" : "s") + "." + sk + (r.persisted === false ? " " + r.warning : ""), !!sk || r.persisted === false);
+      });
+      const close = () => { doc.removeEventListener("keydown", onKey, true); overlay.remove(); };
+      const tryClose = () => { if (dirty() && !armed("close")) { say("Unsaved changes. Click Close again to discard them.", true); return; } close(); };
+      const onKey = (e) => { if (e.key === "Escape") { e.stopPropagation(); tryClose(); } };
+      closeBtn.addEventListener("click", tryClose); overlay.addEventListener("mousedown", (e) => { if (e.target === overlay) tryClose(); }); doc.addEventListener("keydown", onKey, true);
+      load(win.getAllTemplates()[0] || null); title.focus();
+    }
+    /* put the button on the notebook's Templates bar; the bar is rebuilt on every render, so watch for it */
+    function install(win) {
+      const doc = win.document; if (!doc || !doc.body || win.__tplEditorOn || !/\/tools\/round\//.test(win.location.pathname)) return; win.__tplEditorOn = true;
+      let raf = 0;
+      const ensure = () => { raf = 0; const bar = doc.getElementById("tplbar"); if (!bar || bar.querySelector(".tpl-edit-btn")) return;
+        const b = doc.createElement("button"); b.type = "button"; b.className = "tpl-edit-btn"; b.textContent = "✎ Edit templates"; b.title = "Edit, add, reset, export or import the diagnosis templates";
+        b.style.cssText = "border:1px solid #bfdfe4;border-radius:14px;background:transparent;color:#0b6bcb;font-size:12px;padding:3px 9px;cursor:pointer";
+        b.addEventListener("click", () => openEditor(win)); bar.appendChild(b); };
+      new win.MutationObserver(() => { if (!raf) raf = win.requestAnimationFrame(ensure); }).observe(doc.body, { childList: true, subtree: true });
+      ensure();
+    }
+    function watch() {
+      const fr = document.getElementById("frames"); if (!fr) return;
+      const hook = () => { const f = fr.querySelector('iframe[data-k="round"]'); if (!f || f.__tplEd) return; f.__tplEd = 1;
+        const go = () => { try { install(f.contentWindow); } catch (e) {} }; f.addEventListener("load", go); go(); };
+      new MutationObserver(hook).observe(fr, { childList: true, subtree: true }); hook();
+    }
+    try { watch(); } catch (e) {}
+  })();
 })();
