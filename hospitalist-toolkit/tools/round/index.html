@@ -680,7 +680,8 @@ function mergeLabs(p,list){let n=0;const added=[];list.forEach(l=>{if(!p.labs.so
    until a trigger value gets worse; a value that recovers forgets its dismissal. */
 const RBC_HB=/^(?:h(?:a)?emoglobin|hgb|hb)$/i,RBC_CARD=/\b(?:ACS|NSTEMI|STEMI|acute coronary|unstable angina|coronary artery disease|CAD|ischemic heart|ischaemic heart|ischemic cardiomyopathy|myocardial infarct\w*|HFrEF|heart failure with reduced|reduced ejection fraction)\b|\bMI\b/;
 function hbGL(l){let v=parseFloat(l.value);if(isNaN(v))return null;if(/g\s*\/\s*dl/i.test(l.unit||'')||v<30)v*=10;return Math.round(v);}
-const SAF_NAMES={hb:RBC_HB,cr:/^creatinine\b(?!.*\b(?:urine|random|clearance|ratio)\b)/i,egfr:/^(?:e?gfr)\b|\begfr\b/i,k:/^potassium\b(?!.*\b(?:urine|random)\b)/i,na:/^sodium\b(?!.*\b(?:urine|random)\b)/i,lact:/^(?:lactate|lactic acid)\b/i,plt:/^platelets?\b/i};
+const SAF_NAMES={hb:RBC_HB,cr:/^creatinine\b(?!.*\b(?:urine|random|clearance|ratio)\b)/i,egfr:/^(?:e?gfr)\b|\begfr\b/i,k:/^potassium\b(?!.*\b(?:urine|random)\b)/i,na:/^sodium\b(?!.*\b(?:urine|random)\b)/i,lact:/^(?:lactate|lactic acid)\b/i,plt:/^platelets?\b/i,
+  inr:/^(?:inr|international normali[sz]ed ratio)\b/i,wbc:/^(?:wbc|white blood cells?|leuk[o]?cytes?)\b(?!.*\b(?:urine|csf|fluid)\b)/i,glu:/^(?:glucose|glu)\b(?!.*\b(?:urine|csf|fluid|pleural|tolerance)\b)/i};
 const SAF_DRUGS={raas:'ramipril|perindopril|lisinopril|enalapril|trandolapril|captopril|candesartan|losartan|valsartan|irbesartan|telmisartan|sacubitril[\\s/-]*valsartan|entresto',
   sglt2:'empagliflozin|dapagliflozin|canagliflozin|jardiance|forxiga|invokana',nsaid:'naproxen|ibuprofen|ketorolac|diclofenac|celecoxib|indomethacin|meloxicam|naprosyn|advil|motrin',
   doac:'apixaban|rivaroxaban|dabigatran|edoxaban|eliquis|xarelto',lmwh:'enoxaparin|dalteparin|tinzaparin|lovenox|fragmin',warfarin:'warfarin|coumadin',heparin:'heparin',
@@ -707,7 +708,7 @@ function safDrugs(p,fmeds){const lines=[];
     re.lastIndex=0;}));
   return out;}
 function safNum(key,l){let v=parseFloat(String(l.value).replace(/^[<>]=?/,''));if(isNaN(v))return null;const u=String(l.unit||'');
-  if(key==='hb')return hbGL(l);if(key==='cr')return Math.round(/mg\s*\/\s*dl/i.test(u)?v*88.4:v);if(key==='lact'&&/mg\s*\/\s*dl/i.test(u))return +(v*0.111).toFixed(1);return v;}
+  if(key==='hb')return hbGL(l);if(key==='cr')return Math.round(/mg\s*\/\s*dl/i.test(u)?v*88.4:v);if(key==='lact'&&/mg\s*\/\s*dl/i.test(u))return +(v*0.111).toFixed(1);if(key==='glu'&&(/mg\s*\/\s*dl/i.test(u)||v>40))return +(v/18.016).toFixed(1);return v;}
 function safLatest(labs,key){let best=null;labs.forEach(l=>{if(!l||!l.name||!SAF_NAMES[key].test(String(l.name).trim()))return;const v=safNum(key,l);if(v==null)return;const t=(l.date||'')+(l.time||'');
   if(!best||t>best.t)best={v,t,date:l.date,edited:!!l.edited};});return best;}
 const safList=a=>a.join(', ');
@@ -763,34 +764,71 @@ function safPending(pid,alerts){const m=safDismissed(pid),live={};alerts.forEach
 function safRecord(pid,alerts){const m=safDismissed(pid);alerts.forEach(a=>a.triggers.forEach(t=>{m[t.p]=t.v;}));safStore(pid,m);}
 function safFhirLabs(fd){return ((fd&&fd.source==='cerner'&&fd.observations)||[]).map(o=>{const q=o.valueQuantity;if(!q||q.value==null)return null;const t=o.effectiveDateTime||o.issued||'';
   return {name:(o.code&&(o.code.text||((o.code.coding||[]).map(c=>c.display).filter(Boolean)[0])))||'',value:String(q.value),unit:q.unit||q.code||'',date:t.slice(0,10),time:t.slice(11,16)};}).filter(Boolean);}
+/* ---- Critical labs -> Tests to review (shown inside the Clinical Safety Alerts pop-up) ----
+   Thresholds (UNVERIFIED decision support): Hb < 70 g/L (< 80 with cardiac / CAD / CHF in the note or problems), K < 3.0 or > 5.8, Na < 125 or > 150, eGFR < 30,
+   lactate >= 4.0, INR >= 4.5, platelets < 30, WBC > 25 or < 1.5, glucose < 3.5 or > 20.0 mmol/L. Labs: chart FHIR Observations first (win ties), then the notebook's labs.
+   Fires once per patient + test + value (localStorage tk_crit_seen). Each item has a checkbox: ticking it adds / updates the task in p.pending as Reviewed
+   (checked:true, checkedAt); "Send to Tests to Review" adds the not-yet-routed ones as open ('Resulted – needs review', checked:false). p.pending is saved with the
+   notebook (localStorage rounding-notebook-v1), which is what the chart tabs / Patient list read. */
+const CRIT_CARD=/\b(?:CHF|congestive heart failure|heart failure|HFpEF|cardiomyopathy)\b/i,CRIT_KEY='tk_crit_seen';let CRIT_CUR=[],CRIT_PID=null;
+function critEval(p,labs){const L={};['hb','k','na','egfr','lact','inr','plt','wbc','glu'].forEach(k=>(L[k]=safLatest(labs,k)));const out=[];
+  const probs=((p.admission&&p.admission.problems)||[]).filter(x=>x&&x.text&&x.status!=='Resolved').map(x=>x.text+' '+(x.plan||'')).join('\n');
+  const card=(t=>RBC_CARD.test(t)||CRIT_CARD.test(t))([(p.admission&&p.admission.raw)||'',probs].join('\n'));
+  const add=(k,name,unit,why)=>{const x=L[k];out.push({key:k+':'+x.v,name,value:x.v,unit,why,date:x.date});};
+  if(L.hb&&(L.hb.v<70||(card&&L.hb.v<80)))add('hb','Hgb','g/L',L.hb.v<70?'< 70':'< 80, cardiac history');
+  if(L.k&&(L.k.v<3.0||L.k.v>5.8))add('k','K','mmol/L',L.k.v<3.0?'< 3.0':'> 5.8');
+  if(L.na&&(L.na.v<125||L.na.v>150))add('na','Na','mmol/L',L.na.v<125?'< 125':'> 150');
+  if(L.egfr&&L.egfr.v<30)add('egfr','eGFR','mL/min','< 30');
+  if(L.lact&&L.lact.v>=4)add('lact','Lactate','mmol/L','≥ 4.0');
+  if(L.inr&&L.inr.v>=4.5)add('inr','INR','','≥ 4.5');
+  if(L.plt&&L.plt.v<30)add('plt','Plt','x10^9/L','< 30');
+  if(L.wbc&&(L.wbc.v>25||L.wbc.v<1.5))add('wbc','WBC','x10^9/L',L.wbc.v>25?'> 25':'< 1.5');
+  if(L.glu&&(L.glu.v<3.5||L.glu.v>20))add('glu','Glucose','mmol/L',L.glu.v<3.5?'< 3.5':'> 20.0');
+  return out;}
+function critSeen(pid){try{const o=JSON.parse(localStorage.getItem(CRIT_KEY)||'{}')||{};return Array.isArray(o[pid])?o[pid]:[];}catch(e){return [];}}
+function critMark(pid,keys){if(!keys.length)return;try{const o=JSON.parse(localStorage.getItem(CRIT_KEY)||'{}')||{};const a=Array.isArray(o[pid])?o[pid]:[];keys.forEach(k=>{if(a.indexOf(k)<0)a.push(k);});o[pid]=a;localStorage.setItem(CRIT_KEY,JSON.stringify(o));}catch(e){}}
+/* new critical results for this patient: not seen before and not already a task in Tests to review */
+function critNew(p,labs){const seen=critSeen(p.id),have=(p.pending||[]).map(x=>x.ckey).filter(Boolean);return critEval(p,labs).filter(c=>seen.indexOf(c.key)<0&&have.indexOf(c.key)<0);}
+function critRoute(p,c,st){p.pending=p.pending||[];let it=p.pending.find(x=>x.ckey===c.key);const on=st==='done';
+  if(!it){it={test:'Critical '+c.name+' '+c.value+(c.unit?' '+c.unit:''),ordered:c.date||todayStr(),expected:'',status:'',result:c.value+(c.unit?' '+c.unit:'')+' ('+c.why+')',src:'crit',ckey:c.key};p.pending.push(it);}
+  it.status=on?'Reviewed':'Resulted – needs review';it.checked=on;it.checkedAt=on?new Date().toISOString():null;c.st=st;critMark(p.id,[c.key]);}
+function critRefresh(){save();renderMain();try{renderSide();}catch(e){}safetyShow(SAF_CUR);}
+function critTick(i,on){const p=curP(),c=CRIT_CUR[i];if(!p||!c)return;critRoute(p,c,on?'done':'open');critRefresh();if(on)toast('Critical '+c.name+' '+c.value+' marked reviewed in Tests to review.');}
+function critSendAll(){const p=curP();if(!p)return;let n=0;CRIT_CUR.forEach(c=>{if(c.st==='new'){critRoute(p,c,'open');n++;}});critRefresh();toast(n?n+' critical lab'+(n>1?'s':'')+' sent to Tests to review (open).':'Already in Tests to review.');}
+function critHtml(){if(!CRIT_CUR.length)return '';const mu='<span style="color:#6b7280;font-size:12px">';
+  return '<div style="background:#fef2f2;border:1px solid #b91c1c;border-left:6px solid #b91c1c;border-radius:8px;padding:10px 12px"><b style="color:#7f1d1d">🚨 Critical lab results ('+CRIT_CUR.length+')</b>'
+   +CRIT_CUR.map((c,i)=>'<label style="display:flex;gap:8px;align-items:flex-start;margin-top:6px;cursor:pointer"><input type="checkbox" style="margin-top:3px" '+(c.st==='done'?'checked ':'')+'onchange="critTick('+i+',this.checked)"><span>Review &amp; act on critical <b>'+esc(c.name)+' '+esc(c.value)+(c.unit?' '+esc(c.unit):'')+'</b> '+mu+'('+esc(c.why)+(c.date?', '+esc(fmt(c.date)):'')+')'+(c.st==='open'?' — in Tests to review (open)':c.st==='done'?' — reviewed':'')+'</span></span></label>').join('')
+   +'<div style="margin-top:8px"><button class="pri" onclick="critSendAll()">Send to Tests to Review</button></div></div>';}
 let SAF_TOKEN=0,SAF_CUR=[];
 /* evaluate now (and show the pop-up if anything is pending). Called from mergeLabs, lab edits, note save, summarize, patient open. */
 function safetyCheck(p,delay){if(!p)return;const tok=++SAF_TOKEN;setTimeout(async()=>{if(tok!==SAF_TOKEN)return;
   let fd=null;try{fd=await tplFhirData(p);}catch(e){}if(tok!==SAF_TOKEN||curP()!==p)return;
   const labs=(p.labs||[]).concat(safFhirLabs(fd)),al=safetyEval(p,labs,fd&&fd.source==='cerner'?fd.meds:[]),pend=safPending(p.id,al);
   try{rwTakeSnap(p,fd);}catch(e){}
-  if(pend.length)safetyShow(pend);else safetyClose();},delay==null?150:delay);}
+  if(CRIT_PID!==p.id){CRIT_CUR=[];CRIT_PID=p.id;}
+  try{critNew(p,safFhirLabs(fd).concat(p.labs||[])).forEach(c=>{if(!CRIT_CUR.some(x=>x.key===c.key)){c.st='new';CRIT_CUR.push(c);}});}catch(e){}
+  if(pend.length||CRIT_CUR.length)safetyShow(pend);else safetyClose();},delay==null?150:delay);}
 function rbcAlertCheck(p){safetyCheck(p);}                 // old name, still called from mergeLabs and the lab editor
 function safetyClose(){const d=document.getElementById('safetyAlerts');if(d)d.remove();document.removeEventListener('keydown',safKey,true);}
 function safKey(e){if(e.key==='Escape'){e.stopPropagation();safetyDismiss();}}
 function safetyShow(alerts){SAF_CUR=alerts;let d=document.getElementById('safetyAlerts');const first=!d;if(first){d=document.createElement('div');d.id='safetyAlerts';
   d.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;z-index:99;padding:16px';d.onclick=e=>{if(e.target===d)safetyDismiss();};document.body.appendChild(d);document.addEventListener('keydown',safKey,true);}
   d.innerHTML='<div role="dialog" aria-modal="true" aria-label="Clinical Safety Alerts" style="background:#fff;color:#222;border-radius:10px;max-width:560px;width:100%;max-height:90vh;display:flex;flex-direction:column;box-shadow:0 8px 30px rgba(0,0,0,.35)">'
-   +'<div style="display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid #e5e7eb"><b style="font-size:17px">Clinical Safety Alerts ('+alerts.length+')</b><button class="x" onclick="safetyDismiss()" title="Dismiss" aria-label="Dismiss">✕</button></div>'
-   +'<div style="overflow:auto;padding:12px 16px;display:flex;flex-direction:column;gap:10px">'+alerts.map((a,i)=>`<div style="background:${a.tone[0]};border:1px solid ${a.tone[1]};border-left:6px solid ${a.tone[1]};border-radius:8px;padding:10px 12px">
+   +'<div style="display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid #e5e7eb"><b style="font-size:17px">Clinical Safety Alerts ('+(alerts.length+CRIT_CUR.length)+')</b><button class="x" onclick="safetyDismiss()" title="Dismiss" aria-label="Dismiss">✕</button></div>'
+   +'<div style="overflow:auto;padding:12px 16px;display:flex;flex-direction:column;gap:10px">'+critHtml()+alerts.map((a,i)=>`<div style="background:${a.tone[0]};border:1px solid ${a.tone[1]};border-left:6px solid ${a.tone[1]};border-radius:8px;padding:10px 12px">
       <div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b style="color:${a.tone[2]}">${a.icon} ${esc(a.title)}</b><button class="sm" onclick="safetyCopyOne(${i})" title="Copy this alert">Copy</button></div>
       <ul style="margin:6px 0 4px 18px;padding:0">${a.facts.map(f=>'<li>'+esc(f)+'</li>').join('')}</ul><div style="font-weight:600;margin-top:4px">Recommended</div><ul style="margin:2px 0 0 18px;padding:0">${a.actions.map(f=>'<li>'+esc(f)+'</li>').join('')}</ul></div>`).join('')
    +'<div class="mut" style="font-size:12px">Decision support only: check the values and your local protocols.</div></div>'
-   +'<div style="display:flex;gap:8px;justify-content:flex-end;padding:12px 16px;border-top:1px solid #e5e7eb"><button class="pri" onclick="safetyCopyAll()">Copy All to Daily Note / To-Do</button><button onclick="safetyDismiss()">Dismiss</button></div></div>';}
+   +'<div style="display:flex;gap:8px;justify-content:flex-end;padding:12px 16px;border-top:1px solid #e5e7eb">'+(alerts.length?'<button class="pri" onclick="safetyCopyAll()">Copy All to Daily Note / To-Do</button>':'')+'<button onclick="safetyDismiss()">Dismiss</button></div></div>';}
 function safClip(txt,msg){const done=()=>toast(msg);try{navigator.clipboard.writeText(txt).then(done,done);}catch(e){done();}}
 function safetyCopyOne(i){const a=SAF_CUR[i];if(a)safClip('- '+a.short,'Copied: '+a.title+'.');}
-function safetyDismiss(){const p=curP();if(p&&SAF_CUR.length)safRecord(p.id,SAF_CUR);safetyClose();}
+function safetyDismiss(){const p=curP();if(p&&SAF_CUR.length)safRecord(p.id,SAF_CUR);if(p)critMark(p.id,CRIT_CUR.map(c=>c.key));CRIT_CUR=[];safetyClose();}
 /* adds one bullet per alert to today's note draft and a To-Do each (no duplicates), copies the bullets, records the dismissal */
 function safetyCopyAll(){const p=curP();if(!p||!SAF_CUR.length)return;const lines=SAF_CUR.map(a=>'- '+a.short);
   p.noteDraft=p.noteDraft||{date:todayStr(),text:'',course:''};const add=lines.filter(l=>!(p.noteDraft.text||'').includes(l));
   if(add.length)p.noteDraft.text=((p.noteDraft.text||'').replace(/\s+$/,'')?(p.noteDraft.text.replace(/\s+$/,'')+'\n'):'')+add.join('\n');
   SAF_CUR.forEach(a=>{if(!p.tasks.some(t=>t.text===a.short&&!t.done))p.tasks.push({cat:'Other',text:a.short,due:todayStr(),done:false});});
-  const n=SAF_CUR.length;safRecord(p.id,SAF_CUR);safetyClose();save();renderMain();safClip('Clinical safety alerts:\n'+lines.join('\n'),n+' alert'+(n>1?'s':'')+' added to the Daily note draft and To-Do, and copied.');}
+  const n=SAF_CUR.length;safRecord(p.id,SAF_CUR);critMark(p.id,CRIT_CUR.map(c=>c.key));CRIT_CUR=[];safetyClose();save();renderMain();safClip('Clinical safety alerts:\n'+lines.join('\n'),n+' alert'+(n>1?'s':'')+' added to the Daily note draft and To-Do, and copied.');}
 /* ---- Labs tab: click a value or date to edit it by hand (to test an alert or override a result) ----
    The edit is stored on the lab itself in p.labs (so it is saved per patient in localStorage and carried by TKSyncNotebook / notebook-open.js, which copy p.labs to the
    chart tabs): l.orig keeps the original value / flag / date / time, l.edited marks it. H/L is re-checked against typical adult ranges (FREE_LABS; UNVERIFIED);
