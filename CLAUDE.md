@@ -232,3 +232,9 @@ Cross-cutting tests (no single tab): `test_suggest.js` (suggest.js), `test_overl
 - After **every edit**, commit and push immediately, without asking. Push to the session's `claude/*` branch only; never push to `main` directly.
 - `.github/workflows/auto-merge-claude.yml` merges every pushed `claude/**` branch into `main` and deletes the branch. Anywhere the shortcuts above say "push to main", that means push the `claude/*` branch and let the workflow merge it.
 - If the workflow merge conflicts, the run fails and the branch is kept: tell the user instead of forcing anything.
+
+## Rounding notebook: Problems tab (`hospitalist-toolkit/tools/round/index.html`)
+- Own tab right after Daily notes, label `Problems (n active)`: `VIEWS.problems`. Data stays in `p.admission.problems` (`{text,status,plan,course,admPlan,resolvedOn,autoResolved,syncedPlan,syncLines,src}`), so older code that reads it is unchanged. Buttons: `+ Problem`, `Sync from daily notes`, `Rebuild problems from note`, `Clear all problems`; checkbox `p.autoProb` (default on) syncs when a daily note is saved (`addNote`).
+- Sync helpers live between `/* ---- Problems tab:` and `/* ---- end Problems tab helpers ---- */`: `notesProblems` (reads `# Problem: plan` lines), `probMatch`/`PROB_ABBR` (AKI = acute kidney injury etc.), `probResolvedText`, `syncProblemsFromNotes`, `probCourseLines`. Plans typed by hand are not overwritten; resolved is only set when the latest note says so (not "not resolved").
+- Discharge summary section "Course by problem" = `probCourseLines(p)` (active vs resolved, with course lines); `showDischarge` syncs first when `autoProb` is on. Tests: `tests/test_round_problem_sync.js`.
+- After changing any tool page, bump `TOOL_V` in `shell.js` and the `?v=` strings in `index.html`, then run `node pocket-build.js` (otherwise browsers keep the old tab).
