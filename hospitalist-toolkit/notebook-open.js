@@ -24,7 +24,7 @@
   const echoReports = (p) => (p.imaging || []).filter((x) => x && (x.text || x.impression) && /\becho|\btte\b|\btee\b/i.test((x.exam || "") + " " + (x.mod || "")));
   /* Fingerprint of everything build() copies, so a tab can tell when labs/meds/notes were added in the notebook since the last copy */
   function sig(p) {
-    const a = p.admission || {}, s = JSON.stringify([p.id, p.name, p.age, p.sex, p.dob, p.phn, p.mrn, p.labs || [], a.meds || [], a.raw || "", (a.problems || []).map((x) => x && x.text), p.admitDate || "", (p.notes || []).map((n) => [n.date, n.text]), echoReports(p).map((x) => [x.date, x.exam, x.text])]);
+    const a = p.admission || {}, s = JSON.stringify([p.id, p.name, p.age, p.sex, p.dob, p.phn, p.mrn, p.labs || [], a.meds || [], a.raw || "", (a.problems || []).map((x) => x && x.text), p.admitDate || "", (p.baseline && p.baseline.summary) || "", (p.notes || []).map((n) => [n.date, n.text]), echoReports(p).map((x) => [x.date, x.exam, x.text])]);
     let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
     return (h >>> 0).toString(36) + "." + s.length;
   }
@@ -64,6 +64,8 @@
     ((p.admission && p.admission.problems) || []).filter((x) => x && x.text && !/resolved/i.test(x.status || "")).forEach((x) => push(X().toResource({ kind: "condition", key: "dx", label: String(x.text).split(/\n/)[0].slice(0, 120), icd: "", t: admT }, ctx)));
     (p.notes || []).forEach((n) => { if ((n.text || "").trim()) fromNote(n.text, n.date ? new Date(n.date + "T12:00:00").getTime() : Date.now()); });
     if (adm.trim()) push(X().docResource(adm, Object.assign({}, ctx, { fileName: "Admission note" }), p.admitDate ? new Date(p.admitDate + "T12:00:00").getTime() : null));
+    const bsum = (p.baseline && p.baseline.summary) || "";   // "Baseline & Social:" line from the notebook's Basics card (js/baseline-sdoh.js)
+    if (bsum.trim()) push(X().docResource(bsum, Object.assign({}, ctx, { fileName: "Baseline & Social (notebook)" }), Date.now()));
     (p.notes || []).forEach((n, i) => { if ((n.text || "").trim()) push(X().docResource(n.text, Object.assign({}, ctx, { fileName: "Daily note " + (n.date || i + 1) }), n.date ? new Date(n.date + "T12:00:00").getTime() : null)); });
     echoReports(p).forEach((x) => push(X().docResource(String(x.text || x.impression), Object.assign({}, ctx, { fileName: "Echo report " + (x.date || "") + (x.exam ? " (" + x.exam + ")" : "") }), x.date ? new Date(x.date + "T12:00:00").getTime() : null)));
     const st = { patient: patientResource(id, p), items, files: [{ name: "Rounding notebook", ids: items.map((x) => x.id), at: Date.now(), text: "" }] };

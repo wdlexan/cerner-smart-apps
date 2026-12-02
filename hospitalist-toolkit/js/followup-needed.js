@@ -41,6 +41,7 @@
     (p.tasks || []).forEach((t) => { if (!t || !(t.text || "").trim()) return; if (t.fu) add(t.text.trim(), "To-do"); else if (!t.done) fragments(t.text).filter(isFU).forEach((f) => add(f, "To-do")); });
     const ph = p.physio || {}; fragments(ph.note).filter(isFU).forEach((f) => add(f, "PT/OT"));
     if (ph.summary && /home with community PT/i.test(ph.summary.plan || "")) { if (!items.some((x) => /community (?:PT|OT|physio)/i.test(x.text))) add("Community PT/OT after discharge", "PT/OT"); }
+    if (root.BS && p.baseline) root.BS.followLines(p).forEach((t) => add(t, "Baseline & Social"));   // js/baseline-sdoh.js
     return { items };
   };
   FU.text = (scan) => scan.items.map((x) => "- " + x.text).join("\n");

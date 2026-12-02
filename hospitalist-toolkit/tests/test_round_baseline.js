@@ -1,0 +1,27 @@
+// Baseline & Social (SDOH): extraction, fall-risk link, barriers / follow-up lines, summary. Run: node tests/test_round_baseline.js
+const BS = require("../js/baseline-sdoh.js"); global.window = global; global.BS = BS;
+const PT = require("../js/physio-tracker.js"), DB = require("../js/discharge-barriers.js"), FU = require("../js/followup-needed.js");
+let bad = 0; const ok = (n, c, x) => { console.log((c ? "ok   " : "FAIL ") + n); if (!c) { bad++; if (x !== undefined) console.log("     ", JSON.stringify(x)); } };
+const P = () => ({ id: "t", name: "T", admission: { raw: "", problems: [], meds: [] }, basics: {}, notes: [], tasks: [], pending: [], consults: [], physio: {}, discharge: {} });
+const text = "Lives alone in a 2nd floor apartment, stairs with railing. Home care 3x/week. Walks with a 4WW. Needs help with bathing and dressing. Daughter manages her pills. Mild cognitive impairment. Had 1 fall in January. Does not drive. Punjabi-speaking, needs an interpreter. Can't afford her medications. No food insecurity.";
+const r = BS.extract(text);
+ok("living / home / care / aid", r.fields.living === "Lives alone" && r.fields.home === "Stairs (has railing)" && r.fields.care === "1–3x/week" && r.fields.aid === "4-Wheeled Walker (4WW)", r.fields);
+ok("adl / meds / cog / falls / driving", r.fields.adl === "Needs bathing/dressing assist" && r.fields.meds === "Family manages" && r.fields.cog === "Mild cognitive impairment" && r.fields.falls === "1 fall" && r.fields.driving === "Does not drive", r.fields);
+ok("chips: lang + cost on, food off (negated)", r.chips.lang && r.chips.cost && !r.chips.food && r.lang === "Punjabi", r);
+ok("recurrent falls and no-falls", BS.extract("fell twice last year").fields.falls === "Recurrent falls (≥ 2)" && BS.extract("3 falls since spring").fields.falls === "Recurrent falls (≥ 2)" && BS.extract("Denies any falls.").fields.falls === "None");
+ok("care none / pending / 24-7", BS.extract("No home care.").fields.care === "None" && BS.extract("Home care referral pending.").fields.care === "Pending / Waitlisted" && BS.extract("Has 24/7 private caregivers.").fields.care === "24/7 private/family care");
+ok("'no dementia' does not pick Dementia", BS.extract("No dementia. Cognition intact.").fields.cog === "Intact");
+ok("substance abuse is not a safety risk", !BS.extract("History of alcohol abuse.").chips.safety && BS.extract("Elder abuse concerns.").chips.safety === true);
+const p = P(); const a = BS.apply(p, text);
+ok("apply sets state + summary", a.changed > 8 && /^Baseline & Social: Lives alone; /.test(p.baseline.summary) && /SDOH: Med Cost/.test(p.baseline.summary) && /Interpreter: Punjabi/.test(p.baseline.summary), p.baseline.summary);
+ok("1 fall turns on High Fall Risk with a Baseline reason", PT.fallRisk(p).on && PT.fallRisk(p).reasons.some((x) => /Baseline & Social/.test(x)), PT.fallRisk(p));
+const q = P(); BS.state(q).falls = "None"; ok("no falls: not flagged", !PT.fallRisk(q).on);
+ok("high-risk combo needs all three", !BS.highRisk(p) && (() => { const z = P(); Object.assign(BS.state(z), { living: "Lives alone", adl: "Dependent", care: "None" }); return BS.highRisk(z); })());
+const z = P(); Object.assign(BS.state(z), { living: "Lives alone", adl: "Needs bathing/dressing assist", care: "None" }); BS.toggle(z, "cost", true); BS.toggle(z, "transport", true); BS.toggle(z, "food", true); BS.toggle(z, "lang", true); z.baseline.lang = "Cantonese";
+const bl = DB.scan(z, {}).domains.soc.join(" | "), fl = FU.scan(z, {}).items.map((i) => i.text).join(" | ");
+ok("Barriers: social work, PharmaCare, handyDART, dietitian, interpreter", /Social Work consult/.test(bl) && /PharmaCare Special Authority/.test(bl) && /handyDART/.test(bl) && /Dietitian|Meals on Wheels/.test(bl) && /interpreter.*Cantonese/i.test(bl), bl);
+ok("Follow-Up: PharmaCare, handyDART, Meals on Wheels, interpreter, home care", /PharmaCare/.test(fl) && /handyDART/i.test(fl) && /Meals on Wheels/.test(fl) && /interpreter \(Cantonese\)/i.test(fl) && /Home care/.test(fl), fl);
+ok("empty patient: nothing added anywhere", DB.scan(P(), {}).count === 0 && FU.scan(P(), {}).items.length === 0 && BS.summary(P()) === "");
+ok("toggle language off clears the language", (() => { const y = P(); BS.toggle(y, "lang", true); y.baseline.lang = "Hindi"; BS.toggle(y, "lang", false); return y.baseline.lang === ""; })());
+ok("old patient without p.baseline works", (() => { const y = P(); return BS.summary(y) === "" && !BS.fallReason(y) && DB.scan(y, {}).count === 0; })());
+console.log(bad ? bad + " FAILED" : "all passed"); process.exit(bad ? 1 : 0);

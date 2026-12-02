@@ -72,6 +72,7 @@
     // 4. social / disposition / cognition
     SOCIAL.forEach(([re, label, raw]) => { if (raw ? new RegExp(re.source, "i").test(text) : hits(text, re).length > 0) d.soc.push(label); });   // raw: the pattern itself starts with "no", so no negation check
     const dispo = (p.discharge && p.discharge.dispo) || ""; if (DISPO_NEEDS[dispo]) d.soc.push("Disposition " + dispo + ": " + DISPO_NEEDS[dispo] + " needed");
+    if (root.BS && p.baseline) { const bl = root.BS.barrierLines(p); d.func.push(...bl.func); d.soc.push(...bl.soc); }   // Baseline & Social (SDOH) card in Basics (js/baseline-sdoh.js)
     DB.DOMAINS.forEach((x) => (d[x.id] = uniq(d[x.id])));
     return { domains: d, count: DB.DOMAINS.reduce((n, x) => n + d[x.id].length, 0) };
   };

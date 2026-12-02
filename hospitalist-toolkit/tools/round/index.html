@@ -113,12 +113,14 @@ table.mt tr.mchg td{background:#fdecea}
 .ppills{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}.ppill{border:2px solid var(--c);color:var(--c);background:#fff;border-radius:16px;padding:4px 16px;font:inherit;font-weight:600;cursor:pointer}.ppill.on{background:var(--c);color:#fff}.ppill small{font-weight:400;opacity:.85}.psum{background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin-bottom:8px;display:flex;flex-direction:column;gap:4px}.pbadge{display:inline-block;border:1px solid;border-radius:12px;padding:0 8px;font-size:12px;font-weight:600;cursor:pointer;margin:0 4px 2px 0;white-space:nowrap}
 .fallpill{display:inline-block;background:#fee2e2;border:1px solid #dc2626;color:#991b1b;border-radius:12px;padding:0 9px;font-size:12px;font-weight:700;cursor:pointer;margin:0 4px 2px 0;white-space:nowrap}.fallrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
 .labv{cursor:pointer;border-bottom:1px dashed var(--mut)}.labv:hover,.labv:focus{background:var(--acc2);outline:none}.labin{padding:1px 4px;font:inherit;width:auto}
+.bsgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:6px 10px;margin:6px 0}.bsgrid .f{font-size:12px}.bsgrid select{width:100%}.bschips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}.bschip{cursor:pointer;font:inherit;font-size:12px;border-radius:14px;padding:3px 10px;background:#fff;border:1px solid var(--line);color:var(--ink)}.bschip.on{background:#fee2e2;border-color:#dc2626;color:#991b1b;font-weight:600}.bshi{background:#fef2f2;border:1px solid #fecaca;border-left:5px solid #dc2626;border-radius:8px;padding:6px 10px;margin:6px 0;font-size:13px;color:#991b1b}
 </style>
-<script src="../../js/diagnosis-templates.js?v=20261202d"></script>
+<script src="../../js/diagnosis-templates.js?v=20261202e"></script>
 <script src="../../js/round-workflow.js?v=20261202d"></script>
-<script src="../../js/physio-tracker.js?v=20261202f"></script>
-<script src="../../js/discharge-barriers.js?v=20261202g"></script>
-<script src="../../js/followup-needed.js?v=20261202a"></script>
+<script src="../../js/physio-tracker.js?v=20261202g"></script>
+<script src="../../js/discharge-barriers.js?v=20261202h"></script>
+<script src="../../js/followup-needed.js?v=20261202b"></script>
+<script src="../../js/baseline-sdoh.js?v=20261202e"></script>
 </head>
 <body>
 <header>
@@ -225,7 +227,7 @@ function trunc(t,n){t=String(t||'').replace(/\s+/g,' ').trim();return t.length>n
 function template(){return {id:uid(),name:'',room:'',mrn:'',age:'',sex:'',dob:'',phn:'',address:'',phone:'',cell:'',admitDate:todayStr(),reason:'',status:'active',
   admission:{raw:'',oneLiner:'',summary:'',problems:[],detected:null,meds:[],medsRaw:''},labs:[],labsRaw:'',labsAbnOnly:false,
   basics:{code:'',allergies:'',vte:'',diet:'',mobility:'',mobilityNote:'',isolation:'',contacts:'',fp:'',consultants:'',lines:[],sdmName:'',sdmPhone:'',codeConfirmed:'',familyLog:''},
-  tools:[],physio:{note:'',summary:null,auto:'',override:'',short:'',updated:'',summarizedNote:'',todos:[]},autoProb:true,imaging:[],imagingRaw:'',contactRaw:'',imgFilter:'',consults:[],consultRaw:'',notes:[],noteDraft:{date:todayStr(),text:'',course:''},tasks:[],pending:[],abx:[],watch:[],
+  baseline:{raw:'',living:'',home:'',care:'',aid:'',adl:'',meds:'',cog:'',falls:'',driving:'',sdoh:{},lang:'',summary:''},tools:[],physio:{note:'',summary:null,auto:'',override:'',short:'',updated:'',summarizedNote:'',todos:[]},autoProb:true,imaging:[],imagingRaw:'',contactRaw:'',imgFilter:'',consults:[],consultRaw:'',notes:[],noteDraft:{date:todayStr(),text:'',course:''},tasks:[],pending:[],abx:[],watch:[],
   discharge:{edd:'',dispo:'',barriers:'',diagnosis:'',checklist:{},custom:[],medChanges:[],followup:[],ptWatch:[]}};}
 function ensure(p){const t=template();(function merge(a,b){for(const k in b){if(a[k]===undefined)a[k]=b[k];else if(b[k]&&typeof b[k]==='object'&&!Array.isArray(b[k])&&a[k]&&typeof a[k]==='object')merge(a[k],b[k]);}})(p,t);return p;}
 const curP=()=>S.patients.find(p=>p.id===S.cur);
@@ -1943,7 +1945,7 @@ document.addEventListener('change',e=>{const t=e.target;if(!t||!t.dataset||!t.da
 document.addEventListener('toggle',e=>{const d=e.target;if(d&&d.dataset&&d.dataset.scid)SC_OPEN[d.dataset.scid]=d.open;},true);
 /* put the pieces on the existing tabs */
 (function(){const w=(k,f)=>{const o=VIEWS[k];VIEWS[k]=function(p){return f(o,p);};};
-  w('watch',(o,p)=>fallCard(p)+nudgeCards(p)+o(p));w('pending',(o,p)=>loopChips(p)+o(p));w('basics',(o,p)=>readinessBar(p)+fallRow(p)+o(p)+gocSection(p));w('problems',(o,p)=>o(p)+scoresSection(p));})();
+  w('watch',(o,p)=>fallCard(p)+bsWatchCard(p)+nudgeCards(p)+o(p));w('pending',(o,p)=>loopChips(p)+o(p));w('basics',(o,p)=>readinessBar(p)+fallRow(p)+bsCard(p)+o(p)+gocSection(p));w('problems',(o,p)=>o(p)+scoresSection(p));})();
 /* ---- Physio / Mobility tab (logic: ../../js/physio-tracker.js, window.PT; state on p.physio, saved with the patient and in the JSON export) ---- */
 const PT_TAB_ORDER=['admission','basics','physio','labs','imaging','consults','notes','problems','watch','tasks','pending','meds','abx','discharge'];
 function physioTabLabel(p){const v=window.PT?PT.view(p.physio):null;return v?`Physio <span style="color:${v.hex}" aria-hidden="true">●</span> ${esc(v.name)}`:'Physio';}
@@ -1983,6 +1985,31 @@ function fallCard(p){if(!window.PT)return '';const r=PT.fallRisk(p);if(!r.on)ret
 function fallCopy(){const p=curP();if(!p||!window.PT)return;const line='- '+PT.fallPlanLine(p);rwAppendDraft(p,line);save();try{navigator.clipboard.writeText(line).catch(()=>{});}catch(e){}toast('Added to today’s note plan and copied.');}
 document.addEventListener('paste',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.b==='physio.note')setTimeout(()=>physioSummarize(true),0);});
 document.addEventListener('focusout',e=>{const t=e.target,p=curP();if(t&&t.dataset&&t.dataset.b==='physio.note'&&p&&window.PT&&PT.needsSummary(PT.state(p)))physioSummarize(true);});
+(function(){const o=VIEWS.physio;VIEWS.physio=function(p){return bsPhysioLine(p)+o(p);};})();
+/* ---- Baseline & Social (SDOH) card on Basics (logic in ../../js/baseline-sdoh.js, window.BS; state in p.baseline, so it is saved in localStorage 'rounding-notebook-v1' and the JSON export; a copy of the "Baseline & Social:" line goes to the chart tabs via notebook-open.js) ---- */
+const bsDone={};
+function bsCard(p){if(!window.BS)return '';const b=BS.state(p);
+  const sel=([k,lab,ops])=>`<label class="f">${esc(lab)}<select data-b="baseline.${k}">${opt([['','— not set —']].concat(ops.map(o=>[o,o])).concat(b[k]&&!ops.includes(b[k])?[[b[k],b[k]]]:[]),b[k])}</select></label>`;
+  const chip=([k,lab])=>`<button type="button" class="bschip ${b.sdoh[k]?'on':''}" aria-pressed="${b.sdoh[k]?'true':'false'}" onclick="bsChip('${k}')">${esc(lab)}</button>`;
+  return sec('Baseline &amp; Social (SDOH)'+(BS.any(p)?` <span class="mut">(${BS.FIELDS.filter(([k])=>b[k]).length} set${BS.chipsOn(p).length?', '+BS.chipsOn(p).length+' SDOH':''})</span>`:''),
+    `<label class="f">Paste Social / Baseline / SW Note<textarea data-b="baseline.raw" rows="4" placeholder="e.g. Lives alone in a 2nd-floor apartment, stairs with railing. Home care 3x/week. Walks with 4WW. Daughter helps with groceries. Blister pack. 1 fall in January. Punjabi-speaking, needs interpreter. Can't afford meds.">${esc(b.raw)}</textarea></label>
+     <div class="actions"><button type="button" class="pri" onclick="bsExtract()">Extract Baseline &amp; SDOH</button><button type="button" class="sm" onclick="bsClear()">Clear card</button><span class="mut">Also runs when you paste or click away. Keyword reading only, so check each choice.</span></div>
+     ${BS.highRisk(p)?'<div class="bshi">⚠️ Lives alone + needs ADL help + no home care: added to Barriers to Discharge and Follow-Up Needed (Social Work consult, home care referral).</div>':''}
+     <div class="mut" style="font-weight:600;margin-top:6px">A. Pre-admission functional baseline</div>
+     <div class="bsgrid">${BS.FIELDS.map(sel).join('')}</div>
+     <div class="mut" style="font-weight:600;margin-top:6px">B. Core SDOH barriers</div>
+     <div class="bschips">${BS.CHIPS.map(chip).join('')}${b.sdoh.lang?`<input data-b="baseline.lang" value="${esc(b.lang)}" placeholder="Language (e.g. Punjabi)" style="width:170px" aria-label="Interpreter language">`:''}</div>
+     <div class="mut" style="margin-top:6px;font-size:12px">${(b.falls===BS.FIELDS[7][2][1]||b.falls===BS.FIELDS[7][2][2])?'1+ fall in 6 months turns on High Fall Risk and the Watch for reminder. ':''}Active chips and high-risk combinations add items to Barriers to Discharge and Follow-Up Needed on the Discharge tab; the discharge note gets a "Baseline &amp; Social:" line.</div>`);}
+function bsChip(k){const p=curP();if(!p||!window.BS)return;BS.toggle(p,k);save();renderMain();}
+function bsExtract(auto){const p=curP();if(!p||!window.BS)return;const b=BS.state(p);bsDone[p.id]=b.raw;if(!String(b.raw||'').trim()){if(!auto)toast('Paste a social / baseline note first.');return;}
+  const r=BS.apply(p,b.raw);save();renderMain();toast(r.changed?'Baseline & SDOH: '+r.fields+' choice'+(r.fields===1?'':'s')+', '+r.chips+' chip'+(r.chips===1?'':'s')+' read from the note. Check them.':(auto?'Baseline & SDOH: nothing new in that text.':'Nothing new found in that text.'));}
+function bsClear(){const p=curP();if(!p||!window.BS)return;if(!confirm('Clear the whole Baseline & Social card for this patient?'))return;p.baseline=BS.blank();delete bsDone[p.id];save();renderMain();}
+function bsWatchCard(p){if(!window.BS)return '';const it=BS.watchItems(p);if(!it.length)return '';
+  return `<div class="nudge"><div style="display:flex;gap:8px;align-items:center"><b style="flex:1">🏠 Baseline &amp; Social</b><button class="sm" onclick="setTab('basics')">Open Basics</button></div><ul style="margin:4px 0 0 18px;padding:0">${it.map(x=>'<li>'+esc(x)+'</li>').join('')}</ul></div>`;}
+function bsPhysioLine(p){if(!window.BS)return '';const l=BS.physioLine(p);return `<div class="nudge" style="background:#f0f9ff;border-color:#bae6fd;border-left-color:#0284c7"><b>Pre-admission baseline</b> <button class="sm" onclick="setTab('basics')">Edit in Basics</button><div class="mut">${l?esc(l):'Not documented yet. Paste a social / baseline note in Basics.'}</div></div>`;}
+document.addEventListener('paste',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.b==='baseline.raw')setTimeout(()=>bsExtract(true),0);});
+document.addEventListener('focusout',e=>{const t=e.target,p=curP();if(t&&t.dataset&&t.dataset.b==='baseline.raw'&&p&&window.BS&&String(t.value||'').trim()&&bsDone[p.id]!==t.value)setTimeout(()=>bsExtract(true),0);});
+/* ---- end Baseline & Social ---- */
 /* ---- Barriers to Discharge (logic in ../../js/discharge-barriers.js, window.DB; text + flags stored in p.discharge: barriers, barriersEdited, barrierAuto) ---- */
 function barrierCtx(p){const now=todayStr(),snap=window.RW?RW.snapshot(p,{now}):null,pv=window.PT?PT.view(p.physio):null,fall=window.PT?PT.fallRisk(p):{on:false,reasons:[]};let alerts=[];
   try{alerts=safPending(p.id,safetyEval(p,p.labs||[],[])).map(a=>a.title);}catch(e){}
@@ -2345,6 +2372,7 @@ function dischargeText(p){const d=p.discharge,b=p.basics,dc=d.edd||todayStr(),o=
   if(sup.length)o.push('Arranged: '+sup.join('; '));
   if(b.lines.length)b.lines.forEach(l=>o.push(`Going home with: ${l.type} (inserted ${l.inserted})${l.plan?' — '+l.plan:''}`));
   if(b.diet)o.push('Diet: '+b.diet);
+  {const bsl=window.BS?BS.summary(p):'';if(bsl)o.push(bsl);}
   {const ph=p.physio||{},sm=ph.summary||{},pv=window.PT?PT.view(ph):null,fs=[];if(pv&&pv.short)fs.push(pv.short);else if(sm.mobility)fs.push(sm.mobility);if(sm.gait&&fs.join(' ').indexOf(sm.gait)<0)fs.push(sm.gait);if(sm.plan)fs.push('PT plan: '+sm.plan);if(fs.length)o.push('Functional status (PT/OT): '+fs.join('; '));}
   {const bl=window.DB?DB.parse(barrierEff(p).text).all:[];if(bl.length){H('Barriers to Discharge / Disposition');bl.forEach(l=>o.push('- '+l));}}
   H('Follow-up needed');
@@ -2436,6 +2464,7 @@ function onEdit(e,isChange){const t=e.target;if(!t.closest('#main'))return;const
   if(t.dataset.l==='admission.meds'){const it=p.admission.meds[+t.dataset.i];if(it){if(/dose|route|freq|prn/.test(t.dataset.k)&&!it.added)it.edited=true;
     if(t.dataset.k==='name'){it.cls=medClass(it.name);if(it.name.trim())it.nameSet=true;}}}
   if(t.dataset.b==='dob'&&p.dob){const a=ageFrom(p.dob);if(a)p.age=a;}
+  if(/^baseline\./.test(t.dataset.b||'')&&window.BS)BS.refresh(p);
   if(t.dataset.l==='notes'){const it=p.notes[+t.dataset.i];if(it)it.edited=Date.now();}
   if(t.dataset.l==='admission.problems'&&t.dataset.k==='status'){const it=p.admission.problems[+t.dataset.i];if(it){it.autoResolved=false;if(it.status==='Resolved'){if(!it.resolvedOn)it.resolvedOn=todayStr();}else delete it.resolvedOn;}}
   if(t.dataset.l==='tasks'&&t.dataset.k==='fu'&&window.FU){const it=p.tasks[+t.dataset.i];if(it)fuTaskToggle(p,it);}

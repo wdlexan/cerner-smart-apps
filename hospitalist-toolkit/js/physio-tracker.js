@@ -146,6 +146,7 @@
   PT.fallRisk = function (p) {
     const f = PT.state(p), reasons = []; if (PT.effective(f) === "red") reasons.push("Physio status is Red");
     PT.fallWords(fallText(p)).forEach((w) => reasons.push("“" + w + "” in the admission / Basics text"));
+    const bsr = root.BS && p.baseline ? root.BS.fallReason(p) : ""; if (bsr) reasons.push(bsr);   // Baseline & Social card: 1 fall / recurrent falls in the past 6 months
     const auto = reasons.length > 0, man = f.fallManual === "on" || f.fallManual === "off" ? f.fallManual : "";
     return { on: man === "on" ? true : man === "off" ? false : auto, auto, manual: man, reasons };
   };
