@@ -24,7 +24,7 @@
   const echoReports = (p) => (p.imaging || []).filter((x) => x && (x.text || x.impression) && /\becho|\btte\b|\btee\b/i.test((x.exam || "") + " " + (x.mod || "")));
   /* Fingerprint of everything build() copies, so a tab can tell when labs/meds/notes were added in the notebook since the last copy */
   function sig(p) {
-    const a = p.admission || {}, s = JSON.stringify([p.id, p.name, p.age, p.sex, p.dob, p.phn, p.mrn, p.labs || [], a.meds || [], a.raw || "", (a.problems || []).map((x) => x && x.text), p.admitDate || "", (p.baseline && p.baseline.summary) || "", (p.notes || []).map((n) => [n.date, n.text]), echoReports(p).map((x) => [x.date, x.exam, x.text])]);
+    const a = p.admission || {}, s = JSON.stringify([p.id, p.name, p.age, p.sex, p.dob, p.phn, p.mrn, p.labs || [], a.meds || [], a.raw || "", (a.problems || []).map((x) => x && x.text), p.admitDate || "", (p.baseline && p.baseline.summary) || "", Array.isArray(p.pmhxList) ? p.pmhxList : null, (p.notes || []).map((n) => [n.date, n.text]), echoReports(p).map((x) => [x.date, x.exam, x.text])]);
     let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
     return (h >>> 0).toString(36) + "." + s.length;
   }
@@ -64,6 +64,7 @@
     ((p.admission && p.admission.problems) || []).filter((x) => x && x.text && !/resolved/i.test(x.status || "")).forEach((x) => push(X().toResource({ kind: "condition", key: "dx", label: String(x.text).split(/\n/)[0].slice(0, 120), icd: "", t: admT }, ctx)));
     (p.notes || []).forEach((n) => { if ((n.text || "").trim()) fromNote(n.text, n.date ? new Date(n.date + "T12:00:00").getTime() : Date.now()); });
     if (adm.trim()) push(X().docResource(adm, Object.assign({}, ctx, { fileName: "Admission note" }), p.admitDate ? new Date(p.admitDate + "T12:00:00").getTime() : null));
+    if (Array.isArray(p.pmhxList) && p.pmhxList.length) push(X().docResource("Past Medical History:\n" + p.pmhxList.map((x) => "- " + x).join("\n"), Object.assign({}, ctx, { fileName: "Past Medical History (notebook)" }), Date.now()));   // PMHx tab of the notebook
     const bsum = (p.baseline && p.baseline.summary) || "";   // "Baseline & Social:" line from the notebook's Basics card (js/baseline-sdoh.js)
     if (bsum.trim()) push(X().docResource(bsum, Object.assign({}, ctx, { fileName: "Baseline & Social (notebook)" }), Date.now()));
     (p.notes || []).forEach((n, i) => { if ((n.text || "").trim()) push(X().docResource(n.text, Object.assign({}, ctx, { fileName: "Daily note " + (n.date || i + 1) }), n.date ? new Date(n.date + "T12:00:00").getTime() : null)); });
@@ -139,7 +140,7 @@
      MRN / PHN matches the notebook patient, so another patient's values can never land in the note. A real Cerner chart is cached for 5 minutes (sessionStorage);
      the notebook copy is local and rebuilt on every sync, so it is read fresh. */
   window.TKFhirData = async function (nb) {
-    const none = { observations: [], meds: [], source: "none" };
+    const none = { observations: [], meds: [], conditions: [], source: "none" };
     try {
       const client = window.CONSULT_CTX && window.CONSULT_CTX.client; if (!client || !client.patient || !nb) return none;
       const pid = String(client.patient.id || ""), local = /^pdfpt-nb-/.test(pid);
@@ -152,13 +153,18 @@
       const CK = "tk-fhirdata:" + pid;
       if (!local) { try { const c = JSON.parse(sessionStorage.getItem(CK) || "null"); if (c && Date.now() - c.at < 5 * 60 * 1000) return c.data; } catch (e) {} }
       const get = async (u) => { try { const r = await client.request(u, { flat: true }); return Array.isArray(r) ? r : []; } catch (e) { return []; } };
-      const [vit, lab, mr, ms] = await Promise.all([get("Observation?patient=" + pid + "&category=vital-signs&_count=100"), get("Observation?patient=" + pid + "&category=laboratory&_count=100"),
-        get("MedicationRequest?patient=" + pid + "&_count=100"), get("MedicationStatement?patient=" + pid + "&_count=100")]);
+      const [vit, lab, mr, ms, cond] = await Promise.all([get("Observation?patient=" + pid + "&category=vital-signs&_count=100"), get("Observation?patient=" + pid + "&category=laboratory&_count=100"),
+        get("MedicationRequest?patient=" + pid + "&_count=100"), get("MedicationStatement?patient=" + pid + "&_count=100"),
+        get("Condition?patient=" + pid + "&category=problem-list-item&_count=100")]);
       const observations = vit.concat(lab).filter((o) => o && o.valueQuantity && o.valueQuantity.value != null)
         .map((o) => ({ resourceType: "Observation", status: o.status, code: o.code, valueQuantity: o.valueQuantity, effectiveDateTime: o.effectiveDateTime, issued: o.issued }));
       const meds = mr.concat(ms).filter((m) => m && /^(active|intended)$/i.test(m.status || "active"))
         .map((m) => ({ resourceType: m.resourceType, status: m.status, medicationCodeableConcept: m.medicationCodeableConcept, medicationReference: m.medicationReference, contained: m.contained, dosageInstruction: m.dosageInstruction, dosage: m.dosage }));
-      const data = { observations, meds, source: local ? "notebook-copy" : "cerner" };
+      // active problem-list Conditions (names only): the Rounding notebook's PMHx tab merges them with the pasted admission note
+      const conditions = cond.filter((c) => c && c.resourceType === "Condition" && (!c.category || !c.category.length || c.category.some((k) => ((k && k.coding) || []).some((x) => x.code === "problem-list-item")))
+        && (!c.clinicalStatus || !((c.clinicalStatus.coding || [])[0]) || /^(active|recurrence|relapse)$/i.test(c.clinicalStatus.coding[0].code || "active")))
+        .map((c) => ({ resourceType: "Condition", text: String((c.code && (c.code.text || ((c.code.coding || [])[0] || {}).display)) || "").trim(), onset: c.onsetDateTime || "" })).filter((c) => c.text);
+      const data = { observations, meds, conditions, source: local ? "notebook-copy" : "cerner" };
       if (!local) try { sessionStorage.setItem(CK, JSON.stringify({ at: Date.now(), data })); } catch (e) {}
       return data;
     } catch (e) { return none; }

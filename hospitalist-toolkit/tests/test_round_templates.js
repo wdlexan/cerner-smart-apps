@@ -8,7 +8,7 @@ const src = line("function trunc(") + "\n" + line("function dnum(") + "\n" + lin
   + grab("/* ---- Problems tab:", "/* ---- end Problems tab helpers ---- */")
   + grab("const tplAll=", "async function tplInsert(");
 const W = { DIAGNOSIS_TEMPLATES: T };
-const P = new Function("window", src + "; return {tplMatches, tplPlace, tplHeadingEnd, tplLabel, notesProblems};")(W);
+const P = new Function("window", "const pmhxList = (p) => p.pmhxList || [];\n" + src + "; return {tplMatches, tplPlace, tplHeadingEnd, tplLabel, notesProblems};")(W);
 let fail = 0;
 const ok = (n, c, x) => { if (!c) fail++; console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? " | " + JSON.stringify(x).slice(0, 300) : "")); };
 const pt = (o) => Object.assign({ reason: "", admission: { problems: [], oneLiner: "", summary: "", raw: "" }, notes: [] }, o);
@@ -41,4 +41,5 @@ ok("mid-line cursor: bullets start and end on their own lines", out.startsWith("
 // unfilled [__] blanks must not leak into the Problems sync
 const np = P.notesProblems("A/P:\n# CHF:\n" + chf.body + "\n- Volume: wt 82 kg, euvolemic\n# AKI: improving");
 ok("unfilled template lines are ignored by Problems sync, filled ones are kept", np[0].text === "CHF" && np[0].plan === "Volume: wt 82 kg, euvolemic" && np[1].plan === "improving", np);
+ok("PMHx tab items feed the template matcher", ids({ admission: { problems: [], oneLiner: "", summary: "", raw: "" }, pmhxList: ["HFrEF", "T2DM"], notes: [] }).includes("chf") || P.tplMatches({ admission: { problems: [], oneLiner: "", summary: "", raw: "" }, pmhxList: ["Congestive heart failure"], notes: [] }).length > 0);
 console.log(fail ? fail + " FAILED" : "all passed"); process.exit(fail ? 1 : 0);

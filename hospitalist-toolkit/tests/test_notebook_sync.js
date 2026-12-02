@@ -99,11 +99,15 @@ ss["nb-offer-dismissed"] = JSON.stringify(["zzz9"]); window.TKSyncNotebook("lyte
 (async () => {
   const okAsync = ok;
   const resp = (u) => /^Observation.*category=laboratory/.test(u) ? [{ resourceType: "Observation", status: "final", code: { coding: [{ code: "2823-3" }] }, valueQuantity: { value: 4.1, unit: "mmol/L" }, effectiveDateTime: "2026-12-02T05:00:00Z" }, { resourceType: "Observation", code: { text: "x" }, valueString: "skip me" }]
-    : /^MedicationRequest/.test(u) ? [{ resourceType: "MedicationRequest", status: "active", medicationCodeableConcept: { text: "ramipril 5 mg" } }, { resourceType: "MedicationRequest", status: "stopped", medicationCodeableConcept: { text: "old" } }] : [];
+    : /^MedicationRequest/.test(u) ? [{ resourceType: "MedicationRequest", status: "active", medicationCodeableConcept: { text: "ramipril 5 mg" } }, { resourceType: "MedicationRequest", status: "stopped", medicationCodeableConcept: { text: "old" } }]
+    : /^Condition/.test(u) ? [{ resourceType: "Condition", category: [{ coding: [{ code: "problem-list-item" }] }], clinicalStatus: { coding: [{ code: "active" }] }, code: { text: "Paroxysmal AF" } },
+      { resourceType: "Condition", category: [{ coding: [{ code: "problem-list-item" }] }], clinicalStatus: { coding: [{ code: "resolved" }] }, code: { text: "Old pneumonia" } },
+      { resourceType: "Condition", category: [{ coding: [{ code: "encounter-diagnosis" }] }], code: { text: "Encounter dx" } }] : [];
   const client = (id, ident) => { let calls = 0; return { calls: () => calls, patient: { id, read: async () => ({ identifier: ident || [] }) }, request: async (u) => { calls++; return resp(u); } }; };
   let c = client("pdfpt-nb-abc123"); window.CONSULT_CTX = { client: c };
   let d = await window.TKFhirData({ id: "abc123" });
   okAsync("TKFhirData: the notebook patient's own copy returns observations (quantities only) and active meds", d.observations.length === 1 && d.meds.length === 1 && d.meds[0].medicationCodeableConcept.text === "ramipril 5 mg", d);
+  okAsync("TKFhirData: active problem-list Conditions only (resolved / encounter diagnoses skipped)", d.conditions && d.conditions.length === 1 && d.conditions[0].text === "Paroxysmal AF", d.conditions);
   window.CONSULT_CTX = { client: client("pdfpt-nb-other") }; d = await window.TKFhirData({ id: "abc123" });
   okAsync("TKFhirData: a different notebook patient's copy returns nothing", d.observations.length === 0 && d.meds.length === 0 && d.source === "none", d);
   c = client("12345", [{ value: "9876543210" }]); window.CONSULT_CTX = { client: c };
