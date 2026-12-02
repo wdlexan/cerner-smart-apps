@@ -118,6 +118,7 @@ table.mt tr.mchg td{background:#fdecea}
 <script src="../../js/round-workflow.js?v=20261202d"></script>
 <script src="../../js/physio-tracker.js?v=20261202f"></script>
 <script src="../../js/discharge-barriers.js?v=20261202g"></script>
+<script src="../../js/followup-needed.js?v=20261202a"></script>
 </head>
 <body>
 <header>
@@ -1699,7 +1700,7 @@ tasks(p){const t=todayStr();const cats=['Consult','Call family','Order test','Re
   const row=({x,i})=>`<div class="row ${x.done?'done':''}"><input type="checkbox" data-l="tasks" data-i="${i}" data-k="done" ${x.done?'checked':''}>${LS('tasks',i,'cat',cats,x.cat)}
      ${L('tasks',i,'text',x.text,x.cat==='Call family'?'Who / what to discuss':x.cat==='Order test'?'Test to order (tick when ordered → goes to Tests to review)':'What needs doing','text','grow')}${x.cat==='Order test'&&x.moved?'<span class="flag grn">In Tests to review</span>':''}<label class="mut">Due ${L('tasks',i,'due',x.due,'','date')}</label>
      ${!x.done&&x.due&&x.due<t?'<span class="flag red">Overdue</span>':''}${!x.done&&x.due===t?'<span class="flag amb">Today</span>':''}
-     ${x.cat==='Consult'?`<button class="sm" onclick="consultMsg(${i})">Consult message</button>`:''}${x.cat==='Call family'&&p.basics.contacts?`<span class="mut">📞 ${esc(trunc(p.basics.contacts,60))}</span>`:''}${X('tasks',i)}</div>`;
+     ${window.FU?`<label class="mut" title="Send this item to the Discharge tab's Follow-Up Needed list"><input type="checkbox" data-l="tasks" data-i="${i}" data-k="fu" ${x.fu?'checked':''}> F/U</label>`:''}${x.cat==='Consult'?`<button class="sm" onclick="consultMsg(${i})">Consult message</button>`:''}${x.cat==='Call family'&&p.basics.contacts?`<span class="mut">📞 ${esc(trunc(p.basics.contacts,60))}</span>`:''}${X('tasks',i)}</div>`;
   const all=p.tasks.map((x,i)=>({x,i}));const open=all.filter(o=>!o.x.done).sort((a,b)=>(a.x.due||'9')<(b.x.due||'9')?-1:1);const done=all.filter(o=>o.x.done);
   return consultSuggestBox(p)+sec('Things to do',`<div class="chips" style="margin-bottom:8px">${cats.map(c=>`<button class="chip" onclick="addItem('tasks',{cat:'${c}'})">+ ${c}</button>`).join('')}</div><div class="chips" style="margin-bottom:8px"><span class="mut" style="align-self:center">Order a test:</span>${['Blood work','Blood cultures','Urine culture','CT','MRI','Ultrasound','X-ray','Echo','Pathology / biopsy','Send-out lab'].map(t=>`<button class="chip" onclick="addItem('tasks',{cat:'Order test',text:'${t} '})">+ ${t}</button>`).join('')}</div>${open.map(row).join('')||'<div class="mut">Nothing open.</div>'}`)
   +sec(`Done (${done.length})`,done.map(row).join('')||'<div class="mut">None yet.</div>',false);
@@ -1738,7 +1739,7 @@ watch(p){const conds=detectConds(p);
   +sec('Suggestions for this patient',conds.length?conds.map(c=>`<div style="margin-bottom:8px"><b>${esc(c.label)}</b><div class="chips" style="margin-top:3px">${c.watch.map((w,j)=>`<button class="chip" title="${esc(w[1])}" onclick="addSuggestion('watch','${c.id}',${j})">+ ${esc(w[0])}</button>`).join('')}</div></div>`).join(''):'<div class="mut">No conditions recognized from the admission, problems or notes yet.</div>');
 },
 discharge(p){const conds=detectConds(p);const pend=p.pending.filter(x=>x.status!=='Reviewed');
-  return barrierCard(p)+sec('Course by problem (from the Problems tab)',`<div class="mut">${probActive(p)} active, ${(p.admission.problems||[]).filter(x=>x.text&&x.status==='Resolved').length} resolved. The discharge summary lists active and resolved problems apart, each with its plan and dated course. <button class="sm" onclick="setTab('problems')">Open Problems</button></div>`)
+  return barrierCard(p)+fuCard(p)+sec('Course by problem (from the Problems tab)',`<div class="mut">${probActive(p)} active, ${(p.admission.problems||[]).filter(x=>x.text&&x.status==='Resolved').length} resolved. The discharge summary lists active and resolved problems apart, each with its plan and dated course. <button class="sm" onclick="setTab('problems')">Open Problems</button></div>`)
   +sec('Discharge plan',`<div class="grid2"><label class="f">Estimated discharge date ${B('discharge.edd',p.discharge.edd,'','date','','data-side="1"')}</label>
       <label class="f">Going to<select data-b="discharge.dispo">${opt([['','Not decided'],'Home','Home with home care','Assisted living','Long-term care','Rehab / GR','Transitional care','Hospice','Other hospital','Other'],p.discharge.dispo)}</select></label>
       <label class="f">Discharge diagnosis ${B('discharge.diagnosis',p.discharge.diagnosis,'Main diagnosis')}</label></div>`)
@@ -1754,7 +1755,7 @@ discharge(p){const conds=detectConds(p);const pend=p.pending.filter(x=>x.status!
   +sec('What the patient should watch for',p.discharge.ptWatch.map((x,i)=>`<div class="row">${LT('discharge.ptWatch',i,'text',x.text,'Plain-language warning sign and what to do',2)}${X('discharge.ptWatch',i)}</div>`).join('')
       +`<button class="sm" onclick="addItem('discharge.ptWatch')">+ Warning sign</button> <button class="sm" onclick="openHfHandout()">Heart failure patient handout →</button>
       ${conds.length?`<div style="margin-top:8px" class="mut">Condition-specific suggestions (click to add):</div>${conds.map(c=>`<div style="margin-top:4px"><b class="mut">${esc(c.label)}</b><div class="chips">${c.pt.map((t,j)=>`<button class="chip" style="text-align:left" onclick="addSuggestion('pt','${c.id}',${j})">+ ${esc(trunc(t,90))}</button>`).join('')}</div></div>`).join('')}`:''}`)
-  +`<div class="actions"><button class="pri" onclick="showDischarge()">Make discharge summary</button></div>`;
+  +`<div class="actions"><button class="pri" onclick="showDischarge(true)">Generate / Copy Discharge Summary</button></div>`;
 }};
 const DCHK=[['medrec','Medication reconciliation done'],['rx','Prescriptions written (antibiotic stop date on Rx)'],['labreq','Lab / imaging requisitions for after discharge'],
  ['fu','Follow-up appointments booked or referrals sent'],['pending','Pending results assigned to someone'],['homecare','Home care / community referrals'],
@@ -2001,6 +2002,25 @@ function barrierCard(p){if(!window.DB)return '';const e=barrierEff(p),n=DB.count
 function barrierRefresh(){const p=curP();if(!p||!window.DB)return;const d=p.discharge,sc=barrierScan(p),m=DB.merge(barrierEff(p).text,d.barrierAuto||[],sc);d.barrierAuto=DB.autoLines(sc);
   if(m.user.length){d.barriers=m.text;d.barriersEdited=true;}else{d.barriers='';d.barriersEdited=false;}save();renderMain();toast('Barriers re-scanned from the chart ('+DB.count(m.text)+')'+(m.user.length?', keeping '+m.user.length+' line'+(m.user.length>1?'s':'')+' you added.':'.'));}
 function barrierCopy(){const p=curP();if(!p||!window.DB)return;const l=DB.parse(barrierEff(p).text).all;if(!l.length){toast('No barriers to copy.');return;}const t='Barriers to Discharge / Disposition:\n'+l.map(x=>'- '+x).join('\n');try{navigator.clipboard.writeText(t).catch(()=>{});}catch(e){}toast('Copied '+l.length+' barrier'+(l.length>1?'s':'')+'.');}
+/* ---- Follow-Up Needed (logic in ../../js/followup-needed.js, window.FU; text + flags stored in p.discharge: fuText, fuEdited, fuAuto) ---- */
+const fuScan=p=>FU.scan(p);
+/* the text shown: what you wrote once you have edited it, else a live scan of Problems, Daily notes, To-do and Physio */
+function fuEff(p){const d=p.discharge||{};if(!window.FU)return {edited:true,text:d.fuText||''};if(d.fuEdited===true||(d.fuText&&!d.fuAuto))return {edited:true,text:d.fuText||''};return {edited:false,text:FU.text(fuScan(p))};}
+function fuTag(p){if(!window.FU)return '';const n=FU.count(fuEff(p).text);return n?` (${n} follow-up${n>1?'s':''})`:'';}
+function fuTouched(){const p=curP();if(!p||!window.FU)return;const d=p.discharge;if(d.fuEdited===true)return;d.fuEdited=true;d.fuAuto=FU.autoLines(fuScan(p));}
+function fuSet(p,text){const d=p.discharge;if(d.fuEdited!==true)d.fuAuto=FU.autoLines(fuScan(p));d.fuEdited=true;d.fuText=text;}
+function fuAddLine(p,line){const cur=fuEff(p).text;if(FU.has(cur,line))return false;fuSet(p,(cur?cur.replace(/\s+$/,'')+'\n':'')+'- '+line);return true;}
+function fuCard(p){if(!window.FU)return '';const e=fuEff(p),n=FU.count(e.text);
+  return sec(`Follow-Up Needed${n?' ('+n+')':''}`,`<textarea data-b="discharge.fuText" rows="${Math.min(16,Math.max(4,e.text.split('\n').length+1))}" oninput="fuTouched()" placeholder="No follow-up found in the chart. Add any by hand, one per line.">${esc(e.text)}</textarea>
+    <div class="chips" style="margin-top:6px">${FU.CHIPS.map((c,i)=>`<button type="button" class="chip" onclick="fuAddChip(${i})">+ ${esc(c.label)}</button>`).join('')}</div>
+    <div class="actions"><button type="button" class="pri" onclick="fuRefresh()">Refresh Follow-Ups</button><span class="mut">${e.edited?'Edited by you. Refresh re-scans the chart and keeps the lines you added.':'Follows the chart automatically until you edit the box.'}</span></div>
+    <div class="mut" style="margin-top:4px">Scanned from Problems (plan and course), Daily notes, To-do (open items with a follow-up phrase, or ticked F/U) and Physio. Goes into the discharge summary under Follow-up needed.</div>`,true);}
+function fuRefresh(){const p=curP();if(!p||!window.FU)return;const d=p.discharge,sc=fuScan(p),m=FU.merge(fuEff(p).text,d.fuAuto||[],sc);d.fuAuto=FU.autoLines(sc);
+  if(m.user.length){d.fuText=m.text;d.fuEdited=true;}else{d.fuText='';d.fuEdited=false;}save();renderMain();toast('Follow-ups re-scanned ('+FU.count(m.text)+')'+(m.user.length?', keeping '+m.user.length+' line'+(m.user.length>1?'s':'')+' you added.':'.'));}
+function fuAddChip(i){const p=curP(),c=FU.CHIPS[i];if(!p||!c)return;const added=fuAddLine(p,c.text);save();renderMain();toast(added?'Added: '+c.label:'Already in the list.');}
+function fuTaskToggle(p,it){const t=(it.text||'').trim();if(!t)return;const d=p.discharge;
+  if(it.fu){if(!fuAddLine(p,t+' (To-do)'))return;}
+  else if(d.fuEdited===true){const k=FU.norm(t);const keep=FU.lines(d.fuText).filter(l=>FU.norm(l)!==k);d.fuText=keep.map(l=>'- '+l).join('\n');}}
 VIEWS.imaging=function(p){p.imaging=p.imaging||[];const flt=p.imgFilter||'';
   const mods=[...new Set(p.imaging.map(x=>x.mod))];
   const list=p.imaging.map((x,i)=>({x,i})).filter(({x})=>!flt||(flt==='__rev'?!x.reviewed:flt==='__fu'?!!x.followup:x.mod===flt)).sort((a,b)=>(b.x.date||'9').localeCompare(a.x.date||'9'));
@@ -2325,14 +2345,18 @@ function dischargeText(p){const d=p.discharge,b=p.basics,dc=d.edd||todayStr(),o=
   if(sup.length)o.push('Arranged: '+sup.join('; '));
   if(b.lines.length)b.lines.forEach(l=>o.push(`Going home with: ${l.type} (inserted ${l.inserted})${l.plan?' — '+l.plan:''}`));
   if(b.diet)o.push('Diet: '+b.diet);
+  {const ph=p.physio||{},sm=ph.summary||{},pv=window.PT?PT.view(ph):null,fs=[];if(pv&&pv.short)fs.push(pv.short);else if(sm.mobility)fs.push(sm.mobility);if(sm.gait&&fs.join(' ').indexOf(sm.gait)<0)fs.push(sm.gait);if(sm.plan)fs.push('PT plan: '+sm.plan);if(fs.length)o.push('Functional status (PT/OT): '+fs.join('; '));}
   {const bl=window.DB?DB.parse(barrierEff(p).text).all:[];if(bl.length){H('Barriers to Discharge / Disposition');bl.forEach(l=>o.push('- '+l));}}
-  H('Follow up');
-  const fu=d.followup.map(x=>`- ${x.type}: ${x.what}${x.when?' — '+x.when:''}${x.status?' ['+x.status+']':''}`);
-  p.abx.forEach(a=>{const i=abxInfo(a,dc);if(i&&i.left>0)fu.push(`- Complete ${a.drug} — last dose ${i.last}`);});
-  if(pe.length)fu.push('- Family physician: review the pending results listed above');
-  if(b.fp)fu.unshift(`- Family physician: ${b.fp}`);
-  if(window.PT&&PT.fallRisk(p).on)fu.push('- '+PT.FALL_DISCHARGE);
-  o.push(...(fu.length?fu:['- None documented']));
+  H('Follow-up needed');
+  const fu=d.followup.map(x=>`${x.type}: ${x.what}${x.when?' — '+x.when:''}${x.status?' ['+x.status+']':''}`);
+  p.abx.forEach(a=>{const i=abxInfo(a,dc);if(i&&i.left>0)fu.push(`Complete ${a.drug} — last dose ${i.last}`);});
+  if(window.FU)FU.lines(fuEff(p).text).forEach(l=>fu.push(l));
+  if(window.PT&&PT.fallRisk(p).on)fu.push(PT.FALL_DISCHARGE);
+  const fuI=fu.map(t=>({text:t}));
+  if(pe.length)fuI.push({text:'Family physician: review the pending results listed above',kind:'gp'});
+  if(b.fp)fuI.unshift({text:`Family physician: ${b.fp}`,kind:'gp'});
+  o.push(...(window.FU&&fuI.length?FU.format(fuI):fuI.length?fuI.map(x=>'- '+x.text):['- None documented']));
+  if(!fuI.length)o.push('- None documented');
   H('Watch out for (seek medical attention)');
   if(d.ptWatch.length)o.push(...d.ptWatch.map(x=>'- '+x.text));
   else{const cs=detectConds(p);if(cs.length){cs.forEach(c=>c.pt.forEach(t=>o.push('- '+t)));}else o.push('- None documented');}
@@ -2344,7 +2368,7 @@ function dischargeText(p){const d=p.discharge,b=p.basics,dc=d.edd||todayStr(),o=
 function openModal(title,text,aiPrefix){document.getElementById('mtitle').textContent=title;document.getElementById('mtext').value=text;modalAI=aiPrefix;document.getElementById('mmsg').textContent='';
   document.querySelector('.mbtns button:nth-child(2)').style.display=aiPrefix?'':'none';document.querySelector('.mbtns button:nth-child(3)').style.display=aiPrefix?'':'none';document.getElementById('modal').classList.remove('hidden');}
 function closeModal(){document.getElementById('modal').classList.add('hidden');}
-const BOLD_H=/^(DISPOSITION|FOLLOW UP|WATCH OUT FOR \(SEEK MEDICAL ATTENTION\))$/;
+const BOLD_H=/^(DISPOSITION|FOLLOW UP|FOLLOW-UP NEEDED|WATCH OUT FOR \(SEEK MEDICAL ATTENTION\))$/;
 // Gemini has no supported way to receive a prompt in the link (and patient text in a link would sit in browser history),
 // so: copy the prompt, open Gemini, and the user presses Ctrl+V (Cmd+V on a Mac) and Enter.
 async function openGemini(){const w=window.open('https://gemini.google.com/app','_blank'); // open first, inside the click, so pop-up blockers allow it
@@ -2353,17 +2377,17 @@ async function copyOut(ai){const t=document.getElementById('mtext').value;const 
   if(!ai&&t.split('\n').some(l=>BOLD_H.test(l.trim()))&&window.ClipboardItem){ // plain text + a formatted copy with the three headings in bold
     const html='<div style="font-family:Arial,sans-serif;font-size:11pt">'+t.split('\n').map(l=>BOLD_H.test(l.trim())?'<b>'+esc(l)+'</b>':esc(l)).join('<br>')+'</div>';
     try{await navigator.clipboard.write([new ClipboardItem({'text/plain':new Blob([txt],{type:'text/plain'}),'text/html':new Blob([html],{type:'text/html'})})]);
-      document.getElementById('mmsg').textContent='Copied — DISPOSITION, FOLLOW UP and WATCH OUT FOR paste in bold where the note keeps formatting.';return;}catch(e){}}
+      document.getElementById('mmsg').textContent='Copied — DISPOSITION, FOLLOW-UP NEEDED and WATCH OUT FOR paste in bold where the note keeps formatting.';return;}catch(e){}}
   try{await navigator.clipboard.writeText(txt);}catch(e){const ta=document.createElement('textarea');ta.value=txt;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');}catch(_){}ta.remove();}
   document.getElementById('mmsg').textContent=ai?'Copied with AI instructions.':'Copied.';}
 const AI_HO='Rewrite the hospitalist handover notes below into a concise, accurate verbal-handover style summary for the next hospitalist. Keep every pending test, to-do, antibiotic day count, code status and if/then contingency. Do not add any fact that is not in the notes. Flag anything that looks inconsistent.';
-const AI_DC='Rewrite the notes below into a concise discharge summary for the family physician (headings: diagnosis, course by problem, medication changes, pending results, then three headings in bold capitals exactly as written — **DISPOSITION** (where the patient is going, with whom/what supports, mobility and equipment, devices or lines going home), **FOLLOW UP** (each appointment, referral, lab or imaging with who and when, antibiotic stop dates, and who reviews pending results), and **WATCH OUT FOR (SEEK MEDICAL ATTENTION)** (condition-specific warning signs for this patient and whether to call the family doctor, go to the ER or call 911)). Keep every pending result, follow-up item, antibiotic stop date and medication change. Keep the patient warning signs condition-specific and plain-language. Do not add any fact that is not in the notes.';
+const AI_DC='Rewrite the notes below into a concise discharge summary for the family physician (headings: diagnosis, course by problem, medication changes, pending results, then three headings in bold capitals exactly as written — **DISPOSITION** (where the patient is going, with whom/what supports, mobility and equipment, devices or lines going home), **FOLLOW-UP NEEDED** (grouped as general practitioner, outpatient labs / imaging, referrals / services; each with who and when, antibiotic stop dates, and who reviews pending results), and **WATCH OUT FOR (SEEK MEDICAL ATTENTION)** (condition-specific warning signs for this patient and whether to call the family doctor, go to the ER or call 911)). Keep every pending result, follow-up item, antibiotic stop date and medication change. Keep the patient warning signs condition-specific and plain-language. Do not add any fact that is not in the notes.';
 function showHandover(){const p=curP();openModal('Handover — '+(p.name||p.room||'patient'),handoverText(p),AI_HO);}
 function handoverAll(){const act=S.patients.filter(p=>p.status==='active').sort((a,b)=>(a.room||'~').localeCompare(b.room||'~',undefined,{numeric:true}));
   if(!act.length){toast('No active patients.');return;}
   const hdr=`HANDOVER — ${act.length} patients — ${todayStr()}${S.settings.weekEnd?' (my week ends '+S.settings.weekEnd+')':''}`;
   openModal('Handover — all patients',hdr+'\n\n'+act.map(handoverText).join('\n\n'),AI_HO);}
-function showDischarge(){const p=curP();if(p.autoProb!==false&&syncProblemsFromNotes(p).changed)save();openModal('Discharge summary — '+(p.name||p.room||'patient'),dischargeText(p),AI_DC);}
+function showDischarge(copy){const p=curP();if(p.autoProb!==false&&syncProblemsFromNotes(p).changed)save();openModal('Discharge summary — '+(p.name||p.room||'patient'),dischargeText(p),AI_DC);if(copy===true)copyOut(false);}
 function aiAdmission(){const p=curP();if(!p.admission.raw.trim()){toast('Paste the admission note first.');return;}
   openModal('Admission note — AI prompt',p.admission.raw,'Summarize this hospital admission note for a hospitalist: one-line summary, PMHx, home meds, allergies, code status, and a numbered problem list with the plan for each. Also list antibiotics with start dates, pending tests, and things to watch for. Do not add facts not in the note.');}
 
@@ -2414,6 +2438,7 @@ function onEdit(e,isChange){const t=e.target;if(!t.closest('#main'))return;const
   if(t.dataset.b==='dob'&&p.dob){const a=ageFrom(p.dob);if(a)p.age=a;}
   if(t.dataset.l==='notes'){const it=p.notes[+t.dataset.i];if(it)it.edited=Date.now();}
   if(t.dataset.l==='admission.problems'&&t.dataset.k==='status'){const it=p.admission.problems[+t.dataset.i];if(it){it.autoResolved=false;if(it.status==='Resolved'){if(!it.resolvedOn)it.resolvedOn=todayStr();}else delete it.resolvedOn;}}
+  if(t.dataset.l==='tasks'&&t.dataset.k==='fu'&&window.FU){const it=p.tasks[+t.dataset.i];if(it)fuTaskToggle(p,it);}
   if(t.dataset.l==='tasks'&&t.dataset.k==='done'){const it=p.tasks[+t.dataset.i];if(it&&it.done&&it.cat==='Order test'&&!it.moved){
     p.pending.push({test:it.text||'Test',ordered:todayStr(),expected:'',status:'Pending',result:''});it.moved=true;toast('Ordered — moved to Tests to review.');}}
   save();if(rer)render();else if(t.dataset.side)renderSide();}
