@@ -108,6 +108,7 @@ table.mt .badge{font-size:10px;margin:0 0 0 3px}
 table.mt tr.mchg td{background:#fdecea}
 @media print{header,aside,.tabs,.actions,#datapanel{display:none}}
 .tplbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:2px 0 6px}.tplpill{display:inline-flex;border:1px solid #bfdfe4;border-radius:14px;overflow:hidden;background:var(--acc2)}.tplpill button{border:0;background:transparent;color:var(--acc);font-size:12px;padding:3px 9px;cursor:pointer}.tplpill .tplcp{border-left:1px solid #bfdfe4;padding:3px 7px}.tplpill button:hover{background:#d4ebef}
+.probcard.act{background:#fefce8;border:1px solid #fde68a;border-radius:8px;padding:10px 12px;margin-bottom:10px}.probcard.act input,.probcard.act textarea,.probcard.act select{background:#fff}
 .labv{cursor:pointer;border-bottom:1px dashed var(--mut)}.labv:hover,.labv:focus{background:var(--acc2);outline:none}.labin{padding:1px 4px;font:inherit;width:auto}
 </style>
 <script src="../../js/diagnosis-templates.js?v=20261202c"></script>
@@ -1752,9 +1753,9 @@ function imgToFollowup(i){const p=curP();const x=p.imaging[i];if(!x)return;p.dis
 const shotZone=what=>`<div class="mut" style="border:2px dashed var(--line);border-radius:8px;padding:10px;text-align:center;margin-top:8px" ondragover="event.preventDefault()" ondrop="event.preventDefault();imgShotFiles(event.dataTransfer.files)">📷 Or press <b>Ctrl+V</b> on this tab to paste a screenshot of the ${what}, or drop image files here. It's read in this browser and the text goes into the box so you can check it first.</div>`;
 VIEWS.problems=function(p){const pr=p.admission.problems=p.admission.problems||[];const ix=pr.map((x,i)=>({x,i}));
   const act=ix.filter(o=>o.x.status!=='Resolved'),res=ix.filter(o=>o.x.status==='Resolved');
-  const row=o=>{const x=o.x,i=o.i;return `<div class="row">${LS('admission.problems',i,'status',['Active','Improving','Watching','Resolved'],x.status)}
+  const row=o=>{const x=o.x,i=o.i,on=x.status!=='Resolved';return `<div class="probcard${on?' act':''}"><div class="row">${LS('admission.problems',i,'status',['Active','Improving','Watching','Resolved'],x.status)}
       ${L('admission.problems',i,'text',x.text,'Problem','text','grow',x.status==='Resolved'?'style="opacity:.6"':'')}${L('admission.problems',i,'plan',x.plan,'Plan / status','text','grow')}${X('admission.problems',i)}</div>
-    <div style="margin:0 0 10px 0">${x.admPlan?`<div class="mut">On admission: ${esc(x.admPlan)}</div>`:''}${LT('admission.problems',i,'course',x.course||'','Course: one dated line per day (Sync from daily notes fills this in; edit freely)',2)}</div>`;};
+    <div style="margin:${on?'0':'0 0 10px 0'}">${x.admPlan?`<div class="mut">On admission: ${esc(x.admPlan)}</div>`:''}${LT('admission.problems',i,'course',x.course||'','Course: one dated line per day (Sync from daily notes fills this in; edit freely)',2)}</div></div>`;};
   return sec(`Active problems (${act.length})`,act.map(row).join('')
       +`<button class="sm" onclick="addItem('admission.problems')">+ Problem</button> <button class="sm" onclick="syncProblemsClick()" title="Reads every daily note: updates each problem's plan and course, marks resolved problems, adds new ones">Sync from daily notes</button> <button class="sm" onclick="rebuildProblems()">Rebuild problems from note</button> <button class="sm" onclick="clearProblems()">Clear all problems</button>
       <label class="mut" style="display:block;margin-top:6px"><input type="checkbox" data-b="autoProb" ${p.autoProb!==false?'checked':''}> Update automatically when a daily note is saved</label>
