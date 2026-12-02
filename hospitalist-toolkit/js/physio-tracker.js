@@ -102,7 +102,7 @@
   };
 
   /* ---------- state on the patient ---------- */
-  const blank = () => ({ note: "", summary: null, auto: "", override: "", short: "", updated: "", summarizedNote: "", todos: [] });
+  const blank = () => ({ note: "", summary: null, auto: "", override: "", short: "", updated: "", summarizedNote: "", todos: [], fallManual: "" });
   PT.state = (p) => { if (!p.physio || typeof p.physio !== "object") p.physio = blank(); const s = p.physio; Object.keys(blank()).forEach((k) => { if (s[k] === undefined) s[k] = blank()[k]; }); return s; };
   PT.effective = (f) => (f && (f.override || f.auto)) || "";
   /* what the tab, header and list show: null until there is a note, a summary or a manual pick */
@@ -127,6 +127,43 @@
     p.tasks = p.tasks || []; const dup = p.tasks.some((t) => t.text === text && !t.done);
     if (!dup) { p.tasks.push({ cat, text, due: today || "", done: false, src: "physio" }); f.todos.push({ date: today || "", color: k, text }); }
     return { text, cat, color: k, dup };
+  };
+
+  /* ---------- High Fall Risk: automatic from a Red physio status or fall-history words, with a manual on / off ---------- */
+  const FALL_KW = /\b(?:fell at home|history of falls|recurrent falls|unwitnessed fall|mechanical fall|syncope)\b/gi;
+  const FALL_NEG = /\b(?:no|not|never|denies|denied|without|negative for|nil)\s+(?:\w+\s+){0,3}$/i;
+  PT.FALL_WORDS = ["fell at home", "history of falls", "recurrent falls", "unwitnessed fall", "mechanical fall", "syncope"];
+  PT.FALL_ACTIONS = ["Check orthostatic vitals (lying and standing BP / HR)", "Avoid or deprescribe Beers-list sedatives and antihypertensives", "Verify non-skid footwear and hip protectors", "Confirm OT home-safety assessment before discharge"];
+  PT.FALL_DISCHARGE = "Fall Prevention / OT Home Safety: high fall risk this admission — OT home-safety assessment, review of sedatives and antihypertensives, non-skid footwear / hip protectors, fall-prevention advice for patient and family";
+  const fallText = (p) => { const a = p.admission || {}, b = p.basics || {}, parts = [a.raw, a.oneLiner, a.summary, p.reason]; Object.keys(b).forEach((k) => { if (typeof b[k] === "string") parts.push(b[k]); }); return parts.filter(Boolean).join("\n"); };
+  /* fall-history words not preceded by a negation ("no syncope", "denies falls") */
+  PT.fallWords = function (text) {
+    const out = [], g = new RegExp(FALL_KW.source, "gi"); let m;
+    while ((m = g.exec(String(text || "")))) { const s = text.slice(Math.max(0, m.index - 40), m.index), cut = Math.max(s.lastIndexOf("."), s.lastIndexOf("\n"), s.lastIndexOf(";"), s.lastIndexOf(",")), pre = cut >= 0 ? s.slice(cut + 1) : s; if (!FALL_NEG.test(pre)) out.push(m[0].toLowerCase()); }
+    return uniq(out);
+  };
+  /* { on, auto, manual: ''|'on'|'off', reasons[] }: on = the manual choice if there is one, else auto */
+  PT.fallRisk = function (p) {
+    const f = PT.state(p), reasons = []; if (PT.effective(f) === "red") reasons.push("Physio status is Red");
+    PT.fallWords(fallText(p)).forEach((w) => reasons.push("“" + w + "” in the admission / Basics text"));
+    const auto = reasons.length > 0, man = f.fallManual === "on" || f.fallManual === "off" ? f.fallManual : "";
+    return { on: man === "on" ? true : man === "off" ? false : auto, auto, manual: man, reasons };
+  };
+  /* the checkbox: store a manual choice only when it differs from what the automatic rule says */
+  PT.setFall = function (p, checked) { const f = PT.state(p), r = PT.fallRisk(p); f.fallManual = checked === null ? "" : checked === r.auto ? "" : checked ? "on" : "off"; return PT.fallRisk(p); };
+  const SED = /\b(?:lorazepam|diazepam|clonazepam|alprazolam|temazepam|oxazepam|zopiclone|zolpidem|diphenhydramine|dimenhydrinate|hydroxyzine|amitriptyline|doxepin|trazodone|mirtazapine|quetiapine|olanzapine|haloperidol|risperidone|morphine|hydromorphone|oxycodone|codeine|tramadol|fentanyl|gabapentin|pregabalin)\b/i;
+  const BPD = /\b(?:ramipril|perindopril|lisinopril|enalapril|candesartan|losartan|valsartan|amlodipine|nifedipine|diltiazem|verapamil|metoprolol|bisoprolol|carvedilol|atenolol|furosemide|hydrochlorothiazide|chlorthalidone|spironolactone|doxazosin|terazosin|tamsulosin|hydralazine|isosorbide|clonidine|labetalol)\b/i;
+  /* sedatives / antihypertensives on the structured med list (not stopped or held) */
+  PT.fallMeds = function (p) {
+    const out = { sedatives: [], bp: [] };
+    ((p.admission && p.admission.meds) || []).forEach((m) => { if (!m || !m.name || /stop|discontinu|hold/i.test((m.dc || "") + " " + (m.group || ""))) return; const n = String(m.name).toLowerCase().replace(/\(.*?\)/g, " ").trim().split(/\s+/)[0];
+      if (SED.test(m.name)) out.sedatives.push(n); else if (BPD.test(m.name)) out.bp.push(n); });
+    out.sedatives = uniq(out.sedatives); out.bp = uniq(out.bp); return out;
+  };
+  /* one line for the Plan: used by the Watch for card's Copy to Plan */
+  PT.fallPlanLine = function (p) {
+    const m = PT.fallMeds(p), on = m.sedatives.concat(m.bp);
+    return "High fall risk: orthostatic vitals; avoid / deprescribe Beers sedatives and antihypertensives" + (on.length ? " (on " + on.join(", ") + ")" : "") + "; non-skid footwear / hip protectors; OT home-safety assessment before discharge.";
   };
 
   root.PT = PT;
