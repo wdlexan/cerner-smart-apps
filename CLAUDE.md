@@ -1,3 +1,9 @@
+## Execution Rules
+- Only read and edit the specific file(s) named in the prompt; do NOT grep or scan other files in `hospitalist-toolkit/` unless explicitly asked.
+- Separate data/logic edits from UI wiring: if a prompt targets a logic/data file (e.g., `js/diagnosis-templates.js`), do not touch UI/HTML files unless requested.
+- Do NOT run Playwright/browser tests or update `CLAUDE.md` unless the user explicitly asks for them in the prompt.
+- Always push completed commits directly to `main`.
+
 # Project: Hospitalist Toolkit (Cerner PowerChart SMART on FHIR)
 - **GitHub Repo:** https://github.com/wdlexan/cerner-smart-apps
 - **Live URL:** https://wdlexan.github.io/cerner-smart-apps/hospitalist-toolkit/index.html
