@@ -100,7 +100,15 @@
         "- Tests: ECG, troponin [__], TSH [__], K / Mg [__], echo [__]",
         "- Stroke risk: CHA2DS2-VASc [__]; bleeding risk [__]; anticoagulation [__]",
         "- Rhythm control / cardioversion: [__] (onset < 48 h vs anticoagulated >= 3 wk or TEE)",
-        "- Plan: telemetry; IV to PO rate control [__]; cardiology follow-up [__]"].join("\n") }
+        "- Plan: telemetry; IV to PO rate control [__]; cardiology follow-up [__]"].join("\n") },
+    { id: "diabetes", title: "Diabetes Mellitus", category: "Endocrine",
+      keywords: ["dm", "dm2", "dm1", "t2dm", "t1dm", "diabetes", "diabetic", "hyperglycemia"],
+      body: [
+        "- Type / A1c: [T2DM / T1DM], A1c [__]%",
+        "- Home meds: [__]",
+        "- Inpatient regimen: [basal-bolus / correction scale], target BG 6\u201310 mmol/L; hold metformin / SGLT2i while acutely ill or NPO",
+        "- Monitor: POC glucose QID (AC + HS), watch for hypoglycemia if PO intake reduced",
+        "- Plan: resume home regimen once stable and eating; outpatient follow-up [__]"].join("\n") }
   ];
 
   /* ---------- GDMT for the CHF template: which heart-failure drugs is the patient on? ---------- */
@@ -130,17 +138,19 @@
     if (fr) { const f = fr[1].toLowerCase(); o.push(/^(once daily|daily|qd|od|every (?:day|morning|evening))$/.test(f) ? "daily" : /^(twice daily|bid)$/.test(f) ? "BID" : /^(three times daily|tid)$/.test(f) ? "TID" : f === "qhs" || f === "nightly" ? "QHS" : f === "qam" ? "every morning" : f); }
     return o;
   }
+  const GDMT_SCAN = { re: GDMT_RE, clsOf, dose: gdmtDoseText };
   /* one pasted/typed med line -> [{cls, text}]; free = true applies the "held / stopped / allergy / plan to start" skips */
-  function gdmtFromLine(line, free) {
-    const out = []; const ms = []; let m; GDMT_RE.lastIndex = 0;
-    while ((m = GDMT_RE.exec(line))) ms.push({ i: m.index, e: m.index + m[0].length, w: m[0] });
+  function gdmtFromLine(line, free, sc) {
+    sc = sc || GDMT_SCAN;
+    const out = []; const ms = []; let m; sc.re.lastIndex = 0;
+    while ((m = sc.re.exec(line))) ms.push({ i: m.index, e: m.index + m[0].length, w: m[0] });
     ms.forEach((x, k) => {
       const next = ms[k + 1], segEnd = Math.min(next ? next.i : line.length, x.e + 70), seg = line.slice(x.e, segEnd);
       if (free) { const cs = Math.max(line.lastIndexOf(",", x.i), line.lastIndexOf(";", x.i)) + 1, ce = (() => { const c = line.slice(x.e).search(/[,;]/); return c < 0 ? line.length : x.e + c; })();
         if (GDMT_SKIP.test(line.slice(cs, Math.min(ce, next ? next.i : line.length)))) return; }
-      const cls = clsOf(x.w); if (!cls) return;
+      const cls = sc.clsOf(x.w); if (!cls) return;
       const name = x.w.toLowerCase().replace(/\s*[\s/-]\s*/g, (s) => (/\//.test(s) || /valsartan$/i.test(x.w) && /sacubitril/i.test(x.w) ? "/" : " ")).replace(/\s+/g, " ");
-      out.push({ cls, name, text: [name].concat(gdmtDoseText(seg)).join(" ") });
+      out.push({ cls, name, text: [name].concat(sc.dose(seg)).join(" ") });
     });
     return out;
   }
@@ -269,10 +279,76 @@
     { re: /^- Tests:/, vals: (c) => [c.trop, c.bnp, c.ecg, c.echo] },
     { re: /^- Plan:/, vals: (c) => [c.fluid, c.dry, null] }
   ];
+  /* ---------- extractPatientContext: patient facts the templates can use (diabetes today: type, A1c, antihyperglycemics) ---------- */
+  const DIABETES_MEDS = {
+    oral: ["metformin", "glucophage", "gliclazide", "diamicron", "glyburide", "glibenclamide", "diabeta", "glimepiride", "amaryl", "glipizide", "glucotrol",
+      "sitagliptin", "januvia", "linagliptin", "trajenta", "saxagliptin", "onglyza", "alogliptin", "nesina", "empagliflozin", "jardiance", "dapagliflozin", "forxiga",
+      "canagliflozin", "invokana", "ertugliflozin", "steglatro", "pioglitazone", "actos", "repaglinide", "nateglinide", "acarbose", "glucobay",
+      "janumet", "jentadueto", "synjardy", "xigduo", "komboglyze", "kazano"],
+    glp1: ["semaglutide", "ozempic", "rybelsus", "wegovy", "liraglutide", "victoza", "saxenda", "dulaglutide", "trulicity", "exenatide", "byetta", "bydureon",
+      "lixisenatide", "adlyxine", "tirzepatide", "mounjaro", "zepbound"],
+    insulin: ["insulin glargine", "insulin detemir", "insulin degludec", "insulin aspart", "insulin lispro", "insulin glulisine", "insulin regular", "insulin nph", "insulin",
+      "glargine", "detemir", "degludec", "aspart", "lispro", "glulisine", "lantus", "basaglar", "toujeo", "semglee", "levemir", "tresiba", "novorapid", "novolog", "fiasp",
+      "humalog", "admelog", "apidra", "humulin r", "humulin n", "humulin 30/70", "humulin", "novolin ge toronto", "novolin ge nph", "novolin ge 30/70", "novolin 30/70", "novolin", "mixtard", "ryzodeg"]
+  };
+  function makeDrugScan(defs, dose) {
+    const all = Object.keys(defs).flatMap((cls) => defs[cls].map((n) => ({ cls, n }))).sort((a, b) => b.n.length - a.n.length);   // longest name first ("insulin glargine" before "glargine")
+    const re = new RegExp("\\b(?:" + all.map((x) => gdmtNameRe(x.n)).join("|") + ")\\b", "gi");
+    const clsOf = (word) => { const w = word.toLowerCase().replace(/[\s/-]+/g, "/"); const hit = all.find((x) => x.n.replace(/ /g, "/") === w) || all.find((x) => w.startsWith(x.n.split(" ")[0])); return hit ? hit.cls : null; };
+    return { re, clsOf, dose };
+  }
+  /* dose / route / frequency after a diabetes drug name: "500 mg PO BID", "20 units SC QHS", "1 mg SC weekly", "sliding scale" */
+  function dmDoseText(seg) {
+    const o = [], dose = seg.match(/(\d+(?:\.\d+)?(?:\s*\/\s*\d+(?:\.\d+)?)?)\s*(mg|mcg|µg|g|units?|u)\b/i);
+    if (dose) { const u = dose[2].toLowerCase(); o.push(dose[1].replace(/\s+/g, "") + " " + (u === "u" || /^unit/.test(u) ? "units" : u)); }
+    const rt = seg.match(/\b(po|oral(?:ly)?|sc|sq|subq|subcut(?:aneous(?:ly)?)?|im|iv)\b/i); if (rt) o.push(/^(po|oral)/i.test(rt[1]) ? "PO" : /^(sc|sq|subq|subcut)/i.test(rt[1]) ? "SC" : rt[1].toUpperCase());
+    const fr = seg.match(/\b(once daily|twice daily|three times daily|four times daily|daily|qd|od|bid|tid|qid|qhs|hs|at bedtime|bedtime|nightly|qam|every morning|in the morning|with (?:each )?meals?|before meals|ac|once weekly|weekly|every week|q\d+h|every \d+ hours?|prn)\b/i);
+    if (fr) { const f = fr[1].toLowerCase(); o.push(/^(once daily|daily|qd|od)$/.test(f) ? "daily" : /^(twice daily|bid)$/.test(f) ? "BID" : /^(three times daily|tid)$/.test(f) ? "TID" : /^(four times daily|qid)$/.test(f) ? "QID"
+      : /^(qhs|hs|at bedtime|bedtime|nightly)$/.test(f) ? "QHS" : /^(qam|every morning|in the morning)$/.test(f) ? "every morning" : /^(with (?:each )?meals?|before meals|ac)$/.test(f) ? "with meals"
+      : /^(once weekly|weekly|every week)$/.test(f) ? "weekly" : f === "prn" ? "PRN" : f); }
+    if (/\b(?:sliding scale|correction(?: scale| dose)?|per scale)\b/i.test(seg)) o.push("correction scale");
+    return o;
+  }
+  const DM_SCAN = makeDrugScan(DIABETES_MEDS, dmDoseText);
+  const isInpatientOrder = (r) => ((r && r.category) || []).some((c) => /inpatient/i.test((c.text || "") + " " + ((c.coding || []).map((k) => k.code || "").join(" "))));   // hospital orders are not home meds
+  function diabetesContext(ctx) {
+    const adm = String(ctx.admissionText || ""), medText = String(ctx.medText || ""), txt = adm + "\n" + String(ctx.problemListText || ""), fd = ctx.fhirData || {}, obs = fd.observations || [];
+    const meds = (Array.isArray(fd.meds) ? fd.meds : []).filter((r) => !isInpatientOrder(r)), fh = meds.map(fhirMedLine).filter(Boolean);
+    const found = [], add = (h, src) => { if (!found.some((x) => x.text === h.text)) found.push({ cls: h.cls, name: h.name, text: h.text, src }); };
+    fh.forEach((l) => gdmtFromLine(l, false, DM_SCAN).forEach((h) => add(h, "fhir")));                 // FHIR first; the note only adds drugs FHIR does not show
+    const fhNames = new Set(found.map((x) => x.name)); let skipSec = false;
+    (adm + "\n" + medText).split(/\n|;\s+(?=[A-Za-z])/).forEach((raw) => {
+      const l = raw.trim(); if (!l) return;
+      DM_SCAN.re.lastIndex = 0; const hasDrug = DM_SCAN.re.test(l); DM_SCAN.re.lastIndex = 0;
+      if (/^[A-Za-z][A-Za-z /&()'-]{2,45}:?$/.test(l) && !hasDrug) { skipSec = GDMT_SKIP_HEAD.test(l); return; }
+      if (skipSec) return;
+      gdmtFromLine(l, true, DM_SCAN).forEach((h) => { if (!fhNames.has(h.name)) add(h, "note"); });
+    });
+    const listAvailable = fh.length > 0 || !!ctx.medListPresent || gdmtTextHasList(adm + "\n" + medText);
+    const by = (c) => found.filter((x) => x.cls === c).map((x) => x.text);
+    // diabetes type: explicit wording only (insulin use does not make it T1DM)
+    const t1 = txt.search(/\b(?:T1DM|DM\s*1|DM1|type\s*(?:1|I|one)\s+(?:diabetes|DM)|diabetes(?:\s+mellitus)?,?\s*type\s*(?:1|I|one)\b|insulin[- ]dependent diabetes)/i);
+    const t2 = txt.search(/\b(?:T2DM|DM\s*2|DM2|type\s*(?:2|II|two)\s+(?:diabetes|DM)|diabetes(?:\s+mellitus)?,?\s*type\s*(?:2|II|two)\b|NIDDM)/i);
+    const dmType = t1 < 0 && t2 < 0 ? null : t2 < 0 || (t1 >= 0 && t1 < t2) ? "T1DM" : "T2DM";
+    // A1c: coded result first (mmol/mol converted to %), then the note
+    let a1c = null; const ao = obsLatest(obs, ["4548-4", "17856-6", "59261-8", "41995-2", "4549-2"], /\bhba1c\b|\ba1c\b|glycated h(?:a)?emoglobin|hemoglobin a1c/i);
+    if (ao) { const q = qty(ao); const pct = /mmol\s*\/\s*mol/i.test(q.u) || (!q.u && q.v > 20) ? 0.0915 * q.v + 2.15 : q.v; if (pct >= 3 && pct <= 20) a1c = cleanNum(pct); }
+    if (a1c == null) { const am = txt.match(/\b(?:HbA1c|HgbA1c|Hb\s*A1c|A1c|glycated h(?:a)?emoglobin)\b[^0-9\n]{0,15}(\d{1,2}(?:\.\d)?)\s*%/i); if (am && +am[1] >= 3 && +am[1] <= 20) a1c = am[1]; }
+    return { meds: found, oral: by("oral"), glp1: by("glp1"), insulin: by("insulin"), listAvailable, dmType, a1c,
+      medsText: found.length ? found.map((x) => x.text).join("; ") : listAvailable ? "none" : null };
+  }
+  /* extractPatientContext(ctx): ctx as for populateTemplate. Returns { diabetes: { meds, oral, glp1, insulin, medsText, dmType, a1c, listAvailable } } */
+  function extractPatientContext(ctx) { ctx = ctx || {}; return { diabetes: diabetesContext(ctx) }; }
+  const DM_SLOTS = [
+    { re: /^- Type \/ A1c:/, vals: (d) => [d.dmType, d.a1c] },
+    { re: /^- Home meds:/, vals: (d) => [d.medsText] }
+  ];
   /* populateTemplate(templateBody, { templateId, admissionText, problemListText, fhirData: { observations, meds }, medText, medListPresent, now })
      Fills the blanks it can find (CHF today) and leaves every other [__] untouched so the clinician can see what is still missing. */
   function populateTemplate(body, ctx) {
     ctx = ctx || {}; const id = ctx.templateId || (DIAGNOSIS_TEMPLATES.find((t) => t.body === body) || {}).id;
+    if (id === "diabetes") { const d = extractPatientContext(ctx).diabetes;
+      return String(body).split("\n").map((l) => { const sl = DM_SLOTS.find((x) => x.re.test(l)); return sl ? fillBlanks(l, sl.vals(d)) : l; }).join("\n"); }
     if (id !== "chf") return body;
     const c = chfContext(ctx);
     return String(body).split("\n").map((l) => { const sl = CHF_SLOTS.find((x) => x.re.test(l)); if (!sl) return l; if (sl.whole) return sl.whole(l, c); return fillBlanks(sl.pre ? sl.pre(l, c) : l, sl.vals(c)); }).join("\n");
@@ -280,6 +356,6 @@
 
   root.populateTemplate = populateTemplate; root.countTemplateBlanks = countBlanks;
   root.DIAGNOSIS_TEMPLATES = DIAGNOSIS_TEMPLATES;
-  root.GDMT_CLASSES = GDMT_CLASSES; root.extractGdmtFromMeds = extractGdmtFromMeds; root.applyGdmtToBody = applyGdmtToBody;
-  if (typeof module !== "undefined" && module.exports) module.exports = { DIAGNOSIS_TEMPLATES, GDMT_CLASSES, extractGdmtFromMeds, applyGdmtToBody, populateTemplate, countTemplateBlanks: countBlanks, CHF_SLOTS };
+  root.DIABETES_MEDS = DIABETES_MEDS; root.extractPatientContext = extractPatientContext; root.GDMT_CLASSES = GDMT_CLASSES; root.extractGdmtFromMeds = extractGdmtFromMeds; root.applyGdmtToBody = applyGdmtToBody;
+  if (typeof module !== "undefined" && module.exports) module.exports = { DIAGNOSIS_TEMPLATES, DIABETES_MEDS, extractPatientContext, GDMT_CLASSES, extractGdmtFromMeds, applyGdmtToBody, populateTemplate, countTemplateBlanks: countBlanks, CHF_SLOTS };
 })(typeof window !== "undefined" ? window : globalThis);
