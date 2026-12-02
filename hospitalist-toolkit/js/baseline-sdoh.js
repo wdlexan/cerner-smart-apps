@@ -59,7 +59,7 @@
     // home care
     const sent = t.split(/(?<=[.;!?])\s+|\n+/).filter((s) => /\bhome ?care\b|\bhome support\b|\bPSW\b|\bcare ?aide\b|\bcaregivers?\b|\bnurse visits?\b|\bcommunity (?:nursing|care)\b|\bHCC\b|\bHome and Community Care\b|\bprivate care\b|\bpaid care\b/i.test(s));
     const cs = sent.join(" . ");
-    if (any(t, /\bno (?:home ?care|home support|services|community supports?|formal supports?|caregiver)\b|\bdeclined home ?care\b|\bnot (?:receiving|getting|on) home ?care\b|\bno care at home\b/)) set("care", C[0]);
+    if (any(t, /\bno (?:formal |regular |paid |ongoing |current )?(?:home ?care|home support|services|community (?:supports?|services?|care)|formal supports?|caregiver)\b|\bdeclined home ?care\b|\bnot (?:receiving|getting|on) home ?care\b|\bno care at home\b/)) set("care", C[0]);
     else if (cs) {
       if (any(cs, /\b(?:referral|pending|waitlist\w*|wait list|awaiting|applied|application|requested|not yet started|to start)\b/) && !any(cs, /\b(?:already|currently|receives?|receiving|in place)\b/)) set("care", C[1]);
       else if (any(cs, /\b24\s*\/\s*7\b|\b24[- ]hours?\b|\blive[- ]in\b|\baround the clock\b|\bround[- ]the[- ]clock\b/)) set("care", C[6]);
@@ -93,7 +93,7 @@
     // falls in past 6 months
     if (any(t, /\b(?:no (?:recent |known |prior |previous )?falls?|denies (?:any |recent )?falls?|no falls? (?:in|over|within|at home|reported)|falls?\s*[:=]\s*(?:none|nil|no|0)\b|0 falls?|zero falls?)\b/)) set("falls", F[0]);
     else {
-      const m1 = /\b(\d+|one|two|three|four|five|six|several|multiple|many)\s+falls?\b/i.exec(t), m2 = /\bfalls?\s*(?:x|×)\s*(\d+)\b/i.exec(t);
+      const m1 = /\b(\d+|one|two|three|four|five|six|several|multiple|many)\s+(?:(?!(?:days?|weeks?|months?|years?|hours?|ago|since|after)\b)[a-z-]+\s+){0,2}falls?\b/i.exec(t), m2 = /\bfalls?\s*(?:x|×)\s*(\d+)\b/i.exec(t);
       let n = 0;
       if (m1 && !NEG.test(t.slice(Math.max(0, m1.index - 30), m1.index))) n = /^\d+$/.test(m1[1]) ? +m1[1] : (WORDN[m1[1].toLowerCase()] || 0);
       else if (m2) n = +m2[1];
@@ -104,7 +104,11 @@
     // driving
     if (any(t, /\b(?:fitness[- ]to[- ]drive|driving (?:concerns?|safety|assessment)|unsafe to drive|should not (?:be )?driv\w+|needs? (?:a )?driv\w+ (?:assessment|review)|driver'?s? (?:medical|assessment)|MV2351|DriveABLE)\b/)) set("driving", V[2]);
     else if (any(t, /\b(?:does(?:n't| not) drive|no longer drives?|stopped driving|gave up (?:his |her |their )?(?:licen[cs]e|driving)|non-?driver|no (?:car|vehicle|driver'?s licen[cs]e)|doesn'?t have a (?:car|licen[cs]e))\b/)) set("driving", V[0]);
-    else if (hit(t, /\b(?:still drives?|drives (?:independently|locally|himself|herself|themselves)?|is driving|currently driving|has a (?:car|vehicle|driver'?s licen[cs]e))\b/)) set("driving", V[1]);
+    else if (hit(t, /\b(?:still driv(?:es?|ing)|drives (?:independently|locally|himself|herself|themselves)?|is driving|currently driving|continues? to drive|active driver|driving (?:short|local) distances?|has a (?:car|vehicle|driver'?s licen[cs]e))\b/)) {
+      /* drives, and the same line gives a reason to check: concern, "despite" cognitive decline / falls, an accident */
+      const dl = t.split(/\n+/).filter((x) => /driv/i.test(x)).join(" ");
+      set("driving", hit(dl, /\b(?:despite|safety concerns?|concerns? (?:about|regarding|re|for) (?:his |her |their )?(?:driving|safety)|unsafe|cognitive decline|dementia|MCI|recent falls?|seizures?|collisions?|accidents?|near[- ]miss\w*)\b/) ? V[2] : V[1]);
+    }
     return f;
   }
   function chipsFrom(t) {
