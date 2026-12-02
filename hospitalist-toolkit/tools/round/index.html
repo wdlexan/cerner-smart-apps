@@ -109,9 +109,11 @@ table.mt tr.mchg td{background:#fdecea}
 @media print{header,aside,.tabs,.actions,#datapanel{display:none}}
 .tplbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:2px 0 6px}.tplpill{display:inline-flex;border:1px solid #bfdfe4;border-radius:14px;overflow:hidden;background:var(--acc2)}.tplpill button{border:0;background:transparent;color:var(--acc);font-size:12px;padding:3px 9px;cursor:pointer}.tplpill .tplcp{border-left:1px solid #bfdfe4;padding:3px 7px}.tplpill button:hover{background:#d4ebef}
 .probcard.act{background:#fefce8;border:1px solid #fde68a;border-radius:8px;padding:10px 12px;margin-bottom:10px}.probcard.act input,.probcard.act textarea,.probcard.act select{background:#fff}
+.nudge{background:#fffbeb;border:1px solid #fde68a;border-left:5px solid #d97706;border-radius:8px;padding:8px 12px;margin-bottom:8px}.rdybar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px}.rdy{border:1px solid;border-radius:14px;padding:3px 10px;font:inherit;font-size:12px;cursor:pointer;background:#fff;text-align:left}.rdy small{display:block;font-size:10.5px;opacity:.85}.rdy.ok{background:#dcfce7;border-color:#16a34a;color:#14532d}.rdy.warn{background:#fef3c7;border-color:#d97706;color:#78350f}.rdy.bad{background:#fee2e2;border-color:#dc2626;color:#7f1d1d}.rdy.todo{background:#f1f5f9;border-color:#cbd5e1;color:#475569}.scrow{display:flex;gap:8px;align-items:center;margin:2px 0}
 .labv{cursor:pointer;border-bottom:1px dashed var(--mut)}.labv:hover,.labv:focus{background:var(--acc2);outline:none}.labin{padding:1px 4px;font:inherit;width:auto}
 </style>
 <script src="../../js/diagnosis-templates.js?v=20261202c"></script>
+<script src="../../js/round-workflow.js?v=20261202d"></script>
 </head>
 <body>
 <header>
@@ -217,7 +219,7 @@ function trunc(t,n){t=String(t||'').replace(/\s+/g,' ').trim();return t.length>n
 
 function template(){return {id:uid(),name:'',room:'',mrn:'',age:'',sex:'',dob:'',phn:'',address:'',phone:'',cell:'',admitDate:todayStr(),reason:'',status:'active',
   admission:{raw:'',oneLiner:'',summary:'',problems:[],detected:null,meds:[],medsRaw:''},labs:[],labsRaw:'',labsAbnOnly:false,
-  basics:{code:'',allergies:'',vte:'',diet:'',mobility:'',mobilityNote:'',isolation:'',contacts:'',fp:'',consultants:'',lines:[]},
+  basics:{code:'',allergies:'',vte:'',diet:'',mobility:'',mobilityNote:'',isolation:'',contacts:'',fp:'',consultants:'',lines:[],sdmName:'',sdmPhone:'',codeConfirmed:'',familyLog:''},
   tools:[],autoProb:true,imaging:[],imagingRaw:'',contactRaw:'',imgFilter:'',consults:[],consultRaw:'',notes:[],noteDraft:{date:todayStr(),text:'',course:''},tasks:[],pending:[],abx:[],watch:[],
   discharge:{edd:'',dispo:'',barriers:'',diagnosis:'',checklist:{},custom:[],medChanges:[],followup:[],ptWatch:[]}};}
 function ensure(p){const t=template();(function merge(a,b){for(const k in b){if(a[k]===undefined)a[k]=b[k];else if(b[k]&&typeof b[k]==='object'&&!Array.isArray(b[k])&&a[k]&&typeof a[k]==='object')merge(a[k],b[k]);}})(p,t);return p;}
@@ -752,6 +754,7 @@ let SAF_TOKEN=0,SAF_CUR=[];
 function safetyCheck(p,delay){if(!p)return;const tok=++SAF_TOKEN;setTimeout(async()=>{if(tok!==SAF_TOKEN)return;
   let fd=null;try{fd=await tplFhirData(p);}catch(e){}if(tok!==SAF_TOKEN||curP()!==p)return;
   const labs=(p.labs||[]).concat(safFhirLabs(fd)),al=safetyEval(p,labs,fd&&fd.source==='cerner'?fd.meds:[]),pend=safPending(p.id,al);
+  try{rwTakeSnap(p,fd);}catch(e){}
   if(pend.length)safetyShow(pend);else safetyClose();},delay==null?150:delay);}
 function rbcAlertCheck(p){safetyCheck(p);}                 // old name, still called from mergeLabs and the lab editor
 function safetyClose(){const d=document.getElementById('safetyAlerts');if(d)d.remove();document.removeEventListener('keydown',safKey,true);}
@@ -1681,7 +1684,7 @@ basics(p){const b='basics.';
      <label class="f">Consultants following<textarea data-b="basics.consultants" rows="2" placeholder="e.g. Cardiology, Ortho">${esc(p.basics.consultants)}</textarea></label></div>`);
 },
 notes(p){autoDraft(p);const d=p.noteDraft;const sorted=p.notes.map((n,i)=>({n,i})).sort((a,b)=>a.n.date<b.n.date?1:-1);
-  return consultSuggestBox(p)+sec('Today’s note',`<div class="phead"><label class="mut">Date ${B('noteDraft.date',d.date,'','date')}</label><button class="sm" onclick="soapTemplate()">Insert SOAP + problem list</button><button class="sm" onclick="draftFromLast()" title="Draft today's note from the last saved note: yesterday's numbers with today's labs, yesterday's plan as things to check">✨ Draft from last note</button><button class="sm" onclick="carryForward()">Copy last note forward</button>${p.watch.length?`<button class="sm" onclick="watchToNote()" title="Add the Watch for items (${p.watch.length}) to this note">+ Watch-for list (${p.watch.length})</button>`:''}</div>
+  return consultSuggestBox(p)+sec('Today’s note',`<div class="phead"><label class="mut">Date ${B('noteDraft.date',d.date,'','date')}</label><button class="sm" onclick="soapTemplate()">Insert SOAP + problem list</button><button class="sm" onclick="insert24h()" title="Prepends an Overnight / 24h Changes summary: new fever, Hb drop, Cr rise, new O2, medication changes">Insert 24h Changes</button><button class="sm" onclick="genSignout()" title="Drafts If / Then contingencies from the problems, labs and Watch for list and copies the hand-off block">Generate Sign-Out</button><button class="sm" onclick="draftFromLast()" title="Draft today's note from the last saved note: yesterday's numbers with today's labs, yesterday's plan as things to check">✨ Draft from last note</button><button class="sm" onclick="carryForward()">Copy last note forward</button>${p.watch.length?`<button class="sm" onclick="watchToNote()" title="Add the Watch for items (${p.watch.length}) to this note">+ Watch-for list (${p.watch.length})</button>`:''}</div>
       ${d.autoFrom&&d.text===d.autoText?'<div class="mut" style="margin-top:6px;font-size:12.5px">✨ Drafted from the last note — yesterday\'s numbers carried forward (→ __ = today\'s value to fill in), yesterday\'s plan as things to check. Edit every line before saving.</div>':''}${tplBar(p)}<textarea data-b="noteDraft.text" rows="14" style="margin-top:6px" placeholder="S / O / A&P …">${esc(d.text)}</textarea>
       <label class="f" style="margin-top:6px">One line for the hospital course (used in handover and discharge summary)${B('noteDraft.course',d.course,'e.g. Febrile overnight; switched ceftriaxone → pip-tazo; CT shows small effusion','text','','style="width:100%"')}</label>
       <div class="actions">${d.editId&&p.notes.some(n=>n.id===d.editId)?`<button class="pri" onclick="addNote()">Update note</button><button onclick="cancelEdit()">Cancel edit</button><span class="mut">Editing the saved note from ${esc(d.date)}</span>`:'<button class="pri" onclick="addNote()">Save note</button>'}</div>`)
@@ -1864,6 +1867,79 @@ VIEWS.problems=function(p){const pr=p.admission.problems=p.admission.problems||[
       <label class="mut" style="display:block;margin-top:6px"><input type="checkbox" data-b="autoProb" ${p.autoProb!==false?'checked':''}> Update automatically when a daily note is saved</label>
       <div class="mut" style="margin-top:4px">Problems come from the admission note (Rebuild) and from the "# Problem: plan" lines in your daily notes (Sync). A plan you type over by hand is not replaced by Sync. The Discharge summary's "Course by problem" is built from this list.</div>`)
     +(res.length?sec(`Resolved problems (${res.length})`,res.map(row).join('')):'');};
+/* ---- Rounding workflow features: UI wiring (the logic is in ../../js/round-workflow.js, window.RW; all state is stored on the patient in 'rounding-notebook-v1' and so in its JSON export) ----
+   1 Insert 24h Changes (Daily notes)   2 low-value care nudges (Watch for)   3 Generate Sign-Out (Daily notes)   4 Awaiting result chips (Tests to review)
+   5 readiness pills + discharge block (Basics)   6 Scores (Problems)   7 goals of care / family log (Basics) */
+async function rwFhir(p){let fd=null;try{fd=await tplFhirData(p);}catch(e){}return fd&&fd.source==='cerner'?fd:null;}
+const rwOpts=(p,fd)=>({now:todayStr(),fhirObs:fd?fd.observations:[],fhirMeds:fd?fd.meds:[],extraLabs:fd?safFhirLabs(fd):[]});
+function rwShow(title,text){try{navigator.clipboard.writeText(text).catch(()=>{});}catch(e){}openModal(title,text,'');toast('Copied to the clipboard.');}
+function rwAppendDraft(p,line){p.noteDraft=p.noteDraft||{date:todayStr(),text:'',course:''};const t=(p.noteDraft.text||'').replace(/\s+$/,'');if(!t.includes(line))p.noteDraft.text=(t?t+'\n':'')+line;}
+/* 1. a snapshot of vitals / labs / meds / O2 per day; the button diffs today against the last earlier day */
+function rwTakeSnap(p,fd){if(!window.RW||!p)return;const s=RW.snapshot(p,rwOpts(p,fd&&fd.source==='cerner'?fd:null)),o=(p.snaps||{})[s.date];if(o&&JSON.stringify(o)===JSON.stringify(s))return;RW.record(p,s);save();}
+async function insert24h(){const p=curP();if(!p||!window.RW)return;const fd=await rwFhir(p),cur=RW.snapshot(p,rwOpts(p,fd)),prev=RW.prior(p,cur.date);
+  const block=prev?RW.changesText(RW.diff(prev,cur),prev.date):'Overnight / 24h Changes:\n- First snapshot saved today; changes will show from tomorrow\n';
+  RW.record(p,cur);p.noteDraft=p.noteDraft||{date:todayStr(),text:'',course:''};p.noteDraft.text=RW.prependBlock(p.noteDraft.text,block);save();renderMain();
+  toast(prev?'Inserted the changes since '+fmt(prev.date)+'.':'No earlier snapshot yet: today\'s is saved to compare against tomorrow.');}
+/* 3. sign-out */
+async function genSignout(){const p=curP();if(!p||!window.RW)return;const fd=await rwFhir(p);rwShow('Sign-out — '+(p.name||p.room||'patient'),RW.signout(p,{now:todayStr(),snap:RW.snapshot(p,rwOpts(p,fd))}));}
+/* 2. nudges */
+let NUDGES_CUR=[];
+function nudgeCards(p){if(!window.RW)return '';NUDGES_CUR=RW.nudges(p,{now:todayStr()});
+  return NUDGES_CUR.length?sec(`Low-value care nudges (${NUDGES_CUR.length})`,NUDGES_CUR.map((n,i)=>`<div class="nudge"><div style="display:flex;gap:8px;align-items:center"><b style="flex:1">${esc(n.title)}</b><button class="sm" onclick="nudgeCopy(${i})">Copy to Plan</button><button class="x" title="Dismiss this nudge" aria-label="Dismiss" onclick="nudgeOff(${i})">✕</button></div><div class="mut">${esc(n.detail)}</div><div style="margin-top:2px">${esc(n.plan)}</div></div>`).join('')):'';}
+function nudgeCopy(i){const n=NUDGES_CUR[i],p=curP();if(!n||!p)return;const line='- '+n.plan;rwAppendDraft(p,line);save();try{navigator.clipboard.writeText(line).catch(()=>{});}catch(e){}toast('Added to today’s note plan and copied.');}
+function nudgeOff(i){const n=NUDGES_CUR[i],p=curP();if(!n||!p)return;p.nudgeOff=p.nudgeOff||{};p.nudgeOff[n.id]=true;save();renderMain();}
+/* 4. loop-closer */
+let LOOP_OPEN=null;
+function loopSync(p){if(!window.RW)return false;const texts=[{date:p.admitDate,from:'adm',text:(p.admission||{}).raw||''}].concat((p.notes||[]).map(n=>({date:n.date,from:n.date,text:n.text||''})));const n=RW.loopMerge(p,RW.loopFind(texts));if(n)save();return n>0;}
+function loopChips(p){if(!window.RW)return '';loopSync(p);const aw=(p.loop||[]).filter(x=>x.status==='Awaiting'),rv=(p.loop||[]).filter(x=>x.status==='Reviewed'),open=aw.find(x=>x.id===LOOP_OPEN);
+  const chip=x=>`<span class="chip" style="display:inline-flex;gap:4px;align-items:center;${LOOP_OPEN===x.id?'background:var(--acc2);border-color:var(--acc)':''}"><span style="cursor:pointer" onclick="loopOpen('${x.id}')" title="Click to enter the result and mark it Reviewed">${x.kind==='consult'?'🩺':'⏳'} ${esc(x.text)}${x.date?` <span class="mut">(${esc(fmt(x.date))})</span>`:''}</span><button class="x" style="font-size:13px;padding:0 3px" title="Not needed: remove it (it will not come back)" aria-label="Remove" onclick="loopRemove('${x.id}')">✕</button></span>`;
+  return sec(`Awaiting result (${aw.length})`,(aw.length?`<div class="chips">${aw.map(chip).join('')}</div>`:'<div class="mut">Nothing awaiting. "Order…", "Rule out…", "Pending…" and "Consult…" in the admission or daily notes appear here.</div>')
+    +(open?`<div class="row" style="margin-top:8px"><b>${esc(open.text)}</b><input id="loopRes" class="grow" placeholder="Result, e.g. no acute bleed" onkeydown="if(event.key==='Enter')loopReview('${open.id}')"><button class="pri sm" onclick="loopReview('${open.id}')">Save · mark Reviewed</button><button class="sm" onclick="loopOpen(null)">Cancel</button></div>`:'')
+    +(rv.length?`<details style="margin-top:6px"><summary class="mut">Reviewed (${rv.length})</summary>${rv.map(x=>`<div class="mut">✓ ${esc(x.text)}${x.result?' — '+esc(x.result):''} <span style="opacity:.7">(${esc(fmt(x.reviewedOn))})</span></div>`).join('')}</details>`:''));}
+function loopOpen(id){LOOP_OPEN=id;renderMain();if(id)setTimeout(()=>{const e=document.getElementById('loopRes');if(e)e.focus();},0);}
+function loopRemove(id){const p=curP(),x=(p.loop||[]).find(y=>y.id===id);if(!x)return;p.loopOff=p.loopOff||[];if(p.loopOff.indexOf(x.key)<0)p.loopOff.push(x.key);p.loop=p.loop.filter(y=>y.id!==id);if(LOOP_OPEN===id)LOOP_OPEN=null;save();renderMain();}
+function loopReview(id){const p=curP(),x=(p.loop||[]).find(y=>y.id===id);if(!x)return;const el=document.getElementById('loopRes'),res=el?el.value.trim():'';
+  x.status='Reviewed';x.result=res;x.reviewedOn=todayStr();LOOP_OPEN=null;
+  const line=`${fmt(x.reviewedOn)}: ${x.text} reviewed${res?' — '+res:''}`,pr=RW.matchProblem(x.text,p.admission.problems);
+  if(pr){const c=(pr.course||'').replace(/\s+$/,'');pr.course=c.split('\n').includes(line)?c:(c?c+'\n':'')+line;}else rwAppendDraft(p,line);
+  const nk=x.text.toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();(p.pending||[]).forEach(t=>{const tn=String(t.test||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();if(tn&&nk&&(tn===nk||tn.indexOf(nk)>=0||nk.indexOf(tn)>=0)){t.status='Reviewed';if(!t.result)t.result=res;}});
+  save();renderMain();toast(pr?'Reviewed. Added to the Course of "'+pr.text+'".':'Reviewed. No matching problem, so the line went to today’s note draft.');}
+/* 5. readiness */
+function rdyData(p){const al=safetyEval(p,p.labs||[],[]).length,prev=RW.prior(p,todayStr()),ch=prev?RW.diff(prev,RW.snapshot(p,{now:todayStr()})):[],rec=(p.consults||[]).reduce((a,c)=>a+c.recs.filter(r=>!r.done).length,0);return RW.readiness(p,{alerts:al,changes:ch,openRecs:rec});}
+function readinessBar(p){if(!window.RW)return '';return `<div class="rdybar">${rdyData(p).map(x=>`<button class="rdy ${x.state}" onclick="rdyCycle('${x.id}')" title="${esc(x.detail)}. Click to override the colour${x.manual?' (set by you; keep clicking to return to automatic)':''}">${esc(x.label)}${x.manual?' ✎':''}<small>${esc(trunc(x.detail,34))}</small></button>`).join('')}
+  <label class="mut" style="margin-left:6px">Target discharge ${B('discharge.edd',p.discharge.edd,'','date','','data-side="1"')}</label><button class="sm" onclick="copyDcBlock()">Copy Discharge Summary Block</button></div>`;}
+function rdyCycle(id){const p=curP();p.ready=p.ready||{};const seq=['','ok','warn','bad'],nx=seq[(seq.indexOf(p.ready[id]||'')+1)%seq.length];if(nx)p.ready[id]=nx;else delete p.ready[id];save();renderMain();}
+function copyDcBlock(){const p=curP();if(!p||!window.RW)return;const d=p.discharge||{};
+  const stopped=(p.admission.meds||[]).filter(m=>m.name&&/stop|discontinu|hold/i.test((m.dc||'')+' '+(m.group||''))).map(m=>(m.dc&&m.dc!=='Continue'?m.dc+': ':'')+medShort(m)+(m.why?' — '+m.why:'')).concat((d.medChanges||[]).filter(x=>/stop|held/i.test(x.type)).map(x=>x.type+': '+x.med+(x.reason?' — '+x.reason:'')));
+  const lab=labGroups(p).filter(x=>x.vals.some(isAbn)).slice(0,8).map(x=>labLine(x,true)),img=imagingLines(p,4,200).map(l=>l.replace(/^- /,'').replace('  <-- not yet reviewed','')),
+    prb=(p.admission.problems||[]).filter(x=>x.text&&(x.status==='Resolved'||String(x.course||'').trim())).slice(0,8).map(x=>{const ls=String(x.course||'').split('\n').filter(Boolean);return x.text+(x.status==='Resolved'?' (resolved'+(x.resolvedOn?' '+fmt(x.resolvedOn):'')+')':'')+(ls.length?': '+ls[ls.length-1]:'');}),
+    fu=(d.followup||[]).map(f=>f.type+': '+(f.what||'')+(f.when?' — '+f.when:'')+(f.status?' ['+f.status+']':'')).concat((p.pending||[]).filter(x=>x.test&&x.status!=='Reviewed').map(x=>'Pending result: '+x.test+(x.expected?' (expected '+fmt(x.expected)+')':''))).concat((p.loop||[]).filter(x=>x.status==='Awaiting').map(x=>'Awaiting: '+x.text));
+  rwShow('Discharge summary block — '+(p.name||'patient'),RW.dischargeBlock(p,{stopped,findings:lab.concat(img,prb),followup:fu}));}
+/* 7. goals of care + family communication */
+function gocSection(p){const b=p.basics||{};return sec('Goals of care & family communication',`<div class="grid2"><label class="f">Substitute Decision-Maker (SDM) name ${B('basics.sdmName',b.sdmName||'','e.g. Ann Wall (daughter)')}</label><label class="f">SDM phone ${B('basics.sdmPhone',b.sdmPhone||'','250-555-0123','tel')}</label><label class="f">Code status confirmed on ${B('basics.codeConfirmed',b.codeConfirmed||'','','date')}</label></div>
+  <label class="f" style="margin-top:6px">Family communication log (one dated line per conversation)<textarea data-b="basics.familyLog" rows="6" placeholder="Dec 2: Spoke with daughter by phone about…">${esc(b.familyLog||'')}</textarea></label>
+  <div class="actions"><button class="sm" onclick="famLogAdd()">+ Dated entry</button><span class="mut">Saved with the patient and included in the JSON backup.</span></div>`);}
+function famLogAdd(){const p=curP();if(!p)return;p.basics.familyLog=(p.basics.familyLog?p.basics.familyLog.replace(/\s+$/,'')+'\n':'')+fmt(todayStr())+': ';save();renderMain();setTimeout(()=>{const t=document.querySelector('[data-b="basics.familyLog"]');if(t){t.focus();t.setSelectionRange(t.value.length,t.value.length);t.scrollTop=t.scrollHeight;}},0);}
+/* 6. scores */
+const SC_OPEN={},SC_HINT={cha:/a-?fib|atrial|flutter/i,hasbled:/a-?fib|atrial|anticoag|bleed/i,curb:/pneumonia|\bcap\b|lung/i,wells:/\bpe\b|embol|dvt/i,meld:/cirrhosis|liver|hepat|varic|ascites/i,at4:/delirium|confus|dementia/i};
+function scoresSection(p){if(!window.RW)return '';p.scores=p.scores||{};const c=RW.scoreContext(p,{}),pr=(p.admission.problems||[]).map((x,i)=>({x,i})).filter(o=>o.x.text&&o.x.status!=='Resolved');
+  return sec('Scores (pre-filled from the chart; adjust any box)',RW.SCORES.map(def=>{const st=RW.scoreState(def.id,c,p.scores[def.id]),dflt=(pr.find(o=>SC_HINT[def.id].test(o.x.text))||pr[0]||{}).i;
+    const rows=st.rows.map(r=>{const tag=r.overridden?'<span class="badge amb" title="You changed this from the automatic value">edited</span>':(r.type==='check'?(r.auto?'<span class="badge grn">auto</span>':''):(r.auto!==''&&r.auto!=null&&r.type==='number'?'<span class="badge grn">auto</span>':''));
+      if(r.type==='check')return `<label class="scrow"><input type="checkbox" data-sc="${def.id}" data-k="${r.k}" ${r.value?'checked':''}> ${esc(r.label)} <span class="mut">(${r.pts})</span> ${tag}</label>`;
+      if(r.type==='number')return `<label class="scrow">${esc(r.label)} <input type="number" step="any" style="width:90px" data-sc="${def.id}" data-k="${r.k}" value="${esc(r.value)}"> <span class="mut">${esc(r.unit||'')}</span> ${tag}</label>`;
+      return `<label class="scrow">${esc(r.label)} <select data-sc="${def.id}" data-k="${r.k}">${r.options.map((o,j)=>`<option value="${j}" ${j===r.value?'selected':''}>${esc(o[0])} (${o[1]})</option>`).join('')}</select> ${tag}</label>`;}).join('');
+    return `<details data-scid="${def.id}" ${SC_OPEN[def.id]?'open':''} style="margin-bottom:6px"><summary><b>${esc(def.name)}</b>: ${st.total==null?'—':st.total} <span class="mut">${esc(st.read)}</span></summary><div style="padding:4px 0 6px 12px">${rows}
+      <div class="actions"><select id="scT-${def.id}">${pr.map(o=>`<option value="${o.i}" ${o.i===dflt?'selected':''}>${esc(trunc(o.x.text,40))}</option>`).join('')||'<option value="">(today’s note draft)</option>'}</select><button class="sm pri" onclick="scoreInsert('${def.id}')">Insert Score</button><button class="sm" onclick="scoreReset('${def.id}')">Reset to auto</button></div></div></details>`;}).join('')+'<div class="mut">Decision support only: check the inputs. Age, vitals, labs and history are read from the notes and labs.</div>',false);}
+function scoreInsert(id){const p=curP();if(!p||!window.RW)return;const st=RW.scoreState(id,RW.scoreContext(p,{}),(p.scores||{})[id]);if(st.total==null){toast('Fill in the inputs first.');return;}
+  const sel=document.getElementById('scT-'+id),i=sel&&sel.value!==''?+sel.value:-1,pr=i>=0?p.admission.problems[i]:null,txt=st.text;
+  if(pr)pr.plan=!pr.plan?txt:pr.plan.includes(txt)?pr.plan:pr.plan.replace(/[\s;]+$/,'')+'; '+txt;else rwAppendDraft(p,'- '+txt);
+  try{navigator.clipboard.writeText(txt).catch(()=>{});}catch(e){}save();renderMain();toast(pr?'Added to the plan of "'+pr.text+'" and copied.':'Added to today’s note draft and copied.');}
+function scoreReset(id){const p=curP();if(p&&p.scores)delete p.scores[id];save();renderMain();}
+document.addEventListener('change',e=>{const t=e.target;if(!t||!t.dataset||!t.dataset.sc)return;const p=curP();if(!p)return;p.scores=p.scores||{};const o=p.scores[t.dataset.sc]=p.scores[t.dataset.sc]||{};o[t.dataset.k]=t.type==='checkbox'?t.checked:t.type==='number'?t.value:+t.value;save();renderMain();});
+document.addEventListener('toggle',e=>{const d=e.target;if(d&&d.dataset&&d.dataset.scid)SC_OPEN[d.dataset.scid]=d.open;},true);
+/* put the pieces on the existing tabs */
+(function(){const w=(k,f)=>{const o=VIEWS[k];VIEWS[k]=function(p){return f(o,p);};};
+  w('watch',(o,p)=>nudgeCards(p)+o(p));w('pending',(o,p)=>loopChips(p)+o(p));w('basics',(o,p)=>readinessBar(p)+o(p)+gocSection(p));w('problems',(o,p)=>o(p)+scoresSection(p));})();
 VIEWS.imaging=function(p){p.imaging=p.imaging||[];const flt=p.imgFilter||'';
   const mods=[...new Set(p.imaging.map(x=>x.mod))];
   const list=p.imaging.map((x,i)=>({x,i})).filter(({x})=>!flt||(flt==='__rev'?!x.reviewed:flt==='__fu'?!!x.followup:x.mod===flt)).sort((a,b)=>(b.x.date||'9').localeCompare(a.x.date||'9'));
