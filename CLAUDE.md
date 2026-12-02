@@ -4,6 +4,11 @@
 - Do NOT run Playwright/browser tests or update `CLAUDE.md` unless the user explicitly asks for them in the prompt.
 - Always push completed commits directly to `main`.
 
+## Data Priority Rule
+- When pulling patient vitals, labs, medications, allergies, or clinical context in any module, always check live cached Cerner FHIR resources (`Observation`, `MedicationRequest`, `MedicationStatement`, `AllergyIntolerance`, `Condition`) first, and fall back to regex parsing the pasted admission history text if FHIR data is absent or running in standalone mode.
+- For home/pre-admission medications (e.g., GDMT, diabetes meds), merge `MedicationStatement` and `MedicationRequest` with the pasted admission medication list so un-reconciled Day 1 home meds are never missed.
+- Leave placeholders as `[__]` when a value is genuinely absent from both FHIR and the pasted admission note rather than guessing or displaying `null`/`undefined`.
+
 # Project: Hospitalist Toolkit (Cerner PowerChart SMART on FHIR)
 - **GitHub Repo:** https://github.com/wdlexan/cerner-smart-apps
 - **Live URL:** https://wdlexan.github.io/cerner-smart-apps/hospitalist-toolkit/index.html
