@@ -108,6 +108,7 @@ table.mt .badge{font-size:10px;margin:0 0 0 3px}
 table.mt tr.mchg td{background:#fdecea}
 @media print{header,aside,.tabs,.actions,#datapanel{display:none}}
 .tplbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:2px 0 6px}.tplpill{display:inline-flex;border:1px solid #bfdfe4;border-radius:14px;overflow:hidden;background:var(--acc2)}.tplpill button{border:0;background:transparent;color:var(--acc);font-size:12px;padding:3px 9px;cursor:pointer}.tplpill .tplcp{border-left:1px solid #bfdfe4;padding:3px 7px}.tplpill button:hover{background:#d4ebef}
+.labv{cursor:pointer;border-bottom:1px dashed var(--mut)}.labv:hover,.labv:focus{background:var(--acc2);outline:none}.labin{padding:1px 4px;font:inherit;width:auto}
 </style>
 <script src="../../js/diagnosis-templates.js?v=20261202c"></script>
 </head>
@@ -649,7 +650,7 @@ function freeLabs(text,date){const out=[];if(!date)return out;
       if(sh){let v=parseFloat(sh[1]);if(/dl/i.test(sh[2]||'')||v<30)v=Math.round(v*100)/10;out.push({name:'Hemoglobin',value:String(v),unit:'g/L',flag:v<120?'Low':v>170?'High':'',date,time:'',src:'note'});return;}}
     if(found.length>=2||(found.length&&ua)){out.push(...found);if(ua)out.push({name:'Urinalysis',value:ua,unit:'',flag:/\d\+|positive|nitrite/i.test(ua)?'Abnormal':'',date,time:'',src:'note'});}});
   return out;}
-function mergeLabs(p,list){let n=0;const added=[];list.forEach(l=>{if(!p.labs.some(x=>x.name.toLowerCase()===l.name.toLowerCase()&&x.date===l.date&&x.time===l.time&&x.value===l.value)){p.labs.push(l);n++;added.push(l);}});try{rbcAlertCheck(p,added);}catch(e){}return n;}
+function mergeLabs(p,list){let n=0;const added=[];list.forEach(l=>{if(!p.labs.some(x=>labSame(x,l))){p.labs.push(l);n++;added.push(l);}});try{rbcAlertCheck(p,added);}catch(e){}return n;}
 /* ---- Red cell transfusion alert: newest Hb < 70 g/L, or < 80 g/L when cardiac disease/ACS is in the admission note or notes ---- */
 const RBC_HB=/^(?:h(?:a)?emoglobin|hgb|hb)$/i,RBC_CARD=/\b(?:ACS|NSTEMI|STEMI|acute coronary|unstable angina|coronary artery disease|CAD|ischemic heart|ischaemic heart|myocardial infarct\w*)\b|\bMI\b/;
 function hbGL(l){let v=parseFloat(l.value);if(isNaN(v))return null;if(/g\s*\/\s*dl/i.test(l.unit||'')||v<30)v*=10;return Math.round(v);}
@@ -669,6 +670,39 @@ function rbcAlertClose(){const d=document.getElementById('rbcAlert');if(d)d.remo
 function rbcAlertCopy(){const d=document.getElementById('rbcAlert');const p=curP();if(!d||!p)return;const line=d.dataset.line;
   p.noteDraft=p.noteDraft||{date:todayStr(),text:'',course:''};if(!p.noteDraft.text.includes(line))p.noteDraft.text=(p.noteDraft.text?p.noteDraft.text.replace(/\s+$/,'')+'\n':'')+line;
   p.tasks.push({cat:'Other',text:line,due:todayStr(),done:false});save();rbcAlertClose();renderMain();toast('Added to Daily note draft and To-do.');}
+/* ---- Labs tab: click a value or date to edit it by hand (to test an alert or override a result) ----
+   The edit is stored on the lab itself in p.labs (so it is saved per patient in localStorage and carried by TKSyncNotebook / notebook-open.js, which copy p.labs to the
+   chart tabs): l.orig keeps the original value / flag / date / time, l.edited marks it. H/L is re-checked against typical adult ranges (FREE_LABS; UNVERIFIED);
+   a test with no range or an unrecognised unit has its flag cleared. Reset restores l.orig. */
+function labSame(x,l){return x.name.toLowerCase()===l.name.toLowerCase()&&((x.date===l.date&&x.time===l.time&&x.value===l.value)||(!!x.orig&&x.orig.date===l.date&&x.orig.time===l.time&&x.orig.value===l.value));}
+function labReflag(l){const nm=String(l.name||''),rule=FREE_LABS.find(r=>r[0].test(nm)&&!(r[1]==='Hemoglobin'&&/a1c/i.test(nm)));if(!rule)return {flag:'',note:'No reference range on file'};   /* "Hemoglobin A1c" is not Hb */
+  let v=parseFloat(String(l.value).replace(/^[<>]=?/,''));if(isNaN(v))return {flag:'',note:'Not a number'};
+  const lu=String(l.unit||'').toLowerCase().replace(/\s+/g,''),ru=String(rule[2]).toLowerCase().replace(/\s+/g,'');
+  if(rule[1]==='Hemoglobin'){if(/g\/dl/.test(lu)||(!lu&&v<30))v*=10;else if(lu&&!/g\/l/.test(lu))return {flag:'',note:'Unit '+l.unit+' not recognised'};}
+  else if(rule[1]==='Creatinine'&&/mg\/dl/.test(lu))v*=88.4;
+  else if(lu&&!(lu.includes(ru)||ru.includes(lu)))return {flag:'',note:'Unit '+l.unit+' differs from the reference unit '+rule[2]};
+  return {flag:rule[3]!=null&&v<rule[3]?'Low':rule[4]!=null&&v>rule[4]?'High':'',note:''};}
+function labRestore(l){const o=l.orig;if(!o)return;l.value=o.value;l.flag=o.flag;l.date=o.date;l.time=o.time;if(o.src)l.src=o.src;else delete l.src;delete l.orig;delete l.edited;delete l.flagNote;}
+/* apply one edit; true when something changed (the page is re-rendered and the alerts re-checked) */
+function labCommit(idx,f,raw){const p=curP(),l=p&&p.labs[idx];if(!l)return false;raw=String(raw==null?'':raw).trim().slice(0,20);
+  const snap=()=>{if(!l.orig)l.orig={value:l.value,flag:l.flag||'',date:l.date,time:l.time,src:l.src||''};};
+  if(f==='value'){if(!raw||raw===String(l.value))return false;snap();l.value=raw;const r=labReflag(l);l.flag=r.flag;l.flagNote=r.note;l.edited=true;}
+  else if(f==='date'){if(!/^\d{4}-\d{2}-\d{2}$/.test(raw)||raw===l.date)return false;snap();l.date=raw;delete l.src;l.edited=true;}
+  else return false;
+  if(l.orig&&l.value===l.orig.value&&l.date===l.orig.date)labRestore(l);      // typed the original back: no longer an edit
+  save();render();try{rbcAlertCheck(p,[l]);}catch(e){}
+  toast(l.edited?`${l.name} ${f==='date'?'date':'value'} changed by hand${f==='value'?' to '+l.value+(l.flag?' ('+l.flag+')':'')+' — flags and alerts re-checked':''}. ↺ restores the original.`:`${l.name} is back to its original value.`);return true;}
+function labReset(idx){const p=curP(),l=p&&p.labs[idx];if(!l||!l.edited)return;labRestore(l);save();render();toast(`${l.name} restored to ${l.value}.`);}
+function labsResetAll(){const p=curP();if(!p)return;const n=p.labs.filter(l=>l.edited).length;if(!n)return;if(!confirmArm('labsreset'))return;p.labs.forEach(l=>{if(l.edited)labRestore(l);});save();render();toast(n+' edited lab'+(n>1?'s':'')+' restored to the original values.');}
+function labEditStart(el){const p=curP(),idx=+el.dataset.lab,f=el.dataset.f,l=p&&p.labs[idx];if(!l)return;
+  const inp=document.createElement('input');inp.className='labin';inp.setAttribute('aria-label',f==='date'?'Lab date':'Lab value');
+  if(f==='date'){inp.type='date';inp.value=l.date||'';}else{inp.type='text';inp.setAttribute('inputmode','decimal');inp.size=Math.max(5,String(l.value).length+1);inp.value=l.value;}
+  let done=false;const finish=ok=>{if(done)return;done=true;if(ok&&labCommit(idx,f,inp.value))return;renderMain();};
+  inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();finish(true);}else if(e.key==='Escape'){e.preventDefault();finish(false);}});
+  inp.addEventListener('blur',()=>finish(true));
+  el.replaceWith(inp);inp.focus();if(f!=='date'&&inp.select)inp.select();}
+document.addEventListener('click',e=>{const el=e.target.closest&&e.target.closest('[data-lab]');if(el&&el.closest('#main'))labEditStart(el);});
+document.addEventListener('keydown',e=>{const t=e.target;if((e.key==='Enter'||e.key===' ')&&t&&t.matches&&t.matches('span[data-lab]')){e.preventDefault();labEditStart(t);}});
 function labGroups(p){const g={};p.labs.forEach(l=>{const k=l.name.toLowerCase();(g[k]=g[k]||{name:l.name,unit:l.unit,vals:[]}).vals.push(l);});
   return Object.values(g).map(x=>{x.vals.sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time));x.latest=x.vals[0];x.first=x.vals[x.vals.length-1];return x;});}
 const isAbn=l=>!!l.flag&&!/^normal$/i.test(l.flag);
@@ -1514,12 +1548,14 @@ meds(p){tidyMeds(p);const ms=p.admission.meds;
 },
 labs(p){const gs=labGroups(p);const show=p.labsAbnOnly?gs.filter(x=>x.vals.some(isAbn)):gs;
   const cell=l=>`<span class="${isAbn(l)?(/Critical/.test(l.flag)?'flag red':'flag amb'):''}">${esc(l.value)}${l.flag?' '+esc(/Critical/.test(l.flag)?l.flag:l.flag[0]):''}</span>`;
+  const ix=l=>p.labs.indexOf(l);
+  const eb=l=>l.edited?` <span class="badge amb" title="${esc('Edited by you'+(l.orig?' (was '+l.orig.value+(l.orig.flag?' '+l.orig.flag[0]:'')+')':'')+'. '+(l.flagNote?l.flagNote+', so the H/L flag was cleared.':'H/L re-checked against typical adult ranges.'))}">edited</span><button class="x" style="font-size:13px;padding:0 3px" title="Restore the original value" aria-label="Restore the original value" onclick="labReset(${ix(l)})">↺</button>`:'';
   const arrow=x=>{if(x.vals.length<2)return '';const a=parseFloat(x.vals[1].value),b=parseFloat(x.latest.value);if(isNaN(a)||isNaN(b)||a===b)return '→';return b>a?'↑':'↓';};
   return sec(`Lab results (${gs.length} tests)`,gs.length?`<label class="mut"><input type="checkbox" data-b="labsAbnOnly" ${p.labsAbnOnly?'checked':''}> Abnormal only</label>
       <div style="overflow:auto"><table style="border-collapse:collapse;width:100%;margin-top:6px;font-size:13px"><tr style="text-align:left;color:var(--mut)"><th style="padding:4px">Test</th><th>Latest</th><th></th><th>Date</th><th>Earlier values (newest first)</th></tr>
-      ${show.map(x=>`<tr style="border-top:1px solid var(--line)"><td style="padding:4px"><b>${esc(x.name)}</b> <span class="mut">${esc(x.unit||'')}</span></td><td>${cell(x.latest)}</td><td>${arrow(x)}</td><td class="mut">${fmt(x.latest.date)} ${esc(x.latest.time)}${x.latest.src==='note'?' <span class="badge" title="No date was written with this result: the admission date (admission note) or the day it was pasted (Labs box) is used. Check it.">date from note</span>':''}</td>
+      ${show.map(x=>`<tr style="border-top:1px solid var(--line)"><td style="padding:4px"><b>${esc(x.name)}</b> <span class="mut">${esc(x.unit||'')}</span></td><td><span class="labv" data-lab="${ix(x.latest)}" data-f="value" tabindex="0" role="button" title="Click to edit this value (to override it or test an alert)">${cell(x.latest)}</span>${eb(x.latest)}</td><td>${arrow(x)}</td><td class="mut"><span class="labv" data-lab="${ix(x.latest)}" data-f="date" tabindex="0" role="button" title="Click to edit the date">${fmt(x.latest.date)}</span> ${esc(x.latest.time)}${x.latest.src==='note'?' <span class="badge" title="No date was written with this result: the admission date (admission note) or the day it was pasted (Labs box) is used. Check it.">date from note</span>':''}</td>
         <td>${x.vals.slice(1,6).map(l=>`${cell(l)} <span class="mut">${fmt(l.date)}</span>`).join(' · ')}</td></tr>`).join('')}</table></div>
-      <div class="actions"><button class="sm" onclick="clearLabs()">Clear all labs</button></div>`:'<div class="mut">No lab results yet. Labs in the admission note are read when you press Summarize admission, or paste more below.</div>')
+      <div class="actions"><button class="sm" onclick="clearLabs()">Clear all labs</button>${p.labs.some(l=>l.edited)?`<button class="sm" onclick="labsResetAll()" title="Put every hand-edited value and date back to what was read from the chart or note">Reset Labs (${p.labs.filter(l=>l.edited).length} edited)</button>`:''}<span class="mut">Click a value or date to edit it.</span></div>`:'<div class="mut">No lab results yet. Labs in the admission note are read when you press Summarize admission, or paste more below.</div>')
   +sec('Paste lab results',`<textarea data-b="labsRaw" rows="5" placeholder="Paste results, e.g. from Results Review or a note: Sodium 128 mmol/L Low 23/11/26 04:25:00">${esc(p.labsRaw)}</textarea><div class="actions"><button class="pri" onclick="readLabsBox()">Read labs</button><button onclick="document.getElementById('labShotFile').click()">📷 Read a screenshot</button><button onclick="curP().labsRaw='';save();renderMain();">Clear box</button><input type="file" id="labShotFile" accept="image/*" multiple style="display:none" onchange="labShotFiles(this.files);this.value=''"><span class="mut">Adds to the table; duplicates are skipped. Day/month order is checked against the admission dates.</span></div>
      <div id="labShotZone" tabindex="0" title="Click here, then press Ctrl+V" class="mut" style="border:2px dashed var(--line);border-radius:8px;padding:12px;text-align:center;margin-top:8px" ondragover="event.preventDefault()" ondrop="event.preventDefault();labShotFiles(event.dataTransfer.files)">📷 Or press <b>Ctrl+V</b> on this tab to paste a lab screenshot (Results Review, flowsheet or a note), or drop image files here. It's read in this browser and nothing is sent anywhere. The text goes into the box above so you can check the numbers before pressing <b>Read labs</b>.</div>`,!gs.length);
 },
