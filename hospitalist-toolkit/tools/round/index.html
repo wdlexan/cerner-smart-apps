@@ -74,6 +74,9 @@ label.f input,label.f select,label.f textarea{font-size:14px}
 .flag.red{background:var(--redbg);color:var(--red)}
 .flag.amb{background:var(--ambbg);color:var(--amb)}
 .flag.grn{background:var(--grnbg);color:var(--grn)}
+.iso{display:inline-block;font-size:11px;font-weight:700;padding:1px 8px;border-radius:9px;margin:0 3px 2px 0;white-space:nowrap}
+.iso.con{background:#fff3c4;color:#8a5a00;border:1px solid #f0c75e}.iso.drp{background:#dbeafe;color:#1d4ed8;border:1px solid #93c5fd}.iso.air{background:#fde2e8;color:#b4123a;border:1px solid #f4a3b8}.iso.neu{background:#ede4fb;color:#6b3fb5;border:1px solid #c7b0ee}.iso.oth{background:#eef1f3;color:var(--mut);border:1px solid var(--line)}
+@media print{.iso{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 .bar{height:8px;background:#eef1f3;border-radius:5px;overflow:hidden;width:160px}
 .bar>i{display:block;height:100%;background:var(--acc)}
 .chips{display:flex;flex-wrap:wrap;gap:5px}
@@ -120,7 +123,7 @@ table.mt tr.mchg td{background:#fdecea}
 <script src="../../js/physio-tracker.js?v=20261202g"></script>
 <script src="../../js/discharge-barriers.js?v=20261202h"></script>
 <script src="../../js/followup-needed.js?v=20261202b"></script>
-<script src="../../js/baseline-sdoh.js?v=20261202g"></script>
+<script src="../../js/baseline-sdoh.js?v=20261202h"></script>
 </head>
 <body>
 <header>
@@ -1163,7 +1166,8 @@ function summarizeAdmission(){const p=curP();labCtx(p);const raw=p.admission.raw
   const dm=parseDemo(raw);['dob','phn','mrn','address','phone','cell'].forEach(k=>{if(dm[k]&&(!p[k]||(k==='address'&&dm[k].startsWith(p[k])&&dm[k].length>p[k].length)))p[k]=dm[k];});if(!p.age&&p.dob)p.age=ageFrom(p.dob);
   if(!p.age&&r.age)p.age=r.age;if(!p.sex&&r.sex)p.sex=r.sex;if(!p.reason&&r.cc)p.reason=r.cc;
   if(dm.name&&!p.name)p.name=dm.name;if(dm.sex&&!p.sex)p.sex=dm.sex;if(dm.age&&!p.age)p.age=dm.age;
-  p.basics=p.basics||{};if(!String(p.basics.contacts||'').trim()){const cl=raw.split(/\r?\n/).filter(l=>/\b(?:emergency contact|next of kin|NOK|SDM|substitute decision)\b/i.test(l)&&PHONE_RE.test(l));if(cl.length){try{const cs=parseContacts(cl.slice(0,3).join('\n'));if(cs.length)p.basics.contacts=cs.map(c=>c.line).join('\n');}catch(e){}}}
+  p.basics=p.basics||{};if(!p.basics.isolation&&typeof BS!=='undefined'&&BS.isolation){const iso=BS.isolation(raw);if(iso)p.basics.isolation=iso;}
+  if(!String(p.basics.contacts||'').trim()){const cl=raw.split(/\r?\n/).filter(l=>/\b(?:emergency contact|next of kin|NOK|SDM|substitute decision)\b/i.test(l)&&PHONE_RE.test(l));if(cl.length){try{const cs=parseContacts(cl.slice(0,3).join('\n'));if(cs.length)p.basics.contacts=cs.map(c=>c.line).join('\n');}catch(e){}}}
   const mm=applyMOST(p,raw);if(!p.basics.code&&r.code)p.basics.code=r.code;if(!p.basics.allergies&&r.allergies)p.basics.allergies=r.allergies;
   if(r.meds.length){const mine=p.admission.meds.filter(m=>m.added||m.src);p.admission.meds=r.meds.concat(mine.filter(m=>!medOnList(r.meds,m)));}const nl=mergeLabs(p,r.labs);applyVTE(p,raw);const ab=abxFromOrders(p);if(ab.length)setTimeout(()=>toast('Antibiotics recorded from the orders: '+ab.join(', ')),2600);
   const reps=imagingFromNote(raw);let ni=0;p.imaging=p.imaging||[];reps.forEach(x=>{const k=(x.date+'|'+x.impression.slice(0,80)).toLowerCase();if(!p.imaging.some(y=>(y.date+'|'+(y.impression||'').slice(0,80)).toLowerCase()===k)){p.imaging.push(x);ni++;}});
@@ -1506,8 +1510,8 @@ function renderSide(){
    so older patients pick up new reading rules without pressing Summarize again. Never overwrites. */
 function backfill(p){if(!p||!p.admission||!(p.admission.raw||'').trim()||(p._fillV||0)>=BF_VER)return;
   try{const dm=parseDemo(p.admission.raw);['dob','phn','mrn','address','phone','cell'].forEach(k=>{if(dm[k]&&!p[k])p[k]=dm[k];});
-    if(!p.basics.code)applyMOST(p,p.admission.raw);applyVTE(p,[p.admission.raw].concat((p.notes||[]).map(n=>n.text||'')).join('\n'));abxFromOrders(p);p.labs=(p.labs||[]).filter(l=>!/^(?:[munpµ]?(?:mol|g|L|mL|U|IU)\b|mmol|umol|mL\/|g\/L|mg\/L|ng\/L|U\/L|x?10\*)/i.test(l.name||''));p._fillV=BF_VER;save();}catch(e){}}
-const BF_VER=5;
+    if(!p.basics.code)applyMOST(p,p.admission.raw);if(!p.basics.isolation&&typeof BS!=='undefined'&&BS.isolation){const iso=BS.isolation(p.admission.raw);if(iso)p.basics.isolation=iso;}applyVTE(p,[p.admission.raw].concat((p.notes||[]).map(n=>n.text||'')).join('\n'));abxFromOrders(p);p.labs=(p.labs||[]).filter(l=>!/^(?:[munpµ]?(?:mol|g|L|mL|U|IU)\b|mmol|umol|mL\/|g\/L|mg\/L|ng\/L|U\/L|x?10\*)/i.test(l.name||''));p._fillV=BF_VER;save();}catch(e){}}
+const BF_VER=6;
 function renderMain(){
   const M=document.getElementById('main');if(S.view==='list'){M.innerHTML=listView();compactList(M);return;}if(S.view==='nurses'){M.innerHTML=nursesView();return;}
   const p=curP();backfill(p);if(p&&syncAdmTests(p))save();if(p){const lc=scanLines(p);if(lc.length)setTimeout(()=>toast('Lines from notes: '+lc.join(', ')),50);}
@@ -1688,7 +1692,7 @@ basics(p){const b='basics.';
      <label class="f">Code status (MOST)<select data-b="basics.code">${opt([['','Not documented'],'M1','M2','M3','C0','C1','C2',p.basics.code&&!['M1','M2','M3','C0','C1','C2'].includes(p.basics.code)?p.basics.code:null].filter(Boolean),p.basics.code)}</select>${p.basics.codeDetail?`<span class="mut" style="font-size:11px;display:block">From chart: ${esc(p.basics.codeDetail)}</span>`:''}<button class="sm" type="button" style="margin-top:4px" onclick="readMOSTNow()" title="Read the MOST level from the admission note and daily notes">Read MOST from notes</button></label>
      <label class="f">Allergies ${B(b+'allergies',p.basics.allergies,'NKDA / list')}</label>
      <label class="f">VTE prophylaxis<select data-b="basics.vte">${opt([['','Not yet addressed'],'LMWH','UFH','DOAC (therapeutic)','Warfarin','Mechanical only','Contraindicated (bleeding)','Not needed — ambulating'],p.basics.vte)}</select>${p.basics.vteDetail?`<span class="mut" style="font-size:11px;display:block">From chart: ${esc(p.basics.vteDetail)}</span>`:''}${vteRenalWarn(p)?`<span class="flag red" style="display:block;margin-top:4px;white-space:normal">⚠ ${esc(vteRenalWarn(p))}</span>`:''}<button class="sm" type="button" style="margin-top:4px" onclick="readVTENow()" title="Read VTE prophylaxis from the hospital orders and the notes">Read VTE from chart</button></label>
-     <label class="f">Isolation<select data-b="basics.isolation">${opt([['','None'],'Contact','Droplet','Droplet/contact','Airborne','Contact plus (C. diff)'],p.basics.isolation)}</select></label>
+     <label class="f">Isolation<select data-b="basics.isolation">${(()=>{const L=['Standard','Contact','Droplet','Droplet/contact','Airborne','Airborne/contact','Contact plus (C. diff)','Neutropenic'],v=p.basics.isolation;return opt([['','None'],...L,...(v&&!L.includes(v)?[v]:[])],v);})()}</select></label>
      <label class="f">Diet / swallow ${B(b+'diet',p.basics.diet,'e.g. Minced, mildly thick; NPO')}</label>
      <label class="f">Mobility<select data-b="basics.mobility">${opt([['','Not assessed'],'Independent','Walker / cane','1 assist','2 assist','Lift / bed-bound','PT assessing'],p.basics.mobility)}</select></label>
      <label class="f">Mobility notes ${B(b+'mobilityNote',p.basics.mobilityNote,'e.g. PT: needs 4WW, stairs at home')}</label>
@@ -2171,6 +2175,17 @@ function abbr(t){t=String(t||'');ABBR.forEach(([re,v])=>{t=t.replace(re,v);});t=
 function headOnly(t){return String(t||'').replace(/^\s*(?:#\s*\d*[.)]?|\d+[.)]|[-•*])\s*/,'').split(/\s*(?::|;|\s[-–—]\s|\(|,\s*(?=(?:on|for|plan|cont|start|stop|hold|s\/p|baseline|last|recent|eGFR|Cr|EF|LVEF|A1c|HbA1c|managed|treated|followed|diet|well|poorly|previously|diagnosed|dx)\b))/i)[0].trim();}
 function pmhxItems(p,r){let src=r.pmhx;if(!src&&p.admission.raw){const m=String(p.admission.raw).match(/(?:^|\n)\s*(?:past medical history|pmhx|pmh)\s*[:\-]?\s*\n?([\s\S]*?)(?:\n\s*\n|\n\s*[A-Z][A-Za-z \/&]{2,40}:)/i);if(m)src=m[1].replace(/\n/g,';');}
   return [...new Set(String(src||'').split(/\s*[;\n]\s*|\s*,\s+(?=[A-Z])/).map(x=>abbr(headOnly(x))).filter(x=>x.length>1))];}
+/* Isolation pills for the patient list: Airborne = red, Droplet = blue, Contact (incl. C. diff) = amber, Neutropenic = purple.
+   Empty / None / Standard (and old patients with no value) = a muted dash. Never throws. */
+function isoPills(v){v=String(v==null?'':v).trim();
+  if(!v||/^(?:none|standard|routine|routine practices|nil|no|n\/?a|-|—|–)$/i.test(v))return '<span class="mut" title="Standard / no added precautions">—</span>';
+  const f=[];
+  if(/airborne|\bTB\b|tubercul|negative[- ]pressure|\bN95\b/i.test(v))f.push(['air','Airborne']);
+  if(/droplet/i.test(v))f.push(['drp','Droplet']);
+  if(/contact|c\.?\s?diff|clostrid|\bMRSA\b|\bVRE\b|\bESBL\b|\bCPE\b|\bCRE\b/i.test(v))f.push(['con',/c\.?\s?diff|clostrid/i.test(v)?'Contact+ (C. diff)':'Contact']);
+  if(/neutropeni|protective|reverse/i.test(v))f.push(['neu','Neutropenic']);
+  if(!f.length)f.push(['oth',trunc(v,18)]);
+  return f.map(x=>`<span class="iso ${x[0]}" title="${esc(v)}">${esc(x[1])}</span>`).join('');}
 /* contacts for the list: Basics → contacts, else NOK / SDM / emergency-contact lines in the admission note */
 const PHONE_RE=/(?:\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}(?:\s*(?:x|ext\.?)\s*\d{1,5})?/i;
 function contactItems(p){let src=String((p.basics||{}).contacts||'').trim(),fromNote=false;
@@ -2236,7 +2251,7 @@ function listView(){const t=todayStr(),we=S.settings.weekEnd;S.patients.filter(p
     const km=keyMeds(p);const gN=parseFloat(r.gfr);
     const lineCell=re=>(b.lines||[]).filter(l=>re.test(l.type||'')).map(l=>{const d=l.inserted?diff(l.inserted,t)+1:null;return `${esc(l.type)}${d?` <span class="flag ${/foley/i.test(l.type)&&d>=3?'amb':''}" style="font-size:10.5px">d${d}</span>`:''}`;}).join('<br>');
     return `<tr>
-      <td><b>${esc(r.location||'—')}</b>${r.isolation?`<div class="flag amb" style="font-size:10.5px">${esc(r.isolation)}</div>`:''}</td>
+      <td><b>${esc(r.location||'—')}</b></td>
       <td>${esc(r.age)}${r.sex?' '+esc(r.sex):''}</td>
       <td><a href="#" onclick="listOpenP('${p.id}');return false"><b>${esc(r.name||'Unnamed')}</b></a>${r.mrn?`<div class="mut">${esc(r.mrn)}</div>`:''}</td>
       <td class="lrn">${nurseCell(p)}</td>
@@ -2249,6 +2264,7 @@ function listView(){const t=todayStr(),we=S.settings.weekEnd;S.patients.filter(p
       <td>${yesNo(r.fp)}</td>
       <td class="lrsn">${esc(trunc(abbr(r.reason),140))||'<span class="mut">—</span>'}</td>
       <td class="liss">${probs.length?'<ul>'+probs.map(x=>`<li>${esc(trunc(abbr(headOnly(x.text)),50))}${x.status!=='Active'?` <span class="mut">(${esc(x.status.toLowerCase())})</span>`:''}</li>`).join('')+'</ul>':'<span class="mut">—</span>'}</td>
+      <td class="lsm liso">${isoPills(r.isolation)}</td>
       <td class="liss lpmh">${pm.length?'<ul>'+pm.map(x=>`<li>${esc(trunc(x,40))}</li>`).join('')+'</ul>':'<span class="mut">—</span>'}</td>
       <td class="lmed">${km.map(m=>`<div><span class="badge ${m.red?'red':''}" style="margin:0 3px 2px 0">${esc(m.cls)}</span>${esc(m.txt)}</div>`).join('')||'<span class="mut">—</span>'}</td>
       <td class="liv">${(()=>{const ln=lineCell(/PIV|PICC|central|midline|IV\b|CVC/i);const fl=(p.admission.meds||[]).filter(m=>isIVF(m)&&!/^Stopped|^Held/.test(m.dc||''));
@@ -2261,7 +2277,7 @@ function listView(){const t=todayStr(),we=S.settings.weekEnd;S.patients.filter(p
      <div class="actions plist-actions" style="margin:0"><select title="Row size" onchange="S.listDense=this.value;save();renderMain()">${opt([['','Compact rows (~4 cm)'],['full','Full rows']],S.listDense||'')}</select><select onchange="S.listHide=this.value;save();renderMain()">${opt([['','Show to-dos and tests'],['r','Show to-dos only'],['t','Show tests only'],['tr','Hide both']],hide)}</select>
      ${LIST_UNDO?'<button onclick="listUndo()">↶ Undo last tick</button>':''}<button onclick="window.print()">🖨 Print</button><button onclick="exportList()" title="Download as an Excel file in your VGH list format">📄 Excel</button><button class="pri" onclick="closeList()">Close list</button></div></div>
      <div class="mut" style="margin:4px 0 8px">${nT} open to-do${nT===1?'':'s'} · ${nR} test${nR===1?'':'s'} to review. Tick a box when it's done and it disappears (it stays in the patient's chart as done / reviewed). Click a name to open the patient.</div>
-     ${act.length?`<div style="overflow-x:auto"><table class="plist ${S.listDense==='full'?'':'compact'}"><thead><tr><th>Room</th><th>Age</th><th>Patient</th><th>RN</th><th>Contact</th><th>Admit</th><th class="lsm">MOST</th><th class="lsm">Allergy</th><th class="lsm">GFR</th><th class="lsm">VTEp</th><th>FP</th><th>Admission reason</th><th>Active problems</th><th>PMHx</th><th>Key meds</th><th>IV</th><th>Foley</th>${hide.includes('t')?'':'<th>To do</th>'}${hide.includes('r')?'':'<th>Tests to review</th>'}</tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="mut">No patients on My list yet.</div>'}</div>`;}
+     ${act.length?`<div style="overflow-x:auto"><table class="plist ${S.listDense==='full'?'':'compact'}"><thead><tr><th>Room</th><th>Age</th><th>Patient</th><th>RN</th><th>Contact</th><th>Admit</th><th class="lsm">MOST</th><th class="lsm">Allergy</th><th class="lsm">GFR</th><th class="lsm">VTEp</th><th>FP</th><th>Admission reason</th><th>Active problems</th><th class="lsm">Isolation</th><th>PMHx</th><th>Key meds</th><th>IV</th><th>Foley</th>${hide.includes('t')?'':'<th>To do</th>'}${hide.includes('r')?'':'<th>Tests to review</th>'}</tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="mut">No patients on My list yet.</div>'}</div>`;}
 
 /* ---- Nurse assignments: drop a screenshot of the assignment list, match each row to a patient by room (or last name) ---- */
 const normRoom=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');

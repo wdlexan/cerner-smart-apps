@@ -129,11 +129,31 @@
     return { fields: t.trim() ? fieldsFrom(t) : {}, chips: ch, lang };
   };
   /* write an extraction into p.baseline: parsed dropdowns replace the old choice, chips are only ever switched on; returns how many things changed */
+  /* Isolation precautions from note text: "Isolation Precautions: Droplet / Contact (pending viral panel)", "on contact precautions for C. diff",
+     "neutropenic precautions". Returns "" when none is stated (or it says none / standard). Never reads "social isolation". */
+  BS.isolation = function (text) {
+    const t = String(text || ""); if (!t.trim()) return "";
+    let seg = ""; const lab = /(?<!social )\bisolation(?:\s+(?:precautions?|status|type))?\s*[:=\-–]\s*([^\n]*)/i.exec(t);
+    if (lab) { seg = lab[1]; if (/^\s*(?:none|nil|no\b|not required|standard|routine|n\/?a|negative|not on)/i.test(seg)) return ""; }
+    const kw = hit(t, /\b(?:airborne|droplet|contact|neutropenic|protective|reverse)\b[^.\n]{0,25}?\b(?:isolation|precautions?)\b/);
+    const tail = kw ? t.slice(kw.index, kw.index + kw[0].length + 30).split(/[\n;]/)[0] : "";   // a little after the match, so "contact precautions for C. diff" is seen
+    const c = (seg + " " + tail).trim(); if (!c) return "";
+    const f = [];
+    if (/\bairborne\b|\bTB\b|tubercul|negative[- ]pressure|\bN95\b/i.test(c)) f.push("Airborne");
+    if (/\bdroplet\b/i.test(c)) f.push("Droplet");
+    const cdiff = /\bc\.?\s?diff|clostrid/i.test(c);
+    if (/\bcontact\b|\bMRSA\b|\bVRE\b|\bESBL\b|\bCPE\b|\bCRE\b/i.test(c) || cdiff) f.push("Contact");
+    if (/neutropeni|\bprotective\b|\breverse\b/i.test(c)) f.push("Neutropenic");
+    if (!f.length) return "";
+    if (f.length === 1 && f[0] === "Contact" && cdiff) return "Contact plus (C. diff)";
+    return f.map((x, i) => (i ? x.toLowerCase() : x)).join("/");
+  };
   BS.apply = function (p, text) {
     const b = BS.state(p), r = BS.extract(text); let n = 0;
     Object.keys(r.fields).forEach((k) => { if (b[k] !== r.fields[k]) { b[k] = r.fields[k]; n++; } });
     Object.keys(r.chips).forEach((k) => { if (!b.sdoh[k]) { b.sdoh[k] = true; n++; } });
     if (r.lang && !b.lang) { b.lang = r.lang; n++; }
+    const iso = BS.isolation(text); if (iso) { p.basics = p.basics || {}; if (!p.basics.isolation) { p.basics.isolation = iso; n++; } }   // Basics → Isolation, only filled when empty
     BS.refresh(p); return { changed: n, fields: Object.keys(r.fields).length, chips: Object.keys(r.chips).length };
   };
   BS.toggle = function (p, key, on) { const b = BS.state(p); b.sdoh[key] = on === undefined ? !b.sdoh[key] : !!on; if (key === "lang" && !b.sdoh.lang) b.lang = ""; BS.refresh(p); return b.sdoh[key]; };
