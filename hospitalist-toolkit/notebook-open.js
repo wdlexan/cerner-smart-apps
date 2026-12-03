@@ -24,7 +24,7 @@
   const echoReports = (p) => (p.imaging || []).filter((x) => x && (x.text || x.impression) && /\becho|\btte\b|\btee\b/i.test((x.exam || "") + " " + (x.mod || "")));
   /* Fingerprint of everything build() copies, so a tab can tell when labs/meds/notes were added in the notebook since the last copy */
   function sig(p) {
-    const a = p.admission || {}, s = JSON.stringify([p.id, p.name, p.age, p.sex, p.dob, p.phn, p.mrn, p.labs || [], a.meds || [], a.raw || "", (a.problems || []).map((x) => x && x.text), p.admitDate || "", (p.baseline && p.baseline.summary) || "", Array.isArray(p.pmhxList) ? p.pmhxList : null, (p.notes || []).map((n) => [n.date, n.text]), echoReports(p).map((x) => [x.date, x.exam, x.text])]);
+    const a = p.admission || {}, s = JSON.stringify([p.id, p.name, p.age, p.sex, p.dob, p.phn, p.mrn, p.labs || [], a.meds || [], a.raw || "", (a.problems || []).map((x) => x && x.text), p.admitDate || "", (p.baseline && p.baseline.summary) || "", (p.ccDoctors || []).filter((d) => d && d.selected).map((d) => [d.name, d.role]), Array.isArray(p.pmhxList) ? p.pmhxList : null, (p.notes || []).map((n) => [n.date, n.text]), echoReports(p).map((x) => [x.date, x.exam, x.text])]);
     let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
     return (h >>> 0).toString(36) + "." + s.length;
   }
@@ -67,6 +67,8 @@
     if (Array.isArray(p.pmhxList) && p.pmhxList.length) push(X().docResource("Past Medical History:\n" + p.pmhxList.map((x) => "- " + x).join("\n"), Object.assign({}, ctx, { fileName: "Past Medical History (notebook)" }), Date.now()));   // PMHx tab of the notebook
     const bsum = (p.baseline && p.baseline.summary) || "";   // "Baseline & Social:" line from the notebook's Basics card (js/baseline-sdoh.js)
     if (bsum.trim()) push(X().docResource(bsum, Object.assign({}, ctx, { fileName: "Baseline & Social (notebook)" }), Date.now()));
+    const ccl = (p.ccDoctors || []).filter((d) => d && d.selected && d.name).map((d) => "Dr. " + String(d.name).replace(/^dr\.?\s*/i, "") + (d.role ? " (" + d.role + ")" : ""));   // Discharge CC tracker (js/cc-physicians.js)
+    if (ccl.length) push(X().docResource("CC: " + ccl.join(", "), Object.assign({}, ctx, { fileName: "CC on discharge (notebook)" }), Date.now()));
     (p.notes || []).forEach((n, i) => { if ((n.text || "").trim()) push(X().docResource(n.text, Object.assign({}, ctx, { fileName: "Daily note " + (n.date || i + 1) }), n.date ? new Date(n.date + "T12:00:00").getTime() : null)); });
     echoReports(p).forEach((x) => push(X().docResource(String(x.text || x.impression), Object.assign({}, ctx, { fileName: "Echo report " + (x.date || "") + (x.exam ? " (" + x.exam + ")" : "") }), x.date ? new Date(x.date + "T12:00:00").getTime() : null)));
     const st = { patient: patientResource(id, p), items, files: [{ name: "Rounding notebook", ids: items.map((x) => x.id), at: Date.now(), text: "" }] };
@@ -149,16 +151,16 @@
      MRN / PHN matches the notebook patient, so another patient's values can never land in the note. A real Cerner chart is cached for 5 minutes (sessionStorage);
      the notebook copy is local and rebuilt on every sync, so it is read fresh. */
   window.TKFhirData = async function (nb) {
-    const none = { observations: [], meds: [], conditions: [], reports: [], birthDate: "", source: "none" };
+    const none = { observations: [], meds: [], conditions: [], reports: [], practitioners: [], birthDate: "", source: "none" };
     try {
       const client = window.CONSULT_CTX && window.CONSULT_CTX.client; if (!client || !client.patient || !nb) return none;
-      const pid = String(client.patient.id || ""), local = /^pdfpt-nb-/.test(pid); let birthDate = "";
-      if (local) { if (pid !== "pdfpt-nb-" + nb.id) return none; try { birthDate = (await client.patient.read()).birthDate || ""; } catch (e) {} }
+      const pid = String(client.patient.id || ""), local = /^pdfpt-nb-/.test(pid); let birthDate = "", pat0 = null;
+      if (local) { if (pid !== "pdfpt-nb-" + nb.id) return none; try { pat0 = await client.patient.read(); birthDate = pat0.birthDate || ""; } catch (e) {} }
       else {
         const dig = (x) => String(x || "").replace(/\D/g, ""), mine = [nb.mrn, nb.phn].map(dig).filter(Boolean); if (!mine.length) return none;
         let pat; try { pat = await client.patient.read(); } catch (e) { return none; }
         if (!(pat.identifier || []).some((i) => mine.indexOf(dig(i.value)) >= 0)) return none;
-        birthDate = pat.birthDate || "";
+        birthDate = pat.birthDate || ""; pat0 = pat;
       }
       const CK = "tk-fhirdata:" + pid;
       if (!local) { try { const c = JSON.parse(sessionStorage.getItem(CK) || "null"); if (c && Date.now() - c.at < 5 * 60 * 1000) return c.data; } catch (e) {} }
@@ -195,7 +197,19 @@
         if (IMG_Q.test(title + " " + text)) reports.push({ kind: r.resourceType, title, date, text: text.trim().slice(0, 4000) });
       }
       reports.sort((x, y) => (Date.parse(y.date) || 0) - (Date.parse(x.date) || 0));
-      const data = { observations, meds, conditions, reports: reports.slice(0, 10), birthDate, source: local ? "notebook-copy" : "cerner" };
+      /* practitioners for the notebook's Discharge CC tracker (js/cc-physicians.js): Patient.generalPractitioner, Encounter participants, CareTeam members. Real Cerner charts only (the notebook copy has none). */
+      const practitioners = [], seenP = new Set(), addP = (name, role, source) => { name = String(name || "").trim(); if (!name || seenP.has(name.toLowerCase())) return; seenP.add(name.toLowerCase()); practitioners.push({ name, role: String(role || "").trim(), source }); };
+      const ptName = (r) => { const n = r && r.name && (Array.isArray(r.name) ? r.name[0] : r.name); return n ? (n.text || [(n.given || []).join(" "), n.family].filter(Boolean).join(" ")) : ""; };
+      if (!local) {
+        for (const g of ((pat0 && pat0.generalPractitioner) || []).slice(0, 5)) {
+          let nm = g.display || ""; if (!nm && /^Practitioner\//.test(g.reference || "")) { try { nm = ptName(await client.request(g.reference)); } catch (e) {} }
+          if (/^(Practitioner|PractitionerRole)\b/.test(g.reference || "Practitioner")) addP(nm, "Family Physician", "FHIR GP");
+        }
+        const [enc, ct] = await Promise.all([get("Encounter?patient=" + pid + "&_count=10"), get("CareTeam?patient=" + pid + "&_count=10")]);
+        enc.forEach((e) => (e.participant || []).forEach((q) => { const ind = q.individual || {}; if (/^Practitioner/.test(ind.reference || "Practitioner")) addP(ind.display, ((q.type || [])[0] || {}).text || (((q.type || [])[0] || {}).coding || [{}])[0].display, "FHIR Encounter"); }));
+        ct.forEach((c) => (c.participant || []).forEach((q) => { const m = q.member || {}; if (/^Practitioner/.test(m.reference || "Practitioner")) addP(m.display, ((q.role || [])[0] || {}).text || (((q.role || [])[0] || {}).coding || [{}])[0].display, "FHIR CareTeam"); }));
+      }
+      const data = { observations, meds, conditions, reports: reports.slice(0, 10), practitioners, birthDate, source: local ? "notebook-copy" : "cerner" };
       if (!local) try { sessionStorage.setItem(CK, JSON.stringify({ at: Date.now(), data })); } catch (e) {}
       return data;
     } catch (e) { return none; }

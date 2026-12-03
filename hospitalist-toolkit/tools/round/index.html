@@ -154,6 +154,7 @@ table.mt tr.mchg td{background:#fdecea}
 <script src="../../js/baseline-sdoh.js?v=20261202j"></script>
 <script src="../../js/nursing-hx.js?v=20261202j"></script>
 <script src="../../js/field-notes.js?v=20261203d"></script>
+<script src="../../js/cc-physicians.js?v=20261203j"></script>
 </head>
 <body>
 <header>
@@ -182,6 +183,7 @@ table.mt tr.mchg td{background:#fdecea}
 <div id="modal" class="hidden"><div class="mbox">
   <div class="mhead"><b id="mtitle"></b><button class="x" onclick="closeModal()">✕</button></div>
   <textarea id="mtext"></textarea>
+  <div id="ccBox" class="no-print" style="display:none"></div>
   <div class="mbtns"><button class="pri" onclick="copyOut(false)">Copy</button><button onclick="copyOut(true)">Copy as AI prompt</button><button onclick="openGemini()" title="Copies the AI prompt and opens Gemini in a new tab — press Ctrl+V there, then Enter">Open in Gemini ↗</button><button onclick="window.print()">Print</button><span id="mmsg" class="mut"></span></div>
   <p class="warn">You can edit the text above before copying. "Copy as AI prompt" adds rewrite instructions. Paste it only into an AI tool Island Health has approved for patient data, or use made-up patients.</p>
 </div></div>
@@ -2651,10 +2653,11 @@ function dischargeText(p){const d=p.discharge,b=p.basics,dc=d.edd||todayStr(),o=
   else{const cs=detectConds(p);if(cs.length){cs.forEach(c=>c.pt.forEach(t=>o.push('- '+t)));}else o.push('- None documented');}
   H('Code status');o.push(b.code||'Not documented');
   if(b.allergies)o.push('Allergies: '+b.allergies);
+  {const cc=window.CCD?CCD.format(p.ccDoctors):'';if(cc){o.push('');o.push(cc);}}
   return o.join('\n');}
 
 /* ============ modal ============ */
-function openModal(title,text,aiPrefix){document.getElementById('mtitle').textContent=title;document.getElementById('mtext').value=text;modalAI=aiPrefix;document.getElementById('mmsg').textContent='';
+function openModal(title,text,aiPrefix){{const cb=document.getElementById('ccBox');if(cb){cb.innerHTML='';cb.style.display='none';}}document.getElementById('mtitle').textContent=title;document.getElementById('mtext').value=text;modalAI=aiPrefix;document.getElementById('mmsg').textContent='';
   document.querySelector('.mbtns button:nth-child(2)').style.display=aiPrefix?'':'none';document.querySelector('.mbtns button:nth-child(3)').style.display=aiPrefix?'':'none';document.getElementById('modal').classList.remove('hidden');}
 function closeModal(){document.getElementById('modal').classList.add('hidden');}
 const BOLD_H=/^(DISPOSITION|FOLLOW UP|FOLLOW-UP NEEDED|WATCH OUT FOR \(SEEK MEDICAL ATTENTION\))$/;
@@ -2676,7 +2679,7 @@ function handoverAll(){const act=S.patients.filter(p=>p.status==='active').sort(
   if(!act.length){toast('No active patients.');return;}
   const hdr=`HANDOVER — ${act.length} patients — ${todayStr()}${S.settings.weekEnd?' (my week ends '+S.settings.weekEnd+')':''}`;
   openModal('Handover — all patients',hdr+'\n\n'+act.map(handoverText).join('\n\n'),AI_HO);}
-function showDischarge(copy){const p=curP();if(p.autoProb!==false&&syncProblemsFromNotes(p).changed)save();openModal('Discharge summary — '+(p.name||p.room||'patient'),dischargeText(p),AI_DC);if(copy===true)copyOut(false);}
+function showDischarge(copy){const p=curP();if(p.autoProb!==false&&syncProblemsFromNotes(p).changed)save();if(ccRefresh(p))save();openModal('Discharge summary — '+(p.name||p.room||'patient'),dischargeText(p),AI_DC);ccModalRender(p);ccFhirLoad(p);if(copy===true)copyOut(false);}
 function aiAdmission(){const p=curP();if(!p.admission.raw.trim()){toast('Paste the admission note first.');return;}
   openModal('Admission note — AI prompt',p.admission.raw,'Summarize this hospital admission note for a hospitalist: one-line summary, PMHx, home meds, allergies, code status, and a numbered problem list with the plan for each. Also list antibiotics with start dates, pending tests, and things to watch for. Do not add facts not in the note.');}
 
@@ -3202,6 +3205,40 @@ function drHdr(p){if(!p||p.status!=='active')return '';const r=drEvaluate(p);
 function drCard(p){if(!p)return '';const r=drEvaluate(p);return `<div class="card no-print"><h3 style="margin:0 0 4px">Discharge criteria ${drBadgeOnly(r,'void 0')}</h3>${drRows(r)}<div class="mut" style="font-size:11.5px;margin-top:4px">Reads saved Daily notes (newest first), Discharge barriers, open To-do items and lines. Tick / untick to override. UI only, not added to any note.</div></div>`;}
 (function(){const o=VIEWS.discharge;if(o)VIEWS.discharge=function(p){return drCard(p)+o(p);};})();
 /* ---- end Discharge criteria evaluator ---- */
+/* ---- Discharge CC Physician Tracker (logic: ../../js/cc-physicians.js, window.CCD; state on the patient: p.ccDoctors [{name,role,source,selected}], p.ccRemoved) ----
+   Doctors are found in the admission / nursing / daily notes, consults, problems, To-do, Discharge and Basics fields, plus FHIR Patient.generalPractitioner, Encounter and
+   CareTeam practitioners (window.parent.TKFhirData, cached Cerner chart first). The ticked ones become the "CC:" line at the bottom of the discharge summary. */
+const CC_FHIR={};
+function ccOpts(p){return {selfNames:[S.settings.full||''],fhir:CC_FHIR[p.id]||[]};}
+function ccRefresh(p){return window.CCD?CCD.refresh(p,ccOpts(p)):false;}
+async function ccFhirLoad(p){if(!window.CCD||!p||CC_FHIR[p.id])return;CC_FHIR[p.id]=[];let fd=null;
+  try{const w=window.parent;if(w&&w!==window&&typeof w.TKFhirData==='function')fd=await w.TKFhirData({id:p.id,mrn:p.mrn,phn:p.phn});}catch(e){}
+  const pr=(fd&&fd.practitioners)||[];if(!pr.length)return;CC_FHIR[p.id]=pr;
+  if(ccRefresh(p)){save();if(curP()===p&&!S.view){if(S.tab==='discharge')renderMain();if(!document.getElementById('modal').classList.contains('hidden'))ccModalRender(p,true);}}}
+function ccSelN(p){return (p.ccDoctors||[]).filter(x=>x.selected).length;}
+function ccBanner(p){if(!window.CCD||!p||p.status!=='active'||!CCD.dischargeSoon(p))return '';if(ccRefresh(p))save();const n=ccSelN(p);
+  return `<div class="card no-print" style="background:#fff7e0;border-color:#e0c060"><b>📬 CC on Discharge</b> — ${n?`${n} physician${n>1?'s':''} to CC: <span class="mut">${esc(CCD.format(p.ccDoctors).replace(/^CC:\s*/,''))}</span>`:'no physicians picked yet.'} <button type="button" class="sm" onclick="setTab('discharge')">Review CC list</button></div>`;}
+function ccCard(p){if(!window.CCD)return '';if(ccRefresh(p))save();ccFhirLoad(p);const l=p.ccDoctors||[];
+  return sec(`CC on Discharge (${ccSelN(p)}/${l.length})`,`${l.map((x,i)=>`<div class="row"><input type="checkbox" ${x.selected?'checked':''} onchange="ccSet(${i},'selected',this.checked)" aria-label="CC ${esc(x.name)}"><input class="grow" value="${esc(x.name)}" onchange="ccSet(${i},'name',this.value)" placeholder="Name" style="min-width:110px"><input class="grow" value="${esc(x.role)}" onchange="ccSet(${i},'role',this.value)" placeholder="Role / specialty"><span class="mut" style="font-size:11.5px">${esc(x.source)}</span><button type="button" class="sm" onclick="ccDel(${i})" title="Remove (not re-added)">✕</button></div>`).join('')||'<div class="mut">No physicians found yet.</div>'}
+    <div class="row"><input id="ccNewName" placeholder="Dr. name" style="min-width:110px"><input id="ccNewRole" placeholder="Role / specialty"><button type="button" class="sm" onclick="ccAdd()">+ Add</button><button type="button" class="sm" onclick="ccRescan()">↻ Re-scan chart</button></div>
+    <div class="mut" style="margin-top:4px">Scanned from every note, consult, problem, To-do and discharge field, plus Cerner GP / care team when available. Ticked doctors are added as a CC: line at the bottom of the discharge summary. Dr. Wayne A. Dong is left out.</div>`,true);}
+function ccSet(i,k,v){const p=curP(),x=p&&(p.ccDoctors||[])[i];if(!x)return;x[k]=v;if(k==='name'||k==='role')x.edited=true;save();ccAfter(false);}
+function ccDel(i){const p=curP();if(!p)return;CCD.remove(p,i);save();ccAfter(true);}
+function ccAdd(){const p=curP(),n=document.getElementById('ccNewName'),r=document.getElementById('ccNewRole');if(!p||!n||!n.value.trim())return;if(!CCD.add(p,n.value,r?r.value.trim():''))toast('Already in the list.');save();ccAfter(true);}
+function ccRescan(){const p=curP();if(!p)return;p.ccRemoved=[];delete CC_FHIR[p.id];ccRefresh(p);save();ccFhirLoad(p);ccAfter(true);toast('Re-scanned.');}
+function ccAfter(rerender){const p=curP();if(rerender&&S.tab==='discharge'&&!S.view)renderMain();if(!document.getElementById('modal').classList.contains('hidden')&&document.getElementById('ccBox').style.display!=='none')ccModalRender(p,true);}
+/* the interactive CC: checklist inside the Discharge summary modal; changing it rewrites only the CC: line at the bottom of the text box */
+function ccModalRender(p,keepText){const box=document.getElementById('ccBox');if(!box||!window.CCD||!p)return;const l=p.ccDoctors||[];box.style.display='block';
+  box.style.cssText='display:block;border:1px solid var(--line);border-radius:6px;padding:6px 8px;margin:6px 0;font-size:13px';
+  box.innerHTML=`<b>CC on Discharge</b> <span class="mut">tick who to CC — updates the CC: line below</span><div style="display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:4px">${l.map((x,i)=>`<label style="display:flex;align-items:center;gap:4px"><input type="checkbox" ${x.selected?'checked':''} onchange="ccModalSet(${i},this.checked)">${esc(CCD.pretty(x.name))}${x.role?` <span class="mut">(${esc(x.role)})</span>`:''}</label>`).join('')||'<span class="mut">None found — add below.</span>'}</div>
+    <div style="margin-top:4px;display:flex;gap:4px;flex-wrap:wrap"><input id="ccMName" placeholder="Dr. name" size="14"><input id="ccMRole" placeholder="Role" size="12"><button type="button" class="sm" onclick="ccModalAdd()">+ Add</button></div>`;
+  if(keepText)ccModalText(p);}
+function ccModalText(p){const t=document.getElementById('mtext'),cc=CCD.format(p.ccDoctors);t.value=CCD.stripCC(t.value)+(cc?'\n\n'+cc:'');}
+function ccModalSet(i,v){const p=curP(),x=p&&(p.ccDoctors||[])[i];if(!x)return;x.selected=v;save();ccModalText(p);}
+function ccModalAdd(){const p=curP(),n=document.getElementById('ccMName'),r=document.getElementById('ccMRole');if(!p||!n||!n.value.trim())return;CCD.add(p,n.value,r.value.trim());save();ccModalRender(p,true);}
+(function(){const w=(k,f)=>{const o=VIEWS[k];if(o)VIEWS[k]=function(p){return f(o,p);};};
+  w('tasks',(o,p)=>ccBanner(p)+o(p));w('notes',(o,p)=>ccBanner(p)+o(p));w('discharge',(o,p)=>ccBanner(p)+ccCard(p)+o(p));})();
+/* ---- end Discharge CC Physician Tracker ---- */
 load();syncSettings();render();
 </script>
 
