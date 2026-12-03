@@ -1,0 +1,400 @@
+/**
+ * Rounding Delights Module (Self-Contained)
+ * Folder: hospitalist-toolkit/tools/round/rounding-delights/rounding-delights.js
+ * Features:
+ *  1. Top 3px rounding progress bar (turns emerald green at 100%)
+ *  2. Daily Discharges & HaH Referrals pill counters (stored per calendar day)
+ *  3. Confetti burst + "Ward Rounded! All patients seen." banner at 100%
+ *  4. Smooth strikethrough on completed to-dos + optional Web Audio subtle click (muted by default)
+ */
+(function () {
+  if (window.__roundingDelightsLoaded) return;
+  window.__roundingDelightsLoaded = true;
+
+  const TODAY_KEY = 'rd_stats_' + new Date().toISOString().slice(0, 10);
+  const MUTE_KEY = 'rd_audio_muted';
+
+  // State
+  let stats = loadStats();
+  let isMuted = localStorage.getItem(MUTE_KEY) !== 'false'; // muted by default
+  let celebratedToday = sessionStorage.getItem(TODAY_KEY + '_celebrated') === 'true';
+  let audioCtx = null;
+
+  function loadStats() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(TODAY_KEY) || '{}');
+      return {
+        discharges: Number(saved.discharges) || 0,
+        hah: Number(saved.hah) || 0,
+      };
+    } catch {
+      return { discharges: 0, hah: 0 };
+    }
+  }
+
+  function saveStats() {
+    try {
+      localStorage.setItem(TODAY_KEY, JSON.stringify(stats));
+    } catch {}
+  }
+
+  // Synthesized soft mechanical click via Web Audio API (no external audio files)
+  function playSoftClick(freq = 620) {
+    if (isMuted) return;
+    try {
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioContext();
+      }
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(180, audioCtx.currentTime + 0.035);
+      gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.035);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.04);
+    } catch {}
+  }
+
+  // Inject Scoped CSS
+  const style = document.createElement('style');
+  style.id = 'rounding-delights-styles';
+  style.textContent = `
+    #rd-progress-wrap {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 4px;
+      background: rgba(148, 163, 184, 0.25);
+      z-index: 99999;
+      pointer-events: none;
+    }
+    #rd-progress-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #0284c7, #0ea5e9);
+      transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1), background 0.4s ease;
+    }
+    #rd-progress-bar.rd-complete {
+      background: linear-gradient(90deg, #059669, #10b981);
+      box-shadow: 0 0 8px rgba(16, 185, 129, 0.6);
+    }
+    #rd-hud {
+      position: fixed;
+      bottom: 14px;
+      right: 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(15, 23, 42, 0.92);
+      color: #f8fafc;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 12px;
+      font-weight: 500;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+      z-index: 99998;
+      backdrop-filter: blur(6px);
+      user-select: none;
+    }
+    .rd-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: rgba(255, 255, 255, 0.1);
+      padding: 3px 9px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: transform 0.15s ease, background 0.2s ease;
+    }
+    .rd-pill:hover {
+      background: rgba(255, 255, 255, 0.18);
+    }
+    .rd-pill.rd-pop {
+      animation: rdPop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .rd-badge-num {
+      font-weight: 700;
+      color: #38bdf8;
+    }
+    .rd-pill[data-type="hah"] .rd-badge-num {
+      color: #34d399;
+    }
+    #rd-sound-btn {
+      background: transparent;
+      border: none;
+      color: #cbd5e1;
+      cursor: pointer;
+      font-size: 14px;
+      padding: 2px 4px;
+      line-height: 1;
+      border-radius: 6px;
+    }
+    #rd-sound-btn:hover {
+      color: #ffffff;
+      background: rgba(255, 255, 255, 0.12);
+    }
+    #rd-banner {
+      position: fixed;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-80px);
+      background: linear-gradient(135deg, #065f46, #047857);
+      color: #ffffff;
+      padding: 10px 18px;
+      border-radius: 12px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: 0 10px 25px rgba(4, 120, 87, 0.35);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      z-index: 100000;
+      opacity: 0;
+      transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease;
+    }
+    #rd-banner.rd-show {
+      transform: translateX(-50%) translateY(0);
+      opacity: 1;
+    }
+    #rd-banner-close {
+      background: rgba(255,255,255,0.2);
+      border: none;
+      color: #fff;
+      border-radius: 6px;
+      padding: 2px 7px;
+      cursor: pointer;
+      font-size: 12px;
+    }
+    #rd-confetti-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 100001;
+    }
+    /* Smooth strikethrough polish for checked task labels */
+    input[type="checkbox"]:checked + label,
+    input[type="checkbox"]:checked + span,
+    .todo-done,
+    .task-completed {
+      text-decoration: line-through;
+      opacity: 0.65;
+      transition: opacity 0.25s ease, color 0.25s ease;
+    }
+    @keyframes rdPop {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.22); }
+      100% { transform: scale(1); }
+    }
+  `;
+  document.head.appendChild(style);
+
+  // Build HUD & Progress Elements
+  const progressWrap = document.createElement('div');
+  progressWrap.id = 'rd-progress-wrap';
+  progressWrap.innerHTML = `<div id="rd-progress-bar"></div>`;
+
+  const hud = document.createElement('div');
+  hud.id = 'rd-hud';
+  hud.innerHTML = `
+    <span id="rd-seen-label" title="Patients rounded today">Rounded: 0/0</span>
+    <span class="rd-pill" data-type="discharges" title="Click to +1 Discharge (Shift+Click to -1)">
+      Discharges: <span class="rd-badge-num" id="rd-dc-count">${stats.discharges}</span>
+    </span>
+    <span class="rd-pill" data-type="hah" title="Click to +1 HaH Referral (Shift+Click to -1)">
+      HaH: <span class="rd-badge-num" id="rd-hah-count">${stats.hah}</span>
+    </span>
+    <button id="rd-sound-btn" title="Toggle subtle click sound">${isMuted ? '🔇' : '🔊'}</button>
+  `;
+
+  const banner = document.createElement('div');
+  banner.id = 'rd-banner';
+  banner.innerHTML = `
+    <span>🎉 Ward Rounded! All active patients seen.</span>
+    <button id="rd-banner-close">Dismiss</button>
+  `;
+
+  function mountUI() {
+    document.body.appendChild(progressWrap);
+    document.body.appendChild(hud);
+    document.body.appendChild(banner);
+
+    // Pill click handlers (manual increment / Shift+click decrement)
+    hud.querySelectorAll('.rd-pill').forEach((pill) => {
+      pill.addEventListener('click', (e) => {
+        const type = pill.getAttribute('data-type');
+        const delta = e.shiftKey ? -1 : 1;
+        stats[type] = Math.max(0, (stats[type] || 0) + delta);
+        saveStats();
+        updateCounters(type);
+        playSoftClick(delta > 0 ? 740 : 420);
+      });
+    });
+
+    // Sound toggle
+    const soundBtn = document.getElementById('rd-sound-btn');
+    soundBtn.addEventListener('click', () => {
+      isMuted = !isMuted;
+      localStorage.setItem(MUTE_KEY, String(isMuted));
+      soundBtn.textContent = isMuted ? '🔇' : '🔊';
+      if (!isMuted) playSoftClick(680);
+    });
+
+    // Banner dismiss
+    document.getElementById('rd-banner-close').addEventListener('click', () => {
+      banner.classList.remove('rd-show');
+    });
+
+    // Global checkbox click listener for soft audio feedback & progress refresh
+    document.addEventListener('change', (e) => {
+      if (e.target && e.target.type === 'checkbox') {
+        playSoftClick(e.target.checked ? 660 : 440);
+        setTimeout(evaluateRoundingProgress, 60);
+      }
+    });
+
+    // Observe DOM mutations so dynamically rendered patient cards update progress automatically
+    const observer = new MutationObserver(() => {
+      evaluateRoundingProgress();
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+
+    evaluateRoundingProgress();
+  }
+
+  function updateCounters(popType) {
+    const dcEl = document.getElementById('rd-dc-count');
+    const hahEl = document.getElementById('rd-hah-count');
+    if (dcEl) dcEl.textContent = stats.discharges;
+    if (hahEl) hahEl.textContent = stats.hah;
+    if (popType) {
+      const pill = hud.querySelector(`.rd-pill[data-type="${popType}"]`);
+      if (pill) {
+        pill.classList.remove('rd-pop');
+        void pill.offsetWidth;
+        pill.classList.add('rd-pop');
+      }
+    }
+  }
+
+  // Expose public helper hooks in case main toolkit buttons want to increment directly
+  window.RoundingDelights = {
+    addDischarge: () => {
+      stats.discharges += 1;
+      saveStats();
+      updateCounters('discharges');
+      playSoftClick(780);
+    },
+    addHaH: () => {
+      stats.hah += 1;
+      saveStats();
+      updateCounters('hah');
+      playSoftClick(780);
+    },
+    celebrate: triggerCelebration,
+  };
+
+  // Detect active patient cards & "seen/rounded" state across common toolkit DOM patterns
+  function evaluateRoundingProgress() {
+    const seenBoxes = Array.from(
+      document.querySelectorAll(
+        'input[type="checkbox"][data-seen], input[type="checkbox"][id*="seen" i], input[type="checkbox"][id*="round" i], input[type="checkbox"].pt-seen, input[type="checkbox"].seen-checkbox'
+      )
+    );
+
+    const bar = document.getElementById('rd-progress-bar');
+    const label = document.getElementById('rd-seen-label');
+    if (!bar || !label) return;
+
+    const total = seenBoxes.length;
+    const seen = seenBoxes.filter((cb) => cb.checked).length;
+
+    if (total === 0) {
+      label.style.display = 'none';
+      bar.style.width = '0%';
+      return;
+    }
+
+    label.style.display = 'inline';
+    label.textContent = `Rounded: ${seen}/${total}`;
+    const pct = Math.round((seen / total) * 100);
+    bar.style.width = pct + '%';
+
+    if (pct === 100 && total > 0) {
+      bar.classList.add('rd-complete');
+      if (!celebratedToday) {
+        celebratedToday = true;
+        sessionStorage.setItem(TODAY_KEY + '_celebrated', 'true');
+        triggerCelebration();
+      }
+    } else {
+      bar.classList.remove('rd-complete');
+    }
+  }
+
+  // Lightweight self-cleaning Confetti Burst
+  function triggerCelebration() {
+    playSoftClick(880);
+    banner.classList.add('rd-show');
+    setTimeout(() => banner.classList.remove('rd-show'), 7000);
+
+    const canvas = document.createElement('canvas');
+    canvas.id = 'rd-confetti-canvas';
+    document.body.appendChild(canvas);
+    const ctx = canvas.getContext('2d');
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+
+    const colors = ['#10b981', '#38bdf8', '#f59e0b', '#a855f7', '#f43f5e'];
+    const particles = Array.from({ length: 95 }, () => ({
+      x: canvas.width * (0.2 + Math.random() * 0.6),
+      y: canvas.height * 0.35,
+      vx: (Math.random() - 0.5) * 14,
+      vy: -Math.random() * 12 - 4,
+      size: Math.random() * 7 + 4,
+      color: colors[Math.floor(Math.random() * colors.length)],
+      rot: Math.random() * 360,
+      vRot: (Math.random() - 0.5) * 12,
+    }));
+
+    let frame = 0;
+    function animate() {
+      frame++;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      particles.forEach((p) => {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.38; // gravity
+        p.rot += p.vRot;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate((p.rot * Math.PI) / 180);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+        ctx.restore();
+      });
+      if (frame < 130) {
+        requestAnimationFrame(animate);
+      } else {
+        canvas.remove();
+      }
+    }
+    requestAnimationFrame(animate);
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', mountUI);
+  } else {
+    mountUI();
+  }
+})();
