@@ -28,6 +28,7 @@
     .grfoot { font-size:11.5px; color:var(--muted); margin-top:6px; } .grread { min-height:18px; font-size:13px; font-weight:600; } .grx, .grtitle { display:none; }
     .grwrap.bed { position:fixed; inset:0; z-index:60; background:var(--card); padding:18px 24px; overflow:auto; } .grwrap.bed .grx { display:inline-block; position:fixed; top:12px; right:16px; z-index:61; } .grwrap.bed .grtitle { display:block; margin:0 0 8px; font-size:26px; }
     .grwrap.bed .grcall { font-size:22px; flex-basis:320px; } .grwrap.bed .grflex .gchart { flex-basis:640px; } .grwrap.bed .grsum, .grwrap.bed .grfoot { font-size:15px; } .grwrap.bed .grctl { display:none; } .grwrap.bed .grread { font-size:18px; }
+    .medrec { background:var(--g-bg); } .medrec > th, .medrec > td { font-weight:600; } table.meds { border-collapse:collapse; width:100%; margin:8px 0; } table.meds th, table.meds td { border:1px solid var(--line); padding:4px 8px; text-align:left; vertical-align:top; } table.meds th { background:var(--bg); } a.lnk { display:inline-block; padding:5px 10px; border:1px solid var(--accent); border-radius:6px; color:var(--accent); text-decoration:none; font-weight:600; }
     .modes button.on { background:var(--accent); color:#fff; border-color:var(--accent); }
   </style>
 </head>
@@ -50,6 +51,7 @@
       <div class="row"><label class="inl"><input type="checkbox" id="exacerbating" data-in> Admitted with an exacerbation</label><label class="inl"><input type="checkbox" id="exacOnTriple" data-in> Still exacerbating on triple therapy</label>
         <label class="inl"><input type="checkbox" id="chronicBronchitis" data-in> Chronic bronchitis</label><label class="inl"><input type="checkbox" id="formerSmoker" data-in> Former smoker</label><label class="inl"><input type="checkbox" id="smokerNow" data-in> Current smoker</label></div>
       <div id="regimen"></div></div></details>
+    <details class="card" open><summary><span>Medications (Canadian COPD pharmacotherapy)</span></summary><div class="body"><div class="row" id="medlinks"></div><details id="medref"><summary><b>All Canadian COPD Medications &amp; Devices</b></summary><div id="medtable"></div></details></div></details>
     <details class="card" open><summary><span>2. Exacerbation and inpatient bundle</span></summary><div class="body">
       <div class="row"><b>Anthonisen:</b><label class="inl"><input type="checkbox" id="dysp" data-in> more dyspnea</label><label class="inl"><input type="checkbox" id="spvol" data-in> more sputum</label><label class="inl"><input type="checkbox" id="purul" data-in> purulent sputum</label><label class="inl"><input type="checkbox" id="vent" data-in> needs NIV / ventilation</label></div>
       <div class="row"><label class="inl">BNP <input type="number" id="bnp" data-in> ng/L</label><label class="inl">Troponin <input type="number" step="any" id="trop" data-in></label><span class="muted">for the mimic screen</span></div><div id="anth"></div><div id="bundle"></div><div id="vaxbox"></div></div></details>
@@ -82,9 +84,10 @@
   <div id="toast" hidden></div>
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@2.5.2/build/fhir-client.js"></script>
   <script src="../../pdf-overlay.js?v=20261129a"></script>
-  <script src="../../js/copd.js?v=20261203n"></script>
-  <script src="graph.js?v=20261203n"></script>
-  <script src="chart.js?v=20261203n"></script>
-  <script src="app.js?v=20261203n"></script>
+  <script src="../../js/copd.js?v=20261203p"></script>
+  <script src="meds.js?v=20261203p"></script>
+  <script src="graph.js?v=20261203p"></script>
+  <script src="chart.js?v=20261203p"></script>
+  <script src="app.js?v=20261203p"></script>
 </body>
 </html>

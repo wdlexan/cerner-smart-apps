@@ -35,6 +35,19 @@ function compute() {
   return { s, grade, grp, obs, reg, vb, bo, o2, an, payload: R.notebook(s), mm, fev };
 }
 
+/* Medications card: PDF links + the full Canadian directory; classes recommended for the selected GOLD 2026 group are highlighted */
+function drawMeds(c) {
+  const M = window.CopdMeds; if (!M) return;
+  $("medlinks").innerHTML = M.LINKS.map((l) => `<a class="lnk" href="${l.url}" target="_blank" rel="noopener">${esc(l.label)}</a>`).join("");
+  const rec = M.recommended({ group: c.grp, eos: c.s.eos, exacOnTriple: chk("exacOnTriple") });
+  const cov = (v) => v ? `<span class="chip ${v === "Special Authority" ? "c-sa" : "c-yes"}">${esc(v === "Special Authority" ? "SA" : v)}</span>` : '<span class="muted">not listed here</span>';
+  $("medtable").innerHTML = (c.grp ? `<div class="muted">Highlighted: classes recommended for Group ${esc(c.grp)}.</div>` : '<div class="muted">Stage the patient (section 1) to highlight the recommended classes.</div>')
+    + '<table class="meds"><thead><tr><th>Brand</th><th>Generic</th><th>Device / dose</th><th>BC PharmaCare</th></tr></thead>'
+    + M.CLASSES.map((k) => { const on = rec.includes(k.key); return `<tbody class="${on ? "medrec" : ""}"><tr><th colspan="4">${on ? "&#9733; " : ""}${esc(k.name)}${k.note ? ` <span class="muted">${esc(k.note)}</span>` : ""}</th></tr>`
+      + k.meds.map((m) => `<tr class="${on ? "medrec" : ""}"><td>${esc(m.brand)}</td><td>${esc(m.generic)}</td><td>${esc(m.device)}</td><td>${cov(m.cov)}</td></tr>`).join("") + "</tbody>"; }).join("")
+    + '</table><div class="muted">Coverage: Regular Benefit or Special Authority (SA, Form 5362). Check the current PharmaCare formulary. Unverified decision support.</div>';
+}
+
 function draw() {
   const c = compute(), s = c.s; state.last = c;
   $("tiles").innerHTML = tile("GOLD grade", c.grade ? "GOLD " + c.grade : "?", c.obs === false ? "FEV1/FVC ≥ 0.70: obstruction not confirmed" : c.obs ? "FEV1/FVC &lt; 0.70 confirms obstruction" : "enter FEV1/FVC", c.grade >= 3 ? "t2" : c.grade ? "t1" : "")
@@ -49,6 +62,7 @@ function draw() {
   $("alerts").innerHTML = al.join("");
   $("regimen").innerHTML = `<div class="alert info"><b>Regimen (GOLD 2026):</b> ${esc(c.reg.regimen)} ${c.reg.sa ? '<span class="chip c-sa">BC PharmaCare Special Authority</span>' : ""}</div>`
     + (c.reg.escalation.length ? `<div class="alert action"><b>Still exacerbating on triple therapy:</b>${ul(c.reg.escalation.map(esc))}</div>` : "");
+  drawMeds(c);
   $("anth").innerHTML = alertBox(c.an.abx ? "action" : "info", esc(c.an.text)) + (c.s.exacerbating ? `<div><b>Action plan:</b> Prednisone 40 mg PO daily x 5 days (last dose ${R.nice(R.addDays(s.today, 4))}, day 1 = ${R.nice(s.today)}).</div><div><b>Mimic screen:</b>${ul(R.MIMICS.map(esc))}</div>` : "");
   const v = c.vb, vl = []; if (v.flags && v.flags.length) vl.push("Out of venous range: " + v.flags.map(esc).join(", ")); if (v.comp) vl.push("<b>" + esc(v.comp) + "</b>"); (v.lines || []).forEach((t) => vl.push(esc(t)));
   $("vbgout").innerHTML = v.ph == null && v.pco2 == null && v.hco3 == null ? "" : `<div class="muted">Venous reference: pH 7.31–7.41, PvCO2 41–51 mmHg, HCO3 22–29 mmol/L. 1-2-3-4-5 rule: HCO3 rises 1 per 10 mmHg PCO2 (acute) or 4 per 10 (chronic).</div>` + ul(vl);
