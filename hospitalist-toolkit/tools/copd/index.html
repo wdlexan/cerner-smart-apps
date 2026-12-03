@@ -30,12 +30,13 @@
   <main>
     <div class="banner"><b>Decision-support draft. It orders nothing.</b> Thresholds were supplied by the user (GOLD 2026 ABE, BC / Island Health home oxygen, BODE); wording was written by Claude and is UNVERIFIED. Check GOLD, BC PharmaCare and your local protocols before acting.</div>
     <details class="card" open><summary><span>Patient and chart</span><span class="muted" id="ptsum"></span></summary><div class="body"><div id="pstatus" class="muted">Open from the Rounding notebook (COPD Tool button) or from Cerner to read the chart. Everything can also be typed.</div><div id="errs" class="err"></div></div></details>
+    <div id="admbar" class="banner" style="display:none;background:var(--g-bg);border-color:var(--g-ink);color:var(--g-ink)"></div>
     <div class="tiles" id="tiles"></div>
     <details class="card" open><summary><span>Alerts</span></summary><div class="body" id="alerts"></div></details>
     <details class="card" open><summary><span>1. Spirometry and GOLD 2026 ABE</span></summary><div class="body">
       <textarea id="pft" rows="3" data-in placeholder="Paste PFT text, e.g. 'Post-bronchodilator FEV1 1.1 L (42% predicted), FEV1/FVC 0.55'"></textarea>
       <div class="row"><button type="button" class="primary" id="parsepft">Read the PFT text</button><span class="muted" id="pftmsg"></span></div>
-      <div class="row"><label class="inl">Post-BD FEV1/FVC <input type="number" step="0.01" id="ratio" data-in></label><label class="inl">Post-BD FEV1 <input type="number" id="fev1pct" data-in> % pred</label>
+      <div class="row"><label class="inl">Post-BD FEV1/FVC <input type="number" step="0.01" id="ratio" data-in></label><label class="inl">Post-BD FEV1 <input type="number" id="fev1pct" data-in> % pred</label><label class="inl">GOLD stage (if only stated) <select id="goldN" data-in><option value="">?</option><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
         <label class="inl">mMRC <select id="mmrc" data-in><option value="">?</option><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
         <label class="inl">CAT / CAAT <input type="number" id="cat" min="0" max="40" data-in> /40</label>
         <label class="inl">Moderate/severe exacerbations (12 mo) <input type="number" id="exac" min="0" data-in></label>
@@ -45,7 +46,7 @@
       <div id="regimen"></div></div></details>
     <details class="card" open><summary><span>2. Exacerbation and inpatient bundle</span></summary><div class="body">
       <div class="row"><b>Anthonisen:</b><label class="inl"><input type="checkbox" id="dysp" data-in> more dyspnea</label><label class="inl"><input type="checkbox" id="spvol" data-in> more sputum</label><label class="inl"><input type="checkbox" id="purul" data-in> purulent sputum</label><label class="inl"><input type="checkbox" id="vent" data-in> needs NIV / ventilation</label></div>
-      <div id="anth"></div><div id="bundle"></div><div id="vaxbox"></div></div></details>
+      <div class="row"><label class="inl">BNP <input type="number" id="bnp" data-in> ng/L</label><label class="inl">Troponin <input type="number" step="any" id="trop" data-in></label><span class="muted">for the mimic screen</span></div><div id="anth"></div><div id="bundle"></div><div id="vaxbox"></div></div></details>
     <details class="card" open><summary><span>3. Venous gas and acid-base</span></summary><div class="body">
       <textarea id="vbgtext" rows="2" data-in placeholder="Paste a VBG, e.g. 'pH 7.28 pCO2 68 HCO3 30 lactate 1.4'"></textarea>
       <div class="row"><button type="button" class="primary" id="parsevbg">Read the gas text</button>
@@ -65,8 +66,8 @@
   <div id="toast" hidden></div>
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@2.5.2/build/fhir-client.js"></script>
   <script src="../../pdf-overlay.js?v=20261129a"></script>
-  <script src="../../js/copd.js?v=20261203k"></script>
-  <script src="chart.js?v=20261203k"></script>
-  <script src="app.js?v=20261203k"></script>
+  <script src="../../js/copd.js?v=20261203l"></script>
+  <script src="chart.js?v=20261203l"></script>
+  <script src="app.js?v=20261203l"></script>
 </body>
 </html>

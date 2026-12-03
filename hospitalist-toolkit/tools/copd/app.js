@@ -2,7 +2,7 @@
 const R = window.CopdRules, $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const NB_KEY = "rounding-notebook-v1", today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
-const state = { chart: null, last: null };
+const state = { chart: null, last: null, src: {}, adm: null };
 const ul = (a) => "<ul>" + a.filter(Boolean).map((t) => "<li>" + t + "</li>").join("") + "</ul>";
 const tile = (k, big, sub, tone) => `<div class="tile ${tone || ""}"><div class="k">${k}</div><div class="big">${big}</div><div class="s">${sub || ""}</div></div>`;
 const alertBox = (cls, t) => `<div class="alert ${cls}">${t}</div>`;
@@ -15,11 +15,13 @@ const num = (id) => { const v = parseFloat($(id).value); return isFinite(v) ? v 
 const chk = (id) => $(id).checked;
 function readInputs() { const o = {}; document.querySelectorAll("[data-in]").forEach((e) => { o[e.id] = e.type === "checkbox" ? e.checked : e.value; }); return o; }
 function writeInputs(o) { Object.keys(o || {}).forEach((k) => { const e = $(k); if (!e) return; if (e.type === "checkbox") e.checked = !!o[k]; else { e.value = o[k]; if (o[k] !== "" && e.type === "number") e.classList.add("typed"); } }); }
-function fill(id, v, note) { const e = $(id); if (!e || v == null || e.classList.contains("typed") || e.value !== "") return; e.value = Math.round(v * 100) / 100; if (note) note(); }
+/* fill a field only if it is empty (or was auto-filled from the admission note and a better source arrives) and you have not typed in it. src: "fhir" | "adm" */
+function fill(id, v, src, note) { const e = $(id); if (!e || v == null || e.classList.contains("typed")) return false; if (e.value !== "" && !(state.src[id] === "adm")) return false; e.value = Math.round(v * 100) / 100; state.src[id] = src || "fhir"; if (note) note(); return true; }
+function fillBool(id, src) { const e = $(id); if (!e || e.checked) return false; e.checked = true; state.src[id] = src || "adm"; return true; }
 
 function compute() {
   const fev = num("fev1pct"), ratio = num("ratio"), mm = $("mmrc").value === "" ? null : +$("mmrc").value, cat = num("cat"), exac = num("exac"), eos = num("eos");
-  const grade = R.goldGrade(fev), grp = R.group({ exac, mmrc: mm, cat }), obs = R.obstruction(ratio);
+  const grade = R.goldGrade(fev) || (num("goldN") != null ? num("goldN") : null), grp = R.group({ exac, mmrc: mm, cat }), obs = R.obstruction(ratio);
   const reg = R.regimen({ group: grp, eos, exacOnTriple: chk("exacOnTriple"), chronicBronchitis: chk("chronicBronchitis"), formerSmoker: chk("formerSmoker"), fev1pct: fev });
   reg.short = grp === "E" && eos != null && eos >= 300 ? "triple inhaler (LABA + LAMA + ICS)" : "LABA + LAMA inhaler";
   const vin = { ph: num("ph"), pco2: num("pco2"), hco3: num("hco3"), lactate: num("lactate"), spo2: num("spo2") }, vb = Object.assign({}, vin, R.vbg(vin));
@@ -78,14 +80,16 @@ function sync() {
 /* ---------- chart + notebook restore ---------- */
 function applyChart(ch) {
   state.chart = ch; const V = (k) => (ch.vals[k] ? ch.vals[k].v : null);
-  fill("eos", V("eos"), () => ($("eoswhen").textContent = "(from chart)")); fill("fev1pct", V("fev1pct")); fill("ratio", V("ratio")); fill("ph", V("ph")); fill("pco2", V("pco2")); fill("hco3", V("hco3")); fill("lactate", V("lactate")); fill("spo2", V("spo2")); fill("bmi", V("bmi"));
-  if (V("pao2") != null && !$("pao2").classList.contains("typed")) fill("pao2", V("pao2"));
-  const sm = ch.smoking.toLowerCase(); if (/former|ex-|quit/.test(sm)) $("formerSmoker").checked = true; if (/current|every day|some day|^yes/.test(sm)) $("smokerNow").checked = true;
+  fill("eos", V("eos"), "fhir", () => ($("eoswhen").textContent = "(from chart)")); ["fev1pct", "ratio", "ph", "pco2", "hco3", "lactate", "spo2", "bmi", "pao2"].forEach((k) => fill(k, V(k), "fhir"));
+  const sm = ch.smoking.toLowerCase(); if (/former|ex-|quit/.test(sm)) fillBool("formerSmoker", "fhir"); if (/current|every day|some day|^yes/.test(sm)) fillBool("smokerNow", "fhir");
   const have = ch.vax.map((v) => v.name.toLowerCase()), tests = [/influenza|flu/, /covid|sars/, /pneumo|pcv/, /rsv|respiratory syncytial/, /tdap|tetanus|diphtheria|boostrix|adacel/, /zoster|shingrix/];
-  tests.forEach((re, i) => { if (have.some((n) => re.test(n))) $("v-" + i).checked = true; });
-  if (ch.dx.some((d) => /bronchitis/i.test(d))) $("chronicBronchitis").checked = true;
+  tests.forEach((re, i) => { if (have.some((n) => re.test(n))) fillBool("v-" + i, "fhir"); });
+  if (ch.dx.some((d) => /bronchitis/i.test(d))) fillBool("chronicBronchitis", "fhir");
 }
 async function fromChart() {
+  try { await fromChartInner(); } catch (e) {}
+}
+async function fromChartInner() {
   if (typeof FHIR === "undefined" || !(location.search.includes("code=") || location.search.includes("complete=") || sessionStorage.getItem("SMART_KEY"))) return;
   $("pstatus").textContent = "Reading the chart…";
   try { const client = await FHIR.oauth2.ready(); const ch = await window.CopdChart.gather(client, (m) => ($("pstatus").textContent = m));
@@ -93,7 +97,7 @@ async function fromChart() {
   } catch (e) { $("pstatus").textContent = "Could not read the chart: " + (e && e.message ? e.message : e) + ". You can still type everything."; }
 }
 document.addEventListener("input", (e) => { if (e.target.matches("input[type=number]")) e.target.classList.add("typed"); if (e.target.matches("[data-in]")) draw(); });
-document.addEventListener("change", (e) => { if (e.target.matches("[data-in]")) draw(); });
+document.addEventListener("change", (e) => { if (e.target.matches("select[data-in]")) e.target.classList.add("typed"); if (e.target.matches("[data-in]")) draw(); });
 $("parsepft").onclick = () => { const r = R.parsePFT($("pft").value); if (r.ratio != null) { $("ratio").value = r.ratio; $("ratio").classList.add("typed"); } if (r.fev1pct != null) { $("fev1pct").value = r.fev1pct; $("fev1pct").classList.add("typed"); }
   $("pftmsg").textContent = r.ratio == null && r.fev1pct == null ? "Nothing found: type the values." : `Found: FEV1/FVC ${r.ratio ?? "?"}, FEV1 ${r.fev1pct ?? "?"}% pred`; draw(); };
 $("parsevbg").onclick = () => { const r = R.parseVBG($("vbgtext").value); ["ph", "pco2", "hco3", "lactate", "spo2"].forEach((k) => { if (r[k] != null) { $(k).value = r[k]; $(k).classList.add("typed"); } }); draw(); };
@@ -101,5 +105,26 @@ $("sync").onclick = sync;
 (function init() {
   const tg = nbTarget(); $("target").textContent = tg ? `Notebook patient: ${tg.p.name || tg.p.room || "unnamed"}. Adds to Problems, To-do, Discharge and Watch for / sign-out; your own text is kept.` : "No notebook patient open.";
   if (tg && tg.p.copd && tg.p.copd.inputs) writeInputs(tg.p.copd.inputs);
-  draw(); fromChart();
+  draw();
+  fromChart().then(() => readAdmission(false));        // chart first (FHIR), then the pasted admission note fills whatever is still empty
 })();
+
+/* ---------- admission note of the open notebook patient (p.admission.raw in rounding-notebook-v1) ---------- */
+const ADM_IDS = ["ratio", "fev1pct", "goldN", "ph", "pco2", "hco3", "lactate", "pao2", "eos", "bmi", "spo2", "bnp", "trop", "mmrc", "cat", "exac", "sixmwd"];
+const ADM_BOOL = ["formerSmoker", "smokerNow", "unsafe", "chfph", "chronicBronchitis", "exacerbating"];
+const admSig = (tg) => (tg ? tg.id + "|" + String((tg.p.admission && tg.p.admission.raw) || "").length + "|" + String((tg.p.admission && tg.p.admission.raw) || "").slice(0, 80) : "");
+function readAdmission(force) {
+  const tg = nbTarget(), bar = $("admbar"); state.adm = admSig(tg);
+  const raw = tg && tg.p.admission && tg.p.admission.raw ? String(tg.p.admission.raw) : "";
+  if (!tg) { bar.style.display = "none"; return; }
+  const nm = tg.p.name || tg.p.room || "patient";
+  if (!raw.trim()) { bar.style.display = ""; bar.innerHTML = `\u{1F4D3} No admission note pasted for ${esc(nm)} yet. <button type="button" id="reparse">Re-parse Admission</button>`; $("reparse").onclick = () => readAdmission(true); return; }
+  const r = R.parseAdmission(raw); let n = 0;
+  ADM_IDS.forEach((k) => { if (r.f[k] != null && fill(k, r.f[k], "adm")) n++; });
+  ADM_BOOL.forEach((k) => { if (r.f[k] && fillBool(k, "adm")) n++; });
+  bar.style.display = ""; bar.innerHTML = `\u{1F4D3} Auto-parsed from <b>${esc(nm)}</b>\u2019s Admission Note \u2014 ${n} field${n === 1 ? "" : "s"} filled${r.notes.length ? " <span class=\"muted\">(" + r.notes.map(esc).join("; ") + ")</span>" : ""}. Chart values win; anything you type is kept. <button type="button" id="reparse">Re-parse Admission</button>`;
+  $("reparse").onclick = () => readAdmission(true); draw();
+}
+/* the notebook patient or admission text changed while this tab stayed open: a different patient reloads the tab, new admission text is re-read */
+function checkNb() { const tg = nbTarget(), sig = admSig(tg); if (state.adm == null || sig === state.adm) return; if (!tg || (state.adm || "").split("|")[0] !== tg.id) { location.reload(); return; } readAdmission(false); }
+window.addEventListener("focus", checkNb); window.addEventListener("storage", (e) => { if (e.key === NB_KEY) checkNb(); }); document.addEventListener("visibilitychange", () => { if (!document.hidden) checkNb(); });

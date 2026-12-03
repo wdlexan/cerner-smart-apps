@@ -29,4 +29,11 @@ C.applyToPatient(p, n, '2026-12-03', { a: 1 }); C.applyToPatient(p, n, '2026-12-
 assert.ok(p.admission.problems.length === 1 && p.admission.problems[0].plan.startsWith('my own plan\nCOPD tool:') && p.admission.problems[0].plan.split('COPD tool:').length === 2);   // manual text kept, no duplicates
 assert.strictEqual(p.tasks.length, 5); assert.strictEqual(p.watch.length, 1); assert.strictEqual(p.discharge.medChanges.length, 1); assert.deepStrictEqual(p.copd.inputs, { a: 1 });
 assert.deepStrictEqual(T.TEMPLATE_TOOLS.copd, { tool: 'copd', label: 'Open COPD Tool' });
+const A = C.parseAdmission('Severe COPD, ex-smoker, AECOPD. Non-smoking household. HFpEF.\nFEV1/FVC: 0.47, post-BD FEV1 1.12 L (42% pred). GOLD Stage 3. mMRC 3, CAT 24. 2 outpatient courses of prednisone and 1 ED visit in the past 12 months. 6MWD 190 meters. BMI 19.5.\nAbsolute eosinophils 0.38 x10^9/L, BNP 220, troponin 12. SpO2 88% on 2 L NP.\nVBG: pH 7.31, pCO2 62, HCO3 31, lactate 1.2\nABG on room air: pH 7.36 PaCO2 58 PaO2 54 HCO3 32');
+assert.deepStrictEqual([A.f.ratio, A.f.fev1pct, A.f.goldN, A.f.ph, A.f.pco2, A.f.hco3, A.f.lactate, A.f.pao2, A.f.eos, A.f.bmi, A.f.spo2, A.f.bnp, A.f.trop, A.f.mmrc, A.f.cat, A.f.exac, A.f.sixmwd], [0.47, 42, 3, 7.31, 62, 31, 1.2, 54, 380, 19.5, 88, 220, 12, 3, 24, 2, 190]);
+assert.ok(A.f.formerSmoker && A.f.chfph && A.f.exacerbating && !A.f.smokerNow && A.notes.some((n) => /supplemental/.test(n)));
+assert.strictEqual(C.parseAdmission('Eos 380 cells/\u00b5L. No exacerbations in the past year.').f.eos, 380); assert.strictEqual(C.parseAdmission('Eos 380 cells/\u00b5L. No exacerbations in the past year.').f.exac, 0);
+const B = C.parseAdmission('ABG: pH 7.38 PaCO2 50 PaO2 61 on 2 L'); assert.strictEqual(B.f.pao2, undefined); assert.ok(B.notes.some((n) => /not marked room air/.test(n)));   // supplemental-O2 PaO2 never feeds home O2
+assert.ok(!C.parseAdmission('No heart failure. Current smoker, 10 cigarettes per day.').f.chfph && C.parseAdmission('Current smoker, 10 cigarettes per day.').f.unsafe);
+assert.deepStrictEqual(C.parseAdmission('').f, {});
 console.log('ok');

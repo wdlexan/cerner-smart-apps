@@ -181,6 +181,58 @@
     p.copd = { syncedAt: Date.now(), added, inputs: inputs || (p.copd && p.copd.inputs) || null };
     return added;
   }
-  const api = { applyToPatient, parsePFT, obstruction, goldGrade, group, regimen, bode, parseVBG, vbg, homeO2, anthonisen, notebook, MIMICS, VACCINES, BUNDLE, addDays, nice, VREF };
+
+  /* ---------- admission note reader ----------
+     Pulls every COPD input it can find out of unstructured admission-note prose. Returns {f:{inputId:value}, notes:[...]} where f uses the COPD tab's input ids.
+     VBG and ABG blocks are told apart: VBG (or an unlabelled gas without PaO2) -> ph / pco2 / hco3 / lactate; ABG PaO2 only goes to pao2 when that block says room air. */
+  const WORDN = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, a: 1, an: 1 };
+  const isNeg = (t, i) => /\b(?:no|not|denies|without|negative for|nil|never)\s+(?:\w+\s+){0,2}$/i.test(t.slice(Math.max(0, i - 28), i));
+  function gasBlock(b) {
+    const g = (re) => { const m = b.match(re); return m ? parseFloat(m[1]) : null; };
+    return { ph: g(/\bpH\b[^\d\n]{0,10}(7\.\d{1,3})/i), pco2: g(/\b(?:pv?|pa)?CO2\b[^\d\n]{0,12}(\d{2,3}(?:\.\d)?)/i), hco3: g(/\b(?:HCO3|bicarb(?:onate)?)\b[^\d\n]{0,10}(\d{1,2}(?:\.\d)?)/i),
+      lactate: g(/\blactate\b[^\d\n]{0,10}(\d{1,2}(?:\.\d)?)/i), pao2: g(/\b(?:PaO2|pO2)\b[^\d\n]{0,10}(\d{2,3}(?:\.\d)?)/i), ra: /room air|\bRA\b/i.test(b), arterial: /\bABG\b|arterial|\bPaCO2\b|\bPaO2\b/i.test(b) };
+  }
+  function parseAdmission(text) {
+    const t = String(text || ""), f = {}, notes = [], put = (k, v) => { if (v != null && isFinite(v)) f[k] = v; }, flag = (k) => { f[k] = true; };
+    if (!t.trim()) return { f, notes };
+    const pft = parsePFT(t); put("ratio", pft.ratio); put("fev1pct", pft.fev1pct);
+    const gs = t.match(/GOLD\s*(?:stage|grade)?\s*([1-4])\b/i); if (gs) put("goldN", +gs[1]);
+    // blood gases: each VBG / ABG label starts a block that runs to a blank line or ~260 characters
+    const marks = []; const re = /\b(VBG|venous blood gas|venous gas|ABG|arterial blood gas|arterial gas|blood gas|gas)\b/ig; let m;
+    while ((m = re.exec(t))) marks.push({ i: m.index, label: m[1].toLowerCase() });
+    let vbgDone = false, abgDone = false;
+    marks.forEach((mk) => {
+      const seg = t.slice(mk.i, mk.i + 260).split(/\n\s*\n/)[0], g = gasBlock(seg); if (g.ph == null && g.pco2 == null && g.pao2 == null) return;
+      const art = /abg|arterial/.test(mk.label) || (g.arterial && !/vbg|venous/.test(mk.label));
+      if (art) { if (!abgDone) { abgDone = true; if (g.pao2 != null) { if (g.ra) put("pao2", g.pao2); else notes.push("PaO2 " + g.pao2 + " mmHg was not marked room air: not used for home O2"); } if (!vbgDone && g.pco2 != null && g.ph != null) { /* ABG-only gas: kept for the acid-base card */ put("ph", g.ph); put("pco2", g.pco2); put("hco3", g.hco3); put("lactate", g.lactate); notes.push("Gas read from an ABG block"); vbgDone = true; } } }
+      else if (!vbgDone) { vbgDone = true; put("ph", g.ph); put("pco2", g.pco2); put("hco3", g.hco3); put("lactate", g.lactate); }
+    });
+    if (!vbgDone && !abgDone) { const g = gasBlock(t); if (g.ph != null && g.pco2 != null) { put("ph", g.ph); put("pco2", g.pco2); put("hco3", g.hco3); put("lactate", g.lactate); if (g.pao2 != null && g.ra) put("pao2", g.pao2); } }
+    // eosinophils: cells/uL or x10^9/L (x1000); a bare small number is taken as x10^9/L; percentages are skipped
+    const eo = t.match(/\b(?:absolute\s+)?eos(?:inophils?)?(?:\s*(?:count|abs(?:olute)?))?\b[^\d\n]{0,15}(\d+(?:\.\d+)?)\s*(%|cells\s*\/?\s*[µu]?L|\/\s*[µu]L|x?\s*10\s*[\^*]?\s*9\s*\/?\s*L|e9\s*\/?\s*L|g\s*\/\s*L)?/i);
+    if (eo && eo[2] !== "%") { let v = parseFloat(eo[1]); const u = eo[2] || ""; if (/9|e9|g\s*\/\s*l/i.test(u) || (!u && v < 20)) v *= 1000; put("eos", Math.round(v)); }
+    const bmi = t.match(/\bBMI\b[^\d\n]{0,10}(\d{2}(?:\.\d)?)/i); if (bmi) put("bmi", parseFloat(bmi[1]));
+    const sp = t.match(/\b(?:SpO2|O2 sats?|O2 saturations?|oxygen saturations?|sats?)\b[^\d\n]{0,10}(\d{2,3})\s*%?([^\n.;]{0,45})/i);
+    if (sp) { put("spo2", +sp[1]); const rest = sp[2] || ""; if (/room air|\bRA\b/i.test(rest)) notes.push("SpO2 " + sp[1] + "% on room air"); else if (/\d\s*L\b|nasal|\bNP\b|mask|venturi|FiO2|supplement|\bon O2\b/i.test(rest)) notes.push("SpO2 " + sp[1] + "% on supplemental O2"); }
+    const bnp = t.match(/\b(?:NT-?pro-?)?BNP\b[^\d\n]{0,10}(\d+)/i); if (bnp) put("bnp", +bnp[1]);
+    const tr = t.match(/\b(?:hs-?)?trop(?:onin)?(?:\s*[IT])?\b[^\d\n]{0,12}(\d+(?:\.\d+)?)/i); if (tr) put("trop", parseFloat(tr[1]));
+    const mm = t.match(/\bm?MRC\b(?:\s*(?:dyspn[o]?ea)?\s*(?:scale|grade|score))?[^\d\n]{0,12}([0-4])\b/i); if (mm) put("mmrc", +mm[1]);
+    const cat = t.match(/\b(?:CAAT|CAT)\b[^\d\n]{0,15}(\d{1,2})\b/); if (cat && +cat[1] <= 40) put("cat", +cat[1]);
+    // exacerbations in the past 12 months: the largest count named; "no exacerbations" = 0
+    let ex = null; const exRe = /\b(\d+|one|two|three|four|five|six)\s+(?:moderate\s+|severe\s+)?(?:COPD\s+)?(?:exacerbations?|outpatient\s+(?:courses?|steroid\s+courses?|prednisone)|(?:ED|emergency(?: department)?)\s+visits?|admissions?|hospitali[sz]ations?|courses?\s+of\s+(?:prednisone|steroids?|antibiotics))/ig;
+    while ((m = exRe.exec(t))) { const n = /^\d/.test(m[1]) ? +m[1] : WORDN[m[1].toLowerCase()]; if (n != null && !isNeg(t, m.index)) ex = Math.max(ex == null ? 0 : ex, n); }
+    if (ex == null && /\bno\s+(?:\w+\s+){0,2}exacerbations?|\bnil exacerbations?|\bwithout (?:any )?exacerbations?/i.test(t)) ex = 0;
+    if (ex != null) put("exac", ex);
+    const w6 = t.match(/(?:6\s*MWD|6[- ]?min(?:ute)?\s*walk(?:\s*(?:test|distance))?|6MWT)[^\d\n]{0,25}(\d{2,3})\s*(?:m\b|meters|metres)?/i) || t.match(/walked\s+(\d{2,3})\s*(?:m\b|meters|metres)\s+in\s+(?:6|six)\s*min/i); if (w6) put("sixmwd", +w6[1]);
+    // smoking, home safety, comorbidities
+    if (/\b(?:ex|former)[- ]?smoker|quit smoking|stopped smoking|smoked .{0,30}\bquit\b/i.test(t)) flag("formerSmoker");
+    if (/\bcurrent(?:ly)?\s+smok|\bsmokes\s+\d|\b\d+\s+cigarettes?\s+(?:a|per)\s+day|\bactive smoker/i.test(t) && !/\bex[- ]?smoker|former smoker/i.test(t)) { flag("smokerNow"); flag("unsafe"); }
+    if (/non[- ]?smok(?:er|ing)\s+(?:household|home)|household\s+(?:is\s+)?non[- ]?smok|no\s+smok(?:ers?|ing)\s+(?:in\s+the\s+)?(?:home|household)/i.test(t)) notes.push("Non-smoking household documented");
+    const hf = /\b(?:heart failure|HFpEF|HFrEF|CHF|pulmonary hypertension|cor pulmonale)\b/ig; while ((m = hf.exec(t))) { if (!isNeg(t, m.index)) { flag("chfph"); break; } }
+    if (/chronic bronchitis|chronic productive cough/i.test(t) && !/no chronic bronchitis/i.test(t)) flag("chronicBronchitis");
+    if (/\b(?:AECOPD|COPD exacerbation|acute exacerbation of COPD|exacerbation of COPD)\b/i.test(t) && !/\bno (?:acute )?exacerbation\b/i.test(t)) flag("exacerbating");
+    return { f, notes };
+  }
+  const api = { parseAdmission, applyToPatient, parsePFT, obstruction, goldGrade, group, regimen, bode, parseVBG, vbg, homeO2, anthonisen, notebook, MIMICS, VACCINES, BUNDLE, addDays, nice, VREF };
   root.CopdRules = api; if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);
