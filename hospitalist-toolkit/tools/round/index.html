@@ -12,7 +12,7 @@ header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:8px 14px;
 header .brand{font-weight:700;font-size:16px;margin-right:auto;display:flex;align-items:center;gap:14px}
 .vtabs{display:inline-flex;gap:4px}.vtabs button{font-size:13px;font-weight:600;border-radius:6px 6px 0 0;padding:4px 12px;background:rgba(255,255,255,.12)}.vtabs button.on{background:#fff;color:var(--acc);border-color:#fff}
 table.plist{border-collapse:collapse;width:100%;font-size:12.5px}table.plist th{text-align:left;background:var(--acc2);position:sticky;top:0;padding:5px 6px;border-bottom:2px solid var(--line);white-space:nowrap}
-table.plist td{padding:6px;border-bottom:1px solid var(--line);vertical-align:top}table.plist tbody tr:nth-child(even) td{background:#fff8d6}table.plist.compact tbody tr:nth-child(even) .cc.more::after{background:linear-gradient(90deg,transparent,#fff8d6 45%)}table.plist tr:hover td{background:#fafcfc}
+table.plist td{padding:6px;border-bottom:1px solid var(--line);vertical-align:top}table.plist:not(.plgrp) tbody tr:nth-child(even) td,table.plist.plgrp tbody:nth-of-type(even) td{background:#fff8d6}table.plist.compact tbody:nth-of-type(even) .cc.more::after{background:linear-gradient(90deg,transparent,#fff8d6 45%)}table.plist tr:hover td{background:#fafcfc}
 table.plist .liss{min-width:120px;width:13.5%}table.plist .lpmh{min-width:144px;width:14.4%}table.plist .lrsn{min-width:73px;width:7.3%}table.plist .liv{min-width:70px;max-width:130px;font-size:12px}table.plist .lcon{min-width:105px;max-width:140px;font-size:12px}
 table.plist .lsm{width:1%;padding-left:3px;padding-right:3px;font-size:11.5px}table.plist th.lsm{font-size:11px}table.plist td.lvte{max-width:58px;overflow-wrap:anywhere}
 table.plist .lrn{min-width:28px;max-width:40px}table.plist .lmed{min-width:180px;max-width:270px;font-size:12px}table.plist td:nth-child(1),table.plist td.ladm{white-space:nowrap}table.plist .liss ul{margin:3px 0 0;padding-left:16px}table.plist .ltodo{min-width:130px;max-width:190px}
@@ -81,6 +81,13 @@ label.f input,label.f select,label.f textarea{font-size:14px}
 .iso{display:inline-block;font-size:11px;font-weight:700;padding:1px 8px;border-radius:9px;margin:0 3px 2px 0;white-space:nowrap}
 .iso.con{background:#fff3c4;color:#8a5a00;border:1px solid #f0c75e}.iso.drp{background:#dbeafe;color:#1d4ed8;border:1px solid #93c5fd}.iso.air{background:#fde2e8;color:#b4123a;border:1px solid #f4a3b8}.iso.neu{background:#ede4fb;color:#6b3fb5;border:1px solid #c7b0ee}.iso.oth{background:#eef1f3;color:var(--mut);border:1px solid var(--line)}
 @media print{.iso{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+/* Patient List print: landscape; IV / Foley / To-Do / Tests print as a labelled second row under each patient (the 4 wide columns are hidden in print); nothing clipped; a patient's rows stay on one page */
+@page{size:landscape;margin:7mm}
+.plprint,.plkey{display:none}
+@media print{.plprint{display:table-row!important}.plkey{display:block!important;font-size:10px;margin:0 0 4px}.pcol{display:none!important}.plwrap{overflow:visible!important}
+ table.plist{font-size:10px!important}table.plist th{position:static!important}table.plist thead{display:table-header-group}table.plist tbody{break-inside:avoid;page-break-inside:avoid}
+ table.plist .cc,table.plist.compact .cc{max-height:none!important;overflow:visible!important}table.plist .cc.more::after{content:none!important}
+ .plprint td{padding:2px 5px 5px!important;border-bottom:2px solid #777!important;font-size:10px;background:#fff!important}.plx{display:grid;grid-template-columns:1.1fr .7fr 2fr 2fr;gap:2px 12px}.plx>div{min-width:0;overflow-wrap:anywhere}.plx b{color:#000}}
 .bar{height:8px;background:#eef1f3;border-radius:5px;overflow:hidden;width:160px}
 .bar>i{display:block;height:100%;background:var(--acc)}
 .chips{display:flex;flex-wrap:wrap;gap:5px}
@@ -2218,9 +2225,9 @@ function keyMeds(p){const out=[],t=todayStr();
       out.push({cls:lab,txt:trunc(`${m.name.replace(/\s*\(.*?\)\s*/g,' ').trim()} ${m.dose||''}${m.prn?' PRN':''}`,40),red});break;}});
   return out;}
 function compactList(M){const tb=M.querySelector('table.plist.compact');if(!tb)return;
-  tb.querySelectorAll('tbody td').forEach(td=>{const d=document.createElement('div');d.className='cc';while(td.firstChild)d.appendChild(td.firstChild);td.appendChild(d);
+  tb.querySelectorAll('tbody tr:not(.plprint) td').forEach(td=>{const d=document.createElement('div');d.className='cc';while(td.firstChild)d.appendChild(td.firstChild);td.appendChild(d);
     if(!td.classList.contains('ltodo')&&d.scrollHeight>d.clientHeight+2){d.classList.add('more');d.title='Click to show all';}});
-  tb.querySelectorAll('tbody tr').forEach(tr=>tr.addEventListener('click',e=>{if(e.target.closest('input,a,button,label,select'))return;if(tr.querySelector('.cc.more')||tr.classList.contains('open'))tr.classList.toggle('open');}));}
+  tb.querySelectorAll('tbody tr:not(.plprint)').forEach(tr=>tr.addEventListener('click',e=>{if(e.target.closest('input,a,button,label,select'))return;if(tr.querySelector('.cc.more')||tr.classList.contains('open'))tr.classList.toggle('open');}));}
 /* short clinical abbreviations for the compact list (longest phrases first) */
 const ABBR=[[/heart failure with reduced ejection fraction/gi,'HFrEF'],[/heart failure with preserved ejection fraction/gi,'HFpEF'],[/heart failure with mildly reduced ejection fraction/gi,'HFmrEF'],
  [/acute on chronic/gi,'AoC'],[/congestive heart failure/gi,'CHF'],[/heart failure/gi,'HF'],[/atrial fibrillation/gi,'AF'],[/atrial flutter/gi,'AFL'],
@@ -2367,7 +2374,8 @@ function acuAuto(p){const v=acuSignals(p),n=x=>x!=null;
   return 'Stable';}
 const acuState=p=>p.acuity&&p.acuity.manual?p.acuity.s:acuAuto(p);
 function acuCycle(id){const p=S.patients.find(x=>x.id===id);if(!p)return;const cur=acuState(p);p.acuity={s:ACU_STATES[(ACU_STATES.indexOf(cur)+1)%4],manual:true};save();renderMain();}
-function acuBadge(p){const s=acuState(p),man=p.acuity&&p.acuity.manual;return `<button type="button" class="acu ${acuCls(s)}${man?'':' auto'}" onclick="acuCycle('${p.id}')" title="${man?'Set by you. Click to cycle Stable → Watcher → Unstable → D/C Ready':'Auto-suggested from vitals / labs / admission note. Click to set it yourself (cycles Stable → Watcher → Unstable → D/C Ready)'}">${esc(s)}${man?'':' (auto)'}</button>`;}
+function acuBadge(p){const s=acuState(p),man=p.acuity&&p.acuity.manual,ab=String(s||'').trim().charAt(0).toUpperCase()||'?';   // S / W / U / D (D/C Ready): full label in the tooltip
+  return `<button type="button" class="acu ${acuCls(s)}${man?'':' auto'}" onclick="acuCycle('${p.id}')" title="${esc(s)} — ${man?'set by you. Click to cycle Stable → Watcher → Unstable → D/C Ready':'auto-suggested from vitals / labs / admission note. Click to set it yourself (cycles Stable → Watcher → Unstable → D/C Ready)'}">${esc(ab)}</button>`;}
 async function acuRefresh(force){let ch=false;for(const p of S.patients.filter(x=>x.status==='active')){if(p.acuity&&p.acuity.manual)continue;let fd=null;try{fd=await rwFhir(p);}catch(e){}
   const o=(fd&&fd.observations)||[];if(JSON.stringify(o).length!==JSON.stringify(ACU_FHIR[p.id]||[]).length){ACU_FHIR[p.id]=o;ch=true;}}
   if(ch&&(S.view==='list'||force))renderMain();}
@@ -2396,7 +2404,15 @@ function listView(){const t=todayStr(),we=S.settings.weekEnd;S.patients.filter(p
     const probs=p.admission.problems.filter(x=>x.text&&x.status!=='Resolved');const pm=pmhxItems(p,r);
     const km=keyMeds(p);const gN=parseFloat(r.gfr);
     const lineCell=re=>(b.lines||[]).filter(l=>re.test(l.type||'')).map(l=>{const d=l.inserted?diff(l.inserted,t)+1:null;return `${esc(l.type)}${d?` <span class="flag ${/foley/i.test(l.type)&&d>=3?'amb':''}" style="font-size:10.5px">d${d}</span>`:''}`;}).join('<br>');
-    return `<tr>
+    /* print-only second row (hidden on screen): IV, Foley, To-Do and Tests to review in plain text, whatever the on-screen To do / Tests setting is */
+    const plJ=h=>String(h||'').replace(/<br>/g,' · ');
+    const plIV=(()=>{const ln=plJ(lineCell(/PIV|PICC|central|midline|IV\b|CVC/i));const fl=(p.admission.meds||[]).filter(m=>isIVF(m)&&!/^Stopped|^Held/.test(m.dc||''));return [ln].concat(fl.map(m=>'💧 '+esc(trunc(abbrIVF(ivfLine(m)),40)))).filter(Boolean).join(' · ')||'—';})();
+    const plFoley=plJ(lineCell(/foley|catheter/i))||'—';
+    const plTodo=(physioBadge(p,true)||'')+tasks.map(({x})=>'☐ '+(x.cat&&x.cat!=='Other'?'<b>'+esc(x.cat)+':</b> ':'')+esc(x.text||'')+(x.due&&x.due!==t?' <i>('+(x.due<t?'overdue ':'')+esc(fmt(x.due))+')</i>':'')).join('<br>');
+    const plTests=tests.map(({x})=>{const f=x.status==='Resulted – needs review'?'RESULT BACK':(x.status==='Pending'&&we&&x.expected&&x.expected>we)?'after your week':(x.status==='Pending'&&x.expected&&x.expected<t)?'overdue':'';
+      return '☐ '+esc(x.test)+(x.expected?' <i>('+esc(fmt(x.expected))+')</i>':'')+(f?' <b>'+f+'</b>':'')+(x.result?' — '+esc(trunc(x.result,80)):'');}).join('<br>');
+    const plRow=`<tr class="plprint"><td colspan="14"><div class="plx"><div><b>IV:</b> ${plIV}</div><div><b>Foley:</b> ${plFoley}</div><div><b>To-Do:</b> ${plTodo||'—'}</div><div><b>Tests:</b> ${plTests||'—'}</div></div></td></tr>`;
+    return `<tbody><tr>
       <td><b>${esc(r.location||'—')}</b></td>
       <td>${esc(r.age)}${r.sex?' '+esc(r.sex):''}</td>
       <td><a href="#" onclick="listOpenP('${p.id}');return false"><b>${esc(r.name||'Unnamed')}</b></a>${r.mrn?`<div class="mut">${esc(r.mrn)}</div>`:''}</td>
@@ -2414,18 +2430,18 @@ function listView(){const t=todayStr(),we=S.settings.weekEnd;S.patients.filter(p
       <td class="lsm liso">${isoPills(r.isolation)}</td>
       <td class="liss lpmh">${pm.length?esc(pm.map(x=>trunc(x,40)).join(' · ')):'<span class="mut">—</span>'}</td>
       <td class="lmed">${km.map(m=>`<div><span class="badge ${m.red?'red':''}" style="margin:0 3px 2px 0">${esc(m.cls)}</span>${esc(m.txt)}</div>`).join('')||'<span class="mut">—</span>'}</td>
-      <td class="liv">${(()=>{const ln=lineCell(/PIV|PICC|central|midline|IV\b|CVC/i);const fl=(p.admission.meds||[]).filter(m=>isIVF(m)&&!/^Stopped|^Held/.test(m.dc||''));
+      <td class="liv pcol">${(()=>{const ln=lineCell(/PIV|PICC|central|midline|IV\b|CVC/i);const fl=(p.admission.meds||[]).filter(m=>isIVF(m)&&!/^Stopped|^Held/.test(m.dc||''));
         return (ln||'')+(fl.length?`<div style="margin-top:2px">${fl.map(m=>`<div title="${esc(ivfLine(m))}">💧 ${esc(trunc(abbrIVF(ivfLine(m)),34))}</div>`).join('')}</div>`:'')||'<span class="mut">—</span>';})()}</td>
-      <td>${lineCell(/foley|catheter/i)||'<span class="mut">—</span>'}</td>
-      ${hide.includes('t')?'':`<td class="ltodo">${physioBadge(p,true)}${taskHtml}</td>`}
-      ${hide.includes('r')?'':`<td class="ltodo">${testHtml}</td>`}</tr>`;}).join('');
+      <td class="pcol">${lineCell(/foley|catheter/i)||'<span class="mut">—</span>'}</td>
+      ${hide.includes('t')?'':`<td class="ltodo pcol">${physioBadge(p,true)}${taskHtml}</td>`}
+      ${hide.includes('r')?'':`<td class="ltodo pcol">${testHtml}</td>`}</tr>${plRow}</tbody>`;}).join('');
   const nT=act.reduce((a,p)=>a+p.tasks.filter(x=>!x.done).length,0),nR=act.reduce((a,p)=>a+p.pending.filter(x=>x.status!=='Reviewed').length,0);
   return `<div class="card"><div class="phead" style="justify-content:space-between"><h2 style="margin:0">My patient list (${act.length})</h2>
      <div class="actions plist-actions" style="margin:0"><select title="Row size" onchange="S.listDense=this.value;save();renderMain()">${opt([['','Compact rows (~4 cm)'],['full','Full rows']],S.listDense||'')}</select><select onchange="S.listHide=this.value;save();renderMain()">${opt([['','Show to-dos and tests'],['r','Show to-dos only'],['t','Show tests only'],['tr','Hide both']],hide)}</select>
      ${LIST_UNDO?'<button onclick="listUndo()">↶ Undo last tick</button>':''}<button onclick="window.print()">🖨 Print</button><button onclick="exportList()" title="Download as an Excel file in your VGH list format">📄 Excel</button><button class="pri" onclick="closeList()">Close list</button></div></div>
      <div class="mut" style="margin:4px 0 8px">${nT} open to-do${nT===1?'':'s'} · ${nR} test${nR===1?'':'s'} to review. Tick a box when it's done and it disappears (it stays in the patient's chart as done / reviewed). Click a name to open the patient.</div>
      <div class="acubar"><b style="font-size:12px">Acuity:</b>${[['','All'],['Unstable','Unstable'],['Watcher','Watchers'],['D/C Ready','D/C Ready']].map(([v,l])=>`<button type="button" class="acuf${acuF===v?' on':''}" onclick="S.acuF='${v}';save();renderMain()">${l}</button>`).join('')}<button type="button" class="acuf${S.acuSort?' on':''}" title="Unstable → Watcher → Stable → D/C Ready (click again for room order)" onclick="S.acuSort=!S.acuSort;save();renderMain()">Sort by Acuity</button></div>
-     ${act.length?`<div style="overflow-x:auto"><table class="plist ${S.listDense==='full'?'':'compact'}"><thead><tr><th>Room</th><th>Age</th><th>Patient</th><th>Acuity</th><th>RN</th><th class="no-print">Contact</th><th class="no-print">Admit</th><th class="lsm">MOST</th><th class="lsm">Allergy</th><th class="lsm">GFR</th><th class="lsm">VTEp</th><th>FP</th><th class="no-print">Admission reason</th><th>Active problems</th><th class="lsm">Isolation</th><th>PMHx</th><th>Key meds</th><th>IV</th><th>Foley</th>${hide.includes('t')?'':'<th>To do</th>'}${hide.includes('r')?'':'<th>Tests to review</th>'}</tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="mut">No patients on My list yet.</div>'}</div>`;}
+     ${act.length?`<div class="plkey"><b>Acuity:</b> S = Stable · W = Watcher · U = Unstable · D = D/C Ready</div><div class="plwrap" style="overflow-x:auto"><table class="plist plgrp ${S.listDense==='full'?'':'compact'}"><thead><tr><th>Room</th><th>Age</th><th>Patient</th><th>Acuity</th><th>RN</th><th class="no-print">Contact</th><th class="no-print">Admit</th><th class="lsm">MOST</th><th class="lsm">Allergy</th><th class="lsm">GFR</th><th class="lsm">VTEp</th><th>FP</th><th class="no-print">Admission reason</th><th>Active problems</th><th class="lsm">Isolation</th><th>PMHx</th><th>Key meds</th><th class="pcol">IV</th><th class="pcol">Foley</th>${hide.includes('t')?'':'<th class="pcol">To do</th>'}${hide.includes('r')?'':'<th class="pcol">Tests to review</th>'}</tr></thead>${rows}</table></div>`:'<div class="mut">No patients on My list yet.</div>'}</div>`;}
 
 /* ---- Nurse assignments: drop a screenshot of the assignment list, match each row to a patient by room (or last name) ---- */
 const normRoom=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');

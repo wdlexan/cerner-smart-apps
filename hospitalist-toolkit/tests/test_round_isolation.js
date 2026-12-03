@@ -23,7 +23,7 @@ eq("C. diff label", /Contact\+ \(C\. diff\)/.test(isoPills("Contact plus (C. dif
 eq("unknown text still shown", has(isoPills("Special"), "oth"), true);
 eq("None / Standard / blank / old patient = muted dash", [isoPills(""), isoPills(undefined), isoPills(null), isoPills("None"), isoPills("Standard")].every(h => /class="mut"[^>]*>—</.test(h)), true);
 const hd = s.indexOf("<th>Admission reason</th>");
-eq("header order: Admission reason, Active problems, Isolation, PMHx", /<th>Admission reason<\/th><th>Active problems<\/th><th class="lsm">Isolation<\/th><th>PMHx<\/th>/.test(s), true);
+eq("header order: Admission reason, Active problems, Isolation, PMHx", /<th(?: class="[^"]*")?>Admission reason<\/th><th(?: class="[^"]*")?>Active problems<\/th><th class="lsm">Isolation<\/th><th(?: class="[^"]*")?>PMHx<\/th>/.test(s), true);
 eq("cell order: problems, isolation, PMHx", s.indexOf('<td class="liss">') < s.indexOf('<td class="lsm liso">') && s.indexOf('<td class="lsm liso">') < s.indexOf('<td class="liss lpmh">'), true);
 const p = { basics: {}, admission: { raw: "" } };
 BS.apply(p, "Isolation Precautions: Droplet / Contact"); eq("Extract Baseline fills an empty Isolation", p.basics.isolation, "Droplet/contact");
