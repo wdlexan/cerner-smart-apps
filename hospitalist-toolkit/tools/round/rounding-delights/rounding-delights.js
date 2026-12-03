@@ -61,6 +61,62 @@
     } catch {}
   }
 
+  function playExplosion() {
+    if (!isEnabled || isMuted) return;
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const t0 = audioCtx.currentTime;
+      // 1) Firework thump: 150Hz -> 38Hz over 0.25s
+      const thump = audioCtx.createOscillator();
+      const tg = audioCtx.createGain();
+      thump.type = 'sine';
+      thump.frequency.setValueAtTime(150, t0);
+      thump.frequency.exponentialRampToValueAtTime(38, t0 + 0.25);
+      tg.gain.setValueAtTime(0.5, t0);
+      tg.gain.exponentialRampToValueAtTime(0.001, t0 + 0.25);
+      thump.connect(tg);
+      tg.connect(audioCtx.destination);
+      thump.start(t0);
+      thump.stop(t0 + 0.27);
+      // 2) Confetti cannon pop: bandpass white noise 1200Hz -> 400Hz over 0.35s
+      const len = Math.floor(audioCtx.sampleRate * 0.35);
+      const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+      const noise = audioCtx.createBufferSource();
+      noise.buffer = buf;
+      const bp = audioCtx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.Q.value = 1.2;
+      bp.frequency.setValueAtTime(1200, t0);
+      bp.frequency.exponentialRampToValueAtTime(400, t0 + 0.35);
+      const ng = audioCtx.createGain();
+      ng.gain.setValueAtTime(0.35, t0);
+      ng.gain.exponentialRampToValueAtTime(0.001, t0 + 0.35);
+      noise.connect(bp);
+      bp.connect(ng);
+      ng.connect(audioCtx.destination);
+      noise.start(t0);
+      noise.stop(t0 + 0.36);
+      // 3) Sparkle arpeggio right after the pop, 45ms apart
+      [523, 659, 784, 1046].forEach((f, i) => {
+        const st = t0 + 0.08 + i * 0.045;
+        const o = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        o.type = 'triangle';
+        o.frequency.setValueAtTime(f, st);
+        g.gain.setValueAtTime(0.001, st);
+        g.gain.exponentialRampToValueAtTime(0.12, st + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.001, st + 0.18);
+        o.connect(g);
+        g.connect(audioCtx.destination);
+        o.start(st);
+        o.stop(st + 0.2);
+      });
+    } catch {}
+  }
+
   function getShift() {
     const d = new Date();
     const m = d.getHours() * 60 + d.getMinutes();
@@ -230,7 +286,7 @@
 
   function celebrate() {
     if (!isEnabled) return;
-    beep(880);
+    playExplosion();
     banner.classList.add('rd-show');
     setTimeout(() => banner.classList.remove('rd-show'), 6000);
     const c = document.createElement('canvas');
