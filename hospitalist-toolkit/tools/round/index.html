@@ -155,6 +155,7 @@ table.mt tr.mchg td{background:#fdecea}
 <script src="../../js/nursing-hx.js?v=20261202j"></script>
 <script src="../../js/field-notes.js?v=20261203d"></script>
 <script src="../../js/cc-physicians.js?v=20261203j"></script>
+<script src="../../js/copd.js?v=20261203k"></script>
 </head>
 <body>
 <header>
@@ -1421,8 +1422,13 @@ function tplCopy(id){const t=tplAll().find(x=>x.id===id),p=curP();if(!t)return;
   pr.then(viaText);}
 function tplPick(inp){const q=String(inp.value||'').trim().toLowerCase();if(!q)return;
   const t=tplAll().find(x=>x.title.toLowerCase()===q||x.id===q||tplLabel(x).toLowerCase()===q);inp.value='';if(!t){toast('No template named that — pick one from the list.');return;}tplInsert(t.id);}
+/* quick-launch button on a template pill (window.TEMPLATE_TOOLS in js/diagnosis-templates.js maps template id -> toolkit tab) */
+const tplToolBtn=t=>{const x=window.TEMPLATE_TOOLS&&window.TEMPLATE_TOOLS[t.id];return x?`<button type="button" class="tplcp no-print" title="Opens the ${esc(x.tool)} tab on this patient (chart labs, meds and the admission note are passed in)" onclick="tplOpenTool('${t.id}')">🫁 ${esc(x.label)}</button>`:'';};
+function tplOpenTool(id){const x=window.TEMPLATE_TOOLS&&window.TEMPLATE_TOOLS[id],p=curP();if(!x||!p)return;save();let r='Open the notebook inside the toolkit to use this tool.';
+  try{if(window.parent&&window.parent!==window&&typeof window.parent.TKOpenForNotebook==='function')r=window.parent.TKOpenForNotebook(p,x.tool);}catch(e){r=String(e&&e.message||e);}
+  if(r)toast(r);}
 function tplBar(p){const all=tplAll();window.__tplCursor=false;if(!all.length)return '';const m=tplMatches(p);
-  const pill=o=>`<span class="tplpill" title="${esc(o.t.title)}${o.src?' — matched in the '+o.src:''}"><button type="button" onclick="tplInsert('${o.t.id}')">+ ${esc(tplLabel(o.t))} Template</button><button type="button" class="tplcp" title="Copy this template to the clipboard" aria-label="Copy ${esc(o.t.title)} template" onclick="tplCopy('${o.t.id}')">⧉</button><button type="button" class="tplcp" title="Edit this template / its reference link" aria-label="Edit ${esc(o.t.title)} template" onclick="tplEdOpen('${o.t.id}')">✎</button></span>${tplRefLink(o.t)}`;
+  const pill=o=>`<span class="tplpill" title="${esc(o.t.title)}${o.src?' — matched in the '+o.src:''}"><button type="button" onclick="tplInsert('${o.t.id}')">+ ${esc(tplLabel(o.t))} Template</button><button type="button" class="tplcp" title="Copy this template to the clipboard" aria-label="Copy ${esc(o.t.title)} template" onclick="tplCopy('${o.t.id}')">⧉</button><button type="button" class="tplcp" title="Edit this template / its reference link" aria-label="Edit ${esc(o.t.title)} template" onclick="tplEdOpen('${o.t.id}')">✎</button></span>${tplRefLink(o.t)}${tplToolBtn(o.t)}`;
   return `<div class="tplbar" id="tplbar"><span class="mut">Templates:</span>${m.length?m.map(pill).join(''):'<span class="mut">none matched this patient</span>'}<button type="button" class="tplcp" title="Edit templates and reference links" onclick="tplEdOpen()">✎ Templates</button><input list="tplList" id="tplPick" placeholder="Find a template…" aria-label="Find a diagnosis template" onchange="tplPick(this)" style="width:170px;margin-left:auto"><datalist id="tplList">${all.map(t=>`<option value="${esc(t.title)}">${esc(t.category)}</option>`).join('')}</datalist></div>`;}
 document.addEventListener('focusin',e=>{if(e.target&&e.target.dataset&&e.target.dataset.b==='noteDraft.text')window.__tplCursor=true;});
 /* Reference link badge (UI only: tplInsert / tplCopy use t.body only, so it never reaches the note text). http(s) or relative URLs only. */
@@ -3239,6 +3245,13 @@ function ccModalAdd(){const p=curP(),n=document.getElementById('ccMName'),r=docu
 (function(){const w=(k,f)=>{const o=VIEWS[k];if(o)VIEWS[k]=function(p){return f(o,p);};};
   w('tasks',(o,p)=>ccBanner(p)+o(p));w('notes',(o,p)=>ccBanner(p)+o(p));w('discharge',(o,p)=>ccBanner(p)+ccCard(p)+o(p));})();
 /* ---- end Discharge CC Physician Tracker ---- */
+/* ---- COPD tool sync (logic: ../../js/copd.js applyToPatient; the tools/copd tab calls window.copdApply). Writes straight into p.admission.problems, p.tasks, p.discharge and p.watch; manual text is kept. ---- */
+window.copdApply=function(id,payload,inputs){const p=S.patients.find(x=>x.id===id);if(!p||!window.CopdRules)return false;CopdRules.applyToPatient(p,payload,todayStr(),inputs);save();if(!S.view)renderMain();
+  toast('Synced COPD plan to Rounding Notebook');const t=document.getElementById('toast');if(t){t.style.background='#1d6b3a';t.style.color='#fff';clearTimeout(window.__copdT);window.__copdT=setTimeout(()=>{t.style.background='';t.style.color='';},2700);}return true;};
+function copdSyncCard(p){if(!p||!p.copd||!p.copd.syncedAt||Date.now()-p.copd.syncedAt>10*60*1000)return '';
+  return `<div class="card no-print" style="background:#e4f4ea;border-color:#1d6b3a"><b>🫁 Synced from the COPD tool</b> <span class="mut">(your own notes were kept)</span><ul style="margin:4px 0 0 18px">${(p.copd.added||[]).map(a=>`<li>${esc(a)}</li>`).join('')}</ul></div>`;}
+(function(){const w=(k,f)=>{const o=VIEWS[k];if(o)VIEWS[k]=function(p){return f(o,p);};};['problems','tasks','discharge','watch'].forEach(k=>w(k,(o,p)=>copdSyncCard(p)+o(p)));})();
+/* ---- end COPD tool sync ---- */
 load();syncSettings();render();
 </script>
 

@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>COPD (GOLD 2026, home O2)</title>
+  <style>
+    :root { --bg:#f5f7fa; --card:#fff; --ink:#1f2933; --muted:#5f6c7b; --accent:#0b6bcb; --line:#dde3ea; --r-bg:#fde8e8; --r-ink:#9b1c1c; --a-bg:#fff1d6; --a-ink:#8a5200; --b-bg:#e3eefc; --b-ink:#0b4a99; --g-bg:#e4f4ea; --g-ink:#1d6b3a; --warn-bg:#fff4e5; --warn-line:#f0c27b; }
+    @media (prefers-color-scheme: dark) { :root { --bg:#111418; --card:#1a1f26; --ink:#e8edf2; --muted:#9aa7b5; --accent:#6aa9ff; --line:#2b333d; --r-bg:#4a1d1d; --r-ink:#ffb3b3; --a-bg:#4a3511; --a-ink:#ffd38a; --b-bg:#14325c; --b-ink:#a9cdff; --g-bg:#16361f; --g-ink:#9be0b1; --warn-bg:#3a2e15; --warn-line:#6b5420; } }
+    * { box-sizing:border-box; } body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); }
+    header { padding:14px 20px; border-bottom:1px solid var(--line); background:var(--card); } header h1 { margin:0; font-size:19px; } header .sub { font-size:13px; color:var(--muted); margin-top:2px; }
+    main { max-width:980px; margin:16px auto 40px; padding:0 16px; display:grid; gap:14px; }
+    .banner { background:var(--warn-bg); border:1px solid var(--warn-line); border-radius:8px; padding:10px 14px; font-size:13px; }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:10px; font-size:13.5px; } .card > summary { padding:10px 16px; font-weight:700; font-size:15px; cursor:pointer; display:flex; justify-content:space-between; gap:10px; } .card > .body { padding:0 16px 14px; }
+    select, input, button, textarea { font:inherit; font-size:13px; padding:5px 8px; border:1px solid var(--line); border-radius:6px; background:var(--card); color:var(--ink); } textarea { width:100%; } button { cursor:pointer; } button.primary { border-color:var(--accent); color:var(--accent); font-weight:600; }
+    input[type=number] { width:84px; } input[type=checkbox] { padding:0; } .row { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin:8px 0; } .inl { display:inline-flex; gap:6px; align-items:center; } .muted { color:var(--muted); } .err { color:var(--r-ink); }
+    .tiles { display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:10px; } .tile { border-radius:10px; padding:10px 14px; border:1px solid var(--line); background:var(--card); }
+    .tile .k { font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.03em; } .tile .big { font-size:24px; font-weight:700; margin:2px 0; } .tile .s { font-size:12.5px; }
+    .t0 { background:var(--g-bg); color:var(--g-ink); } .t1 { background:var(--b-bg); color:var(--b-ink); } .t2 { background:var(--a-bg); color:var(--a-ink); } .t3 { background:var(--r-bg); color:var(--r-ink); } .t0 .k,.t1 .k,.t2 .k,.t3 .k { color:inherit; opacity:.8; }
+    .alert { border-left:4px solid; border-radius:6px; padding:8px 12px; margin:6px 0; } .alert.urgent { background:var(--r-bg); color:var(--r-ink); } .alert.action { background:var(--a-bg); color:var(--a-ink); } .alert.info { background:var(--b-bg); color:var(--b-ink); }
+    .chip { display:inline-block; padding:1px 8px; border-radius:10px; font-size:12px; font-weight:700; } .c-yes { background:var(--g-bg); color:var(--g-ink); } .c-no { background:var(--r-bg); color:var(--r-ink); } .c-sa { background:var(--a-bg); color:var(--a-ink); }
+    ul { margin:4px 0 8px 18px; padding:0; } li { margin:3px 0; } .mgrid { display:grid; grid-template-columns:repeat(auto-fit, minmax(250px, 1fr)); gap:10px; } fieldset { border:1px solid var(--line); border-radius:8px; padding:6px 12px 10px; margin:0; display:grid; gap:6px; align-content:start; } legend { font-weight:600; padding:0 4px; }
+    input.typed { border-color:var(--accent); font-weight:600; } .u { font-size:12px; color:var(--muted); }
+    #toast { position:fixed; right:16px; bottom:16px; background:#1d6b3a; color:#fff; padding:10px 14px; border-radius:8px; font-size:13.5px; box-shadow:0 4px 16px rgba(0,0,0,.3); z-index:50; } #toast[hidden] { display:none; }
+    pre.pv { white-space:pre-wrap; background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:8px; font:12.5px/1.4 ui-monospace,Consolas,monospace; }
+  </style>
+</head>
+<body>
+  <header><h1>COPD: GOLD 2026 staging, inhalers, home O2</h1><div class="sub">PFT, ABE group, VBG, BODE, BC home oxygen, exacerbation bundle, then sync to the Rounding notebook</div></header>
+  <main>
+    <div class="banner"><b>Decision-support draft. It orders nothing.</b> Thresholds were supplied by the user (GOLD 2026 ABE, BC / Island Health home oxygen, BODE); wording was written by Claude and is UNVERIFIED. Check GOLD, BC PharmaCare and your local protocols before acting.</div>
+    <details class="card" open><summary><span>Patient and chart</span><span class="muted" id="ptsum"></span></summary><div class="body"><div id="pstatus" class="muted">Open from the Rounding notebook (COPD Tool button) or from Cerner to read the chart. Everything can also be typed.</div><div id="errs" class="err"></div></div></details>
+    <div class="tiles" id="tiles"></div>
+    <details class="card" open><summary><span>Alerts</span></summary><div class="body" id="alerts"></div></details>
+    <details class="card" open><summary><span>1. Spirometry and GOLD 2026 ABE</span></summary><div class="body">
+      <textarea id="pft" rows="3" data-in placeholder="Paste PFT text, e.g. 'Post-bronchodilator FEV1 1.1 L (42% predicted), FEV1/FVC 0.55'"></textarea>
+      <div class="row"><button type="button" class="primary" id="parsepft">Read the PFT text</button><span class="muted" id="pftmsg"></span></div>
+      <div class="row"><label class="inl">Post-BD FEV1/FVC <input type="number" step="0.01" id="ratio" data-in></label><label class="inl">Post-BD FEV1 <input type="number" id="fev1pct" data-in> % pred</label>
+        <label class="inl">mMRC <select id="mmrc" data-in><option value="">?</option><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
+        <label class="inl">CAT / CAAT <input type="number" id="cat" min="0" max="40" data-in> /40</label>
+        <label class="inl">Moderate/severe exacerbations (12 mo) <input type="number" id="exac" min="0" data-in></label>
+        <label class="inl">Blood eosinophils <input type="number" id="eos" data-in> cells/&micro;L <span class="muted" id="eoswhen"></span></label></div>
+      <div class="row"><label class="inl"><input type="checkbox" id="exacerbating" data-in> Admitted with an exacerbation</label><label class="inl"><input type="checkbox" id="exacOnTriple" data-in> Still exacerbating on triple therapy</label>
+        <label class="inl"><input type="checkbox" id="chronicBronchitis" data-in> Chronic bronchitis</label><label class="inl"><input type="checkbox" id="formerSmoker" data-in> Former smoker</label><label class="inl"><input type="checkbox" id="smokerNow" data-in> Current smoker</label></div>
+      <div id="regimen"></div></div></details>
+    <details class="card" open><summary><span>2. Exacerbation and inpatient bundle</span></summary><div class="body">
+      <div class="row"><b>Anthonisen:</b><label class="inl"><input type="checkbox" id="dysp" data-in> more dyspnea</label><label class="inl"><input type="checkbox" id="spvol" data-in> more sputum</label><label class="inl"><input type="checkbox" id="purul" data-in> purulent sputum</label><label class="inl"><input type="checkbox" id="vent" data-in> needs NIV / ventilation</label></div>
+      <div id="anth"></div><div id="bundle"></div><div id="vaxbox"></div></div></details>
+    <details class="card" open><summary><span>3. Venous gas and acid-base</span></summary><div class="body">
+      <textarea id="vbgtext" rows="2" data-in placeholder="Paste a VBG, e.g. 'pH 7.28 pCO2 68 HCO3 30 lactate 1.4'"></textarea>
+      <div class="row"><button type="button" class="primary" id="parsevbg">Read the gas text</button>
+        <label class="inl">pH <input type="number" step="0.01" id="ph" data-in></label><label class="inl">PvCO2 <input type="number" id="pco2" data-in> mmHg</label><label class="inl">HCO3 <input type="number" id="hco3" data-in> mmol/L</label>
+        <label class="inl">Lactate <input type="number" step="0.1" id="lactate" data-in></label><label class="inl">SpO2 <input type="number" id="spo2" data-in> %</label></div><div id="vbgout"></div></div></details>
+    <details class="card" open><summary><span>4. BC home oxygen (Island Health)</span></summary><div class="body">
+      <div class="muted">Test on room air within 72 h of acute discharge; the patient must be non-smoking and the home safe. An ABG, not a VBG, is needed.</div>
+      <div class="mgrid"><fieldset><legend>Resting</legend><label class="inl">ABG PaO2 (room air, after 10 min rest) <input type="number" id="pao2" data-in> mmHg</label><label class="inl"><input type="checkbox" id="chfph" data-in> CHF or pulmonary hypertension</label><label class="inl"><input type="checkbox" id="spo2rest6" data-in> SpO2 &lt; 88% for 6 min (exception only)</label></fieldset>
+        <fieldset><legend>Short-term ambulatory</legend><label class="inl"><input type="checkbox" id="ambdrop" data-in> SpO2 &lt; 88% sustained on level walk (usual gait aid)</label><label class="inl">Minutes sustained <input type="number" step="0.5" id="ambmin" data-in></label></fieldset>
+        <fieldset><legend>Nocturnal</legend><label class="inl">Time SpO2 &lt; 88% <input type="number" id="noctpct" data-in> %</label><label class="inl">Oximetry length <input type="number" id="nocthrs" data-in> h</label><label class="inl"><input type="checkbox" id="osa" data-in> OSA ruled out / treated</label></fieldset>
+        <fieldset><legend>Safety and timing</legend><label class="inl"><input type="checkbox" id="unsafe" data-in> Smoking / home not safe for oxygen</label><label class="inl"><input type="checkbox" id="ra72" data-in checked> Tested on room air within 72 h of discharge</label></fieldset></div><div id="o2out"></div></div></details>
+    <details class="card" open><summary><span>5. Prognosis: FEV1 and BODE</span></summary><div class="body">
+      <div class="row"><label class="inl">BMI <input type="number" step="0.1" id="bmi" data-in></label><label class="inl">6-minute walk <input type="number" id="sixmwd" data-in> m</label><span class="muted">FEV1 % and mMRC come from section 1.</span></div><div id="bodeout"></div></div></details>
+    <details class="card" open><summary><span>Sync to the Rounding notebook</span></summary><div class="body"><div id="target" class="muted"></div><pre class="pv" id="preview"></pre>
+      <div class="row"><button type="button" class="primary" id="sync">Sync to Rounding Notebook</button></div></div></details>
+  </main>
+  <div id="toast" hidden></div>
+  <script src="https://cdn.jsdelivr.net/npm/fhirclient@2.5.2/build/fhir-client.js"></script>
+  <script src="../../pdf-overlay.js?v=20261129a"></script>
+  <script src="../../js/copd.js?v=20261203k"></script>
+  <script src="chart.js?v=20261203k"></script>
+  <script src="app.js?v=20261203k"></script>
+</body>
+</html>

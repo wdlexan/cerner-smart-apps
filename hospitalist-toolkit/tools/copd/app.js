@@ -1,0 +1,105 @@
+/* COPD tab UI. Chart is read-only; "Sync to Rounding Notebook" writes straight into the notebook patient's p.* fields (js/copd.js applyToPatient), no message bridge. UNVERIFIED draft. */
+const R = window.CopdRules, $ = (id) => document.getElementById(id);
+const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const NB_KEY = "rounding-notebook-v1", today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+const state = { chart: null, last: null };
+const ul = (a) => "<ul>" + a.filter(Boolean).map((t) => "<li>" + t + "</li>").join("") + "</ul>";
+const tile = (k, big, sub, tone) => `<div class="tile ${tone || ""}"><div class="k">${k}</div><div class="big">${big}</div><div class="s">${sub || ""}</div></div>`;
+const alertBox = (cls, t) => `<div class="alert ${cls}">${t}</div>`;
+
+/* generated controls: bundle ticks and vaccines already given */
+$("bundle").innerHTML = "<b>Non-pharmacologic bundle</b>" + R.BUNDLE.map(([k, t]) => `<div><label class="inl"><input type="checkbox" id="b-${k}" data-in> ${esc(t)}</label></div>`).join("");
+$("vaxbox").innerHTML = "<b>Vaccines already given</b> <span class=\"muted\">(unticked ones become a discharge to-do)</span><div class=\"row\">" + R.VACCINES.map((v, i) => `<label class="inl"><input type="checkbox" id="v-${i}" data-in> ${esc(v)}</label>`).join("") + "</div>";
+
+const num = (id) => { const v = parseFloat($(id).value); return isFinite(v) ? v : null; };
+const chk = (id) => $(id).checked;
+function readInputs() { const o = {}; document.querySelectorAll("[data-in]").forEach((e) => { o[e.id] = e.type === "checkbox" ? e.checked : e.value; }); return o; }
+function writeInputs(o) { Object.keys(o || {}).forEach((k) => { const e = $(k); if (!e) return; if (e.type === "checkbox") e.checked = !!o[k]; else { e.value = o[k]; if (o[k] !== "" && e.type === "number") e.classList.add("typed"); } }); }
+function fill(id, v, note) { const e = $(id); if (!e || v == null || e.classList.contains("typed") || e.value !== "") return; e.value = Math.round(v * 100) / 100; if (note) note(); }
+
+function compute() {
+  const fev = num("fev1pct"), ratio = num("ratio"), mm = $("mmrc").value === "" ? null : +$("mmrc").value, cat = num("cat"), exac = num("exac"), eos = num("eos");
+  const grade = R.goldGrade(fev), grp = R.group({ exac, mmrc: mm, cat }), obs = R.obstruction(ratio);
+  const reg = R.regimen({ group: grp, eos, exacOnTriple: chk("exacOnTriple"), chronicBronchitis: chk("chronicBronchitis"), formerSmoker: chk("formerSmoker"), fev1pct: fev });
+  reg.short = grp === "E" && eos != null && eos >= 300 ? "triple inhaler (LABA + LAMA + ICS)" : "LABA + LAMA inhaler";
+  const vin = { ph: num("ph"), pco2: num("pco2"), hco3: num("hco3"), lactate: num("lactate"), spo2: num("spo2") }, vb = Object.assign({}, vin, R.vbg(vin));
+  const bo = R.bode({ bmi: num("bmi"), fev1pct: fev, mmrc: mm, sixmwd: num("sixmwd") });
+  const o2 = R.homeO2({ pao2: num("pao2"), chfPH: chk("chfph"), spo2Rest6: chk("spo2rest6"), ambDrop: chk("ambdrop"), ambMinutes: num("ambmin"), noctPct: num("noctpct"), noctHours: num("nocthrs"), osaCleared: chk("osa"), smokerUnsafe: chk("unsafe"), raWithin72h: chk("ra72") });
+  const sp = vin.spo2, borderline = (sp != null && sp <= 92) || (num("pao2") != null && num("pao2") <= 65) || o2.qualifies || chk("ambdrop");
+  const bundle = {}; R.BUNDLE.forEach(([k]) => { bundle[k] = chk("b-" + k); });
+  const missingVax = R.VACCINES.filter((v, i) => !chk("v-" + i));
+  const an = R.anthonisen({ dyspnea: chk("dysp"), sputumVol: chk("spvol"), purulence: chk("purul"), ventilated: chk("vent") });
+  const s = { today: today(), gradeN: grade, grp, fev1pct: fev, ratio, eos, bode: bo, vbg: vb, reg, o2, exacerbating: chk("exacerbating"), saNeeded: reg.sa, o2Borderline: borderline, bundle, missingVax, smoker: chk("smokerNow") ? true : undefined };
+  return { s, grade, grp, obs, reg, vb, bo, o2, an, payload: R.notebook(s), mm, fev };
+}
+
+function draw() {
+  const c = compute(), s = c.s; state.last = c;
+  $("tiles").innerHTML = tile("GOLD grade", c.grade ? "GOLD " + c.grade : "?", c.obs === false ? "FEV1/FVC ≥ 0.70: obstruction not confirmed" : c.obs ? "FEV1/FVC &lt; 0.70 confirms obstruction" : "enter FEV1/FVC", c.grade >= 3 ? "t2" : c.grade ? "t1" : "")
+    + tile("ABE group", c.grp ? "Group " + c.grp : "?", c.grp === "E" ? "≥ 1 moderate / severe exacerbation" : c.grp === "B" ? "symptomatic, no exacerbations" : c.grp === "A" ? "few symptoms, no exacerbations" : "needs exacerbations + mMRC / CAT", c.grp === "E" ? "t2" : c.grp ? "t1" : "")
+    + tile("Home O2", c.o2.status === "QUALIFIES" ? "Qualifies" : c.o2.status === "DOES NOT QUALIFY" ? "Does not qualify" : "Not tested", c.o2.types.join(" / ") || "room-air ABG / walk / overnight oximetry", c.o2.qualifies ? "t0" : c.o2.tested ? "t1" : "")
+    + tile("BODE", c.bo.points != null ? c.bo.points + "/10" : "?", c.bo.points != null ? "~" + c.bo.survival + "% 4-year survival" : "needs " + c.bo.missing.join(", "), c.bo.points >= 7 ? "t3" : c.bo.points >= 5 ? "t2" : c.bo.points != null ? "t1" : "")
+    + tile("Gas", c.vb.short || (c.vb.ph != null ? "see below" : "?"), c.vb.acidosis ? "hypercapnic acidosis" : "target SpO2 88–92%", c.vb.acidosis ? "t3" : "");
+  const al = []; if (c.vb.acidosis) al.push(alertBox("urgent", "<b>pH &lt; 7.35 with hypercapnia.</b> Acute hypercapnic acidosis: consider BiPAP / NIV and repeat the gas."));
+  if (c.grp === "E" && c.reg.warns.length) c.reg.warns.forEach((w) => al.push(alertBox("action", esc(w))));
+  if (c.bo.goc) al.push(alertBox("action", "<b>BODE ≥ 7:</b> discuss goals of care, palliative care and respirology follow-up."));
+  al.push(alertBox("info", "Target SpO2 88–92% in COPD with hypercapnia risk; avoid hyperoxia."));
+  $("alerts").innerHTML = al.join("");
+  $("regimen").innerHTML = `<div class="alert info"><b>Regimen (GOLD 2026):</b> ${esc(c.reg.regimen)} ${c.reg.sa ? '<span class="chip c-sa">BC PharmaCare Special Authority</span>' : ""}</div>`
+    + (c.reg.escalation.length ? `<div class="alert action"><b>Still exacerbating on triple therapy:</b>${ul(c.reg.escalation.map(esc))}</div>` : "");
+  $("anth").innerHTML = alertBox(c.an.abx ? "action" : "info", esc(c.an.text)) + (c.s.exacerbating ? `<div><b>Action plan:</b> Prednisone 40 mg PO daily x 5 days (last dose ${R.nice(R.addDays(s.today, 4))}, day 1 = ${R.nice(s.today)}).</div><div><b>Mimic screen:</b>${ul(R.MIMICS.map(esc))}</div>` : "");
+  const v = c.vb, vl = []; if (v.flags && v.flags.length) vl.push("Out of venous range: " + v.flags.map(esc).join(", ")); if (v.comp) vl.push("<b>" + esc(v.comp) + "</b>"); (v.lines || []).forEach((t) => vl.push(esc(t)));
+  $("vbgout").innerHTML = v.ph == null && v.pco2 == null && v.hco3 == null ? "" : `<div class="muted">Venous reference: pH 7.31–7.41, PvCO2 41–51 mmHg, HCO3 22–29 mmol/L. 1-2-3-4-5 rule: HCO3 rises 1 per 10 mmHg PCO2 (acute) or 4 per 10 (chronic).</div>` + ul(vl);
+  const o = c.o2; $("o2out").innerHTML = `<div class="alert ${o.qualifies ? "info" : "action"}"><span class="chip ${o.qualifies ? "c-yes" : "c-no"}">${esc(o.status)}</span> ${esc(o.label)}</div>` + ul(o.notes.concat(o.blockers).map(esc)) + `<div class="muted">MedPRO Respiratory Care hospital discharge fax: <b>1-888-310-1441</b></div>`;
+  $("bodeout").innerHTML = c.bo.points != null ? `<div class="alert ${c.bo.goc ? "urgent" : "info"}"><b>BODE ${c.bo.points}/10</b> (B ${c.bo.parts.B} + O ${c.bo.parts.O} + D ${c.bo.parts.D} + E ${c.bo.parts.E}): about ${c.bo.survival}% 4-year survival. Interpret only when stable, not during an acute exacerbation.${c.bo.goc ? " Raise goals of care, palliative care and respirology." : ""}</div>` : `<div class="muted">Missing: ${esc(c.bo.missing.join(", "))}. 4-year survival bands: 0–2 pts ~80%, 3–4 ~67%, 5–6 ~57%, 7–10 ~18%.</div>`;
+  const pl = c.payload; $("preview").textContent = `${pl.problemEntry.title} [${pl.problemEntry.status}]\n${pl.problemEntry.summary}\n\nTo-do:\n${pl.problemEntry.todos.map((t) => "- " + t).join("\n")}\n\nDischarge:\n- ${pl.dischargeChecklist.medChanges}\n- Home O2: ${pl.dischargeChecklist.homeOxygen}\n${pl.dischargeChecklist.pendingLoops.map((t) => "- " + t).join("\n")}\n- ${pl.dischargeChecklist.warningSigns}\n\nHandoff:\n${pl.handoffNote}`;
+  $("ptsum").textContent = state.chart ? "chart read" : "";
+}
+
+/* ---------- notebook target ---------- */
+function nbStore() { try { return JSON.parse(localStorage.getItem(NB_KEY) || "null"); } catch (e) { return null; } }
+function nbTarget() {
+  let id = ""; try { id = (window.parent && window.parent.TKCurrentNotebookPt && window.parent.TKCurrentNotebookPt()) || ""; } catch (e) {}
+  const S = nbStore(); if (!id && S) id = S.cur || ""; const p = S && (S.patients || []).find((x) => x.id === id); return p ? { id, p } : null;
+}
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => (t.hidden = true), 3200); }
+function sync() {
+  const tg = nbTarget(); if (!tg) { toast("No Rounding Notebook patient is open."); $("target").textContent = "Open a patient in the Rounding notebook first."; return; }
+  const c = state.last, inputs = readInputs(); let done = false;
+  try { // the notebook page is open in its own tab frame: write through it so its saved list, screen and toast stay in step
+    const fr = window.parent.document.querySelector('#frames iframe[data-k="round"]'), w = fr && fr.contentWindow;
+    if (w && typeof w.copdApply === "function") { w.copdApply(tg.id, c.payload, inputs); done = true; }
+  } catch (e) {}
+  if (!done) { const S = nbStore(), p = S && S.patients.find((x) => x.id === tg.id); if (!p) return toast("Notebook patient not found.");
+    R.applyToPatient(p, c.payload, today(), inputs); S.savedAt = Date.now(); try { localStorage.setItem(NB_KEY, JSON.stringify(S)); } catch (e) { return toast("Could not save: " + e.message); } }
+  toast("Synced COPD plan to Rounding Notebook");
+}
+
+/* ---------- chart + notebook restore ---------- */
+function applyChart(ch) {
+  state.chart = ch; const V = (k) => (ch.vals[k] ? ch.vals[k].v : null);
+  fill("eos", V("eos"), () => ($("eoswhen").textContent = "(from chart)")); fill("fev1pct", V("fev1pct")); fill("ratio", V("ratio")); fill("ph", V("ph")); fill("pco2", V("pco2")); fill("hco3", V("hco3")); fill("lactate", V("lactate")); fill("spo2", V("spo2")); fill("bmi", V("bmi"));
+  if (V("pao2") != null && !$("pao2").classList.contains("typed")) fill("pao2", V("pao2"));
+  const sm = ch.smoking.toLowerCase(); if (/former|ex-|quit/.test(sm)) $("formerSmoker").checked = true; if (/current|every day|some day|^yes/.test(sm)) $("smokerNow").checked = true;
+  const have = ch.vax.map((v) => v.name.toLowerCase()), tests = [/influenza|flu/, /covid|sars/, /pneumo|pcv/, /rsv|respiratory syncytial/, /tdap|tetanus|diphtheria|boostrix|adacel/, /zoster|shingrix/];
+  tests.forEach((re, i) => { if (have.some((n) => re.test(n))) $("v-" + i).checked = true; });
+  if (ch.dx.some((d) => /bronchitis/i.test(d))) $("chronicBronchitis").checked = true;
+}
+async function fromChart() {
+  if (typeof FHIR === "undefined" || !(location.search.includes("code=") || location.search.includes("complete=") || sessionStorage.getItem("SMART_KEY"))) return;
+  $("pstatus").textContent = "Reading the chart…";
+  try { const client = await FHIR.oauth2.ready(); const ch = await window.CopdChart.gather(client, (m) => ($("pstatus").textContent = m));
+    applyChart(ch); $("pstatus").textContent = "Chart read (read-only). Check each value; type over anything wrong."; $("errs").textContent = (ch.errors || []).join(" | "); draw();
+  } catch (e) { $("pstatus").textContent = "Could not read the chart: " + (e && e.message ? e.message : e) + ". You can still type everything."; }
+}
+document.addEventListener("input", (e) => { if (e.target.matches("input[type=number]")) e.target.classList.add("typed"); if (e.target.matches("[data-in]")) draw(); });
+document.addEventListener("change", (e) => { if (e.target.matches("[data-in]")) draw(); });
+$("parsepft").onclick = () => { const r = R.parsePFT($("pft").value); if (r.ratio != null) { $("ratio").value = r.ratio; $("ratio").classList.add("typed"); } if (r.fev1pct != null) { $("fev1pct").value = r.fev1pct; $("fev1pct").classList.add("typed"); }
+  $("pftmsg").textContent = r.ratio == null && r.fev1pct == null ? "Nothing found: type the values." : `Found: FEV1/FVC ${r.ratio ?? "?"}, FEV1 ${r.fev1pct ?? "?"}% pred`; draw(); };
+$("parsevbg").onclick = () => { const r = R.parseVBG($("vbgtext").value); ["ph", "pco2", "hco3", "lactate", "spo2"].forEach((k) => { if (r[k] != null) { $(k).value = r[k]; $(k).classList.add("typed"); } }); draw(); };
+$("sync").onclick = sync;
+(function init() {
+  const tg = nbTarget(); $("target").textContent = tg ? `Notebook patient: ${tg.p.name || tg.p.room || "unnamed"}. Adds to Problems, To-do, Discharge and Watch for / sign-out; your own text is kept.` : "No notebook patient open.";
+  if (tg && tg.p.copd && tg.p.copd.inputs) writeInputs(tg.p.copd.inputs);
+  draw(); fromChart();
+})();

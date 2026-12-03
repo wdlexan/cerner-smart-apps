@@ -107,6 +107,7 @@ hospitalist-toolkit/: consult-widget.js, index.html, launch-standalone.html, lau
     bispecific/  ← tab `bsab` "CRS/ICANS (bispecific)" [Onc & heme]: app.js, chart.js, index.html, protocol.js, rules.js, samples.js
     calc/  ← tab `calc` "Calculators" [Chart]: calculators.js, index.html
     chf/  ← tab `chf` "Heart failure (CHF)" [Heart & lung]: app.js, chart.js, echo.js, handout.js, index.html, ischemia.js, labshot.js, rules.js, samples.js
+    copd/  ← tab `copd` "COPD (GOLD 2026, home O2)" [Heart & lung]: app.js, chart.js, index.html  (logic: `../../js/copd.js`)
     consult/  ← tab `consult` "Consult summary" [Admit & discharge]: app.js, chart.js, index.html, rules.js, samples.js
     covid/  ← tab `covid` "COVID-19 (hospitalized)" [Infection]: app.js, chart.js, index.html, rules.js, samples.js
     critical/  ← tab `crit` "Critical labs → MRP" [Chart]: app.js, config.js, index.html
@@ -162,7 +163,7 @@ hospitalist-toolkit/: consult-widget.js, index.html, launch-standalone.html, lau
     wound/  ← tab `wound` "Wound care" [Safety]: index.html
 ```
 
-## Tab key → folder → test lookup (all 68 tabs; generated 2026-12-01 from `shell.js` `TOOLS` + `ls tests/`)
+## Tab key → folder → test lookup (all 69 tabs; generated 2026-12-01 from `shell.js` `TOOLS` + `ls tests/`)
 **RULE: when the user mentions a tab name or key (e.g. `acls`, `abx`, `round`, `hahabx`), go straight to `hospitalist-toolkit/tools/<dir>/` and `hospitalist-toolkit/tests/test_<key>.js` using the table below. Do NOT search the repository.**
 Caveats the table resolves: (1) the folder name is NOT always the key: `crit`→`critical/`, `inf`→`infections/`, `bsab`→`bispecific/`, `ktx`→`transplant/`, `dm`→`diabetes/`, `sero`→`serology/`, and `echo` lives outside the toolkit at `/echo/index.html`. (2) 38 of the 68 tabs have a test file (named `test_<key>.js`, `test_<folder>.js` or by feature); the other 30 have none, so say so rather than hunting. (3) Some tests are named by feature, listed below (`test_round_*.js`, `test_forms_*.js`, …). (4) Tests are plain Node scripts in `hospitalist-toolkit/tests/` (run `node tests/test_<name>.js` from `hospitalist-toolkit/`); `tests/fixtures/` holds their inputs. (5) Tool files: `index.html` always; `app.js`/`rules.js`/`chart.js`/`samples.js` only where marked, otherwise see the directory tree above for the real filenames.
 
@@ -227,6 +228,7 @@ Cross-cutting tests (no single tab): `test_suggest.js` (suggest.js), `test_overl
 | `pleural` | `pleural/` | ✓ | ✓ | ✓ | ✓ | ✓ | `test_pleural.js` |
 | `af` | `af/` | ✓ | ✓ | ✓ | ✓ | ✓ | `test_af.js` |
 | `acls` | `acls/` | ✓ | ✓ | ✓ | ✓ | ✓ | `test_acls.js` |
+| `copd` | `copd/` | ✓ | ✓ | – (logic in `js/copd.js`) | ✓ | – | `test_copd.js` |
 | `lytes` | `lytes/` | ✓ | ✓ | ✓ | ✓ | ✓ | `test_lytes.js` |
 | `acidbase` | `acidbase/` | ✓ | ✓ | ✓ | ✓ | ✓ | `test_acidbase.js` |
 | `ktx` | `transplant/` | ✓ | ✓ | – | ✓ | ✓ | `test_transplant.js` |
@@ -279,3 +281,9 @@ Cross-cutting tests (no single tab): `test_suggest.js` (suggest.js), `test_overl
 - Classic script (no DOM, `window.BS` + `module.exports`), loaded by `tools/round/index.html` (`<script src="../../js/baseline-sdoh.js?v=…">`, bump with `TOOL_V`). UI = `bsCard(p)` in the block starting `/* ---- Baseline & Social (SDOH) card on Basics` in `tools/round/index.html`, shown at the top of **Basics** (`w('basics', …)`). `hospitalist-toolkit/index.html` is only the shell; the card is not there.
 - State `p.baseline` = `{raw, living, home, care, aid, adl, meds, cog, falls, driving, sdoh:{housing,food,transport,cost,lang,literacy,safety}, lang, summary}` (default in `template()`, so it is in `rounding-notebook-v1` and the JSON export). `BS.extract(text)` / `BS.apply(p,text)` read a pasted social / SW note by keywords (negation-aware; dropdowns are replaced by what is found, chips are only switched on); the `Extract Baseline & SDOH` button also runs on paste and blur of the textarea. `BS.summary(p)` is the `Baseline & Social:` line, kept in `p.baseline.summary` by `BS.refresh`.
 - Links: `PT.fallRisk` adds a reason when falls = `1 fall` / `Recurrent falls (≥ 2)` (turns on the High Fall Risk pill and the `fallCard` on **Watch for**); `bsWatchCard` (Watch for) and `bsPhysioLine` (top of **Physio**, wraps `VIEWS.physio`); `DB.scan` adds `BS.barrierLines` (func + soc) to Barriers to Discharge; `FU.scan` adds `BS.followLines` to Follow-Up Needed; `dischargeText` prints `BS.summary` after the Diet line; `notebook-open.js` puts `p.baseline.summary` in `sig` and copies it to the chart tabs as the document "Baseline & Social (notebook)". High-risk combo = `Lives alone` + (needs bathing/dressing assist or Dependent) + Home care `None`. Keyword rules are unverified decision support. Tests: `tests/test_round_baseline.js`.
+
+## COPD tool (`hospitalist-toolkit/tools/copd/` + `js/copd.js`)
+- Tab `copd` ("COPD (GOLD 2026, home O2)", group Heart & lung). `js/copd.js` is a classic script (no DOM, `window.CopdRules` + `module.exports`) shared by the tab and the Rounding notebook: `parsePFT` (post-BD FEV1 % pred + FEV1/FVC), `goldGrade`, `group` (ABE), `regimen` (+ Special Authority flag, refractory escalation), `bode`, `parseVBG`/`vbg` (venous ranges, 1-2-3-4-5 rule), `homeO2` (BC / Island Health), `anthonisen`, `notebook(state)` (builds `{problemEntry, dischargeChecklist, handoffNote}`), `applyToPatient(p, payload, today, inputs)`. `tools/copd/chart.js` reads FHIR (eosinophils, FEV1, gases, SpO2, BMI, smoking, Immunization); `app.js` is the UI. Tests: `tests/test_copd.js`.
+- Sync (no postMessage bridge): the **Sync to Rounding Notebook** button calls `copdApply(id, payload, inputs)` on the notebook iframe (`tools/round/index.html`), or, if that frame is not loaded, runs `applyToPatient` on `rounding-notebook-v1` directly. It writes `p.admission.problems` (existing COPD problem keeps its title/plan; only a `COPD tool:` plan line is added or refreshed; `flag` = yellow/red), `p.tasks`, `p.discharge.{medChanges,ptWatch,custom}` and `p.watch` (the handoff line, so Watch for, Overnight handover and Generate Sign-Out pick it up). Items carry `src:'copd'` so a re-sync updates instead of duplicating. `p.copd = {syncedAt, added, inputs}` restores the form and drives the green "Synced from the COPD tool" card (10 min).
+- Template link: `window.TEMPLATE_TOOLS` (end of `js/diagnosis-templates.js`, `{copd:{tool:'copd',label:'Open COPD Tool'}}`) adds an "Open COPD Tool" button to the COPD pill in `tplBar`; `tplOpenTool` calls `TKOpenForNotebook(p,'copd')`, so chart labs, meds and the admission note reach the tab.
+- Thresholds are the user-confirmed values (GOLD 2026 ABE, BC home O2, BODE bands); wording and the rest are unverified decision support. Prednisone "last dose" = day 1 (today) + 4.
