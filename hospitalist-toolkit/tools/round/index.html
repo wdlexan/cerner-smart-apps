@@ -710,6 +710,25 @@ function freeLabs(text,date){const out=[];if(!date)return out;
       if(sh){let v=parseFloat(sh[1]);if(/dl/i.test(sh[2]||'')||v<30)v=Math.round(v*100)/10;out.push({name:'Hemoglobin',value:String(v),unit:'g/L',flag:v<120?'Low':v>170?'High':'',date,time:'',src:'note'});return;}}
     if(found.length>=2||(found.length&&ua)||(found.length&&trend)){out.push(...found);if(ua)out.push({name:'Urinalysis',value:ua,unit:'',flag:/\d\+|positive|nitrite/i.test(ua)?'Abnormal':'',date,time:'',src:'note'});}});
   return out;}
+/* ---- eGFR from the admission note (single-digit and "eGFR 5" / "eGFR: 5" / "eGFR = 5" / "eGFR-5" / "(eGFR 5)" / "eGFR <15 mL/min" forms) ----
+   Reads the whole note, case-insensitive. Mentions near baseline/prior/usual words are skipped; values in the Labs/Investigations section win,
+   then the lowest remaining (acute) value. "eGFR dropped from 48 to 26" keeps 26. Returns {value,num,cmp} (value keeps a < or > sign) or null. */
+function admGfr(all,inv){
+  const clean=t=>String(t||'').replace(/\/\s*1\.73\s*(?:sq\.?\s*m|m\s*(?:2|²|sq))\b/gi,'/1.73m2')
+    .replace(/\b(e?gfr)\s*(?:(?:dropped|drop|fell|falling|decreased|declined|down|worsened|rose|rising|increased|up|went|changed|trending)\s+)?(?:from\s+)?[<>≤≥]?\s*\d+(?:\.\d+)?\s*(?:ml\/min(?:\/1\.73m2)?\s*)?(?:to|->|→)\s*(?=[<>≤≥]?\s*\d)/gi,'$1 ');
+  const RE=/(?:^|[^A-Za-z0-9])e?GFR\s*(?:\(\s*[A-Za-z .\/-]{0,25}\))?\s*(?:of|is|was|now|at|level|[:=\-–—~≈])?\s*([<>≤≥]?)\s*=?\s*(\d+(?:\.\d+)?)(?!\d|\.\d|\s*%|\s*[-–]\s*\d)/gi;
+  const BASE=/\b(?:baseline|prior|previous|previously|usual|premorbid|historical|ago|outpatient)\b/i;
+  const scan=t=>{const out=[];t=clean(t);let m;while((m=RE.exec(t))){
+      const ls=t.lastIndexOf('\n',m.index)+1,le=t.indexOf('\n',m.index);const line=t.slice(ls,le<0?t.length:le);
+      const st=m.index-ls,en=st+m[0].length;      // baseline words only count inside the same clause (split at ';' or '. ')
+      const cs=Math.max(line.lastIndexOf(';',st),line.lastIndexOf('. ',st),-1)+1,e1=line.indexOf(';',en),e2=line.indexOf('. ',en);
+      const ce=Math.min(e1<0?line.length:e1,e2<0?line.length:e2);
+      if(BASE.test(line.slice(cs,ce)))continue;
+      const num=parseFloat(m[2]),cmp=m[1]==='≤'?'<':m[1]==='≥'?'>':m[1];
+      out.push({value:(cmp||'')+m[2],num,cmp});}
+    return out;};
+  let c=scan(inv);if(!c.length)c=scan(all);if(!c.length)return null;
+  return c.reduce((a,b)=>b.num<a.num?b:a);}
 function mergeLabs(p,list){let n=0;const added=[];list.forEach(l=>{if(!p.labs.some(x=>labSame(x,l))){p.labs.push(l);n++;added.push(l);}});try{rbcAlertCheck(p,added);}catch(e){}return n;}
 /* ---- Clinical Safety Alerts: one stacked pop-up for every safety rule that fires (replaces the old Hb-only dialog) ----
    Rules (decision support, UNVERIFIED, written by Claude: check against local protocols):
@@ -1216,6 +1235,7 @@ function parseNote(text,opts){
   if(!problems.length&&opts&&opts.fullFallback&&!apLines.some(l=>l.trim()))problems=problemsFromAP([],'',all);   // no A&P header at all: scan the whole note for diagnosis lines
   const abx=ABX.filter(a=>a[1].test(all)).map(a=>a[0]);
   const meds=parseMeds((sec.meds||[]).join('\n'));let labs=parseLabs((sec.inv||[]).join('\n'));if(!labs.length)labs=parseLabs(all);if(!labs.length){const cp=typeof curP==='function'?curP():null;labs=freeLabs((sec.inv||[]).length?(sec.inv||[]).join('\n'):all,(cp&&cp.admitDate)||todayStr());}
+  {const g=admGfr(all,(sec.inv||[]).join('\n'));if(g&&!labs.some(l=>/gfr/i.test(l.name)))labs.push({name:'eGFR',value:g.value,unit:'mL/min/1.73m2',flag:g.num<60?'Low':'',date:((typeof curP==='function'&&curP())||{}).admitDate||todayStr(),time:'',src:'note'});}
   const summary=[
     j('cc')&&('Reason for admission: '+trunc(j('cc'),200)),
     hpi&&('HPI: '+trunc(hpi,700)),
@@ -1531,7 +1551,7 @@ function carryForward(){const p=curP();const last=[...p.notes].sort((a,b)=>a.dat
    Rule-based (no AI): carries yesterday's numbers forward with today's value when a newer lab is loaded, turns yesterday's plan
    sentences into things to check today, adds antibiotic day, open tests and to-dos. Every line is a prompt to edit, not a finding. */
 const PN_NUMS=[['Na',/\b(?:na|sodium)\s*(?:of|is|was|=|:)?\s*(\d{3})\b/i,/^sodium/i],['K',/\b(?:k|potassium)\s*(?:of|is|was|=|:)?\s*(\d(?:\.\d)?)\b(?!\s*(?:g|kg|mg))/i,/^potassium/i],
-  ['Cr',/\b(?:cr|creat(?:inine)?)\s*(?:of|is|was|=|:)?\s*(\d{2,4})\b/i,/^creat/i],['eGFR',/\be?gfr\s*(?:of|is|was|=|:)?\s*(\d{1,3})\b/i,/glomer|^e?gfr/i],
+  ['Cr',/\b(?:cr|creat(?:inine)?)\s*(?:of|is|was|=|:)?\s*(\d{2,4})\b/i,/^creat/i],['eGFR',/\be?gfr\s*(?:of|is|was|=|:|[-–])?\s*[<>≤≥]?\s*(\d{1,3})\b/i,/glomer|^e?gfr/i],
   ['Hb',/\b(?:hb|hgb|ha?emoglobin)\s*(?:of|is|was|=|:)?\s*(\d{2,3})\b/i,/^(ha?emoglobin|hgb|hb)\b/i],['WBC',/\bwbc\s*(?:of|is|was|=|:)?\s*(\d{1,2}(?:\.\d)?)\b/i,/^(wbc|white)/i],
   ['Plt',/\b(?:plt|platelets?)\s*(?:of|is|was|=|:)?\s*(\d{2,4})\b/i,/^platelet/i],['INR',/\binr\s*(?:of|is|was|=|:)?\s*(\d(?:\.\d{1,2})?)\b/i,/^inr|internat/i],
   ['CRP',/\bcrp\s*(?:of|is|was|=|:)?\s*(\d{1,3}(?:\.\d)?)\b/i,/^(crp|c-reactive|c reactive)/i],['Glucose',/\b(?:glucose|bg|cbg|sugars?)\s*(?:of|is|was|=|:)?\s*(\d{1,2}(?:\.\d)?)\b/i,/^glucose/i],
