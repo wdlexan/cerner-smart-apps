@@ -41,4 +41,26 @@ const iHead = s.indexOf("A. Pre-admission functional baseline"), iBox = s.indexO
 eq("order in section A: heading, paste box, 9 dropdowns, summary strip", iHead > 0 && iHead < iBox && iBox < iGrid && iGrid < iStrip, true);
 eq("box: 2 rows, placeholder, Extract + Clear buttons", /rows="2" placeholder="Paste Cerner 'Admission History Adult' text here\.\.\."/.test(s) && /nhxExtract\(\)">Extract Nursing Hx</.test(s) && /nhxClear\(\)">Clear</.test(s), true);
 eq("main admission box untouched (still data-b=admission.raw)", /data-b="admission\.raw"/.test(s), true);
+
+/* ---- free-text sentences (no "Question : Answer" lines) ---- */
+const FT = "Lives independently in Victoria, son Brad lives nearby and call frequently. Otherwise independent for fer ADLs. Is an ex smoker and smoked for 30+ pack years. Has about maybe a glass of wine now and then. Is independent has no home care support. She does her own cooking and cleaning. She mobilizes with a walker. She does not drive anymore.";
+const ft = parseCernerAdmissionHistory(FT);
+eq("free text: all 5 dropdowns", ft.fields, { living: "Lives alone", care: "None", aid: "Walker (type not stated)", adl: "Fully independent", driving: "Does not drive" });
+eq("free text: smoking / alcohol / family", ft.social, { smoking: "Ex-smoker, 30+ pack-years", alcohol: "Occasional (a glass of wine now and then)", family: "son Brad lives nearby and call frequently" });
+const gf = (t) => parseCernerAdmissionHistory(t).fields;
+eq("4-wheeled walker / rollator", [gf("She walks with a 4-wheeled walker.").aid, gf("Uses a rollator at home.").aid], ["4-Wheeled Walker (4WW)", "4-Wheeled Walker (4WW)"]);
+eq("cane, wheelchair, independent", [gf("He ambulates with a cane.").aid, gf("Mobilizes with a wheelchair.").aid, gf("Walks independently.").aid], ["Cane", "Wheelchair / Scooter", "None (Independent)"]);
+eq("negated walker is ignored", gf("She does not use a walker or cane.").aid, undefined);
+eq("lives alone / by herself", [gf("Lives alone in an apartment.").living, gf("She lives by herself.").living], ["Lives alone", "Lives alone"]);
+eq("independent ADLs, family helps shopping = IADL help option", gf("Independent for her ADLs. Daughter helps with shopping.").adl, "Independent ADLs / Family helps IADLs");
+eq("not independent is ignored", gf("She is not independent for her ADLs.").adl, undefined);
+eq("5 adult children", parseCernerAdmissionHistory("Has 5 adult children.").social.family, "5 adult children");
+// Cerner Question : Answer lines still win over free text
+const mix = parseCernerAdmissionHistory("Do you drive? : Yes\nSocial/Family Details : Lives with spouse\nShe does not drive anymore.");
+eq("structured answer beats free-text sentence", [mix.fields.driving, mix.fields.living], ["Drives (no concerns)", "With spouse/partner"]);
+// apply: a free-text guess never replaces a choice the user already made; social goes to the summary strip
+const pp = { baseline: BS.blank() }; pp.baseline.aid = "Cane"; pp.baseline.living = "";
+NH.apply(pp, ft);
+eq("apply keeps manual aid, fills empty living", [pp.baseline.aid, pp.baseline.living, pp.baseline.adl], ["Cane", "Lives alone", "Fully independent"]);
+eq("apply stores social in the strip data", pp.baseline.nhx.social.smoking, "Ex-smoker, 30+ pack-years");
 console.log(fail ? fail + " FAILED" : "all passed"); process.exit(fail ? 1 : 0);

@@ -36,11 +36,92 @@
   const txt = (es, re) => es.filter((e) => re.test(e.k)).map((e) => e.q + ": " + e.a).join(" . ");
   const FAM = "spouse|wife|husband|partner|daughter|son|family|friend|neighbou?r|sister|brother|children";
 
+  /* ---- free-text sentences ("Lives independently ... She mobilizes with a walker.") ----
+     Used for the dropdowns / social lines the Question : Answer reader did not fill. Negated phrases ("does not use a walker") are skipped.
+     Keyword reading only (UNVERIFIED): check each dropdown. */
+  const NEGP = /\b(?:no|not|never|denies|denied|without|n't|nor|neither)\s+(?:\w+\s+){0,3}$/i;
+  function hits(t, re) {   // every non-negated match of re
+    const g = new RegExp(re.source, "gi"), out = []; let m;
+    while ((m = g.exec(t))) { const s0 = t.slice(Math.max(0, m.index - 40), m.index), cut = Math.max(s0.lastIndexOf("."), s0.lastIndexOf("\n"), s0.lastIndexOf(";")); if (!NEGP.test(cut >= 0 ? s0.slice(cut + 1) : s0)) out.push(m); if (m[0] === "") g.lastIndex++; }
+    return out;
+  }
+  const clause = (t, i) => { const a = Math.max(t.lastIndexOf(".", i - 1), t.lastIndexOf("\n", i - 1), t.lastIndexOf(";", i - 1)) + 1, e = t.slice(i).search(/[.;\n]/); return t.slice(i, e < 0 ? t.length : i + e).trim(); };
+  function freeText(raw) {
+    const t = String(raw || "").replace(/[‘’]/g, "'").replace(/ /g, " "), out = { fields: {}, social: {} };
+    if (!t.trim() || !BS) return out;
+    const F = out.fields, base = BS.extract(t).fields || {};
+    // living situation: "lives alone / independently / by herself" = Lives alone; "lives with ..." comes from the shared keyword reader
+    if (base.living) F.living = base.living;
+    else if (hits(t, /\blives?\s+(?:alone|independently|on\s+(?:her|his|their)\s+own|by\s+(?:her|him|them|my)self)\b/).length) F.living = OPT.living[0];
+    // home care support
+    if (base.care) F.care = base.care;
+    else if (hits(t, /\b(?:no|without)\s+(?:any\s+)?(?:home\s?care|community\s+supports?|formal\s+supports?)\b|\bdoes(?:\s+not|n't)\s+have\s+(?:any\s+)?(?:home\s?care|supports?)\b/).length || any0(t, /\b(?:no|without)\s+(?:any\s+)?home\s?care\b/)) F.care = OPT.care[0];
+    // baseline mobility aid: the biggest aid mentioned wins (wheelchair > walker > cane); "independent / unaided" only when no aid is named
+    const AID = /\b(?:mobili[sz]\w*|ambulat\w*|walk\w*|uses?|using|gets?\s+around|transfers?|with)\b[^.;\n]{0,25}?\b(rollator|(?:4|four)[- ]?wheel(?:ed|er)?(?:\s+walker)?|(?:2|two)[- ]?wheel(?:ed)?\s+walker|front[- ]wheel(?:ed)?\s+walker|walker|walking\s+frame|zimmer|cane|walking\s+stick|wheel\s?chair|power\s+chair|scooter|w\/c)\b/;
+    const rank = { w: 5, r: 4, t: 3, x: 3, c: 1 }; let best = "", bestR = 0;
+    hits(t, AID).forEach((m) => {
+      const a = m[1].toLowerCase(); let k, r;
+      if (/wheel\s?chair|power chair|scooter|w\/c/.test(a)) { k = OPT.aid[4]; r = 5; }
+      else if (/rollator|^(?:4|four)/.test(a)) { k = OPT.aid[2]; r = 4; }
+      else if (/^(?:2|two)|front/.test(a)) { k = OPT.aid[3]; r = 4; }
+      else if (/walker|frame|zimmer/.test(a)) { k = "Walker (type not stated)"; r = 3; }
+      else { k = OPT.aid[1]; r = 1; }
+      if (r > bestR) { best = k; bestR = r; }
+    });
+    if (!best && hits(t, /\b(?:mobili[sz]es?|ambulat\w+|walks?|transfers?|gets?\s+around)\s+(?:independently|unaided|without\s+(?:an?\s+)?(?:aids?|assistance|help|walker|cane))\b|\bno\s+(?:mobility\s+|walking\s+)?aids?\b|\bindependent(?:ly)?\s+(?:with\s+)?(?:mobility|ambulation)\b/).length) best = OPT.aid[0];
+    if (!best && /\bbed[- ]?bound\b/i.test(t)) best = OPT.aid[5];
+    if (best) F.aid = best;
+    else if (base.aid && !any0(t, /\b(?:no|not|never|without|denies|n't)\b[^.;\n]{0,40}\b(?:walker|rollator|cane|wheel\s?chair|scooter|aids?)\b/)) F.aid = base.aid;   // shared reader's guess, unless the sentence negates the aid
+    // baseline ADLs / IADLs
+    const adlInd = hits(t, /\bindependent(?:ly)?\s+(?:for|with|in|of)\s+(?:(?:all|her|his|their|fer|basic|personal|own)\s+)*(?:ADLs?|activities\s+of\s+daily\s+living|self[- ]care)\b/).length > 0;
+    const iadlInd = hits(t, /\b(?:does|do|did|manages|handles)\s+(?:her|his|their)\s+own\s+(?:cooking|cleaning|shopping|housework|laundry|banking|finances|meals)\b/).length > 0;
+    const iadlHelp = /\b(?:help|assist|support)\w*\b[^.;\n]{0,25}\b(?:cooking|cleaning|shopping|groceries|housework|laundry|banking|bills|meals)\b|\b(?:cooking|cleaning|shopping|groceries|housework|laundry|banking|bills|meals)\b[^.;\n]{0,25}\b(?:done|help\w*|assist\w*)\s+by\b/i.test(t);
+    if (base.adl) F.adl = base.adl;
+    else if (adlInd || iadlInd) F.adl = iadlHelp ? OPT.adl[1] : OPT.adl[0];
+    // driving
+    if (base.driving) F.driving = base.driving;
+    else if (hits(t, /\b(?:no\s+longer|doesn't|does\s+not|not)\s+driv(?:e|es|ing)\b|\bstopped\s+driving\b|\bgave\s+up\s+(?:her|his|their)?\s*(?:driving|licen[cs]e)\b/i).length || any0(t, /\b(?:no longer|does not|doesn't) drive/)) F.driving = OPT.driving[0];
+    else if (hits(t, /\b(?:still\s+)?drives\b(?!\s+(?:me|him|her|them))/).length) F.driving = OPT.driving[1];
+
+    /* social: smoking, alcohol, family (kept in the summary strip data, never overwrites a dropdown) */
+    const S = out.social;
+    const pk = /\b(\d+(?:\.\d+)?)(\+)?\s*[- ]?\s*(?:pack[- ]?years?|pack[- ]?yrs?|pk[- ]?yrs?)\b/i.exec(t);
+    let sm = "";
+    if (/\b(?:ex|former|previous)[- ]\s*smoker\b|\bquit\s+smoking\b|\bstopped\s+smoking\b|\bsmoked\b/i.test(t)) sm = "Ex-smoker";
+    else if (hits(t, /\b(?:current\s+smoker|currently\s+smokes|smokes\b|smoking\s+\d+)/).length) sm = "Current smoker";
+    else if (/\b(?:never\s+smoked|non-?\s?smoker|lifelong\s+non-?\s?smoker)\b/i.test(t)) sm = "Never smoker";
+    if (pk) sm = (sm || "Smoker") + ", " + pk[1] + (pk[2] || "") + " pack-years";
+    if (sm) S.smoking = sm;
+    const alc = /\b(?:alcohol|etoh|wine|beer|liquor|spirits|drinks?|drinker|drinking)\b/i.exec(t);
+    if (alc) {
+      const sent = t.slice(Math.max(t.lastIndexOf(".", alc.index) + 1, t.lastIndexOf("\n", alc.index) + 1), (function () { const e = t.slice(alc.index).search(/[.\n]/); return e < 0 ? t.length : alc.index + e; })()).trim();
+      const dr = /\b((?:about\s+)?(?:maybe\s+)?(?:a|one|1|two|2|3|three)\s+(?:glass(?:es)?|drinks?|beers?)(?:\s+of\s+\w+)?(?:\s+(?:now\s+and\s+then|occasionally|on\s+weekends|with\s+dinner|a\s+(?:day|week)|daily|weekly))?)/i.exec(sent);
+      if (/\b(?:no|denies|does\s+not\s+drink|doesn't\s+drink|teetotal|non-?drinker|abstain\w*|never\s+drinks?)\b/i.test(sent) && !dr) S.alcohol = "None";
+      else if (/\b(?:occasional\w*|now\s+and\s+then|socially|rarely|special\s+occasions|once\s+in\s+a\s+while)\b/i.test(sent)) S.alcohol = "Occasional" + (dr ? " (" + dr[1].replace(/^about\s+/i, "").replace(/^maybe\s+/i, "") + ")" : "");
+      else if (dr || /\b(?:drinks?|alcohol|etoh|wine|beer)\b/i.test(sent) && /\d/.test(sent)) S.alcohol = (dr ? dr[1] : sent).replace(/^(?:has|is|she|he)\s+/i, "").slice(0, 80);
+    }
+    const REL = "(?:[Ss]on|[Dd]aughter|[Ss]ister|[Bb]rother|[Ww]ife|[Hh]usband|[Ss]pouse|[Pp]artner|[Nn]iece|[Nn]ephew|[Ff]riend|[Nn]eighbou?r|[Gg]randson|[Gg]randdaughter)";
+    const fam = [], fm = new RegExp("\\b" + REL + "(?:\\s+[A-Z][a-z]+)?\\s+(?:lives?\\s+(?:nearby|close|close\\s+by|in\\s+town|locally|next\\s+door|with)|is\\s+(?:nearby|local|close|involved|supportive)|visits?|helps?|calls?|checks?)\\b").exec(t);
+    if (fm) fam.push(clause(t, fm.index).replace(/\s+/g, " ").slice(0, 90));
+    const ch = /\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+(adult\s+)?(children|kids|sons|daughters|siblings)\b/i.exec(t);
+    if (ch) fam.push(ch[1] + " " + (ch[2] || "") + ch[3].toLowerCase());
+    if (fam.length) S.family = fam.join("; ");
+    return out;
+  }
+  function any0(t, re) { return new RegExp(re.source, "i").test(t); }
+  function addFree(R, raw) {
+    const ft = freeText(raw); R.free = [];
+    Object.keys(ft.fields).forEach((k) => { if (ft.fields[k] && !R.fields[k]) { R.fields[k] = ft.fields[k]; R.free.push(k); } });
+    R.social = ft.social;
+    R.found += R.free.length + Object.keys(ft.social).length;
+    return R;
+  }
+
   function parse(rawText) {
     const es = entries(rawText), f = {}, put = (k, v) => { if (v) f[k] = v; };
     const kw = (t) => (BS && t ? BS.extract(t).fields : {});
-    const R = { found: 0, fields: f, flags: {}, adlYes: [], pharmacy: {}, pain: "", elimination: [], immun: {}, procedures: [] };
-    if (!es.length || !BS) return R;
+    const R = { found: 0, fields: f, flags: {}, adlYes: [], pharmacy: {}, pain: "", elimination: [], immun: {}, procedures: [], social: {}, free: [] };
+    if (!es.length || !BS) return BS ? addFree(R, rawText) : R;
 
     /* A. functional baseline */
     // living situation
@@ -156,15 +237,16 @@
     R.procedures = R.procedures.map((x, i) => ({ x, i, t: key(x.dt) })).sort((a, b) => (a.t === b.t ? a.i - b.i : a.t < b.t ? -1 : 1)).map((o) => o.x);
 
     R.found = Object.keys(f).length + (R.flags.alc || R.flags.unsafe ? 1 : 0) + (R.pharmacy.name ? 1 : 0) + (R.pain ? 1 : 0) + R.elimination.length + (R.immun.tetanus || R.immun.flu ? 1 : 0) + R.procedures.length;
-    return R;
+    return addFree(R, rawText);
   }
   NH.parse = parse;
 
   /* write the dropdown values found, and keep the strip data, on the patient (p.baseline) */
   NH.apply = function (p, r) {
     const b = BS.state(p); let n = 0;
-    Object.keys(r.fields).forEach((k) => { if (r.fields[k] && b[k] !== r.fields[k]) { b[k] = r.fields[k]; n++; } });
-    b.nhx = { at: (() => { const d = new Date(), z = (n) => (n < 10 ? "0" : "") + n; return d.getFullYear() + "-" + z(d.getMonth() + 1) + "-" + z(d.getDate()); })(), flags: r.flags, adlYes: r.adlYes, pharmacy: r.pharmacy, pain: r.pain, elimination: r.elimination, immun: r.immun, procedures: r.procedures };
+    const free = r.free || [];
+    Object.keys(r.fields).forEach((k) => { if (r.fields[k] && b[k] !== r.fields[k] && !(free.indexOf(k) >= 0 && b[k])) { b[k] = r.fields[k]; n++; } });   // free-text guesses never replace a choice already made
+    b.nhx = { at: (() => { const d = new Date(), z = (n) => (n < 10 ? "0" : "") + n; return d.getFullYear() + "-" + z(d.getMonth() + 1) + "-" + z(d.getDate()); })(), flags: r.flags, adlYes: r.adlYes, pharmacy: r.pharmacy, pain: r.pain, elimination: r.elimination, immun: r.immun, procedures: r.procedures, social: Object.assign({}, (b.nhx && b.nhx.social) || {}, r.social || {}) };
     BS.refresh(p); return n;
   };
   NH.clear = function (p) { const b = BS.state(p); b.nhxRaw = ""; b.nhx = null; };

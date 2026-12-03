@@ -156,7 +156,7 @@ table.mt tr.mchg td{background:#fdecea}
 <script src="../../js/discharge-barriers.js?v=20261202h"></script>
 <script src="../../js/followup-needed.js?v=20261202b"></script>
 <script src="../../js/baseline-sdoh.js?v=20261202j"></script>
-<script src="../../js/nursing-hx.js?v=20261202j"></script>
+<script src="../../js/nursing-hx.js?v=20261203zk"></script>
 <script src="../../js/field-notes.js?v=20261203d"></script>
 <script src="../../js/cc-physicians.js?v=20261203j"></script>
 <script src="../../js/copd.js?v=20261203m"></script>
@@ -2247,10 +2247,11 @@ function nhxStrip(p){if(!window.BS)return '';const x=BS.state(p).nhx;if(!x)retur
     <div class="nhxl"><b>ALC / home safety</b> ${badges}</div>
     <div class="nhxl"><b>Outpatient pharmacy</b> ${phar||dash}</div>
     <div class="nhxl"><b>Pain</b> ${x.pain?esc(x.pain):dash} &nbsp; <b>Bladder / bowel</b> ${elim||dash}</div>
+    ${(()=>{const so=x.social||{};return (so.smoking||so.alcohol||so.family)?`<div class="nhxl"><b>Social</b> Smoking: ${so.smoking?esc(so.smoking):dash} · Alcohol: ${so.alcohol?esc(so.alcohol):dash} · Family: ${so.family?esc(so.family):dash}</div>`:'';})()}
     <div class="nhxl"><b>Immunizations</b> Tetanus: ${im.tetanus?esc(im.tetanus):dash} · Influenza: ${im.flu?esc(im.flu):dash}</div>
     <div class="nhxl"><b>Procedure history</b>${proc?`<ul>${proc}</ul>`:' '+dash}</div></details>`;}
 function nhxExtract(){const p=curP();if(!p||!window.NH||!window.BS)return;const b=BS.state(p);if(!String(b.nhxRaw||'').trim()){toast('Paste the nursing admission history first.');return;}
-  const r=NH.parse(b.nhxRaw);if(!r.found){toast('Nothing recognised: paste the Cerner "Admission History Adult" text (Question : Answer lines).');return;}
+  const r=NH.parse(b.nhxRaw);if(!r.found){toast('Nothing recognised: paste the Cerner "Admission History Adult" text (Question : Answer lines) or nursing sentences.');return;}
   const n=NH.apply(p,r);save();renderMain();toast('Nursing Hx: '+n+' dropdown'+(n===1?'':'s')+' changed, summary strip updated. Check each choice.');}
 function nhxClear(){const p=curP();if(!p||!window.NH)return;NH.clear(p);save();renderMain();toast('Nursing Hx box and summary cleared (the dropdowns were left as they are).');}
 function bsChip(k){const p=curP();if(!p||!window.BS)return;BS.toggle(p,k);save();renderMain();}
