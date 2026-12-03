@@ -152,6 +152,7 @@ table.mt tr.mchg td{background:#fdecea}
 <script src="../../js/diagnosis-templates.js?v=20261203c"></script>
 <script src="../../js/usage-learning.js?v=20261203zs"></script>
 <script src="../../js/oe-handoff.js?v=20261203zs"></script>
+<script src="../../js/module-deep-links.js?v=20261203zu"></script>
 <script src="../../js/hah-pathways.js?v=20261203a"></script>
 <script src="../../js/round-workflow.js?v=20261202d"></script>
 <script src="../../js/physio-tracker.js?v=20261202g"></script>
@@ -1559,7 +1560,7 @@ function tplOpenTool(id){const x=window.TEMPLATE_TOOLS&&window.TEMPLATE_TOOLS[id
   if(r)toast(r);}
 function tplBar(p){const all=tplAll();window.__tplCursor=false;if(!all.length)return '';const m=window.tplRankMatches?tplRankMatches(tplMatches(p)):tplMatches(p);
   const pill=o=>`<span class="tplpill${window.tplQuiet&&tplQuiet(o.t.id)?' tplquiet':''}" title="${esc(o.t.title)}${o.src?' — matched in the '+o.src:''}"><button type="button" onclick="tplInsert('${o.t.id}')">+ ${esc(tplLabel(o.t))} Template</button><button type="button" class="tplcp" title="Copy this template to the clipboard" aria-label="Copy ${esc(o.t.title)} template" onclick="tplCopy('${o.t.id}')">⧉</button><button type="button" class="tplcp" title="Edit this template / its reference link" aria-label="Edit ${esc(o.t.title)} template" onclick="tplEdOpen('${o.t.id}')">✎</button><button type="button" class="tplcp" title="Hide this suggestion" aria-label="Hide ${esc(o.t.title)} suggestion" onclick="tplHide('${o.t.id}')">✕</button></span>${tplRefLink(o.t)}${tplToolBtn(o.t)}`;
-  return `<div class="tplbar" id="tplbar"><span class="mut">Templates:</span>${m.length?m.map(pill).join(''):'<span class="mut">none matched this patient</span>'}${umacPill(p)}<button type="button" class="tplcp" title="Edit templates and reference links" onclick="tplEdOpen()">✎ Templates</button><button type="button" class="tplcp tploe" style="margin-left:auto" title="Copy a de-identified question (diagnosis, rounded labs, generic tags) and open OpenEvidence" onclick="oeAskTpl()">Ask OE ↗</button><span id="tplSearchWrap" style="position:relative"><input id="tplSearchInput" autocomplete="off" data-gramm="false" data-gramm_editor="false" data-enable-grammarly="false" placeholder="Find a template…" aria-label="Find a diagnosis template" oninput="tplDdOpen(this)" onfocus="tplDdOpen(this)" onkeydown="tplDdKey(event)" style="width:170px"><div id="tplSearchDropdown" role="listbox" style="display:none;position:absolute;z-index:9999;top:100%;right:0;margin-top:2px;min-width:230px;max-height:220px;overflow-y:auto;background:#fff;color:#222;border:1px solid #cbd5e1;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,0.14)"></div></span></div>`;}
+  return `<div class="tplbar" id="tplbar"><span class="mut">Templates:</span><span id="mdlUrgent">${window.mdlPills?mdlPills(p).u:''}</span>${m.length?m.map(pill).join(''):'<span class="mut">none matched this patient</span>'}<span id="mdlPills">${window.mdlPills?mdlPills(p).n:''}</span>${umacPill(p)}<button type="button" class="tplcp" title="Edit templates and reference links" onclick="tplEdOpen()">✎ Templates</button><button type="button" class="tplcp tploe" style="margin-left:auto" title="Copy a de-identified question (diagnosis, rounded labs, generic tags) and open OpenEvidence" onclick="oeAskTpl()">Ask OE ↗</button><span id="tplSearchWrap" style="position:relative"><input id="tplSearchInput" autocomplete="off" data-gramm="false" data-gramm_editor="false" data-enable-grammarly="false" placeholder="Find a template…" aria-label="Find a diagnosis template" oninput="tplDdOpen(this)" onfocus="tplDdOpen(this)" onkeydown="tplDdKey(event)" style="width:170px"><div id="tplSearchDropdown" role="listbox" style="display:none;position:absolute;z-index:9999;top:100%;right:0;margin-top:2px;min-width:230px;max-height:220px;overflow-y:auto;background:#fff;color:#222;border:1px solid #cbd5e1;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,0.14)"></div></span></div>`;}
 document.addEventListener('focusin',e=>{if(e.target&&e.target.dataset&&e.target.dataset.b==='noteDraft.text')window.__tplCursor=true;});
 /* Reference link badge (UI only: tplInsert / tplCopy use t.body only, so it never reaches the note text). http(s) or relative URLs only. */
 const tplRefOk=u=>/^(?:https?:\/\/\S+|(?![a-z][a-z0-9+.-]*:)\S+)$/i.test(String(u||'').trim());
@@ -3683,6 +3684,27 @@ function htAppendTo(p,text){if(!p||!text)return false;p.noteDraft=p.noteDraft||{
 function htAppendDaily(text){const p=typeof curP==='function'&&curP();if(!p){toast('Open a patient first.');return;}htAppendTo(p,String(text||'').trim());toast('Added to Daily Note');}
 window.addEventListener('message',e=>{if(e.origin!==location.origin)return;const d=e.data;if(!d||d.type!=='HT_DAILY_NOTE_APPENDED'||typeof S==='undefined'||!S)return;
   htAppendTo((S.patients||[]).find(x=>x.id===d.pid),String(d.text||'').trim());});
+</script>
+<style>.mdlpill{display:inline-flex;border:1px solid #b9c9f0;border-radius:14px;background:#eef3ff}.mdlpill button{border:0;background:transparent;color:#2447a8;font-size:12px;padding:3px 9px;cursor:pointer}.mdlpill button:hover{background:#dbe5ff}.mdlurg{border-color:#e08a8a;background:#fdeaea}.mdlurg button{color:#a11d1d;font-weight:600}.mdlurg button:hover{background:#f9d3d3}.mdlbadge{background:#c62828;color:#fff;border-radius:8px;padding:0 5px;font-size:10px;margin-right:2px}.mdlbar:empty{display:none}</style>
+<script>
+/* ---- Diagnosis -> toolkit module links (js/module-deep-links.js). Scans the active problems, PMHx, admission note and today's note (live box) for diagnoses that are not negated and
+   shows "🧭 Open: …" pills (urgent ones first, with a badge) in #tplbar and above Problems / PMHx / Admission. A click tells the shell (HT_OPEN_MODULE_LINK) to open the tab, section and highlight it. ---- */
+let MDL_MEMO={t:null,r:[]},MDL_T=null;
+function mdlText(p){const a=p.admission||{},ta=document.querySelector('[data-b="noteDraft.text"]');
+  return [(a.problems||[]).filter(x=>x.text&&x.status!=='Resolved').map(x=>x.text+'. '+(x.plan||'')).join('\n'),pmhxList(p).join('\n'),a.raw||'',ta&&ta.isConnected?ta.value:((p.noteDraft||{}).text||'')].join('\n\n');}
+function mdlLinks(p){if(!window.HTModuleLinks)return [];const t=mdlText(p);if(MDL_MEMO.t!==t)MDL_MEMO={t,r:HTModuleLinks.scan(t)};return MDL_MEMO.r;}
+function mdlPills(p){const r=mdlLinks(p).slice(0,10),one=x=>{const l=x.link;return `<span class="mdlpill${l.urgent?' mdlurg':''}" title="${esc('Matched “'+x.kw+'” — opens the matching section')}"><button type="button" onclick="mdlOpen('${l.id}')">${l.urgent?'<b class="mdlbadge">URGENT</b>':''}🧭 Open: ${esc(l.label)}</button></span>`;};
+  return {u:r.filter(x=>x.link.urgent).map(one).join(''),n:r.filter(x=>!x.link.urgent).map(one).join('')};}
+function mdlBarHtml(p){const m=window.mdlPills?mdlPills(p):{u:'',n:''};return `<div class="tplbar mdlbar no-print">${m.u}${m.n}</div>`;}
+function mdlRefresh(){const p=curP();if(!p||!window.HTModuleLinks)return;const m=mdlPills(p);
+  const u=document.getElementById('mdlUrgent'),n=document.getElementById('mdlPills');if(u&&u.innerHTML!==m.u)u.innerHTML=m.u;if(n&&n.innerHTML!==m.n)n.innerHTML=m.n;
+  document.querySelectorAll('.mdlbar').forEach(b=>{const h=m.u+m.n;if(b.innerHTML!==h)b.innerHTML=h;});}
+function mdlOpen(id){const l=window.HTModuleLinks&&HTModuleLinks.byId(id);if(!l)return;if(window.HTUsage)HTUsage.logSearchPick('mdl:'+id);
+  if(l.action==='guideline'&&typeof openGuideline==='function'){openGuideline(l.arg);return;}   // the guideline drawer lives in this page
+  if(window.parent===window){toast('Open the Hospitalist Toolkit to follow this link.');return;}
+  window.parent.postMessage({type:'HT_OPEN_MODULE_LINK',tool:l.tool,tab:l.tab||'',q:l.q||'',dk:l.dk||'',action:l.action||'',arg:l.arg||'',params:l.params||null},window.location.origin);}
+['problems','pmhx','admission'].forEach(k=>{const o=VIEWS[k];if(o)VIEWS[k]=function(p){return mdlBarHtml(p)+o.apply(this,arguments);};});
+document.addEventListener('input',e=>{if(!(e.target&&e.target.closest&&e.target.closest('#main')))return;clearTimeout(MDL_T);MDL_T=setTimeout(mdlRefresh,450);});   // typing or pasting
 </script>
 <script>
 /* ---- Search deep links (js/deeplink.js, injected by the toolkit shell): the shell search box sends { action, arg } here after this page loads.

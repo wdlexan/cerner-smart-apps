@@ -23,6 +23,7 @@
     var p = new URLSearchParams();
     KEYS.forEach(function (k) { if (j[k]) p.set(k, j[k]); });
     if (j.id) p.set("ht", j.id);
+    if (j.params) Object.keys(j.params).forEach(function (k) { if (KEYS.indexOf(k) < 0 && k !== "ht" && k !== "complete" && k !== "v") p.set(k, j.params[k]); });   // e.g. problem=spas for Cryoneurolysis
     var s = p.toString(); return s ? "&" + s : "";
   }
   function post(f, j) {
@@ -54,6 +55,7 @@
     if (!entry || !entry.tool) return false;
     var j = { id: "ht" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), tool: entry.tool,
       tab: entry.tab || "", q: typed || "", action: entry.action || "", arg: entry.arg || "", anchor: entry.anchor || "", dk: entry.dk || "" };
+    if (entry.params) j.params = entry.params;
     if (typeof root.show === "function") root.show(entry.tool, j);
     return j;
   }
@@ -92,6 +94,7 @@
     var panel = document.querySelector('section.st-panel[data-tab="' + esc(tab) + '"]');
     if (panel) { var h = panel.closest("[data-st-mounted]"); if (h && h.__stShow) { h.__stShow(tab); return true; } }
     var b = document.querySelector('nav button[data-t="' + esc(tab) + '"], [role=tablist] [data-tab="' + esc(tab) + '"], button[data-tab="' + esc(tab) + '"]');
+    if (!b) { var want = norm(tab); Array.prototype.some.call(document.querySelectorAll("nav button"), function (x) { if (norm(x.textContent) === want) { b = x; return true; } return false; }); }   // visible button text, e.g. "Emergencies"
     if (b) { if (!b.classList.contains("on")) b.click(); return true; }
     return !!document.getElementById("tab-" + tab) && (document.getElementById("tab-" + tab).classList.contains("on") || false);
   }

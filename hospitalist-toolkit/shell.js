@@ -4,7 +4,7 @@
    A tab is only loaded the first time you open it, and stays loaded when you switch away. */
 
 // To add a tool: put its files in tools/<folder>/ and add a line here.
-const TOOL_V = "20261203zt"; // bump this whenever a tool changes, so browsers do not show a stale cached tab
+const TOOL_V = "20261203zu"; // bump this whenever a tool changes, so browsers do not show a stale cached tab
 const TOOLS = [
   { key: "today", label: "Today (what changed)", tags: "what changed daily trends vitals overnight summary", path: "tools/today/index.html" },
   { key: "plist", label: "Patient list (screenshot)", tags: "patient list screenshot excel spreadsheet rounding list census floor ward ocr", path: "tools/plist/index.html" },
@@ -244,6 +244,18 @@ function appendDailyNote(d) {
   shellToast("Added to Daily Note");
 }
 window.addEventListener("message", (e) => { if (e.origin === location.origin && e.data && e.data.type === "HT_APPEND_DAILY_NOTE") appendDailyNote(e.data); });
+
+// ---- "🧭 Open: …" pills in the Rounding notebook (js/module-deep-links.js): { type: "HT_OPEN_MODULE_LINK", tool, tab, q, dk, action, arg, params }.
+// `tool` is a tab key, or any word of a tab label ("oncology"); the tab opens, and the page activates `tab`, opens the section for `q`, scrolls it to the middle and highlights it for 2 s.
+function openModuleLink(d) {
+  const w = String(d.tool || "").toLowerCase();
+  const t = TOOLS.find((x) => x.key === w) || TOOLS.find((x) => x.label.toLowerCase().indexOf(w) === 0) || TOOLS.find((x) => w && x.label.toLowerCase().indexOf(w) >= 0);
+  if (!t) { shellToast("No toolkit tab matches \u201c" + String(d.tool || "") + "\u201d"); return; }
+  const entry = { tool: t.key, tab: d.tab || "", anchor: d.q || "", dk: d.dk || "", action: d.action || "", arg: d.arg || "", params: d.params || null };
+  if (window.HTUsage) window.HTUsage.logSearchPick("mdl:" + t.key + (d.tab ? "/" + d.tab : ""));
+  if (window.HTDeepLink) window.HTDeepLink.jump(entry, d.q || ""); else show(t.key);
+}
+window.addEventListener("message", (e) => { if (e.origin === location.origin && e.data && e.data.type === "HT_OPEN_MODULE_LINK") openModuleLink(e.data); });
 
 // ---- Find a tool: type to filter the tabs. Matches the tab name and clinical words (e.g. "sodium" finds Hyponatremia).
 // Enter opens the first match, Esc clears. Press "/" anywhere in the header to jump to the box.

@@ -167,6 +167,16 @@
     catch { $('cMsg').select(); document.execCommand('copy'); $('cDone').textContent = 'Copied'; }
   });
 
+  // ?problem=spas|spaspain|kneeoa|tka|hipfx|genspas|fixed pre-selects the problem (links from the Rounding notebook's diagnosis pills)
+  function setProblem(v) {
+    if (!v || !$('selProb') || !$('selProb').querySelector('option[value="' + v + '"]')) return;
+    $('selProb').value = v; $('selProb').dispatchEvent(new Event('change'));
+    if ($('selTime') && $('selTime').querySelector('option[value="' + v + '"]')) { $('selTime').value = v; $('selTime').dispatchEvent(new Event('change')); }
+  }
+  const qProblem = new URLSearchParams(location.search).get('problem');
+  if (qProblem) { setProblem(qProblem); setTimeout(() => setProblem(qProblem), 900); }   // again once the chart has filled the page
+  window.addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.type === 'HT_JUMP_TO' && e.data.params) setProblem(e.data.params.problem); });
+
   const launched = typeof FHIR !== 'undefined' &&
     (location.search.includes('code=') || location.search.includes('complete=') || sessionStorage.getItem('SMART_KEY'));
   if (launched) load(); else demo();
