@@ -729,6 +729,46 @@ function admGfr(all,inv){
     return out;};
   let c=scan(inv);if(!c.length)c=scan(all);if(!c.length)return null;
   return c.reduce((a,b)=>b.num<a.num?b:a);}
+/* ---- space-aligned / colon / shorthand lab pastes (tabs turned into spaces, web pages, text editors). Used by readLabsBox next to parseLabs + flowsheetLabs; the Cerner parsers are untouched and win ties.
+   Row:   "WBC   2026-12-03 06:15   18.4   x10^9/L   4.0-11.0   H"  /  "WBC   18.4 (H)   16.8 (H)"   (cells split on a tab or 2+ spaces, any order after the name)
+   Colon: "WBC: 18.4 H x10^9/L (4.0 - 11.0)", "eGFR: 8 L", "pH Venous: 7.24 L"   (date/time from the nearest header line such as "Labs (2026-12-03 06:15)", else now)
+   Shorthand: "WBC 13.6, Hgb 108, Plt 210 ..." goes to freeLabs. Keeps <16 / >60 and H L C HH LL A flags (C -> Critical). Returns the list; list.undated = how many got "now" because no date was given. ---- */
+const SL_FLAGS='HH|LL|H|L|C|A|Critical High|Critical Low|Critical|High|Low|Abnormal';
+const SL_VITALS=/^(?:date|time|collected|received|result(?:s|ed)?|specimen|unit|units|range|reference|flag|status|page|room|bed|age|mrn|phn|hr|heart rate|pulse|bp|sbp|dbp|rr|resp(?:iratory)? rate|temp(?:erature)?|spo2|sat|sats|o2 sat|weight|wt|height|ht|bmi|pain|gcs|map|allerg(?:y|ies)|dose|plan)$/i;
+function slFlag(f){return {hh:'Critical High',ll:'Critical Low',h:'High',l:'Low',c:'Critical',a:'Abnormal','critical high':'Critical High','critical low':'Critical Low',critical:'Critical',high:'High',low:'Low',abnormal:'Abnormal'}[String(f||'').toLowerCase()]||'';}
+function slStamp(str){let m=String(str).match(/(\d{4})-(\d{2})-(\d{2})(?:[ T]+(\d{1,2}:\d{2}))?/);if(m)return {iso:m[1]+'-'+m[2]+'-'+m[3],t:m[4]?m[4].padStart(5,'0'):''};
+  m=String(str).match(/(\d{1,2}[\/-]\d{1,2}[\/-]\d{2,4})(?:\s+(\d{1,2}:\d{2}))?/);if(m){const d=labDate(m[1],m[2]);return d.iso?d:null;}return null;}
+function slCanon(n){n=String(n).trim().replace(/\s+/g,' ');const d=FREE_LABS.find(x=>new RegExp('^(?:'+x[0].source+')$','i').test(n));return d?d[1]:n;}
+function slNum(v){return String(v).replace(/\s+/g,'').replace('≤','<').replace('≥','>');}
+function slRangeFlag(v,lo,hi){const n=parseFloat(String(v).replace(/[<>]/,''));if(isNaN(n)||lo==null||hi==null)return '';return n<lo?'Low':n>hi?'High':'';}
+const SL_RANGE=/\(?\s*(\d+(?:\.\d+)?)\s*[-–]\s*(\d+(?:\.\d+)?)\s*\)?/;
+function slTail(rest){let range=null,flag='',unit='';rest=String(rest||'');const r=rest.match(SL_RANGE);if(r){range=[+r[1],+r[2]];rest=rest.replace(r[0],' ');}
+  const fm=rest.match(new RegExp('(?:^|\\s)\\(?('+SL_FLAGS+')\\)?(?=\\s|$)','i'));if(fm){flag=slFlag(fm[1]);rest=rest.replace(fm[0],' ');}
+  const u=rest.replace(/[()*]/g,' ').trim().split(/\s+/)[0]||'';if(u&&u.length<=16&&/^(?:x?10\^?\*?\d+\/L|[A-Za-zµ%][A-Za-z0-9µ%\/.*^]*)$/.test(u))unit=u;return {range,flag,unit};}
+function spacedLabs(text,nowIso,nowT){const out=[];let undated=0,stamp=null;const rest=[];
+  const put=(name,value,unit,flag,range,st)=>{const d=st||stamp,def=!d;const dt=d||{iso:nowIso,t:nowT||''};if(def)undated++;
+    const v=slNum(value);out.push({name:slCanon(name),value:v,unit:unit||'',flag:flag||(range?slRangeFlag(v,range[0],range[1]):''),date:dt.iso,time:dt.t||''});};
+  String(text||'').split(/\r?\n/).forEach(raw=>{const line=raw.replace(/\s+$/,'');if(!line.trim())return;
+    // 1. cells split on a tab or 2+ spaces: name, then date / value(+flag/unit) / unit / range / flag in any order
+    const cells=line.trim().split(/\t+| {2,}/).map(c=>c.trim()).filter(Boolean);
+    if(cells.length>=2&&/^[A-Za-z]/.test(cells[0])&&!SL_VITALS.test(cells[0])){let date=null,unit='',flag='',range=null;const vals=[];
+      cells.slice(1).forEach(c=>{if(/^[\d\-\/:T .]+$/.test(c)&&slStamp(c)&&/[\/-]/.test(c)){date=slStamp(c);return;}
+        if(new RegExp('^\\(?('+SL_FLAGS+')\\)?$','i').test(c)){flag=slFlag(c.replace(/[()]/g,''));return;}
+        const rg=c.match(/^\(?\s*(\d+(?:\.\d+)?)\s*[-–]\s*(\d+(?:\.\d+)?)\s*\)?(?:\s*[A-Za-zµ%\/]\S*)?$/);if(rg){range=[+rg[1],+rg[2]];return;}
+        const vm=c.match(/^([<>≤≥]?\s*\d+(?:\.\d+)?)(?![\d:\/])\s*(.*)$/);if(vm){const t=slTail(vm[2]);vals.push({v:vm[1],flag:t.flag,unit:t.unit});if(t.range&&!range)range=t.range;return;}
+        if(/^(?:x?10\^?\*?\d+\/L|[A-Za-zµ%][A-Za-z0-9µ%\/.*^]*)$/.test(c)&&c.length<=16)unit=c;});
+      if(vals.length){vals.forEach((v,i)=>put(cells[0],v.v,v.unit||unit,v.flag||(i===0?flag:''),range,date));return;}}
+    // 2a. a header carrying a date/time ("Labs (2026-12-03 06:15)", "Collected: 03/12/2026") sets the stamp for the lines under it
+    {const st=slStamp(line),noSt=line.replace(/\d{4}-\d{2}-\d{2}(?:[ T]+\d{1,2}:\d{2})?|\d{1,2}[\/-]\d{1,2}[\/-]\d{2,4}(?:\s+\d{1,2}:\d{2})?/,' ');if(st&&!/:\s*[<>≤≥]?\d/.test(noSt)){stamp=st;return;}}
+    // 2. "Name: value FLAG unit (range)"
+    const cm=line.match(/^\s*(?:[-•*]\s*)?([A-Za-z][A-Za-z0-9 \-\/%+.()]{0,38}?)\s*:\s*([<>≤≥]?\s*\d+(?:\.\d+)?)(?![\d:\/\-])\s*(.*)$/);
+    if(cm&&!SL_VITALS.test(cm[1].trim())){const t=slTail(cm[3]);put(cm[1],cm[2],t.unit,t.flag,t.range,null);return;}
+    // 3. a header carrying a date/time sets the stamp for the lines under it
+    const st=slStamp(line);if(st&&!/\d+(?:\.\d+)?\s*(?:mmol|umol|g\/L|U\/L|mg|x10)/i.test(line)){stamp=st;return;}
+    rest.push(line);});
+  // 4. inline shorthand "WBC 13.6, Hgb 108, Plt 210, Na 136" (2+ labs on a line)
+  rest.forEach(l=>{const d=stamp||{iso:nowIso,t:nowT||''};freeLabs(l,d.iso).forEach(x=>{if(out.some(o=>o.name===x.name&&o.value===x.value))return;if(!stamp)undated++;x.time=d.t||'';delete x.src;out.push(x);});});
+  out.undated=undated;return out;}
 function mergeLabs(p,list){let n=0;const added=[];list.forEach(l=>{if(!p.labs.some(x=>labSame(x,l))){p.labs.push(l);n++;added.push(l);}});try{rbcAlertCheck(p,added);}catch(e){}return n;}
 /* ---- Clinical Safety Alerts: one stacked pop-up for every safety rule that fires (replaces the old Hb-only dialog) ----
    Rules (decision support, UNVERIFIED, written by Claude: check against local protocols):
@@ -846,6 +886,10 @@ function critEval(p,labs){const L={};['hb','k','na','egfr','lact','inr','plt','w
   if(L.plt&&L.plt.v<30)add('plt','Plt','x10^9/L','< 30');
   if(L.wbc&&(L.wbc.v>25||L.wbc.v<1.5))add('wbc','WBC','x10^9/L',L.wbc.v>25?'> 25':'< 1.5');
   if(L.glu&&(L.glu.v<3.5||L.glu.v>20))add('glu','Glucose','mmol/L',L.glu.v<3.5?'< 3.5':'> 20.0');
+  {const lo=addDays(todayStr(),-3),best={};   // any result the lab itself flagged Critical (C / HH / LL) in the last 3 days that no rule above already caught
+    (labs||[]).forEach(l=>{if(!l||!l.name||!/Critical/.test(l.flag||'')||(l.date||'')<lo)return;const k=String(l.name).trim().toLowerCase(),t=(l.date||'')+(l.time||'');if(!best[k]||t>best[k].t)best[k]={t,l};});
+    Object.keys(best).forEach(k=>{const l=best[k].l,sk=Object.keys(SAF_NAMES).find(q=>SAF_NAMES[q].test(String(l.name).trim()));if(sk&&out.some(o=>o.key.split(':')[0]===sk))return;
+      out.push({key:'flag:'+k+':'+l.value,name:l.name,value:l.value,unit:l.unit||'',why:l.flag.toLowerCase()+' (lab flag)',date:l.date});});}
   return out;}
 function critSeen(pid){try{const o=JSON.parse(localStorage.getItem(CRIT_KEY)||'{}')||{};return Array.isArray(o[pid])?o[pid]:[];}catch(e){return [];}}
 function critMark(pid,keys){if(!keys.length)return;try{const o=JSON.parse(localStorage.getItem(CRIT_KEY)||'{}')||{};const a=Array.isArray(o[pid])?o[pid]:[];keys.forEach(k=>{if(a.indexOf(k)<0)a.push(k);});o[pid]=a;localStorage.setItem(CRIT_KEY,JSON.stringify(o));}catch(e){}}
@@ -1332,7 +1376,9 @@ function parseMedsBox(){const p=curP();const as=p.admission.medsAs||'Home';
   const ab=abxFromOrders(p);applyVTE(p,'');save();renderMain();renderSide();
   const where=as==='auto'?'':` to ${as==='Home'?'home':'inpatient'} meds`;
   toast(`${add.length} medication${add.length===1?'':'s'} added${where}`+(m.length>add.length?`; ${m.length-add.length} already on the list, skipped`:'')+'.'+(ab.length?' Antibiotics recorded: '+ab.join(', ')+'.':''));}
-function readLabsBox(){const p=curP();labCtx(p);let l=parseLabs(p.labsRaw);const fl=flowsheetLabs(p.labsRaw);if(fl.length>l.length)l=fl;let undated=false;if(!l.length){l=freeLabs(p.labsRaw,todayStr());undated=l.length>0;}if(!l.length){toast('No lab results found — paste rows like "Sodium 128 mmol/L Low 23/11/26 04:25".');return;}const n=mergeLabs(p,l);p.labsRaw='';save();renderMain();toast(`${l.length} results read, ${n} new.`+(undated?' No dates in the paste: dated today, check them.':''));}
+function readLabsBox(){const p=curP();labCtx(p);let l=parseLabs(p.labsRaw);const fl=flowsheetLabs(p.labsRaw);if(fl.length>l.length)l=fl;let undated=false;{const nw=new Date(),sp=spacedLabs(p.labsRaw,todayStr(),String(nw.getHours()).padStart(2,'0')+':'+String(nw.getMinutes()).padStart(2,'0'));
+    if(sp.length&&(sp.length>l.length||l.every(x=>x.date<'2015-01-01'))){l=sp;undated=sp.undated>0;}}   // space-aligned / colon / shorthand pastes (Cerner parsers win ties)
+  if(!l.length){l=freeLabs(p.labsRaw,todayStr());undated=l.length>0;}if(!l.length){toast('No lab results found — paste rows like "Sodium 128 mmol/L Low 23/11/26 04:25".');return;}const n=mergeLabs(p,l);p.labsRaw='';save();renderMain();toast(`${l.length} results read, ${n} new.`+(undated?' No dates in the paste: dated today, check them.':''));}
 function clearDcMeds(){const p=curP();if(!confirmArm('dcmeds'))return;p.discharge.medChanges=[];save();renderMain();}
 /* The toolkit's Consult button asks the open tab for its patient: give it the Rounding notebook's current patient, not the Cerner one */
 window.consultPatient=function(){const p=curP();if(!p)return null;let n=String(p.name||'').trim();if(/,/.test(n))n=n.split(',').map(x=>x.trim()).filter(Boolean).reverse().join(' ');
@@ -1861,7 +1907,7 @@ labs(p){const gs=labGroups(p);const show=p.labsAbnOnly?gs.filter(x=>x.vals.some(
       ${show.map(x=>`<tr style="border-top:1px solid var(--line)"><td style="padding:4px"><b>${esc(x.name)}</b> <span class="mut">${esc(x.unit||'')}</span></td><td><span class="labv" data-lab="${ix(x.latest)}" data-f="value" tabindex="0" role="button" title="Click to edit this value (to override it or test an alert)">${cell(x.latest)}</span>${eb(x.latest)}</td><td>${arrow(x)}</td><td class="mut"><span class="labv" data-lab="${ix(x.latest)}" data-f="date" tabindex="0" role="button" title="Click to edit the date">${fmt(x.latest.date)}</span> ${esc(x.latest.time)}${x.latest.src==='note'?' <span class="badge" title="No date was written with this result: the admission date (admission note) or the day it was pasted (Labs box) is used. Check it.">date from note</span>':''}</td>
         <td>${x.vals.slice(1,6).map(l=>`${cell(l)} <span class="mut">${fmt(l.date)}</span>`).join(' · ')}</td></tr>`).join('')}</table></div>
       <div class="actions"><button class="sm" onclick="clearLabs()">Clear all labs</button>${p.labs.some(l=>l.edited)?`<button class="sm" onclick="labsResetAll()" title="Put every hand-edited value and date back to what was read from the chart or note">Reset Labs (${p.labs.filter(l=>l.edited).length} edited)</button>`:''}<span class="mut">Click a value or date to edit it.</span></div>`:'<div class="mut">No lab results yet. Labs in the admission note are read when you press Summarize admission, or paste more below.</div>')
-  +sec('Paste lab results',`<textarea data-b="labsRaw" rows="5" placeholder="Paste results, e.g. from Results Review or a note: Sodium 128 mmol/L Low 23/11/26 04:25:00">${esc(p.labsRaw)}</textarea><div class="actions"><button class="pri" onclick="readLabsBox()">Read labs</button><button onclick="document.getElementById('labShotFile').click()">📷 Read a screenshot</button><button onclick="curP().labsRaw='';save();renderMain();">Clear box</button><input type="file" id="labShotFile" accept="image/*" multiple style="display:none" onchange="labShotFiles(this.files);this.value=''"><span class="mut">Adds to the table; duplicates are skipped. Day/month order is checked against the admission dates.</span></div>
+  +sec('Paste lab results',`<textarea data-b="labsRaw" rows="5" placeholder="Paste results: Results Review rows, space-aligned rows, WBC: 18.4 H x10^9/L, or WBC 13.6, Hgb 108, Plt 210">${esc(p.labsRaw)}</textarea><div class="actions"><button class="pri" onclick="readLabsBox()">Read labs</button><button onclick="document.getElementById('labShotFile').click()">📷 Read a screenshot</button><button onclick="curP().labsRaw='';save();renderMain();">Clear box</button><input type="file" id="labShotFile" accept="image/*" multiple style="display:none" onchange="labShotFiles(this.files);this.value=''"><span class="mut">Adds to the table; duplicates are skipped. Day/month order is checked against the admission dates.</span></div>
      <div id="labShotZone" tabindex="0" title="Click here, then press Ctrl+V" class="mut" style="border:2px dashed var(--line);border-radius:8px;padding:12px;text-align:center;margin-top:8px" ondragover="event.preventDefault()" ondrop="event.preventDefault();labShotFiles(event.dataTransfer.files)">📷 Or press <b>Ctrl+V</b> on this tab to paste a lab screenshot (Results Review, flowsheet or a note), or drop image files here. It's read in this browser and nothing is sent anywhere. The text goes into the box above so you can check the numbers before pressing <b>Read labs</b>.</div>`,!gs.length);
 },
 basics(p){const b='basics.';
