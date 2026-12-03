@@ -19,4 +19,16 @@ eq("Orders: none", []); eq("Orders:", []); eq("Orders: cancelled CT, MRI brain",
 eq("Tests: x, K, a, Na", ["K", "Na"]);
 eq("Order: troponin\r\nPending: TSH\r\n", ["Troponin", "TSH"]);
 ok(TL.same("CT head", "ct  HEAD") && TL.same("Troponin", "troponin x2") && !TL.same("K", "Bloodwork") && TL.same("K", "k") && !TL.same("Mg", "Magnesium level"), "same()");
+// ---- Monitor / Check / Follow
+eq("Monitor: Na, K, Cr", ["Na", "K", "Cr"]); eq("- Check: ECG, troponin", ["ECG", "Troponin"]); eq("* FOLLOW: blood cultures; repeat CXR", ["Blood cultures", "CXR"]);
+eq("- Check ECG, troponin, TSH, lytes, Mg", ["ECG", "Troponin", "TSH", "Lytes", "Mg"]);
+eq("- Monitor Na, K, Cr q6h", ["Na", "K", "Cr q6h"]);
+eq("- Follow blood cultures, repeat CXR", ["Blood cultures", "CXR"]);
+eq("\u2022 monitor mg/k/phos", ["Mg", "K", "Phos"]);
+eq("1. Check CBC daily", ["CBC daily"]);
+eq("- Monitor vitals", []); eq("Monitor vitals q4h, strict I&O", []); eq("- Follow up with GP in 2 weeks", []); eq("Follow-up with cardiology", []); eq("- Check on patient overnight", []);
+eq("- Monitor vitals, Na, K", ["Na", "K"]); eq("Check: vitals, weight", []); eq("Follow: family doctor", []);
+eq("- Monitor K and replace as needed", ["K"]); eq("Check lytes then replete", ["Lytes"]);
+eq("Monitor Na, Na q6h", ["Na"]);
+ok(TL.same("Cr", "Cr q6h") && TL.same("Troponin", "troponin x2") && !TL.same("Na", "K"), "same() ignores frequency");
 console.log("test_tests_lines.js: " + n + " checks passed");
