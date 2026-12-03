@@ -1629,7 +1629,7 @@ function renderMain(){
      ${B('address',p.address,'Address: street, city, BC postal code','text','grow','style="flex:1;min-width:280px"')} ${B('phone',p.phone,'Home phone','text','','size="13" inputmode="tel"')} ${B('cell',p.cell,'Cell','text','','size="13" inputmode="tel"')}${p.phn&&!/^9\d{9}$/.test(String(p.phn).replace(/\D/g,''))?'<span class="flag amb">PHN should be 10 digits starting with 9</span>':''}${p.status!=='active'?'<span class="flag amb">Discharged</span>':''}
    </div>
    <div style="margin-top:6px">${B('reason',p.reason,'Reason for admission / working diagnosis','text','','style="width:100%"')}</div>
-   <div class="actions"><button class="pri" onclick="showHandover()">Handover summary</button><button class="pri" onclick="showDischarge()">Discharge summary</button>
+   <div class="actions"><button class="pri" onclick="showHandover()">Handover summary</button><button class="pri" onclick="tmOpen()" title="Save a de-identified copy of this case to your teaching / M&amp;M archive">🎓 Save for Teaching / M&amp;M</button><button class="pri" onclick="showDischarge()">Discharge summary</button>
      <button onclick="toggleDischarged()">${p.status==='active'?'Mark discharged':'Move back to my list'}</button><button onclick="delPatient()">Delete</button>${toolBar(p)}${frmMenu(p)}</div></div>
    <div class="tabs">${tabs.map(t=>`<button class="tab ${S.tab===t[0]?'on':''}" onclick="setTab('${t[0]}')">${t[1]}</button>`).join('')}</div>
    <div id="tabbody">${(VIEWS[S.tab]||VIEWS.admission)(p)}</div>`;
@@ -2752,6 +2752,77 @@ function ovnView(){const inc=ovnIncluded().sort((a,b)=>(a.room||'~').localeCompa
     <h3 style="margin:14px 0 4px">Preview (plain text for SMS / Teams)</h3><pre id="ovnPrev" style="white-space:pre-wrap;background:#f5f7f8;border:1px solid #ccd;border-radius:8px;padding:10px;font:13px/1.4 inherit">${esc(ovnText())}</pre>
     <details style="margin-top:10px"><summary>Add a borderline patient (${others.length})</summary>${others.map(p=>`<label style="display:block;padding:3px 0"><input type="checkbox" onchange="ovnInc('${p.id}',this.checked)"> ${esc((p.room?p.room+' ':'')+(p.name||'Unnamed'))} <span class="mut">${esc(acuState(p))}</span></label>`).join('')||'<span class="mut">None.</span>'}</details></div>`;}
 /* ---- end Overnight handover ---- */
+/* ---- Teaching / M&M capture: own localStorage key tk_teaching_mm_cases_v1 (never part of S / rounding-notebook-v1, never cleared with patients) ---- */
+const TM_KEY='tk_teaching_mm_cases_v1',TM_TAGS=['Teaching Rounds','M&M Conference','Diagnostic Pearl','Management / Complications','System / QI Opportunity'];
+let TM={p:null,tags:[],tab:'cap',fh:null,fname:''};
+function tmLoad(){try{const a=JSON.parse(localStorage.getItem(TM_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
+function tmStore(a){try{localStorage.setItem(TM_KEY,JSON.stringify(a));return true;}catch(e){toast('Could not save the teaching archive in this browser.');return false;}}
+const tmRx=s=>String(s).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+function tmScrub(p,t){t=String(t||'');const terms=[];
+  const add=(v,min)=>{v=String(v||'').trim();if(v.length>=(min||3))terms.push(v);};
+  add(p.name);String(p.name||'').split(/[\s,]+/).forEach(w=>{if(w.length>=3&&!/^(mr|mrs|ms|dr|test|demo|made|up)$/i.test(w))terms.push(w);});
+  add(p.mrn);add(p.phn);add(p.room,2);add(p.address);add(p.phone);add(p.cell);add(p.dob);
+  [p.address].forEach(a=>String(a||'').split(/[,\n]/).forEach(x=>add(x,6)));
+  terms.sort((a,b)=>b.length-a.length).forEach(v=>{const e=tmRx(v);t=t.replace(new RegExp(/^\w/.test(v)&&/\w$/.test(v)?'\\b'+e+'\\b':e,'gi'),'[Redacted]');});
+  t=t.replace(/\b(?:MRN|PHN|Medical Record (?:Number|No\.?|#))\s*[:#-]?\s*[A-Z0-9-]{5,14}\b/gi,'[Redacted]')
+     .replace(/\b(?:DOB|Date of birth|Birth ?date)\s*[:#-]?\s*[\w ,\/.-]{6,14}/gi,'[Redacted]')
+     .replace(/(?:\+?1[\s.-]?)?\(?\b\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}\b/g,'[Redacted]')
+     .replace(/\b9\d{3}\s?\d{3}\s?\d{3}\b/g,'[Redacted]')
+     .replace(/\b[\w.+-]+@[\w-]+\.[\w.-]+\b/g,'[Redacted]');
+  return t;}
+function tmSnapshot(p){const o=[],H=s=>{o.push('');o.push(s.toUpperCase());},sf=(f)=>{try{return f();}catch(e){return null;}};
+  const end=(p.status==='discharged'&&p.discharge&&p.discharge.edd)||todayStr(),los=p.admitDate?diff(p.admitDate,end):null;
+  o.push('DE-IDENTIFIED CASE — '+todayStr());
+  o.push('Age/Sex: '+(p.age?p.age+(p.sex||''):'[__]')+(p.age?'':'')+' | Hospital length of stay: '+(los!=null?los+' days':'[__]'));
+  o.push('Name / MRN / PHN / Room / Address / Phone: [Redacted]');
+  H('Presenting reason / chief complaint');o.push(p.reason||'[__]');
+  H('Admission summary');o.push(p.admission.oneLiner||'');if(p.admission.summary)o.push(p.admission.summary);if(!p.admission.oneLiner&&!p.admission.summary)o.push('[__]');
+  const bs=sf(()=>window.BS?BS.summary(p):'');H('Baseline & social (SDOH)');o.push(bs||(p.baseline&&p.baseline.raw)||'[__]');
+  H('Active problems');const pr=(p.admission.problems||[]).filter(x=>x.text);if(pr.length)pr.forEach(x=>o.push(`- ${x.text}${x.status&&x.status!=='Active'?' ('+x.status+')':''}${x.plan?' — '+x.plan:''}${x.course?' | Course: '+x.course:''}`));else o.push('[__]');
+  H('PMHx');const pm=sf(()=>pmhxList(p))||[];if(pm.length)pm.forEach(x=>o.push('- '+x));else o.push('[__]');
+  H('Medications');const ms=p.admission.meds||[];if(ms.length)ms.forEach(m=>o.push('- '+sf(()=>medShort(m))+(m.dc&&m.dc!=='Continue'?' ['+m.dc+']':'')));else o.push('[__]');
+  H('Antibiotics');if((p.abx||[]).length)p.abx.forEach(a=>o.push(`- ${a.drug||''} ${a.route||''}${a.indication?' for '+a.indication:''}${a.start?', started '+a.start:''}${a.days?', '+a.days+'-day course':''}`));else o.push('[__]');
+  H('Labs');const lg=sf(()=>labGroups(p))||[];if(lg.length)lg.forEach(x=>o.push('- '+sf(()=>labLine(x,true))));else o.push('[__]');
+  H('Imaging');const il=sf(()=>imagingLines(p,0,600))||[];if(il.length)o.push(...il);else o.push('[__]');
+  H('Consults');const cl=sf(()=>consultLines(p,false))||[];if(cl.length)o.push(...cl);else o.push('[__]');
+  H('Watch for');if((p.watch||[]).length)p.watch.forEach(x=>o.push(`- [${x.level}] ${x.item}${x.plan?' → '+x.plan:''}`));else o.push('[__]');
+  H('Daily notes');const ns=[...(p.notes||[])].sort((a,b)=>String(a.date||'').localeCompare(String(b.date||'')));
+  if(ns.length)ns.forEach(n=>{o.push('--- '+(n.date||'')+' ---');o.push(n.text||'');});else o.push('[__]');
+  return tmScrub(p,o.join('\n'));}
+function tmEnsure(){let m=document.getElementById('tmModal');if(!m){m=document.createElement('div');m.id='tmModal';m.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9999;display:flex;align-items:center;justify-content:center;padding:12px';document.body.appendChild(m);}return m;}
+function tmClose(){const m=document.getElementById('tmModal');if(m)m.remove();}
+function tmOpen(){const p=curP();if(!p)return;const ex=document.getElementById('tmModal');if(ex)ex.remove();TM={p:p.id,tags:[],tab:'cap',fh:TM.fh,fname:TM.fname};TM.text=tmSnapshot(p);TM.obj='';TM.age=p.age||'';TM.sex=p.sex||'';tmRender();}
+function tmRender(){const m=tmEnsure(),n=tmLoad().length;const tabB=(k,l)=>`<button class="${TM.tab===k?'pri':''}" onclick="TM.tab='${k}';tmRender()">${l}</button>`;
+  let body='';
+  if(TM.tab==='cap'){body=`<div class="mut" style="margin-bottom:4px">Identifiers (name, MRN, PHN, room, address, phone) are replaced with [Redacted]. Edit the text if you spot anything else identifying (family names, employers, towns, rare dates).</div>
+    <textarea id="tmText" style="width:100%;height:42vh;font:12.5px/1.35 monospace" oninput="TM.text=this.value">${esc(TM.text)}</textarea>
+    <div style="margin:8px 0 4px"><b>Category tags</b></div><div>${TM_TAGS.map(t=>`<button type="button" class="${TM.tags.includes(t)?'pri':''}" style="border-radius:14px;margin:0 4px 4px 0" onclick="tmTag('${t.replace(/'/g,"\\'")}')">${esc(t)}</button>`).join('')}</div>
+    <div style="margin:6px 0 2px"><b>Learning Objectives / M&amp;M Takeaways</b></div><textarea id="tmObj" style="width:100%;height:80px" oninput="TM.obj=this.value" placeholder="Preceptor / conference notes…">${esc(TM.obj)}</textarea>
+    <div class="actions" style="margin-top:6px"><button class="pri" onclick="tmSave()">💾 Save case</button><button onclick="tmCopy()">Copy De-Identified Case Summary</button><button onclick="tmDownload(null,'md')">Download .md</button><button onclick="tmDownload(null,'json')">Download .json</button></div>`;}
+  else{const a=tmLoad().slice().reverse();body=`<div class="actions" style="margin-bottom:6px"><button onclick="tmLink(false)">Link Education File…</button><button onclick="tmLink(true)">Create new file…</button><span class="mut">${TM.fh?'Linked: '+esc(TM.fname)+' — new cases auto-save to it.':'No file linked (cases stay in this browser). Pick teaching-mm-cases.json in your OneDrive Education folder.'}</span></div>
+    ${a.length?a.map(c=>`<div style="border:1px solid #ccd;border-radius:8px;padding:8px;margin-bottom:8px"><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><b>${esc(fmt(c.saved.slice(0,10))||c.saved.slice(0,10))}</b><span class="mut">${esc((c.age||'')+(c.sex||''))} · LOS ${esc(c.los==null?'[__]':c.los)}d</span> ${(c.tags||[]).map(t=>`<span class="flag grn" style="font-size:11px">${esc(t)}</span>`).join('')}
+      <span style="margin-left:auto"><button onclick="tmCopy('${c.id}')">Copy</button> <button onclick="tmDownload('${c.id}','md')">.md</button> <button onclick="tmDownload('${c.id}','json')">.json</button> <button onclick="tmDel('${c.id}')">Delete</button></span></div>
+      <div class="mut" style="margin-top:4px;white-space:pre-wrap">${esc((c.objectives||'(no takeaways)').slice(0,240))}</div></div>`).join(''):'<div class="mut">No saved cases yet.</div>'}`;}
+  m.innerHTML=`<div style="background:var(--bg,#fff);color:inherit;max-width:900px;width:100%;max-height:94vh;overflow:auto;border-radius:10px;padding:14px;box-shadow:0 8px 30px rgba(0,0,0,.4)">
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><b style="font-size:16px">🎓 Save for Teaching / M&amp;M</b>${tabB('cap','Capture case')}${tabB('arc','View Saved Teaching / M&amp;M Archive ('+n+')')}<button class="x" style="margin-left:auto" onclick="tmClose()">✕</button></div>${body}<span id="tmMsg" class="mut"></span></div>`;}
+function tmTag(t){const i=TM.tags.indexOf(t);if(i>=0)TM.tags.splice(i,1);else TM.tags.push(t);tmRender();}
+function tmMsg(s){const e=document.getElementById('tmMsg');if(e)e.textContent=s;}
+function tmCaseMd(c){return '# Teaching / M&M case — '+c.saved.slice(0,10)+'\n\n**Tags:** '+((c.tags||[]).join(', ')||'—')+'\n\n**Learning objectives / takeaways:**\n'+(c.objectives||'—')+'\n\n---\n\n'+c.text+'\n';}
+async function tmWriteFile(){if(!TM.fh)return;try{const w=await TM.fh.createWritable();await w.write(JSON.stringify({version:1,cases:tmLoad()},null,1));await w.close();tmMsg('Saved to '+TM.fname+'.');}catch(e){tmMsg('Could not write the linked file ('+(e.message||e)+') — case is still saved in this browser.');}}
+function tmSave(){const a=tmLoad();const c={id:'tm'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),saved:new Date().toISOString(),tags:TM.tags.slice(),objectives:TM.obj||'',text:TM.text||'',age:TM.age,sex:TM.sex,los:(()=>{const p=S.patients.find(x=>x.id===TM.p);return p&&p.admitDate?diff(p.admitDate,todayStr()):null;})()};
+  a.push(c);if(!tmStore(a))return;tmMsg('Saved in browser archive ('+a.length+').');toast('Saved for Teaching / M&M ('+a.length+' in archive).');tmWriteFile();TM.tab='arc';setTimeout(tmRender,0);}
+function tmDel(id){if(!confirm('Delete this saved case?'))return;tmStore(tmLoad().filter(c=>c.id!==id));tmWriteFile();tmRender();}
+async function tmClip(t){try{await navigator.clipboard.writeText(t);tmMsg('Copied — de-identified text only.');}catch(e){const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');tmMsg('Copied.');}catch(x){tmMsg('Copy failed — select the text manually.');}ta.remove();}}
+function tmCopy(id){const c=id?tmLoad().find(x=>x.id===id):{saved:new Date().toISOString(),tags:TM.tags,objectives:TM.obj,text:TM.text};if(c)tmClip(tmCaseMd(c));}
+function tmDownload(id,fmt2){const c=id?tmLoad().find(x=>x.id===id):{id:'draft',saved:new Date().toISOString(),tags:TM.tags,objectives:TM.obj,text:TM.text,age:TM.age,sex:TM.sex};if(!c)return;
+  const blob=new Blob([fmt2==='md'?tmCaseMd(c):JSON.stringify(c,null,1)],{type:fmt2==='md'?'text/markdown':'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='teaching-case-'+c.saved.slice(0,10)+'.'+fmt2;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1500);}
+async function tmLink(create){if(!(window.showOpenFilePicker&&window.showSaveFilePicker)){tmMsg('This browser cannot link files (use Edge or Chrome). Use Download instead.');return;}
+  try{const opts={types:[{description:'Teaching / M&M cases',accept:{'application/json':['.json']}}]};
+    if(create)TM.fh=await window.showSaveFilePicker({suggestedName:'teaching-mm-cases.json',...opts});
+    else{[TM.fh]=await window.showOpenFilePicker({...opts,multiple:false});
+      try{const j=JSON.parse(await (await TM.fh.getFile()).text()),inc=Array.isArray(j)?j:(j.cases||[]),cur=tmLoad(),ids=new Set(cur.map(c=>c.id));let add=0;inc.forEach(c=>{if(c&&c.id&&c.text&&!ids.has(c.id)){cur.push(c);add++;}});if(add)tmStore(cur);tmMsg('Linked; merged '+add+' case(s) from the file.');}catch(e){tmMsg('Linked (file was empty or not case JSON).');}}
+    TM.fname=TM.fh.name;await tmWriteFile();tmRender();}catch(e){if(e&&e.name!=='AbortError')tmMsg('Could not link the file: '+(e.message||e));}}
+/* ---- end Teaching / M&M ---- */
 function render(){renderSide();renderMain();revUpdate();const vn=document.getElementById('vtNote'),vl=document.getElementById('vtList');if(vn&&vl){vn.classList.toggle('on',!S.view);vl.classList.toggle('on',S.view==='list');const vr=document.getElementById('vtNurse');if(vr)vr.classList.toggle('on',S.view==='nurses');const vo=document.getElementById('vtOvn');if(vo)vo.classList.toggle('on',S.view==='ovn');document.body.classList.toggle('listmode',S.view==='list'||S.view==='nurses'||S.view==='ovn');}if(typeof cloudUI==='function')try{const sd=document.getElementById('cloudSide');if(sd)sd.textContent=document.getElementById('cloudBtn').textContent;}catch(e){}}
 let stoT=null;window.addEventListener('storage',e=>{if(e.key!==KEY||e.newValue===e.oldValue)return;clearTimeout(stoT);stoT=setTimeout(()=>{load();syncSettings();render();cloudInit();toast('Patient list updated.');},400);});
 function openHfHandout(){try{if(window.parent!==window&&typeof window.parent.showAt==='function'){window.parent.showAt('chf','handout-card','dc');return;}}catch(e){}
