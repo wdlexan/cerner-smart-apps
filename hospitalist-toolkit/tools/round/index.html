@@ -26,7 +26,8 @@ table.plist.compact tr.open .cc{max-height:none}table.plist.compact tr.open .cc.
 table.plist.compact .ltodo .cc{overflow-y:auto}table.plist.compact .lchk{margin-bottom:1px;min-width:0}table.plist.compact .lchk>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 table.plist.compact .liss ul{padding:0;margin:0;list-style:none}table.plist.compact .liss li{display:inline}table.plist.compact .liss li+li::before{content:' · ';color:var(--mut)}
 table.plist.compact .lmed .badge{font-size:9.5px;padding:0 4px}table.plist.compact .laddt{font-size:11px;padding:1px 4px}table.plist.compact .flag{font-size:10px!important}
-@media print{header,#side,.vtabs,.laddt,.plist-actions{display:none!important}table.plist{font-size:10.5px}}
+@page{size:letter landscape;margin:7mm}
+@media print{header,#side,.vtabs,.laddt,.plist-actions,.acubar{display:none!important}.no-print{display:none!important}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}table.plist{font-size:10.5px;width:100%!important}}
 header input{padding:3px 5px;border-radius:4px;border:0}
 button{font:inherit;cursor:pointer;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:6px;padding:5px 10px}
 button:hover{border-color:var(--acc)}
@@ -2401,14 +2402,14 @@ function listView(){const t=todayStr(),we=S.settings.weekEnd;S.patients.filter(p
       <td><a href="#" onclick="listOpenP('${p.id}');return false"><b>${esc(r.name||'Unnamed')}</b></a>${r.mrn?`<div class="mut">${esc(r.mrn)}</div>`:''}</td>
       <td class="lacu">${acuBadge(p)}</td>
       <td class="lrn">${nurseCell(p)}</td>
-      <td class="lcon">${contactCell(p)}</td>
-      <td class="ladm">${esc(r.admit)}${hd!=null?`<div class="mut">day ${hd}</div>`:''}${p.discharge.edd?`<div class="mut">EDD ${fmt(p.discharge.edd)}</div>`:''}</td>
+      <td class="lcon no-print">${contactCell(p)}</td>
+      <td class="ladm no-print">${esc(r.admit)}${hd!=null?`<div class="mut">day ${hd}</div>`:''}${p.discharge.edd?`<div class="mut">EDD ${fmt(p.discharge.edd)}</div>`:''}</td>
       <td class="lsm">${r.most?'<b>'+esc(r.most.toUpperCase())+'</b>':'<span class="flag amb">?</span>'}</td>
       <td class="lsm" title="${esc(b.allergies||'Allergies not recorded')}">${r.allergy==='y'?'<b class="flag red">Yes</b>':r.allergy==='n'?'No':'<span class="flag amb">?</span>'}</td>
       <td class="lsm">${r.gfr!==''?`<span class="${gN<30?'flag red':gN<60?'flag amb':''}">${esc(String(r.gfr))}</span>`:'<span class="mut">—</span>'}</td>
       <td class="lsm lvte" title="${esc(b.vte||'')}">${b.vte?esc(trunc(b.vte,22)):'<span class="flag amb">?</span>'}${vteRenalWarn(p)?'<div class="flag red" style="font-size:10px" title="'+esc(vteRenalWarn(p))+'">LMWH + eGFR&lt;30</div>':''}</td>
       <td>${yesNo(r.fp)}</td>
-      <td class="lrsn">${esc(trunc(abbr(r.reason),140))||'<span class="mut">—</span>'}</td>
+      <td class="lrsn no-print">${esc(trunc(abbr(r.reason),140))||'<span class="mut">—</span>'}</td>
       <td class="liss">${probs.length?'<ul>'+probs.map(x=>`<li>${esc(trunc(abbr(headOnly(x.text)),50))}${x.status!=='Active'?` <span class="mut">(${esc(x.status.toLowerCase())})</span>`:''}</li>`).join('')+'</ul>':'<span class="mut">—</span>'}</td>
       <td class="lsm liso">${isoPills(r.isolation)}</td>
       <td class="liss lpmh">${pm.length?esc(pm.map(x=>trunc(x,40)).join(' · ')):'<span class="mut">—</span>'}</td>
@@ -2424,7 +2425,7 @@ function listView(){const t=todayStr(),we=S.settings.weekEnd;S.patients.filter(p
      ${LIST_UNDO?'<button onclick="listUndo()">↶ Undo last tick</button>':''}<button onclick="window.print()">🖨 Print</button><button onclick="exportList()" title="Download as an Excel file in your VGH list format">📄 Excel</button><button class="pri" onclick="closeList()">Close list</button></div></div>
      <div class="mut" style="margin:4px 0 8px">${nT} open to-do${nT===1?'':'s'} · ${nR} test${nR===1?'':'s'} to review. Tick a box when it's done and it disappears (it stays in the patient's chart as done / reviewed). Click a name to open the patient.</div>
      <div class="acubar"><b style="font-size:12px">Acuity:</b>${[['','All'],['Unstable','Unstable'],['Watcher','Watchers'],['D/C Ready','D/C Ready']].map(([v,l])=>`<button type="button" class="acuf${acuF===v?' on':''}" onclick="S.acuF='${v}';save();renderMain()">${l}</button>`).join('')}<button type="button" class="acuf${S.acuSort?' on':''}" title="Unstable → Watcher → Stable → D/C Ready (click again for room order)" onclick="S.acuSort=!S.acuSort;save();renderMain()">Sort by Acuity</button></div>
-     ${act.length?`<div style="overflow-x:auto"><table class="plist ${S.listDense==='full'?'':'compact'}"><thead><tr><th>Room</th><th>Age</th><th>Patient</th><th>Acuity</th><th>RN</th><th>Contact</th><th>Admit</th><th class="lsm">MOST</th><th class="lsm">Allergy</th><th class="lsm">GFR</th><th class="lsm">VTEp</th><th>FP</th><th>Admission reason</th><th>Active problems</th><th class="lsm">Isolation</th><th>PMHx</th><th>Key meds</th><th>IV</th><th>Foley</th>${hide.includes('t')?'':'<th>To do</th>'}${hide.includes('r')?'':'<th>Tests to review</th>'}</tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="mut">No patients on My list yet.</div>'}</div>`;}
+     ${act.length?`<div style="overflow-x:auto"><table class="plist ${S.listDense==='full'?'':'compact'}"><thead><tr><th>Room</th><th>Age</th><th>Patient</th><th>Acuity</th><th>RN</th><th class="no-print">Contact</th><th class="no-print">Admit</th><th class="lsm">MOST</th><th class="lsm">Allergy</th><th class="lsm">GFR</th><th class="lsm">VTEp</th><th>FP</th><th class="no-print">Admission reason</th><th>Active problems</th><th class="lsm">Isolation</th><th>PMHx</th><th>Key meds</th><th>IV</th><th>Foley</th>${hide.includes('t')?'':'<th>To do</th>'}${hide.includes('r')?'':'<th>Tests to review</th>'}</tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="mut">No patients on My list yet.</div>'}</div>`;}
 
 /* ---- Nurse assignments: drop a screenshot of the assignment list, match each row to a patient by room (or last name) ---- */
 const normRoom=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
