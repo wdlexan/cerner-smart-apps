@@ -43,10 +43,13 @@
     var addBtn = function () {   // "+ Daily Note" buttons (js/daily-note-btn.js) go into the same page
       if (w.HTDailyNoteBtn) return; var b = d.createElement("script"); b.src = SRC.replace(/deeplink\.js/, "daily-note-btn.js"); d.head.appendChild(b);
     };
-    if (w.HTDeepLink && w.HTDeepLink.receive) { ready(); addBtn(); return; }
+    var addKeys = function () {   // Ctrl+K / Alt+1..9 relay (js/keys-relay.js)
+      if (w.__htKeysRelay) return; var k = d.createElement("script"); k.src = SRC.replace(/deeplink\.js/, "keys-relay.js"); d.head.appendChild(k);
+    };
+    if (w.HTDeepLink && w.HTDeepLink.receive) { ready(); addBtn(); addKeys(); return; }
     w.__HT_RECEIVER = true;
     var s = d.createElement("script");
-    s.src = SRC; s.onload = function () { ready(); addBtn(); }; s.onerror = function () { /* tool still works, just without the jump */ };
+    s.src = SRC; s.onload = function () { ready(); addBtn(); addKeys(); }; s.onerror = function () { /* tool still works, just without the jump */ };
     d.head.appendChild(s);
   }
   var SRC = (function () { try { var c = document.currentScript; return c && c.src ? c.src : new URL("js/deeplink.js", location.href).href; } catch (e) { return "js/deeplink.js"; } })();

@@ -4,7 +4,7 @@
    A tab is only loaded the first time you open it, and stays loaded when you switch away. */
 
 // To add a tool: put its files in tools/<folder>/ and add a line here.
-const TOOL_V = "20261203zx"; // bump this whenever a tool changes, so browsers do not show a stale cached tab
+const TOOL_V = "20261203zy"; // bump this whenever a tool changes, so browsers do not show a stale cached tab
 const TOOLS = [
   { key: "today", label: "Today (what changed)", tags: "what changed daily trends vitals overnight summary", path: "tools/today/index.html" },
   { key: "plist", label: "Patient list (screenshot)", tags: "patient list screenshot excel spreadsheet rounding list census floor ward ocr", path: "tools/plist/index.html" },
@@ -346,6 +346,12 @@ function setupSearch() {
       box.value = ""; filter(); box.blur();
     } else if (e.key === "Tab") close();
   };
+  if (window.HTPalette) window.HTPalette.init({   // Ctrl+K / Cmd+K palette and Alt+1..9 views (js/palette.js); keys inside tool frames arrive by postMessage (js/keys-relay.js)
+    getIndex: index,
+    search: (ix, q, n) => (window.HTSearchIndex ? window.HTSearchIndex.search(ix, q, n, window.HTUsage ? window.HTUsage.boostEntry : null) : []),
+    jump: (entry, typed) => { if (window.HTUsage && entry.id && !/^key:/.test(entry.id)) window.HTUsage.logSearchPick(entry.id); if (window.HTDeepLink) window.HTDeepLink.jump(entry, typed); else show(entry.tool); },
+    openEvidence: (q) => askOpenEvidence(q)
+  });
   document.addEventListener("keydown", (e) => {
     if (e.key === "/" && document.activeElement !== box && !/INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName)) { e.preventDefault(); box.focus(); box.select(); }
   });

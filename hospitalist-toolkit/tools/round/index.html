@@ -154,6 +154,7 @@ table.mt tr.mchg td{background:#fdecea}
 <script src="../../js/oe-handoff.js?v=20261203zs"></script>
 <script src="../../js/module-deep-links.js?v=20261203zu"></script>
 <script src="../../js/tests-lines.js?v=20261203zx"></script>
+<script src="../../js/paste-router.js?v=20261203zy"></script>
 <script src="../../js/hah-pathways.js?v=20261203a"></script>
 <script src="../../js/round-workflow.js?v=20261202d"></script>
 <script src="../../js/physio-tracker.js?v=20261202g"></script>
@@ -3725,6 +3726,32 @@ document.addEventListener('input',e=>{if(!(e.target&&e.target.closest&&e.target.
 <script>
 /* ---- Search deep links (js/deeplink.js, injected by the toolkit shell): the shell search box sends { action, arg } here after this page loads.
    A handler returns true when finished, an element to scroll to / highlight, or false to be called again (page still starting). ---- */
+/* ---- Cerner paste auto-router: a paste made while no input / textarea has focus is classified (js/paste-router.js) and sent to Labs, Vitals (today's note),
+   Meds or Admission. A toast offers Undo, which restores the patient and the tab exactly as they were. ---- */
+let PR_UNDO=null;
+function prToast(msg,undo){let t=document.getElementById('prToast');if(!t){t=document.createElement('div');t.id='prToast';
+  t.style.cssText='position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:90;background:#1f2933;color:#fff;border-radius:8px;padding:9px 14px;font-size:14px;box-shadow:0 6px 20px rgba(0,0,0,.35);display:flex;gap:12px;align-items:center;max-width:92vw';document.body.appendChild(t);}
+  t.innerHTML='';const sp=document.createElement('span');sp.textContent=msg;t.appendChild(sp);
+  if(undo){const b=document.createElement('button');b.textContent='Undo';b.style.cssText='background:#fff;color:#1f2933;border:0;border-radius:5px;padding:3px 10px;font-weight:600;cursor:pointer';b.onclick=()=>{undo();t.style.display='none';};t.appendChild(b);}
+  t.style.display='flex';clearTimeout(t._h);t._h=setTimeout(()=>{t.style.display='none';PR_UNDO=null;},9000);}
+function prRoute(kind,text){const p=curP();if(!p)return false;const i=S.patients.indexOf(p),before=JSON.stringify(p),tab0=S.tab,view0=S.view;let target='';
+  const nz=x=>(x||'').trim()?x.trim()+'\n':'';
+  try{
+    if(kind==='labs'){target='Labs';p.labsRaw=nz(p.labsRaw)+text.trim();S.tab='labs';readLabsBox();}
+    else if(kind==='meds'){target='Meds';const as0=p.admission.medsAs;p.admission.medsRaw=nz(p.admission.medsRaw)+text.trim();if(/\bMAR\b|\bscheduled\b|\binpatient\b|continuous infusions?/i.test(text))p.admission.medsAs='Inpatient';S.tab='meds';parseMedsBox();if(p.admission.medsAs==='Inpatient'&&as0!=='Inpatient')p.admission.medsAs=as0;save();}
+    else if(kind==='vitals'){target='Vitals (today’s note)';rwAppendDraft(p,'Vitals (pasted '+todayStr()+'):\n'+text.trim().split(/\r?\n/).map(l=>l.trim()).filter(Boolean).slice(0,14).join('\n'));S.tab='notes';save();renderMain();}
+    else{target='Admission';const had=(p.admission.raw||'').trim(),sum0=(p.admission.summary||'').trim();p.admission.raw=(had?p.admission.raw.replace(/\s+$/,'')+'\n\n':'')+text.trim();S.tab='admission';save();renderMain();if(!sum0)summarizeAdmission();else{syncAdmTests(p);save();}}
+  }catch(e){console.warn('paste router',e);}
+  S.view='';
+  const undo=()=>{const j=S.patients.findIndex(x=>x.id===p.id);if(j<0)return;S.patients[j]=JSON.parse(before);S.tab=tab0;S.view=view0;save();render();toast('Paste undone.');PR_UNDO=null;};
+  PR_UNDO=undo;prToast('Auto-routed to '+target,undo);return true;}
+document.addEventListener('paste',e=>{
+  if(!window.PasteRouter||!S||S.view||!curP())return;const t=e.target,ae=document.activeElement;
+  const typing=x=>x&&(/^(INPUT|TEXTAREA|SELECT)$/.test(x.tagName)||x.isContentEditable);if(typing(t)||typing(ae))return;
+  const cd=e.clipboardData||{};if([...(cd.items||[])].some(i=>/^image\//.test(i.type)))return;   // screenshots keep their own handlers
+  const text=cd.getData?cd.getData('text/plain'):'';const r=PasteRouter.classify(text);if(!r)return;
+  e.preventDefault();prRoute(r.kind,text);});
+/* ---- end Cerner paste auto-router ---- */
 window.HT_JUMP_HANDLERS=(function(){
   const once=(j,fn)=>{if(j.__done)return true;const r=fn();if(r===false)return false;j.__done=true;return r;};
   const needP=(j,fn)=>once(j,()=>{if(typeof S==='undefined'||!S)return false;if(!curP()){toast('Open or add a patient first, then search again.');return true;}return fn();});
