@@ -155,7 +155,7 @@ table.mt tr.mchg td{background:#fdecea}
 <script src="../../js/physio-tracker.js?v=20261202g"></script>
 <script src="../../js/discharge-barriers.js?v=20261202h"></script>
 <script src="../../js/followup-needed.js?v=20261202b"></script>
-<script src="../../js/baseline-sdoh.js?v=20261202j"></script>
+<script src="../../js/baseline-sdoh.js?v=20261203zl"></script>
 <script src="../../js/nursing-hx.js?v=20261203zk"></script>
 <script src="../../js/field-notes.js?v=20261203d"></script>
 <script src="../../js/cc-physicians.js?v=20261203j"></script>
@@ -2870,6 +2870,21 @@ function onEdit(e,isChange){const t=e.target;if(!t.closest('#main'))return;const
     p.pending.push({test:it.text||'Test',ordered:todayStr(),expected:'',status:'Pending',result:''});it.moved=true;toast('Ordered — moved to Tests to review.');}}
   save();if(rer)render();else if(t.dataset.side)renderSide();}
 document.addEventListener('input',e=>onEdit(e,false));
+/* ---- Live isolation detection from the notes (BS.isolationFromText in js/baseline-sdoh.js) ----
+   Runs on blur / change of the Daily notes and Admission note boxes, and 600 ms after typing stops. It reads admission note + saved notes + today's draft,
+   and only sets Basics → Isolation when it is empty or still holds the value this code set earlier. Choosing None / Standard by hand locks it (p.basics.isoLock);
+   choosing any other value by hand also stops auto-changes to that value. Keyword rules: unverified decision support, check local IPAC policy. */
+let isoT=null;
+function isoAutoCheck(){const p=curP();if(!p||!window.BS||!BS.isolationFromText)return;p.basics=p.basics||{};const b=p.basics;if(b.isoLock)return;
+  const el=document.querySelector('[data-b="noteDraft.text"]'),draft=el&&el.value!=null?el.value:(p.noteDraft||{}).text;
+  const r=BS.isolationFromText([(p.admission||{}).raw].concat((p.notes||[]).map(n=>(n.text||'')+'\n'+(n.course||'')),[draft]).filter(Boolean).join('\n'));
+  const auto=!!b.isoAuto&&b.isolation===b.isoAuto;   // still the value we set ourselves
+  if(r.iso){if((b.isolation&&!auto)||b.isolation===r.iso)return;b.isolation=r.iso;b.isoAuto=r.iso;save();renderSide();if(S.view)render();toast('Isolation set to '+r.iso+' from the notes. Change it in Basics if wrong.');}
+  else if(r.off&&auto){b.isolation='';b.isoAuto='';save();renderSide();if(S.view)render();toast('Isolation cleared: the notes say it was lifted.');}}
+document.addEventListener('input',e=>{const t=e.target,k=t&&t.dataset&&t.dataset.b;if(k==='noteDraft.text'||k==='admission.raw'){clearTimeout(isoT);isoT=setTimeout(isoAutoCheck,600);}});
+['change','focusout'].forEach(ev=>document.addEventListener(ev,e=>{const t=e.target,k=t&&t.dataset&&t.dataset.b;if(!k)return;
+  if(k==='noteDraft.text'||k==='admission.raw'){clearTimeout(isoT);isoAutoCheck();}
+  else if(ev==='change'&&k==='basics.isolation'){const p=curP();if(p){p.basics=p.basics||{};p.basics.isoLock=(t.value===''||t.value==='Standard');p.basics.isoAuto='';save();}}}));
 document.addEventListener('change',e=>onEdit(e,true));
 ['wkStart','wkEnd'].forEach(id=>document.getElementById(id).addEventListener('change',e=>{S.settings[id==='wkStart'?'weekStart':'weekEnd']=e.target.value;save();render();}));
 ['setFirst','setFull'].forEach(id=>document.getElementById(id).addEventListener('input',e=>{S.settings[id==='setFirst'?'first':'full']=e.target.value;save();}));

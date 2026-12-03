@@ -28,4 +28,28 @@ eq("cell order: problems, isolation, PMHx", s.indexOf('<td class="liss">') < s.i
 const p = { basics: {}, admission: { raw: "" } };
 BS.apply(p, "Isolation Precautions: Droplet / Contact"); eq("Extract Baseline fills an empty Isolation", p.basics.isolation, "Droplet/contact");
 BS.apply(p, "Isolation: Airborne"); eq("...and does not overwrite a value already set", p.basics.isolation, "Droplet/contact");
+
+/* ---- live detection from notes: BS.isolationFromText + isoAutoCheck ---- */
+const F = (t) => BS.isolationFromText(t).iso;
+eq("covid -> Droplet/contact", [F("Day 2: covid positive"), F("COVID-19 PCR positive"), F("SARS-CoV-2 detected"), F("Influenza A"), F("RSV positive"), F("pertussis"), F("meningitis")], Array(7).fill("Droplet/contact"));
+eq("contact organisms", [F("MRSA in wound"), F("VRE colonized"), F("ESBL E. coli UTI"), F("CPE screen positive"), F("Candida auris"), F("norovirus"), F("scabies")], Array(7).fill("Contact"));
+eq("C. diff = Contact plus (C. diff)", [F("C. diff positive"), F("c diff toxin +")], ["Contact plus (C. diff)", "Contact plus (C. diff)"]);
+eq("airborne", [F("r/o TB"), F("tuberculosis"), F("AFB +"), F("measles"), F("varicella"), F("chickenpox"), F("disseminated zoster")], Array(7).fill("Airborne"));
+eq("airborne + another type", F("TB and MRSA"), "Airborne/contact");
+eq("negated mentions ignored", ["no covid", "COVID negative", "covid neg", "r/o covid ruled out", "COVID-19 PCR: negative", "negative for influenza and RSV", "flu vaccine given", "history of covid in 2021", "no MRSA", "Seen for UTI"].map(F), Array(10).fill(""));
+eq("off isolation after the trigger", [BS.isolationFromText("covid positive. Isolation discontinued.").off, BS.isolationFromText("isolation lifted. covid positive again").off], [true, false]);
+{ const code = s.slice(s.indexOf("let isoT=null;"), s.indexOf("document.addEventListener('input',e=>{const t=e.target,k=t&&t.dataset&&t.dataset.b;if(k==='noteDraft"));
+  const mk = (p) => { const saves = [];
+    const run = new Function("curP", "BS", "document", "save", "renderSide", "toast", "S", code + ";return isoAutoCheck;")(() => p, BS, { querySelector: () => null }, () => saves.push(1), () => {}, () => {}, { view: false });
+    return { run, saves }; };
+  let p = { admission: { raw: "" }, notes: [], noteDraft: { text: "Plan: covid positive, keep on droplet" }, basics: { isolation: "" } }, c = mk(p); c.run();
+  eq("daily note covid sets Droplet/contact", p.basics.isolation, "Droplet/contact");
+  p.noteDraft.text += ". Isolation discontinued."; c.run();
+  eq("isolation lifted clears an auto-set value", p.basics.isolation, "");
+  p = { admission: { raw: "MRSA screen positive" }, notes: [], noteDraft: { text: "" }, basics: { isolation: "Airborne" } }; mk(p).run();
+  eq("a value chosen by hand is not replaced", p.basics.isolation, "Airborne");
+  p = { admission: { raw: "" }, notes: [], noteDraft: { text: "covid positive" }, basics: { isolation: "", isoLock: true } }; mk(p).run();
+  eq("None chosen by hand (lock) stays empty", p.basics.isolation, "");
+  p = { admission: { raw: "" }, notes: [{ text: "MRSA swab positive", course: "" }], noteDraft: { text: "" }, basics: { isolation: "" } }; mk(p).run();
+  eq("saved daily notes are read too", p.basics.isolation, "Contact"); }
 console.log(fail ? fail + " FAILED" : "all passed"); process.exit(fail ? 1 : 0);

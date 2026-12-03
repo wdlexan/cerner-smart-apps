@@ -148,6 +148,40 @@
     if (f.length === 1 && f[0] === "Contact" && cdiff) return "Contact plus (C. diff)";
     return f.map((x, i) => (i ? x.toLowerCase() : x)).join("/");
   };
+  /* Isolation from organism / diagnosis keywords anywhere in the notes (admission + daily notes): "covid", "MRSA", "TB" ... with no word "isolation" needed.
+     Returns { iso, off } : iso is one of the Basics → Isolation options ("" when nothing is triggered), off = true when a later
+     "off isolation / isolation discontinued" statement follows the last trigger. Negated mentions ("no covid", "covid negative", "r/o covid ruled out",
+     vaccine / history-of mentions) are skipped. Keyword rules are unverified decision support: check against local IPAC policy. */
+  const ISO_DROP = /\b(?:covid(?:-?19)?|sars-?cov-?2|influenza|flu\s*[ab]|rsv|pertussis|meningitis|acute\s+respiratory\s+illness)\b/gi;
+  const ISO_CONT = /\b(?:mrsa|vre|esbl|cpe|cre|c\.?\s*diff(?:icile)?|candida\s+auris|c\.?\s*auris|norovirus|scabies)\b/gi;
+  const ISO_AIR = /\b(?:(?:active|r\/o|rule\s*out)\s+)?(?:tb|tuberculosis|afb\s*\+)(?![a-z])|\bmeasles\b|\bvaricella\b|\bchickenpox\b|\bdisseminated\s+zoster\b/gi;
+  const ISO_PRE_NEG = /\b(?:no|not|never|denies|denied|without|nil|neg(?:ative)?\s+for|negative|r\/o\s+ruled\s+out|history\s+of|hx\s+of|h\/o|prior|previous|past|recovered\s+from|resolved|vaccin\w+\s+(?:for|against)|immuni[sz]\w*\s+(?:for|against))\s+(?:\w+\s+){0,2}$/i;
+  const ISO_SUF_NEG = /^\s*[:\-–=(]?\s*(?:(?:test|pcr|rat|nat|swab|screen|result|resp(?:iratory)?\s+panel|was|is|now|came\s+back|x\s*\d)\s*[:\-–=]?\s*){0,3}[(-]?\s*(?:neg(?:ative)?|not\s+detected|ruled\s+out|excluded|\(-\)|-ve|resolved|cleared|vaccin\w+|shot|immuni[sz]\w*)\b/i;
+  const ISO_OFF = /\b(?:off\s+isolation|no\s+(?:further\s+|longer\s+)?isolation(?:\s+(?:needed|required))?|isolation\s+(?:discontinued|d\/c'?d|lifted|removed|stopped|cleared|not\s+(?:needed|required))|(?:discontinued|d\/c'?d|lifted|removed|stopped)\s+(?:contact\s+|droplet\s+|airborne\s+)?(?:isolation|precautions))\b/gi;
+  BS.isolationFromText = function (text) {
+    const t = String(text || "").replace(/[‘’]/g, "'");
+    if (!t.trim()) return { iso: "", off: false };
+    const got = { air: false, drop: false, cont: false, cdiff: false }; let last = -1;
+    const scan = (re, kind) => {
+      const g = new RegExp(re.source, "gi"); let m;
+      while ((m = g.exec(t))) {
+        const i = m.index, ls = Math.max(t.lastIndexOf(".", i - 1), t.lastIndexOf("\n", i - 1), t.lastIndexOf(";", i - 1)) + 1;
+        const pre = t.slice(Math.max(ls, i - 45), i), rest = t.slice(i + m[0].length), e = rest.search(/[.;\n]/), tail = e < 0 ? rest : rest.slice(0, e);
+        if (ISO_PRE_NEG.test(pre) || ISO_SUF_NEG.test(tail) || /\bruled\s+out\b/i.test(t.slice(ls, i + m[0].length + (e < 0 ? rest.length : e)))) continue;
+        got[kind] = true; if (kind === "cont" && /c\.?\s*diff|clostrid/i.test(m[0])) got.cdiff = true;
+        last = Math.max(last, i);
+      }
+    };
+    scan(ISO_AIR, "air"); scan(ISO_DROP, "drop"); scan(ISO_CONT, "cont");
+    let off = false; const og = new RegExp(ISO_OFF.source, "gi"); let om;
+    while ((om = og.exec(t))) { if (om.index > last) off = true; }
+    if (off || !(got.air || got.drop || got.cont)) return { iso: "", off };
+    let iso;
+    if (got.air) iso = got.cont || got.drop ? "Airborne/contact" : "Airborne";
+    else if (got.drop) iso = "Droplet/contact";
+    else iso = got.cdiff && !/\b(?:mrsa|vre|esbl|cpe|cre|auris|norovirus|scabies)\b/i.test(t) ? "Contact plus (C. diff)" : "Contact";
+    return { iso, off: false };
+  };
   BS.apply = function (p, text) {
     const b = BS.state(p), r = BS.extract(text); let n = 0;
     Object.keys(r.fields).forEach((k) => { if (b[k] !== r.fields[k]) { b[k] = r.fields[k]; n++; } });
