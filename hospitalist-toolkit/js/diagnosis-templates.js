@@ -444,7 +444,102 @@
       medsText: found.length ? found.map((x) => x.text).join("; ") : listAvailable ? "none" : null };
   }
   /* extractPatientContext(ctx): ctx as for populateTemplate. Returns { diabetes: { meds, oral, glp1, insulin, medsText, dmType, a1c, listAvailable } } */
-  function extractPatientContext(ctx) { ctx = ctx || {}; return { diabetes: diabetesContext(ctx) }; }
+  function extractPatientContext(ctx) { ctx = ctx || {}; return { diabetes: diabetesContext(ctx), general: generalContext(ctx) }; }
+  /* ---------- general smart tokens ({{na}}, {{k}} ... {{meds}}) and "Label [__]" auto-fill for any template ----------
+     generalContext(ctx) -> { na: { v: "138", s: "138" }, bp: { v: "128/76", s: "128/76" }, allergies: { v, s }, ... } ; a key is absent when the value is in neither source.
+     Order (Data Priority Rule): FHIR Observation / AllergyIntolerance / MedicationRequest + MedicationStatement first, then the pasted admission note / med list.
+     Home meds merge FHIR (non-inpatient) with the pasted list. v = bare number (used after "Label" when the template already prints the unit), s = with unit where one is
+     needed (spo2 "94%", temp "37.2 °C", wt "72.5 kg", troponin / BNP with unit). Units: g/L, mmol/L, umol/L, x10^9/L (mg/dL values are converted).
+     Labs older than 2 days get the " (Mon d)" suffix on s, as for CHF. fhirData may also carry allergies: [AllergyIntolerance]. */
+  const GEN_OBS = {   // key: [LOINC codes, name regex, name exclusion]
+    na: [["2951-2", "2947-0"], /\bsodium\b/i, /urine|random|stool|fluid/i], k: [["2823-3", "6298-4"], /\bpotassium\b/i, /urine|random|stool|fluid/i],
+    cl: [["2075-0", "2069-3"], /\bchloride\b/i, /urine|random|stool|fluid/i], hco3: [["1963-8", "1959-6", "2028-9"], /bicarbonate|\bhco3\b|carbon dioxide|\bco2\b/i, /urine|fluid|pco2|partial/i],
+    cr: [["2160-0", "38483-4"], /\bcreatinine\b/i, /urine|random|ratio|clearance|egfr/i], egfr: [["62238-1", "33914-3", "48642-3", "48643-1", "98979-8", "88293-6", "69405-9"], /\begfr\b|glomerular filtration/i],
+    urea: [["3094-0", "6299-2"], /\burea\b|\bbun\b/i, /urine|ratio|creatinine/i], mg: [["19123-9"], /\bmagnesium\b/i, /urine/i], po4: [["2777-1", "14879-1"], /phosph/i, /urine/i],
+    ca: [["17861-6", "49765-1"], /\bcalcium\b/i, /ionized|ionised|urine/i], glucose: [["2345-7", "2339-0", "15074-8", "2340-3"], /\bglucose\b/i, /urine|csf|fluid|tolerance|pleural/i],
+    wbc: [["6690-2", "26464-8"], /\bwbc\b|white blood cell|leuko?cytes?/i, /urine|csf|fluid|differential/i], hgb: [["718-7", "20509-6"], /h(?:a)?emoglobin|\bhgb\b/i, /a1c|corpuscular|mchc|\bmch\b|fetal|urine/i],
+    plt: [["777-3", "26515-7", "778-1"], /platelets?/i, /mean|volume|mpv|distribution/i], inr: [["6301-6", "34714-6"], /\binr\b|international normali[sz]ed/i],
+    lactate: [["2524-7", "32693-4", "2519-7"], /lactate|lactic/i, /csf|fluid/i], troponin: [["6598-7", "10839-9", "89579-7", "67151-1", "49563-0", "42757-5"], /troponin/i],
+    bnp: [["30934-4", "33762-6", "71425-3", "83107-3"], /\bnt[- ]?pro[- ]?bnp\b|\bbnp\b|natriuretic/i], hr: [["8867-4"], /heart rate|\bpulse\b/i, /fetal/i],
+    spo2: [["59408-5", "2708-6"], /spo2|oxygen saturation|o2 sat/i, /\bfio2\b|inhaled/i], temp: [["8310-5", "8331-1"], /body temperature|^\s*temperature\b/i, /skin|room|ambient/i], wt: [["29463-7", "3141-9"], /body weight|^\s*weight\b/i, /dry|birth|height/i]
+  };
+  const GEN_CONV = {   // to g/L, mmol/L, umol/L
+    cr: (v, u) => (/mg\s*\/\s*dl/i.test(u) || v < 20 ? v * 88.4 : v), urea: (v, u) => (/mg\s*\/\s*dl/i.test(u) ? v * 0.357 : v), mg: (v, u) => (/mg\s*\/\s*dl/i.test(u) ? v * 0.4114 : v),
+    po4: (v, u) => (/mg\s*\/\s*dl/i.test(u) ? v * 0.3229 : v), ca: (v, u) => (/mg\s*\/\s*dl/i.test(u) || v >= 5 ? v / 4.008 : v), glucose: (v, u) => (/mg\s*\/\s*dl/i.test(u) || v > 40 ? v / 18.016 : v),
+    hgb: (v, u) => (/g\s*\/\s*dl/i.test(u) || v < 30 ? v * 10 : v), lactate: (v, u) => (/mg\s*\/\s*dl/i.test(u) ? v * 0.111 : v), temp: (v, u) => (/\bf\b|degf|fahrenheit/i.test(u) || v > 45 ? (v - 32) * 5 / 9 : v),
+    wt: (v, u) => numOf(kgOf(v, u))
+  };
+  const GEN_RANGE = { na: [100, 180], k: [1.5, 9], cl: [60, 140], hco3: [3, 50], cr: [10, 2500], egfr: [1, 160], urea: [0.5, 100], mg: [0.2, 5], po4: [0.1, 6], ca: [1, 4], glucose: [1, 60], wbc: [0.1, 600], hgb: [30, 250],
+    plt: [1, 2000], inr: [0.5, 15], lactate: [0.2, 30], hr: [20, 250], spo2: [50, 100], temp: [30, 43], wt: [1, 500] };
+  const GEN_NOTE = {   // note fallback: [regex, group index for the number]; first plausible match wins
+    na: [/\b(?:Na\+?|sodium)\b\s*[:=\-]?\s*(\d{2,3})(?!\d)/gi], k: [/\b(?:K\+?|potassium)\b\s*[:=\-]?\s*(\d(?:\.\d{1,2})?)(?!\d)/gi], cl: [/\b(?:Cl|chloride)\b\s*[:=\-]?\s*(\d{2,3})(?!\d)/gi],
+    hco3: [/\b(?:HCO3-?|bicarb(?:onate)?|CO2)\b\s*[:=\-]?\s*(\d{1,2}(?:\.\d)?)(?!\d)/gi], cr: [/\b(?:Cr|creat(?:inine)?)\b\s*[:=\-]?\s*(\d{1,4}(?:\.\d{1,2})?)(?!\d)/gi],
+    egfr: [/\be?GFR\b\s*[:=\-]?\s*[<>]?\s*(\d{1,3})(?!\d)/gi], urea: [/\b(?:urea|BUN)\b\s*[:=\-]?\s*(\d{1,3}(?:\.\d)?)(?!\d)/gi], mg: [/\b(?:Mg|magnesium)\b\s*[:=\-]?\s*(\d(?:\.\d{1,2})?)(?!\d)/gi],
+    po4: [/\b(?:PO4|phos(?:phate|phorus)?)\b\s*[:=\-]?\s*(\d(?:\.\d{1,2})?)(?!\d)/gi], ca: [/\b(?:Ca|calcium)\b\s*[:=\-]?\s*(\d{1,2}(?:\.\d{1,2})?)(?!\d)/gi],
+    glucose: [/\b(?:glucose|glu|BG|blood sugar)\b\s*[:=\-]?\s*(\d{1,3}(?:\.\d)?)(?!\d)/gi], wbc: [/\bWBC\b\s*[:=\-]?\s*(\d{1,3}(?:\.\d{1,2})?)(?!\d)/gi],
+    hgb: [/\b(?:Hgb|Hb|h(?:a)?emoglobin)\b\s*[:=\-]?\s*(\d{1,3}(?:\.\d)?)(?!\d)/gi], plt: [/\b(?:Plt|platelets?)\b\s*[:=\-]?\s*(\d{1,4})(?!\d)/gi], inr: [/\bINR\b\s*[:=\-]?\s*(\d(?:\.\d{1,2})?)(?!\d)/gi],
+    lactate: [/\b(?:lactate|lactic acid)\b\s*[:=\-]?\s*(\d{1,2}(?:\.\d)?)(?!\d)/gi], hr: [/\b(?:HR|heart rate|pulse)\b\s*[:=\-]?\s*(\d{2,3})(?!\d)/gi],
+    spo2: [/\b(?:SpO2|O2 sats?|oxygen saturation)\b\s*[:=\-]?\s*(\d{2,3})(?!\d)/gi], temp: [/\b(?:temp(?:erature)?)\b\s*[:=\-]?\s*(\d{2,3}(?:\.\d)?)(?!\d)/gi],
+    wt: [/(?<!dry\s)\b(?:weight|wt)\b\s*(?:on admission\s*)?[:\-]?\s*(?:is\s+)?(\d{2,3}(?:\.\d{1,2})?)\s*(?:kg|lbs?|pounds?)\b/gi]
+  };
+  function generalContext(ctx) {
+    const adm = String(ctx.admissionText || ""), txt = adm + "\n" + String(ctx.problemListText || ""), fd = ctx.fhirData || {}, obs = fd.observations || [], now = ctx.now || Date.now(), g = {};
+    const put = (k, v, s) => { if (v != null && v !== "" && !g[k]) g[k] = { v: String(v), s: String(s == null ? v : s) }; };
+    const unitSuffix = { spo2: "%", temp: " °C", wt: " kg" };
+    Object.keys(GEN_OBS).forEach((k) => {
+      const d = GEN_OBS[k], o = obsLatest(obs, d[0], d[1], d[2]); let v = null, q = null;
+      if (o) { q = qty(o); v = GEN_CONV[k] ? GEN_CONV[k](q.v, q.u) : q.v; if (!isFinite(v)) v = null; }
+      if (v != null && (k === "troponin" || k === "bnp")) { const u = q.u ? " " + q.u : ""; put(k, String(+v.toFixed(3)), (k === "bnp" ? (/nt[- ]?pro/i.test(oName(o)) ? "NT-proBNP " : "BNP ") : "") + String(+v.toFixed(3)) + u + asOf(o, now)); return; }
+      if (v != null) { const n = cleanNum(v), r = GEN_RANGE[k]; if (!r || (+n >= r[0] && +n <= r[1])) { put(k, n, n + (unitSuffix[k] || "") + asOf(o, now)); return; } }
+      const defs = GEN_NOTE[k]; if (!defs) return;
+      for (const re of defs) { re.lastIndex = 0; let m; while ((m = re.exec(txt))) { let x = k === "wt" ? numOf(kgOf(m[1], (m[0].match(/(kg|lbs?|pounds?)\b/i) || [])[1])) : numOf(m[1]); if (GEN_CONV[k] && k !== "wt") x = GEN_CONV[k](x, ""); if (!isFinite(x)) continue;
+        const n = cleanNum(x), r = GEN_RANGE[k]; if (r && (+n < r[0] || +n > r[1])) continue; put(k, n, n + (unitSuffix[k] || "")); break; } re.lastIndex = 0; }
+    });
+    // troponin / BNP from the note (same patterns as CHF): value with unit
+    if (!g.troponin) { const x = txt.match(/\b(?:hs-?)?(?:troponin|trop)\s*(?:I|T)?\s*[:\-]?\s*(\d[\d,.]*)\s*(ng\/L|ng\/mL|ug\/L)?/i); if (x) put("troponin", x[1], x[1] + (x[2] ? " " + x[2] : "")); }
+    if (!g.bnp) { const x = txt.match(/\b(NT-?pro-?BNP|BNP)\b\s*[:\-]?\s*(\d[\d,]*(?:\.\d+)?)\s*(pg\/mL|ng\/L)?/i); if (x) put("bnp", x[2], (/nt/i.test(x[1]) ? "NT-proBNP " : "BNP ") + x[2] + (x[3] ? " " + x[3] : "")); }
+    // blood pressure: a BP panel's components, or separate systolic / diastolic results, then the note
+    const comp = (o, code) => ((o.component || []).find((c) => ((c.code && c.code.coding) || []).some((k) => k.code === code)) || {}).valueQuantity;
+    const panel = obs.filter((o) => o && o.component && !/entered-in-error|cancelled/i.test(o.status || "") && comp(o, "8480-6") && comp(o, "8462-4")).sort((a, b) => tOf(b) - tOf(a))[0];
+    const sysO = obsLatest(obs, ["8480-6"], /systolic/i), diaO = obsLatest(obs, ["8462-4"], /diastolic/i);
+    if (panel && comp(panel, "8480-6") && comp(panel, "8462-4")) put("bp", Math.round(comp(panel, "8480-6").value) + "/" + Math.round(comp(panel, "8462-4").value), null);
+    else if (sysO && diaO) put("bp", Math.round(qty(sysO).v) + "/" + Math.round(qty(diaO).v), null);
+    if (!g.bp) { const m = txt.match(/\b(?:BP|blood pressure)\b\s*[:=\-]?\s*(\d{2,3})\s*\/\s*(\d{2,3})(?!\d)/i); if (m && +m[1] >= 50 && +m[1] <= 300 && +m[2] >= 20 && +m[2] <= 200) put("bp", m[1] + "/" + m[2], null); }
+    // oxygen: flow (L/min, 0 = room air) from FHIR, else "on 2 L/min" / "room air" in the note
+    const fl = obsLatest(obs, ["3151-8"], /oxygen flow|inhaled oxygen flow/i);
+    if (fl) { const f = qty(fl).v; put("o2", f > 0 ? cleanNum(f) + " L/min" : "room air"); }
+    else { const om = txt.match(/\bSpO2\b[^.\n;]{0,25}?\d{2,3}\s*%?\s*(?:on|@|with)\s*(\d+(?:\.\d+)?\s*L(?:\/min)?|room air|RA\b)/i) || txt.match(/\b(room air)\b/i); if (om) put("o2", /^ra$/i.test(om[1].trim()) ? "room air" : om[1].replace(/\s+/g, " ").replace(/L$/i, "L/min").trim()); }
+    // allergies: FHIR AllergyIntolerance (active), else the note ("Allergies: ...", NKDA)
+    const al = (Array.isArray(fd.allergies) ? fd.allergies : []).filter((a) => a && !/entered-in-error/i.test(JSON.stringify((a.verificationStatus || {}).coding || "")) && !/inactive|resolved/i.test(JSON.stringify((a.clinicalStatus || {}).coding || "")))
+      .map((a) => { const c = a.code || {}, n = c.text || ((c.coding || []).map((k) => k.display).filter(Boolean)[0]) || ""; const rx = ((a.reaction || [])[0] || {}).manifestation, r = rx && rx[0] && (rx[0].text || ((rx[0].coding || [])[0] || {}).display); return n ? n + (r ? " (" + r + ")" : "") : ""; }).filter(Boolean);
+    if (al.length) put("allergies", al.join("; "));
+    else if (/\b(?:NKDA|NKA|no known (?:drug )?allergies)\b/i.test(txt) && !/\ballerg(?:y|ies)\b\s*[:\-]\s*(?!no known|nkda)[a-z]/i.test(txt)) put("allergies", "NKDA");
+    else { const am = adm.match(/\ballerg(?:y|ies)\b[^:\n]{0,20}[:\-][ \t]*([^\n]*(?:\n(?![ \t]*\n)[ \t]*(?:[-•*]|\w+ \w+\b(?!:))[^\n]*){0,3})/i); if (am) { const t = am[1].split("\n").map((x) => x.replace(/^[\s\-•*]+/, "").trim()).filter(Boolean).join("; "); if (t && !/^[\[_\]\s]+$/.test(t)) put("allergies", t.slice(0, 200)); } }
+    // meds: active FHIR home meds (MedicationRequest + MedicationStatement, inpatient orders left out) merged with the pasted med list / the note's medication section
+    const lines = [], seen = new Set(), key = (l) => (l.toLowerCase().match(/[a-z][a-z-]{2,}/) || [l.toLowerCase()])[0];
+    const addMed = (l) => { l = l.replace(/^[\s\-•*\d.)]+/, "").replace(/\s+/g, " ").trim(); if (!l || GDMT_SKIP.test(l) || seen.has(key(l))) return; seen.add(key(l)); lines.push(l); };
+    (Array.isArray(fd.meds) ? fd.meds : []).filter((r) => !isInpatientOrder(r)).map(fhirMedLine).filter(Boolean).forEach(addMed);
+    String(ctx.medText || "").split("\n").forEach((l) => { if (/\d\s*(?:mg|mcg|g|units?|ml)\b|\b(?:po|iv|sc|daily|bid|tid|qhs|prn)\b/i.test(l) || !/:\s*$/.test(l)) addMed(l); });
+    const sec = adm.match(/^[ \t]*(?:home |pre-?admission |admission |current |outpatient )?(?:medications?|meds)\b[^\n:]{0,25}:?[ \t]*\n((?:[ \t]*[^\n:]*\n?)+?)(?:\n[ \t]*\n|^[ \t]*[A-Z][A-Za-z /&()'-]{2,40}:[ \t]*$|$(?![\s\S]))/im);
+    if (sec) sec[1].split("\n").forEach((l) => { if (/\d\s*(?:mg|mcg|g|units?|ml)\b|\b(?:po|iv|sc|daily|bid|tid|qhs|prn)\b/i.test(l)) addMed(l); });
+    if (lines.length) put("meds", lines.join("; "));
+    return g;
+  }
+  const GEN_TOKEN_ALIAS = { sodium: "na", potassium: "k", chloride: "cl", bicarb: "hco3", bicarbonate: "hco3", creatinine: "cr", bun: "urea", magnesium: "mg", phos: "po4", phosphate: "po4", calcium: "ca", glu: "glucose",
+    hb: "hgb", hemoglobin: "hgb", platelets: "plt", trop: "troponin", sat: "spo2", sats: "spo2", weight: "wt", temperature: "temp", allergy: "allergies", pulse: "hr" };
+  const GEN_TOKENS = ["na", "k", "cl", "hco3", "cr", "egfr", "urea", "mg", "po4", "ca", "glucose", "wbc", "hgb", "plt", "inr", "lactate", "troponin", "bnp", "bp", "hr", "spo2", "o2", "temp", "wt", "allergies", "meds"];
+  const GEN_LABELS = { na: ["Na", "Sodium"], k: ["K", "Potassium"], cl: ["Cl", "Chloride"], hco3: ["HCO3", "Bicarb", "Bicarbonate"], cr: ["Cr", "Creatinine"], egfr: ["eGFR"], urea: ["Urea", "BUN"], mg: ["Mg", "Magnesium"],
+    po4: ["PO4", "Phos", "Phosphate"], ca: ["Ca", "Calcium"], glucose: ["Glucose", "Glu"], wbc: ["WBC"], hgb: ["Hgb", "Hb", "Hemoglobin"], plt: ["Plt", "Platelets"], inr: ["INR"], lactate: ["Lactate"], troponin: ["Troponin", "Trop"],
+    bnp: ["BNP", "NT-proBNP"], bp: ["BP"], hr: ["HR"], spo2: ["SpO2", "O2 sat", "Sats"], temp: ["Temp", "Temperature"], wt: ["Weight", "Wt"] };
+  const GEN_UNIT_NEXT = /^\s*(?:%|°|bpm|kg|mmol|umol|µmol|g\/L|L\/min|ng|pg|x\s*10|\/\s*(?:min|L))/i;     // the template already prints the unit after the blank
+  /* applyGeneralFill(body, general, { labels }): {{token}} -> value (or [__] when missing; unknown tokens are left alone); then, if labels, "Label [__]" / "Label: [__]" -> "Label value" */
+  function applyGeneralFill(body, g, opts) {
+    let out = String(body).replace(/\{\{\s*([A-Za-z0-9_]+)\s*\}\}/g, (m, t) => { const k = GEN_TOKEN_ALIAS[t.toLowerCase()] || t.toLowerCase(); if (GEN_TOKENS.indexOf(k) < 0) return m; return g[k] ? g[k].s : "[__]"; });
+    if (opts && opts.labels) Object.keys(GEN_LABELS).forEach((k) => { if (!g[k]) return;
+      const re = new RegExp("(?<![\\w/-])(" + GEN_LABELS[k].map((x) => x.replace(/[.*+?^${}()|[\]\\\/-]/g, "\\$&")).join("|") + ")(\\s*[:=]?\\s*)\\[__\\]([^\\n]{0,12})", "gi");
+      out = out.replace(re, (m, lab, sep, after) => lab + (sep || " ") + (GEN_UNIT_NEXT.test(after) ? g[k].v : g[k].s) + after); });
+    return out;
+  }
   const DM_SLOTS = [
     { re: /^- Type \/ A1c:/, vals: (d) => [d.dmType, d.a1c] },
     { re: /^- Home meds:/, vals: (d) => [d.medsText] }
@@ -453,18 +548,23 @@
      Fills the blanks it can find (CHF today) and leaves every other [__] untouched so the clinician can see what is still missing. */
   function populateTemplate(body, ctx) {
     ctx = ctx || {}; const id = ctx.templateId || (getAllTemplates().find((t) => t.body === body) || {}).id;
+    let out = body;
     if (id === "diabetes") { const d = extractPatientContext(ctx).diabetes;
-      return String(body).split("\n").map((l) => { const sl = DM_SLOTS.find((x) => x.re.test(l)); return sl && countBlanks(l) === sl.vals({}).length ? fillBlanks(l, sl.vals(d)) : l; }).join("\n"); }
-    if (id !== "chf") return body;
-    const c = chfContext(ctx);
-    return String(body).split("\n").map((l) => { const sl = CHF_SLOTS.find((x) => x.re.test(l)); if (!sl) return l; if (countBlanks(l) !== (sl.whole ? 5 : sl.vals({}).length)) return l; if (sl.whole) return sl.whole(l, c); return fillBlanks(sl.pre ? sl.pre(l, c) : l, sl.vals(c)); }).join("\n");
+      out = String(body).split("\n").map((l) => { const sl = DM_SLOTS.find((x) => x.re.test(l)); return sl && countBlanks(l) === sl.vals({}).length ? fillBlanks(l, sl.vals(d)) : l; }).join("\n"); }
+    else if (id === "chf") { const c = chfContext(ctx);
+      out = String(body).split("\n").map((l) => { const sl = CHF_SLOTS.find((x) => x.re.test(l)); if (!sl) return l; if (countBlanks(l) !== (sl.whole ? 5 : sl.vals({}).length)) return l; if (sl.whole) return sl.whole(l, c); return fillBlanks(sl.pre ? sl.pre(l, c) : l, sl.vals(c)); }).join("\n"); }
+    // any template: {{tokens}}; "Label [__]" only for custom / edited templates (the stock bodies keep their own fill rules and stay as written)
+    const def = DIAGNOSIS_TEMPLATES.find((t) => t.id === id), stock = !!def && def.body === body;
+    if (!/\{\{/.test(out) && stock) return out;
+    if (!/\{\{/.test(out) && !/\[__\]/.test(out)) return out;
+    return applyGeneralFill(out, generalContext(ctx), { labels: !stock });
   }
 
-  root.populateTemplate = populateTemplate; root.countTemplateBlanks = countBlanks;
+  root.populateTemplate = populateTemplate; root.applyGeneralFill = applyGeneralFill; root.countTemplateBlanks = countBlanks;
   // window.DIAGNOSIS_TEMPLATES stays the name the notebook reads, now a live getter: defaults + the user's custom layer
   try { Object.defineProperty(root, "DIAGNOSIS_TEMPLATES", { get: getAllTemplates, set() {}, configurable: true, enumerable: true }); } catch (e) { root.DIAGNOSIS_TEMPLATES = DIAGNOSIS_TEMPLATES; }
   root.getAllTemplates = getAllTemplates; root.saveCustomTemplate = saveCustomTemplate; root.deleteCustomTemplate = deleteCustomTemplate;
   root.resetTemplateToDefault = resetTemplateToDefault; root.exportTemplatesJson = exportTemplatesJson; root.importTemplatesJson = importTemplatesJson;
   root.DIABETES_MEDS = DIABETES_MEDS; root.extractPatientContext = extractPatientContext; root.GDMT_CLASSES = GDMT_CLASSES; root.extractGdmtFromMeds = extractGdmtFromMeds; root.applyGdmtToBody = applyGdmtToBody;
-  if (typeof module !== "undefined" && module.exports) module.exports = { DIAGNOSIS_TEMPLATES, getAllTemplates, saveCustomTemplate, deleteCustomTemplate, resetTemplateToDefault, exportTemplatesJson, importTemplatesJson, TEMPLATES_KEY, DIABETES_MEDS, extractPatientContext, GDMT_CLASSES, extractGdmtFromMeds, applyGdmtToBody, populateTemplate, countTemplateBlanks: countBlanks, CHF_SLOTS };
+  if (typeof module !== "undefined" && module.exports) module.exports = { DIAGNOSIS_TEMPLATES, getAllTemplates, saveCustomTemplate, deleteCustomTemplate, resetTemplateToDefault, exportTemplatesJson, importTemplatesJson, TEMPLATES_KEY, DIABETES_MEDS, extractPatientContext, GDMT_CLASSES, extractGdmtFromMeds, applyGdmtToBody, populateTemplate, applyGeneralFill, countTemplateBlanks: countBlanks, CHF_SLOTS };
 })(typeof window !== "undefined" ? window : globalThis);
