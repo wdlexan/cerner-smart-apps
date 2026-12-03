@@ -155,6 +155,9 @@
     '.rd-hide{display:none!important}',
     '.rd-pill{display:inline-flex;align-items:center;gap:4px;background:rgba(255,255,255,.1);padding:3px 8px;border-radius:999px;cursor:pointer;transition:background .15s}',
     '.rd-pill:hover{background:rgba(255,255,255,.2)}',
+    '.rd-step{all:unset;box-sizing:border-box;width:14px;height:14px;line-height:13px;text-align:center;border-radius:50%;font-size:12px;font-weight:700;color:rgba(248,250,252,.55);cursor:pointer}',
+    '.rd-step:hover{background:rgba(255,255,255,.22);color:#fff}',
+    '.rd-lbl{cursor:default}',
     '.rd-pop{animation:rdPop .35s ease}',
     '.rd-num{font-weight:700;color:#38bdf8}',
     '.rd-pill[data-t="hah"] .rd-num{color:#34d399}',
@@ -243,8 +246,8 @@
       '</span>' +
       '<span id="rd-seen" style="display:none">Rounded: 0/0</span>' +
       '<span id="rd-call" style="display:none"></span>' +
-      '<span class="rd-pill" data-t="discharges" title="Discharges today (Click +1 | Shift+Click -1)">D/C: <span class="rd-num" id="rd-dc">' + stats.discharges + '</span></span>' +
-      '<span class="rd-pill" data-t="hah" title="HaH referrals today (Click +1 | Shift+Click -1)">HaH: <span class="rd-num" id="rd-hah">' + stats.hah + '</span></span>' +
+      '<span class="rd-pill" data-t="discharges" title="Discharges today (+ / − buttons | double-click the label to reset)"><button type="button" class="rd-step" data-d="-1" aria-label="Decrease D/C">−</button><span class="rd-lbl">D/C: <span class="rd-num" id="rd-dc">' + stats.discharges + '</span></span><button type="button" class="rd-step" data-d="1" aria-label="Increase D/C">+</button></span>' +
+      '<span class="rd-pill" data-t="hah" title="HaH referrals today (+ / − buttons | double-click the label to reset)"><button type="button" class="rd-step" data-d="-1" aria-label="Decrease HaH">−</button><span class="rd-lbl">HaH: <span class="rd-num" id="rd-hah">' + stats.hah + '</span></span><button type="button" class="rd-step" data-d="1" aria-label="Increase HaH">+</button></span>' +
       '<span class="rd-pill" data-t="zebra" title="Click to log Zebra case | Shift+Click to copy list">⭐ <span class="rd-num" id="rd-zb">' + zebras.length + '</span></span>' +
       '<button class="rd-btn" id="rd-pearl" title="Clinical pearl or Cantonese phrase">💡</button>' +
       '<button class="rd-btn" id="rd-snd" title="Toggle click audio">' + (isMuted ? '🔇' : '🔊') + '</button>' +
@@ -334,7 +337,7 @@
       void pill.offsetWidth;
       pill.classList.add('rd-pop');
     }
-    beep(delta > 0 ? 740 : 420);
+    if (delta > 0) beep(740);   // decrement / reset are silent
   }
 
   // ---- Doctor avatar: stage is pure CSS classes (rd-doc-calm / groove / hyped / dance); JS only swaps the class ----
@@ -501,8 +504,16 @@
           }
           return;
         }
-        bump(t, e.shiftKey ? -1 : 1);
       });
+      if (p.dataset.t === 'zebra') return;
+      // D/C and HaH: −/+ buttons step the counter; double-click or right-click the label resets it to 0
+      p.querySelectorAll('.rd-step').forEach(b => b.addEventListener('click', e => {
+        e.stopPropagation();
+        bump(p.dataset.t, +b.dataset.d);
+      }));
+      const reset = e => { e.preventDefault(); e.stopPropagation(); if (stats[p.dataset.t]) bump(p.dataset.t, -stats[p.dataset.t]); };
+      const lbl = p.querySelector('.rd-lbl');
+      if (lbl) { lbl.addEventListener('dblclick', reset); lbl.addEventListener('contextmenu', reset); }
     });
 
     document.getElementById('rd-pearl').addEventListener('click', () => {
