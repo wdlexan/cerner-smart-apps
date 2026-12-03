@@ -56,7 +56,26 @@ function draw() {
   $("bodeout").innerHTML = c.bo.points != null ? `<div class="alert ${c.bo.goc ? "urgent" : "info"}"><b>BODE ${c.bo.points}/10</b> (B ${c.bo.parts.B} + O ${c.bo.parts.O} + D ${c.bo.parts.D} + E ${c.bo.parts.E}): about ${c.bo.survival}% 4-year survival. Interpret only when stable, not during an acute exacerbation.${c.bo.goc ? " Raise goals of care, palliative care and respirology." : ""}</div>` : `<div class="muted">Missing: ${esc(c.bo.missing.join(", "))}. 4-year survival bands: 0–2 pts ~80%, 3–4 ~67%, 5–6 ~57%, 7–10 ~18%.</div>`;
   const pl = c.payload; $("preview").textContent = `${pl.problemEntry.title} [${pl.problemEntry.status}]\n${pl.problemEntry.summary}\n\nTo-do:\n${pl.problemEntry.todos.map((t) => "- " + t).join("\n")}\n\nDischarge:\n- ${pl.dischargeChecklist.medChanges}\n- Home O2: ${pl.dischargeChecklist.homeOxygen}\n${pl.dischargeChecklist.pendingLoops.map((t) => "- " + t).join("\n")}\n- ${pl.dischargeChecklist.warningSigns}\n\nHandoff:\n${pl.handoffNote}`;
   $("ptsum").textContent = state.chart ? "chart read" : "";
+  drawGraphs();
 }
+/* ---------- FEV1 graphs (graph.js): A = quit vs continue trajectory, B = serial FEV1 (L) ---------- */
+const G = window.CopdGraph;
+function drawGraphs() {
+  if (!G) return;
+  const m = G.model($("age").value, $("fev1pct").value, $("grrate").value);
+  $("grsvg").innerHTML = G.svgTrajectory(m); G.attach($("grsvg"), m, $("grread"));
+  $("grsum").innerHTML = m ? "<ul>" + G.summary(m).lines.map((l) => `<li>${esc(l)}</li>`).join("") + "</ul>" + (m.realAge !== m.age ? `<div class="muted">Age ${esc(String(m.realAge))} is outside the 25\u201385 axis.</div>` : "") : "";
+  const sp = G.parseSerial($("pfthist").value), tr = G.trend(sp.pts);
+  $("grbsvg").innerHTML = G.svgSerial(sp.pts);
+  $("grbtxt").className = "alert " + (tr && tr.rapid ? "urgent" : "info"); $("grbtxt").textContent = G.trendText(tr) + (sp.skipped.length ? " Skipped: " + sp.skipped.join(" | ") : "");
+}
+function gMode(b) { $("grA").style.display = b ? "none" : ""; $("grB").style.display = b ? "" : "none"; $("gmA").classList.toggle("on", !b); $("gmB").classList.toggle("on", b); }
+function gBed(on) { $("grwrap").classList.toggle("bed", on); $("gbed").textContent = on ? "Exit Bedside View" : "Show Bedside View"; document.body.style.overflow = on ? "hidden" : ""; }
+$("gmA").onclick = () => gMode(false); $("gmB").onclick = () => gMode(true);
+$("gbed").onclick = () => { gMode(false); gBed(!$("grwrap").classList.contains("bed")); }; $("grexit").onclick = () => gBed(false);
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") gBed(false); });
+$("grrate").onchange = drawGraphs;
+const ageOf = (dob) => { const d = new Date(String(dob).slice(0, 10) + "T12:00:00"); if (isNaN(d)) return null; const n = new Date(); let a = n.getFullYear() - d.getFullYear(); if (n < new Date(n.getFullYear(), d.getMonth(), d.getDate())) a--; return a >= 1 && a <= 110 ? a : null; };
 
 /* ---------- notebook target ---------- */
 function nbStore() { try { return JSON.parse(localStorage.getItem(NB_KEY) || "null"); } catch (e) { return null; } }
@@ -81,6 +100,7 @@ function sync() {
 function applyChart(ch) {
   state.chart = ch; const V = (k) => (ch.vals[k] ? ch.vals[k].v : null);
   fill("eos", V("eos"), "fhir", () => ($("eoswhen").textContent = "(from chart)")); ["fev1pct", "ratio", "ph", "pco2", "hco3", "lactate", "spo2", "bmi", "pao2"].forEach((k) => fill(k, V(k), "fhir"));
+  if (ch.birth) fill("age", ageOf(ch.birth), "fhir");
   const sm = ch.smoking.toLowerCase(); if (/former|ex-|quit/.test(sm)) fillBool("formerSmoker", "fhir"); if (/current|every day|some day|^yes/.test(sm)) fillBool("smokerNow", "fhir");
   const have = ch.vax.map((v) => v.name.toLowerCase()), tests = [/influenza|flu/, /covid|sars/, /pneumo|pcv/, /rsv|respiratory syncytial/, /tdap|tetanus|diphtheria|boostrix|adacel/, /zoster|shingrix/];
   tests.forEach((re, i) => { if (have.some((n) => re.test(n))) fillBool("v-" + i, "fhir"); });
@@ -120,6 +140,7 @@ function readAdmission(force) {
   const nm = tg.p.name || tg.p.room || "patient";
   if (!raw.trim()) { bar.style.display = ""; bar.innerHTML = `\u{1F4D3} No admission note pasted for ${esc(nm)} yet. <button type="button" id="reparse">Re-parse Admission</button>`; $("reparse").onclick = () => readAdmission(true); return; }
   const r = R.parseAdmission(raw); let n = 0;
+  { const pa = parseFloat(tg.p.age) || ageOf(tg.p.dob) || (raw.match(/\b(\d{2,3})\s*[- ]?\s*(?:y\.?\s*o\.?|yo|y\/o|yr|year[- ]?old)\b/i) || [])[1]; if (pa && +pa >= 18 && +pa <= 110 && fill("age", +pa, "adm")) n++; }
   ADM_IDS.forEach((k) => { if (r.f[k] != null && fill(k, r.f[k], "adm")) n++; });
   ADM_BOOL.forEach((k) => { if (r.f[k] && fillBool(k, "adm")) n++; });
   bar.style.display = ""; bar.innerHTML = `\u{1F4D3} Auto-parsed from <b>${esc(nm)}</b>\u2019s Admission Note \u2014 ${n} field${n === 1 ? "" : "s"} filled${r.notes.length ? " <span class=\"muted\">(" + r.notes.map(esc).join("; ") + ")</span>" : ""}. Chart values win; anything you type is kept. <button type="button" id="reparse">Re-parse Admission</button>`;

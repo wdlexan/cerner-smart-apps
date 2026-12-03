@@ -17,6 +17,7 @@
     const get = async (u, name) => { try { return (await client.request(u, { flat: true, pageLimit: 3 })).filter((x) => x.resourceType && x.resourceType !== "OperationOutcome"); } catch (e) { errors.push(name + ": " + (e.message || e)); return []; } };
     (say || (() => {}))("Reading labs, vitals and vaccines…");
     const d = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
+    try { const pt = await client.patient.read(); out.birth = (pt && pt.birthDate) || ""; } catch (e) { out.birth = ""; }
     const [labs, vit, imm, soc, cond] = await Promise.all([get(`Observation?patient=${pid}&category=laboratory&date=ge${d(365)}&_count=200`, "labs"), get(`Observation?patient=${pid}&category=vital-signs&date=ge${d(5)}&_count=100`, "vitals"),
       get(`Immunization?patient=${pid}&_count=100`, "vaccines"), get(`Observation?patient=${pid}&category=social-history&_count=20`, "smoking"), get(`Condition?patient=${pid}&_count=100`, "problems")]);
     labs.concat(vit).forEach((r) => {

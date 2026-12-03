@@ -23,6 +23,12 @@
     input.typed { border-color:var(--accent); font-weight:600; } .u { font-size:12px; color:var(--muted); }
     #toast { position:fixed; right:16px; bottom:16px; background:#1d6b3a; color:#fff; padding:10px 14px; border-radius:8px; font-size:13.5px; box-shadow:0 4px 16px rgba(0,0,0,.3); z-index:50; } #toast[hidden] { display:none; }
     pre.pv { white-space:pre-wrap; background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:8px; font:12.5px/1.4 ui-monospace,Consolas,monospace; }
+    .gsvg { width:100%; height:auto; display:block; } .gsvg .gax { font-size:12px; fill:var(--muted); } .gsvg .gzone { font-size:11.5px; font-weight:700; fill:var(--ink); opacity:.8; } .gsvg .gzone2 { font-size:10.5px; fill:var(--muted); } .gsvg .glab { font-size:12.5px; fill:var(--ink); }
+    .grflex { display:flex; flex-wrap:wrap; gap:14px; align-items:flex-start; } .grflex .gchart { flex:1 1 460px; min-width:280px; } .grcall { flex:0 1 250px; border-left:4px solid var(--accent); background:var(--bg); border-radius:6px; padding:10px 12px; font-size:14px; } .grcall .q { font-weight:700; margin:0 0 8px; }
+    .grfoot { font-size:11.5px; color:var(--muted); margin-top:6px; } .grread { min-height:18px; font-size:13px; font-weight:600; } .grx, .grtitle { display:none; }
+    .grwrap.bed { position:fixed; inset:0; z-index:60; background:var(--card); padding:18px 24px; overflow:auto; } .grwrap.bed .grx { display:inline-block; position:fixed; top:12px; right:16px; z-index:61; } .grwrap.bed .grtitle { display:block; margin:0 0 8px; font-size:26px; }
+    .grwrap.bed .grcall { font-size:22px; flex-basis:320px; } .grwrap.bed .grflex .gchart { flex-basis:640px; } .grwrap.bed .grsum, .grwrap.bed .grfoot { font-size:15px; } .grwrap.bed .grctl { display:none; } .grwrap.bed .grread { font-size:18px; }
+    .modes button.on { background:var(--accent); color:#fff; border-color:var(--accent); }
   </style>
 </head>
 <body>
@@ -60,14 +66,25 @@
         <fieldset><legend>Safety and timing</legend><label class="inl"><input type="checkbox" id="unsafe" data-in> Smoking / home not safe for oxygen</label><label class="inl"><input type="checkbox" id="ra72" data-in checked> Tested on room air within 72 h of discharge</label></fieldset></div><div id="o2out"></div></div></details>
     <details class="card" open><summary><span>5. Prognosis: FEV1 and BODE</span></summary><div class="body">
       <div class="row"><label class="inl">BMI <input type="number" step="0.1" id="bmi" data-in></label><label class="inl">6-minute walk <input type="number" id="sixmwd" data-in> m</label><span class="muted">FEV1 % and mMRC come from section 1.</span></div><div id="bodeout"></div></div></details>
+    <details class="card" open><summary><span>6. Lung-function graph (FEV1)</span></summary><div class="body">
+      <div class="row modes"><button type="button" id="gmA" class="on">Quit vs continue smoking</button><button type="button" id="gmB">Serial FEV1 history</button><label class="inl">Age <input type="number" id="age" min="1" max="110" data-in> y</label><button type="button" id="gbed" class="primary">Show Bedside View</button></div>
+      <div id="grA"><div class="grwrap" id="grwrap"><button type="button" class="grx" id="grexit">Exit bedside view &#10005;</button><h2 class="grtitle">Your lungs and smoking</h2>
+        <div class="grflex"><div class="gchart"><div id="grsvg"></div><div class="grread" id="grread"></div></div>
+          <aside class="grcall"><p class="q">Quitting smoking doesn&rsquo;t undo past damage, but it stops the accelerated drop&mdash;flattening your curve back to normal aging.</p><div class="grsum" id="grsum"></div></aside></div>
+        <div class="row grctl"><label class="inl">Continuing-smoker decline <select id="grrate"><option value="1">1.0 %/yr</option><option value="1.1" selected>1.1 %/yr</option><option value="1.2">1.2 %/yr</option></select></label><span class="muted">Dot = age and post-BD FEV1 % from section 1. Hover or touch the chart for values.</span></div>
+        <div class="grfoot">Population trajectory model (Fletcher-Peto) for patient education; individual progression varies.</div></div></div>
+      <div id="grB" style="display:none"><textarea id="pfthist" rows="4" data-in placeholder="One PFT per line: date and FEV1 in litres, e.g.&#10;2022-03-01 1.85 L&#10;2023-06-12 1.78 L&#10;2025-01-20 1.62 L"></textarea>
+        <div id="grbsvg"></div><div class="alert info" id="grbtxt"></div><div class="grfoot">Least-squares slope of FEV1 (L) over time. Accelerated decline is more than 50 mL/year; check the PFTs were comparable (same lab, post-BD, stable). Unverified decision support.</div></div>
+    </div></details>
     <details class="card" open><summary><span>Sync to the Rounding notebook</span></summary><div class="body"><div id="target" class="muted"></div><pre class="pv" id="preview"></pre>
       <div class="row"><button type="button" class="primary" id="sync">Sync to Rounding Notebook</button></div></div></details>
   </main>
   <div id="toast" hidden></div>
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@2.5.2/build/fhir-client.js"></script>
   <script src="../../pdf-overlay.js?v=20261129a"></script>
-  <script src="../../js/copd.js?v=20261203l"></script>
-  <script src="chart.js?v=20261203l"></script>
-  <script src="app.js?v=20261203l"></script>
+  <script src="../../js/copd.js?v=20261203n"></script>
+  <script src="graph.js?v=20261203n"></script>
+  <script src="chart.js?v=20261203n"></script>
+  <script src="app.js?v=20261203n"></script>
 </body>
 </html>
