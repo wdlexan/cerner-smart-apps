@@ -2,6 +2,8 @@
  * Rounding Delights Module (Self-Contained with On/Off Toggle)
  * Folder: hospitalist-toolkit/tools/round/rounding-delights/rounding-delights.js
  * Toggle: Click the subtle ✨ button in the bottom-right corner or press Alt+D
+ * Also: shift-aware accent colour + overnight call countdown, auto-counted Discharge / HaH copy
+ * buttons, and a 💡 pearl / Cantonese phrase micro-toast. Everything respects the On/Off toggle.
  */
 (function () {
   if (window.__roundingDelightsLoaded) return;
@@ -73,7 +75,7 @@
     #rd-progress-bar {
       height: 100%;
       width: 0%;
-      background: linear-gradient(90deg, #0284c7, #0ea5e9);
+      background: linear-gradient(90deg, var(--rd-a, #0284c7), var(--rd-b, #0ea5e9));
       transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1), background 0.4s ease;
     }
     #rd-progress-bar.rd-complete {
@@ -101,9 +103,53 @@
       font-size: 12px;
       font-weight: 500;
       box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+      border: 1px solid var(--rd-a, #0284c7);
       backdrop-filter: blur(6px);
       user-select: none;
     }
+    .rd-call {
+      background: var(--rd-a, #4f46e5);
+      color: #fff;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    #rd-pearl-btn {
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      font-size: 14px;
+      padding: 2px 4px;
+      line-height: 1;
+      border-radius: 6px;
+    }
+    #rd-pearl-btn:hover { background: rgba(255, 255, 255, 0.12); }
+    #rd-pearl {
+      position: fixed;
+      bottom: 62px;
+      right: 16px;
+      max-width: 340px;
+      background: rgba(15, 23, 42, 0.96);
+      color: #f8fafc;
+      border-left: 4px solid var(--rd-b, #0ea5e9);
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 12.5px;
+      line-height: 1.4;
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.28);
+      z-index: 99998;
+      opacity: 0;
+      transform: translateY(8px);
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+    #rd-pearl.rd-show { opacity: 1; transform: none; pointer-events: auto; }
+    #rd-pearl .rd-ptag { font-size: 10.5px; letter-spacing: .04em; text-transform: uppercase; color: var(--rd-b, #38bdf8); font-weight: 700; }
+    #rd-pearl .rd-pzh { font-size: 15px; font-weight: 600; margin-top: 2px; }
+    #rd-pearl .rd-pjp { color: #cbd5e1; font-style: italic; }
+    #rd-pearl-x { position: absolute; top: 3px; right: 6px; background: none; border: none; color: #94a3b8; cursor: pointer; font-size: 13px; }
     #rd-power-btn {
       background: rgba(15, 23, 42, 0.85);
       color: #f8fafc;
@@ -143,7 +189,7 @@
     }
     .rd-badge-num {
       font-weight: 700;
-      color: #38bdf8;
+      color: var(--rd-b, #38bdf8);
     }
     .rd-pill[data-type="hah"] .rd-badge-num {
       color: #34d399;
@@ -227,6 +273,7 @@
   dock.id = 'rd-dock';
   dock.innerHTML = `
     <div id="rd-hud">
+      <span class="rd-call rd-hidden" id="rd-call" title="Time until 07:30 (overnight call)"></span>
       <span id="rd-seen-label" title="Patients rounded today">Rounded: 0/0</span>
       <span class="rd-pill" data-type="discharges" title="Click to +1 Discharge (Shift+Click to -1)">
         Discharges: <span class="rd-badge-num" id="rd-dc-count">${stats.discharges}</span>
@@ -234,10 +281,15 @@
       <span class="rd-pill" data-type="hah" title="Click to +1 HaH Referral (Shift+Click to -1)">
         HaH: <span class="rd-badge-num" id="rd-hah-count">${stats.hah}</span>
       </span>
+      <button id="rd-pearl-btn" title="Clinical pearl or bedside Cantonese phrase">💡</button>
       <button id="rd-sound-btn" title="Toggle subtle click sound">${isMuted ? '🔇' : '🔊'}</button>
     </div>
     <button id="rd-power-btn" title="Toggle Rounding Delights On/Off (Alt+D)">✨</button>
   `;
+
+  const pearlBox = document.createElement('div');
+  pearlBox.id = 'rd-pearl';
+  pearlBox.innerHTML = `<button id="rd-pearl-x" title="Dismiss">✕</button><div id="rd-pearl-body"></div>`;
 
   const banner = document.createElement('div');
   banner.id = 'rd-banner';
@@ -246,12 +298,106 @@
     <button id="rd-banner-close">Dismiss</button>
   `;
 
+  // ---- Shift-aware theme + overnight call countdown ----
+  const THEMES = {
+    day: { a: '#0d9488', b: '#2dd4bf' }, // teal   07:30-12:00
+    pm: { a: '#d97706', b: '#fbbf24' }, // amber  12:00-17:00
+    night: { a: '#4f46e5', b: '#818cf8' }, // indigo 17:00-07:30
+  };
+
+  function applyTheme() {
+    const now = new Date();
+    const h = now.getHours() + now.getMinutes() / 60;
+    const night = h >= 17 || h < 7.5;
+    const t = night ? THEMES.night : h >= 12 ? THEMES.pm : THEMES.day;
+    [progressWrap, dock, pearlBox].forEach((el) => {
+      el.style.setProperty('--rd-a', t.a);
+      el.style.setProperty('--rd-b', t.b);
+    });
+    const call = document.getElementById('rd-call');
+    if (!call) return;
+    if (night) {
+      const left = h >= 17 ? 24 - h + 7.5 : 7.5 - h;
+      call.textContent = left <= 1 ? 'Call: <1h left' : 'Call: ' + Math.ceil(left) + 'h left';
+      call.classList.remove('rd-hidden');
+    } else {
+      call.classList.add('rd-hidden');
+    }
+  }
+
+  // ---- Pearls & Cantonese phrases (decision-support reminders; verify locally) ----
+  const PEARLS = [
+    { t: 'Pearl', x: 'Troponin rise is not always MI: also think PE, sepsis, CKD, myocarditis, tachyarrhythmia.' },
+    { t: 'Pearl', x: 'Anion gap: correct for albumin (add ~2.5 per 1 g/dL fall) before calling it normal.' },
+    { t: 'Pearl', x: 'Hyperkalemia with ECG changes: calcium first to stabilize the membrane, then shift, then remove.' },
+    { t: 'Pearl', x: 'Hyponatremia: in high-risk patients (alcohol, malnutrition, hypoK, cirrhosis) aim for ≤8 mmol/L rise per 24 h.' },
+    { t: 'Pearl', x: 'AKI: hold ACEi/ARB, SGLT2i, diuretics, metformin and NSAIDs ("sick-day" meds) until recovery is clear.' },
+    { t: 'Pearl', x: 'Delirium hunt: anticholinergics/benzos, retention, constipation, infection, pain, sleep, glasses/hearing aids.' },
+    { t: 'Pearl', x: 'Daily: does this patient still need the Foley, telemetry, central line or IV? Remove what is not earning its keep.' },
+    { t: 'Pearl', x: 'Reconcile home meds on day 1; un-reconciled home meds are a common source of omissions and duplicates.' },
+    { t: 'Pearl', x: 'Start discharge planning at admission: function, home supports, follow-up, and who the SDM is.' },
+    { t: 'Pearl', x: 'Sepsis: cultures, then antibiotics promptly; reassess volume and lactate rather than leaving the first plan on autopilot.' },
+    { t: 'Pearl', x: 'Treat the patient, not the number: recheck an unexpected lab before acting on it.' },
+    { t: '粵語 Cantonese', zh: '你好，我係醫生。', jp: 'nei5 hou2, ngo5 hai6 ji1 sang1.', en: "Hello, I'm the doctor." },
+    { t: '粵語 Cantonese', zh: '你今日覺得點樣？', jp: 'nei5 gam1 jat6 gok3 dak1 dim2 joeng2?', en: 'How are you feeling today?' },
+    { t: '粵語 Cantonese', zh: '邊度痛？', jp: 'bin1 dou6 tung3?', en: 'Where does it hurt?' },
+    { t: '粵語 Cantonese', zh: '你有冇呼吸困難？', jp: 'nei5 jau5 mou5 fu1 kap1 kwan3 naan4?', en: 'Any shortness of breath?' },
+    { t: '粵語 Cantonese', zh: '你有冇作嘔？', jp: 'nei5 jau5 mou5 zok3 au2?', en: 'Do you feel nauseated?' },
+    { t: '粵語 Cantonese', zh: '你有冇藥物敏感？', jp: 'nei5 jau5 mou5 joek6 mat6 man5 gam2?', en: 'Do you have any drug allergies?' },
+    { t: '粵語 Cantonese', zh: '深呼吸。', jp: 'sam1 fu1 kap1.', en: 'Take a deep breath.' },
+    { t: '粵語 Cantonese', zh: '我哋要抽血驗吓。', jp: 'ngo5 dei6 jiu3 cau1 hyut3 jim6 haa5.', en: 'We need to draw blood for tests.' },
+    { t: '粵語 Cantonese', zh: '你食咗藥未？', jp: 'nei5 sik6 zo2 joek6 mei6?', en: 'Have you taken your medicine yet?' },
+    { t: '粵語 Cantonese', zh: '唔該晒。', jp: 'm4 goi1 saai3.', en: 'Thank you very much.' },
+  ];
+  let pearlIdx = Math.floor(Math.random() * PEARLS.length);
+  let pearlTimer = null;
+
+  function showPearl() {
+    if (!isEnabled) return;
+    const it = PEARLS[pearlIdx % PEARLS.length];
+    pearlIdx = (pearlIdx + 1) % PEARLS.length;
+    const esc = (v) => String(v).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+    document.getElementById('rd-pearl-body').innerHTML =
+      `<div class="rd-ptag">${esc(it.t)}</div>` +
+      (it.zh
+        ? `<div class="rd-pzh">${esc(it.zh)}</div><div class="rd-pjp">${esc(it.jp)}</div><div>${esc(it.en)}</div>`
+        : `<div>${esc(it.x)}</div>`);
+    pearlBox.classList.add('rd-show');
+    clearTimeout(pearlTimer);
+    pearlTimer = setTimeout(hidePearl, 6000);
+  }
+
+  function hidePearl() {
+    clearTimeout(pearlTimer);
+    pearlBox.classList.remove('rd-show');
+  }
+
+  // ---- Auto-count Discharge Summary copies and HaH consult copies ----
+  const lastAuto = { discharges: 0, hah: 0 };
+  function autoCount(type) {
+    const now = Date.now();
+    if (now - lastAuto[type] < 2000) return; // ignore double fires of one click
+    lastAuto[type] = now;
+    if (type === 'hah') window.RoundingDelights.addHaH();
+    else window.RoundingDelights.addDischarge();
+  }
+
+  function onAutoClick(e) {
+    if (!isEnabled || !e.target || !e.target.closest) return;
+    const btn = e.target.closest('button');
+    if (!btn) return;
+    const oc = btn.getAttribute('onclick') || '';
+    if (btn.id === 'hpCopy') autoCount('hah');
+    else if (/showDischarge\(\s*true\s*\)|copyDcBlock\(/.test(oc)) autoCount('discharges');
+  }
+
   function applyEnabledState() {
     const hud = document.getElementById('rd-hud');
     const powerBtn = document.getElementById('rd-power-btn');
     if (isEnabled) {
       document.body.classList.add('rd-active');
       progressWrap.classList.remove('rd-hidden');
+      applyTheme();
       if (hud) hud.classList.remove('rd-hidden');
       if (powerBtn) {
         powerBtn.classList.remove('rd-off');
@@ -263,6 +409,7 @@
       progressWrap.classList.add('rd-hidden');
       banner.classList.remove('rd-show');
       if (hud) hud.classList.add('rd-hidden');
+      hidePearl();
       if (powerBtn) {
         powerBtn.classList.add('rd-off');
         powerBtn.title = 'Rounding Delights: OFF (Click or Alt+D to turn ON)';
@@ -281,6 +428,13 @@
     document.body.appendChild(progressWrap);
     document.body.appendChild(dock);
     document.body.appendChild(banner);
+    document.body.appendChild(pearlBox);
+
+    document.getElementById('rd-pearl-btn').addEventListener('click', showPearl);
+    document.getElementById('rd-pearl-x').addEventListener('click', hidePearl);
+    document.addEventListener('click', onAutoClick, true);
+    applyTheme();
+    setInterval(() => { if (isEnabled) applyTheme(); }, 60000);
 
     document.getElementById('rd-power-btn').addEventListener('click', toggleEnabled);
 
