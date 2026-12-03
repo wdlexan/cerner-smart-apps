@@ -91,6 +91,15 @@
     try { localStorage.setItem(TAB_KEY, key); } catch (e) {}
     window.TK.switchPatient(id); return "";
   };
+  /* Called by the Rounding notebook's "📋 Forms" menu: TKOpenForm(formId, notebookPatientId, {pdfFieldId: value}).
+     Leaves the values for the Forms tab (tools/forms/app.js reads "forms-handoff-v1": it opens that form on the notebook patient,
+     fills the real PDF form's boxes, and "Create PDF" writes them into the blank PDF with pdf-lib) and shows the Forms tab. */
+  window.TKOpenForm = function (formId, nbId, vals) {
+    if (!X()) return "The toolkit has not finished loading — try again in a moment.";
+    if (!TOOLS.some((t) => t.key === "forms")) return "Forms tool not found.";
+    try { localStorage.setItem("forms-handoff-v1", JSON.stringify({ form: formId, nb: nbId, vals: vals || {}, at: Date.now() })); } catch (e) { return "Could not hand the chart data to the Forms tab: " + e.message; }
+    show("forms"); return "";
+  };
   /* Called by shell.js every time a tab is shown. Keeps the chart tabs (Electrolytes, AKI, Sodium…) on the patient open in the
      Rounding notebook, so labs, meds and notes typed or pasted there fill the tabs' lab fields.
      - Test mode, pocket mode, or already on a notebook patient: follow the notebook automatically (the sandbox/blank patient is only a placeholder).

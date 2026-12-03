@@ -3052,8 +3052,25 @@ function frmSet(k,v){const p=curP();if(!p||!FRM_CUR)return;frmSt(p,FRM_CUR).vals
 function frmChk(k,i,on){const p=curP();if(!p||!FRM_CUR)return;const F=FRM_FORMS[FRM_CUR],f=F.fields.find(x=>x.k===k),vals=frmSt(p,FRM_CUR).vals,a=(vals[k]||[]).slice(),o=f.o[i];
   const j=a.indexOf(o);if(on&&j<0)a.push(o);if(!on&&j>=0)a.splice(j,1);vals[k]=a;save();frmPrintRefresh();}
 async function frmBuild(p,id){let fd=null;try{fd=await tplFhirData(p);}catch(e){}return FRM_FORMS[id].build(frmCtx(p,fd));}
+/* Forms menu -> the real fillable PDFs in tools/forms/ (forms.js ids): mha=Form4.1.pdf, bccancer=BCCancerReferral.pdf, seizure=AcuteNeuroReferral.pdf,
+   hfc=HeartFunctionReferral.pdf, umac=UMACReferral.pdf, gi=GIReferral.pdf. Patient name/DOB/PHN/sex/phone/address and Dr Dong's details are filled by the
+   Forms tool itself from this notebook patient + its config.js; frmPdfVals() adds the chart content (blank = left empty, never "[__]"). */
+const FRM_PDF={mha:'form41',bccancer:'bccancer',seizure:'acuteneuro',hfc:'hfc',umac:'umac',gi:'gi'};
+function frmPdfVals(id,v){const t=x=>String(x==null?'':x).replace(/\[__\]/g,'').trim(),L=x=>t(x).split('\n').map(l=>l.replace(/^-\s*/,'').trim()).filter(l=>l&&!/:\s*$/.test(l)),o={};
+  if(id==='mha')o.reason1=t(v.findings);
+  else if(id==='bccancer'){const im=L(v.pathimg);o.informed=/^yes$/i.test(v.informed)?'yes':/^no$/i.test(v.informed)?'no':'';o.diagnosis=t(v.diagnosis);o.specialty=(v.specialty||[]).join(', ');o.proc1=(im[0]||'').slice(0,90);o.proc2=(im[1]||'').slice(0,90);o.otherNeeds=L(v.special).join('; ');}
+  else if(id==='seizure'){const ev=[t(v.event),[v.type&&'Type: '+v.type,v.witnessed,t(v.duration)&&'Duration: '+t(v.duration),t(v.postictal)&&'Post-ictal: '+t(v.postictal)].filter(Boolean).join('; '),(v.prov||[]).length?'Provoking factors: '+v.prov.join(', '):''].filter(Boolean);
+    o.history=ev.join('\n');o.notes=L(v.invnote).concat((v.inv||[]).length?['Investigations: '+v.inv.join(', ')]:[],t(v.asm)?['ASM: '+t(v.asm)]:[]).join('\n');}
+  else if(id==='hfc'){const lb=[['BNP',v.bnp],['Cr',v.cr],['eGFR',v.egfr],['Na',v.na],['K',v.kk],['Ferritin',v.ferr],['TSAT',v.tsat],['A1c',v.a1c]].filter(a=>t(a[1])).map(a=>a[0]+' '+t(a[1]));
+    o.question=['Heart Function Clinic assessment.',[v.etiology&&'Etiology: '+v.etiology,v.nyha&&'NYHA '+v.nyha,t(v.echo)&&'Echo: '+t(v.echo)].filter(Boolean).join('; '),lb.length?'Labs: '+lb.join(', '):'',t(v.gdmtnote)?'GDMT: '+L(v.gdmtnote).join('; '):'',t(v.loop)?'Loop diuretic: '+t(v.loop):'',t(v.dry)?'Weight: '+t(v.dry):''].filter(Boolean).join('\n');}
+  else if(id==='umac'){o.details=[t(v.reason).slice(0,700),L(v.labs).length?'Pending: '+L(v.labs).join('; '):'',L(v.needs).length?L(v.needs).join('; '):''].filter(Boolean).join('\n');}
+  else if(id==='gi'){const lab=L(v.labs).join(', ');o.urgency=/semi/i.test(v.urgency)?'semi':/urgent/i.test(v.urgency)?'urgent':v.urgency?'non':'';
+    o.reason=[[v.proc,t(v.indic)&&'Indication: '+t(v.indic)].filter(Boolean).join(' — '),lab?'Labs: '+lab:'',L(v.antinote).length?'Antithrombotics: '+L(v.antinote).join('; '):'',L(v.imgs).length?'Imaging / scope: '+L(v.imgs).join('; '):''].filter(Boolean).join('\n');}
+  Object.keys(o).forEach(k=>{if(o[k]===''||o[k]==null)delete o[k];});return o;}
 async function frmOpen(id,force){const p=curP();if(!p||!FRM_FORMS[id])return;const st=frmSt(p,id);
   if(!st.vals||force){st.vals=await frmBuild(p,id);save();}
+  const w=tkParent();if(w&&typeof w.TKOpenForm==='function'&&FRM_PDF[id]){let msg='';try{msg=w.TKOpenForm(FRM_PDF[id],p.id,frmPdfVals(id,st.vals));}catch(e){msg=e.message;}
+    if(!msg){toast('Opening the real '+FRM_NAME[id]+' PDF form with this patient’s chart data…');return;}toast(msg+' Showing the printable version instead.');}
   let m=document.getElementById('frmModal');if(!m){m=document.createElement('div');m.id='frmModal';m.innerHTML=`<div class="frmbox"><div class="frmnoprint frmbar"><b id="frmTitle" style="flex:1"></b><button type="button" class="pri" onclick="window.print()">Print / Save PDF</button><button type="button" onclick="frmCopy()">Copy Form Text</button><button type="button" onclick="frmRefill()" title="Rebuild from the chart (replaces your edits)">Refresh from chart</button><label><input type="checkbox" id="frmDoneBox" onchange="frmDone(this.checked)"> Completed</label><button type="button" class="x" onclick="frmClose()">✕</button></div><div id="frmEdit" class="frmnoprint"></div><div id="frmPrint" class="frmprint"></div></div>`;document.body.appendChild(m);}
   FRM_CUR=id;m.classList.remove('hidden');document.body.classList.add('frmp');frmRender();}
 function frmClose(){const m=document.getElementById('frmModal');if(m)m.classList.add('hidden');document.body.classList.remove('frmp');FRM_CUR=null;frmBannerRefresh();}

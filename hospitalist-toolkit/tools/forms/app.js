@@ -140,6 +140,15 @@ function renderBanner() {
 const NB_KEY = "rounding-notebook-v1", SRC_KEY = "forms-pt-src";
 const TEST_MODE = (() => { try { return sessionStorage.getItem("toolkit-test") === "1"; } catch (e) { return false; } })();
 let SRC = "", NB_ID = null;
+// Hand-off from the Rounding notebook's "📋 Forms" menu: {form, nb, vals:{fieldId:value}, at}. Kept ~3 min so a toolkit reload still applies it.
+const HANDOFF_KEY = "forms-handoff-v1";
+let HANDOFF = null, HANDOFF_AT = 0;
+function readHandoff() {
+    let h = null; try { h = JSON.parse(localStorage.getItem(HANDOFF_KEY) || "null"); } catch (e) {}
+    if (!h || !h.form || !h.at || h.at === HANDOFF_AT || Date.now() - h.at > 180000) return;
+    HANDOFF = h;
+}
+readHandoff();
 function notebookPt() {
     let S = null; try { S = JSON.parse(localStorage.getItem(NB_KEY) || "null"); } catch (e) {}
     const p = S && (S.patients || []).find(x => x.id === S.cur);
@@ -187,7 +196,32 @@ function useSource(src, remember) {
     for (const k of Object.keys(built)) delete built[k];
     renderBanner(); renderSrc(); renderModeBtn();
     if (open) openForm(open.id); else showHome();
+    if (HANDOFF) { const h = HANDOFF; HANDOFF = null; applyHandoff(h); }
 }
+// Open the form named in the hand-off on the notebook patient and fill its boxes with the notebook's chart data (replaces what is in those boxes).
+function applyHandoff(h) {
+    const form = FORMS.find(f => f.id === h.form), nb = notebookPt();
+    if (!form || (nb && h.nb && nb.id !== h.nb)) return;          // wrong patient: never fill another patient's data
+    if (nb && SRC !== "note") { HANDOFF = h; useSource("note", false); return; }
+    HANDOFF_AT = h.at;
+    openForm(form.id);
+    let n = 0;
+    for (const f of allFields(form)) {
+        const v = (h.vals || {})[f.id]; if (v == null || v === "" || (Array.isArray(v) && !v.length)) continue;
+        const id = fid(form, f), nodes = [...document.querySelectorAll(`input[name="${id}"]`)];
+        if (f.type === "radio") { const r = nodes.find(i => i.value === v); if (r) { r.checked = true; n++; } }
+        else if (f.type === "checks") { nodes.forEach(i => { if (v.includes(i.value)) { i.checked = true; n++; } }); }
+        else if (f.type === "check") { if (el(id)) { el(id).checked = !!v; n++; } }
+        else if (f.type !== "fixed" && el(id)) { el(id).value = String(v); if (f.type === "select") el(id).dataset.touched = "1"; n++; }
+    }
+    const st = el(`status__${form.id}`);
+    if (st) st.textContent = `Filled ${n} box${n === 1 ? "" : "es"} from the Rounding notebook (${nb ? nb.fullName : "open patient"}). Check every box, then press Create PDF.`;
+}
+window.addEventListener("storage", e => {
+    if (e.key !== HANDOFF_KEY) return;
+    readHandoff(); if (!HANDOFF) return;
+    const h = HANDOFF; HANDOFF = null; applyHandoff(h);
+});
 function renderSrc() {
     let sel = el("ptSrc");
     if (!sel) {
