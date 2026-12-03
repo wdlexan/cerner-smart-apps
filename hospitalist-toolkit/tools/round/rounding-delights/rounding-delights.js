@@ -172,6 +172,39 @@
     '#rd-banner button{background:rgba(255,255,255,.2);border:none;color:#fff;border-radius:6px;padding:2px 7px;cursor:pointer}',
     '#rd-confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:100001}',
     'body.rd-on input[type="checkbox"]:checked+label,body.rd-on input[type="checkbox"]:checked+span{text-decoration:line-through;opacity:.65}',
+    '#rd-doc-avatar{display:inline-flex;width:26px;height:26px;flex:0 0 26px;line-height:0}',
+    '#rd-doc-avatar svg{width:26px;height:26px;overflow:visible}',
+    '#rd-doc-avatar .rd-d-all,#rd-doc-avatar .rd-d-head,#rd-doc-avatar .rd-d-al,#rd-doc-avatar .rd-d-ar,#rd-doc-avatar .rd-d-ring{transform-box:view-box}',
+    '#rd-doc-avatar .rd-d-all{transform-origin:13px 24px}',
+    '#rd-doc-avatar .rd-d-head{transform-origin:13px 14px}',
+    '#rd-doc-avatar .rd-d-al,#rd-doc-avatar .rd-d-ar{transform-origin:8px 17px}',
+    '#rd-doc-avatar .rd-d-ar{transform-origin:18px 17px}',
+    '#rd-doc-avatar .rd-d-ring{transform-origin:13px 13px;opacity:0}',
+    '#rd-doc-avatar .rd-m2,#rd-doc-avatar .rd-m3{display:none}',
+    '#rd-doc-avatar.rd-doc-groove .rd-m1,#rd-doc-avatar.rd-doc-hyped .rd-m1,#rd-doc-avatar.rd-doc-dance .rd-m1{display:none}',
+    '#rd-doc-avatar.rd-doc-groove .rd-m2{display:inline}',
+    '#rd-doc-avatar.rd-doc-hyped .rd-m3,#rd-doc-avatar.rd-doc-dance .rd-m3{display:inline}',
+    '#rd-doc-avatar.rd-doc-calm .rd-d-all{animation:rdDocBreathe 2.8s ease-in-out infinite}',
+    '#rd-doc-avatar.rd-doc-groove .rd-d-all{animation:rdDocBounce 1.2s ease-in-out infinite}',
+    '#rd-doc-avatar.rd-doc-groove .rd-d-head{animation:rdDocTilt 2.4s ease-in-out infinite}',
+    '#rd-doc-avatar.rd-doc-hyped{filter:drop-shadow(0 0 3px rgba(251,191,36,.75))}',
+    '#rd-doc-avatar.rd-doc-hyped .rd-d-all{animation:rdDocHop .65s ease-in-out infinite}',
+    '#rd-doc-avatar.rd-doc-hyped .rd-d-head{animation:rdDocTilt 1.3s ease-in-out infinite}',
+    '#rd-doc-avatar.rd-doc-dance{filter:drop-shadow(0 0 4px rgba(251,191,36,.9))}',
+    '#rd-doc-avatar.rd-doc-dance .rd-d-all{animation:rdDocDance .8s ease-in-out infinite}',
+    '#rd-doc-avatar.rd-doc-dance .rd-d-head{animation:rdDocTilt .8s ease-in-out infinite}',
+    '#rd-doc-avatar.rd-doc-dance .rd-d-al{animation:rdDocArmL .4s ease-in-out infinite alternate}',
+    '#rd-doc-avatar.rd-doc-dance .rd-d-ar{animation:rdDocArmR .4s ease-in-out infinite alternate}',
+    '#rd-doc-avatar.rd-doc-dance .rd-d-ring{opacity:1;animation:rdDocSpin 2.4s linear infinite}',
+    '@keyframes rdDocBreathe{0%,100%{transform:translateY(0) scaleY(1)}50%{transform:translateY(1px) scaleY(.97)}}',
+    '@keyframes rdDocBounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}',
+    '@keyframes rdDocTilt{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}',
+    '@keyframes rdDocHop{0%,100%{transform:translateY(0)}40%{transform:translateY(-4px)}60%{transform:translateY(-4px)}}',
+    '@keyframes rdDocDance{0%{transform:translate(-2px,0) rotate(-7deg)}25%{transform:translate(0,-4px) rotate(0)}50%{transform:translate(2px,0) rotate(7deg)}75%{transform:translate(0,-4px) rotate(0)}100%{transform:translate(-2px,0) rotate(-7deg)}}',
+    '@keyframes rdDocArmL{from{transform:rotate(135deg)}to{transform:rotate(165deg)}}',
+    '@keyframes rdDocArmR{from{transform:rotate(-165deg)}to{transform:rotate(-135deg)}}',
+    '@keyframes rdDocSpin{to{transform:rotate(360deg)}}',
+    '@media (prefers-reduced-motion:reduce){#rd-doc-avatar *{animation:none!important}}',
     '@keyframes rdPop{0%{transform:scale(1)}50%{transform:scale(1.22)}100%{transform:scale(1)}}'
   ].join('');
 
@@ -188,6 +221,26 @@
   dock.innerHTML =
     '<button id="rd-power" title="Toggle Rounding Delights On/Off (Alt+D)">✨</button>' +
     '<div id="rd-hud">' +
+      '<span id="rd-doc-avatar" class="rd-doc-calm" title="Rounding progress: 0%" aria-hidden="true">' +
+        '<svg viewBox="0 0 26 26" width="26" height="26" xmlns="http://www.w3.org/2000/svg">' +
+          '<circle class="rd-d-ring" cx="13" cy="13" r="12" fill="none" stroke="#fbbf24" stroke-width="1.2" stroke-dasharray="1.5 3.5" stroke-linecap="round"/>' +
+          '<g class="rd-d-all">' +
+            '<g class="rd-d-al"><path d="M8 17 L5.5 22.5" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><circle cx="5.3" cy="23" r="1.3" fill="#fcd9b6"/></g>' +
+            '<g class="rd-d-ar"><path d="M18 17 L20.5 22.5" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><circle cx="20.7" cy="23" r="1.3" fill="#fcd9b6"/></g>' +
+            '<path d="M6.5 25.5 Q6.5 16 13 16 Q19.5 16 19.5 25.5 Z" fill="#fff" stroke="#94a3b8" stroke-width=".6"/>' +
+            '<path d="M13 16 L11 21 M13 16 L15 21" stroke="#cbd5e1" stroke-width=".7" fill="none"/>' +
+            '<path d="M10 16.4 Q9.6 21 13 21.6 Q16.4 21 16 16.4" stroke="#0ea5e9" stroke-width="1" fill="none" stroke-linecap="round"/><circle cx="13" cy="21.8" r="1" fill="#0ea5e9"/>' +
+            '<g class="rd-d-head">' +
+              '<circle cx="13" cy="9.5" r="5.5" fill="#fcd9b6"/>' +
+              '<path d="M7.5 9 Q7.6 3.2 13 3.4 Q18.4 3.2 18.5 9 Q16 6.4 13 6.6 Q10 6.4 7.5 9 Z" fill="#3b2a20"/>' +
+              '<circle cx="11" cy="9.6" r=".75" fill="#1e293b"/><circle cx="15" cy="9.6" r=".75" fill="#1e293b"/>' +
+              '<path class="rd-m1" d="M11.6 12.2 Q13 13 14.4 12.2" stroke="#7f1d1d" stroke-width=".9" fill="none" stroke-linecap="round"/>' +
+              '<path class="rd-m2" d="M11 11.9 Q13 14 15 11.9" stroke="#7f1d1d" stroke-width=".9" fill="none" stroke-linecap="round"/>' +
+              '<path class="rd-m3" d="M10.7 11.5 Q13 15.2 15.3 11.5 Z" fill="#7f1d1d"/>' +
+            '</g>' +
+          '</g>' +
+        '</svg>' +
+      '</span>' +
       '<span id="rd-seen" style="display:none">Rounded: 0/0</span>' +
       '<span id="rd-call" style="display:none"></span>' +
       '<span class="rd-pill" data-t="discharges" title="Discharges today (Click +1 | Shift+Click -1)">D/C: <span class="rd-num" id="rd-dc">' + stats.discharges + '</span></span>' +
@@ -284,8 +337,29 @@
     beep(delta > 0 ? 740 : 420);
   }
 
+  // ---- Doctor avatar: stage is pure CSS classes (rd-doc-calm / groove / hyped / dance); JS only swaps the class ----
+  const docPct = { seen: 0, rev: 0 };
+  let docForce = false, docTimer = null;
+  function docStage() {
+    const av = document.getElementById('rd-doc-avatar');
+    if (!av) return;
+    const pct = Math.max(docPct.seen, docPct.rev);
+    const cls = (docForce || pct >= 100) ? 'rd-doc-dance' : pct >= 67 ? 'rd-doc-hyped' : pct >= 34 ? 'rd-doc-groove' : 'rd-doc-calm';
+    if (av.className !== cls) av.className = cls;
+    av.title = 'Rounding progress: ' + pct + '%';
+  }
+  // setProgress(seen,total) drives the avatar from the Seen boxes; setProgress(x,y,'reviewed') from "Reviewed: X / Y". The higher of the two wins.
+  function setProgress(seen, total, src) {
+    const t = Number(total), n = Number(seen);
+    const pct = t > 0 && isFinite(n) ? Math.max(0, Math.min(100, Math.round((n / t) * 100))) : 0;
+    docPct[src === 'reviewed' ? 'rev' : 'seen'] = pct;
+    docStage();
+  }
+
   function evalProgress() {
     if (!isEnabled) return;
+    const rm = /Reviewed:\s*(\d+)\s*\/\s*(\d+)/.exec((document.getElementById('revSum') || {}).textContent || '');
+    if (rm) setProgress(+rm[1], +rm[2], 'reviewed');
     const boxes = Array.from(document.querySelectorAll('input[type="checkbox"]')).filter(cb => {
       if (cb.hasAttribute('data-seen')) return true;
       return ((cb.parentElement && cb.parentElement.textContent) || '').trim() === 'Seen';
@@ -295,12 +369,14 @@
     if (!bar || !lbl || !boxes.length) {
       if (lbl) lbl.style.display = 'none';
       if (bar) bar.style.width = '0%';
+      setProgress(0, 0);
       return;
     }
     const seen = boxes.filter(b => b.checked).length;
     lbl.style.display = 'inline';
     lbl.textContent = 'Rounded: ' + seen + '/' + boxes.length;
     const pct = Math.round((seen / boxes.length) * 100);
+    setProgress(seen, boxes.length);
     bar.style.width = pct + '%';
     bar.classList.toggle('rd-done', pct === 100);
     if (pct === 100 && !celebrated) {
@@ -313,6 +389,10 @@
   function celebrate() {
     if (!isEnabled) return;
     playExplosion();
+    docForce = true;
+    docStage();
+    clearTimeout(docTimer);
+    docTimer = setTimeout(() => { docForce = false; docStage(); }, 6000);
     banner.classList.add('rd-show');
     setTimeout(() => banner.classList.remove('rd-show'), 6000);
     const c = document.createElement('canvas');
@@ -415,6 +495,6 @@
     setInterval(applyTheme, 60000);
   }
 
-  window.RoundingDelights = { toggle: togglePower, addDischarge: () => bump('discharges', 1), addHaH: () => bump('hah', 1), stewardship: flashStew, celebrate, playExplosion, refresh: evalProgress };
+  window.RoundingDelights = { toggle: togglePower, addDischarge: () => bump('discharges', 1), addHaH: () => bump('hah', 1), stewardship: flashStew, celebrate, playExplosion, setProgress, refresh: evalProgress };
   document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', init) : init();
 })();
