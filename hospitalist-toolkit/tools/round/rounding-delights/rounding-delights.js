@@ -1,22 +1,19 @@
 /**
- * Rounding Delights Module (Self-Contained)
+ * Rounding Delights Module (Self-Contained with On/Off Toggle)
  * Folder: hospitalist-toolkit/tools/round/rounding-delights/rounding-delights.js
- * Features:
- *  1. Top 3px rounding progress bar (turns emerald green at 100%)
- *  2. Daily Discharges & HaH Referrals pill counters (stored per calendar day)
- *  3. Confetti burst + "Ward Rounded! All patients seen." banner at 100%
- *  4. Smooth strikethrough on completed to-dos + optional Web Audio subtle click (muted by default)
+ * Toggle: Click the subtle ✨ button in the bottom-right corner or press Alt+D
  */
 (function () {
   if (window.__roundingDelightsLoaded) return;
   window.__roundingDelightsLoaded = true;
 
   const TODAY_KEY = 'rd_stats_' + new Date().toISOString().slice(0, 10);
+  const ENABLED_KEY = 'rd_enabled';
   const MUTE_KEY = 'rd_audio_muted';
 
-  // State
   let stats = loadStats();
-  let isMuted = localStorage.getItem(MUTE_KEY) !== 'false'; // muted by default
+  let isEnabled = localStorage.getItem(ENABLED_KEY) !== 'false'; // ON by default
+  let isMuted = localStorage.getItem(MUTE_KEY) !== 'false'; // Muted by default
   let celebratedToday = sessionStorage.getItem(TODAY_KEY + '_celebrated') === 'true';
   let audioCtx = null;
 
@@ -38,9 +35,8 @@
     } catch {}
   }
 
-  // Synthesized soft mechanical click via Web Audio API (no external audio files)
   function playSoftClick(freq = 620) {
-    if (isMuted) return;
+    if (!isEnabled || isMuted) return;
     try {
       if (!audioCtx) {
         const AudioContext = window.AudioContext || window.webkitAudioContext;
@@ -61,7 +57,6 @@
     } catch {}
   }
 
-  // Inject Scoped CSS
   const style = document.createElement('style');
   style.id = 'rounding-delights-styles';
   style.textContent = `
@@ -85,10 +80,17 @@
       background: linear-gradient(90deg, #059669, #10b981);
       box-shadow: 0 0 8px rgba(16, 185, 129, 0.6);
     }
-    #rd-hud {
+    #rd-dock {
       position: fixed;
       bottom: 14px;
       right: 16px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      z-index: 99998;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    #rd-hud {
       display: flex;
       align-items: center;
       gap: 8px;
@@ -96,13 +98,32 @@
       color: #f8fafc;
       padding: 6px 12px;
       border-radius: 999px;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       font-size: 12px;
       font-weight: 500;
       box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
-      z-index: 99998;
       backdrop-filter: blur(6px);
       user-select: none;
+    }
+    #rd-power-btn {
+      background: rgba(15, 23, 42, 0.85);
+      color: #f8fafc;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 999px;
+      padding: 6px 10px;
+      font-size: 12px;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+      transition: opacity 0.2s ease, transform 0.15s ease;
+    }
+    #rd-power-btn.rd-off {
+      opacity: 0.45;
+    }
+    #rd-power-btn:hover {
+      opacity: 1;
+      transform: scale(1.05);
+    }
+    .rd-hidden {
+      display: none !important;
     }
     .rd-pill {
       display: inline-flex;
@@ -182,11 +203,10 @@
       pointer-events: none;
       z-index: 100001;
     }
-    /* Smooth strikethrough polish for checked task labels */
-    input[type="checkbox"]:checked + label,
-    input[type="checkbox"]:checked + span,
-    .todo-done,
-    .task-completed {
+    body.rd-active input[type="checkbox"]:checked + label,
+    body.rd-active input[type="checkbox"]:checked + span,
+    body.rd-active .todo-done,
+    body.rd-active .task-completed {
       text-decoration: line-through;
       opacity: 0.65;
       transition: opacity 0.25s ease, color 0.25s ease;
@@ -199,22 +219,24 @@
   `;
   document.head.appendChild(style);
 
-  // Build HUD & Progress Elements
   const progressWrap = document.createElement('div');
   progressWrap.id = 'rd-progress-wrap';
   progressWrap.innerHTML = `<div id="rd-progress-bar"></div>`;
 
-  const hud = document.createElement('div');
-  hud.id = 'rd-hud';
-  hud.innerHTML = `
-    <span id="rd-seen-label" title="Patients rounded today">Rounded: 0/0</span>
-    <span class="rd-pill" data-type="discharges" title="Click to +1 Discharge (Shift+Click to -1)">
-      Discharges: <span class="rd-badge-num" id="rd-dc-count">${stats.discharges}</span>
-    </span>
-    <span class="rd-pill" data-type="hah" title="Click to +1 HaH Referral (Shift+Click to -1)">
-      HaH: <span class="rd-badge-num" id="rd-hah-count">${stats.hah}</span>
-    </span>
-    <button id="rd-sound-btn" title="Toggle subtle click sound">${isMuted ? '🔇' : '🔊'}</button>
+  const dock = document.createElement('div');
+  dock.id = 'rd-dock';
+  dock.innerHTML = `
+    <div id="rd-hud">
+      <span id="rd-seen-label" title="Patients rounded today">Rounded: 0/0</span>
+      <span class="rd-pill" data-type="discharges" title="Click to +1 Discharge (Shift+Click to -1)">
+        Discharges: <span class="rd-badge-num" id="rd-dc-count">${stats.discharges}</span>
+      </span>
+      <span class="rd-pill" data-type="hah" title="Click to +1 HaH Referral (Shift+Click to -1)">
+        HaH: <span class="rd-badge-num" id="rd-hah-count">${stats.hah}</span>
+      </span>
+      <button id="rd-sound-btn" title="Toggle subtle click sound">${isMuted ? '🔇' : '🔊'}</button>
+    </div>
+    <button id="rd-power-btn" title="Toggle Rounding Delights On/Off (Alt+D)">✨</button>
   `;
 
   const banner = document.createElement('div');
@@ -224,13 +246,52 @@
     <button id="rd-banner-close">Dismiss</button>
   `;
 
+  function applyEnabledState() {
+    const hud = document.getElementById('rd-hud');
+    const powerBtn = document.getElementById('rd-power-btn');
+    if (isEnabled) {
+      document.body.classList.add('rd-active');
+      progressWrap.classList.remove('rd-hidden');
+      if (hud) hud.classList.remove('rd-hidden');
+      if (powerBtn) {
+        powerBtn.classList.remove('rd-off');
+        powerBtn.title = 'Rounding Delights: ON (Click or Alt+D to turn OFF)';
+      }
+      evaluateRoundingProgress();
+    } else {
+      document.body.classList.remove('rd-active');
+      progressWrap.classList.add('rd-hidden');
+      banner.classList.remove('rd-show');
+      if (hud) hud.classList.add('rd-hidden');
+      if (powerBtn) {
+        powerBtn.classList.add('rd-off');
+        powerBtn.title = 'Rounding Delights: OFF (Click or Alt+D to turn ON)';
+      }
+    }
+  }
+
+  function toggleEnabled() {
+    isEnabled = !isEnabled;
+    localStorage.setItem(ENABLED_KEY, String(isEnabled));
+    applyEnabledState();
+    if (isEnabled) playSoftClick(720);
+  }
+
   function mountUI() {
     document.body.appendChild(progressWrap);
-    document.body.appendChild(hud);
+    document.body.appendChild(dock);
     document.body.appendChild(banner);
 
-    // Pill click handlers (manual increment / Shift+click decrement)
-    hud.querySelectorAll('.rd-pill').forEach((pill) => {
+    document.getElementById('rd-power-btn').addEventListener('click', toggleEnabled);
+
+    document.addEventListener('keydown', (e) => {
+      if (e.altKey && e.key.toLowerCase() === 'd') {
+        e.preventDefault();
+        toggleEnabled();
+      }
+    });
+
+    dock.querySelectorAll('.rd-pill').forEach((pill) => {
       pill.addEventListener('click', (e) => {
         const type = pill.getAttribute('data-type');
         const delta = e.shiftKey ? -1 : 1;
@@ -241,7 +302,6 @@
       });
     });
 
-    // Sound toggle
     const soundBtn = document.getElementById('rd-sound-btn');
     soundBtn.addEventListener('click', () => {
       isMuted = !isMuted;
@@ -250,12 +310,10 @@
       if (!isMuted) playSoftClick(680);
     });
 
-    // Banner dismiss
     document.getElementById('rd-banner-close').addEventListener('click', () => {
       banner.classList.remove('rd-show');
     });
 
-    // Global checkbox click listener for soft audio feedback & progress refresh
     document.addEventListener('change', (e) => {
       if (e.target && e.target.type === 'checkbox') {
         playSoftClick(e.target.checked ? 660 : 440);
@@ -263,13 +321,12 @@
       }
     });
 
-    // Observe DOM mutations so dynamically rendered patient cards update progress automatically
     const observer = new MutationObserver(() => {
-      evaluateRoundingProgress();
+      if (isEnabled) evaluateRoundingProgress();
     });
     observer.observe(document.body, { childList: true, subtree: true });
 
-    evaluateRoundingProgress();
+    applyEnabledState();
   }
 
   function updateCounters(popType) {
@@ -278,7 +335,7 @@
     if (dcEl) dcEl.textContent = stats.discharges;
     if (hahEl) hahEl.textContent = stats.hah;
     if (popType) {
-      const pill = hud.querySelector(`.rd-pill[data-type="${popType}"]`);
+      const pill = dock.querySelector(`.rd-pill[data-type="${popType}"]`);
       if (pill) {
         pill.classList.remove('rd-pop');
         void pill.offsetWidth;
@@ -287,25 +344,17 @@
     }
   }
 
-  // Expose public helper hooks in case main toolkit buttons want to increment directly
   window.RoundingDelights = {
-    addDischarge: () => {
-      stats.discharges += 1;
-      saveStats();
-      updateCounters('discharges');
-      playSoftClick(780);
-    },
-    addHaH: () => {
-      stats.hah += 1;
-      saveStats();
-      updateCounters('hah');
-      playSoftClick(780);
-    },
+    enable: () => { isEnabled = true; localStorage.setItem(ENABLED_KEY, 'true'); applyEnabledState(); },
+    disable: () => { isEnabled = false; localStorage.setItem(ENABLED_KEY, 'false'); applyEnabledState(); },
+    toggle: toggleEnabled,
+    addDischarge: () => { stats.discharges += 1; saveStats(); updateCounters('discharges'); playSoftClick(780); },
+    addHaH: () => { stats.hah += 1; saveStats(); updateCounters('hah'); playSoftClick(780); },
     celebrate: triggerCelebration,
   };
 
-  // Detect active patient cards & "seen/rounded" state across common toolkit DOM patterns
   function evaluateRoundingProgress() {
+    if (!isEnabled) return;
     const seenBoxes = Array.from(
       document.querySelectorAll(
         'input[type="checkbox"][data-seen], input[type="checkbox"][id*="seen" i], input[type="checkbox"][id*="round" i], input[type="checkbox"].pt-seen, input[type="checkbox"].seen-checkbox'
@@ -342,8 +391,8 @@
     }
   }
 
-  // Lightweight self-cleaning Confetti Burst
   function triggerCelebration() {
+    if (!isEnabled) return;
     playSoftClick(880);
     banner.classList.add('rd-show');
     setTimeout(() => banner.classList.remove('rd-show'), 7000);
@@ -374,7 +423,7 @@
       particles.forEach((p) => {
         p.x += p.vx;
         p.y += p.vy;
-        p.vy += 0.38; // gravity
+        p.vy += 0.38;
         p.rot += p.vRot;
         ctx.save();
         ctx.translate(p.x, p.y);
