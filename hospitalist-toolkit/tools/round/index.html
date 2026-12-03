@@ -16,6 +16,7 @@ table.plist td{padding:6px;border-bottom:1px solid var(--line);vertical-align:to
 table.plist .liss{min-width:120px;width:13.5%}table.plist .lpmh{min-width:144px;width:14.4%}table.plist .lrsn{min-width:73px;width:7.3%}table.plist .liv{min-width:70px;max-width:130px;font-size:12px}table.plist .lcon{min-width:105px;max-width:140px;font-size:12px}
 table.plist .lsm{width:1%;padding-left:3px;padding-right:3px;font-size:11.5px}table.plist th.lsm{font-size:11px}table.plist td.lvte{max-width:58px;overflow-wrap:anywhere}
 table.plist .lrn{min-width:28px;max-width:40px}table.plist .lmed{min-width:180px;max-width:270px;font-size:12px}table.plist td:nth-child(1),table.plist td.ladm{white-space:nowrap}table.plist .liss ul{margin:3px 0 0;padding-left:16px}table.plist .ltodo{min-width:130px;max-width:190px}
+.lseen{display:flex;gap:3px;align-items:center;font-size:10.5px;color:var(--mut);cursor:pointer;margin-bottom:2px}.lseen input{margin:0}
 .lchk{display:flex;gap:4px;align-items:flex-start;margin-bottom:4px;cursor:pointer}.lchk input{margin-top:2px}.laddt{width:100%;font-size:12px;padding:2px 5px;margin-top:2px;border-style:dashed}
 .acu{border:2px solid;border-radius:12px;padding:1px 8px;font-size:11.5px;font-weight:700;cursor:pointer;white-space:nowrap;line-height:1.5}.acu.auto{border-style:dashed;font-weight:600}
 .acu.Unstable{background:#fde2e2;color:#9b1c1c;border-color:#d64545}.acu.Watcher{background:#fff3c4;color:#8a5a00;border-color:#e0a800}.acu.Stable{background:#dcf5e1;color:#1d6b32;border-color:#3aa655}.acu.DC{background:#dbeafe;color:#1e4f9c;border-color:#3b82f6}
@@ -2345,6 +2346,7 @@ let LIST_UNDO=null;
 function openList(){S.view='list';save();render();}
 function closeList(){S.view='';save();render();}
 function listOpenP(id){S.view='';S.cur=id;save();render();try{safetyCheck(curP(),400);}catch(e){}}
+function listSeen(pid,on){const p=S.patients.find(x=>x.id===pid);if(!p)return;p.seenOn=on?todayStr():'';save();render();}
 function listDone(pid,kind,i){const p=S.patients.find(x=>x.id===pid);if(!p)return;
   if(kind==='task'){const it=p.tasks[i];if(!it)return;if(it.src==='family_update'){famSet(p,true);LIST_UNDO=null;toast('Family updated — recorded in today’s note.');save();render();return;}it.done=true;LIST_UNDO={pid,kind,i,moved:false};
     if(it.cat==='Order test'&&!it.moved){p.pending.push({test:it.text||'Test',ordered:todayStr(),expected:'',status:'Pending',result:''});it.moved=true;LIST_UNDO.moved=true;toast('Ordered — moved to Tests to review.');}else toast('Done: '+trunc(it.text||it.cat,60));}
@@ -2593,7 +2595,7 @@ function listView(){famSyncAll();const t=todayStr(),we=S.settings.weekEnd;S.pati
     return `<tbody><tr>
       <td><b>${esc(r.location||'—')}</b></td>
       <td>${esc(r.age)}${r.sex?' '+esc(r.sex):''}</td>
-      <td><a href="#" onclick="listOpenP('${p.id}');return false"><b>${esc(r.name||'Unnamed')}</b></a>${r.mrn?`<div class="mut">${esc(r.mrn)}</div>`:''}<div>${revPill(p)}</div></td>
+      <td><label class="lseen no-print" title="Seen today (resets tomorrow)"><input type="checkbox" data-seen ${p.seenOn===todayStr()?'checked':''} onchange="listSeen('${p.id}',this.checked)"> Seen</label><a href="#" onclick="listOpenP('${p.id}');return false"><b>${esc(r.name||'Unnamed')}</b></a>${r.mrn?`<div class="mut">${esc(r.mrn)}</div>`:''}<div>${revPill(p)}</div></td>
       <td class="lacu">${acuBadge(p)}</td>
       <td class="lrn">${nurseCell(p)}</td>
       <td class="lcon no-print">${contactCell(p)}</td>
