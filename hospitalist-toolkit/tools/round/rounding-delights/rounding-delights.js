@@ -25,6 +25,10 @@
   let toastTimer = null;
   let audioCtx = null;
 
+  // Real boom sound; falls back to the Web Audio synth below if the file is missing or blocked.
+  const boomAudio = new Audio(new URL('./boom.mp3', document.currentScript ? document.currentScript.src : window.location.href).href);
+  boomAudio.volume = 0.7;
+
   const PEARLS = [
     '💡 Pearl: Cancel standing daily CBC/lytes once clinically stable (Choosing Wisely).',
     '🗣️ Cantonese: 「今日覺得點呀？」 (Gam1 jat6 gok3 dak1 dim2 aa3?) — How are you feeling today?',
@@ -61,7 +65,7 @@
     } catch {}
   }
 
-  function playExplosion() {
+  function playSynthExplosion() {
     if (!isEnabled || isMuted) return;
     try {
       audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
@@ -115,6 +119,17 @@
         o.stop(st + 0.2);
       });
     } catch {}
+  }
+
+  function playExplosion() {
+    if (!isEnabled || isMuted) return;
+    try {
+      boomAudio.currentTime = 0;
+      const pr = boomAudio.play();
+      if (pr && pr.catch) pr.catch(() => playSynthExplosion());
+    } catch (e) {
+      playSynthExplosion();
+    }
   }
 
   function getShift() {
