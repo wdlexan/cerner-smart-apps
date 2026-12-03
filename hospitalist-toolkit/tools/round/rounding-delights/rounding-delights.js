@@ -415,6 +415,6 @@
     setInterval(applyTheme, 60000);
   }
 
-  window.RoundingDelights = { toggle: togglePower, addDischarge: () => bump('discharges', 1), addHaH: () => bump('hah', 1), stewardship: flashStew, celebrate, refresh: evalProgress };
+  window.RoundingDelights = { toggle: togglePower, addDischarge: () => bump('discharges', 1), addHaH: () => bump('hah', 1), stewardship: flashStew, celebrate, playExplosion, refresh: evalProgress };
   document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', init) : init();
 })();
