@@ -356,6 +356,14 @@
     docStage();
   }
 
+  // dance() = avatar dances for ms without confetti/banner (used by the Reviewed Replay button)
+  function dance(ms) {
+    docForce = true;
+    docStage();
+    clearTimeout(docTimer);
+    docTimer = setTimeout(() => { docForce = false; docStage(); }, ms || 6000);
+  }
+
   function evalProgress() {
     if (!isEnabled) return;
     const rm = /Reviewed:\s*(\d+)\s*\/\s*(\d+)/.exec((document.getElementById('revSum') || {}).textContent || '');
@@ -389,10 +397,7 @@
   function celebrate() {
     if (!isEnabled) return;
     playExplosion();
-    docForce = true;
-    docStage();
-    clearTimeout(docTimer);
-    docTimer = setTimeout(() => { docForce = false; docStage(); }, 6000);
+    dance(6000);
     banner.classList.add('rd-show');
     setTimeout(() => banner.classList.remove('rd-show'), 6000);
     const c = document.createElement('canvas');
@@ -495,6 +500,6 @@
     setInterval(applyTheme, 60000);
   }
 
-  window.RoundingDelights = { toggle: togglePower, addDischarge: () => bump('discharges', 1), addHaH: () => bump('hah', 1), stewardship: flashStew, celebrate, playExplosion, setProgress, refresh: evalProgress };
+  window.RoundingDelights = { toggle: togglePower, addDischarge: () => bump('discharges', 1), addHaH: () => bump('hah', 1), stewardship: flashStew, celebrate, playExplosion, setProgress, dance, refresh: evalProgress };
   document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', init) : init();
 })();
