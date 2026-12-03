@@ -257,7 +257,7 @@ function template(){return {id:uid(),name:'',room:'',mrn:'',age:'',sex:'',dob:''
   admission:{raw:'',oneLiner:'',summary:'',problems:[],detected:null,meds:[],medsRaw:''},labs:[],labsRaw:'',labsAbnOnly:false,
   basics:{code:'',allergies:'',vte:'',diet:'',mobility:'',mobilityNote:'',isolation:'',contacts:'',fp:'',consultants:'',lines:[],sdmName:'',sdmPhone:'',codeConfirmed:'',familyLog:''},
   baseline:{raw:'',living:'',home:'',care:'',aid:'',adl:'',meds:'',cog:'',falls:'',driving:'',sdoh:{},lang:'',summary:''},tools:[],physio:{note:'',summary:null,auto:'',override:'',short:'',updated:'',summarizedNote:'',todos:[]},autoProb:true,imaging:[],imagingRaw:'',contactRaw:'',imgFilter:'',consults:[],consultRaw:'',notes:[],noteDraft:{date:todayStr(),text:'',course:''},tasks:[],pending:[],abx:[],watch:[],
-  discharge:{edd:'',dispo:'',barriers:'',diagnosis:'',checklist:{},custom:[],medChanges:[],followup:[],ptWatch:[]}};}
+  dcrit:{ov:{}},discharge:{edd:'',dispo:'',barriers:'',diagnosis:'',checklist:{},custom:[],medChanges:[],followup:[],ptWatch:[]}};}
 function ensure(p){const t=template();(function merge(a,b){for(const k in b){if(a[k]===undefined)a[k]=b[k];else if(b[k]&&typeof b[k]==='object'&&!Array.isArray(b[k])&&a[k]&&typeof a[k]==='object')merge(a[k],b[k]);}})(p,t);return p;}
 const curP=()=>S.patients.find(p=>p.id===S.cur);
 
@@ -1617,7 +1617,7 @@ function renderMain(){
      ${B('mrn',p.mrn,'MRN','text','','size="10"')} ${B('age',p.age,'Age','text','','size="3"')}
      <select data-b="sex">${opt([['','Sex'],'M','F','X'],p.sex)}</select>
      <label class="mut">Admitted ${B('admitDate',p.admitDate,'','date','','data-side="1"')}</label>
-     ${hd!=null?`<span class="flag grn">Hospital day ${hd}</span>`:''}<span id="physioHdr">${physioHdrHtml(p)}</span>${p.nurse&&p.nurse.name?`<span class="flag ${nurseStale(p.nurse)?'amb':''}" title="${esc('Nurse from '+fmt(p.nurse.date)+' '+p.nurse.shift+' shift — edit on the Nurses tab')}" style="cursor:pointer" onclick="S.view='nurses';save();render()">RN: ${esc(p.nurse.name)}${p.nurse.phone?' ☎ '+esc(p.nurse.phone):''}</span>`:''}</div><div class="phead" style="margin-top:6px">
+     ${hd!=null?`<span class="flag grn">Hospital day ${hd}</span>`:''}<span id="physioHdr">${physioHdrHtml(p)}</span>${drHdr(p)}${p.nurse&&p.nurse.name?`<span class="flag ${nurseStale(p.nurse)?'amb':''}" title="${esc('Nurse from '+fmt(p.nurse.date)+' '+p.nurse.shift+' shift — edit on the Nurses tab')}" style="cursor:pointer" onclick="S.view='nurses';save();render()">RN: ${esc(p.nurse.name)}${p.nurse.phone?' ☎ '+esc(p.nurse.phone):''}</span>`:''}</div><div class="phead" style="margin-top:6px">
      <label class="mut">DOB ${B('dob',p.dob,'','date','','data-r="1"')}</label> ${B('phn',p.phn,'PHN (10 digits)','text','','size="13" inputmode="numeric"')}
      ${B('address',p.address,'Address: street, city, BC postal code','text','grow','style="flex:1;min-width:280px"')} ${B('phone',p.phone,'Home phone','text','','size="13" inputmode="tel"')} ${B('cell',p.cell,'Cell','text','','size="13" inputmode="tel"')}${p.phn&&!/^9\d{9}$/.test(String(p.phn).replace(/\D/g,''))?'<span class="flag amb">PHN should be 10 digits starting with 9</span>':''}${p.status!=='active'?'<span class="flag amb">Discharged</span>':''}
    </div>
@@ -2740,6 +2740,104 @@ async function exportList(){const act=S.patients.filter(p=>p.status==='active');
   catch(e){toast('Could not make the Excel file: '+(e.message||e));}}
 function openListReader(){try{if(window.parent!==window&&typeof window.parent.show==='function'){window.parent.show('plist');return;}}catch(e){}
   window.open(/\/tools\/round\//.test(location.pathname)?'../plist/index.html':'../hospitalist-toolkit/tools/plist/index.html','_blank');}
+/* ---- Discharge criteria evaluator (Daily notes + active problems + Discharge barriers + To-do + lines). Deterministic keyword rules, UI only:
+   nothing here is added to handover / discharge text. Manual overrides are stored in p.dcrit.ov = {criterionId: true|false} (saved with the patient).
+   Rules are unverified decision support; check local protocols. ---- */
+const DR_NEG_GUARD=/\b(?:no|not|without|denies|denied|resolved|nil|w\/o|negative for|r\/o|ruled out|free of|off)\b[^.\n;,]{0,14}$/i;
+const DR_CRIT={
+ o2:{label:'Oxygenation: room air / off supplemental O2',
+  pos:[/\bon\s+RA\b/ig,/\broom\s+air\b/ig,/\b(?:sats?|spo2|saturations?|satting)\b[^.\n]{0,25}\bRA\b/ig,/\boff\s+(?:the\s+)?(?:supplemental\s+)?(?:O2|oxygen)\b/ig,/\bweaned\s+(?:off|to\s+(?:RA|room\s+air))\b/ig],
+  weak:[/\b(?:spo2|sats?)\s*(?:>=|≥|>|of|at)?\s*(?:9[2-9]|100)\s*%?/ig],
+  neg:[/\b(?:on|requiring|requires|needs?|remains? on|still on)\s+(?:supplemental\s+)?(?:O2|oxygen)\b/ig,/\b\d+(?:\.\d+)?\s*L(?:\s*\/\s*min)?\s*(?:NP|nasal|via|O2|oxygen)/ig,/\bNP\s*\d/ig,/\bHFNC\b/ig,/\bBiPAP\b/ig,/\bnasal\s+prongs\b/ig,/\bnot\s+weaned\b/ig,/\bhypox\w+\b/ig]},
+ route:{label:'Route: tolerating PO / off IV medications',
+  pos:[/\bPO\s+(?:meds|medications|abx|antibiotics|diuretics?|furosemide|lasix)\b/ig,/\boff\s+IV\b/ig,/\bIV\s*(?:→|->|to)\s*(?:PO|oral)\b/ig,/\btransition(?:ed)?\s+to\s+(?:PO|oral)\b/ig,/\btolerating\s+(?:a\s+)?(?:regular\s+)?(?:diet|PO|oral|food)\b/ig,/\beating\s+and\s+drinking\b/ig],
+  weak:[],
+  neg:[/\bstill\s+on\s+IV\b/ig,/\bremains?\s+on\s+IV\b/ig,/\bon\s+IV\s+(?!to\b)[a-z]\w+/ig,/\bNPO\b(?!\s+after)/ig,/\bnot\s+tolerating\s+(?:PO|diet|oral)\b/ig,/\bunable\s+to\s+(?:take|tolerate)\s+PO\b/ig,/\bvomiting\b/ig]},
+ vitals:{label:'Stability: afebrile, hemodynamically stable',
+  pos:[/\bafebrile\b/ig,/\bHD\s+stable\b/ig,/\bhemodynamically\s+stable\b/ig,/\bnormotensive\b/ig,/\bvitals?\s+stable\b/ig,/\bstable\s+vitals?\b/ig,/\bno\s+acute\s+distress\b/ig,/\bNAD\b/g],
+  weak:[],
+  neg:[/\bfebrile\b/ig,/\bfever(?:s|ish)?\b/ig,/\bhypotensi\w+\b/ig,/\btachycardi\w+\b/ig,/\bunstable\b/ig,/\bin\s+(?:acute\s+)?distress\b/ig,/\bpressors?\b/ig]},
+ mobility:{label:'Mobility: cleared by PT/OT or at baseline',
+  pos:[/\bcleared\s+by\s+(?:PT|OT|physio\w*)\b/ig,/\bPT\s*\/\s*OT\s+(?:cleared|signed\s+off|no\s+needs?)\b/ig,/\bambulat(?:ing|es|ed)\b/ig,/\bwalking\b/ig,/\bbaseline\s+mobility\b/ig,/\bmobili[sz](?:ing|es|ed)\s+(?:independently|at\s+baseline)\b/ig,/\bindependent\s+(?:with\s+)?(?:mobility|transfers|ADLs)\b/ig],
+  weak:[],
+  neg:[/\bbedbound\b/ig,/\bnot\s+(?:yet\s+)?(?:ambulating|cleared|walking|mobili[sz]ing)\b/ig,/\bunable\s+to\s+(?:walk|ambulate|stand|transfer)\b/ig,/\bPT\s+(?:pending|to\s+see|not\s+yet)\b/ig,/\bneeds?\s+(?:rehab|PT|OT)\b/ig,/\b[12]PA\b/ig,/\bhoyer\b/ig]},
+ pe_ac:{dx:'pe',label:'PE: therapeutic anticoagulation established',
+  pos:[/\b(?:apixaban|eliquis|rivaroxaban|xarelto|dabigatran|edoxaban|warfarin|enoxaparin|lovenox|dalteparin|fragmin|tinzaparin|heparin|DOAC)\b/ig,/\btherapeutic\s+anticoag\w*/ig,/\banticoagulat\w+\s+(?:started|established|therapeutic|on\s+board)\b/ig],
+  weak:[],neg:[/\b(?:anticoag\w*|apixaban|rivaroxaban|heparin|enoxaparin)\s+(?:held|on\s+hold|stopped|not\s+started)\b/ig,/\bhold(?:ing)?\s+(?:anticoag\w*|apixaban|rivaroxaban|heparin)\b/ig]},
+ pe_hestia:{dx:'pe',label:'PE: Hestia guardrails met',
+  pos:[/\bhestia[- ](?:negative|neg)\b/ig,/\bhestia\b[^.\n]{0,40}\b(?:negative|met|passed|ok)\b/ig,/\bmeets\s+hestia\b/ig],
+  weak:[],neg:[/\bhestia[- ]positive\b/ig,/\bhestia\b[^.\n]{0,30}\b(?:positive|not\s+met|failed)\b/ig]},
+ chf_vol:{dx:'chf',label:'CHF: euvolemic / at dry weight',
+  pos:[/\beuvol[a]?emic\b/ig,/\bat\s+(?:his|her|their)?\s*dry\s+weight\b/ig,/\bdry\s+weight\s+(?:reached|achieved)\b/ig,/\bno\s+(?:peripheral\s+)?(?:edema|oedema|JVD)\b/ig],
+  weak:[],neg:[/\bhypervol[a]?emic\b/ig,/\bvolume\s+overload\w*\b/ig,/\bcongest\w+\b/ig,/\bcrackles\b/ig,/\bedema\s+(?:\d\+|persist\w*)/ig,/\bnot\s+euvol[a]?emic\b/ig]},
+ chf_po:{dx:'chf',label:'CHF: on oral diuretics ≥ 24 h',minDays:true,
+  pos:[/\b(?:PO|oral)\s+(?:furosemide|lasix|bumetanide|torsemide|diuretics?)\b/ig,/\b(?:furosemide|lasix|bumetanide|torsemide)\s+\d+\s*mg\s+(?:PO|oral)\b/ig,/\btransition(?:ed)?\s+to\s+(?:PO|oral)\s+(?:diuretic|lasix|furosemide)\w*/ig],
+  weak:[],neg:[/\bIV\s+(?:furosemide|lasix|diuretics?|bumetanide)\b/ig,/\b(?:furosemide|lasix)\s+\d+\s*mg\s+IV\b/ig]},
+ chf_lab:{dx:'chf',label:'CHF: stable Cr / K',
+  pos:[/\b(?:Cr|creatinine)\s+(?:stable|at\s+baseline|improving|plateau\w*)\b/ig,/\bK\s+(?:stable|normal|WNL)\b/ig,/\bstable\s+(?:Cr|creatinine|lytes|electrolytes)\b/ig,/\blytes?\s+(?:stable|WNL|ok)\b/ig],
+  weak:[],neg:[/\b(?:Cr|creatinine)\s+(?:rising|up|worse\w*|increas\w+)\b/ig,/\bhyperkal\w+\b/ig,/\bK\s*>\s*5/ig]}
+};
+const DR_ALLCLEAR=/\bno\s+(?:remaining\s+|outstanding\s+|discharge\s+)?barriers\b|\bbarriers?\s+(?:resolved|cleared|addressed)\b|\ball\s+(?:tasks|to-?dos?)\s+(?:done|complete\w*|addressed)\b/i;
+const drSnip=(t,i,len)=>{const a=Math.max(0,i-25),b=i+len+35;let x=t.slice(a,b);if(a>0&&/\S/.test(t[a-1]))x=x.replace(/^\S*\s+/,'');if(b<t.length&&/\S/.test(t[b]))x=x.replace(/\s+\S*$/,'');return x.replace(/\s+/g,' ').trim();};
+/* one note: {st:'pos'|'neg',snip}|null. Latest match in the note wins; a "weak" positive (bare SpO2 number) loses to any negative. */
+function drFind(text,c){const hits=[];
+  const run=(list,st,guard)=>list.forEach(re=>{re.lastIndex=0;let m;while((m=re.exec(text))){if(DR_NEG_GUARD.test(text.slice(Math.max(0,m.index-24),m.index)))continue;hits.push({st,i:m.index,len:m[0].length});if(m[0].length===0)re.lastIndex++;}});
+  run(c.pos,'pos',false);run(c.weak||[],'weak',false);run(c.neg,'neg',true);
+  if(!hits.length)return null;const neg=hits.filter(h=>h.st==='neg'),pos=hits.filter(h=>h.st==='pos'),wk=hits.filter(h=>h.st==='weak');
+  let pick;if(neg.length&&!pos.length)pick=neg[neg.length-1];else if(neg.length&&pos.length){const n=neg.reduce((a,b)=>b.i>a.i?b:a),q=pos.reduce((a,b)=>b.i>a.i?b:a);pick=q.i>=n.i?q:n;}
+  else if(pos.length)pick=pos.reduce((a,b)=>b.i>a.i?b:a);else pick=wk.reduce((a,b)=>b.i>a.i?b:a);
+  return {st:pick.st==='neg'?'neg':'pos',snip:drSnip(text,pick.i,pick.len)};}
+function drNotes(p){return (p.notes||[]).map((n,k)=>({date:n.date||'',text:(n.text||'')+'\n'+(n.course||''),k})).filter(n=>n.text.trim()).sort((a,b)=>a.date===b.date?b.k-a.k:(a.date<b.date?1:-1));}
+const drEv=(date,snip)=>(date?fmt(date)+': ':'')+'“'+snip+'”';
+function drNoteCrit(id,notes){const c=DR_CRIT[id],hist=[];let dec=null;
+  notes.forEach(n=>{const f=drFind(n.text,c);if(f){hist.push({date:n.date,st:f.st,snip:f.snip});if(!dec)dec=Object.assign({date:n.date},f);}});
+  if(!dec)return {auto:'none',ev:'No mention in Daily notes',hist};
+  let met=dec.st==='pos',ev=drEv(dec.date,dec.snip);
+  if(met&&c.minDays){const dates=[...new Set(hist.filter(h=>h.st==='pos').map(h=>h.date))],explicit=/(?:x|for|>|≥)\s*(?:24\s*h|24\s*hours|2\s*days|48)/i.test(dec.snip);
+    if(dates.length<2&&!explicit){met=false;ev+=' — only one day documented; need ≥ 24 h';}}
+  return {auto:met?'met':'unmet',ev:ev,hist};}
+function drActiveDx(p){const ids=[];try{tplMatches(p).forEach(o=>{if(o.src==='problem list'&&!ids.includes(o.t.id))ids.push(o.t.id);});
+  tplAll().forEach(t=>{if(!ids.includes(t.id)&&tplRes(t).some(r=>r.test(p.reason||'')))ids.push(t.id);});}catch(e){}return ids;}
+function drLines(p,latest){const L=(p.basics&&p.basics.lines)||[],txt=latest?latest.text:'';
+  return L.filter(l=>l&&l.type).filter(l=>{const ty=String(l.type).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+    const gone=new RegExp('\\b'+ty+'\\b[^.\\n]{0,40}\\b(?:removed|out|d\\/c\'?d|discontinued|home\\s+plan|OPAT|going\\s+home|to\\s+go\\s+home|plan\\s+to\\s+remove)','i').test(txt);
+    return !gone&&!/\b(?:home|OPAT|remov|d\/c|discontinu)/i.test(l.plan||'');});}
+function drBarrierCrit(p,notes){const latest=notes[0],clear=!!(latest&&DR_ALLCLEAR.test(latest.text));
+  const bt=(typeof barrierEff==='function'?barrierEff(p).text:(p.discharge&&p.discharge.barriers))||'';
+  const bars=bt.split('\n').map(s=>s.replace(/^[\s\-•*\d.)]+/,'').trim()).filter(s=>s&&!/\b(?:resolved|completed|arranged|confirmed|booked|done|not\s+needed|n\/a)\b/i.test(s));
+  const tasks=(p.tasks||[]).filter(t=>t&&!t.done&&t.text).map(t=>t.text),lines=drLines(p,latest);
+  const open=[],parts=[];
+  if(!clear&&bars.length){open.push(bars.length+' discharge barrier'+(bars.length>1?'s':''));parts.push(bars.slice(0,2).join('; '));}
+  if(!clear&&tasks.length){open.push(tasks.length+' open to-do'+(tasks.length>1?'s':''));parts.push(tasks.slice(0,2).join('; '));}
+  if(lines.length){open.push(lines.map(l=>l.type).join(', ')+' in place');}
+  if(open.length)return {auto:'unmet',ev:open.join(' · ')+(parts.length?' — e.g. '+parts.join(' | '):''),hist:[]};
+  return {auto:'met',ev:clear?drEv(latest.date,(latest.text.match(DR_ALLCLEAR)||[''])[0]):'No open barriers, to-dos or lines',hist:[]};}
+function drPhysioFallback(p,r){if(r.auto!=='none'||!window.PT)return r;let v=null;try{v=PT.view(p.physio);}catch(e){}if(!v)return r;
+  const k=String(v.key||v.name||'').toLowerCase();if(/green/.test(k))return {auto:'met',ev:'Physio tab: '+v.name+(v.short?' — '+v.short:''),hist:[]};
+  if(/red|blue|yellow/.test(k))return {auto:'unmet',ev:'Physio tab: '+v.name+(v.short?' — '+v.short:''),hist:[]};return r;}
+/* -> {items:[{id,label,met,auto,manual,ev,hist}], x, y} */
+function drEvaluate(p){const notes=drNotes(p),ov=(p.dcrit&&p.dcrit.ov)||{},dx=drActiveDx(p),items=[];
+  const add=(id,label,r)=>{const manual=ov[id]===true||ov[id]===false?ov[id]:null;items.push({id,label,auto:r.auto,manual,met:manual!==null?manual:r.auto==='met',ev:r.ev,hist:r.hist||[]});};
+  const res={};['o2','route','vitals','mobility'].forEach(id=>{let r=drNoteCrit(id,notes);if(id==='mobility')r=drPhysioFallback(p,r);res[id]=r;add(id,DR_CRIT[id].label,r);});
+  add('lines','Lines / barriers: no open barriers, to-dos or lines',drBarrierCrit(p,notes));
+  Object.keys(DR_CRIT).filter(id=>DR_CRIT[id].dx&&dx.includes(DR_CRIT[id].dx)).forEach(id=>{
+    if(id==='pe_ac'){let r=drNoteCrit(id,notes);if(r.auto==='none'){const m=((p.admission&&p.admission.meds)||[]).find(x=>x.name&&!/stop|discontinu|hold/i.test((x.dc||'')+' '+(x.group||''))&&DR_CRIT.pe_ac.pos[0].test(x.name));DR_CRIT.pe_ac.pos[0].lastIndex=0;if(m)r={auto:'met',ev:'Active med list: '+[m.name,m.dose,m.route,m.freq].filter(Boolean).join(' '),hist:[]};}add(id,DR_CRIT[id].label,r);}
+    else add(id,DR_CRIT[id].label,drNoteCrit(id,notes));});
+  if(dx.includes('pe')){const a=res.o2.auto==='met',b=res.vitals.auto==='met';add('pe_stab','PE: no hypoxia / hemodynamic instability',{auto:a&&b?'met':(res.o2.auto==='none'&&res.vitals.auto==='none'?'none':'unmet'),ev:'Follows Oxygenation + Stability above',hist:[]});}
+  return {items,x:items.filter(i=>i.met).length,y:items.length,dx};}
+let DR_OPEN=false;
+function drOv(id,val){const p=curP();if(!p)return;p.dcrit=p.dcrit||{ov:{}};p.dcrit.ov=p.dcrit.ov||{};
+  if(val===null)delete p.dcrit.ov[id];else{const it=drEvaluate(p).items.find(i=>i.id===id);if(it&&it.auto==='met'===val)delete p.dcrit.ov[id];else p.dcrit.ov[id]=val;}
+  save();renderMain();}
+function drToggle(){DR_OPEN=!DR_OPEN;renderMain();}
+function drRows(r){return r.items.map(i=>`<div class="drrow" style="display:flex;gap:6px;align-items:flex-start;padding:2px 0;border-top:1px dashed #ddd"><input type="checkbox" ${i.met?'checked':''} onchange="drOv('${i.id}',this.checked)" aria-label="${esc(i.label)}">
+  <span style="flex:1"><b>${esc(i.label)}</b><br><span class="mut" style="font-size:12px">${i.manual!==null?'Set by you (auto: '+(i.auto==='met'?'met':i.auto==='none'?'no mention':'not met')+'). ':''}${esc(i.ev)}${i.hist.length>1?'<br>Trend: '+i.hist.slice(0,4).map(h=>(h.st==='pos'?'✓ ':'✗ ')+esc(fmt(h.date))).join(' · '):''}</span></span>${i.manual!==null?`<button type="button" class="sm" onclick="drOv('${i.id}',null)" title="Go back to the automatic result">auto</button>`:''}</div>`).join('');}
+function drBadgeOnly(r,click){const ok=r.x===r.y;return `<span class="flag ${ok?'grn':'amb'} no-print" style="cursor:pointer" onclick="${click}" title="${esc((ok?'All criteria met':'Unmet: '+r.items.filter(i=>!i.met).map(i=>i.label.replace(/:.*/,'')).join(', '))+'. Click for the breakdown.')}">${ok?'✓ Meets Discharge Criteria':'⏳ Criteria Pending'} (${r.x}/${r.y})</span>`;}
+function drHdr(p){if(!p||p.status!=='active')return '';const r=drEvaluate(p);
+  return drBadgeOnly(r,'drToggle()')+(DR_OPEN?`<div class="no-print" style="flex-basis:100%;border:1px solid #ccd;border-radius:6px;padding:6px 8px;background:#fafbff;font-size:13px"><div style="display:flex"><b style="flex:1">Discharge criteria — from Daily notes, Discharge barriers, To-do and lines${r.dx.length?' · diagnosis rules: '+esc(r.dx.join(', ').toUpperCase()):''}</b><button type="button" class="x" onclick="drToggle()">✕</button></div>${drRows(r)}<div class="mut" style="font-size:11.5px;margin-top:4px">Tick / untick a row to override the automatic result. Decision support only; UI only, not added to any handover or note.</div></div>`:'');}
+function drCard(p){if(!p)return '';const r=drEvaluate(p);return `<div class="card no-print"><h3 style="margin:0 0 4px">Discharge criteria ${drBadgeOnly(r,'void 0')}</h3>${drRows(r)}<div class="mut" style="font-size:11.5px;margin-top:4px">Reads saved Daily notes (newest first), Discharge barriers, open To-do items and lines. Tick / untick to override. UI only, not added to any note.</div></div>`;}
+(function(){const o=VIEWS.discharge;if(o)VIEWS.discharge=function(p){return drCard(p)+o(p);};})();
+/* ---- end Discharge criteria evaluator ---- */
 load();syncSettings();render();
 </script>
 
