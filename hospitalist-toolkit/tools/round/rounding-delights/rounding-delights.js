@@ -354,6 +354,24 @@
     const pct = t > 0 && isFinite(n) ? Math.max(0, Math.min(100, Math.round((n / t) * 100))) : 0;
     docPct[src === 'reviewed' ? 'rev' : 'seen'] = pct;
     docStage();
+    if (src === 'reviewed' && !seenBoxes().length) roundedFromReviewed(n, t);
+  }
+  function seenBoxes() {
+    return Array.from(document.querySelectorAll('input[type="checkbox"]')).filter(cb => {
+      if (cb.hasAttribute('data-seen')) return true;
+      return ((cb.parentElement && cb.parentElement.textContent) || '').trim() === 'Seen';
+    });
+  }
+  // No Seen boxes on this page: the HUD "Rounded: X/Y" label and top bar follow the "Reviewed: X / Y" badge instead
+  function roundedFromReviewed(x, y) {
+    const bar = document.getElementById('rd-bar'), lbl = document.getElementById('rd-seen');
+    if (!lbl || !bar) return;
+    if (!(y > 0)) { lbl.style.display = 'none'; bar.style.width = '0%'; bar.classList.remove('rd-done'); return; }
+    const pct = Math.max(0, Math.min(100, Math.round((x / y) * 100)));
+    lbl.style.display = 'inline';
+    lbl.textContent = 'Rounded: ' + x + '/' + y;
+    bar.style.width = pct + '%';
+    bar.classList.toggle('rd-done', pct === 100);
   }
 
   // dance() = avatar dances for ms without confetti/banner (used by the Reviewed Replay button)
@@ -366,18 +384,15 @@
 
   function evalProgress() {
     if (!isEnabled) return;
-    const rm = /Reviewed:\s*(\d+)\s*\/\s*(\d+)/.exec((document.getElementById('revSum') || {}).textContent || '');
-    if (rm) setProgress(+rm[1], +rm[2], 'reviewed');
-    const boxes = Array.from(document.querySelectorAll('input[type="checkbox"]')).filter(cb => {
-      if (cb.hasAttribute('data-seen')) return true;
-      return ((cb.parentElement && cb.parentElement.textContent) || '').trim() === 'Seen';
-    });
+    const re = /Reviewed:\s*(\d+)\s*\/\s*(\d+)/i;
+    const rm = re.exec((document.getElementById('revSum') || {}).textContent || '') || re.exec((document.body && document.body.innerText) || '');
+    const boxes = seenBoxes();
+    if (rm) setProgress(+rm[1], +rm[2], 'reviewed');   // also fills "Rounded: X/Y" when there are no Seen boxes
     const bar = document.getElementById('rd-bar');
     const lbl = document.getElementById('rd-seen');
     if (!bar || !lbl || !boxes.length) {
-      if (lbl) lbl.style.display = 'none';
-      if (bar) bar.style.width = '0%';
       setProgress(0, 0);
+      if (!rm) { if (lbl) lbl.style.display = 'none'; if (bar) bar.style.width = '0%'; }
       return;
     }
     const seen = boxes.filter(b => b.checked).length;

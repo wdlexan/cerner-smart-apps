@@ -3029,7 +3029,7 @@ function revUpdate(){const el=document.getElementById('revSum');if(!el)return;co
 function revToggle(id){const p=S.patients.find(q=>q.id===id);if(!p)return;const t=todayStr();p.reviewedDate=p.reviewedDate===t?'':t;save();
   const c=revCounts(S.patients,t);if(p.reviewedDate===t&&c.y>0&&c.x===c.y&&S.celebratedDate!==t){S.celebratedDate=t;save();revCelebrate(c.y);}}
 function revReset(){const t=todayStr();S.patients.forEach(p=>{if(p.status==='active')p.reviewedDate='';});S.celebratedDate='';save();const m=document.getElementById('revMenu');if(m)m.removeAttribute('open');toast('Reviewed checks cleared for today.');}
-function revReplay(){const m=document.getElementById('revMenu');if(m)m.removeAttribute('open');const c=revCounts(S.patients,todayStr());if(!c.y){toast('No active patients yet.');return;}revCelebrate(c.y);}
+function revReplay(){const m=document.getElementById('revMenu');if(m)m.removeAttribute('open');const c=revCounts(S.patients,todayStr());if(!c.y){toast('No active patients yet.');return;}if(window.RoundingDelights&&typeof window.RoundingDelights.setProgress==='function')window.RoundingDelights.setProgress(c.x,c.y,'reviewed');revCelebrate(c.y);}
 function revBanner(n){const old=document.getElementById('revToast');if(old)old.remove();const d=document.createElement('div');d.id='revToast';
   d.setAttribute('role','status');d.style.cssText='position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:100000;background:#1e6b3a;color:#fff;padding:10px 14px;border-radius:10px;box-shadow:0 4px 14px rgba(0,0,0,.3);font-size:15px;font-weight:600;display:flex;gap:10px;align-items:center';
   d.innerHTML='<span>🎉 All '+n+' patient'+(n===1?'':'s')+' reviewed — done for the day!</span><button type="button" aria-label="Dismiss" style="background:transparent;border:0;color:#fff;font-size:16px;cursor:pointer">✕</button>';
@@ -3506,6 +3506,6 @@ async function fnFileInit(){if(!FN_CAN)return;const h=await kv('fnfh');if(!h)ret
 window.addEventListener('focus',async()=>{if(!fnFh||!fnFhOK||fnFBusy)return;try{const f=await fnFh.getFile();if(f.lastModified>fnFLast+1500){const d=await fnFileRead();if(d&&(d.savedAt||0)>(FNstate.savedAt||0))fnAdopt(d,'Updated field notes from '+fnFh.name+'.');fnFLast=Math.max(fnFLast,f.lastModified);}}catch(e){}});
 fnUI();fnFileInit();
 </script>
-<script src="./rounding-delights/rounding-delights.js?v=20261203zh"></script>
+<script src="./rounding-delights/rounding-delights.js?v=20261203zj"></script>
 </body>
 </html>
