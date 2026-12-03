@@ -475,8 +475,21 @@
       }
     });
 
-    const observer = new MutationObserver(() => {
-      if (isEnabled) evaluateRoundingProgress();
+    // Debounced (250 ms) and blind to our own UI, so updating the bar/label never re-triggers it.
+    const OWN_UI = '#rd-hud, #rd-dock, #rd-progress-wrap, #rd-banner, #rd-pearl, #rd-confetti-canvas';
+    const isOwn = (n) => {
+      const el = n && (n.nodeType === 1 ? n : n.parentElement);
+      return !!(el && el.closest && el.closest(OWN_UI));
+    };
+    let obsTimer = null;
+    const observer = new MutationObserver((muts) => {
+      if (!isEnabled) return;
+      const external = muts.some(
+        (m) => !isOwn(m.target) || [...m.addedNodes, ...m.removedNodes].some((n) => !isOwn(n))
+      );
+      if (!external) return;
+      clearTimeout(obsTimer);
+      obsTimer = setTimeout(evaluateRoundingProgress, 250);
     });
     observer.observe(document.body, { childList: true, subtree: true });
 
