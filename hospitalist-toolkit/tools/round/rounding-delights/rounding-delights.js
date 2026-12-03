@@ -12,6 +12,7 @@
   const K_ON = 'rd_enabled';
   const K_MUTE = 'rd_audio_muted';
   const K_ZEBRA = 'rd_zebras_' + DAY;
+  const K_COL = 'ht_rounding_hud_collapsed';   // 'true' = HUD shrunk to avatar + counter (shared by the shell and the notebook frame)
 
   let stats = { discharges: 0, hah: 0, stewardship: 0 };
   try { Object.assign(stats, JSON.parse(localStorage.getItem(K_STATS) || '{}')); } catch {}
@@ -150,6 +151,19 @@
     '#rd-bar.rd-done{background:linear-gradient(90deg,#059669,#10b981)!important;box-shadow:0 0 8px rgba(16,185,129,.6)}',
     '#rd-dock{position:fixed;bottom:14px;left:16px;display:flex;align-items:center;gap:6px;z-index:99998;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}',
     '#rd-hud{display:flex;align-items:center;gap:7px;background:rgba(15,23,42,.93);color:#f8fafc;padding:6px 12px;border-radius:999px;font-size:12px;font-weight:500;box-shadow:0 4px 14px rgba(0,0,0,.22);border:1px solid rgba(255,255,255,.15);user-select:none}',
+    '#rd-dock{transition:left .3s ease,bottom .3s ease}',
+    '#rd-dock.rd-col{left:12px;bottom:12px}',
+    '#rd-dock.rd-col #rd-power{display:none}',
+    '#rd-hud{transition:padding .3s ease,gap .3s ease}',
+    '#rd-hud.rd-collapsed{padding:5px 10px 5px 7px;gap:5px;cursor:pointer}',
+    '#rd-extra{display:inline-flex;align-items:center;gap:7px;max-width:1000px;overflow:hidden;white-space:nowrap;opacity:1;transition:max-width .3s ease,opacity .2s ease}',
+    '#rd-hud.rd-collapsed #rd-extra{max-width:0;opacity:0;pointer-events:none}',
+    '#rd-mini{display:none;font-weight:700;font-variant-numeric:tabular-nums}',
+    '#rd-hud.rd-collapsed #rd-mini{display:inline}',
+    '#rd-doc-avatar{cursor:pointer}',
+    '#rd-collapse{max-width:40px;overflow:hidden;opacity:.85;padding:0 4px;font-size:16px;line-height:1;transition:max-width .3s ease,opacity .2s ease,padding .3s ease}',
+    '#rd-hud.rd-collapsed #rd-collapse{max-width:0;opacity:0;padding:0;pointer-events:none}',
+    '@media (prefers-reduced-motion:reduce){#rd-dock,#rd-hud,#rd-extra,#rd-collapse{transition:none}}',
     '#rd-power{background:rgba(15,23,42,.9);color:#f8fafc;border:1px solid rgba(255,255,255,.2);border-radius:999px;padding:6px 10px;font-size:12px;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.16)}',
     '#rd-power.rd-off{opacity:.42}',
     '.rd-hide{display:none!important}',
@@ -224,7 +238,7 @@
   dock.innerHTML =
     '<button id="rd-power" title="Toggle Rounding Delights On/Off (Alt+D)">✨</button>' +
     '<div id="rd-hud">' +
-      '<span id="rd-doc-avatar" class="rd-doc-calm" title="Rounding progress: 0%" aria-hidden="true">' +
+      '<span id="rd-doc-avatar" class="rd-doc-calm" title="Rounding progress: 0% (click to collapse / expand)" role="button" tabindex="0" aria-label="Collapse or expand the Rounding Delights bar">' +
         '<svg viewBox="0 0 26 26" width="26" height="26" xmlns="http://www.w3.org/2000/svg">' +
           '<circle class="rd-d-ring" cx="13" cy="13" r="12" fill="none" stroke="#fbbf24" stroke-width="1.2" stroke-dasharray="1.5 3.5" stroke-linecap="round"/>' +
           '<g class="rd-d-all">' +
@@ -244,6 +258,8 @@
           '</g>' +
         '</svg>' +
       '</span>' +
+      '<span id="rd-mini" title="Rounded (click to expand)"></span>' +
+      '<span id="rd-extra">' +
       '<span id="rd-seen" style="display:none">Rounded: 0/0</span>' +
       '<span id="rd-call" style="display:none"></span>' +
       '<span class="rd-pill" data-t="discharges" title="Discharges today (+ / − buttons | double-click the label to reset)"><button type="button" class="rd-step" data-d="-1" aria-label="Decrease D/C">−</button><span class="rd-lbl">D/C: <span class="rd-num" id="rd-dc">' + stats.discharges + '</span></span><button type="button" class="rd-step" data-d="1" aria-label="Increase D/C">+</button></span>' +
@@ -251,7 +267,39 @@
       '<span class="rd-pill" data-t="zebra" title="Click to log Zebra case | Shift+Click to copy list">⭐ <span class="rd-num" id="rd-zb">' + zebras.length + '</span></span>' +
       '<button class="rd-btn" id="rd-pearl" title="Clinical pearl or Cantonese phrase">💡</button>' +
       '<button class="rd-btn" id="rd-snd" title="Toggle click audio">' + (isMuted ? '🔇' : '🔊') + '</button>' +
+      '</span>' +
+      '<button class="rd-btn" id="rd-collapse" title="Collapse (click again on the avatar to expand)" aria-label="Collapse the bar" aria-expanded="true">‹</button>' +
     '</div>';
+
+  // ---- Collapse / expand: avatar + "2/3" counter when collapsed. Click the avatar or ‹ to collapse; click anywhere on the mini pill to expand.
+  // The state lives in localStorage (K_COL) and a 'storage' event keeps the shell's bar and the notebook frame's bar in step. ----
+  let collapsed = false;
+  try { collapsed = localStorage.getItem(K_COL) === 'true'; } catch {}
+  const hudEl = dock.querySelector('#rd-hud'), seenEl = dock.querySelector('#rd-seen'), miniEl = dock.querySelector('#rd-mini'), colBtn = dock.querySelector('#rd-collapse');
+  function syncMini() {
+    const m = /(\d+)\s*\/\s*(\d+)/.exec(seenEl.style.display === 'none' ? '' : seenEl.textContent || '');
+    miniEl.textContent = m ? m[1] + '/' + m[2] : '';
+  }
+  function applyCollapsed(v) {
+    collapsed = !!v;
+    hudEl.classList.toggle('rd-collapsed', collapsed);
+    dock.classList.toggle('rd-col', collapsed);
+    colBtn.setAttribute('aria-expanded', String(!collapsed));
+    hudEl.title = collapsed ? 'Click to expand the Rounding Delights bar' : '';
+    syncMini();
+  }
+  function setCollapsed(v) {
+    applyCollapsed(v);
+    try { localStorage.setItem(K_COL, String(collapsed)); } catch {}
+  }
+  new MutationObserver(syncMini).observe(seenEl, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['style'] });
+  hudEl.addEventListener('click', e => {
+    if (collapsed) { setCollapsed(false); return; }
+    if (e.target.closest('#rd-doc-avatar, #rd-collapse')) setCollapsed(true);
+  });
+  dock.querySelector('#rd-doc-avatar').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setCollapsed(!collapsed); } });
+  window.addEventListener('storage', e => { if (e.key === K_COL && (e.newValue === 'true') !== collapsed) applyCollapsed(e.newValue === 'true'); });
+  applyCollapsed(collapsed);
 
   const toast = document.createElement('div');
   toast.id = 'rd-toast';
