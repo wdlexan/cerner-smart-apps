@@ -139,6 +139,10 @@ table.mt tr.mchg td{background:#fdecea}
 .tplref{display:inline-block;font-size:12px;padding:1px 8px;border:1px solid #9bb7d9;border-radius:10px;background:#eef5fd;color:#1a4f8b;text-decoration:none;margin-left:2px}.tplref:hover{background:#dcebfa}
 #tplEd{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:11;display:flex;align-items:center;justify-content:center;padding:16px}#tplEd .tbox{background:#fff;border-radius:10px;width:min(680px,100%);max-height:92vh;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:6px}#tplEd label{display:flex;flex-direction:column;gap:2px;font-size:12px}
 @media print{.tplref,#tplEd{display:none!important}}
+.frmban{background:#fff4d6;color:#6a4a00;border:1px solid #e8d9a8;border-radius:6px;padding:5px 8px;margin-bottom:6px;font-size:13px}
+#frmModal{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:12;display:flex;align-items:flex-start;justify-content:center;padding:12px;overflow:auto}.frmbox{background:#fff;border-radius:10px;width:min(900px,100%);padding:12px}
+.frmbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px}.frmg{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px}.frmf{display:flex;flex-direction:column;font-size:12px;gap:2px}.frmf.w{grid-column:1/-1}.frmprint{display:none}
+@media print{body.frmp>*:not(#frmModal){display:none!important}body.frmp #frmModal{position:static;background:none;padding:0;display:block;overflow:visible}body.frmp .frmbox{width:auto;padding:0;border-radius:0}.frmnoprint{display:none!important}.frmprint{display:block!important;font:10.5px/1.3 Arial,sans-serif;color:#000}.frmprint h1{font-size:15px;margin:0 0 2px}.frmprint h2{font-size:11.5px;margin:6px 0 2px;border-bottom:1px solid #444}.frmgrid{display:grid;grid-template-columns:1fr 1fr;gap:2px 14px}.frmgrid .c2{grid-column:1/-1}.frmsub{font-size:11px}.frmsig{margin-top:18px}.frmban{display:none!important}}
 </style>
 <script src="../../js/diagnosis-templates.js?v=20261203c"></script>
 <script src="../../js/round-workflow.js?v=20261202d"></script>
@@ -257,7 +261,7 @@ function template(){return {id:uid(),name:'',room:'',mrn:'',age:'',sex:'',dob:''
   admission:{raw:'',oneLiner:'',summary:'',problems:[],detected:null,meds:[],medsRaw:''},labs:[],labsRaw:'',labsAbnOnly:false,
   basics:{code:'',allergies:'',vte:'',diet:'',mobility:'',mobilityNote:'',isolation:'',contacts:'',fp:'',consultants:'',lines:[],sdmName:'',sdmPhone:'',codeConfirmed:'',familyLog:''},
   baseline:{raw:'',living:'',home:'',care:'',aid:'',adl:'',meds:'',cog:'',falls:'',driving:'',sdoh:{},lang:'',summary:''},tools:[],physio:{note:'',summary:null,auto:'',override:'',short:'',updated:'',summarizedNote:'',todos:[]},autoProb:true,imaging:[],imagingRaw:'',contactRaw:'',imgFilter:'',consults:[],consultRaw:'',notes:[],noteDraft:{date:todayStr(),text:'',course:''},tasks:[],pending:[],abx:[],watch:[],
-  dcrit:{ov:{}},discharge:{edd:'',dispo:'',barriers:'',diagnosis:'',checklist:{},custom:[],medChanges:[],followup:[],ptWatch:[]}};}
+  dcrit:{ov:{}},forms:{},discharge:{edd:'',dispo:'',barriers:'',diagnosis:'',checklist:{},custom:[],medChanges:[],followup:[],ptWatch:[]}};}
 function ensure(p){const t=template();(function merge(a,b){for(const k in b){if(a[k]===undefined)a[k]=b[k];else if(b[k]&&typeof b[k]==='object'&&!Array.isArray(b[k])&&a[k]&&typeof a[k]==='object')merge(a[k],b[k]);}})(p,t);return p;}
 const curP=()=>S.patients.find(p=>p.id===S.cur);
 
@@ -1612,7 +1616,7 @@ function renderMain(){
   const c=counts(p);const hd=p.admitDate?diff(p.admitDate,todayStr())+1:null;
   const tabs=[['admission','Admission'],['meds',`Meds${p.admission.meds.length?' ('+p.admission.meds.length+')':''}`],['labs',`Labs${p.labs.length?' ('+labGroups(p).filter(x=>isAbn(x.latest)).length+' abnormal)':''}`],['imaging',`Imaging${(p.imaging||[]).length?' ('+p.imaging.length+')':''}`],['consults',`Consults${(()=>{const n=(p.consults||[]).reduce((a,c)=>a+c.recs.filter(r=>!r.done).length,0);return (p.consults||[]).length?' ('+p.consults.length+(n?' · '+n+' rec'+(n>1?'s':'')+' open':'')+')':'';})()}`],['basics','Basics'],['notes',`Daily notes${p.notes.length?' ('+p.notes.length+')':''}`],['problems',`Problems${(p.admission.problems||[]).length?' ('+probActive(p)+')':''}`],['watch',`Watch for${p.watch.length?' ('+p.watch.length+')':''}`],['tasks',`To-do${c.openTasks?' ('+c.openTasks+')':''}`],
     ['pmhx',`PMHx${pmhxList(p).length?' ('+pmhxList(p).length+')':''}`],['pending',`Tests to review${c.pend?' ('+c.pend+')':''}`],['abx',`Antibiotics${c.abxA.length?' ('+c.abxA.length+')':''}`],['discharge','Discharge'+barrierTag(p)],['physio',physioTabLabel(p)]].sort((a,b)=>PT_TAB_ORDER.indexOf(a[0])-PT_TAB_ORDER.indexOf(b[0]));
-  M.innerHTML=`<div class="card"><div class="phead">
+  M.innerHTML=`<div id="frmBanner">${frmBanner(p)}</div><div class="card"><div class="phead">
      ${B('room',p.room,'Room','text','','size="7" data-side="1"')} ${B('name',p.name,'Name','text','','size="18" data-side="1"')}
      ${B('mrn',p.mrn,'MRN','text','','size="10"')} ${B('age',p.age,'Age','text','','size="3"')}
      <select data-b="sex">${opt([['','Sex'],'M','F','X'],p.sex)}</select>
@@ -1623,7 +1627,7 @@ function renderMain(){
    </div>
    <div style="margin-top:6px">${B('reason',p.reason,'Reason for admission / working diagnosis','text','','style="width:100%"')}</div>
    <div class="actions"><button class="pri" onclick="showHandover()">Handover summary</button><button class="pri" onclick="showDischarge()">Discharge summary</button>
-     <button onclick="toggleDischarged()">${p.status==='active'?'Mark discharged':'Move back to my list'}</button><button onclick="delPatient()">Delete</button>${toolBar(p)}</div></div>
+     <button onclick="toggleDischarged()">${p.status==='active'?'Mark discharged':'Move back to my list'}</button><button onclick="delPatient()">Delete</button>${toolBar(p)}${frmMenu(p)}</div></div>
    <div class="tabs">${tabs.map(t=>`<button class="tab ${S.tab===t[0]?'on':''}" onclick="setTab('${t[0]}')">${t[1]}</button>`).join('')}</div>
    <div id="tabbody">${(VIEWS[S.tab]||VIEWS.admission)(p)}</div>`;
 }
@@ -2740,6 +2744,183 @@ async function exportList(){const act=S.patients.filter(p=>p.status==='active');
   catch(e){toast('Could not make the Excel file: '+(e.message||e));}}
 function openListReader(){try{if(window.parent!==window&&typeof window.parent.show==='function'){window.parent.show('plist');return;}}catch(e){}
   window.open(/\/tools\/round\//.test(location.pathname)?'../plist/index.html':'../hospitalist-toolkit/tools/plist/index.html','_blank');}
+
+/* ---- Actionable forms: trigger scan + printable referral / form popups (UI-only; edits and completion saved per patient in p.forms = {id:{vals,done,dismissed}}).
+   Scans active Problems, saved Daily notes + today's draft, open To-do, Consults and Discharge items (never PMHx). Wording / defaults are unverified: check each form against the official one. ---- */
+const FRM_MD='Dr. Wayne A. Dong, CPSID 21341';
+const FRM_BCC=['BC Cancer – Victoria (Vancouver Island Centre) | Tel: 250-519-5585 | Fax: 250-519-2001','BC Cancer – Vancouver Centre | Tel/Fax: [__]','BC Cancer – Abbotsford Centre | Tel/Fax: [__]','BC Cancer – Surrey Centre | Tel/Fax: [__]','BC Cancer – Kelowna (Sindi Ahluwalia Hawkins Centre) | Tel/Fax: [__]','BC Cancer – Prince George (Centre for the North) | Tel/Fax: [__]'];
+const FRM_TRIG={
+ bccancer:[/\bnew\s+cancer\b/i,/\bnew\s+diagnosis\s+of\b[^.\n]{0,50}(?:cancer|carcinoma|malignan|lymphoma|leuk[a]?emia|melanoma|sarcoma|myeloma|tumou?r)/i,/\bbiopsy[- ]proven\b/i,/\badenocarcinoma\b/i,/\bsquamous\s+cell\s+carcinoma\b/i,/\bsmall\s+cell\b/i,/\blymphoma\b/i,/\bleuk[a]?emia\b/i,/\bmelanoma\b/i,/\bsarcoma\b/i,/\bmyeloma\b/i,/\bmalignan(?:cy|t)\b/i,/\bmetastatic\b/i],
+ seizure:[/\bfirst[- ]time\s+seizure\b/i,/\bfirst\s+seizure\b/i,/\bnew[- ]onset\s+seizure\b/i,/\bnew\s+seizure\b/i,/\bunprovoked\s+seizure\b/i,/\bstatus\s+epilepticus\b/i],
+ hfc:[/\bnew\s+CHF\b/i,/\bnew\s+heart\s+failure\b/i,/\bnew[- ]onset\s+heart\s+failure\b/i,/\bnewly\s+diagnosed\s+HFr?EF\b/i,/\bnewly\s+diagnosed\s+HFpEF\b/i,/\bHFC\s+referral\b/i,/\bheart\s+function\s+clinic\b/i],
+ mha:[/\bform\s*4(?:\.1)?\b/i,/\bcertified\b/i,/\bcertifiable\b/i,/\binvoluntary\s+admission\b/i,/\bsuicidal\s+ideation\b/i,/\bactive\s+psychosis\b/i,/\bacute\s+mania\b/i,/\bgravely\s+disabled\b/i,/\bunable\s+to\s+care\s+for\s+self\s+due\s+to\s+(?:a\s+)?mental\s+disorder\b/i,/\bmental\s+health\s+act\b/i],
+ umac:[/\bUMAC\b/i,/\burgent\s+medical\s+assessment\b/i],
+ gi:[/\bGI\s+referral\b/i,/\brefer\s+(?:to\s+)?GI\b/i,/\bgastroenterology\s+referral\b/i,/\brefer\s+(?:to\s+)?gastroenterology\b/i,/\boutpatient\s+(?:EGD|colonoscopy|scope)\b/i,/\bGI\s+follow[- ]?up\b/i]};
+const FRM_SRC={bccancer:['Problems','Daily notes','To-do','Consults'],seizure:['Problems','Daily notes','To-do','Consults'],hfc:['Problems','Daily notes','To-do','Consults'],mha:['Problems','Daily notes','To-do','Consults'],umac:['To-do','Consults','Daily notes','Discharge'],gi:['To-do','Consults','Daily notes','Discharge']};
+const FRM_NAME={bccancer:'BC Cancer Patient Referral Form',seizure:'Island Health First Seizure / Rapid Neurology Referral',hfc:'Island Health Heart Function Clinic Referral',mha:'Mental Health Act Form 4.1 (Medical Certificate)',umac:'Island Health UMAC Referral',gi:'Island Health Gastroenterology / Rapid Endoscopy Referral'};
+const FRM_LINESKIP=/\b(?:in\s+remission|history\s+of|hx\s+of|h\/o|past\s+medical|pmhx)\b/i;
+const FRM_GUARD=/\b(?:no|not|denies|denied|negative\s+for|ruled\s+out|r\/o|rule\s+out|resolved|without|nil)\b[^.\n;]{0,22}$/i;
+function frmSources(p){const o=[],add=(src,t)=>{t=String(t||'').trim();if(t)o.push({src,text:t});};
+  (p.admission&&p.admission.problems||[]).filter(x=>x&&x.text&&x.status!=='Resolved').forEach(x=>add('Problems',x.text+'\n'+(x.plan||'')));
+  (p.notes||[]).slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')).forEach(n=>add('Daily notes',(n.text||'')+'\n'+(n.course||'')));
+  if(p.noteDraft&&p.noteDraft.text)add('Daily notes',p.noteDraft.text);
+  (p.tasks||[]).filter(t=>t&&!t.done).forEach(t=>add('To-do',t.text));
+  (p.consults||[]).forEach(c=>{add('Consults',(c.service||'')+' '+(c.reason||''));(c.recs||[]).filter(r=>!r.done).forEach(r=>add('Consults',(c.service||'')+': '+(r.text||'')));});
+  const d=p.discharge||{};add('Discharge',d.dispo);(d.followup||[]).forEach(f=>add('Discharge',(f.type||'')+' '+(f.what||'')));return o;}
+/* -> {formId:{src,snip}} for forms with an active trigger. hx = PMHx text (epilepsy history suppresses seizure triggers except an explicit "first seizure referral"). */
+function frmScan(p,hx){const src=frmSources(p),out={},epi=/\b(?:epilep\w+|seizure\s+disorder|known\s+seizures?)\b/i.test(hx||'');
+  Object.keys(FRM_TRIG).forEach(id=>{for(const s of src){if(!FRM_SRC[id].includes(s.src))continue;
+    for(const line of s.text.split('\n')){if(FRM_LINESKIP.test(line))continue;
+      for(const re of FRM_TRIG[id]){const m=re.exec(line);if(!m)continue;if(FRM_GUARD.test(line.slice(Math.max(0,m.index-26),m.index)))continue;
+        if(id==='seizure'&&epi&&!/first\s+seizure\s+referral/i.test(line))continue;
+        out[id]={src:s.src,snip:line.trim().slice(0,110)};return;}}}});
+  return out;}
+/* ---- data pulled into the forms: live FHIR first (tplFhirData), then the notebook's own labs / meds / notes. Absent values stay [__]. ---- */
+const frmV=s=>{s=String(s==null?'':s).replace(/\s+$/,'').trim();return s||'[__]';};
+const frmDesc=(a,b)=>(b||'').localeCompare(a||'');
+const frmObsName=o=>String((o.code&&(o.code.text||(o.code.coding&&o.code.coding[0]&&o.code.coding[0].display)))||o.name||'');
+function frmCtx(p,fd){fd=fd||{observations:[],meds:[]};
+  const notes=(p.notes||[]).slice().sort((a,b)=>frmDesc(a.date,b.date)).map(n=>(n.text||'')+'\n'+(n.course||'')),
+    probs=(p.admission&&p.admission.problems||[]).filter(x=>x&&x.text&&x.status!=='Resolved'),
+    corpus=[].concat(notes,probs.map(x=>x.text+' '+(x.plan||'')),[p.reason||'',(p.admission&&p.admission.raw)||'']).join('\n'),
+    sentences=corpus.split(/(?<=[.!?])\s+|\n+/).map(s=>s.trim()).filter(Boolean);
+  const meds=[];const seen={};const addM=(t,name)=>{t=String(t||'').replace(/\s+/g,' ').trim();const k=String(name||t).toLowerCase().split(' ')[0];if(!t||seen[k])return;seen[k]=1;meds.push(t);};
+  (fd.meds||[]).filter(r=>!/stopped|completed|cancelled|entered-in-error|draft|unknown/.test(r.status||'')).forEach(r=>{const n=(r.medicationCodeableConcept&&(r.medicationCodeableConcept.text||(r.medicationCodeableConcept.coding&&r.medicationCodeableConcept.coding[0]&&r.medicationCodeableConcept.coding[0].display)))||(r.medicationReference&&r.medicationReference.display)||'';
+    const dose=(r.dosageInstruction&&r.dosageInstruction[0]&&r.dosageInstruction[0].text)||'';addM(n+(dose?' '+dose:''),n);});
+  ((p.admission&&p.admission.meds)||[]).filter(m=>m.name&&!/stop|discontinu|hold/i.test((m.dc||'')+' '+(m.group||''))).forEach(m=>addM([m.name,m.dose,m.route,m.freq].filter(Boolean).join(' '),m.name));
+  String((p.admission&&p.admission.medsRaw)||'').split('\n').slice(0,60).forEach(l=>addM(l,l));
+  const lab=re=>{const ok=n=>re.test(n)&&!(re.source.indexOf('hemoglobin')>=0&&/a1c/i.test(n));
+    const o=(fd.observations||[]).filter(x=>ok(frmObsName(x))&&x.valueQuantity).sort((a,b)=>frmDesc(a.effectiveDateTime,b.effectiveDateTime))[0];
+    if(o)return o.valueQuantity.value+(o.valueQuantity.unit?' '+o.valueQuantity.unit:'')+((o.effectiveDateTime||'').slice(0,10)?' ('+fmt((o.effectiveDateTime||'').slice(0,10))+')':'');
+    const l=(p.labs||[]).filter(x=>ok(String(x.name||''))&&String(x.value||'').trim()).sort((a,b)=>frmDesc(a.date,b.date))[0];
+    return l?l.value+(l.unit?' '+l.unit:'')+(l.date?' ('+fmt(l.date)+')':''):'';};
+  const near=(re,n)=>{const o=[];sentences.forEach((s,i)=>{if(re.test(s)&&o.length<(n||3))o.push(s);});return o;};
+  const pend=(p.pending||[]).filter(t=>t&&t.test&&!/review/i.test(t.status||'')).map(t=>'- '+t.test+(t.status?' ('+t.status+')':'')+(t.expected?' — expected '+fmt(t.expected):''));
+  const img=(p.imaging||[]).map(x=>({x,t:(x.mod||'')+' '+(x.exam||'')}));
+  return {p,fd,meds,notes,probs,corpus,sentences,lab,near,pend,img,hasMed:re=>meds.filter(m=>re.test(m)),
+    imgLines:re=>img.filter(o=>!re||re.test(o.t)).map(o=>'- '+(o.x.exam||o.x.mod||'Imaging')+(o.x.date?' '+fmt(o.x.date):'')+': '+trunc(o.x.impression||o.x.followup||'',140))};}
+const frmDemo=p=>({name:frmV(p.name),dob:frmV(p.dob),sex:frmV(p.sex==='X'?'':p.sex),phn:frmV(p.phn),facility:''});
+const FRM_DEMO=[{h:'Patient'},{k:'name',l:'Name'},{k:'dob',l:'DOB'},{k:'sex',l:'Sex'},{k:'phn',l:'PHN'},{k:'facility',l:'Facility',t:'sel',o:['VGH','RJH','Other']}];
+const FRM_REF={k:'referrer',l:'Referring physician'};
+const frmPick=(arr,txt)=>arr.filter(a=>a[1].test(txt)).map(a=>a[0]);
+const FRM_ANTI=[['DOAC',/apixaban|eliquis|rivaroxaban|xarelto|dabigatran|pradaxa|edoxaban|savaysa/i],['Warfarin',/warfarin|coumadin/i],['Clopidogrel / P2Y12',/clopidogrel|plavix|ticagrelor|brilinta|prasugrel/i],['ASA',/\baspirin\b|\bASA\b|acetylsalicylic/i],['Heparin / LMWH',/heparin|enoxaparin|lovenox|dalteparin|fragmin/i]];
+const FRM_GDMT=[['ARNI / ACEi / ARB',/sacubitril|entresto|ramipril|perindopril|lisinopril|enalapril|trandolapril|captopril|candesartan|valsartan|losartan|irbesartan|telmisartan/i],['Beta-blocker',/bisoprolol|carvedilol|metoprolol|nebivolol/i],['MRA',/spironolactone|eplerenone|finerenone/i],['SGLT2i',/empagliflozin|dapagliflozin|jardiance|forxiga|canagliflozin/i]];
+const FRM_FORMS={
+ bccancer:{title:'BC Cancer Patient Referral Form',fields:[{k:'centre',l:'BC Cancer centre',t:'sel',o:FRM_BCC,w:1}].concat(FRM_DEMO,[FRM_REF,{h:'Referral'},
+   {k:'informed',l:'Has patient been informed of cancer diagnosis?',t:'yn',req:1,w:1},{k:'specialty',l:'Requested specialty',t:'chks',o:['Medical Oncology','Radiation Oncology','Surgical Oncology','Hematology'],w:1},
+   {k:'diagnosis',l:'Diagnosis',t:'area',w:1},{k:'pathimg',l:'Procedures / imaging / pathology',t:'area',r:4,w:1},{k:'pending',l:'Pending tests to review',t:'area',w:1},{k:'special',l:'Special needs (O2, mobility, interpreter, MRSA/VRE)',t:'area',w:1},
+   {k:'attach',l:'Attachments',t:'chks',o:['Pathology report','Imaging reports (CT / PET / MRI)','Recent labs','Medication list','Consult notes','Admission H&P / discharge summary'],w:1}]),
+  build(c){const p=c.p,hit=c.probs.filter(x=>!FRM_LINESKIP.test(x.text)&&FRM_TRIG.bccancer.some(r=>r.test(x.text))).map(x=>x.text),
+    inf=c.corpus.match(/\b(?:patient|pt)\s+(?:has\s+been\s+)?(?:informed|aware|told)\b[^.\n]{0,40}(?:cancer|malignan|diagnos|biops)/i),notinf=/\bnot\s+(?:yet\s+)?(?:been\s+)?(?:informed|told|aware)\b/i.test(c.corpus);
+    const sp=[];const o2=c.corpus.match(/\b(?:on\s+\d+(?:\.\d)?\s*L(?:\/min)?\b[^.\n]{0,15}|home\s+oxygen|on\s+O2)/i);if(o2)sp.push('O2: '+o2[0].trim());
+    const mob=[p.basics&&p.basics.mobility,p.basics&&p.basics.mobilityNote].filter(Boolean).join(' — ');if(mob)sp.push('Mobility: '+mob);
+    const lang=p.baseline&&p.baseline.lang;if(lang&&!/english/i.test(lang))sp.push('Interpreter: '+lang);
+    const iso=[p.basics&&p.basics.isolation].filter(Boolean).join('')||(c.corpus.match(/\b(?:MRSA|VRE|ESBL|CPE|C\.?\s*diff\w*)\b/i)||[''])[0];if(iso)sp.push('Isolation: '+iso);
+    const pathl=c.near(/\b(?:biops\w+|patholog\w+|cytolog\w+|PET|staging)\b/i,3).map(s=>'- '+s);
+    return Object.assign(frmDemo(p),{centre:FRM_BCC[0],referrer:FRM_MD,informed:notinf?'No':inf?'Yes':'',specialty:c.corpus.match(/lymphoma|leuk[a]?emia|myeloma/i)?['Hematology']:[],diagnosis:frmV(hit[0]),
+      pathimg:frmV(c.imgLines().concat(pathl).join('\n')),pending:frmV(c.pend.join('\n')),special:frmV(sp.join('\n')),attach:[]});}},
+ seizure:{title:'First Seizure / Rapid Access Neurology Referral',dest:'Island Health Rapid Access First Seizure / Neurology Clinic (Victoria — RJH/VGH)',fields:[{k:'dest',l:'Destination',w:1}].concat(FRM_DEMO,[FRM_REF,{h:'Event'},
+   {k:'event',l:'Event description',t:'area',r:4,w:1},{k:'witnessed',l:'Witnessed?',t:'sel',o:['Witnessed','Unwitnessed']},{k:'type',l:'Type',t:'sel',o:['Generalized','Focal','Unknown']},{k:'duration',l:'Duration'},{k:'postictal',l:'Post-ictal state'},
+   {k:'prov',l:'Provoking factors considered / present',t:'chks',o:['Electrolytes / glucose','Alcohol / withdrawal','Medications','Infection','Sleep deprivation'],w:1},
+   {k:'inv',l:'Investigations completed / ordered',t:'chks',o:['CT Head','MRI Brain','EEG','ECG','Labs'],w:1},{k:'invnote',l:'Results / pending',t:'area',w:1},{k:'asm',l:'Anti-seizure medication started',w:1},
+   {k:'driving',l:'Patient advised not to drive per RoadSafetyBC / CCMTA guidelines and documented in chart',t:'chk',req:1,w:1}]),
+  build(c){const ev=c.near(/\b(?:seizure|convuls\w+|ictal|tonic[- ]clonic)\b/i,3),evt=ev.join(' '),all=c.corpus;
+    const near=(re)=>re.test(evt+' '+c.probs.map(x=>x.text).join(' '));
+    const d=evt.match(/(\d+)\s*(min(?:ute)?s?|sec(?:ond)?s?)\b/i),pi=c.near(/post[- ]?ictal/i,1)[0]||'';
+    const inv=[];const T=c.img.map(o=>o.t).join(' ')+' '+all+' '+c.pend.join(' ');
+    [['CT Head',/\bCT\s*(?:of\s+the\s+)?head\b|\bhead\s+CT\b|\bCTH\b/i],['MRI Brain',/\bMRI\s*(?:of\s+the\s+)?(?:brain|head)\b/i],['EEG',/\bEEG\b/i],['ECG',/\bECG\b|\bEKG\b/i]].forEach(a=>{if(a[1].test(T))inv.push(a[0]);});if((c.p.labs||[]).length)inv.push('Labs');
+    const asm=c.hasMed(/levetiracetam|keppra|lamotrigine|valpro|carbamazepine|phenytoin|lacosamide|topiramate|oxcarbazepine|clobazam/i);
+    return Object.assign(frmDemo(c.p),{dest:'Island Health Rapid Access First Seizure / Neurology Clinic (Victoria — RJH/VGH)',referrer:FRM_MD,event:frmV(ev.join('\n')),witnessed:/unwitnessed/i.test(evt)?'Unwitnessed':/witnessed/i.test(evt)?'Witnessed':'',
+      type:/\b(?:generali[sz]ed|tonic[- ]clonic|GTC|bilateral)\b/i.test(evt)?'Generalized':/\b(?:focal|partial)\b/i.test(evt)?'Focal':'',duration:d?d[0]:'[__]',postictal:frmV(pi),
+      prov:[near(/hypo(?:natr|glyc|calc|magnes)[a-z]*|hyperglyc\w+|electrolyte/i)&&'Electrolytes / glucose',near(/\balcohol\b|\bETOH\b|withdrawal/i)&&'Alcohol / withdrawal',near(/bupropion|tramadol|clozapine|theophylline|medication[- ]induced|drug[- ]induced/i)&&'Medications',near(/meningitis|encephalitis|sepsis|infection/i)&&'Infection',near(/sleep\s+deprivation|poor\s+sleep|sleep[- ]deprived/i)&&'Sleep deprivation'].filter(Boolean),
+      inv,invnote:frmV(c.imgLines(/head|brain|CT|MRI|EEG/i).concat(c.pend.filter(l=>/EEG|MRI|CT|ECG/i.test(l))).join('\n')),asm:frmV(asm.join('; ')),driving:false});}},
+ hfc:{title:'Heart Function Clinic Referral',dest:'Island Health Heart Function Clinic (Royal Jubilee Hospital / Victoria)',fields:[{k:'dest',l:'Destination',w:1}].concat(FRM_DEMO,[FRM_REF,{h:'Heart failure'},
+   {k:'etiology',l:'Etiology',t:'sel',o:['Ischemic','Non-ischemic','Unknown']},{k:'nyha',l:'NYHA class',t:'sel',o:['I','II','III','IV']},{k:'echo',l:'Echo / LVEF % & date',w:1},
+   {h:'Recent labs'},{k:'bnp',l:'BNP / NT-proBNP'},{k:'cr',l:'Creatinine'},{k:'egfr',l:'eGFR'},{k:'na',l:'Na'},{k:'kk',l:'K'},{k:'ferr',l:'Ferritin'},{k:'tsat',l:'TSAT'},{k:'a1c',l:'HbA1c'},
+   {h:'GDMT'},{k:'gdmt',l:'4-pillar GDMT (checked = on)',t:'chks',o:FRM_GDMT.map(g=>g[0]),w:1},{k:'gdmtnote',l:'Drugs / doses',t:'area',w:1},{k:'loop',l:'Loop diuretic dose'},{k:'dry',l:'Dry weight / discharge weight target'}]),
+  build(c){const p=c.p,ech=(p.imaging||[]).filter(x=>/echo|\bTTE\b|\bTEE\b/i.test((x.mod||'')+' '+(x.exam||''))).sort((a,b)=>frmDesc(a.date,b.date))[0];
+    const efre=/(?:LVEF|\bEF\b|ejection\s+fraction)[^\d]{0,20}(\d{1,2}(?:\s*[-–]\s*\d{1,2})?)\s*%/i,em=(ech&&efre.exec((ech.impression||'')+' '+(ech.followup||'')))||efre.exec(c.corpus),fef=c.lab(/ejection fraction|lvef/i);
+    const ny=c.corpus.match(/NYHA\s*(?:class\s*)?(IV|III|II|I|[1-4])\b/i),rom={1:'I',2:'II',3:'III',4:'IV'};
+    const eti=/non[- ]?ischemic|idiopathic\s+dilated|dilated\s+cardiomyopathy|tachy[- ]?cardiomyopathy|alcoholic\s+cardiomyopathy/i.test(c.corpus)?'Non-ischemic':/\bischemic\b|\bCAD\b|coronary\s+artery\s+disease|prior\s+MI|\bSTEMI\b|\bNSTEMI\b|\bCABG\b|\bPCI\b/i.test(c.corpus)?'Ischemic':'';
+    const g=[],gn=[];FRM_GDMT.forEach(x=>{const m=c.hasMed(x[1]);if(m.length){g.push(x[0]);gn.push(x[0]+': '+m.join('; '));}});
+    const loop=c.hasMed(/furosemide|lasix|bumetanide|torsemide/i),dw=c.corpus.match(/dry\s+weight[^\d]{0,12}(\d{2,3}(?:\.\d)?)\s*kg/i),wt=c.lab(/body weight|^weight/i);
+    return Object.assign(frmDemo(p),{dest:'Island Health Heart Function Clinic (Royal Jubilee Hospital / Victoria)',referrer:FRM_MD,etiology:eti,nyha:ny?(rom[ny[1]]||ny[1].toUpperCase()):'',
+      echo:em?'LVEF '+em[1].replace(/\s+/g,'')+'%'+(ech&&ech.date?' ('+fmt(ech.date)+')':''):fef?'LVEF '+fef:'[__]',bnp:frmV(c.lab(/\b(?:nt[- ]?pro)?bnp\b|natriuretic/i)),cr:frmV(c.lab(/creatinine/i)),egfr:frmV(c.lab(/egfr|glomerular/i)),na:frmV(c.lab(/^sodium\b|^na\b/i)),kk:frmV(c.lab(/^potassium\b|^k\b/i)),
+      ferr:frmV(c.lab(/ferritin/i)),tsat:frmV(c.lab(/transferrin\s*sat|tsat|iron\s*sat/i)),a1c:frmV(c.lab(/a1c|hba1c/i)),gdmt:g,gdmtnote:frmV(gn.join('\n')||(c.meds.length?'None of the 4 pillars on the medication list':'')),loop:frmV(loop.join('; ')),dry:dw?dw[1]+' kg (dry weight)':wt?'Latest weight '+wt:'[__]'});}},
+ mha:{title:'Mental Health Act — Form 4.1 (Medical Certificate — First Certificate)',note:'Layout aid for the clinical findings only; complete and sign the prescribed official form.',fields:[{k:'facility',l:'Designated facility',t:'sel',o:['Royal Jubilee Hospital (ERIC / Psychiatric Inpatient)','Victoria General Hospital','Other'],w:1},{h:'Patient'},{k:'name',l:'Name'},{k:'dob',l:'DOB'},{k:'phn',l:'PHN'},{k:'loc',l:'Address / location',w:1},
+   {h:'Examination'},{k:'examiner',l:'Examining physician'},{k:'examdt',l:'Date & time of examination',t:'dt'},{k:'findings',l:'Clinical findings (history, mental state, collateral)',t:'area',r:5,w:1},
+   {h:'Section 22(3) criteria'},{k:'c1',l:'(a) Person has a mental disorder that seriously impairs the ability to react appropriately to the environment or to associate with others',t:'area',w:1},{k:'c2',l:'(b) Requires psychiatric treatment in or through a designated facility',t:'area',w:1},
+   {k:'c3',l:'(c) Requires care, supervision and control in or through a designated facility to prevent substantial mental or physical deterioration, or for the protection of the person or others',t:'area',w:1},{k:'c4',l:'(d) Cannot suitably be admitted as a voluntary patient',t:'area',w:1}],sign:1,
+  build(c){const p=c.p,n=new Date(),pad=x=>String(x).padStart(2,'0'),f=c.near(/\b(?:suicid\w+|psychosis|psychotic|mania|manic|gravely\s+disabled|delusion\w*|hallucinat\w+|involuntary|certif\w+|unable\s+to\s+care)\b/i,4);
+    return {facility:'Royal Jubilee Hospital (ERIC / Psychiatric Inpatient)',name:frmV(p.name),dob:frmV(p.dob),phn:frmV(p.phn),loc:frmV([p.room&&'Room '+p.room,p.address].filter(Boolean).join(' — ')),examiner:FRM_MD,
+      examdt:n.getFullYear()+'-'+pad(n.getMonth()+1)+'-'+pad(n.getDate())+'T'+pad(n.getHours())+':'+pad(n.getMinutes()),findings:frmV(f.join('\n')),c1:'[__]',c2:'[__]',c3:'[__]',c4:'[__]'};}},
+ umac:{title:'Urgent Medical Assessment Clinic (UMAC) Referral',dest:'Island Health Urgent Medical Assessment Clinic (UMAC — RJH / VGH Victoria)',fields:[{k:'dest',l:'Destination',w:1}].concat(FRM_DEMO,[{k:'phone',l:'Contact phone (for clinic booking)'},{k:'dcdate',l:'Discharge / expected discharge date'},{k:'referrer',l:'Referring hospitalist'},{k:'when',l:'Target follow-up',t:'sel',o:['Within 48–72 hours','Within 1 week','Within 2 weeks']},
+   {k:'reason',l:'Reason for rapid outpatient internal medicine follow-up',t:'area',r:5,w:1},{k:'labs',l:'Pending outpatient labs / imaging',t:'area',w:1},{k:'meds',l:'Current active medications',t:'area',r:5,w:1},{k:'needs',l:'Mobility / interpreter needs',t:'area',w:1}]),
+  build(c){const p=c.p,last=c.notes[0]||'',needs=[p.basics&&p.basics.mobility,p.basics&&p.basics.mobilityNote,p.physio&&p.physio.short].filter(Boolean).join(' — '),lang=p.baseline&&p.baseline.lang;
+    return Object.assign(frmDemo(p),{dest:'Island Health Urgent Medical Assessment Clinic (UMAC — RJH / VGH Victoria)',phone:frmV(p.cell||p.phone),dcdate:frmV(p.discharge&&p.discharge.edd?p.discharge.edd:''),referrer:FRM_MD,when:'Within 1 week',
+      reason:frmV((c.probs.length?'Active problems: '+c.probs.map(x=>x.text).join('; ')+'\n':'')+(last.trim()?'Latest note: '+last.trim().slice(0,500):'')),labs:frmV(c.pend.join('\n')),meds:frmV(c.meds.slice(0,40).map(m=>'- '+m).join('\n')),needs:frmV([needs&&'Mobility: '+needs,lang&&!/english/i.test(lang)&&'Interpreter: '+lang].filter(Boolean).join('\n'))});}},
+ gi:{title:'Gastroenterology / Rapid Endoscopy Referral',dest:'Island Health Gastroenterology / Central Intake (Victoria — RJH / VGH)',fields:[{k:'dest',l:'Destination',w:1},{k:'group',l:'Specific Victoria GI group / physician (optional)',w:1}].concat(FRM_DEMO,[FRM_REF,{k:'phone',l:'Contact phone'},{h:'Request'},
+   {k:'urgency',l:'Urgency',t:'sel',o:['Urgent / Suspected Malignancy','Semi-Urgent','Routine']},{k:'proc',l:'Procedure / consult',t:'sel',o:['GI Consultation','EGD / Gastroscopy','Colonoscopy','EGD + Colonoscopy']},
+   {k:'indic',l:'Clinical indication',t:'area',w:1},{k:'labs',l:'Key labs',t:'area',r:4,w:1},{k:'anti',l:'Antithrombotic / anticoagulant status',t:'chks',o:FRM_ANTI.map(a=>a[0]),w:1},{k:'antinote',l:'Agents / last dose',t:'area',w:1},{k:'imgs',l:'Relevant imaging / prior scope history',t:'area',r:4,w:1}]),
+  build(c){const p=c.p,ind=frmPick([['GI bleed',/melena|hematochezia|\bGI\s*bleed|\bGIB\b|hematemesis|coffee[- ]ground/i],['Iron deficiency anemia',/iron\s+deficiency|\bIDA\b|low\s+ferritin/i],['Dysphagia',/dysphagia/i],['FIT positive',/\bFIT\s*(?:\+|positive)/i],['Abnormal imaging',/(?:thicken\w*|mass|lesion)[^.\n]{0,40}(?:colon|bowel|gastric|stomach|rectal|esoph\w*)|(?:colon|bowel|gastric|rectal)[^.\n]{0,30}(?:mass|thicken\w*|lesion)/i]],c.corpus);
+    const mal=/\b(?:mass|malignan\w+|carcinoma|cancer|weight\s+loss)\b/i.test(c.corpus)&&ind.includes('Abnormal imaging'),an=[],ann=[];FRM_ANTI.forEach(a=>{const m=c.hasMed(a[1]);if(m.length){an.push(a[0]);ann.push(a[0]+': '+m.join('; '));}});
+    const L=(k,re,x)=>k+': '+frmV(c.lab(re));const scope=c.near(/\b(?:colonoscopy|EGD|gastroscopy|endoscopy|sigmoidoscopy)\b/i,2).map(s=>'- '+s);
+    return Object.assign(frmDemo(p),{dest:'Island Health Gastroenterology / Central Intake (Victoria — RJH / VGH)',group:'',referrer:FRM_MD,phone:frmV(p.cell||p.phone),urgency:mal?'Urgent / Suspected Malignancy':ind.some(x=>x==='GI bleed'||x==='Iron deficiency anemia')?'Semi-Urgent':'Routine',proc:/\boutpatient\s+colonoscopy\b/i.test(c.corpus)?'Colonoscopy':/\boutpatient\s+EGD\b/i.test(c.corpus)?'EGD / Gastroscopy':'GI Consultation',
+      indic:frmV(ind.join('; ')),labs:[L('Hgb',/hemoglobin|^hgb\b|^hb\b/i),L('MCV',/\bmcv\b/i),L('Ferritin',/ferritin/i),L('INR',/\binr\b/i),L('Platelets',/platelet|^plt\b/i),L('Albumin',/albumin/i),L('ALT',/^alt\b|alanine/i),L('AST',/^ast\b|aspartate/i),L('ALP',/alk\w*\s*phos|^alp\b/i),L('Bilirubin',/bilirubin/i)].join('\n'),
+      anti:an,antinote:frmV(ann.join('\n')||(c.meds.length?'None on the medication list':'')),imgs:frmV(c.imgLines(/abd|CT|MRI|US|ultrasound|barium|GI/i).concat(scope).join('\n'))});}}
+};
+const frmLabel=f=>f.l;
+function frmValStr(f,v){if(f.t==='chk')return (v?'☑ ':'☐ ')+f.l;if(f.t==='chks'){const a=Array.isArray(v)?v:[];return f.o.map(o=>(a.includes(o)?'☑ ':'☐ ')+o).join('   ');}
+  let s=String(v==null?'':v).trim();if(f.t==='dt'&&s)s=s.replace('T',' ');return s||'[__]';}
+function frmText(id,vals){const F=FRM_FORMS[id],o=[F.title.toUpperCase(),(vals.dest||vals.centre||vals.facility&&id==='mha'&&'Facility: '+vals.facility||''),'Date: '+todayStr()];if(F.note)o.push('('+F.note+')');o.push('');
+  F.fields.forEach(f=>{if(f.h){o.push('','== '+f.h+' ==');return;}if(f.k==='dest'||(id==='bccancer'&&f.k==='centre'))return;
+    if(f.t==='chk')o.push(frmValStr(f,vals[f.k]));else if(f.t==='chks')o.push(f.l+': '+frmValStr(f,vals[f.k]));else{const s=frmValStr(f,vals[f.k]);o.push(f.l+': '+(s.indexOf('\n')>=0?'\n'+s:s));}});
+  if(F.sign)o.push('','Signature: ______________________   Date/Time: ______________'); else o.push('','Referring physician signature: ______________________   Date: ____________');
+  return o.join('\n');}
+/* ---- UI ---- */
+let FRM_T=null,FRM_CUR=null;
+const frmSt=(p,id)=>{p.forms=p.forms||{};return p.forms[id]=p.forms[id]||{};};
+function frmHx(p){try{return pmhxList(p).join('\n');}catch(e){return '';}}
+function frmActive(p){return frmScan(p,frmHx(p));}
+function frmBanner(p){if(!p||p.status!=='active')return '';const m=frmActive(p),o=[];
+  Object.keys(FRM_FORMS).forEach(id=>{if(!m[id])return;const st=(p.forms||{})[id]||{};if(st.done||st.dismissed)return;
+    o.push(`<div class="frmban no-print">📋 Actionable Form Ready: <b>${esc(FRM_NAME[id])}</b> — <button type="button" class="pri sm" onclick="frmOpen('${id}')">Open Form</button> <button type="button" class="sm" onclick="frmDismiss('${id}')">Dismiss</button> <span class="mut">${esc(m[id].src)}: “${esc(m[id].snip)}”</span></div>`);});
+  return o.join('');}
+function frmMenuList(p){const m=p?frmActive(p):{};return Object.keys(FRM_FORMS).map(id=>{const st=(p&&p.forms||{})[id]||{};return `<button type="button" class="sm" style="display:block;width:100%;text-align:left" onclick="frmOpen('${id}')">${st.done?'✓ ':m[id]?'● ':'○ '}${esc(FRM_NAME[id])}</button>`;}).join('');}
+function frmMenu(p){return `<details class="frmmenu no-print" style="display:inline-block;position:relative"><summary class="btnlike" style="cursor:pointer;display:inline-block;padding:3px 8px;border:1px solid #bbb;border-radius:5px">📋 Forms ▾</summary><div id="frmMenuList" style="position:absolute;z-index:6;background:#fff;border:1px solid #bbb;border-radius:6px;padding:4px;min-width:330px;box-shadow:0 3px 10px rgba(0,0,0,.2)">${frmMenuList(p)}<div class="mut" style="font-size:11px;padding:2px 4px">● trigger found · ✓ completed</div></div></details>`;}
+function frmBannerRefresh(){const p=curP(),el=document.getElementById('frmBanner');if(!p||!el)return;el.innerHTML=frmBanner(p);const m=document.getElementById('frmMenuList');if(m){const t=m.querySelector('div');m.innerHTML=frmMenuList(p)+(t?t.outerHTML:'');}}
+function frmDismiss(id){const p=curP();if(!p)return;frmSt(p,id).dismissed=true;save();frmBannerRefresh();}
+document.addEventListener('input',e=>{const t=e.target;if(!t||!t.closest||t.closest('#frmModal')||t.closest('#fnDrawer'))return;clearTimeout(FRM_T);FRM_T=setTimeout(frmBannerRefresh,700);});
+function frmField(f,v){const l=esc(f.l||''),req=f.req?'<span style="color:#c00"> *</span>':'',bad=f.req&&(f.t==='chk'?!v:!String(v||'').trim())?' style="outline:2px solid #e66"':'';
+  if(f.t==='area')return `<label class="frmf w">${l}${req}<textarea rows="${f.r||3}" oninput="frmSet('${f.k}',this.value)">${esc(v||'')}</textarea></label>`;
+  if(f.t==='sel'||f.t==='yn'){const o=f.t==='yn'?['Yes','No']:f.o;return `<label class="frmf ${f.w?'w':''}">${l}${req}<select${bad} onchange="frmSet('${f.k}',this.value)"><option value=""></option>${o.map(x=>`<option ${x===v?'selected':''}>${esc(x)}</option>`).join('')}</select></label>`;}
+  if(f.t==='chk')return `<label class="frmf w"${bad}><input type="checkbox" ${v?'checked':''} onchange="frmSet('${f.k}',this.checked)"> ${l}${req}</label>`;
+  if(f.t==='chks'){const a=Array.isArray(v)?v:[];return `<div class="frmf w">${l}<div>${f.o.map((o,i)=>`<label style="margin-right:10px"><input type="checkbox" ${a.includes(o)?'checked':''} onchange="frmChk('${f.k}',${i},this.checked)"> ${esc(o)}</label>`).join('')}</div></div>`;}
+  return `<label class="frmf ${f.w?'w':''}">${l}${req}<input type="${f.t==='dt'?'datetime-local':'text'}" value="${esc(v||'')}" oninput="frmSet('${f.k}',this.value)"></label>`;}
+function frmPrintHtml(id,vals){const F=FRM_FORMS[id],h=[`<h1>${esc(F.title)}</h1>`,`<div class="frmsub">${esc(vals.dest||vals.centre||(id==='mha'?'Facility: '+(vals.facility||'[__]'):''))}</div><div class="frmsub">Date: ${esc(todayStr())}</div>`,F.note?`<div class="frmsub"><i>${esc(F.note)}</i></div>`:'','<div class="frmgrid">'];
+  F.fields.forEach(f=>{if(f.h){h.push(`<h2>${esc(f.h)}</h2>`);return;}if(f.k==='dest'||(id==='bccancer'&&f.k==='centre')||(id==='mha'&&f.k==='facility'))return;const v=vals[f.k],w=f.t==='area'||f.t==='chks'||f.t==='chk'||f.w;
+    const miss=f.req&&(f.t==='chk'?!v:!String(v||'').trim());
+    h.push(`<div class="${w?'c2':''}">${f.t==='chk'?'':'<b>'+esc(f.l)+':</b> '}${esc(frmValStr(f,v)).replace(/\n/g,'<br>')}${miss?' <b style="color:#c00">REQUIRED — not completed</b>':''}</div>`);});
+  h.push('</div>',F.sign?'<div class="frmsig">Signature: ______________________________ &nbsp; Date/Time: ____________________</div>':'<div class="frmsig">Referring physician signature: ______________________________ &nbsp; Date: ____________</div>');return h.join('');}
+function frmRender(){const p=curP();if(!p||!FRM_CUR)return;const id=FRM_CUR,F=FRM_FORMS[id],st=frmSt(p,id),m=document.getElementById('frmModal');
+  m.querySelector('#frmTitle').textContent=F.title;m.querySelector('#frmDoneBox').checked=!!st.done;
+  m.querySelector('#frmEdit').innerHTML='<div class="frmg">'+F.fields.map(f=>f.h?`<h3 style="grid-column:1/-1;margin:6px 0 0">${esc(f.h)}</h3>`:frmField(f,st.vals[f.k])).join('')+'</div>'+(F.note?`<div class="mut">${esc(F.note)}</div>`:'');
+  frmPrintRefresh();}
+function frmPrintRefresh(){const p=curP();if(!p||!FRM_CUR)return;document.getElementById('frmPrint').innerHTML=frmPrintHtml(FRM_CUR,frmSt(p,FRM_CUR).vals);}
+function frmSet(k,v){const p=curP();if(!p||!FRM_CUR)return;frmSt(p,FRM_CUR).vals[k]=v;save();frmPrintRefresh();}
+function frmChk(k,i,on){const p=curP();if(!p||!FRM_CUR)return;const F=FRM_FORMS[FRM_CUR],f=F.fields.find(x=>x.k===k),vals=frmSt(p,FRM_CUR).vals,a=(vals[k]||[]).slice(),o=f.o[i];
+  const j=a.indexOf(o);if(on&&j<0)a.push(o);if(!on&&j>=0)a.splice(j,1);vals[k]=a;save();frmPrintRefresh();}
+async function frmBuild(p,id){let fd=null;try{fd=await tplFhirData(p);}catch(e){}return FRM_FORMS[id].build(frmCtx(p,fd));}
+async function frmOpen(id,force){const p=curP();if(!p||!FRM_FORMS[id])return;const st=frmSt(p,id);
+  if(!st.vals||force){st.vals=await frmBuild(p,id);save();}
+  let m=document.getElementById('frmModal');if(!m){m=document.createElement('div');m.id='frmModal';m.innerHTML=`<div class="frmbox"><div class="frmnoprint frmbar"><b id="frmTitle" style="flex:1"></b><button type="button" class="pri" onclick="window.print()">Print / Save PDF</button><button type="button" onclick="frmCopy()">Copy Form Text</button><button type="button" onclick="frmRefill()" title="Rebuild from the chart (replaces your edits)">Refresh from chart</button><label><input type="checkbox" id="frmDoneBox" onchange="frmDone(this.checked)"> Completed</label><button type="button" class="x" onclick="frmClose()">✕</button></div><div id="frmEdit" class="frmnoprint"></div><div id="frmPrint" class="frmprint"></div></div>`;document.body.appendChild(m);}
+  FRM_CUR=id;m.classList.remove('hidden');document.body.classList.add('frmp');frmRender();}
+function frmClose(){const m=document.getElementById('frmModal');if(m)m.classList.add('hidden');document.body.classList.remove('frmp');FRM_CUR=null;frmBannerRefresh();}
+function frmDone(on){const p=curP();if(!p||!FRM_CUR)return;frmSt(p,FRM_CUR).done=!!on;save();toast(on?'Marked completed.':'Marked not completed.');}
+function frmRefill(){const p=curP();if(!p||!FRM_CUR||!confirm('Rebuild this form from the chart? Your edits on it will be replaced.'))return;const id=FRM_CUR;frmOpen(id,true);}
+async function frmCopy(){const p=curP();if(!p||!FRM_CUR)return;const t=frmText(FRM_CUR,frmSt(p,FRM_CUR).vals);
+  try{await navigator.clipboard.writeText(t);}catch(e){const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');}catch(_){}ta.remove();}toast('Form text copied.');}
+/* ---- end Actionable forms ---- */
 /* ---- Discharge criteria evaluator (Daily notes + active problems + Discharge barriers + To-do + lines). Deterministic keyword rules, UI only:
    nothing here is added to handover / discharge text. Manual overrides are stored in p.dcrit.ov = {criterionId: true|false} (saved with the patient).
    Rules are unverified decision support; check local protocols. ---- */
