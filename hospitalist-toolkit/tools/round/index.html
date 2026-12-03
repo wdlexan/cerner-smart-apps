@@ -116,6 +116,8 @@ table.mt tr.mchg td{background:#fdecea}
 .ppills{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}.ppill{border:2px solid var(--c);color:var(--c);background:#fff;border-radius:16px;padding:4px 16px;font:inherit;font-weight:600;cursor:pointer}.ppill.on{background:var(--c);color:#fff}.ppill small{font-weight:400;opacity:.85}.psum{background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin-bottom:8px;display:flex;flex-direction:column;gap:4px}.pbadge{display:inline-block;border:1px solid;border-radius:12px;padding:0 8px;font-size:12px;font-weight:600;cursor:pointer;margin:0 4px 2px 0;white-space:nowrap}
 .fallpill{display:inline-block;background:#fee2e2;border:1px solid #dc2626;color:#991b1b;border-radius:12px;padding:0 9px;font-size:12px;font-weight:700;cursor:pointer;margin:0 4px 2px 0;white-space:nowrap}.fallrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
 .labv{cursor:pointer;border-bottom:1px dashed var(--mut)}.labv:hover,.labv:focus{background:var(--acc2);outline:none}.labin{padding:1px 4px;font:inherit;width:auto}
+.nhxbox{margin:4px 0 2px}.nhxbox>label{font-size:12px;font-weight:600}.nhxrow{display:flex;gap:6px;align-items:flex-start}.nhxrow textarea{flex:1;min-width:0;border:1px solid var(--line);border-radius:6px;padding:4px 6px;font-size:12px;resize:vertical}.nhxbtns{display:flex;flex-direction:column;gap:4px}
+.nhxstrip{margin:6px 0;border:1px solid var(--line);border-radius:6px;padding:4px 8px;background:#fafbfc;font-size:12px}.nhxstrip summary{cursor:pointer}.nhxl{margin:3px 0}.nhxl>b{display:inline-block;min-width:118px;color:var(--mut)}.nhxl ul{margin:2px 0 0;padding-left:130px}
 .bsgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:6px 10px;margin:6px 0}.bsgrid .f{font-size:12px}.bsgrid select{width:100%}.bschips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}.bschip{cursor:pointer;font:inherit;font-size:12px;border-radius:14px;padding:3px 10px;background:#fff;border:1px solid var(--line);color:var(--ink)}.bschip.on{background:#fee2e2;border-color:#dc2626;color:#991b1b;font-weight:600}.bshi{background:#fef2f2;border:1px solid #fecaca;border-left:5px solid #dc2626;border-radius:8px;padding:6px 10px;margin:6px 0;font-size:13px;color:#991b1b}
 </style>
 <script src="../../js/diagnosis-templates.js?v=20261202e"></script>
@@ -123,7 +125,8 @@ table.mt tr.mchg td{background:#fdecea}
 <script src="../../js/physio-tracker.js?v=20261202g"></script>
 <script src="../../js/discharge-barriers.js?v=20261202h"></script>
 <script src="../../js/followup-needed.js?v=20261202b"></script>
-<script src="../../js/baseline-sdoh.js?v=20261202h"></script>
+<script src="../../js/baseline-sdoh.js?v=20261202j"></script>
+<script src="../../js/nursing-hx.js?v=20261202j"></script>
 </head>
 <body>
 <header>
@@ -2050,10 +2053,27 @@ function bsCard(p){if(!window.BS)return '';const b=BS.state(p);
      <div class="actions"><button type="button" class="pri" onclick="bsExtract()">Extract Baseline &amp; SDOH</button><button type="button" class="sm" onclick="bsClear()">Clear card</button><span class="mut">Also runs when you paste or click away. Keyword reading only, so check each choice.</span></div>
      ${BS.highRisk(p)?'<div class="bshi">⚠️ Lives alone + needs ADL help + no home care: added to Barriers to Discharge and Follow-Up Needed (Social Work consult, home care referral).</div>':''}
      <div class="mut" style="font-weight:600;margin-top:6px">A. Pre-admission functional baseline</div>
-     <div class="bsgrid">${BS.FIELDS.map(sel).join('')}</div>
+     <div class="nhxbox"><label class="mut" for="nhxRaw">Paste Nursing Admission Hx</label><div class="nhxrow"><textarea id="nhxRaw" data-b="baseline.nhxRaw" rows="2" placeholder="Paste Cerner 'Admission History Adult' text here...">${esc(b.nhxRaw||'')}</textarea><div class="nhxbtns"><button type="button" class="sm pri" onclick="nhxExtract()">Extract Nursing Hx</button><button type="button" class="sm" onclick="nhxClear()">Clear</button></div></div></div>
+     <div class="bsgrid">${BS.FIELDS.map(sel).join('')}</div>${nhxStrip(p)}
      <div class="mut" style="font-weight:600;margin-top:6px">B. Core SDOH barriers</div>
      <div class="bschips">${BS.CHIPS.map(chip).join('')}${b.sdoh.lang?`<input data-b="baseline.lang" value="${esc(b.lang)}" placeholder="Language (e.g. Punjabi)" style="width:170px" aria-label="Interpreter language">`:''}</div>
      <div class="mut" style="margin-top:6px;font-size:12px">${(b.falls===BS.FIELDS[7][2][1]||b.falls===BS.FIELDS[7][2][2])?'1+ fall in 6 months turns on High Fall Risk and the Watch for reminder. ':''}Active chips and high-risk combinations add items to Barriers to Discharge and Follow-Up Needed on the Discharge tab; the discharge note gets a "Baseline &amp; Social:" line.</div>`);}
+/* ---- Nursing Admission Hx (Cerner "Admission History Adult") paste box inside section A: reader in ../../js/nursing-hx.js (window.NH / parseCernerAdmissionHistory); text in p.baseline.nhxRaw, strip data in p.baseline.nhx ---- */
+function nhxStrip(p){if(!window.BS)return '';const x=BS.state(p).nhx;if(!x)return '';const fl=x.flags||{},ph=x.pharmacy||{},im=x.immun||{},dash='<span class="mut">—</span>';
+  const badges=[fl.alc?'<span class="badge red">ALC / LLOS risk</span>':'',fl.unsafe?'<span class="badge amb">Worry / feels unsafe at home</span>':'',fl.mood?'<span class="badge amb">Felt sad / anxious</span>':'',fl.poly?'<span class="badge">&gt;5 prescribed meds</span>':''].filter(Boolean).join('')||'<span class="mut">None flagged</span>';
+  const phar=[ph.name,ph.phone&&('Ph '+ph.phone),ph.fax&&('Fax '+ph.fax),ph.location].filter(Boolean).map(esc).join(' · ');
+  const elim=(x.elimination||[]).map(esc).join(', ');
+  const proc=(x.procedures||[]).map(o=>`<li><b>${esc(o.dt||'date ?')}</b> — ${esc(o.name||'(no name)')}${o.comments?` <span class="mut">${esc(o.comments)}</span>`:''}</li>`).join('');
+  return `<details class="nhxstrip" open><summary><b>Nursing Admission Hx summary</b> <span class="mut">(read ${esc(x.at||'')}; check against the chart)</span></summary>
+    <div class="nhxl"><b>ALC / home safety</b> ${badges}</div>
+    <div class="nhxl"><b>Outpatient pharmacy</b> ${phar||dash}</div>
+    <div class="nhxl"><b>Pain</b> ${x.pain?esc(x.pain):dash} &nbsp; <b>Bladder / bowel</b> ${elim||dash}</div>
+    <div class="nhxl"><b>Immunizations</b> Tetanus: ${im.tetanus?esc(im.tetanus):dash} · Influenza: ${im.flu?esc(im.flu):dash}</div>
+    <div class="nhxl"><b>Procedure history</b>${proc?`<ul>${proc}</ul>`:' '+dash}</div></details>`;}
+function nhxExtract(){const p=curP();if(!p||!window.NH||!window.BS)return;const b=BS.state(p);if(!String(b.nhxRaw||'').trim()){toast('Paste the nursing admission history first.');return;}
+  const r=NH.parse(b.nhxRaw);if(!r.found){toast('Nothing recognised: paste the Cerner "Admission History Adult" text (Question : Answer lines).');return;}
+  const n=NH.apply(p,r);save();renderMain();toast('Nursing Hx: '+n+' dropdown'+(n===1?'':'s')+' changed, summary strip updated. Check each choice.');}
+function nhxClear(){const p=curP();if(!p||!window.NH)return;NH.clear(p);save();renderMain();toast('Nursing Hx box and summary cleared (the dropdowns were left as they are).');}
 function bsChip(k){const p=curP();if(!p||!window.BS)return;BS.toggle(p,k);save();renderMain();}
 function bsExtract(auto){const p=curP();if(!p||!window.BS)return;const b=BS.state(p);bsDone[p.id]=b.raw;if(!String(b.raw||'').trim()){if(!auto)toast('Paste a social / baseline note first.');return;}
   const r=BS.apply(p,b.raw);save();renderMain();toast(r.changed?'Baseline & SDOH: '+r.fields+' choice'+(r.fields===1?'':'s')+', '+r.chips+' chip'+(r.chips===1?'':'s')+' read from the note. Check them.':(auto?'Baseline & SDOH: nothing new in that text.':'Nothing new found in that text.'));}

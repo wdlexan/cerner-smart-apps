@@ -1,6 +1,6 @@
 /* "Baseline & Social (SDOH)" logic for the Rounding notebook's Basics tab (no DOM).
    Loaded by tools/round/index.html as <script src="../../js/baseline-sdoh.js">; sets window.BS and, under Node, module.exports.
-   State is p.baseline = { raw, living, home, care, aid, adl, meds, cog, falls, driving, sdoh:{housing,food,transport,cost,lang,literacy,safety}, lang, summary }
+   State is p.baseline = { raw, nhxRaw (pasted nursing admission Hx), nhx (its summary-strip data, see nursing-hx.js), living, home, care, aid, adl, meds, cog, falls, driving, sdoh:{housing,food,transport,cost,lang,literacy,safety}, lang, summary }
    (saved in localStorage 'rounding-notebook-v1' and in its JSON export; summary is the "Baseline & Social:" line, kept up to date so notebook-open.js / TKSyncNotebook can copy it).
    extract(text) reads a pasted social / baseline / SW note by keywords (negated phrases like "no food insecurity" are ignored). Everything is keyword-based decision support (UNVERIFIED):
    check the dropdowns and chips by hand. Other modules read this through fallReason / barrierLines / followLines / summary / physioLine. */
@@ -24,7 +24,7 @@
     ["lang", "Language / Interpreter Needed"], ["literacy", "Low Health Literacy / Teach-Back"], ["safety", "Personal / Home Safety Risk"]
   ];
   const OPT = {}; BS.FIELDS.forEach(([k, , o]) => (OPT[k] = o));
-  BS.blank = () => ({ raw: "", living: "", home: "", care: "", aid: "", adl: "", meds: "", cog: "", falls: "", driving: "", sdoh: {}, lang: "", summary: "" });
+  BS.blank = () => ({ raw: "", living: "", home: "", care: "", aid: "", adl: "", meds: "", cog: "", falls: "", driving: "", sdoh: {}, lang: "", summary: "", nhxRaw: "", nhx: null });
   BS.state = (p) => { const b = p.baseline && typeof p.baseline === "object" ? p.baseline : (p.baseline = BS.blank()); if (!b.sdoh || typeof b.sdoh !== "object") b.sdoh = {}; return b; };
   const uniq = (a) => a.filter((x, i) => a.indexOf(x) === i);
 
