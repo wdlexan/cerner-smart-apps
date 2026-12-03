@@ -101,6 +101,18 @@
         "- Stroke risk: CHA2DS2-VASc [__]; bleeding risk [__]; anticoagulation [__]",
         "- Rhythm control / cardioversion: [__] (onset < 48 h vs anticoagulated >= 3 wk or TEE)",
         "- Plan: telemetry; IV to PO rate control [__]; cardiology follow-up [__]"].join("\n") },
+    { id: "pe", title: "Pulmonary Embolism (2026 AHA/ACC category A-E + R)", category: "Respiratory",
+      keywords: ["pulmonary embolism", "pulmonary embolus", "pulmonary emboli", "ctpa", "saddle embolus"],
+      body: [
+        "- 2026 AHA/ACC category: [A / B1 / B2 / C1-C3 / D1-D2 / E1-E2] | R modifier: [R if hypoxemic / on O2] | Auto-sPESI [__]",
+        "- sPESI inputs: age [__] (>80), cancer [__], CHF / COPD / chronic lung disease [__], HR [__] (>=110), SBP [__] (<100), SpO2 [__] (<90%)",
+        "- Diagnostic imaging (CTPA / V/Q): [Verify CTPA or V/Q result]",
+        "- Biomarkers & echo: troponin [__], BNP / NT-proBNP [__], lactate [__], echo RV function [__]",
+        "- Disposition: [Outpatient / early discharge vs ward vs step-down / ICU / PERT]",
+        "- Hestia screen: bleeding risk [__], eGFR [__] (need >= 30), O2 need [__], DOAC coverage / home support [__]",
+        "- Provoked vs unprovoked: provoking factors [__]",
+        "- Anticoagulation: [apixaban 10 mg BID x7d then 5 mg BID / rivaroxaban 15 mg BID x21d then 20 mg daily / LMWH / UFH]",
+        "- Follow-up: [thrombosis clinic / PCP]; duration / cancer-associated plan [__]"].join("\n") },
     { id: "diabetes", title: "Diabetes Mellitus", category: "Endocrine",
       keywords: ["dm", "dm2", "dm1", "t2dm", "t1dm", "diabetes", "diabetic", "hyperglycemia"],
       body: [
@@ -544,6 +556,146 @@
     { re: /^- Type \/ A1c:/, vals: (d) => [d.dmType, d.a1c] },
     { re: /^- Home meds:/, vals: (d) => [d.medsText] }
   ];
+  /* ---------- Pulmonary embolism: imaging search (CTPA / CT chest / V/Q), sPESI, 2026 AHA/ACC clinical category A-E + R ----------
+     peContext(ctx) reads the same ctx as populateTemplate. Extra FHIR input: fhirData.reports = [{ kind: "DiagnosticReport" | "DocumentReference", title, date, text }] and
+     fhirData.birthDate / fhirData.conditions (see TKFhirData in notebook-open.js). Order (Data Priority Rule): FHIR first, then the pasted admission note.
+     The category is a SUGGESTION from keyword + threshold rules (unverified decision support): C1 = no RV strain and no raised biomarker (sPESI >= 1 only), C2 = one of RV strain /
+     raised biomarker, C3 = both; D1 = transient hypotension (or latest SBP < 90 without pressors: confirm transient vs persistent), D2 = normotensive shock / hypoperfusion
+     (lactate >= 2 mmol/L, oliguria, cold extremities), E1 = persistent hypotension / pressors / cardiogenic shock, E2 = refractory shock / arrest. Check the current guideline and local protocol. */
+  const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const fmtMD = (t) => { const d = new Date(t); return MONTHS[d.getUTCMonth()] + " " + d.getUTCDate(); };
+  const negBefore = (s, i) => /\b(?:no|not|without|denies|denied|negative for|absence of|ruled out|nil|never|free of)\b[^.\n;]{0,40}$/i.test(s.slice(Math.max(0, i - 45), i));
+  /* first match of re in txt that is not negated ("no cancer", "denies chest pain"); returns the matched text or null */
+  const firstTerm = (txt, re) => { const g = new RegExp(re.source, "gi"); let m; while ((m = g.exec(txt))) { if (!negBefore(txt, m.index)) return m[0]; if (!m[0]) g.lastIndex++; } return null; };
+  const PE_CANCER = /\b(?:cancer|carcinoma|malignan\w*|metasta\w*|lymphoma|leuk[a]?emia|myeloma|adenocarcinoma|sarcoma|melanoma|glioblastoma|chemotherapy)\b/;
+  const PE_CARDIOPULM = /\b(?:chf|heart failure|hfref|hfpef|copd|emphysema|chronic bronchitis|chronic lung disease|chronic respiratory failure|interstitial lung disease|pulmonary fibrosis|home o2|home oxygen)\b|\bILD\b/;
+  const PE_SYMPTOMS = /\b(?:dyspnea|dyspnoea|shortness of breath|SOB|chest pain|pleuritic|syncope|presyncope|hemoptysis|palpitations)\b/;
+  const PE_IMG_RE = /\b(CTPA|CT\s+pulmonary\s+angio\w*|pulmonary\s+embol\w+\s+protocol|PE\s+protocol|CT\s+PE|CT\s+(?:scan\s+)?(?:of\s+the\s+)?(?:chest|thorax)|V\s*\/\s*Q|VQ\s+scan|ventilation\s*[\/-]?\s*perfusion|lung\s+scan)\b/gi;
+  const PE_CLOT = [["saddle", /\bsaddle\b/], ["main PA", /\bmain\s+(?:pulmonary\s+)?arter\w*|\bmain\s+PA\b|\bcentral\s+(?:pulmonary\s+)?(?:emboli|embol\w*|clot)/], ["lobar", /\blobar\b/], ["segmental", /\bsegmental\b/], ["subsegmental", /\bsub-?segmental\b/]];
+  const PE_RV_POS = /\bRV\s+strain\b|\bright\s+(?:heart|ventric\w+)\s+strain\b|\bRV\s*\/\s*LV[^.\n;]{0,25}?(?:>|≥|>=|greater than)\s*1(?:\.\d+)?\b|\b(?:inter)?ventricular\s+septum[^.\n;]{0,30}(?:flatten\w*|bow\w*)|\bseptal\s+(?:flattening|bowing)|\b(?:RV|right ventric\w+)\s+(?:dilat\w+|enlarge\w+|dysfunction)|\bdilat\w+\s+(?:right ventric\w+|RV)\b|\bcontrast\s+reflux\b/;
+  const PE_RV_NEG = /\bno\s+(?:evidence\s+of\s+|CT\s+evidence\s+of\s+|signs?\s+of\s+)?(?:RV|right\s+(?:heart|ventricular))\s+(?:strain|dilat\w+|dysfunction)|\bwithout\s+(?:evidence\s+of\s+)?(?:RV|right\s+(?:heart|ventricular))\s+strain|\bnormal\s+(?:RV|right\s+ventric\w+)|\bRV\s*\/\s*LV[^.\n;]{0,25}?(?:<|≤|<=|less than)\s*1(?:\.0)?\b|\bno\s+(?:interventricular\s+)?septal\s+(?:flattening|bowing)/i;
+  const PE_NOPE = /\bno\s+(?:\w+\s+){0,3}(?:pulmonary\s+embol\w+|PE\b|filling\s+defects?|emboli\b)|\bnegative\s+for\s+(?:acute\s+)?(?:pulmonary\s+)?embol\w+|\bno\s+evidence\s+of\s+(?:acute\s+)?(?:pulmonary\s+)?(?:embol\w+|thromb\w+)/i;
+  const PE_VQ_RESULT = /\b(?:very\s+low|low|intermediate|high)\s+probability\b|\bnormal\s+(?:perfusion|scan|study|V\s*\/\s*Q)\b|\b(?:unmatched|mismatched)\s+(?:perfusion\s+)?defects?\b|\bno\s+(?:perfusion\s+)?(?:mismatch|defects?)\b/i;
+  const PE_NOT_DONE_AFTER = /^\W{0,3}(?:ordered|pending|to be\b|requested|planned|scheduled|not\s+(?:done|performed|possible)|contraindicated|unavailable|recommended|will\b|if\b|vs\b|versus)/i;
+  const PE_NOT_DONE_BEFORE = /(?:ordered|will\s+(?:get|have)|to\s+get|rule\s+out|r\/o|consider\w*|recommend\w*|suggest\w*|awaiting|pending|needs?|requested|\bif)\W{0,3}$/i;
+  const PE_DATE_RE = /\b(\d{4})-(\d{2})-(\d{2})\b|\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?\b/i;
+  /* all CTPA / CT chest / V/Q results in one text, as { modality, date, clot, rv, found } */
+  function peScanImaging(text, o) {
+    const hits = [], g = new RegExp(PE_IMG_RE.source, "gi"); let m;
+    while ((m = g.exec(text))) {
+      const before = text.slice(Math.max(0, m.index - 35), m.index), after = text.slice(m.index + m[0].length, m.index + m[0].length + 70);
+      if (PE_NOT_DONE_AFTER.test(after) || PE_NOT_DONE_BEFORE.test(before)) continue;
+      let win = text.slice(m.index, m.index + (o.fhir ? 1800 : 700)); if (!o.fhir) win = win.split(/\n\s*\n/)[0];
+      const isVQ = /V\s*\/\s*Q|VQ|ventilation|lung\s+scan/i.test(m[0]), isChest = /CT\s+(?:scan\s+)?(?:of\s+the\s+)?(?:chest|thorax)/i.test(m[0]);
+      if (isChest && !/\bembol\w*|\bPE\b|filling\s+defect|thromb\w+|\bclot\b/i.test(win)) continue;           // a chest CT that never mentions PE is not a PE study
+      const modality = isVQ ? "V/Q scan" : isChest ? "CT chest" : "CTPA";
+      let clot = null;
+      if (isVQ) { const v = win.match(PE_VQ_RESULT); clot = v ? v[0].toLowerCase().replace(/\s+/g, " ") : null; }
+      else { const names = PE_CLOT.filter((x) => firstTerm(win, x[1])).map((x) => x[0]); clot = names.length ? names.join(" + ") : (PE_NOPE.test(win) ? "no PE" : null); }
+      let rv = null; const pos = firstTerm(win, PE_RV_POS);
+      if (pos) rv = /^RV\s+strain$/i.test(pos) ? "RV strain" : "RV strain (" + pos.replace(/\s+/g, " ").trim() + ")";
+      else { const rm = win.match(/\bRV\s*\/\s*LV[^0-9.\n;]{0,30}(\d(?:\.\d+)?)/i);
+        if (rm && +rm[1] > 1) rv = "RV strain (RV/LV " + rm[1] + ")"; else if (PE_RV_NEG.test(win) || (rm && +rm[1] <= 1)) rv = "no RV strain"; }
+      let date = o.date || null;
+      if (!date) { const d = (text.slice(Math.max(0, m.index - 40), m.index + 120)).match(PE_DATE_RE);
+        if (d) date = d[1] ? MONTHS[+d[2] - 1] + " " + +d[3] : d[4][0].toUpperCase() + d[4].slice(1, 3).toLowerCase() + " " + +d[5]; }
+      if (!(clot || rv || date || o.fhir)) continue;                                    // a bare mention with no result and no date is not a study
+      hits.push({ modality, date, clot, rv, found: !!(clot || rv), t: o.t || 0, src: o.fhir ? "fhir" : "note" });
+    }
+    return hits;
+  }
+  function peImaging(ctx, txt) {
+    const reports = ((ctx.fhirData || {}).reports || []).filter((r) => r && (r.text || r.title)).map((r) => ({ text: (r.title ? r.title + ": " : "") + (r.text || ""), t: Date.parse(r.date || "") || 0 }))
+      .sort((a, b) => b.t - a.t);
+    let hits = [];
+    reports.forEach((r) => { hits = hits.concat(peScanImaging(r.text, { fhir: true, t: r.t, date: r.t ? fmtMD(r.t) : null })); });
+    hits = hits.concat(peScanImaging(txt, {}));
+    const h = hits.find((x) => x.found) || hits[0]; if (!h) return null;
+    return { hit: h, text: [h.modality, h.date || "date [__]", h.clot || (h.modality === "V/Q scan" ? "result [__]" : "clot location [__]"), h.rv || "RV status [__]"].join(", ") };
+  }
+  /* RV function from an echo / POCUS line: { text, abnormal } */
+  function peEchoRV(txt) {
+    const segs = txt.split(/\n|(?<=[.;])\s+/);
+    for (const s of segs) {
+      if (!/\b(?:echo(?:cardiogram)?|TTE|POCUS|TAPSE|RV function)\b/i.test(s)) continue;
+      const m = s.match(/\b(?:RV|right\s+ventric\w*|TAPSE)\b[^.\n;]*/i); if (!m) continue;
+      const t = trimPhrase(m[0]).slice(0, 90);
+      const abn = /\b(?:dilat\w+|enlarg\w+|dysfunction|hypokine\w+|(?:mildly|moderately|severely)?\s*reduced|impaired|McConnell|D-?shap\w+|flatten\w+)\b/i.test(t) && !/\bno\b|\bwithout\b/i.test(t);
+      const norm = /\b(?:normal|preserved)\b/i.test(t);
+      return { text: t, abnormal: abn && !norm ? true : norm ? false : null };
+    }
+    return null;
+  }
+  const PE_PROVOKERS = [
+    ["recent surgery", /\b(?:post-?op(?:erative)?|surgery|arthroplasty|THA|TKA|hip\s+(?:replacement|fracture)|ORIF)\b/, true], ["immobilization / bed rest", /\b(?:immobili[sz]\w+|bed\s?rest|cast\b|long\s+(?:flight|haul)|prolonged\s+travel)\b/, true],
+    ["trauma / fracture", /\b(?:trauma|fracture|fall with)\b/, true], ["hormone therapy", /\b(?:estrogen|OCP|oral\s+contraceptive|HRT|hormone\s+therapy|testosterone|tamoxifen)\b/, false],
+    ["pregnancy / postpartum", /\b(?:pregnan\w+|postpartum|post-partum)\b/, false], ["active cancer", PE_CANCER, false], ["central line / PICC", /\b(?:PICC|central\s+line|indwelling\s+catheter)\b/, false]];
+  function peContext(ctx) {
+    const adm = String(ctx.admissionText || ""), prob = String(ctx.problemListText || ""), txt = adm + "\n" + prob, fd = ctx.fhirData || {}, now = ctx.now || Date.now(), g = generalContext(ctx), c = {};
+    const condText = (fd.conditions || []).map((x) => x && x.text).filter(Boolean).join("\n"), hx = txt + "\n" + condText, pmhKnown = !!(adm.trim() || condText);
+    // age: note first ("82 y/o", "age 82", "82F"), then the chart's birth date
+    let age = null; const am = txt.match(/\b(\d{2,3})\s*[- ]?\s*(?:y\/?o|yo|y\.o\.|years?[- ]old|yr[- ]?old)\b/i) || txt.match(/\bage\s*[:\-]?\s*(\d{2,3})\b/i) || txt.match(/\b(\d{2,3})\s*(?:M|F|male|female)\b/);
+    if (am && +am[1] >= 16 && +am[1] <= 120) age = +am[1];
+    else if (fd.birthDate && Date.parse(fd.birthDate)) age = Math.floor((now - Date.parse(fd.birthDate)) / 31557600000);
+    const hr = g.hr ? numOf(g.hr.v) : null, sbp = g.bp ? +g.bp.v.split("/")[0] : null, spo2 = g.spo2 ? numOf(g.spo2.v) : null;
+    const cancer = pmhKnown ? !!firstTerm(hx, PE_CANCER) : null, cp = pmhKnown ? !!firstTerm(hx, PE_CARDIOPULM) : null;
+    const comps = [["age", age == null ? null : age > 80], ["cancer", cancer], ["chronic cardiopulmonary disease", cp], ["HR", hr == null ? null : hr >= 110], ["SBP", sbp == null ? null : sbp < 100], ["SpO2", spo2 == null ? null : spo2 < 90]];
+    const score = comps.filter((x) => x[1] === true).length, missing = comps.filter((x) => x[1] == null).map((x) => x[0]);
+    const pt = (v, flag, fmt) => (v == null ? null : (fmt ? fmt(v) : String(v)) + (flag ? " (+1)" : ""));
+    c.l2 = [pt(age, age > 80), cancer == null ? null : cancer ? "yes (+1)" : "no", cp == null ? null : cp ? "yes (+1)" : "no", pt(hr, hr >= 110), pt(sbp, sbp < 100), pt(spo2, spo2 < 90, (v) => v + "%")];
+    // imaging, biomarkers, echo
+    const img = peImaging(ctx, txt); c.l3 = [img && img.text];
+    const echo = peEchoRV(txt), rvImg = img && img.hit.rv ? /^RV strain/.test(img.hit.rv) : null, rvPos = rvImg === true || (echo && echo.abnormal === true), rvNeg = !rvPos && (rvImg === false || (echo && echo.abnormal === false));
+    const unit = (x) => (x && (/(ng\/L|pg\/mL|ng\/mL|ug\/L|µg\/L|mcg\/L)/i.exec(x.s) || [])[1]) || "";
+    let trop = null; if (g.troponin) { const v = numOf(g.troponin.v), u = unit(g.troponin); trop = /ng\/L/i.test(u) ? v > 14 : /ng\/mL|ug\/L|µg\/L|mcg\/L/i.test(u) ? v > 0.04 : null; }
+    if (firstTerm(txt, /\b(?:hs-?)?troponin\w*\s*(?:was\s+|is\s+)?(?:elevated|positive|raised)\b/)) trop = true;
+    let bnp = null; if (g.bnp) { const v = numOf(g.bnp.v); bnp = /^NT/i.test(g.bnp.s) ? v > 600 : v > 100; }
+    if (firstTerm(txt, /\b(?:NT-?pro-?)?BNP\s*(?:was\s+|is\s+)?(?:elevated|raised)\b/)) bnp = true;
+    const bio = trop === true || bnp === true ? true : trop === false || bnp === false ? false : null;
+    const lact = g.lactate ? numOf(g.lactate.v) : null;
+    c.l4 = [g.troponin ? g.troponin.s : null, g.bnp ? g.bnp.s : null, g.lactate ? g.lactate.v + " mmol/L" + g.lactate.s.slice(g.lactate.v.length) : null, echo ? echo.text : null];
+    // hemodynamics / hypoxemia
+    const arrest = firstTerm(txt, /\bcardiac arrest|\bPEA arrest|\bROSC\b|\brefractory shock|\bcode blue\b/), pressor = firstTerm(txt, /\bcardiogenic shock|\bobstructive shock|\bpersistent hypotension|\b(?:on|started|requiring|needs?|initiated)\s+(?:vasopressors?|pressors?|norepinephrine|noradrenaline|levophed|epinephrine|vasopressin)\b/);
+    const hypoperf = firstTerm(txt, /\bnormotensive shock|\bhypoperfusion|\boliguri\w*|\bcold extremities|\bcool extremities|\bmottl\w+|\bend-organ (?:dysfunction|hypoperfusion)/) || (lact != null && lact >= 2 ? "lactate" : null);
+    const hypot = firstTerm(txt, /\btransient hypotension|\bhypotensi\w+/) || (sbp != null && sbp < 90 ? "SBP" : null);
+    const o2doc = (g.o2 && g.o2.s !== "room air") || !!firstTerm(txt, /\b(?:supplemental|home)\s+(?:oxygen|O2)\b|\bon\s+\d+(?:\.\d+)?\s*L(?:\/min)?\s*(?:NP|NC|O2|oxygen)\b|\bnasal\s+(?:cannula|prongs)\b|\bhigh[- ]flow\b|\bHFNC\b|\bNRB\b/);
+    const hypox = (spo2 != null && spo2 < 90) || o2doc, rKnown = hypox || spo2 != null || (g.o2 && g.o2.s === "room air");
+    // category
+    const incidental = !!firstTerm(txt, /\bincidental(?:ly)?\b[^.\n]{0,50}(?:PE\b|pulmonary embol\w+|filling defect)|(?:PE\b|pulmonary embol\w+)[^.\n]{0,40}\bincidental/) && !firstTerm(adm, PE_SYMPTOMS);
+    const subsegOnly = img && img.hit.clot === "subsegmental";
+    let cat = null, note = "";
+    if (arrest) cat = "E2"; else if (pressor) cat = "E1"; else if (hypoperf) cat = "D2"; else if (hypot) { cat = "D1"; note = " (verify transient vs persistent: persistent = E1)"; }
+    else if (incidental) cat = "A";
+    else if (score === 0 && !rvPos && bio !== true) { if (comps.some((x) => x[1] != null)) cat = subsegOnly ? "B1" : img && img.hit.clot && !/^no PE$|probability|normal|mismatch|defect/.test(img.hit.clot) ? "B2" : "B (B1 if subsegmental only, else B2)"; }
+    else if (score >= 1 || rvPos || bio === true) { cat = "C" + (rvPos && bio === true ? 3 : rvPos || bio === true ? 2 : 1); if (rvImg == null && !echo) note = " (RV strain not found)"; if (bio == null) note += " (biomarkers not found)"; }
+    if (cat && score === 0 && missing.length && /^(?:A|B)/.test(cat)) note += " (provisional: " + missing.join(", ") + " not found)";
+    c.cat = cat; c.R = hypox; c.score = score;
+    const rText = !rKnown ? null : hypox ? "R" + (spo2 != null ? " (SpO2 " + spo2 + "%" + (g.o2 && g.o2.s !== "room air" ? " on " + g.o2.s : "") + ")" : o2doc ? " (on O2)" : "") : "none (SpO2 " + spo2 + "%" + (g.o2 && g.o2.s === "room air" ? " on room air" : "") + ")";
+    c.l1 = [cat ? cat + note : null, rText, cat || score ? score + (score === 0 && missing.length ? " (provisional: " + missing.join(", ") + " not found)" : "") : null];
+    // disposition + Hestia
+    const dispo = { A: "Outpatient discharge eligible (incidental, asymptomatic)", B: "Early / outpatient discharge favored; confirm Hestia below", C1: "Inpatient ward; HaH only if no RV strain / biomarker elevation and per local protocol",
+      C: "Inpatient (ward / monitored bed); reassess for step-down", D: "Step-down / close inpatient monitoring; consider PERT consult", E: "Urgent multidisciplinary PERT activation; ICU / advanced reperfusion" };
+    const dk = !cat ? null : cat === "C1" ? "C1" : cat[0];
+    c.l5 = [dk ? dispo[dk] + (hypox && /^[AB]/.test(cat) ? "; R: hypoxemic, higher decompensation risk" : "") : null];
+    const bleed = firstTerm(txt, /\bactive\s+(?:bleeding|hemorrhage)|\bGI\s+bleed\w*|\bmelena\b|\bhematochezia\b|\bhematemesis\b|\bgross\s+hematuria|\bintracranial\s+(?:hemorrhage|bleed)|\bmajor\s+bleed\w*/);
+    const egfr = g.egfr ? g.egfr.v + " mL/min" + g.egfr.s.slice(g.egfr.v.length) + (numOf(g.egfr.v) < 30 ? " (< 30: not Hestia-eligible)" : "") : null;
+    const o2need = spo2 == null && !g.o2 ? null : [spo2 != null ? "SpO2 " + spo2 + "%" : null, g.o2 ? (g.o2.s === "room air" ? "on room air" : "on " + g.o2.s) : null].filter(Boolean).join(" ");
+    c.l6 = [bleed ? "documented: " + bleed.toLowerCase() : null, egfr, o2need || null, null];
+    // provoking factors (recent-ness required for surgery / trauma / immobilization)
+    const prov = PE_PROVOKERS.filter((p) => { const g2 = new RegExp(p[1].source, "gi"); let m; while ((m = g2.exec(hx))) { if (negBefore(hx, m.index)) continue;
+      if (!p[2] || /\brecent\w*|post-?op|\bPOD\s*\d|\bs\/p\b|\bdays?\s+ago|\bweeks?\s+ago|last\s+(?:week|month)|\bsince\b|\bwithin\b/i.test(hx.slice(Math.max(0, m.index - 50), m.index + 60))) return true; } return false; }).map((p) => p[0]);
+    c.l7 = [prov.length ? prov.join(", ") : null];
+    return c;
+  }
+  const PE_SLOTS = [
+    { re: /^- 2026 AHA\/ACC category:/, vals: (c) => c.l1 || [null, null, null] },
+    { re: /^- sPESI inputs:/, vals: (c) => c.l2 || [null, null, null, null, null, null] },
+    { re: /^- Diagnostic imaging/, vals: (c) => c.l3 || [null] },
+    { re: /^- Biomarkers & echo:/, vals: (c) => c.l4 || [null, null, null, null] },
+    { re: /^- Disposition:/, vals: (c) => c.l5 || [null] },
+    { re: /^- Hestia screen:/, vals: (c) => c.l6 || [null, null, null, null] },
+    { re: /^- Provoked vs unprovoked:/, vals: (c) => c.l7 || [null] }
+  ];
   /* populateTemplate(templateBody, { templateId, admissionText, problemListText, fhirData: { observations, meds }, medText, medListPresent, now })
      Fills the blanks it can find (CHF today) and leaves every other [__] untouched so the clinician can see what is still missing. */
   function populateTemplate(body, ctx) {
@@ -553,6 +705,8 @@
       out = String(body).split("\n").map((l) => { const sl = DM_SLOTS.find((x) => x.re.test(l)); return sl && countBlanks(l) === sl.vals({}).length ? fillBlanks(l, sl.vals(d)) : l; }).join("\n"); }
     else if (id === "chf") { const c = chfContext(ctx);
       out = String(body).split("\n").map((l) => { const sl = CHF_SLOTS.find((x) => x.re.test(l)); if (!sl) return l; if (countBlanks(l) !== (sl.whole ? 5 : sl.vals({}).length)) return l; if (sl.whole) return sl.whole(l, c); return fillBlanks(sl.pre ? sl.pre(l, c) : l, sl.vals(c)); }).join("\n"); }
+    else if (id === "pe") { const c = peContext(ctx);
+      out = String(body).split("\n").map((l) => { const sl = PE_SLOTS.find((x) => x.re.test(l)); if (!sl || countBlanks(l) !== sl.vals({}).length) return l; return fillBlanks(l, sl.vals(c)); }).join("\n"); }
     // any template: {{tokens}}; "Label [__]" only for custom / edited templates (the stock bodies keep their own fill rules and stay as written)
     const def = DIAGNOSIS_TEMPLATES.find((t) => t.id === id), stock = !!def && def.body === body;
     if (!/\{\{/.test(out) && stock) return out;
@@ -560,11 +714,11 @@
     return applyGeneralFill(out, generalContext(ctx), { labels: !stock });
   }
 
-  root.populateTemplate = populateTemplate; root.applyGeneralFill = applyGeneralFill; root.countTemplateBlanks = countBlanks;
+  root.peContext = peContext; root.populateTemplate = populateTemplate; root.applyGeneralFill = applyGeneralFill; root.countTemplateBlanks = countBlanks;
   // window.DIAGNOSIS_TEMPLATES stays the name the notebook reads, now a live getter: defaults + the user's custom layer
   try { Object.defineProperty(root, "DIAGNOSIS_TEMPLATES", { get: getAllTemplates, set() {}, configurable: true, enumerable: true }); } catch (e) { root.DIAGNOSIS_TEMPLATES = DIAGNOSIS_TEMPLATES; }
   root.getAllTemplates = getAllTemplates; root.saveCustomTemplate = saveCustomTemplate; root.deleteCustomTemplate = deleteCustomTemplate;
   root.resetTemplateToDefault = resetTemplateToDefault; root.exportTemplatesJson = exportTemplatesJson; root.importTemplatesJson = importTemplatesJson;
   root.DIABETES_MEDS = DIABETES_MEDS; root.extractPatientContext = extractPatientContext; root.GDMT_CLASSES = GDMT_CLASSES; root.extractGdmtFromMeds = extractGdmtFromMeds; root.applyGdmtToBody = applyGdmtToBody;
-  if (typeof module !== "undefined" && module.exports) module.exports = { DIAGNOSIS_TEMPLATES, getAllTemplates, saveCustomTemplate, deleteCustomTemplate, resetTemplateToDefault, exportTemplatesJson, importTemplatesJson, TEMPLATES_KEY, DIABETES_MEDS, extractPatientContext, GDMT_CLASSES, extractGdmtFromMeds, applyGdmtToBody, populateTemplate, applyGeneralFill, countTemplateBlanks: countBlanks, CHF_SLOTS };
+  if (typeof module !== "undefined" && module.exports) module.exports = { DIAGNOSIS_TEMPLATES, getAllTemplates, saveCustomTemplate, deleteCustomTemplate, resetTemplateToDefault, exportTemplatesJson, importTemplatesJson, TEMPLATES_KEY, DIABETES_MEDS, extractPatientContext, GDMT_CLASSES, extractGdmtFromMeds, applyGdmtToBody, populateTemplate, applyGeneralFill, countTemplateBlanks: countBlanks, CHF_SLOTS, PE_SLOTS, peContext };
 })(typeof window !== "undefined" ? window : globalThis);

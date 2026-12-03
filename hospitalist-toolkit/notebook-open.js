@@ -140,15 +140,16 @@
      MRN / PHN matches the notebook patient, so another patient's values can never land in the note. A real Cerner chart is cached for 5 minutes (sessionStorage);
      the notebook copy is local and rebuilt on every sync, so it is read fresh. */
   window.TKFhirData = async function (nb) {
-    const none = { observations: [], meds: [], conditions: [], source: "none" };
+    const none = { observations: [], meds: [], conditions: [], reports: [], birthDate: "", source: "none" };
     try {
       const client = window.CONSULT_CTX && window.CONSULT_CTX.client; if (!client || !client.patient || !nb) return none;
-      const pid = String(client.patient.id || ""), local = /^pdfpt-nb-/.test(pid);
-      if (local) { if (pid !== "pdfpt-nb-" + nb.id) return none; }
+      const pid = String(client.patient.id || ""), local = /^pdfpt-nb-/.test(pid); let birthDate = "";
+      if (local) { if (pid !== "pdfpt-nb-" + nb.id) return none; try { birthDate = (await client.patient.read()).birthDate || ""; } catch (e) {} }
       else {
         const dig = (x) => String(x || "").replace(/\D/g, ""), mine = [nb.mrn, nb.phn].map(dig).filter(Boolean); if (!mine.length) return none;
         let pat; try { pat = await client.patient.read(); } catch (e) { return none; }
         if (!(pat.identifier || []).some((i) => mine.indexOf(dig(i.value)) >= 0)) return none;
+        birthDate = pat.birthDate || "";
       }
       const CK = "tk-fhirdata:" + pid;
       if (!local) { try { const c = JSON.parse(sessionStorage.getItem(CK) || "null"); if (c && Date.now() - c.at < 5 * 60 * 1000) return c.data; } catch (e) {} }
@@ -164,7 +165,28 @@
       const conditions = cond.filter((c) => c && c.resourceType === "Condition" && (!c.category || !c.category.length || c.category.some((k) => ((k && k.coding) || []).some((x) => x.code === "problem-list-item")))
         && (!c.clinicalStatus || !((c.clinicalStatus.coding || [])[0]) || /^(active|recurrence|relapse)$/i.test(c.clinicalStatus.coding[0].code || "active")))
         .map((c) => ({ resourceType: "Condition", text: String((c.code && (c.code.text || ((c.code.coding || [])[0] || {}).display)) || "").trim(), onset: c.onsetDateTime || "" })).filter((c) => c.text);
-      const data = { observations, meds, conditions, source: local ? "notebook-copy" : "cerner" };
+      // PE imaging for the PE template (CTPA / CT chest / V/Q): radiology DiagnosticReports and DocumentReferences whose title or text mention a PE study; text only (conclusion, inline text, plain-text Binary)
+      const IMG_Q = /CTPA|pulmonary\s*angio|CT\s*(?:of\s*the\s*)?(?:chest|thorax)|PE\s*protocol|embol|V\s*\/\s*Q|ventilation|perfusion|lung\s*scan|\bVQ\b/i;
+      const b64 = (s) => { try { return decodeURIComponent(escape(atob(s))); } catch (e) { try { return atob(s); } catch (e2) { return ""; } } };
+      const strip = (h) => String(h || "").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
+      let dr = await get("DiagnosticReport?patient=" + pid + "&category=http://loinc.org|LP29684-5,http://terminology.hl7.org/CodeSystem/v2-0074|RAD&_count=50");
+      if (!dr.length) dr = await get("DiagnosticReport?patient=" + pid + "&_count=50");
+      const dr2 = await get("DocumentReference?patient=" + pid + "&_count=50");
+      let fetched = 0; const reports = [];
+      for (const r of dr.concat(dr2).filter((x) => x && (x.resourceType === "DiagnosticReport" || x.resourceType === "DocumentReference")).slice(0, 80)) {
+        const title = String((r.code && (r.code.text || ((r.code.coding || [])[0] || {}).display)) || (r.type && (r.type.text || ((r.type.coding || [])[0] || {}).display)) || r.description || "").trim();
+        const date = r.effectiveDateTime || (r.effectivePeriod && r.effectivePeriod.start) || r.issued || r.date || (r.meta && r.meta.lastUpdated) || "";
+        let text = [r.conclusion, strip(r.text && r.text.div)].filter(Boolean).join(" ");
+        const atts = (r.presentedForm || []).concat((r.content || []).map((c) => c && c.attachment)).filter(Boolean);
+        for (const a of atts) {
+          if (!/^text\//i.test(a.contentType || "")) continue;
+          if (a.data) text += "\n" + b64(a.data);
+          else if (a.url && fetched < 6 && IMG_Q.test(title + " " + (a.title || ""))) { fetched++; try { const t = await client.request({ url: a.url, headers: { Accept: "text/plain" } }); if (typeof t === "string") text += "\n" + t; } catch (e) {} }
+        }
+        if (IMG_Q.test(title + " " + text)) reports.push({ kind: r.resourceType, title, date, text: text.trim().slice(0, 4000) });
+      }
+      reports.sort((x, y) => (Date.parse(y.date) || 0) - (Date.parse(x.date) || 0));
+      const data = { observations, meds, conditions, reports: reports.slice(0, 10), birthDate, source: local ? "notebook-copy" : "cerner" };
       if (!local) try { sessionStorage.setItem(CK, JSON.stringify({ at: Date.now(), data })); } catch (e) {}
       return data;
     } catch (e) { return none; }
