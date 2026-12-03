@@ -160,6 +160,7 @@
     '.rd-btn{background:transparent;border:none;color:#cbd5e1;cursor:pointer;font-size:14px;padding:2px 5px;border-radius:6px;line-height:1}',
     '.rd-btn:hover{color:#fff;background:rgba(255,255,255,.15)}',
     '#rd-toast{position:fixed;bottom:56px;left:16px;max-width:360px;background:rgba(15,23,42,.96);color:#f8fafc;border:1px solid rgba(56,189,248,.35);padding:10px 14px;border-radius:12px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:12.5px;line-height:1.45;box-shadow:0 10px 25px rgba(0,0,0,.28);z-index:99999;opacity:0;transform:translateY(10px);pointer-events:none;transition:opacity .25s,transform .25s}',
+    '#rd-toast{cursor:pointer}#rd-toast .rd-toast-hint{margin-top:6px;font-size:10px;opacity:.55;text-align:right}',
     '#rd-toast.rd-show{opacity:1;transform:translateY(0);pointer-events:auto}',
     '#rd-stew{position:fixed;bottom:58px;left:90px;background:#059669;color:#fff;padding:4px 10px;border-radius:999px;font-size:11.5px;font-weight:700;z-index:100000;opacity:0;pointer-events:none;transition:opacity .4s,transform .4s}',
     '#rd-stew.rd-rise{opacity:1;transform:translateY(-18px)}',
@@ -204,12 +205,19 @@
   banner.id = 'rd-banner';
   banner.innerHTML = '<span>🎉 Ward Rounded! All active patients seen.</span><button id="rd-bclose">Dismiss</button>';
 
-  function showToast(msg, ms = 6500) {
+  // ms === 0 (default): stays open until the toast is clicked or Rounding Delights is switched off.
+  function showToast(msg, ms = 0) {
     if (!isEnabled) return;
-    toast.textContent = msg;
+    toast.textContent = '';
+    const body = document.createElement('div');
+    body.textContent = msg;
+    const hint = document.createElement('div');
+    hint.className = 'rd-toast-hint';
+    hint.textContent = '× Click to dismiss';
+    toast.append(body, hint);
     toast.classList.add('rd-show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => toast.classList.remove('rd-show'), ms);
+    if (ms > 0) toastTimer = setTimeout(() => toast.classList.remove('rd-show'), ms);
   }
 
   function flashStew() {
@@ -348,7 +356,7 @@
           if (e.shiftKey) {
             const out = zebras.length ? 'Zebra Cases Today:\n- ' + zebras.join('\n- ') : 'No Zebra cases logged today.';
             navigator.clipboard && navigator.clipboard.writeText(out).catch(() => {});
-            showToast('⭐ Copied ' + zebras.length + ' Zebra case(s) to clipboard!');
+            showToast('⭐ Copied ' + zebras.length + ' Zebra case(s) to clipboard!', 3500);
             return;
           }
           const note = window.prompt('Log a de-identified Zebra / Teaching case (Shift+Click ⭐ to copy list):');
@@ -357,7 +365,7 @@
             saveZebras();
             document.getElementById('rd-zb').textContent = zebras.length;
             beep(800);
-            showToast('⭐ Saved Zebra case! Shift+Click ⭐ anytime to copy.');
+            showToast('⭐ Saved Zebra case! Shift+Click ⭐ anytime to copy.', 3500);
           }
           return;
         }
@@ -366,7 +374,7 @@
     });
 
     document.getElementById('rd-pearl').addEventListener('click', () => {
-      showToast(PEARLS[pearlIdx++ % PEARLS.length], 7000);
+      showToast(PEARLS[pearlIdx++ % PEARLS.length]);
       beep(700);
     });
 
@@ -376,6 +384,8 @@
       e.target.textContent = isMuted ? '🔇' : '🔊';
       if (!isMuted) beep(680);
     });
+
+    toast.addEventListener('click', () => { clearTimeout(toastTimer); toast.classList.remove('rd-show'); });
 
     document.getElementById('rd-bclose').addEventListener('click', () => banner.classList.remove('rd-show'));
 
