@@ -3771,6 +3771,29 @@ window.HT_JUMP_HANDLERS=(function(){
   };
 })();
 </script>
+<script>
+/* ---- Save-note keyboard shortcuts: Ctrl/Cmd+S anywhere in the notebook, Ctrl/Cmd+Enter inside the Daily notes textarea ---- */
+(function(){
+  function kbToast(m){let t=document.getElementById('kbToast');if(!t){t=document.createElement('div');t.id='kbToast';t.setAttribute('role','status');t.style.cssText='position:fixed;bottom:60px;right:16px;background:#1d6b3a;color:#fff;padding:8px 14px;border-radius:6px;z-index:11;font-size:13px;pointer-events:none;transition:opacity .2s';document.body.appendChild(t);}
+    t.textContent=m;t.style.opacity='1';clearTimeout(t._h);t._h=setTimeout(()=>{t.style.opacity='0';},1800);}
+  function saveNoteShortcut(how){
+    const p=curP();if(!p)return;
+    const ta=document.querySelector('[data-b="noteDraft.text"]');
+    if(ta){p.noteDraft=p.noteDraft||{date:todayStr(),text:'',course:''};p.noteDraft.text=ta.value;}   // flush text typed in the last 700 ms
+    const d=p.noteDraft;if(!d||!String(d.text||'').trim()){toast('Write the note first.');return;}
+    const n0=(p.notes||[]).length,edId=d.editId;
+    addNote();
+    const saved=(p.notes||[]).length>n0||(edId&&!(curP().noteDraft||{}).editId);
+    if(saved)kbToast('Daily note saved ('+how+')');
+  }
+  window.saveNoteShortcut=saveNoteShortcut;
+  document.addEventListener('keydown',e=>{
+    const mod=e.ctrlKey||e.metaKey;if(!mod||e.altKey)return;
+    if(e.key&&e.key.toLowerCase()==='s'&&!e.shiftKey){e.preventDefault();saveNoteShortcut('Ctrl+S');return;}
+    if(e.key==='Enter'){const t=e.target;if(t&&t.tagName==='TEXTAREA'&&t.dataset&&t.dataset.b==='noteDraft.text'){e.preventDefault();saveNoteShortcut('Ctrl+Enter');}}
+  },true);
+})();
+</script>
 <script src="./rounding-delights/rounding-delights.js?v=20261203zv"></script>
 </body>
 </html>
