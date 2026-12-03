@@ -17,6 +17,9 @@ table.plist .liss{min-width:120px;width:13.5%}table.plist .lpmh{min-width:144px;
 table.plist .lsm{width:1%;padding-left:3px;padding-right:3px;font-size:11.5px}table.plist th.lsm{font-size:11px}table.plist td.lvte{max-width:58px;overflow-wrap:anywhere}
 table.plist .lrn{min-width:28px;max-width:40px}table.plist .lmed{min-width:180px;max-width:270px;font-size:12px}table.plist td:nth-child(1),table.plist td.ladm{white-space:nowrap}table.plist .liss ul{margin:3px 0 0;padding-left:16px}table.plist .ltodo{min-width:130px;max-width:190px}
 .lchk{display:flex;gap:4px;align-items:flex-start;margin-bottom:4px;cursor:pointer}.lchk input{margin-top:2px}.laddt{width:100%;font-size:12px;padding:2px 5px;margin-top:2px;border-style:dashed}
+.acu{border:2px solid;border-radius:12px;padding:1px 8px;font-size:11.5px;font-weight:700;cursor:pointer;white-space:nowrap;line-height:1.5}.acu.auto{border-style:dashed;font-weight:600}
+.acu.Unstable{background:#fde2e2;color:#9b1c1c;border-color:#d64545}.acu.Watcher{background:#fff3c4;color:#8a5a00;border-color:#e0a800}.acu.Stable{background:#dcf5e1;color:#1d6b32;border-color:#3aa655}.acu.DC{background:#dbeafe;color:#1e4f9c;border-color:#3b82f6}
+.acubar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:4px 0 8px}.acubar .acuf{border:1px solid var(--bd,#ccc);border-radius:12px;padding:1px 9px;font-size:12px;cursor:pointer;background:transparent;color:inherit}.acubar .acuf.on{background:#1e4f9c;color:#fff;border-color:#1e4f9c}
 table.plist.compact{font-size:11.5px;line-height:1.25}table.plist.compact td{padding:3px 5px}table.plist.compact th{padding:3px 5px;font-size:11.5px}
 table.plist.compact .cc{max-height:136px;overflow:hidden;position:relative}table.plist.compact .cc.more{cursor:pointer}table.plist.compact .cc.more::after{content:'⋯ more';position:absolute;bottom:0;right:0;background:linear-gradient(90deg,transparent,#fff 45%);padding-left:18px;color:var(--acc);font-size:10.5px;font-weight:600}
 table.plist.compact tr.open .cc{max-height:none}table.plist.compact tr.open .cc.more::after{content:none}
@@ -1941,7 +1944,7 @@ async function insert24h(){const p=curP();if(!p||!window.RW)return;const fd=awai
   RW.record(p,cur);p.noteDraft=p.noteDraft||{date:todayStr(),text:'',course:''};p.noteDraft.text=RW.prependBlock(p.noteDraft.text,block);save();renderMain();
   toast(prev?'Inserted the changes since '+fmt(prev.date)+'.':'No earlier snapshot yet: today\'s is saved to compare against tomorrow.');}
 /* 3. sign-out */
-async function genSignout(){const p=curP();if(!p||!window.RW)return;const fd=await rwFhir(p);rwShow('Sign-out — '+(p.name||p.room||'patient'),RW.signout(p,{now:todayStr(),snap:RW.snapshot(p,rwOpts(p,fd))}));}
+async function genSignout(){const p=curP();if(!p||!window.RW)return;const fd=await rwFhir(p);rwShow('Sign-out — '+(p.name||p.room||'patient'),acuPriorityText()+RW.signout(p,{now:todayStr(),snap:RW.snapshot(p,rwOpts(p,fd))}));}
 /* 2. nudges */
 let NUDGES_CUR=[];
 function nudgeCards(p){if(!window.RW)return '';NUDGES_CUR=RW.nudges(p,{now:todayStr()});
@@ -2319,8 +2322,40 @@ async function contactShotFiles(files){files=[...(files||[])].filter(f=>/^image\
   const p=curP();if(!p)return;toast('Reading the screenshot… (first time takes ~10 s)');
   try{await loadTess();let txt='';for(const f of files)txt+=(txt?'\n':'')+await ocrRows(f);p.contactRaw=((p.contactRaw||'').trim()?p.contactRaw.trim()+'\n':'')+txt.trim();save();renderMain();toast('Screenshot read — check the text, then press Add contacts.');}
   catch(e){toast(e.message||'Could not read the screenshot.');}}
+/* ---- Acuity column: p.acuity = {s:'Stable'|'Watcher'|'Unstable'|'D/C Ready', manual:true} (manual wins forever); otherwise auto-suggested from
+   Cerner FHIR vitals/labs first (ACU_FHIR cache, filled async), then the notebook's labs, then the pasted admission note ---- */
+const ACU_STATES=['Stable','Watcher','Unstable','D/C Ready'],ACU_SORT=['Unstable','Watcher','Stable','D/C Ready'],ACU_FHIR={};
+const acuCls=s=>s==='D/C Ready'?'DC':s;
+function acuNum(o,re,loinc){let best=null;(o||[]).forEach(x=>{const q=x.valueQuantity;if(!q||q.value==null)return;const nm=((x.code&&(x.code.text||''))+' '+((x.code&&x.code.coding)||[]).map(c=>(c.display||'')+' '+(c.code||'')).join(' '));
+  if(!(re.test(nm)||(loinc&&loinc.test(nm))))return;const d=x.effectiveDateTime||x.issued||'';if(!best||d>best.d)best={d,v:Number(q.value)};});return best&&isFinite(best.v)?best.v:null;}
+function acuSignals(p){const t=todayStr(),f=ACU_FHIR[p.id]||[],v={};
+  const defs={sbp:[/systolic/i,/8480-6/],hr:[/heart rate|pulse/i,/8867-4/],rr:[/resp/i,/9279-1/],spo2:[/spo2|oxygen sat|saturation/i,/2708-6|59408-5/],lact:[/lactate|lactic/i],hgb:[/h(a)?emoglobin|\bhgb\b/i,/718-7/],k:[/potassium/i,/2823-3/]};
+  Object.keys(defs).forEach(k=>{v[k]=acuNum(f,defs[k][0],defs[k][1]);});
+  const lg=labGroups(p);const lab=(re,k)=>{if(v[k]!=null)return;const g=lg.find(x=>re.test(x.name));const l=g&&g.latest;if(!l||!l.date||diff(l.date,t)>2)return;const n=parseFloat(String(l.value).replace(/[^\d.]/g,''));if(isFinite(n))v[k]=n;};
+  lab(/lactate|lactic/i,'lact');lab(/h(a)?emoglobin|^hgb$/i,'hgb');lab(/^potassium|^k$/i,'k');
+  const raw=((p.admission&&p.admission.raw)||'');const m=(re)=>{const x=raw.match(re);return x?parseFloat(x[1]):null;};
+  if(v.sbp==null){const bp=raw.match(/\b(?:BP|blood pressure)\s*[:=]?\s*(\d{2,3})\s*\/\s*\d{2,3}/i);if(bp)v.sbp=+bp[1];}
+  if(v.hr==null)v.hr=m(/\b(?:HR|heart rate|pulse)\s*[:=]?\s*(\d{2,3})\b/i);if(v.rr==null)v.rr=m(/\b(?:RR|resp(?:iratory)? rate)\s*[:=]?\s*(\d{1,2})\b/i);
+  if(v.spo2==null)v.spo2=m(/\b(?:SpO2|O2 sat(?:uration)?|sats?)\s*[:=]?\s*(\d{2,3})\s*%?/i);
+  if(v.lact==null)v.lact=m(/\blactate\s*[:=]?\s*(\d+(?:\.\d+)?)/i);if(v.hgb==null)v.hgb=m(/\b(?:Hgb|Hb|hemoglobin)\s*[:=]?\s*(\d{2,3})\b/i);if(v.k==null)v.k=m(/\b(?:K|potassium)\s*[:=]?\s*(\d(?:\.\d+)?)\b/i);
+  return v;}
+function acuAuto(p){const v=acuSignals(p),n=x=>x!=null;
+  if((n(v.sbp)&&v.sbp<90)||(n(v.hr)&&v.hr>130)||(n(v.rr)&&v.rr>28)||(n(v.spo2)&&v.spo2<90)||(n(v.lact)&&v.lact>=4)||(n(v.hgb)&&v.hgb<70)||(n(v.k)&&(v.k>6||v.k<2.8)))return 'Unstable';
+  const d=p.admitDate?diff(p.admitDate,todayStr()):null;
+  if((d!=null&&d<1)||(n(v.sbp)&&v.sbp<100)||(n(v.hr)&&v.hr>110)||(n(v.rr)&&v.rr>22)||(n(v.spo2)&&v.spo2<92)||(n(v.lact)&&v.lact>=2)||(n(v.hgb)&&v.hgb<90)||(n(v.k)&&(v.k>5.5||v.k<3.2)))return 'Watcher';
+  return 'Stable';}
+const acuState=p=>p.acuity&&p.acuity.manual?p.acuity.s:acuAuto(p);
+function acuCycle(id){const p=S.patients.find(x=>x.id===id);if(!p)return;const cur=acuState(p);p.acuity={s:ACU_STATES[(ACU_STATES.indexOf(cur)+1)%4],manual:true};save();renderMain();}
+function acuBadge(p){const s=acuState(p),man=p.acuity&&p.acuity.manual;return `<button type="button" class="acu ${acuCls(s)}${man?'':' auto'}" onclick="acuCycle('${p.id}')" title="${man?'Set by you. Click to cycle Stable → Watcher → Unstable → D/C Ready':'Auto-suggested from vitals / labs / admission note. Click to set it yourself (cycles Stable → Watcher → Unstable → D/C Ready)'}">${esc(s)}${man?'':' (auto)'}</button>`;}
+async function acuRefresh(){let ch=false;for(const p of S.patients.filter(x=>x.status==='active')){if(p.acuity&&p.acuity.manual)continue;let fd=null;try{fd=await rwFhir(p);}catch(e){}
+  const o=(fd&&fd.observations)||[];if(JSON.stringify(o).length!==JSON.stringify(ACU_FHIR[p.id]||[]).length){ACU_FHIR[p.id]=o;ch=true;}}
+  if(ch&&S.view==='list')renderMain();}
+function acuPriorityText(){const a=S.patients.filter(p=>p.status==='active').map(p=>({p,s:acuState(p)})).filter(o=>o.s==='Unstable'||o.s==='Watcher').sort((x,y)=>(x.s==='Unstable'?0:1)-(y.s==='Unstable'?0:1));
+  return a.length?'PRIORITY (Unstable / Watchers):\n'+a.map(o=>'- '+o.s.toUpperCase()+': '+(o.p.room?o.p.room+' ':'')+(o.p.name||'Unnamed')).join('\n')+'\n\n':'';}
 function listView(){const t=todayStr(),we=S.settings.weekEnd;S.patients.filter(p=>p.status==='active').forEach(p=>scanLines(p));
-  const act=S.patients.filter(p=>p.status==='active').sort((a,b)=>(a.room||'~').localeCompare(b.room||'~',undefined,{numeric:true}));
+  setTimeout(()=>{try{acuRefresh();}catch(e){}},0);
+  const acuF=S.acuF||'',acuRank=s=>ACU_SORT.indexOf(s);
+  const act=S.patients.filter(p=>p.status==='active').filter(p=>!acuF||acuState(p)===acuF).sort((a,b)=>(S.acuSort?acuRank(acuState(a))-acuRank(acuState(b)):0)||(a.room||'~').localeCompare(b.room||'~',undefined,{numeric:true}));
   const hide=S.listHide||'';
   const rows=act.map(p=>{const r=listRow(p),b=p.basics||{};const hd=p.admitDate?diff(p.admitDate,t)+1:null;
     const tasks=p.tasks.map((x,i)=>({x,i})).filter(o=>!o.x.done).sort((a,b)=>(a.x.due||'9').localeCompare(b.x.due||'9'));
@@ -2339,6 +2374,7 @@ function listView(){const t=todayStr(),we=S.settings.weekEnd;S.patients.filter(p
       <td><b>${esc(r.location||'—')}</b></td>
       <td>${esc(r.age)}${r.sex?' '+esc(r.sex):''}</td>
       <td><a href="#" onclick="listOpenP('${p.id}');return false"><b>${esc(r.name||'Unnamed')}</b></a>${r.mrn?`<div class="mut">${esc(r.mrn)}</div>`:''}</td>
+      <td class="lacu">${acuBadge(p)}</td>
       <td class="lrn">${nurseCell(p)}</td>
       <td class="lcon">${contactCell(p)}</td>
       <td class="ladm">${esc(r.admit)}${hd!=null?`<div class="mut">day ${hd}</div>`:''}${p.discharge.edd?`<div class="mut">EDD ${fmt(p.discharge.edd)}</div>`:''}</td>
@@ -2362,7 +2398,8 @@ function listView(){const t=todayStr(),we=S.settings.weekEnd;S.patients.filter(p
      <div class="actions plist-actions" style="margin:0"><select title="Row size" onchange="S.listDense=this.value;save();renderMain()">${opt([['','Compact rows (~4 cm)'],['full','Full rows']],S.listDense||'')}</select><select onchange="S.listHide=this.value;save();renderMain()">${opt([['','Show to-dos and tests'],['r','Show to-dos only'],['t','Show tests only'],['tr','Hide both']],hide)}</select>
      ${LIST_UNDO?'<button onclick="listUndo()">↶ Undo last tick</button>':''}<button onclick="window.print()">🖨 Print</button><button onclick="exportList()" title="Download as an Excel file in your VGH list format">📄 Excel</button><button class="pri" onclick="closeList()">Close list</button></div></div>
      <div class="mut" style="margin:4px 0 8px">${nT} open to-do${nT===1?'':'s'} · ${nR} test${nR===1?'':'s'} to review. Tick a box when it's done and it disappears (it stays in the patient's chart as done / reviewed). Click a name to open the patient.</div>
-     ${act.length?`<div style="overflow-x:auto"><table class="plist ${S.listDense==='full'?'':'compact'}"><thead><tr><th>Room</th><th>Age</th><th>Patient</th><th>RN</th><th>Contact</th><th>Admit</th><th class="lsm">MOST</th><th class="lsm">Allergy</th><th class="lsm">GFR</th><th class="lsm">VTEp</th><th>FP</th><th>Admission reason</th><th>Active problems</th><th class="lsm">Isolation</th><th>PMHx</th><th>Key meds</th><th>IV</th><th>Foley</th>${hide.includes('t')?'':'<th>To do</th>'}${hide.includes('r')?'':'<th>Tests to review</th>'}</tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="mut">No patients on My list yet.</div>'}</div>`;}
+     <div class="acubar"><b style="font-size:12px">Acuity:</b>${[['','All'],['Unstable','Unstable'],['Watcher','Watchers'],['D/C Ready','D/C Ready']].map(([v,l])=>`<button type="button" class="acuf${acuF===v?' on':''}" onclick="S.acuF='${v}';save();renderMain()">${l}</button>`).join('')}<button type="button" class="acuf${S.acuSort?' on':''}" title="Unstable → Watcher → Stable → D/C Ready (click again for room order)" onclick="S.acuSort=!S.acuSort;save();renderMain()">Sort by Acuity</button></div>
+     ${act.length?`<div style="overflow-x:auto"><table class="plist ${S.listDense==='full'?'':'compact'}"><thead><tr><th>Room</th><th>Age</th><th>Patient</th><th>Acuity</th><th>RN</th><th>Contact</th><th>Admit</th><th class="lsm">MOST</th><th class="lsm">Allergy</th><th class="lsm">GFR</th><th class="lsm">VTEp</th><th>FP</th><th>Admission reason</th><th>Active problems</th><th class="lsm">Isolation</th><th>PMHx</th><th>Key meds</th><th>IV</th><th>Foley</th>${hide.includes('t')?'':'<th>To do</th>'}${hide.includes('r')?'':'<th>Tests to review</th>'}</tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="mut">No patients on My list yet.</div>'}</div>`;}
 
 /* ---- Nurse assignments: drop a screenshot of the assignment list, match each row to a patient by room (or last name) ---- */
 const normRoom=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
