@@ -4,7 +4,7 @@
    A tab is only loaded the first time you open it, and stays loaded when you switch away. */
 
 // To add a tool: put its files in tools/<folder>/ and add a line here.
-const TOOL_V = "20261203zq"; // bump this whenever a tool changes, so browsers do not show a stale cached tab
+const TOOL_V = "20261203zr"; // bump this whenever a tool changes, so browsers do not show a stale cached tab
 const TOOLS = [
   { key: "today", label: "Today (what changed)", tags: "what changed daily trends vitals overnight summary", path: "tools/today/index.html" },
   { key: "plist", label: "Patient list (screenshot)", tags: "patient list screenshot excel spreadsheet rounding list census floor ward ocr", path: "tools/plist/index.html" },
@@ -225,10 +225,70 @@ function setupSearch() {
     none.hidden = keys.length > 0;
     return keys;
   };
-  box.oninput = filter;
+  // ---- Typeahead dropdown (js/search-index.js + js/deeplink.js): every tab, template, guideline, calculator, form and Oncology / COPD
+  // section. ArrowUp / ArrowDown / Enter / Esc; choosing a result opens the tab and scrolls to the exact card (HTDeepLink.jump).
+  const dd = document.createElement("div");
+  dd.id = "htdrop"; dd.hidden = true; dd.setAttribute("role", "listbox"); dd.setAttribute("aria-label", "Search results");
+  document.body.appendChild(dd);
+  const st = document.createElement("style");
+  st.textContent = `#htdrop { position:fixed; z-index:60; background:#fff; color:#1f2933; border:1px solid #dde3ea; border-radius:8px; box-shadow:0 10px 28px rgba(0,0,0,.2); max-height:min(70vh,520px); overflow-y:auto; padding:4px; }
+    #htdrop[hidden] { display:none; }
+    #htdrop .htrow { display:flex; align-items:center; gap:10px; padding:7px 10px; border-radius:6px; cursor:pointer; }
+    #htdrop .htrow.on { background:#e3effb; }
+    #htdrop .htmain { flex:1; min-width:0; display:flex; flex-direction:column; }
+    #htdrop .httitle { font-size:14px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    #htdrop .htsnip { font-size:12px; color:#6b7785; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    #htdrop .htpill { flex:none; font-size:11px; font-weight:600; color:#0b3d6b; background:#dbe9f8; border-radius:10px; padding:2px 8px; white-space:nowrap; max-width:46%; overflow:hidden; text-overflow:ellipsis; }
+    #htdrop mark { background:#ffe58a; color:inherit; border-radius:2px; padding:0 1px; }
+    #htdrop .htnone { padding:10px; font-size:13px; color:#6b7785; }`;
+  document.head.appendChild(st);
+  box.setAttribute("role", "combobox"); box.setAttribute("aria-controls", "htdrop"); box.setAttribute("aria-expanded", "false"); box.setAttribute("aria-autocomplete", "list");
+  const index = () => (window.HTSearchIndex ? window.HTSearchIndex.get({ tools: TOOLS, groups: GROUPS, pinned: PINNED, templates: window.DIAGNOSIS_TEMPLATES, onc: window.OncContent, guidelines: window.GUIDELINES, forms: window.FORMS }) : []);
+  const rx = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const mark = (t, ws) => (!ws.length ? esc(t) : String(t).split(new RegExp("(" + ws.map(rx).join("|") + ")", "ig")).map((x, i) => (i % 2 ? "<mark>" + esc(x) + "</mark>" : esc(x))).join(""));
+  let res = [], sel = 0;
+  const isOpen = () => !dd.hidden;
+  const close = () => { dd.hidden = true; box.setAttribute("aria-expanded", "false"); box.removeAttribute("aria-activedescendant"); };
+  const mark1 = (i, scroll) => {
+    sel = i;
+    dd.querySelectorAll(".htrow").forEach((r) => { const on = +r.dataset.i === i; r.classList.toggle("on", on); r.setAttribute("aria-selected", on); if (on) { box.setAttribute("aria-activedescendant", r.id); if (scroll) r.scrollIntoView({ block: "nearest" }); } });
+  };
+  const place = () => {
+    const r = box.getBoundingClientRect(), w = Math.min(540, window.innerWidth - 16);
+    dd.style.width = Math.max(w, Math.min(r.width, window.innerWidth - 16)) + "px";
+    dd.style.left = Math.max(8, Math.min(r.left, window.innerWidth - dd.offsetWidth - 8)) + "px"; dd.style.top = r.bottom + 4 + "px";
+  };
+  const draw = () => {
+    const q = box.value.trim(); if (!q) { close(); return; }
+    const ws = norm(q).split(" ").filter(Boolean);
+    res = window.HTSearchIndex ? window.HTSearchIndex.search(index(), q, 12) : [];
+    dd.innerHTML = res.length
+      ? res.map((r, i) => `<div class="htrow" role="option" id="htopt${i}" data-i="${i}"><span class="htmain"><span class="httitle">${mark(r.entry.title, ws)}</span>${r.snippet ? `<span class="htsnip">${mark(r.snippet, ws)}</span>` : ""}</span><span class="htpill">${esc(r.entry.pill)}</span></div>`).join("")
+      : `<div class="htnone">No match for “${esc(q)}”</div>`;
+    dd.hidden = false; box.setAttribute("aria-expanded", "true"); place(); mark1(0, false);
+  };
+  const choose = (i) => {
+    const r = res[i]; if (!r) return;
+    const typed = box.value.trim(); box.value = ""; filter(); close(); box.blur();
+    if (window.HTDeepLink) window.HTDeepLink.jump(r.entry, typed); else show(r.entry.tool);
+  };
+  dd.onmousedown = (e) => { const row = e.target.closest(".htrow"); if (row) { e.preventDefault(); choose(+row.dataset.i); } };
+  dd.onmousemove = (e) => { const row = e.target.closest(".htrow"); if (row && +row.dataset.i !== sel) mark1(+row.dataset.i, false); };
+  box.oninput = () => { filter(); draw(); };
+  box.onfocus = () => { if (box.value.trim()) draw(); };
+  box.onblur = () => setTimeout(close, 120);
+  window.addEventListener("resize", () => { if (isOpen()) place(); });
   box.onkeydown = (e) => {
-    if (e.key === "Enter") { const k = filter()[0]; if (k) { show(k); box.blur(); } }
-    else if (e.key === "Escape") { box.value = ""; filter(); box.blur(); }
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      if (!isOpen()) { draw(); if (!isOpen()) return; e.preventDefault(); return; }
+      e.preventDefault(); if (res.length) mark1((sel + (e.key === "ArrowDown" ? 1 : res.length - 1)) % res.length, true);
+    } else if (e.key === "Enter") {
+      if (isOpen() && res.length) { e.preventDefault(); choose(sel); return; }
+      const k = filter()[0]; if (k) { show(k); box.blur(); }
+    } else if (e.key === "Escape") {
+      if (isOpen()) { close(); return; }   // first Esc closes the list, a second clears the box
+      box.value = ""; filter(); box.blur();
+    } else if (e.key === "Tab") close();
   };
   document.addEventListener("keydown", (e) => {
     if (e.key === "/" && document.activeElement !== box && !/INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName)) { e.preventDefault(); box.focus(); box.select(); }
@@ -259,7 +319,7 @@ function notebookConsultPt() {
   hx = hx.charAt(0).toUpperCase() + hx.slice(1); const w = hx.split(" "); if (w.length > 28) hx = w.slice(0, 28).join(" ") + "…";
   return { key: p.id, name: n, age: p.age || "", sex: /^f/i.test(p.sex || "") ? "female" : /^m/i.test(p.sex || "") ? "male" : "", mrn: p.mrn || "", problem: act[0] || String(p.reason || "").slice(0, 60), hx, problems: act };
 }
-function show(key) {
+function show(key, jump) {
   document.body.classList.toggle("own-pts", OWN_PATIENTS.includes(key));
   const tool = TOOLS.find((t) => t.key === key);
   window.__tkTab = key;
@@ -268,13 +328,15 @@ function show(key) {
     f = document.createElement("iframe");
     f.dataset.k = key;
     f.title = tool.label;
-    f.onload = () => { if (!tool.keepHeader) tidy(f); if (POCKET) pocketFit(f); };
+    f.onload = () => { if (!tool.keepHeader) tidy(f); if (POCKET) pocketFit(f); if (window.HTDeepLink) window.HTDeepLink.attach(f); }; // attach: put the deep-link receiver into the tool page
     // "complete=1" tells the fhirclient library inside the tool that sign-in is already finished.
     // Without it, a tool running inside a frame waits for a pop-up/frame sign-in that never comes.
-    f.src = tool.path + "?complete=1" + (POCKET ? "&pocket=1" : "") + "&v=" + TOOL_V; // v forces a fresh copy of each tool page after an update
+    f.src = tool.path + "?complete=1" + (POCKET ? "&pocket=1" : "") + "&v=" + TOOL_V + (jump && window.HTDeepLink ? window.HTDeepLink.query(jump) : ""); // v forces a fresh copy of each tool page after an update; the jump (tab, q, action, ...) rides on the address
+    if (jump && window.HTDeepLink) f.__htPending = jump; // also sent with postMessage once the page has loaded
     $("frames").appendChild(f);
   }
   document.querySelectorAll("#frames iframe").forEach((x) => x.classList.toggle("on", x === f));
+  if (jump && window.HTDeepLink && f.__htReady !== undefined) window.HTDeepLink.deliver(f, jump); // tab already loaded: message it now
   document.querySelectorAll("#tabs button[data-k]").forEach((b) => b.classList.toggle("on", b.dataset.k === key));
   if (window.__markMenus) window.__markMenus(key);
   if (POCKET) { const b = document.querySelector(`#tabs button[data-k="${key}"]`); if (b) b.scrollIntoView({ inline: "center", block: "nearest" }); }

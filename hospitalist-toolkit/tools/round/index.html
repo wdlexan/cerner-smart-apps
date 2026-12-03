@@ -3597,6 +3597,28 @@ async function fnFileInit(){if(!FN_CAN)return;const h=await kv('fnfh');if(!h)ret
 window.addEventListener('focus',async()=>{if(!fnFh||!fnFhOK||fnFBusy)return;try{const f=await fnFh.getFile();if(f.lastModified>fnFLast+1500){const d=await fnFileRead();if(d&&(d.savedAt||0)>(FNstate.savedAt||0))fnAdopt(d,'Updated field notes from '+fnFh.name+'.');fnFLast=Math.max(fnFLast,f.lastModified);}}catch(e){}});
 fnUI();fnFileInit();
 </script>
+<script>
+/* ---- Search deep links (js/deeplink.js, injected by the toolkit shell): the shell search box sends { action, arg } here after this page loads.
+   A handler returns true when finished, an element to scroll to / highlight, or false to be called again (page still starting). ---- */
+window.HT_JUMP_HANDLERS=(function(){
+  const once=(j,fn)=>{if(j.__done)return true;const r=fn();if(r===false)return false;j.__done=true;return r;};
+  const needP=(j,fn)=>once(j,()=>{if(typeof S==='undefined'||!S)return false;if(!curP()){toast('Open or add a patient first, then search again.');return true;}return fn();});
+  const toTab=t=>{if(S.view)S.view='';setTab(t);};
+  const btn=id=>document.getElementById(id);
+  return {
+    rtab:(j)=>needP(j,()=>{toTab(j.arg);return document.querySelector('.tabs .tab.on')||true;}),
+    template:(j)=>needP(j,()=>{toTab('notes');const t=(window.DIAGNOSIS_TEMPLATES||[]).find(x=>x.id===j.arg);
+      const pill=[...document.querySelectorAll('#tplbar .tplpill')].find(x=>x.innerHTML.indexOf("tplInsert('"+j.arg+"')")>=0);if(pill)return pill;
+      const i=document.getElementById('tplSearchInput');if(!i)return true;if(t){i.value=t.title;i.dispatchEvent(new Event('input',{bubbles:true}));}i.focus();return i;}),
+    rview:(j)=>once(j,()=>{if(typeof S==='undefined'||!S)return false;S.view=j.arg;save();render();return btn({ovn:'vtOvn',list:'vtList',nurses:'vtNurse'}[j.arg])||true;}),
+    rform:(j)=>needP(j,()=>{frmOpen(j.arg,true);return true;}),
+    guideline:(j)=>once(j,()=>{if(typeof openGuideline!=='function')return false;openGuideline(j.arg);return true;}),
+    tm:(j)=>needP(j,()=>{tmOpen();return true;}),
+    fn:(j)=>once(j,()=>{if(typeof FNstate==='undefined')return false;if(FNstate.mode)fnOpen();else fnToggleMode();return true;}),
+    handover:(j)=>needP(j,()=>{showHandover();return true;})
+  };
+})();
+</script>
 <script src="./rounding-delights/rounding-delights.js?v=20261203zo"></script>
 </body>
 </html>
