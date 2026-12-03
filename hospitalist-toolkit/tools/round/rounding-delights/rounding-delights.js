@@ -25,8 +25,11 @@
   let toastTimer = null;
   let audioCtx = null;
 
-  // Real boom sound; falls back to the Web Audio synth below if the file is missing or blocked.
-  const boomAudio = new Audio(new URL('./boom.mp3', document.currentScript ? document.currentScript.src : window.location.href).href);
+  // Real boom sound, resolved from this script's own src (never guesses /tools/round/ vs /round/,
+  // and ignores any ?query on the page). Falls back to the Web Audio synth below if it fails.
+  const scriptEl = document.currentScript || document.querySelector('script[src*="rounding-delights.js"]');
+  const audioUrl = scriptEl && scriptEl.src ? new URL('boom.wav', scriptEl.src).href : './rounding-delights/boom.wav';
+  const boomAudio = new Audio(audioUrl);
   boomAudio.volume = 0.7;
 
   const PEARLS = [
