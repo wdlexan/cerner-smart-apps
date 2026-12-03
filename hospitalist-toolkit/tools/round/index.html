@@ -130,6 +130,12 @@ table.mt tr.mchg td{background:#fdecea}
 .nhxbox{margin:4px 0 2px}.nhxbox>label{font-size:12px;font-weight:600}.nhxrow{display:flex;gap:6px;align-items:flex-start}.nhxrow textarea{flex:1;min-width:0;border:1px solid var(--line);border-radius:6px;padding:4px 6px;font-size:12px;resize:vertical}.nhxbtns{display:flex;flex-direction:column;gap:4px}
 .nhxstrip{margin:6px 0;border:1px solid var(--line);border-radius:6px;padding:4px 8px;background:#fafbfc;font-size:12px}.nhxstrip summary{cursor:pointer}.nhxl{margin:3px 0}.nhxl>b{display:inline-block;min-width:118px;color:var(--mut)}.nhxl ul{margin:2px 0 0;padding-left:130px}
 .bsgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:6px 10px;margin:6px 0}.bsgrid .f{font-size:12px}.bsgrid select{width:100%}.bschips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}.bschip{cursor:pointer;font:inherit;font-size:12px;border-radius:14px;padding:3px 10px;background:#fff;border:1px solid var(--line);color:var(--ink)}.bschip.on{background:#fee2e2;border-color:#dc2626;color:#991b1b;font-weight:600}.bshi{background:#fef2f2;border:1px solid #fecaca;border-left:5px solid #dc2626;border-radius:8px;padding:6px 10px;margin:6px 0;font-size:13px;color:#991b1b}
+#fnDrawer{position:fixed;top:0;right:0;bottom:0;width:min(460px,100%);background:#fff;border-left:2px solid #5b3a8c;box-shadow:-4px 0 16px rgba(0,0,0,.25);z-index:10;display:flex;flex-direction:column;padding:10px;gap:6px;overflow:auto;font-size:13px;color:#222}
+#fnDrawer label{display:flex;flex-direction:column;gap:2px;font-size:12px}#fnDrawer .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+#fnDrawer .fnchip{border:1px solid #b9a5d6;background:#f4effb;color:#3b2466;border-radius:12px;padding:2px 8px;font-size:12px;cursor:pointer}#fnDrawer .fnchip.on{background:#5b3a8c;color:#fff}
+#fnDrawer details{border:1px solid #ddd;border-radius:6px;padding:4px 8px}#fnDrawer .fne{border-top:1px dashed #ddd;padding:3px 0;display:flex;gap:6px}
+#tmBtn{opacity:.5;padding:2px 7px}#tmBtn.on{opacity:1}
+@media print{#fnDrawer,#fnBtn,#tmBtn{display:none!important}}
 </style>
 <script src="../../js/diagnosis-templates.js?v=20261203a"></script>
 <script src="../../js/round-workflow.js?v=20261202d"></script>
@@ -138,6 +144,7 @@ table.mt tr.mchg td{background:#fdecea}
 <script src="../../js/followup-needed.js?v=20261202b"></script>
 <script src="../../js/baseline-sdoh.js?v=20261202j"></script>
 <script src="../../js/nursing-hx.js?v=20261202j"></script>
+<script src="../../js/field-notes.js?v=20261203b"></script>
 </head>
 <body>
 <header>
@@ -145,6 +152,8 @@ table.mt tr.mchg td{background:#fdecea}
   <span>My week <input type="date" id="wkStart"> to <input type="date" id="wkEnd"></span>
   <button onclick="handoverAll()">Handover — all patients</button>
   <button id="cloudBtn" onclick="cloudClick()" title="Save the notebook to a file in your OneDrive folder">☁ Link OneDrive file</button>
+  <button id="fnBtn" class="hidden" onclick="fnOpen()" title="Private preceptor field notes (stored only in this browser)">Field Notes</button>
+  <button id="tmBtn" onclick="fnToggleMode()" title="Teaching Mode (shows the private Field Notes button)">🎓</button>
   <button onclick="toggleData()">Settings / backup</button>
 </header>
 <div id="cloudBar" class="hidden" style="background:#fff4d6;color:#8a5a00;padding:8px 14px;border-bottom:1px solid #e8d9a8"></div>
@@ -197,8 +206,8 @@ function cloudClick(){
   cloudUI(`${st}<b>OneDrive notebook file:</b> &nbsp;<button class="pri" onclick="cloudCreate()">Create a new file in OneDrive…</button> <button onclick="cloudOpen()">Open my existing file…</button>${fh?' <button onclick="cloudUnlink()">Unlink</button>':''} <button class="x" onclick="cloudUI()" title="Close">✕</button>
     <div style="margin-top:4px;font-size:12px">First computer: <b>Create</b> → in the Save window click <b>OneDrive – Island Health</b> (left side) → Documents → Save. Other computers: <b>Open my existing file</b> → pick the same file → Open → Allow.</div>`,true);}
 function cloudErr(what,e){if(e&&e.name==='AbortError')return;cloudUI(`Could not ${what}: <b>${esc(e&&(e.message||e.name)||e)}</b>. If this keeps happening, open the Rounding notebook on its own page (outside the toolkit) and try again, or use Settings / backup → Export backup. <button class="x" onclick="cloudUI()">✕</button>`,true);}
-function wrap(){return JSON.stringify({app:'rounding-notebook',version:1,savedAt:S.savedAt||Date.now(),data:S});}
-function unwrap(txt){const o=JSON.parse(txt);const d=o&&o.app==='rounding-notebook'?o.data:o;if(!d||!Array.isArray(d.patients))throw new Error('not a Rounding notebook file');d.savedAt=d.savedAt||o.savedAt||0;return d;}
+function wrap(){return JSON.stringify({app:'rounding-notebook',version:1,savedAt:S.savedAt||Date.now(),data:S,preceptorFieldNotes:window.FNstate||null});}
+function unwrap(txt){const o=JSON.parse(txt);const d=o&&o.app==='rounding-notebook'?o.data:o;if(!d||!Array.isArray(d.patients))throw new Error('not a Rounding notebook file');d.savedAt=d.savedAt||o.savedAt||0;if(o.preceptorFieldNotes&&window.fnMerge)fnMerge(o.preceptorFieldNotes);return d;}
 function cloudSchedule(){if(!fh||!fhOK)return;clearTimeout(fTimer);fTimer=setTimeout(cloudWrite,1200);}
 async function cloudWrite(){if(!fh||!fhOK||fBusy)return;fBusy=true;try{const w=await fh.createWritable();await w.write(wrap());await w.close();fLastWrite=Date.now();cloudUI();}
   catch(e){fhOK=false;cloudUI('Could not save to <b>'+esc(fh.name)+'</b> ('+esc(e.message||e)+'). Changes are still kept in this browser. <button onclick="cloudReconnect()">Reconnect</button>',true);}finally{fBusy=false;}}
@@ -2612,8 +2621,8 @@ function aiAdmission(){const p=curP();if(!p.admission.raw.trim()){toast('Paste t
 
 /* ============ settings, backup, demo ============ */
 function toggleData(){document.getElementById('datapanel').classList.toggle('hidden');}
-function exportData(){const blob=new Blob([JSON.stringify(S,null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='rounding-backup-'+todayStr()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);}
-function importData(inp){const f=inp.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!Array.isArray(d.patients))throw 0;S=d;load2();save();render();toast('Backup loaded.');}catch(e){toast('That file is not a Rounding Notebook backup.');}inp.value='';};r.readAsText(f);}
+function exportData(){const blob=new Blob([JSON.stringify(Object.assign({},S,{_preceptorFieldNotes:window.FNstate||null}),null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='rounding-backup-'+todayStr()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);}
+function importData(inp){const f=inp.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!Array.isArray(d.patients))throw 0;if(d._preceptorFieldNotes&&window.fnMerge)fnMerge(d._preceptorFieldNotes);delete d._preceptorFieldNotes;S=d;load2();save();render();toast('Backup loaded.');}catch(e){toast('That file is not a Rounding Notebook backup.');}inp.value='';};r.readAsText(f);}
 function load2(){S.settings=Object.assign(blank().settings,S.settings||{});S.patients=S.patients.map(ensure);syncSettings();}
 let clearArm=false;
 function clearAll(){const b=document.getElementById('clearBtn');if(!clearArm){clearArm=true;b.textContent='Click again to erase everything';setTimeout(()=>{clearArm=false;b.textContent='Clear all patients';},4000);return;}
@@ -2702,6 +2711,62 @@ async function exportList(){const act=S.patients.filter(p=>p.status==='active');
 function openListReader(){try{if(window.parent!==window&&typeof window.parent.show==='function'){window.parent.show('plist');return;}}catch(e){}
   window.open(/\/tools\/round\//.test(location.pathname)?'../plist/index.html':'../hospitalist-toolkit/tools/plist/index.html','_blank');}
 load();syncSettings();render();
+</script>
+
+<div id="fnDrawer" class="hidden" role="dialog" aria-label="Preceptor field notes"></div>
+<script>
+/* ---- Preceptor Field Notes (private; logic in ../../js/field-notes.js, window.FN) ----
+   Own localStorage key (FN.KEY), NOT part of S / rounding-notebook-v1, so never in patient records, the patient list, handover or chart-tab sync.
+   Included only in the Export backup JSON (key _preceptorFieldNotes) and the OneDrive file (key preceptorFieldNotes). */
+window.FNstate=(function(){try{return FN.sanitize(JSON.parse(localStorage.getItem(FN.KEY)));}catch(e){return FN.blank();}})();
+let fnRoles=[],fnType=FN.TYPES[0],fnCtx='',fnArm='';
+function fnSave(touch){if(touch!==false)FNstate.savedAt=Date.now();try{localStorage.setItem(FN.KEY,JSON.stringify(FNstate));}catch(e){toast('Could not save field notes in this browser.');}if(typeof cloudSchedule==='function')cloudSchedule();}
+function fnMerge(o){const d=FN.sanitize(o);if(d.savedAt>FNstate.savedAt){window.FNstate=FNstate_set(d);try{localStorage.setItem(FN.KEY,JSON.stringify(d));}catch(e){}if(!document.getElementById('fnDrawer').classList.contains('hidden'))fnRender();fnUI();}}
+function FNstate_set(d){Object.keys(FNstate).forEach(k=>delete FNstate[k]);Object.assign(FNstate,d);return FNstate;}
+function fnPatients(){return (S.patients||[]).map(p=>Object.assign({},p,{__lab:FN.ctxLabel(p)}));}
+function fnUI(){document.getElementById('fnBtn').classList.toggle('hidden',!FNstate.mode);document.getElementById('tmBtn').classList.toggle('on',!!FNstate.mode);}
+function fnToggleMode(){FNstate.mode=!FNstate.mode;fnSave(false);fnUI();if(!FNstate.mode)fnClose();else fnOpen();}
+function fnOpen(){document.getElementById('fnDrawer').classList.remove('hidden');fnRender();}
+function fnClose(){document.getElementById('fnDrawer').classList.add('hidden');}
+function fnStageIdx(){const el=document.getElementById('fnStage');return el?el.selectedIndex:1;}
+function fnRender(){
+  const keep=id=>{const e=document.getElementById(id);return e?e.value:'';};
+  const name=keep('fnName'),stage=document.getElementById('fnStage')?fnStageIdx():1,text=keep('fnText');
+  const L=FN.learners(FNstate),names=Object.keys(L).sort();
+  const chips=FN.chips(stage,fnRoles,fnType===FN.TYPES[2]);
+  document.getElementById('fnDrawer').innerHTML=`<div class="row"><b style="flex:1">🎓 Preceptor Field Notes — private</b><button onclick="fnClose()">✕</button></div>
+  <div class="mut" style="font-size:11px">Stored only in this browser, separate from patient records. Never in charts, patient lists or handoffs. Not encrypted — it is in your Export backup and OneDrive file.</div>
+  <label class="row" style="flex-direction:row"><input type="checkbox" ${FNstate.deid?'checked':''} onchange="FNstate.deid=this.checked;fnSave();fnRender()"> De-identify on copy (replace patient names/MRN/PHN with e.g. “CHF admission”)</label>
+  <label>Learner name<input id="fnName" list="fnNames" value="${esc(name)}" placeholder="e.g. Dr. A. Singh"><datalist id="fnNames">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist></label>
+  <label>Stage<select id="fnStage" onchange="fnRender()">${FN.STAGES.map((s,i)=>`<option ${i===stage?'selected':''}>${esc(s)}</option>`).join('')}</select></label>
+  <div>CanMEDS-FM role(s)</div><div class="row">${FN.ROLES.map(r=>`<span class="fnchip ${fnRoles.includes(r)?'on':''}" onclick="fnRole('${r}')">${esc(r)}</span>`).join('')}</div>
+  <label>Observation type<select id="fnType" onchange="fnType=this.value;fnRender()">${FN.TYPES.map(t=>`<option ${t===fnType?'selected':''}>${esc(t)}</option>`).join('')}</select></label>
+  <div class="row"><button onclick="fnAttach()" title="Pulls only the de-identified diagnosis / complexity of the open patient">Attach Current Case Context</button><span class="mut" id="fnCtx">${fnCtx?esc(fnCtx)+' <a href="#" onclick="fnCtx=\'\';fnRender();return false">✕</a>':''}</span></div>
+  <div class="row">${chips.map((c,i)=>`<span class="fnchip" onclick="fnChip(${i})" title="Click to add">${esc(c)}</span>`).join('')}</div>
+  <textarea id="fnText" rows="4" placeholder="Observation (do not type patient names)…">${esc(text)}</textarea>
+  <div class="row"><button class="pri" onclick="fnAdd()">Save observation</button></div>
+  <hr style="width:100%">
+  ${names.length?names.map(n=>{const a=L[n].slice().sort((x,y)=>y.ts-x.ts);return `<details><summary><b>${esc(n)}</b> — ${a.length} note${a.length>1?'s':''} (${esc(a[0].stage)})</summary>
+   <div class="row" style="margin:4px 0"><button class="pri" onclick="fnCopy(${JSON.stringify(n).replace(/"/g,'&quot;')})">Copy One45 Evaluation Summary</button><button onclick="fnClear(${JSON.stringify(n).replace(/"/g,'&quot;')})">${fnArm===n?'Click again to erase':'Clear Learner Notes'}</button></div>
+   ${a.map(e=>`<div class="fne"><span style="flex:1"><b>${esc(e.type.split(' /')[0])}</b> · ${esc((e.roles||[]).join(', ')||'—')} · ${new Date(e.ts).toLocaleDateString()}<br>${esc(e.text)}${e.ctx?`<br><i>${esc(e.ctx)}</i>`:''}</span><button onclick="fnDel('${e.id}')" title="Delete">✕</button></div>`).join('')}</details>`;}).join(''):'<div class="mut">No observations yet.</div>'}
+  <span class="mut" id="fnMsg"></span>`;
+}
+function fnRole(r){fnRoles=fnRoles.includes(r)?fnRoles.filter(x=>x!==r):fnRoles.concat(r);fnRender();}
+function fnChip(i){const c=FN.chips(fnStageIdx(),fnRoles,fnType===FN.TYPES[2])[i],t=document.getElementById('fnText');t.value=(t.value.trim()?t.value.trim()+'; ':'')+c;t.focus();}
+function fnAttach(){const p=curP(),m=document.getElementById('fnMsg');if(!p){m.textContent='Open a patient first.';return;}
+  const c=FN.caseContext(p,fnPatients());if(!c){m.textContent='No diagnosis found for this patient.';return;}
+  fnCtx=c;const t=document.getElementById('fnText').value;fnRender();document.getElementById('fnText').value=t;}
+function fnAdd(){const name=document.getElementById('fnName').value.trim(),text=document.getElementById('fnText').value.trim(),m=document.getElementById('fnMsg');
+  if(!name||!text){m.textContent='Learner name and an observation are required.';return;}
+  FNstate.entries.push({id:uid(),ts:Date.now(),learner:name,stage:document.getElementById('fnStage').value,roles:fnRoles.slice(),type:fnType,text,ctx:fnCtx});
+  fnCtx='';fnSave();fnRender();document.getElementById('fnName').value=name;document.getElementById('fnMsg').textContent='Saved.';}
+function fnDel(id){FNstate.entries=FNstate.entries.filter(e=>e.id!==id);fnSave();fnRender();}
+async function fnCopy(n){const t=FN.summary(FNstate,n,fnPatients());
+  try{await navigator.clipboard.writeText(t);}catch(e){const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');}catch(_){}ta.remove();}
+  toast('One45 summary copied'+(FNstate.deid?' (de-identified).':'.'));}
+function fnClear(n){if(fnArm!==n){fnArm=n;fnRender();setTimeout(()=>{if(fnArm===n){fnArm='';if(!document.getElementById('fnDrawer').classList.contains('hidden'))fnRender();}},4000);return;}
+  FNstate.entries=FNstate.entries.filter(e=>e.learner!==n);fnArm='';fnSave();fnRender();toast('Cleared notes for '+n+'.');}
+fnUI();
 </script>
 </body>
 </html>
