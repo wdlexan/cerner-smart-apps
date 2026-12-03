@@ -1614,7 +1614,7 @@ function backfill(p){if(!p||!p.admission||!(p.admission.raw||'').trim()||(p._fil
 const BF_VER=6;
 function renderMain(){
   const M=document.getElementById('main');if(S.view==='list'){M.innerHTML=listView();compactList(M);return;}if(S.view==='nurses'){M.innerHTML=nursesView();return;}if(S.view==='ovn'){M.innerHTML=ovnView();ovnBadge();return;}ovnBadge();
-  const p=curP();backfill(p);if(p&&syncAdmTests(p))save();if(p){const lc=scanLines(p);if(lc.length)setTimeout(()=>toast('Lines from notes: '+lc.join(', ')),50);}
+  const p=curP();backfill(p);if(p&&syncAdmTests(p))save();if(p&&famSync(p))save();if(p){const lc=scanLines(p);if(lc.length)setTimeout(()=>toast('Lines from notes: '+lc.join(', ')),50);}
   if(!p){M.innerHTML=`<div class="card"><h2 style="margin-top:0">Rounding Notebook</h2><p>Add a patient on the left, paste the admission note, and press <b>Summarize admission</b>. Chart a short note each day; when you are done, press <b>Handover summary</b> or <b>Discharge summary</b> to compile everything.</p><p class="mut">Set your working week in the bar at the top so pending tests and antibiotic stop dates that fall after your week are flagged for handover.</p></div>`;return;}
   const c=counts(p);const hd=p.admitDate?diff(p.admitDate,todayStr())+1:null;
   const tabs=[['admission','Admission'],['meds',`Meds${p.admission.meds.length?' ('+p.admission.meds.length+')':''}`],['labs',`Labs${p.labs.length?' ('+labGroups(p).filter(x=>isAbn(x.latest)).length+' abnormal)':''}`],['imaging',`Imaging${(p.imaging||[]).length?' ('+p.imaging.length+')':''}`],['consults',`Consults${(()=>{const n=(p.consults||[]).reduce((a,c)=>a+c.recs.filter(r=>!r.done).length,0);return (p.consults||[]).length?' ('+p.consults.length+(n?' · '+n+' rec'+(n>1?'s':'')+' open':'')+')':'';})()}`],['basics','Basics'],['notes',`Daily notes${p.notes.length?' ('+p.notes.length+')':''}`],['problems',`Problems${(p.admission.problems||[]).length?' ('+probActive(p)+')':''}`],['watch',`Watch for${p.watch.length?' ('+p.watch.length+')':''}`],['tasks',`To-do${c.openTasks?' ('+c.openTasks+')':''}`],
@@ -1630,7 +1630,7 @@ function renderMain(){
    </div>
    <div style="margin-top:6px">${B('reason',p.reason,'Reason for admission / working diagnosis','text','','style="width:100%"')}</div>
    <div class="actions"><button class="pri" onclick="showHandover()">Handover summary</button><button class="pri" onclick="tmOpen()" title="Save a de-identified copy of this case to your teaching / M&amp;M archive">🎓 Save for Teaching / M&amp;M</button><button class="pri" onclick="showDischarge()">Discharge summary</button>
-     <button onclick="toggleDischarged()">${p.status==='active'?'Mark discharged':'Move back to my list'}</button><button onclick="delPatient()">Delete</button>${toolBar(p)}${frmMenu(p)}</div></div>
+     <button onclick="toggleDischarged()">${p.status==='active'?'Mark discharged':'Move back to my list'}</button><button onclick="delPatient()">Delete</button>${famBox(p)}${toolBar(p)}${frmMenu(p)}</div></div>
    <div class="tabs">${tabs.map(t=>`<button class="tab ${S.tab===t[0]?'on':''}" onclick="setTab('${t[0]}')">${t[1]}</button>`).join('')}</div>
    <div id="tabbody">${(VIEWS[S.tab]||VIEWS.admission)(p)}</div>`;
 }
@@ -1804,8 +1804,8 @@ basics(p){const b='basics.';
      <label class="f">Family physician<textarea data-b="basics.fp" rows="2" placeholder="Dr. name / none (unattached)">${esc(p.basics.fp)}</textarea></label>
      <label class="f">Consultants following<textarea data-b="basics.consultants" rows="2" placeholder="e.g. Cardiology, Ortho">${esc(p.basics.consultants)}</textarea></label></div>`);
 },
-notes(p){autoDraft(p);const d=p.noteDraft;const sorted=p.notes.map((n,i)=>({n,i})).sort((a,b)=>a.n.date<b.n.date?1:-1);
-  return consultSuggestBox(p)+sec('Today’s note',`<div class="phead"><label class="mut">Date ${B('noteDraft.date',d.date,'','date')}</label><button class="sm" onclick="soapTemplate()">Insert SOAP + problem list</button><button class="sm" onclick="insert24h()" title="Prepends an Overnight / 24h Changes summary: new fever, Hb drop, Cr rise, new O2, medication changes">Insert 24h Changes</button><button class="sm" onclick="genSignout()" title="Drafts If / Then contingencies from the problems, labs and Watch for list and copies the hand-off block">Generate Sign-Out</button><button class="sm" onclick="draftFromLast()" title="Draft today's note from the last saved note: yesterday's numbers with today's labs, yesterday's plan as things to check">✨ Draft from last note</button><button class="sm" onclick="carryForward()">Copy last note forward</button>${p.watch.length?`<button class="sm" onclick="watchToNote()" title="Add the Watch for items (${p.watch.length}) to this note">+ Watch-for list (${p.watch.length})</button>`:''}</div>
+notes(p){autoDraft(p);famCarry(p);const d=p.noteDraft;const sorted=p.notes.map((n,i)=>({n,i})).sort((a,b)=>a.n.date<b.n.date?1:-1);
+  return consultSuggestBox(p)+sec('Today’s note',`<div class="phead"><label class="mut">Date ${B('noteDraft.date',d.date,'','date')}</label><button class="sm" onclick="soapTemplate()">Insert SOAP + problem list</button><button class="sm" onclick="insert24h()" title="Prepends an Overnight / 24h Changes summary: new fever, Hb drop, Cr rise, new O2, medication changes">Insert 24h Changes</button><button class="sm" onclick="genSignout()" title="Drafts If / Then contingencies from the problems, labs and Watch for list and copies the hand-off block">Generate Sign-Out</button><button class="sm" onclick="draftFromLast()" title="Draft today's note from the last saved note: yesterday's numbers with today's labs, yesterday's plan as things to check">✨ Draft from last note</button><button class="sm" onclick="carryForward()">Copy last note forward</button>${famBox(p)}${p.watch.length?`<button class="sm" onclick="watchToNote()" title="Add the Watch for items (${p.watch.length}) to this note">+ Watch-for list (${p.watch.length})</button>`:''}</div>
       ${d.autoFrom&&d.text===d.autoText?'<div class="mut" style="margin-top:6px;font-size:12.5px">✨ Drafted from the last note — yesterday\'s numbers carried forward (→ __ = today\'s value to fill in), yesterday\'s plan as things to check. Edit every line before saving.</div>':''}${tplBar(p)}<textarea data-b="noteDraft.text" rows="14" style="margin-top:6px" placeholder="S / O / A&P …">${esc(d.text)}</textarea>
       <label class="f" style="margin-top:6px">One line for the hospital course (used in handover and discharge summary)${B('noteDraft.course',d.course,'e.g. Febrile overnight; switched ceftriaxone → pip-tazo; CT shows small effusion','text','','style="width:100%"')}</label>
       <div class="actions">${d.editId&&p.notes.some(n=>n.id===d.editId)?`<button class="pri" onclick="addNote()">Update note</button><button onclick="cancelEdit()">Cancel edit</button><span class="mut">Editing the saved note from ${esc(d.date)}</span>`:'<button class="pri" onclick="addNote()">Save note</button>'}</div>`)
@@ -2249,7 +2249,7 @@ function openList(){S.view='list';save();render();}
 function closeList(){S.view='';save();render();}
 function listOpenP(id){S.view='';S.cur=id;save();render();try{safetyCheck(curP(),400);}catch(e){}}
 function listDone(pid,kind,i){const p=S.patients.find(x=>x.id===pid);if(!p)return;
-  if(kind==='task'){const it=p.tasks[i];if(!it)return;it.done=true;LIST_UNDO={pid,kind,i,moved:false};
+  if(kind==='task'){const it=p.tasks[i];if(!it)return;if(it.src==='family_update'){famSet(p,true);LIST_UNDO=null;toast('Family updated — recorded in today’s note.');save();render();return;}it.done=true;LIST_UNDO={pid,kind,i,moved:false};
     if(it.cat==='Order test'&&!it.moved){p.pending.push({test:it.text||'Test',ordered:todayStr(),expected:'',status:'Pending',result:''});it.moved=true;LIST_UNDO.moved=true;toast('Ordered — moved to Tests to review.');}else toast('Done: '+trunc(it.text||it.cat,60));}
   else{const it=p.pending[i];if(!it)return;LIST_UNDO={pid,kind,i,was:it.status};it.status='Reviewed';toast('Reviewed: '+trunc(it.test,60));}
   save();render();}
@@ -2359,6 +2359,30 @@ function contactItems(p){let src=String((p.basics||{}).contacts||'').trim(),from
     const role=(x.match(/\b(SDM|NOK|POA|rep(?:resentative)?)\b/i)||[])[1]||'';return {who:trunc(who,40),phone,role:role.toUpperCase(),fromNote};}).filter(c=>c.who||c.phone);}
 function contactCell(p){const cs=contactItems(p);if(!cs.length)return '<span class="flag amb" title="No family / SDM contact recorded (Basics tab)">?</span>';
   return cs.map(c=>`<div style="margin-bottom:2px">${c.role?`<span class="badge" style="margin:0 3px 0 0">${esc(c.role)}</span>`:''}${esc(c.who)}${c.phone?c.phone.split(' | ').map(ph=>`<div><a href="tel:${esc(ph.replace(/[^\d+x]/gi,''))}" style="white-space:nowrap">☎ ${esc(ph)}</a></div>`).join(''):''}</div>`).join('')+(cs[0].fromNote?'<div class="mut" style="font-size:10px">from admission note</div>':'');}
+/* ---- Family update check: a To-do task (src:'family_update') once the last family update is >=3 days old, two-way synced with the "Family updated" checkbox and the Daily note.
+   Fields on the patient: lastFamilyUpdateDate (YYYY-MM-DD; admitDate is used until the first update), familyUpdatedChecked, familyUpdateCarryForward, famPrevDate (date before today's tick, restored on untick), famCarryDate. ---- */
+const FAM_RE=/^Family update: Family updated \(\d{4}-\d{2}-\d{2}\)[ \t]*(?:\r?\n|$)/gm;
+function famNok(p){const c=(contactItems(p)||[])[0];if(!c)return {who:'[__]',phone:'[__]'};let who=c.who||'';if(c.role&&!/\(/.test(who))who+=' ('+c.role+')';
+  return {who:who||'[__]',phone:c.phone?c.phone.split(' | ')[0]:'[__]'};}
+function famSync(p){if(!p||p.status!=='active')return false;const t=todayStr(),base=p.lastFamilyUpdateDate||p.admitDate,n=base?diff(base,t):null;p.tasks=p.tasks||[];
+  const idx=p.tasks.findIndex(x=>x.src==='family_update'&&!x.done);
+  if(n!=null&&n>=3){const k=famNok(p),key=n+'|'+k.who+'|'+k.phone,text=`📞 Family update overdue (${n}d) — ${k.who}: ${k.phone}`;
+    if(idx<0){p.tasks.push({cat:'Call family',text,due:t,done:false,src:'family_update',famKey:key});return true;}
+    const x=p.tasks[idx];if(x.famKey!==key){x.text=text;x.famKey=key;return true;}return false;}
+  if(idx>=0){p.tasks.splice(idx,1);return true;}return false;}
+function famSyncAll(){let c=false;S.patients.forEach(p=>{if(famSync(p))c=true;});if(c)save();}
+function famStrip(t){return String(t||'').replace(FAM_RE,'');}
+function famAddLine(d,date){let x=famStrip(d.text).replace(/\s+$/,'');d.text=(x?x+'\n':'')+`Family update: Family updated (${date})`;}
+function famSet(p,on){const t=todayStr();p.noteDraft=p.noteDraft||{date:t,text:'',course:''};const d=p.noteDraft;
+  if(on){if(p.lastFamilyUpdateDate!==t)p.famPrevDate=p.lastFamilyUpdateDate||'';p.familyUpdatedChecked=true;p.familyUpdateCarryForward=true;p.lastFamilyUpdateDate=t;p.famCarryDate=t;
+    p.tasks=(p.tasks||[]).filter(x=>x.src!=='family_update');famAddLine(d,t);}
+  else{p.familyUpdatedChecked=false;p.familyUpdateCarryForward=false;if(p.lastFamilyUpdateDate===t)p.lastFamilyUpdateDate=p.famPrevDate||'';p.famCarryDate='';d.text=famStrip(d.text);}}
+function famToggle(on){const p=curP();if(!p)return;famSet(p,!!on);famSync(p);save();renderMain();toast(on?'Family updated — recorded in today’s note and carried forward.':'Family updated unticked — carry-forward stopped.');}
+/* new day: carry the line into the draft once (only while the box stays ticked) */
+function famCarry(p){const t=todayStr(),d=p.noteDraft;if(!d||d.editId||!p.familyUpdateCarryForward||!p.lastFamilyUpdateDate||p.lastFamilyUpdateDate>=t||p.famCarryDate===t||(d.date&&d.date!==t))return;
+  const was=d.text===d.autoText;famAddLine(d,p.lastFamilyUpdateDate);if(was)d.autoText=d.text;p.famCarryDate=t;save();}
+function famBox(p){const l=p.lastFamilyUpdateDate,n=l?diff(l,todayStr()):null;return `<label class="chip" style="cursor:pointer;white-space:nowrap" title="${esc(l?'Last family update '+fmt(l)+(n!=null?' ('+n+' d ago)':''):'No family update recorded yet')}"><input type="checkbox" ${p.familyUpdatedChecked?'checked':''} onchange="famToggle(this.checked)"> ☑ Family updated${l?' <span class="mut">('+esc(fmt(l))+')</span>':''}</label>`;}
+/* ---- end Family update check ---- */
 /* ---- Paste contact info (PowerChart contacts / face sheet / note) → one clean line per person in Basics → contacts ---- */
 const REL_RE=/\b(spouse|husband|wife|partner|common[- ]law|son|daughter|step(?:son|daughter)|mother|father|mom|dad|parent|brother|sister|sibling|grand(?:son|daughter|child|mother|father)|niece|nephew|aunt|uncle|cousin|friend|neighbou?r|caregiver|guardian|public guardian|trustee|in[- ]law|son[- ]in[- ]law|daughter[- ]in[- ]law|ex[- ]?(?:wife|husband))\b/i;
 const ROLE_RE=/\b(SDM|substitute decision[- ]maker|NOK|next of kin|POA|power of attorney|rep(?:resentation)? agreement|representative|committee|emergency contact|primary contact)\b/gi;
@@ -2432,7 +2456,7 @@ function acuBar(p){if(!(p.acuity&&p.acuity.manual))setTimeout(()=>{try{acuRefres
   <span class="mut">${man?'Manual: auto-suggest will not change it':'Auto: '+esc(s)}. Shown as the Acuity pill on the Patient List.</span></div>`;}
 function acuPriorityText(){const a=S.patients.filter(p=>p.status==='active').map(p=>({p,s:acuState(p)})).filter(o=>o.s==='Unstable'||o.s==='Watcher').sort((x,y)=>(x.s==='Unstable'?0:1)-(y.s==='Unstable'?0:1));
   return a.length?'PRIORITY (Unstable / Watchers):\n'+a.map(o=>'- '+o.s.toUpperCase()+': '+(o.p.room?o.p.room+' ':'')+(o.p.name||'Unnamed')).join('\n')+'\n\n':'';}
-function listView(){const t=todayStr(),we=S.settings.weekEnd;S.patients.filter(p=>p.status==='active').forEach(p=>scanLines(p));
+function listView(){famSyncAll();const t=todayStr(),we=S.settings.weekEnd;S.patients.filter(p=>p.status==='active').forEach(p=>scanLines(p));
   setTimeout(()=>{try{acuRefresh();}catch(e){}},0);
   const acuF=S.acuF||'',acuRank=s=>ACU_SORT.indexOf(s);
   const act=S.patients.filter(p=>p.status==='active').filter(p=>!acuF||acuState(p)===acuF).sort((a,b)=>(S.acuSort?acuRank(acuState(a))-acuRank(acuState(b)):0)||(a.room||'~').localeCompare(b.room||'~',undefined,{numeric:true}));
@@ -2705,7 +2729,8 @@ function onEdit(e,isChange){const t=e.target;if(!t.closest('#main'))return;const
   if(t.dataset.l==='notes'){const it=p.notes[+t.dataset.i];if(it)it.edited=Date.now();}
   if(t.dataset.l==='admission.problems'&&t.dataset.k==='status'){const it=p.admission.problems[+t.dataset.i];if(it){it.autoResolved=false;if(it.status==='Resolved'){if(!it.resolvedOn)it.resolvedOn=todayStr();}else delete it.resolvedOn;}}
   if(t.dataset.l==='tasks'&&t.dataset.k==='fu'&&window.FU){const it=p.tasks[+t.dataset.i];if(it)fuTaskToggle(p,it);}
-  if(t.dataset.l==='tasks'&&t.dataset.k==='done'){const it=p.tasks[+t.dataset.i];if(it&&it.done&&it.cat==='Order test'&&!it.moved){
+  if(t.dataset.l==='tasks'&&t.dataset.k==='done'){const it=p.tasks[+t.dataset.i];if(it&&it.src==='family_update'&&it.done){famSet(p,true);toast('Family updated — recorded in today’s note and carried forward.');}
+    else if(it&&it.done&&it.cat==='Order test'&&!it.moved){
     p.pending.push({test:it.text||'Test',ordered:todayStr(),expected:'',status:'Pending',result:''});it.moved=true;toast('Ordered — moved to Tests to review.');}}
   save();if(rer)render();else if(t.dataset.side)renderSide();}
 document.addEventListener('input',e=>onEdit(e,false));
