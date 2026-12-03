@@ -102,6 +102,7 @@
         "- Rhythm control / cardioversion: [__] (onset < 48 h vs anticoagulated >= 3 wk or TEE)",
         "- Plan: telemetry; IV to PO rate control [__]; cardiology follow-up [__]"].join("\n") },
     { id: "pe", title: "Pulmonary Embolism (2026 AHA/ACC category A-E + R)", category: "Respiratory",
+      referenceLabel: "2026 AHA/ACC PE Categories (A\u2013E)", referenceUrl: "./pe-categories.html",
       keywords: ["pulmonary embolism", "pulmonary embolus", "pulmonary emboli", "ctpa", "saddle embolus"],
       body: [
         "- 2026 AHA/ACC category: [A / B1 / B2 / C1-C3 / D1-D2 / E1-E2] | R modifier: [R if hypoxemic / on O2] | Auto-sPESI [__]",
@@ -133,6 +134,7 @@
   const ID_RE = /^[a-z0-9][a-z0-9_-]{0,47}$/;                       // ids end up in onclick="tplInsert('<id>')": keep them to a safe slug
   const KW_RE = /^[A-Za-z0-9](?:[A-Za-z0-9 ./+&'-]{0,58}[A-Za-z0-9])?$/;   // whole-word matching needs a letter or digit at both ends
   const MAX_BODY = 20000;
+  const REF_URL_OK = /^(?:https?:\/\/[^\s"'<>]+|(?![a-z][a-z0-9+.-]*:)[^\s"'<>]+)$/i;   // http(s) or a relative path; blocks javascript:, data:, etc.
   let memRaw = null, memDirty = false, lastPersisted = true;         // memory copy: used when localStorage is missing or blocked (private window, Node) or a write failed
   const lsOf = () => { try { return typeof localStorage !== "undefined" ? localStorage : (root.localStorage || null); } catch (e) { return null; } };
   const readRaw = () => { if (memDirty) return memRaw; const ls = lsOf(); if (ls) { try { const r = ls.getItem(TEMPLATES_KEY); if (r != null) return r; } catch (e) {} } return memRaw; };
@@ -160,6 +162,14 @@
       o.keywords = ks.filter((k, i) => ks.indexOf(k) === i);
     }
     if (has("body") || !partial) { const b = String(r.body == null ? "" : r.body).replace(/\r\n?/g, "\n").replace(/\s+$/, ""); if (!b.trim()) return { error: "body is required" }; if (b.length > MAX_BODY) return { error: "body too long (max " + MAX_BODY + " characters)" }; o.body = b; }
+    ["referenceLabel", "referenceUrl"].forEach((k) => {                // optional UI-only reference link (never copied into a note); "" clears it
+      if (!has(k)) return;
+      const v = String(r[k]).replace(/[\u0000-\u001f]/g, " ").trim();
+      if (v.length > (k === "referenceUrl" ? 500 : 100)) { o.__err = k + " too long"; return; }
+      if (k === "referenceUrl" && v && !REF_URL_OK.test(v)) { o.__err = "reference URL must be http(s):// or a relative path"; return; }
+      if (v || partial) o[k] = v;
+    });
+    if (o.__err) return { error: o.__err };
     return { rec: o };
   }
   function readRecords() {
@@ -178,7 +188,7 @@
     const recs = readRecords(), by = {}; recs.forEach((r) => (by[r.id] = r));
     const out = [], freeze = (t, source) => { t.keywords = t.keywords.slice(); t.source = source; Object.freeze(t.keywords); return Object.freeze(t); };
     DIAGNOSIS_TEMPLATES.forEach((d) => { const r = by[d.id]; if (r && r.deleted) return; out.push(freeze(Object.assign({}, d, r || {}), r ? "override" : "default")); });
-    recs.forEach((r) => { if (!r.deleted && !defById(r.id)) out.push(freeze({ id: r.id, title: r.title, keywords: r.keywords, category: r.category, body: r.body }, "custom")); });
+    recs.forEach((r) => { if (!r.deleted && !defById(r.id)) out.push(freeze({ id: r.id, title: r.title, keywords: r.keywords, category: r.category, body: r.body, referenceLabel: r.referenceLabel || "", referenceUrl: r.referenceUrl || "" }, "custom")); });
     cacheRaw = raw; cacheVal = Object.freeze(out); return cacheVal;
   }
   /* saveCustomTemplate({ id?, title, keywords, category?, body }) -> { ok, id, template } or { ok:false, error }. A default id is overridden (only the changed fields are stored);
@@ -189,7 +199,7 @@
     if (!input.id) { const base = slugOf(input.title); let id = base, n = 2; const taken = (x) => !!defById(x) || readRecords().some((r) => r.id === x); while (taken(id)) id = base.slice(0, 44) + "-" + n++; input.id = id; }
     const c = cleanRecord(input, false); if (c.error) return { ok: false, error: c.error };
     let rec = c.rec; const d = defById(rec.id);
-    if (d) { const diff = { id: rec.id }; ["title", "category", "body"].forEach((k) => { if (rec[k] !== d[k]) diff[k] = rec[k]; }); if (JSON.stringify(rec.keywords) !== JSON.stringify(d.keywords)) diff.keywords = rec.keywords; rec = diff; }
+    if (d) { const diff = { id: rec.id }; ["title", "category", "body"].forEach((k) => { if (rec[k] !== d[k]) diff[k] = rec[k]; }); ["referenceLabel", "referenceUrl"].forEach((k) => { if ((rec[k] || "") !== (d[k] || "")) diff[k] = rec[k] || ""; }); if (JSON.stringify(rec.keywords) !== JSON.stringify(d.keywords)) diff.keywords = rec.keywords; rec = diff; }
     const recs = readRecords().filter((r) => r.id !== rec.id);
     if (Object.keys(rec).length > 1) recs.push(rec);                  // saved text identical to the default: nothing to store (same as resetting it)
     writeRecords(recs);
@@ -222,7 +232,7 @@
       const isDef = !!(r && typeof r.id === "string" && defById(r.id.trim())), c = cleanRecord(r, isDef);
       if (c.error) { skipped.push({ id: r && typeof r.id === "string" ? r.id.slice(0, 48) : "", error: c.error }); return; }
       let rec = c.rec; const d = defById(rec.id);
-      if (d && !rec.deleted) { const diff = { id: rec.id }; ["title", "category", "body"].forEach((k) => { if (rec[k] !== undefined && rec[k] !== d[k]) diff[k] = rec[k]; }); if (rec.keywords && JSON.stringify(rec.keywords) !== JSON.stringify(d.keywords)) diff.keywords = rec.keywords; rec = diff; }
+      if (d && !rec.deleted) { const diff = { id: rec.id }; ["title", "category", "body"].forEach((k) => { if (rec[k] !== undefined && rec[k] !== d[k]) diff[k] = rec[k]; }); ["referenceLabel", "referenceUrl"].forEach((k) => { if (rec[k] !== undefined && rec[k] !== (d[k] || "")) diff[k] = rec[k]; }); if (rec.keywords && JSON.stringify(rec.keywords) !== JSON.stringify(d.keywords)) diff.keywords = rec.keywords; rec = diff; }
       const i = recs.findIndex((x) => x.id === rec.id); if (i >= 0) recs.splice(i, 1); if (Object.keys(rec).length > 1 || rec.deleted) recs.push(rec); n++;
     });
     writeRecords(recs);

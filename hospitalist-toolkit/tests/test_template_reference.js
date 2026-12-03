@@ -1,0 +1,11 @@
+const D=require('../js/diagnosis-templates.js'),a=require('assert');
+const pe=()=>D.getAllTemplates().find(t=>t.id==='pe');
+a.strictEqual(pe().referenceUrl,'./pe-categories.html');a(/AHA\/ACC PE Categories/.test(pe().referenceLabel));
+let r=D.saveCustomTemplate(Object.assign({},pe(),{keywords:pe().keywords.slice(),referenceUrl:'javascript:alert(1)'}));a(!r.ok,'js url blocked');
+r=D.saveCustomTemplate(Object.assign({},pe(),{keywords:pe().keywords.slice(),referenceUrl:'https://x.org/a.pdf',referenceLabel:'X'}));a(r.ok);a.strictEqual(pe().referenceUrl,'https://x.org/a.pdf');
+const j=D.exportTemplatesJson();a(/x\.org/.test(j));
+r=D.saveCustomTemplate(Object.assign({},pe(),{keywords:pe().keywords.slice(),referenceUrl:'',referenceLabel:''}));a.strictEqual(pe().referenceUrl,'');
+D.resetTemplateToDefault('pe');a.strictEqual(pe().referenceUrl,'./pe-categories.html');
+a(D.importTemplatesJson(j).ok);a.strictEqual(pe().referenceUrl,'https://x.org/a.pdf');D.resetTemplateToDefault('pe');
+r=D.saveCustomTemplate({title:'Foo',keywords:'foo',body:'- x',referenceUrl:'./f.pdf'});a(r.ok&&r.template.referenceUrl==='./f.pdf');
+a(!/pe-categories|referenceUrl/.test(pe().body));console.log('ok');

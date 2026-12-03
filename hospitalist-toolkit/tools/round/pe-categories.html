@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>2026 AHA/ACC Acute PE Clinical Categories (A–E)</title>
+<style>
+*{box-sizing:border-box}
+body{font:12px/1.35 Arial,Helvetica,sans-serif;color:#111;margin:0;padding:14px 18px;max-width:900px}
+h1{font-size:16px;margin:0 0 2px}
+.sub{color:#555;margin:0 0 8px;font-size:11px}
+h2{font-size:12.5px;margin:10px 0 4px;border-bottom:1.5px solid #333;padding-bottom:1px}
+table{border-collapse:collapse;width:100%}
+th,td{border:1px solid #999;padding:3px 6px;text-align:left;vertical-align:top}
+th{background:#e8edf3}
+.cat{font-weight:700;white-space:nowrap}
+.A{background:#e6f4ea}.B{background:#eef6e0}.C{background:#fff6d6}.D{background:#ffe6cc}.E{background:#fbd9d9}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+ul{margin:2px 0 0;padding-left:16px}
+li{margin:1px 0}
+.note{font-size:10.5px;color:#444;margin-top:6px}
+#printBtn{font:12px Arial;padding:4px 10px;margin-bottom:8px;cursor:pointer}
+@media print{
+  #printBtn{display:none!important}
+  @page{size:letter portrait;margin:10mm}
+  body{padding:0;max-width:none;font-size:10.5px}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  h2{break-after:avoid}table,.two>div{break-inside:avoid}
+}
+@media (max-width:600px){.two{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<button id="printBtn" type="button" onclick="window.print()">Print / Save as PDF</button>
+<h1>2026 AHA/ACC Acute Pulmonary Embolism Clinical Categories (A–E)</h1>
+<p class="sub">Static reference sheet — no patient data, nothing uploaded. Decision support only; confirm against the guideline and local protocols.</p>
+
+<h2>Clinical categories + <b>R</b> respiratory modifier</h2>
+<table>
+<tr><th>Category</th><th>Definition</th><th>Disposition / action</th></tr>
+<tr class="A"><td class="cat">A</td><td><b>Subclinical / asymptomatic</b> — incidental PE, no symptoms.</td><td>Outpatient discharge eligible.</td></tr>
+<tr class="B"><td class="cat">B</td><td><b>Symptomatic, low clinical severity</b> — PESI ≤85, sPESI = 0, or Bova ≤4.<br><b>B1</b> subsegmental · <b>B2</b> non-subsegmental.</td><td>Early / outpatient discharge favored (confirm Hestia-negative).</td></tr>
+<tr class="C"><td class="cat">C</td><td><b>Symptomatic, elevated clinical severity</b> — normotensive, higher risk score.<br><b>C1–C3</b> by right ventricular (RV) strain (CTPA / echo) and cardiac biomarkers (troponin / BNP).</td><td>Inpatient hospitalization recommended.</td></tr>
+<tr class="D"><td class="cat">D</td><td><b>Incipient cardiopulmonary failure</b><br><b>D1</b> transient hypotension · <b>D2</b> normotensive shock / signs of hypoperfusion.</td><td>Close inpatient / step-down monitoring + PERT consideration.</td></tr>
+<tr class="E"><td class="cat">E</td><td><b>Cardiopulmonary failure</b><br><b>E1</b> persistent hypotension / cardiogenic shock · <b>E2</b> refractory shock / arrest.</td><td>Urgent multidisciplinary PERT activation &amp; ICU / advanced reperfusion.</td></tr>
+<tr><td class="cat">+ R</td><td><b>Respiratory modifier</b> — append when hypoxemic (SpO<sub>2</sub> &lt; 90%) or requiring supplemental oxygen (e.g. “B2-R”, “C2-R”).</td><td>Counts against outpatient management (Hestia: O<sub>2</sub> &gt; 24 h).</td></tr>
+</table>
+
+<div class="two">
+<div>
+<h2>Simplified PESI (sPESI)</h2>
+<table>
+<tr><th>Item</th><th>Points</th></tr>
+<tr><td>Age &gt; 80</td><td>+1</td></tr>
+<tr><td>History of cancer</td><td>+1</td></tr>
+<tr><td>Chronic cardiopulmonary disease (CHF / COPD)</td><td>+1</td></tr>
+<tr><td>HR ≥ 110 bpm</td><td>+1</td></tr>
+<tr><td>SBP &lt; 100 mmHg</td><td>+1</td></tr>
+<tr><td>SpO<sub>2</sub> &lt; 90%</td><td>+1</td></tr>
+<tr><th>Total</th><th>0 = Low risk · ≥ 1 = High risk</th></tr>
+</table>
+</div>
+<div>
+<h2>Hestia outpatient discharge guardrails</h2>
+<p style="margin:0">All must be “no problem” for outpatient care:</p>
+<ul>
+<li>Hemodynamically stable</li>
+<li>No active bleeding / high bleeding risk</li>
+<li>No O<sub>2</sub> needed &gt; 24 h</li>
+<li>No IV analgesia needed &gt; 24 h</li>
+<li>eGFR ≥ 30 mL/min</li>
+<li>Not pregnant; no HIT; not a breakthrough on anticoagulation</li>
+<li>Safe home, DOAC coverage and follow-up arranged</li>
+</ul>
+</div>
+</div>
+<p class="note">Category / threshold wording as supplied by the user for the Rounding Notebook PE template. Exact C1–C3 criteria are not reproduced here — see the guideline.</p>
+</body>
+</html>

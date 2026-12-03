@@ -136,15 +136,18 @@ table.mt tr.mchg td{background:#fdecea}
 #fnDrawer details{border:1px solid #ddd;border-radius:6px;padding:4px 8px}#fnDrawer .fne{border-top:1px dashed #ddd;padding:3px 0;display:flex;gap:6px}
 #tmBtn{opacity:.5;padding:2px 7px}#tmBtn.on{opacity:1}
 @media print{#fnDrawer,#fnBtn,#tmBtn{display:none!important}}
+.tplref{display:inline-block;font-size:12px;padding:1px 8px;border:1px solid #9bb7d9;border-radius:10px;background:#eef5fd;color:#1a4f8b;text-decoration:none;margin-left:2px}.tplref:hover{background:#dcebfa}
+#tplEd{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:11;display:flex;align-items:center;justify-content:center;padding:16px}#tplEd .tbox{background:#fff;border-radius:10px;width:min(680px,100%);max-height:92vh;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:6px}#tplEd label{display:flex;flex-direction:column;gap:2px;font-size:12px}
+@media print{.tplref,#tplEd{display:none!important}}
 </style>
-<script src="../../js/diagnosis-templates.js?v=20261203a"></script>
+<script src="../../js/diagnosis-templates.js?v=20261203c"></script>
 <script src="../../js/round-workflow.js?v=20261202d"></script>
 <script src="../../js/physio-tracker.js?v=20261202g"></script>
 <script src="../../js/discharge-barriers.js?v=20261202h"></script>
 <script src="../../js/followup-needed.js?v=20261202b"></script>
 <script src="../../js/baseline-sdoh.js?v=20261202j"></script>
 <script src="../../js/nursing-hx.js?v=20261202j"></script>
-<script src="../../js/field-notes.js?v=20261203b"></script>
+<script src="../../js/field-notes.js?v=20261203c"></script>
 </head>
 <body>
 <header>
@@ -1410,9 +1413,36 @@ function tplCopy(id){const t=tplAll().find(x=>x.id===id),p=curP();if(!t)return;
 function tplPick(inp){const q=String(inp.value||'').trim().toLowerCase();if(!q)return;
   const t=tplAll().find(x=>x.title.toLowerCase()===q||x.id===q||tplLabel(x).toLowerCase()===q);inp.value='';if(!t){toast('No template named that — pick one from the list.');return;}tplInsert(t.id);}
 function tplBar(p){const all=tplAll();window.__tplCursor=false;if(!all.length)return '';const m=tplMatches(p);
-  const pill=o=>`<span class="tplpill" title="${esc(o.t.title)}${o.src?' — matched in the '+o.src:''}"><button type="button" onclick="tplInsert('${o.t.id}')">+ ${esc(tplLabel(o.t))} Template</button><button type="button" class="tplcp" title="Copy this template to the clipboard" aria-label="Copy ${esc(o.t.title)} template" onclick="tplCopy('${o.t.id}')">⧉</button></span>`;
-  return `<div class="tplbar" id="tplbar"><span class="mut">Templates:</span>${m.length?m.map(pill).join(''):'<span class="mut">none matched this patient</span>'}<input list="tplList" id="tplPick" placeholder="Find a template…" aria-label="Find a diagnosis template" onchange="tplPick(this)" style="width:170px;margin-left:auto"><datalist id="tplList">${all.map(t=>`<option value="${esc(t.title)}">${esc(t.category)}</option>`).join('')}</datalist></div>`;}
+  const pill=o=>`<span class="tplpill" title="${esc(o.t.title)}${o.src?' — matched in the '+o.src:''}"><button type="button" onclick="tplInsert('${o.t.id}')">+ ${esc(tplLabel(o.t))} Template</button><button type="button" class="tplcp" title="Copy this template to the clipboard" aria-label="Copy ${esc(o.t.title)} template" onclick="tplCopy('${o.t.id}')">⧉</button><button type="button" class="tplcp" title="Edit this template / its reference link" aria-label="Edit ${esc(o.t.title)} template" onclick="tplEdOpen('${o.t.id}')">✎</button></span>${tplRefLink(o.t)}`;
+  return `<div class="tplbar" id="tplbar"><span class="mut">Templates:</span>${m.length?m.map(pill).join(''):'<span class="mut">none matched this patient</span>'}<button type="button" class="tplcp" title="Edit templates and reference links" onclick="tplEdOpen()">✎ Templates</button><input list="tplList" id="tplPick" placeholder="Find a template…" aria-label="Find a diagnosis template" onchange="tplPick(this)" style="width:170px;margin-left:auto"><datalist id="tplList">${all.map(t=>`<option value="${esc(t.title)}">${esc(t.category)}</option>`).join('')}</datalist></div>`;}
 document.addEventListener('focusin',e=>{if(e.target&&e.target.dataset&&e.target.dataset.b==='noteDraft.text')window.__tplCursor=true;});
+/* Reference link badge (UI only: tplInsert / tplCopy use t.body only, so it never reaches the note text). http(s) or relative URLs only. */
+const tplRefOk=u=>/^(?:https?:\/\/\S+|(?![a-z][a-z0-9+.-]*:)\S+)$/i.test(String(u||'').trim());
+function tplRefLink(t){const u=String(t.referenceUrl||'').trim();if(!u||!tplRefOk(u))return '';
+  return `<a class="tplref no-print" href="${esc(u)}" target="_blank" rel="noopener noreferrer" title="${esc(u)}">📄 ${esc(t.referenceLabel||t.title)}</a>`;}
+/* Template editor modal: any template (default, overridden or custom); saved through saveCustomTemplate (localStorage tk_custom_diagnosis_templates, JSON export in exportTemplatesJson) */
+function tplEdOpen(id){let m=document.getElementById('tplEd');if(!m){m=document.createElement('div');m.id='tplEd';document.body.appendChild(m);}
+  const all=tplAll(),t=all.find(x=>x.id===id)||{id:'',title:'',category:'Custom',keywords:[],body:'',referenceLabel:'',referenceUrl:''};
+  m.innerHTML=`<div class="tbox"><div class="row" style="display:flex;gap:6px"><b style="flex:1">Diagnosis Template Editor</b><button type="button" onclick="tplEdClose()">✕</button></div>
+  <label>Template<select id="tedSel" onchange="tplEdOpen(this.value)"><option value="">＋ New template…</option>${all.map(x=>`<option value="${esc(x.id)}" ${x.id===t.id?'selected':''}>${esc(x.title)}</option>`).join('')}</select></label>
+  <input type="hidden" id="tedId" value="${esc(t.id)}">
+  <label>Title<input id="tedTitle" value="${esc(t.title)}"></label>
+  <label>Category<input id="tedCat" value="${esc(t.category)}"></label>
+  <label>Keywords (comma-separated, whole-word match)<input id="tedKw" value="${esc((t.keywords||[]).join(', '))}"></label>
+  <label>Body<textarea id="tedBody" rows="8">${esc(t.body)}</textarea></label>
+  <label>Reference Link Label (optional)<input id="tedRefL" value="${esc(t.referenceLabel||'')}" placeholder="e.g. 2026 AHA/ACC PE Categories (A–E)"></label>
+  <label>Reference PDF / URL (optional)<input id="tedRefU" value="${esc(t.referenceUrl||'')}" placeholder="https://… or ./pe-categories.html"></label>
+  <div class="mut" style="font-size:11.5px">The reference link shows as a badge beside the template and is never copied into the note.</div>
+  <div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="pri" onclick="tplEdSave()">Save</button>${t.id&&t.source==='override'?'<button type="button" onclick="tplEdReset()">Reset to default</button>':''}${t.id?'<button type="button" onclick="tplEdDelete()">Delete / hide</button>':''}<button type="button" onclick="tplEdExport()">Copy templates JSON</button><span id="tedMsg" class="mut"></span></div></div>`;
+  m.classList.remove('hidden');}
+function tplEdClose(){const m=document.getElementById('tplEd');if(m)m.remove();}
+function tplEdSave(){const g=i=>document.getElementById(i).value;
+  const r=window.saveCustomTemplate({id:g('tedId')||undefined,title:g('tedTitle'),category:g('tedCat'),keywords:g('tedKw'),body:g('tedBody'),referenceLabel:g('tedRefL'),referenceUrl:g('tedRefU')});
+  if(!r.ok){document.getElementById('tedMsg').textContent=r.error;return;}
+  toast(r.persisted===false?r.warning:'Template saved.');tplEdClose();render();}
+function tplEdReset(){window.resetTemplateToDefault(document.getElementById('tedId').value);toast('Template reset to default.');tplEdClose();render();}
+function tplEdDelete(){const id=document.getElementById('tedId').value,t=tplAll().find(x=>x.id===id);if(!t||!confirm('Delete / hide the "'+tplLabel(t)+'" template?'))return;window.deleteCustomTemplate(id);tplEdClose();render();}
+async function tplEdExport(){const txt=window.exportTemplatesJson();try{await navigator.clipboard.writeText(txt);toast('Templates JSON copied (import with importTemplatesJson).');}catch(e){document.getElementById('tedMsg').textContent='Could not copy.';}}
 /* ---- end Diagnosis templates ---- */
 function clearLabs(){const p=curP();if(!confirmArm('labs'))return;p.labs=[];save();renderMain();}
 let armKey=null;function confirmArm(k){if(armKey===k){armKey=null;return true;}armKey=k;toast('Press again to confirm.');setTimeout(()=>{if(armKey===k)armKey=null;},4000);return false;}
