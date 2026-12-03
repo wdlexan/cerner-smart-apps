@@ -288,4 +288,3 @@ Cross-cutting tests (no single tab): `test_suggest.js` (suggest.js), `test_overl
 - Template link: `window.TEMPLATE_TOOLS` (end of `js/diagnosis-templates.js`, `{copd:{tool:'copd',label:'Open COPD Tool'}}`) adds an "Open COPD Tool" button to the COPD pill in `tplBar`; `tplOpenTool` calls `TKOpenForNotebook(p,'copd')`, so chart labs, meds and the admission note reach the tab.
 - Thresholds are the user-confirmed values (GOLD 2026 ABE, BC home O2, BODE bands); wording and the rest are unverified decision support. Prednisone "last dose" = day 1 (today) + 4.
 
-- **Rounding Delights Module:** Located in `hospitalist-toolkit/tools/round/rounding-delights/rounding-delights.js` and loaded via a single `<script>` tag in `hospitalist-toolkit/tools/round/index.html`. If the user says "remove rounding delights", delete the `rounding-delights/` folder, remove that single `<script>` tag from `index.html`, remove this line from `CLAUDE.md`, and push to `main`.
