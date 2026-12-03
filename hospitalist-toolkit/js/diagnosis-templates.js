@@ -101,6 +101,13 @@
         "- Stroke risk: CHA2DS2-VASc [__]; bleeding risk [__]; anticoagulation [__]",
         "- Rhythm control / cardioversion: [__] (onset < 48 h vs anticoagulated >= 3 wk or TEE)",
         "- Plan: telemetry; IV to PO rate control [__]; cardiology follow-up [__]"].join("\n") },
+    { id: "fn", title: "Febrile Neutropenia", category: "Oncology",
+      referenceLabel: "BC Cancer: Febrile Neutropenia", referenceUrl: "http://www.bccancer.bc.ca/health-professionals/clinical-resources/cancer-management-manual/symptom-management/febrile-neutropenia",
+      keywords: ["febrile neutropenia", "neutropenic fever", "neutropenic sepsis", "neutropenia"],
+      body: [
+        "- Febrile Neutropenia (ANC: [__], Tmax: [__]): MASCC Score [__]/26 ([__]).",
+        "- Workup: Blood cultures x2 sets (peripheral + line lumens), urine culture, lactate, CXR pending/reviewed.",
+        "- Plan: Empiric antipseudomonal IV therapy ([__]), daily CBC/diff, strict neutropenic precautions (no rectal exams/temps/suppositories), monitor for count recovery."].join("\n") },
     { id: "pe", title: "Pulmonary Embolism (2026 AHA/ACC category A-E + R)", category: "Respiratory",
       referenceLabel: "2026 AHA/ACC PE Categories (A\u2013E)", referenceUrl: "./pe-categories.html",
       keywords: ["pulmonary embolism", "pulmonary embolus", "pulmonary emboli", "ctpa", "saddle embolus"],
@@ -706,6 +713,79 @@
     { re: /^- Hestia screen:/, vals: (c) => c.l6 || [null, null, null, null] },
     { re: /^- Provoked vs unprovoked:/, vals: (c) => c.l7 || [null] }
   ];
+  /* ---------- Febrile neutropenia: MASCC auto-fill, guidance card text, Daily Note slots ---------- */
+  const FN_GUIDE = {
+    banner: "**Antibiotics within 60 minutes** of presentation/fever onset. Treat any fever post-chemotherapy (within ~6 weeks) as febrile neutropenia until CBC confirms ANC ≥ 0.5 × 10⁹/L.",
+    url: "http://www.bccancer.bc.ca/health-professionals/clinical-resources/cancer-management-manual/symptom-management/febrile-neutropenia",
+    bullets: [
+      { t: "**Definition:** Single oral temp ≥ 38.3 °C (or ≥ 38.0 °C for ≥ 1 h) **AND** ANC < 0.5 × 10⁹/L (or < 1.0 × 10⁹/L predicted to fall < 0.5 within 48 h)." },
+      { t: "**Immediate Workup (before/with 1st dose):** Blood cultures × 2 sets (peripheral + **every lumen** of any CVC/PICC/port for differential time-to-positivity), CBC + diff, lytes, extended lytes, Cr/eGFR, LFTs, lactate, urinalysis + urine culture, CXR. Swab mucositis/skin lesions or respiratory viral panel if symptomatic." },
+      { t: "**Empiric IV Antibiotics (adjust for CrCl & prior spectrum):**", sub: [
+        "Standard: Piperacillin-tazobactam 4.5 g IV q6h (or Cefepime 2 g IV q8h).",
+        "Non-severe PCN allergy (rash/hives): Cefepime 2 g IV q8h (or Meropenem 1 g IV q8h).",
+        "Severe IgE-mediated PCN allergy (anaphylaxis): Meropenem 1 g IV q8h (or Aztreonam 2 g IV q8h + Vancomycin).",
+        "Add Vancomycin (15–20 mg/kg IV; load 25–30 mg/kg if septic): Suspected catheter/port infection, skin/soft tissue infection, mucositis, pneumonia, MRSA colonization, or hemodynamic instability.",
+        "Septic shock / ICU: Meropenem 1 g IV q8h + Vancomycin (± Tobramycin/Gentamicin); early ICU consult."] },
+      { t: "**Risk Stratification (MASCC ≥ 21 = Low Risk):** Selected low-risk patients (solid tumour, no profound/prolonged neutropenia ≤ 7 days, reliable follow-up, no N/V) may step down to PO Ciprofloxacin 500–750 mg BID + Amoxicillin-clavulanate 875 mg BID after initial IV observation; admit hematologic malignancies or profound ANC (< 0.1 × 10⁹/L)." },
+      { t: "**Supportive & Precautions:** **No rectal exams, rectal temps, or suppositories.** Hold myelosuppressive chemo; continue antiviral/PJP prophylaxis if prescribed. **G-CSF (Filgrastim):** Not routine for uncomplicated FN; consider if high-risk (profound ANC < 0.1, expected duration > 10 days, pneumonia, invasive fungal infection, sepsis, or age > 65)." },
+      { t: "**Neutropenic Enterocolitis (Typhlitis):** Fever + RLQ/abdominal pain + diarrhea → NPO, bowel rest, NGT if obstructed, CT abdomen/pelvis, Piperacillin-tazobactam or Meropenem (+ Metronidazole if using Cefepime); early general surgery consult if peritonitis/perforation." },
+      { t: "**Persistent Fever (> 4–7 days):** Broaden workup—CT chest/sinuses, serum galactomannan / β-D-glucan, re-culture lines (evaluate for line removal), *C. difficile* toxin, drug fever, and empiric antifungal (Caspofungin or Voriconazole/Liposomal Amphotericin B) + ID/Hematology consult." }
+    ]
+  };
+  /* MASCC items: [key, label, points]. burden is a 3-way choice (5 / 3 / 0), the others are all-or-nothing. */
+  const MASCC_ITEMS = [["nohypo", "No hypotension (SBP > 90)", 5], ["nocopd", "No COPD", 4], ["solid", "Solid tumor or no prior fungal infection", 4], ["nodehyd", "No dehydration requiring IV fluids", 3], ["outpt", "Outpatient status at onset", 3], ["age60", "Age < 60", 2]];
+  const MASCC_BURDEN = [["mild", "No or mild symptoms (5)", 5], ["moderate", "Moderate symptoms (3)", 3], ["severe", "Severe symptoms (0)", 0]];
+  function masccAuto(text, opts) {
+    opts = opts || {}; const t = String(text || ""), r = { burden: null, nohypo: null, nocopd: null, solid: null, nodehyd: null, outpt: null, age60: null, explicit: null };
+    if (!t.trim() && !(opts.sbp && opts.sbp.length) && opts.age == null) return r;
+    if (/(?<!\bno\s)(?<!\bnot\s)(?<!\bnon-?)\b(?:severe|septic|obtunded)\b/i.test(t)) r.burden = "severe";
+    else if (/(?<!\bno\s)(?<!\bnot\s)\bmoderate\b/i.test(t)) r.burden = "moderate";
+    else if (/\bmild\b|\bwell[- ]appearing\b|\bno acute distress\b|\bNAD\b/i.test(t)) r.burden = "mild";
+    const sb = (opts.sbp || []).slice(); let m; const re = /\b(?:SBP|BP|blood pressure)\s*[:=]?\s*(\d{2,3})\b/gi; while ((m = re.exec(t))) sb.push(+m[1]);
+    const ok = sb.filter((v) => v >= 50 && v <= 300);
+    if (ok.length) r.nohypo = ok.some((v) => v > 90); else if (/\bno hypotension\b|\bnormotensive\b/i.test(t)) r.nohypo = true;
+    if (/\bno copd\b/i.test(t)) r.nocopd = true; else if (t.trim()) r.nocopd = !/\bcopd\b|\bemphysema\b/i.test(t);
+    const heme = /\b(?:leuk[a]?emia|lymphoma|myeloma|\bAML\b|\bALL\b|\bCLL\b|\bMDS\b|myelodysplas\w*)/i.test(t);
+    if (/\bsolid tumou?rs?\b|\bno (?:prior|previous|known) fungal\b|\bno (?:history|hx) of (?:invasive )?fungal\b|\bno invasive fungal\b/i.test(t)) r.solid = true;
+    else if (heme && !/\bfungal\b|aspergill|candid(?:a|emia)|mucor/i.test(t)) r.solid = true;
+    if (/\bno dehydration\b|\bwell[- ]hydrated\b|\bmoist mucous membranes\b/i.test(t)) r.nodehyd = true;
+    if (/\badmitted from (?:the )?(?:ED|ER|emergency)\b|\bpresented from home\b|\boutpatient\b(?!\s+(?:medications?|meds|clinic|follow|pharmacy))/i.test(t)) r.outpt = true;
+    let age = opts.age != null && opts.age !== "" ? parseInt(opts.age, 10) : NaN;
+    if (!isFinite(age)) { const a = t.match(/\b(\d{1,3})\s*(?:-|\s)?\s*(?:years?[- ]old|yo\b|y\/o|y\.o\.|yr[- ]old)/i); if (a) age = +a[1]; }
+    if (isFinite(age) && age > 0 && age < 120) r.age60 = age < 60;
+    const x = t.match(/\bMASCC(?:\s+(?:risk\s+)?(?:index\s+)?score)?\s*[:=]?\s*(\d{1,2})(?:\s*\/\s*26)?\b/i); if (x && +x[1] <= 26) r.explicit = +x[1];
+    if (r.explicit != null && r.burden == null && r.nohypo == null && r.solid == null && r.nodehyd == null && r.outpt == null && r.age60 == null) r.nocopd = null;   // only the default "COPD absent" was inferred: show the stated score instead
+    return r;
+  }
+  function masccScore(auto, manual) {
+    manual = manual || {}; const v = (k) => (manual[k] !== undefined && manual[k] !== null ? manual[k] : auto[k]);
+    let score = 0, any = false; const b = MASCC_BURDEN.find((x) => x[0] === v("burden"));
+    if (b) { score += b[2]; any = true; }
+    MASCC_ITEMS.forEach(([k, , pts]) => { if (v(k) === true) { score += pts; any = true; } else if (v(k) === false) any = true; });
+    const fromNote = !any && auto.explicit != null;
+    return { score: fromNote ? auto.explicit : (any ? score : null), any: any || fromNote, fromNote, low: (fromNote ? auto.explicit : score) >= 21 };
+  }
+  function fnContext(ctx) {
+    const txt = String(ctx.admissionText || "") + "\n" + String(ctx.problemListText || ""), fd = ctx.fhirData || {}, obs = fd.observations || [], now = ctx.now || Date.now(), c = {};
+    const an = obsLatest(obs, ["751-8", "26499-4", "30451-9", "753-6"], /\bneutrophils?\b|\banc\b/i, /%|percent|ratio|band/i);
+    if (an) { const q = qty(an); c.anc = cleanNum(q.v) + asOf(an, now); }
+    else { const m = txt.match(/\b(?:ANC|absolute neutrophil count|neutrophils?)\b[^0-9<>\n]{0,12}([<>]?\s*\d+(?:\.\d+)?)/i); c.anc = m ? m[1].replace(/\s+/g, "") : null; }
+    const tm = txt.match(/\bTmax\b\s*[:=\-]?\s*(\d{2}(?:\.\d)?)/i);
+    if (tm && +tm[1] >= 35 && +tm[1] <= 43) c.tmax = tm[1];
+    else { const ts = []; obs.filter((o) => o && o.valueQuantity && (((o.code && o.code.coding) || []).some((k) => ["8310-5", "8331-1", "8329-5"].indexOf(String(k.code)) >= 0) || /body temperature|^\s*temp(?:erature)?\b/i.test(oName(o))) && now - tOf(o) < 2 * 864e5).forEach((o) => { const q = qty(o); let v = +q.v; if (/f/i.test(q.u) && v > 50) v = (v - 32) * 5 / 9; if (v >= 35 && v <= 43) ts.push(v); });
+      if (!ts.length) { let m; const re = /\b(?:T|temp(?:erature)?|febrile\s+(?:to|at))\s*[:=]?\s*(\d{2}(?:\.\d)?)\s*(?:°?\s*C\b)?/gi; while ((m = re.exec(txt))) if (+m[1] >= 37.5 && +m[1] <= 43) ts.push(+m[1]); }
+      c.tmax = ts.length ? cleanNum(Math.max.apply(null, ts)) : null; }
+    const sbp = obs.filter((o) => o && o.valueQuantity && ((o.code && o.code.coding) || []).some((k) => String(k.code) === "8480-6")).map((o) => +o.valueQuantity.value);
+    const auto = masccAuto(txt, { age: ctx.age, sbp: sbp }), sc = masccScore(auto, ctx.mascc && ctx.mascc.manual);
+    c.score = sc.score, c.risk = sc.any ? (sc.low ? "Low Risk ≥21" : "High Risk <21") : null;
+    const allergic = /\b(?:penicillin|pcn|beta[- ]?lactam|amoxicillin|ampicillin|piperacillin)\b[^.\n]{0,40}\ballerg|\ballerg\w*[^.\n]{0,40}\b(?:penicillin|pcn|beta[- ]?lactam|amoxicillin|ampicillin|piperacillin)\b/i.test(txt), severe = /anaphyla|angioedema|SJS|stevens|hives.*airway/i.test(txt) && allergic;
+    c.abx = !txt.trim() ? null : allergic ? (severe ? "Meropenem 1 g IV q8h" : "Cefepime 2 g IV q8h or Meropenem 1 g IV q8h") : "Piperacillin-tazobactam 4.5 g IV q6h";
+    return c;
+  }
+  const FN_SLOTS = [
+    { re: /^- Febrile Neutropenia \(ANC:/, vals: (c) => (c.l1 ? [c.anc, c.tmax, c.score, c.risk] : [null, null, null, null]) },
+    { re: /^- Plan: Empiric antipseudomonal/, vals: (c) => [c.abx] }
+  ];
   /* populateTemplate(templateBody, { templateId, admissionText, problemListText, fhirData: { observations, meds }, medText, medListPresent, now })
      Fills the blanks it can find (CHF today) and leaves every other [__] untouched so the clinician can see what is still missing. */
   function populateTemplate(body, ctx) {
@@ -717,6 +797,8 @@
       out = String(body).split("\n").map((l) => { const sl = CHF_SLOTS.find((x) => x.re.test(l)); if (!sl) return l; if (countBlanks(l) !== (sl.whole ? 5 : sl.vals({}).length)) return l; if (sl.whole) return sl.whole(l, c); return fillBlanks(sl.pre ? sl.pre(l, c) : l, sl.vals(c)); }).join("\n"); }
     else if (id === "pe") { const c = peContext(ctx);
       out = String(body).split("\n").map((l) => { const sl = PE_SLOTS.find((x) => x.re.test(l)); if (!sl || countBlanks(l) !== sl.vals({}).length) return l; return fillBlanks(l, sl.vals(c)); }).join("\n"); }
+    else if (id === "fn") { const c = fnContext(ctx); c.l1 = true;
+      out = String(body).split("\n").map((l) => { const sl = FN_SLOTS.find((x) => x.re.test(l)); if (!sl || countBlanks(l) !== sl.vals({}).length) return l; return fillBlanks(l, sl.vals(c)); }).join("\n"); }
     // any template: {{tokens}}; "Label [__]" only for custom / edited templates (the stock bodies keep their own fill rules and stay as written)
     const def = DIAGNOSIS_TEMPLATES.find((t) => t.id === id), stock = !!def && def.body === body;
     if (!/\{\{/.test(out) && stock) return out;
@@ -724,12 +806,12 @@
     return applyGeneralFill(out, generalContext(ctx), { labels: !stock });
   }
 
-  root.peContext = peContext; root.populateTemplate = populateTemplate; root.applyGeneralFill = applyGeneralFill; root.countTemplateBlanks = countBlanks;
+  root.peContext = peContext; root.FN_GUIDE = FN_GUIDE; root.masccAuto = masccAuto; root.masccScore = masccScore; root.MASCC_ITEMS = MASCC_ITEMS; root.MASCC_BURDEN = MASCC_BURDEN; root.populateTemplate = populateTemplate; root.applyGeneralFill = applyGeneralFill; root.countTemplateBlanks = countBlanks;
   // window.DIAGNOSIS_TEMPLATES stays the name the notebook reads, now a live getter: defaults + the user's custom layer
   try { Object.defineProperty(root, "DIAGNOSIS_TEMPLATES", { get: getAllTemplates, set() {}, configurable: true, enumerable: true }); } catch (e) { root.DIAGNOSIS_TEMPLATES = DIAGNOSIS_TEMPLATES; }
   root.getAllTemplates = getAllTemplates; root.saveCustomTemplate = saveCustomTemplate; root.deleteCustomTemplate = deleteCustomTemplate;
   root.resetTemplateToDefault = resetTemplateToDefault; root.exportTemplatesJson = exportTemplatesJson; root.importTemplatesJson = importTemplatesJson;
   root.TEMPLATE_TOOLS = { copd: { tool: "copd", label: "Open COPD Tool" } };   // template id -> toolkit tab the notebook's pill bar can open for the active patient
   root.DIABETES_MEDS = DIABETES_MEDS; root.extractPatientContext = extractPatientContext; root.GDMT_CLASSES = GDMT_CLASSES; root.extractGdmtFromMeds = extractGdmtFromMeds; root.applyGdmtToBody = applyGdmtToBody;
-  if (typeof module !== "undefined" && module.exports) module.exports = { TEMPLATE_TOOLS: root.TEMPLATE_TOOLS, DIAGNOSIS_TEMPLATES, getAllTemplates, saveCustomTemplate, deleteCustomTemplate, resetTemplateToDefault, exportTemplatesJson, importTemplatesJson, TEMPLATES_KEY, DIABETES_MEDS, extractPatientContext, GDMT_CLASSES, extractGdmtFromMeds, applyGdmtToBody, populateTemplate, applyGeneralFill, countTemplateBlanks: countBlanks, CHF_SLOTS, PE_SLOTS, peContext };
+  if (typeof module !== "undefined" && module.exports) module.exports = { TEMPLATE_TOOLS: root.TEMPLATE_TOOLS, DIAGNOSIS_TEMPLATES, getAllTemplates, saveCustomTemplate, deleteCustomTemplate, resetTemplateToDefault, exportTemplatesJson, importTemplatesJson, TEMPLATES_KEY, DIABETES_MEDS, extractPatientContext, GDMT_CLASSES, extractGdmtFromMeds, applyGdmtToBody, populateTemplate, applyGeneralFill, countTemplateBlanks: countBlanks, CHF_SLOTS, PE_SLOTS, peContext, FN_GUIDE, masccAuto, masccScore, fnContext, MASCC_ITEMS, MASCC_BURDEN };
 })(typeof window !== "undefined" ? window : globalThis);

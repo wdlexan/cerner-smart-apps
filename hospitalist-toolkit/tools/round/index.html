@@ -149,7 +149,7 @@ table.mt tr.mchg td{background:#fdecea}
 </style>
 <script src="../../shared/guidelines-data.js?v=20261203zd"></script>
 <script src="../../shared/guideline-drawer.js?v=20261203zt"></script>
-<script src="../../js/diagnosis-templates.js?v=20261203c"></script>
+<script src="../../js/diagnosis-templates.js?v=20261203d"></script>
 <script src="../../js/usage-learning.js?v=20261203zs"></script>
 <script src="../../js/oe-handoff.js?v=20261203zs"></script>
 <script src="../../js/module-deep-links.js?v=20261203zu"></script>
@@ -1259,6 +1259,10 @@ function parseNote(text,opts){
   const sec={};let curK='pre';sec.pre=[];let sinceRep=99;
   String(text||'').split(/\r?\n/).forEach(line=>{
     const L=line.trim();if(!L){(sec[curK]=sec[curK]||[]).push('');return;}
+    /* medication section ends at any standard header, even when formatted "**Physical Exam:**" or "- Labs:" (strip bullets/asterisks first) */
+    if(curK==='meds'){const hb=L.replace(/^[\s*\-•]+|\*+/g,'').trim();const hh=hb.match(/^(Allergies|Allergy|Physical Exam(?:ination)?|Vitals?(?: Signs)?|Labs?|Lab Results|Diagnostics?|Microbiology|Imaging|Clinical Scores?|Assessment(?:\s*(?:and|&|\/)\s*Plan)?|Plan|Impression)\s*(?::|-{1,2}|–|—|$)\s*(.*)$/i);
+      if(hh){const k=/^(?:allerg)/i.test(hh[1])?'allergies':/^(?:physical)/i.test(hh[1])?'exam':/^vital/i.test(hh[1])?'vit':/^(?:lab|diagnos|micro|imaging)/i.test(hh[1])?'inv':/^(?:clinical|plan)/i.test(hh[1])?'ap':'ap';
+        curK=/^clinical/i.test(hh[1])?'other':k;sec[curK]=sec[curK]||[];if(hh[2])sec[curK].push(hh[2]);return;}}
     const m=L.match(/^([A-Za-z][A-Za-z &\/]{0,45}?)\s*(?::|-{1,2}|–|—)\s*(.*)$/);
     const whole=L.replace(/^[#*\s]+/,'').replace(/[:*\s]+$/,'').toLowerCase();
     if(REP_HEAD.test(L)&&curK==='inv')sinceRep=0;else sinceRep++;
@@ -1521,7 +1525,7 @@ async function tplFhirData(p){let fd=null;
   return {observations:tplLabObs(p),meds:[],source:'notebook'};}
 async function tplContext(p,id){const a=p.admission||{},meds=(a.meds||[]).filter(m=>m.name&&!/stop|discontinu|hold/i.test((m.dc||'')+' '+(m.group||''))).map(m=>[m.name,m.dose,m.route,m.freq].filter(Boolean).join(' '));
   return {templateId:id,admissionText:a.raw||'',medText:[meds.join('\n'),a.medsRaw||''].filter(Boolean).join('\n'),medListPresent:meds.length>0||!!(a.medsRaw||'').trim(),
-    problemListText:(a.problems||[]).filter(x=>x.text&&x.status!=='Resolved').map(x=>x.text+(x.plan?': '+x.plan:'')).join('\n'),fhirData:await tplFhirData(p)};}
+    problemListText:(a.problems||[]).filter(x=>x.text&&x.status!=='Resolved').map(x=>x.text+(x.plan?': '+x.plan:'')).join('\n'),fhirData:await tplFhirData(p),age:p.age,mascc:p.mascc};}
 async function tplBodyFor(t,p){const P=window.populateTemplate,C=window.countTemplateBlanks;if(!P||!C)return {body:t.body,filled:0,left:0};
   try{const body=P(t.body,await tplContext(p,t.id));const b0=C(t.body),b1=C(body);return {body,filled:b0-b1,left:b1};}catch(e){return {body:t.body,filled:0,left:C(t.body)};}}
 const tplFillNote=b=>b.filled>0?' '+b.filled+' blank'+(b.filled>1?'s':'')+' filled from the note / chart; '+b.left+' left as [__].':' Fill in the [__] blanks.';
@@ -2260,7 +2264,7 @@ document.addEventListener('change',e=>{const t=e.target;if(!t||!t.dataset||!t.da
 document.addEventListener('toggle',e=>{const d=e.target;if(d&&d.dataset&&d.dataset.scid)SC_OPEN[d.dataset.scid]=d.open;},true);
 /* put the pieces on the existing tabs */
 (function(){const w=(k,f)=>{const o=VIEWS[k];VIEWS[k]=function(p){return f(o,p);};};
-  w('watch',(o,p)=>fallCard(p)+bsWatchCard(p)+nudgeCards(p)+o(p));w('pending',(o,p)=>loopChips(p)+o(p));w('basics',(o,p)=>readinessBar(p)+fallRow(p)+bsCard(p)+o(p)+gocSection(p));w('problems',(o,p)=>o(p)+scoresSection(p));})();
+  w('watch',(o,p)=>fnCard(p)+fallCard(p)+bsWatchCard(p)+nudgeCards(p)+o(p));w('pending',(o,p)=>loopChips(p)+o(p));w('basics',(o,p)=>readinessBar(p)+fallRow(p)+bsCard(p)+o(p)+gocSection(p));w('problems',(o,p)=>o(p)+scoresSection(p));})();
 /* ---- Physio / Mobility tab (logic: ../../js/physio-tracker.js, window.PT; state on p.physio, saved with the patient and in the JSON export) ---- */
 const PT_TAB_ORDER=['admission','basics','physio','labs','imaging','consults','notes','problems','pmhx','watch','tasks','pending','meds','abx','discharge'];
 function physioTabLabel(p){const v=window.PT?PT.view(p.physio):null;return v?`Physio <span style="color:${v.hex}" aria-hidden="true">●</span> ${esc(v.name)}`:'Physio';}
@@ -2294,6 +2298,25 @@ function fallRow(p){if(!window.PT)return '';const r=PT.fallRisk(p);
   const why=r.on?(r.manual==='on'?'turned on by you':r.reasons.join('; ')):(r.manual==='off'&&r.auto?'turned off by you (automatic rule would flag: '+r.reasons.join('; ')+')':'');
   return `<div class="fallrow"><label style="font-weight:600"><input type="checkbox" ${r.on?'checked':''} onchange="fallToggle(this.checked)"> High Fall Risk</label>${physioBadge(p)}${fallPill(p)}<span class="mut">${esc(why||'Turns on by itself when the Physio status is Red or the note mentions a fall history or syncope.')}</span>${r.manual?'<button type="button" class="sm" onclick="fallToggle(null)">Back to automatic</button>':''}</div>`;}
 function fallToggle(v){const p=curP();if(!p||!window.PT)return;PT.setFall(p,v);save();renderMain();}
+/* ---- Febrile neutropenia card on Watch for (text + MASCC rules in ../../js/diagnosis-templates.js: FN_GUIDE, masccAuto, masccScore; manual picks in p.mascc.manual) ---- */
+const FN_RE=/febrile neutropeni|neutropenic (?:fever|sepsis)|\bFN\b with|chemo\w*[^.\n]{0,40}\bfever\b/i;
+function fnOn(p){if(!window.FN_GUIDE)return false;const a=p.admission||{};return FN_RE.test([p.reason,a.raw,a.summary,a.oneLiner,(p.discharge||{}).diagnosis,...(a.problems||[]).filter(x=>x.status!=='Resolved').map(x=>x.text)].join('\n'));}
+const fnMd=t=>esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\*(.+?)\*/g,'<i>$1</i>');
+function fnAuto(p){const a=p.admission||{};return window.masccAuto([a.raw,a.summary,p.reason].filter(Boolean).join('\n'),{age:p.age});}
+function fnWidget(p){const au=fnAuto(p),mn=(p.mascc&&p.mascc.manual)||{},val=k=>mn[k]!==undefined&&mn[k]!==null?mn[k]:au[k],sc=window.masccScore(au,mn);
+  const sel=`<select onchange="fnSet('burden',this.value)"><option value="">Burden of illness: not set</option>${window.MASCC_BURDEN.map(b=>`<option value="${b[0]}"${val('burden')===b[0]?' selected':''}>${esc(b[1])}</option>`).join('')}</select>`;
+  const cb=window.MASCC_ITEMS.map(([k,l,pt])=>`<label style="display:block"><input type="checkbox" ${val(k)===true?'checked':''} onchange="fnSet('${k}',this.checked)"> ${esc(l)} (${pt})${mn[k]!==undefined&&mn[k]!==null?'':au[k]===true?' <span class="mut">auto</span>':''}</label>`).join('');
+  const sum=sc.score==null?'MASCC: not scored yet':`MASCC ${sc.score}/26 · ${sc.low?'Low Risk (≥ 21)':'High Risk (< 21)'}${sc.fromNote?' · from note':''}`;
+  return `<div style="margin-top:8px;padding:6px 8px;background:#fff;border:1px solid #fecaca;border-radius:6px"><b>MASCC Risk Index</b> <span class="mut">auto-filled from the admission note / chart; tick to override</span><div style="margin:4px 0">${sel}</div>${cb}
+    <div style="margin-top:4px"><b style="color:${sc.score==null?'#6b7280':sc.low?'#166534':'#991b1b'}">${esc(sum)}</b>${au.explicit!=null&&!sc.fromNote?` <span class="mut">(note states MASCC ${au.explicit})</span>`:''}${Object.keys(mn).length?` <button class="sm" onclick="fnSet(null)">Reset to auto</button>`:''}</div></div>`;}
+function fnCard(p){if(!fnOn(p))return '';const g=window.FN_GUIDE;
+  const li=b=>`<li>${fnMd(b.t)}${b.sub?`<ul style="margin:2px 0 0 16px;padding:0">${b.sub.map(x=>'<li>'+fnMd(x)+'</li>').join('')}</ul>`:''}</li>`;
+  return `<div class="nudge" style="background:#fef2f2;border-color:#fecaca;border-left-color:#dc2626"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b style="flex:1;color:#991b1b">🌡️ Febrile Neutropenia</b><a class="sm no-print" href="${esc(g.url)}" target="_blank" rel="noopener noreferrer" title="BC Cancer Febrile Neutropenia guidelines" style="text-decoration:none">📄 BC Cancer</a><button class="sm" onclick="fnAddNote()">+ Daily Note</button></div>
+    <div style="margin:6px 0;padding:6px 8px;background:#dc2626;color:#fff;border-radius:6px">${fnMd(g.banner)}</div>
+    <ul style="margin:4px 0 0 18px;padding:0">${g.bullets.map(li).join('')}</ul>${fnWidget(p)}<div class="mut" style="margin-top:4px">Decision support only; check local protocols.</div></div>`;}
+function fnSet(k,v){const p=curP();if(!p)return;p.mascc=p.mascc||{manual:{}};if(k===null){p.mascc.manual={};}else{if(k==='burden')p.mascc.manual.burden=v||null;else p.mascc.manual[k]=!!v;}save();renderMain();}
+async function fnAddNote(){const p=curP(),t=tplAll().find(x=>x.id==='fn');if(!p||!t)return;const b=await tplBodyFor(t,p);rwAppendDraft(p,b.body);save();renderMain();toast('Febrile neutropenia block added to today’s note.'+tplFillNote(b));}
+/* ---- end Febrile neutropenia card ---- */
 function fallCard(p){if(!window.PT)return '';const r=PT.fallRisk(p);if(!r.on)return '';const m=PT.fallMeds(p),on=m.sedatives.concat(m.bp);
   return `<div class="nudge" style="background:#fef2f2;border-color:#fecaca;border-left-color:#dc2626"><div style="display:flex;gap:8px;align-items:center"><b style="flex:1;color:#991b1b">⚠️ High Fall Risk</b><button class="sm" onclick="fallCopy()">Copy to Plan</button></div>
     <div class="mut">${esc(r.manual==='on'?'Turned on by you':r.reasons.join('; '))}</div><ul style="margin:4px 0 0 18px;padding:0">${PT.FALL_ACTIONS.map(a=>'<li>'+esc(a)+'</li>').join('')}</ul>${on.length?`<div class="mut" style="margin-top:4px">On the med list, review: ${esc(on.join(', '))}</div>`:''}</div>`;}
