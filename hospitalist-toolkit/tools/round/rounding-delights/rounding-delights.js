@@ -382,10 +382,39 @@
     docTimer = setTimeout(() => { docForce = false; docStage(); }, ms || 6000);
   }
 
+  // Parent shell: the Reviewed badge lives inside the same-origin tools/round/ iframe. Read it, and hook that frame's clicks / changes once (no observers, no timers).
+  const hookedDocs = typeof WeakSet === 'function' ? new WeakSet() : null;
+  function hookIframeDoc(doc) {
+    if (!doc || (hookedDocs && hookedDocs.has(doc))) return;
+    if (hookedDocs) hookedDocs.add(doc);
+    ['click', 'change'].forEach(t => doc.addEventListener(t, () => setTimeout(evalProgress, 60), true));
+  }
+  function iframeReviewed() {
+    const re = /Reviewed[:\s\S]{0,30}?(\d+)\s*\/\s*(\d+)/i;
+    const frames = Array.from(document.querySelectorAll('iframe'));
+    for (const fr of frames) {
+      if (!/tools\/round\//.test(fr.getAttribute('src') || fr.src || '')) continue;
+      let doc = null;
+      try { doc = fr.contentDocument; } catch (_) { continue; }   // cross-origin: skip
+      if (!doc || !doc.body) continue;
+      hookIframeDoc(doc);
+      const m = re.exec((doc.getElementById('revSum') || {}).textContent || '') || re.exec(doc.body.innerText || '');
+      if (m) return m;
+    }
+    return null;
+  }
+  // Child Round frame -> parent: { type: 'RD_SET_PROGRESS', reviewed, total }
+  window.addEventListener('message', e => {
+    const d = e && e.data;
+    if (!d || d.type !== 'RD_SET_PROGRESS') return;
+    if (e.origin && e.origin !== location.origin && location.origin !== 'null') return;
+    setProgress(d.reviewed, d.total, 'reviewed');
+  });
+
   function evalProgress() {
     if (!isEnabled) return;
     const re = /Reviewed:\s*(\d+)\s*\/\s*(\d+)/i;
-    const rm = re.exec((document.getElementById('revSum') || {}).textContent || '') || re.exec((document.body && document.body.innerText) || '');
+    const rm = re.exec((document.getElementById('revSum') || {}).textContent || '') || re.exec((document.body && document.body.innerText) || '') || iframeReviewed();
     const boxes = seenBoxes();
     if (rm) setProgress(+rm[1], +rm[2], 'reviewed');   // also fills "Rounded: X/Y" when there are no Seen boxes
     const bar = document.getElementById('rd-bar');
@@ -509,6 +538,11 @@
       else if (txt.includes('hah consult') || txt.includes('copy hah')) { lastHook = Date.now(); bump('hah', 1); }
       else if (txt.includes('deprescribe') || txt.includes('discontinue') || txt.includes('stop daily')) { lastHook = Date.now(); flashStew(); }
     });
+
+    // an iframe (re)loading: attach to its document and re-read the Reviewed badge
+    document.addEventListener('load', e => {
+      if (e.target && e.target.tagName === 'IFRAME') setTimeout(() => { iframeReviewed(); evalProgress(); }, 300);
+    }, true);
 
     syncPower();
     setTimeout(evalProgress, 500);
