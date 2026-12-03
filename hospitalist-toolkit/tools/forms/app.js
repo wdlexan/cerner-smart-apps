@@ -216,6 +216,11 @@ function applyHandoff(h) {
     }
     const st = el(`status__${form.id}`);
     if (st) st.textContent = `Filled ${n} box${n === 1 ? "" : "es"} from the Rounding notebook (${nb ? nb.fullName : "open patient"}). Check every box, then press Create PDF.`;
+    if (h.auto) { const go = el(`go__${form.id}`); if (go && !go.disabled) go.click(); }   // one-click referral from the notebook's suggestion pill
+}
+function toast(msg) {
+    let t = el("fx-toast"); if (!t) { t = document.createElement("div"); t.id = "fx-toast"; t.setAttribute("role", "status"); t.style.cssText = "position:fixed;right:16px;bottom:16px;max-width:380px;background:#1d6b3a;color:#fff;padding:10px 14px;border-radius:8px;font-size:13.5px;box-shadow:0 4px 16px rgba(0,0,0,.3);z-index:50"; document.body.appendChild(t); }
+    t.textContent = msg; t.style.display = ""; clearTimeout(toast.h); toast.h = setTimeout(() => { t.style.display = "none"; }, 9000);
 }
 window.addEventListener("storage", e => {
     if (e.key !== HANDOFF_KEY) return;
@@ -605,6 +610,7 @@ async function generate(form) {
         }
         const blanks = fields.filter(f => f.important && isEmpty(v[f.id])).map(f => f.label.replace(/\s*\(.*\)$/, ""));
         let msg = "PDF created. Review it before sending. " + (form.footer || "");
+        if (form.id === "umac") toast("UMAC referral downloaded. Fax it to UMAC at 250-370-8186, one referral per fax, with the labs and medication list attached.");
         if (blanks.length) msg += ` Still blank: ${blanks.join("; ")}.`;
         if (notes.length) msg += ` Check: ${notes.join(" ")}`;
         setStatus(form, msg, notes.length > 0);

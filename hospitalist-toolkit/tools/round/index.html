@@ -155,7 +155,8 @@ table.mt tr.mchg td{background:#fdecea}
 <script src="../../js/nursing-hx.js?v=20261202j"></script>
 <script src="../../js/field-notes.js?v=20261203d"></script>
 <script src="../../js/cc-physicians.js?v=20261203j"></script>
-<script src="../../js/copd.js?v=20261203l"></script>
+<script src="../../js/copd.js?v=20261203m"></script>
+<script src="../../js/umac-referral.js?v=20261203m"></script>
 </head>
 <body>
 <header>
@@ -1431,7 +1432,7 @@ function tplOpenTool(id){const x=window.TEMPLATE_TOOLS&&window.TEMPLATE_TOOLS[id
   if(r)toast(r);}
 function tplBar(p){const all=tplAll();window.__tplCursor=false;if(!all.length)return '';const m=tplMatches(p);
   const pill=o=>`<span class="tplpill" title="${esc(o.t.title)}${o.src?' — matched in the '+o.src:''}"><button type="button" onclick="tplInsert('${o.t.id}')">+ ${esc(tplLabel(o.t))} Template</button><button type="button" class="tplcp" title="Copy this template to the clipboard" aria-label="Copy ${esc(o.t.title)} template" onclick="tplCopy('${o.t.id}')">⧉</button><button type="button" class="tplcp" title="Edit this template / its reference link" aria-label="Edit ${esc(o.t.title)} template" onclick="tplEdOpen('${o.t.id}')">✎</button></span>${tplRefLink(o.t)}${tplToolBtn(o.t)}`;
-  return `<div class="tplbar" id="tplbar"><span class="mut">Templates:</span>${m.length?m.map(pill).join(''):'<span class="mut">none matched this patient</span>'}<button type="button" class="tplcp" title="Edit templates and reference links" onclick="tplEdOpen()">✎ Templates</button><input list="tplList" id="tplPick" placeholder="Find a template…" aria-label="Find a diagnosis template" onchange="tplPick(this)" style="width:170px;margin-left:auto"><datalist id="tplList">${all.map(t=>`<option value="${esc(t.title)}">${esc(t.category)}</option>`).join('')}</datalist></div>`;}
+  return `<div class="tplbar" id="tplbar"><span class="mut">Templates:</span>${m.length?m.map(pill).join(''):'<span class="mut">none matched this patient</span>'}${umacPill(p)}<button type="button" class="tplcp" title="Edit templates and reference links" onclick="tplEdOpen()">✎ Templates</button><input list="tplList" id="tplPick" placeholder="Find a template…" aria-label="Find a diagnosis template" onchange="tplPick(this)" style="width:170px;margin-left:auto"><datalist id="tplList">${all.map(t=>`<option value="${esc(t.title)}">${esc(t.category)}</option>`).join('')}</datalist></div>`;}
 document.addEventListener('focusin',e=>{if(e.target&&e.target.dataset&&e.target.dataset.b==='noteDraft.text')window.__tplCursor=true;});
 /* Reference link badge (UI only: tplInsert / tplCopy use t.body only, so it never reaches the note text). http(s) or relative URLs only. */
 const tplRefOk=u=>/^(?:https?:\/\/\S+|(?![a-z][a-z0-9+.-]*:)\S+)$/i.test(String(u||'').trim());
@@ -3265,6 +3266,32 @@ function copdSyncCard(p){if(!p||!p.copd||!p.copd.syncedAt||Date.now()-p.copd.syn
   return `<div class="card no-print" style="background:#e4f4ea;border-color:#1d6b3a"><b>🫁 Synced from the COPD tool</b> <span class="mut">(your own notes were kept)</span><ul style="margin:4px 0 0 18px">${(p.copd.added||[]).map(a=>`<li>${esc(a)}</li>`).join('')}</ul></div>`;}
 (function(){const w=(k,f)=>{const o=VIEWS[k];if(o)VIEWS[k]=function(p){return f(o,p);};};['problems','tasks','discharge','watch'].forEach(k=>w(k,(o,p)=>copdSyncCard(p)+o(p)));})();
 /* ---- end COPD tool sync ---- */
+/* ---- UMAC referral suggestion (rules: ../../js/umac-referral.js, window.UMACR). A subtle "Suggest UMAC Referral" pill on the template bar and the Discharge tab, only when a qualifying condition
+   (urgency A or B) is found in the admission note, problems, notes, To-do, consults, discharge items or labs, and nothing suppresses it. The click hands the values to the Forms tab (id umac), which
+   fills the real PDF and creates UMACReferral_<Last>_<date>.pdf itself. Dismiss / done state is the existing p.forms.umac. ---- */
+const UMAC_LAB={};
+function umacLabs(p){const out={hb:null,plt:null},now=Date.now(),recent=d=>!d||now-new Date(String(d).slice(0,10)+'T12:00:00').getTime()<8*864e5;
+  const f=UMAC_LAB[p.id]||{};
+  const nb=re=>{const l=(p.labs||[]).filter(x=>re.test(String(x.name||''))&&isFinite(parseFloat(x.value))&&recent(x.date)).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')))[0];return l?{v:parseFloat(l.value),u:String(l.unit||'')}:null;};
+  const hb=f.hb!=null?{v:f.hb,u:''}:nb(/^\s*(?:h(?:a)?emoglobin|hgb|hb)\s*$/i),pl=f.plt!=null?{v:f.plt,u:''}:nb(/^\s*(?:platelets?|plt)\s*(?:count)?\s*$/i);
+  if(hb)out.hb=hb.v<25&&!/g\/l/i.test(hb.u)?Math.round(hb.v*10):hb.v;if(pl)out.plt=pl.v;return out;}
+async function umacFhirLoad(p){if(!p||UMAC_LAB[p.id])return;UMAC_LAB[p.id]={};let fd=null;try{fd=await tplFhirData(p);}catch(e){}
+  const obs=(fd&&fd.observations)||[],now=Date.now(),pick=re=>{const o=obs.filter(x=>re.test(frmObsName(x))&&x.valueQuantity&&now-new Date(x.effectiveDateTime||x.issued||0).getTime()<8*864e5).sort((a,b)=>String(b.effectiveDateTime||'').localeCompare(String(a.effectiveDateTime||'')))[0];return o?o.valueQuantity.value:null;};
+  let hb=pick(/^\s*(?:h(?:a)?emoglobin|hgb)\b/i);const plt=pick(/\bplatelets?\b|^\s*plt\b/i);if(hb!=null&&hb<25)hb=Math.round(hb*10);
+  if(hb==null&&plt==null)return;UMAC_LAB[p.id]={hb,plt};if(curP()===p&&!S.view&&(S.tab==='notes'||S.tab==='discharge'))renderMain();}
+function umacEval(p){if(!p||!window.UMACR||p.status!=='active')return null;umacFhirLoad(p);
+  const texts=frmSources(p).concat([{src:'Admission note',text:(p.admission&&p.admission.raw)||''}]),probs=((p.admission&&p.admission.problems)||[]).filter(x=>x&&x.text&&x.status!=='Resolved').map(x=>String(x.text).split('\n')[0].trim());
+  return UMACR.evaluate({texts,problems:probs,reason:p.reason,code:p.basics&&p.basics.code,labs:umacLabs(p)});}
+function umacPill(p){const st=(p&&p.forms||{}).umac||{};if(st.done||st.dismissed)return '';const ev=umacEval(p);if(!ev)return '';
+  return `<span class="tplpill no-print" id="umacPill" title="${esc('Urgency '+ev.urgency.toUpperCase()+': '+ev.reason.replace(/^[AB]:\s*/,'')+' ('+ev.src+': '+ev.snip+')')}"><button type="button" onclick="umacGo()">📨 Suggest UMAC Referral</button><button type="button" class="tplcp" title="Dismiss this suggestion" aria-label="Dismiss UMAC suggestion" onclick="umacDismiss()">✕</button></span>`;}
+function umacDismiss(){const p=curP();if(!p)return;frmSt(p,'umac').dismissed=true;save();renderMain();}
+function umacGo(){const p=curP(),ev=umacEval(p);if(!p||!ev){toast('No UMAC trigger found for this patient.');return;}
+  const vals=UMACR.pdfVals(p,ev,{followUp:window.FU?fuEff(p).text:''}),w=tkParent(),note='Fax UMAC at '+UMACR.FAX+', one referral per fax, with the labs and medication list attached.';
+  if(w&&typeof w.TKOpenForm==='function'){let msg='';try{msg=w.TKOpenForm('umac',p.id,vals,{auto:true});}catch(e){msg=e.message;}
+    if(!msg){toast('UMAC referral ('+ev.urgency.toUpperCase()+' priority): creating the PDF. '+note);return;}toast(msg);return;}
+  frmOpen('umac',true);toast(note);}
+(function(){const o=VIEWS.discharge;if(o)VIEWS.discharge=function(p){const b=umacPill(p);return (b?`<div class="no-print" style="margin:4px 0">${b}</div>`:'')+o(p);};})();
+/* ---- end UMAC referral suggestion ---- */
 load();syncSettings();render();
 </script>
 
