@@ -4,7 +4,7 @@
    A tab is only loaded the first time you open it, and stays loaded when you switch away. */
 
 // To add a tool: put its files in tools/<folder>/ and add a line here.
-const TOOL_V = "20261203zs"; // bump this whenever a tool changes, so browsers do not show a stale cached tab
+const TOOL_V = "20261203zt"; // bump this whenever a tool changes, so browsers do not show a stale cached tab
 const TOOLS = [
   { key: "today", label: "Today (what changed)", tags: "what changed daily trends vitals overnight summary", path: "tools/today/index.html" },
   { key: "plist", label: "Patient list (screenshot)", tags: "patient list screenshot excel spreadsheet rounding list census floor ward ocr", path: "tools/plist/index.html" },
@@ -222,6 +222,28 @@ function shellToast(msg) {
   if (!t) { t = document.createElement("div"); t.id = "shelltoast"; t.setAttribute("role", "status"); t.style.cssText = "position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1f2933;color:#fff;padding:9px 16px;border-radius:8px;font-size:14px;z-index:90;box-shadow:0 6px 20px rgba(0,0,0,.3)"; document.body.appendChild(t); }
   t.textContent = msg; t.hidden = false; clearTimeout(t._h); t._h = setTimeout(() => (t.hidden = true), 3500);
 }
+
+// ---- "+ Daily Note" (js/daily-note-btn.js inside each tool, shared/guideline-drawer.js in the notebook): a tool posts { type: "HT_APPEND_DAILY_NOTE", text, source }.
+// The text is appended to the open Rounding-notebook patient's Today's note in localStorage (so it is there even if the notebook tab was never opened), the
+// notebook frame (if loaded) is told to add it to its live note box without touching unsaved edits, and the text is copied to the clipboard when there is no patient to add it to.
+const NB_KEY = "rounding-notebook-v1";
+const joinNote = (cur, add) => { cur = String(cur || "").replace(/\s+$/, ""); return (cur ? cur + "\n\n" : "") + add + "\n"; };
+function copyText(t) { try { return navigator.clipboard.writeText(t); } catch (e) { const a = document.createElement("textarea"); a.value = t; document.body.appendChild(a); a.select(); try { document.execCommand("copy"); } catch (x) {} a.remove(); return Promise.resolve(); } }
+function appendDailyNote(d) {
+  const text = String(d.text || "").trim().slice(0, 6000); if (!text) return;
+  let S = null; try { S = JSON.parse(localStorage.getItem(NB_KEY) || "null"); } catch (e) {}
+  const p = S && (S.patients || []).find((x) => x.id === S.cur);
+  if (!p) { copyText(text).then(() => shellToast("No patient open in the Rounding notebook \u2014 copied to clipboard"), () => shellToast("No patient open in the Rounding notebook")); return; }
+  p.noteDraft = p.noteDraft || { date: new Date().toISOString().slice(0, 10), text: "", course: "" };
+  if (String(p.noteDraft.text || "").includes(text)) { shellToast("Already in Daily Note"); return; }
+  p.noteDraft.text = joinNote(p.noteDraft.text, text);
+  try { localStorage.setItem(NB_KEY, JSON.stringify(S)); }
+  catch (e) { copyText(text); shellToast("Could not save \u2014 copied to clipboard"); return; }
+  const f = document.querySelector('#frames iframe[data-k="round"]');   // live notebook: add to its note box (and its in-memory copy)
+  if (f && f.contentWindow) { try { f.contentWindow.postMessage({ type: "HT_DAILY_NOTE_APPENDED", pid: p.id, text }, location.origin); } catch (e) {} }
+  shellToast("Added to Daily Note");
+}
+window.addEventListener("message", (e) => { if (e.origin === location.origin && e.data && e.data.type === "HT_APPEND_DAILY_NOTE") appendDailyNote(e.data); });
 
 // ---- Find a tool: type to filter the tabs. Matches the tab name and clinical words (e.g. "sodium" finds Hyponatremia).
 // Enter opens the first match, Esc clears. Press "/" anywhere in the header to jump to the box.

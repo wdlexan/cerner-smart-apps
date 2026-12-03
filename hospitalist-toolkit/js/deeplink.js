@@ -39,10 +39,13 @@
     var d, w; try { d = f.contentDocument; w = f.contentWindow; } catch (e) { return; }   // not same-origin: leave it
     if (!d || !d.head || !w) return;
     var ready = function () { f.__htReady = true; var j = f.__htPending; f.__htPending = null; if (j) post(f, j); };
-    if (w.HTDeepLink && w.HTDeepLink.receive) { ready(); return; }
+    var addBtn = function () {   // "+ Daily Note" buttons (js/daily-note-btn.js) go into the same page
+      if (w.HTDailyNoteBtn) return; var b = d.createElement("script"); b.src = SRC.replace(/deeplink\.js/, "daily-note-btn.js"); d.head.appendChild(b);
+    };
+    if (w.HTDeepLink && w.HTDeepLink.receive) { ready(); addBtn(); return; }
     w.__HT_RECEIVER = true;
     var s = d.createElement("script");
-    s.src = SRC; s.onload = ready; s.onerror = function () { /* tool still works, just without the jump */ };
+    s.src = SRC; s.onload = function () { ready(); addBtn(); }; s.onerror = function () { /* tool still works, just without the jump */ };
     d.head.appendChild(s);
   }
   var SRC = (function () { try { var c = document.currentScript; return c && c.src ? c.src : new URL("js/deeplink.js", location.href).href; } catch (e) { return "js/deeplink.js"; } })();

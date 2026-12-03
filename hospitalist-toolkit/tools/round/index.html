@@ -148,7 +148,7 @@ table.mt tr.mchg td{background:#fdecea}
 @media print{.revpill,#revMenu,#revToast,#revConfetti{display:none!important}}
 </style>
 <script src="../../shared/guidelines-data.js?v=20261203zd"></script>
-<script src="../../shared/guideline-drawer.js?v=20261203zg"></script>
+<script src="../../shared/guideline-drawer.js?v=20261203zt"></script>
 <script src="../../js/diagnosis-templates.js?v=20261203c"></script>
 <script src="../../js/usage-learning.js?v=20261203zs"></script>
 <script src="../../js/oe-handoff.js?v=20261203zs"></script>
@@ -3674,6 +3674,15 @@ function usageInsightsRender(){const el=document.getElementById('usageInsBody');
    <div class="actions"><button type="button" class="pri" onclick="usageCopyPrompt()">Copy Claude Improvement Prompt</button><button type="button" onclick="if(confirm('Erase the usage stats in this browser?')){HTUsage.reset();usageInsightsRender();}">Reset usage stats</button></div>`;}
 function usageCopyPrompt(){const t=HTUsage.claudePrompt();try{navigator.clipboard.writeText(t).then(()=>toast('Improvement prompt copied — paste it into Claude Code.'),()=>toast('Could not copy.'));}catch(e){toast('Could not copy.');}}
 if(window.HTUsage)HTUsage.init({module:'round'});
+/* "+ Daily Note": the shell has already saved the text into localStorage; add it to this page's in-memory notebook and to the live note box without touching unsaved edits.
+   htAppendDaily(text) is the same thing for a notebook opened on its own (no shell). */
+function htJoinNote(cur,add){cur=String(cur||'').replace(/\s+$/,'');return (cur?cur+'\n\n':'')+add+'\n';}
+function htAppendTo(p,text){if(!p||!text)return false;p.noteDraft=p.noteDraft||{date:todayStr(),text:'',course:''};const ta=document.querySelector('[data-b="noteDraft.text"]'),live=ta&&ta.isConnected&&curP()===p;
+  const base=live?ta.value:(p.noteDraft.text||'');if(base.includes(text)){if(live)p.noteDraft.text=ta.value;save();return true;}
+  const nv=htJoinNote(base,text);if(live){ta.value=nv;ta.scrollTop=ta.scrollHeight;}p.noteDraft.text=nv;save();return true;}
+function htAppendDaily(text){const p=typeof curP==='function'&&curP();if(!p){toast('Open a patient first.');return;}htAppendTo(p,String(text||'').trim());toast('Added to Daily Note');}
+window.addEventListener('message',e=>{if(e.origin!==location.origin)return;const d=e.data;if(!d||d.type!=='HT_DAILY_NOTE_APPENDED'||typeof S==='undefined'||!S)return;
+  htAppendTo((S.patients||[]).find(x=>x.id===d.pid),String(d.text||'').trim());});
 </script>
 <script>
 /* ---- Search deep links (js/deeplink.js, injected by the toolkit shell): the shell search box sends { action, arg } here after this page loads.

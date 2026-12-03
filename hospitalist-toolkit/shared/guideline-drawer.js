@@ -202,6 +202,16 @@
     }, { passive: false });
   }
 
+  // "+ Daily Note": title + the key action bullets (Initial Management, else the first section) as plain note lines, sent to the shell (shell.js appendDailyNote)
+  function dailyNote(g, btn) {
+    var sec = g.bullets["Initial Management"] ? "Initial Management" : Object.keys(g.bullets)[0], items = (g.bullets[sec] || []).slice(0, 7);
+    var text = g.title + " \u2013 key actions:\n" + items.map(function (b) { return "- " + b; }).join("\n");
+    if (root.parent && root.parent !== root) root.parent.postMessage({ type: "HT_APPEND_DAILY_NOTE", text: text, source: "guideline: " + g.id }, root.location.origin);
+    else if (typeof root.htAppendDaily === "function") root.htAppendDaily(text);
+    else copy(text, btn);
+    if (btn) { var o = btn.textContent; btn.textContent = "\u2713 Added"; setTimeout(function () { btn.textContent = o; }, 1500); }
+  }
+
   function show(id) {
     var g = items().filter(function (x) { return x.id === id; })[0];
     if (!g) return;
@@ -211,7 +221,7 @@
       if (g.bullets[k]) h += "<h4>" + esc(k) + "</h4><ul>" + g.bullets[k].map(function (b) { return "<li>" + esc(b) + "</li>"; }).join("") + "</ul>";
     });
     h += '<div class="gdlinks">' + g.links.map(function (l) { return '<a href="' + esc(l.url) + '" target="_blank" rel="noopener noreferrer">' + esc(l.label) + " ↗</a>"; }).join("") +
-      '<button class="gdbtn pri" type="button" id="gdCopy">Copy Point-Form Summary</button></div>';
+      '<button class="gdbtn pri" type="button" id="gdCopy">Copy Point-Form Summary</button><button class="gdbtn" type="button" id="gdDN" title="Add the title and key action bullets to today\'s Daily Note">+ Daily Note</button></div>';
     h = '<div class="gdcols"><div class="gdl">' + h + '<div class="gdwarn">Unverified decision support. Check the source and local protocol before acting.</div></div><div class="gdr">';
     h += "<h4>Flowchart</h4>" +
       '<div class="gdz"><button class="gdbtn" type="button" id="gdZo" aria-label="Zoom out">−</button><button class="gdbtn" type="button" id="gdZi" aria-label="Zoom in">+</button><button class="gdbtn" type="button" id="gdZf">Fit</button><button class="gdbtn" type="button" id="gdZr">Reset</button><span class="gdmeta" style="margin:0 0 0 6px">drag to pan, Ctrl+wheel to zoom</span></div>' +
@@ -220,6 +230,7 @@
     body.innerHTML = h; body.scrollTop = 0;
     var sel = el.querySelector("#gdSel"); if (sel.value !== g.id) sel.value = g.id;
     body.querySelector("#gdCopy").onclick = function () { copy(summary(g), this); };
+    body.querySelector("#gdDN").onclick = function () { dailyNote(g, this); };
     body.querySelector("#gdZi").onclick = function () { zoomBy(1.2); };
     body.querySelector("#gdZo").onclick = function () { zoomBy(1 / 1.2); };
     body.querySelector("#gdZf").onclick = function () { fit(); };
