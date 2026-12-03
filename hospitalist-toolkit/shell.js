@@ -4,7 +4,7 @@
    A tab is only loaded the first time you open it, and stays loaded when you switch away. */
 
 // To add a tool: put its files in tools/<folder>/ and add a line here.
-const TOOL_V = "20261203zr"; // bump this whenever a tool changes, so browsers do not show a stale cached tab
+const TOOL_V = "20261203zs"; // bump this whenever a tool changes, so browsers do not show a stale cached tab
 const TOOLS = [
   { key: "today", label: "Today (what changed)", tags: "what changed daily trends vitals overnight summary", path: "tools/today/index.html" },
   { key: "plist", label: "Patient list (screenshot)", tags: "patient list screenshot excel spreadsheet rounding list census floor ward ocr", path: "tools/plist/index.html" },
@@ -142,6 +142,7 @@ async function start(client) {
 
   buildNav();
   setupSearch();
+  if (window.HTUsage) window.HTUsage.init({ module: "shell" });
 
   // Open the tab named in the address (#labs), else the last one used, else Today
   let first = (target && target.tab) || location.hash.slice(1);
@@ -207,6 +208,21 @@ function buildNav() {
   });
 }
 
+// ---- OpenEvidence fallback for the search box: only the typed text is copied (identifiers of the open patient are masked first); the page opened has no query in its address.
+function askOpenEvidence(typed) {
+  let q = String(typed || "").trim(), meta = { name: ($("patient") || {}).textContent || "" };
+  if (window.HTOE) q = window.HTOE.scrubText(q, meta);
+  const done = () => shellToast("Search text copied \u2014 press Ctrl+V in OpenEvidence");
+  const fallback = () => { const a = document.createElement("textarea"); a.value = q; document.body.appendChild(a); a.select(); let k = false; try { k = document.execCommand("copy"); } catch (e) {} a.remove(); k ? done() : shellToast("Could not copy \u2014 type your question in OpenEvidence"); };
+  try { navigator.clipboard.writeText(q).then(done, fallback); } catch (e) { fallback(); }
+  window.open("https://www.openevidence.com/", "_blank", "noopener,noreferrer");
+}
+function shellToast(msg) {
+  let t = document.getElementById("shelltoast");
+  if (!t) { t = document.createElement("div"); t.id = "shelltoast"; t.setAttribute("role", "status"); t.style.cssText = "position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1f2933;color:#fff;padding:9px 16px;border-radius:8px;font-size:14px;z-index:90;box-shadow:0 6px 20px rgba(0,0,0,.3)"; document.body.appendChild(t); }
+  t.textContent = msg; t.hidden = false; clearTimeout(t._h); t._h = setTimeout(() => (t.hidden = true), 3500);
+}
+
 // ---- Find a tool: type to filter the tabs. Matches the tab name and clinical words (e.g. "sodium" finds Hyponatremia).
 // Enter opens the first match, Esc clears. Press "/" anywhere in the header to jump to the box.
 function setupSearch() {
@@ -240,13 +256,14 @@ function setupSearch() {
     #htdrop .htsnip { font-size:12px; color:#6b7785; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
     #htdrop .htpill { flex:none; font-size:11px; font-weight:600; color:#0b3d6b; background:#dbe9f8; border-radius:10px; padding:2px 8px; white-space:nowrap; max-width:46%; overflow:hidden; text-overflow:ellipsis; }
     #htdrop mark { background:#ffe58a; color:inherit; border-radius:2px; padding:0 1px; }
+    #htdrop .htoe { border-top:1px solid #dde3ea; margin-top:3px; }
     #htdrop .htnone { padding:10px; font-size:13px; color:#6b7785; }`;
   document.head.appendChild(st);
   box.setAttribute("role", "combobox"); box.setAttribute("aria-controls", "htdrop"); box.setAttribute("aria-expanded", "false"); box.setAttribute("aria-autocomplete", "list");
   const index = () => (window.HTSearchIndex ? window.HTSearchIndex.get({ tools: TOOLS, groups: GROUPS, pinned: PINNED, templates: window.DIAGNOSIS_TEMPLATES, onc: window.OncContent, guidelines: window.GUIDELINES, forms: window.FORMS }) : []);
   const rx = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const mark = (t, ws) => (!ws.length ? esc(t) : String(t).split(new RegExp("(" + ws.map(rx).join("|") + ")", "ig")).map((x, i) => (i % 2 ? "<mark>" + esc(x) + "</mark>" : esc(x))).join(""));
-  let res = [], sel = 0;
+  let res = [], sel = 0, zeroTimer = null;
   const isOpen = () => !dd.hidden;
   const close = () => { dd.hidden = true; box.setAttribute("aria-expanded", "false"); box.removeAttribute("aria-activedescendant"); };
   const mark1 = (i, scroll) => {
@@ -261,15 +278,20 @@ function setupSearch() {
   const draw = () => {
     const q = box.value.trim(); if (!q) { close(); return; }
     const ws = norm(q).split(" ").filter(Boolean);
-    res = window.HTSearchIndex ? window.HTSearchIndex.search(index(), q, 12) : [];
-    dd.innerHTML = res.length
-      ? res.map((r, i) => `<div class="htrow" role="option" id="htopt${i}" data-i="${i}"><span class="htmain"><span class="httitle">${mark(r.entry.title, ws)}</span>${r.snippet ? `<span class="htsnip">${mark(r.snippet, ws)}</span>` : ""}</span><span class="htpill">${esc(r.entry.pill)}</span></div>`).join("")
-      : `<div class="htnone">No match for “${esc(q)}”</div>`;
+    res = window.HTSearchIndex ? window.HTSearchIndex.search(index(), q, 12, window.HTUsage ? window.HTUsage.boostEntry : null) : [];
+    const real = res.length;
+    res = res.concat([{ oe: true, query: q }]);   // always last: ask OpenEvidence instead
+    clearTimeout(zeroTimer); if (!real && window.HTUsage) zeroTimer = setTimeout(() => window.HTUsage.logZero(q, $("patient").textContent), 1200); // a term that found nothing locally (kept only if it looks like a clinical term)
+    dd.innerHTML = (real ? "" : `<div class="htnone">No match in the toolkit for “${esc(q)}”</div>`) + res.map((r, i) => r.oe
+      ? `<div class="htrow htoe" role="option" id="htopt${i}" data-i="${i}"><span class="htmain"><span class="httitle">Search OpenEvidence for “${esc(q.length > 60 ? q.slice(0, 60) + "…" : q)}” ↗</span><span class="htsnip">Copies your search text and opens OpenEvidence (nothing else is sent)</span></span><span class="htpill">OpenEvidence</span></div>`
+      : `<div class="htrow" role="option" id="htopt${i}" data-i="${i}"><span class="htmain"><span class="httitle">${mark(r.entry.title, ws)}</span>${r.snippet ? `<span class="htsnip">${mark(r.snippet, ws)}</span>` : ""}</span><span class="htpill">${esc(r.entry.pill)}</span></div>`).join("");
     dd.hidden = false; box.setAttribute("aria-expanded", "true"); place(); mark1(0, false);
   };
   const choose = (i) => {
     const r = res[i]; if (!r) return;
     const typed = box.value.trim(); box.value = ""; filter(); close(); box.blur();
+    if (r.oe) { if (window.HTUsage && !res.some((x) => !x.oe)) window.HTUsage.logZero(typed, $("patient").textContent); askOpenEvidence(typed); return; }
+    if (window.HTUsage) window.HTUsage.logSearchPick(r.entry.id);
     if (window.HTDeepLink) window.HTDeepLink.jump(r.entry, typed); else show(r.entry.tool);
   };
   dd.onmousedown = (e) => { const row = e.target.closest(".htrow"); if (row) { e.preventDefault(); choose(+row.dataset.i); } };
@@ -283,7 +305,7 @@ function setupSearch() {
       if (!isOpen()) { draw(); if (!isOpen()) return; e.preventDefault(); return; }
       e.preventDefault(); if (res.length) mark1((sel + (e.key === "ArrowDown" ? 1 : res.length - 1)) % res.length, true);
     } else if (e.key === "Enter") {
-      if (isOpen() && res.length) { e.preventDefault(); choose(sel); return; }
+      if (isOpen() && res.length) { e.preventDefault(); choose(sel); return; }   // (the last row is always "Search OpenEvidence")
       const k = filter()[0]; if (k) { show(k); box.blur(); }
     } else if (e.key === "Escape") {
       if (isOpen()) { close(); return; }   // first Esc closes the list, a second clears the box
@@ -323,6 +345,7 @@ function show(key, jump) {
   document.body.classList.toggle("own-pts", OWN_PATIENTS.includes(key));
   const tool = TOOLS.find((t) => t.key === key);
   window.__tkTab = key;
+  if (window.HTUsage) window.HTUsage.logTool(key); // zero-PHI usage count (tool key only)
   let f = document.querySelector(`#frames iframe[data-k="${key}"]`);
   if (!f) { // first visit: load the tool
     f = document.createElement("iframe");

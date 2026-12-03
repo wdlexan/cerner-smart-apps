@@ -150,6 +150,8 @@ table.mt tr.mchg td{background:#fdecea}
 <script src="../../shared/guidelines-data.js?v=20261203zd"></script>
 <script src="../../shared/guideline-drawer.js?v=20261203zg"></script>
 <script src="../../js/diagnosis-templates.js?v=20261203c"></script>
+<script src="../../js/usage-learning.js?v=20261203zs"></script>
+<script src="../../js/oe-handoff.js?v=20261203zs"></script>
 <script src="../../js/hah-pathways.js?v=20261203a"></script>
 <script src="../../js/round-workflow.js?v=20261202d"></script>
 <script src="../../js/physio-tracker.js?v=20261202g"></script>
@@ -182,6 +184,8 @@ table.mt tr.mchg td{background:#fdecea}
   <button onclick="exportData()">Export backup (.json)</button>
   <label class="f">Import backup<input type="file" id="importFile" accept=".json" onchange="importData(this)"></label>
   <button id="clearBtn" onclick="clearAll()">Clear all patients</button>
+  <span style="flex-basis:100%"></span>
+  <details id="usageIns" style="flex-basis:100%" ontoggle="if(this.open&&window.usageInsightsRender)usageInsightsRender()"><summary><b>Usage Insights</b> <span class="mut">(this browser only · no patient data)</span></summary><div id="usageInsBody" class="mut" style="margin-top:6px"></div></details>
   <span style="flex-basis:100%"></span>
   <b>OneDrive file</b><button onclick="cloudCreate()">Create a new notebook file…</button><button onclick="cloudOpen()">Open my notebook file…</button><button onclick="cloudUnlink()">Unlink</button><span id="cloudMsg" class="mut"></span>
   <span class="mut" style="flex-basis:100%">Save the notebook file inside your OneDrive folder (e.g. OneDrive – Island Health › Documents). Every change is saved to it and OneDrive syncs it; on another computer press <b>Open my notebook file…</b> once. Works in Edge and Chrome. Keep the notebook open on one computer at a time. Without a linked file, everything stays only in this browser.</span>
@@ -1299,7 +1303,7 @@ function parseNote(text,opts){
 function addPatient(){S.view="";const p=template();p.room=document.getElementById('np_room').value.trim();p.name=document.getElementById('np_name').value.trim();p.admitDate=document.getElementById('np_admit').value||todayStr();
   S.patients.push(p);S.cur=p.id;S.tab='admission';save();render();}
 function selectP(id){S.cur=id;S.view='';save();render();try{safetyCheck(curP(),400);}catch(e){}}
-function setTab(t){S.tab=t;save();renderMain();}
+function setTab(t){S.tab=t;save();renderMain();if(window.HTUsage)HTUsage.logTool('round/'+t);}
 let delArm=null;
 function delPatient(){const p=curP();if(!p)return;if(delArm!==p.id){delArm=p.id;toast('Press Delete again to remove this patient permanently.');setTimeout(()=>delArm=null,4000);return;}
   S.patients=S.patients.filter(x=>x.id!==p.id);S.cur=S.patients[0]?.id||null;delArm=null;save();render();}
@@ -1525,10 +1529,10 @@ async function tplInsert(id){const t=tplAll().find(x=>x.id===id),ta=document.que
   let done=false;try{done=document.execCommand('insertText',false,r.ins);}catch(e){}
   if(!done||ta.value.indexOf(r.ins)<0){ta.setRangeText(r.ins,r.pos,r.end,'end');ta.dispatchEvent(new Event('input',{bubbles:true}));}
   window.__tplCursor=true;ta.setSelectionRange(r.pos+r.ins.length,r.pos+r.ins.length);
-  const ln=ta.value.slice(0,r.pos).split('\n').length;ta.scrollTop=Math.max(0,(ln-3)*18);toast('Inserted the '+tplLabel(t)+' template.'+tplFillNote(b));}
+  const ln=ta.value.slice(0,r.pos).split('\n').length;ta.scrollTop=Math.max(0,(ln-3)*18);toast('Inserted the '+tplLabel(t)+' template.'+tplFillNote(b));if(window.HTUsage)HTUsage.logAccept('tpl',id);if(window.tplRefineOffer)tplRefineOffer(id,b.body);}
 function tplCopy(id){const t=tplAll().find(x=>x.id===id),p=curP();if(!t)return;
   const pr=tplBodyFor(t,p).then(b=>({txt:'# '+tplLabel(t)+':\n'+b.body,b}));
-  const ok=r=>toast('Copied the '+tplLabel(t)+' template.'+tplFillNote(r.b));
+  const ok=r=>{if(window.HTUsage)HTUsage.logAccept('tpl',id);toast('Copied the '+tplLabel(t)+' template.'+tplFillNote(r.b));};
   const fb=r=>{const a=document.createElement('textarea');a.value=r.txt;document.body.appendChild(a);a.select();let k=false;try{k=document.execCommand('copy');}catch(e){}a.remove();k?ok(r):toast('Could not copy — use the + button instead.');};
   const viaText=r=>{try{return navigator.clipboard.writeText(r.txt).then(()=>ok(r),()=>fb(r));}catch(e){fb(r);}};
   try{if(window.ClipboardItem&&navigator.clipboard&&navigator.clipboard.write){navigator.clipboard.write([new ClipboardItem({'text/plain':pr.then(r=>new Blob([r.txt],{type:'text/plain'}))})]).then(()=>pr.then(ok),()=>pr.then(viaText));return;}}catch(e){}
@@ -1553,9 +1557,9 @@ function tplOpenTool(id){const x=window.TEMPLATE_TOOLS&&window.TEMPLATE_TOOLS[id
   save();let r='Open the notebook inside the toolkit to use this tool.';
   try{if(window.parent&&window.parent!==window&&typeof window.parent.TKOpenForNotebook==='function')r=window.parent.TKOpenForNotebook(p,x.tool);}catch(e){r=String(e&&e.message||e);}
   if(r)toast(r);}
-function tplBar(p){const all=tplAll();window.__tplCursor=false;if(!all.length)return '';const m=tplMatches(p);
-  const pill=o=>`<span class="tplpill" title="${esc(o.t.title)}${o.src?' — matched in the '+o.src:''}"><button type="button" onclick="tplInsert('${o.t.id}')">+ ${esc(tplLabel(o.t))} Template</button><button type="button" class="tplcp" title="Copy this template to the clipboard" aria-label="Copy ${esc(o.t.title)} template" onclick="tplCopy('${o.t.id}')">⧉</button><button type="button" class="tplcp" title="Edit this template / its reference link" aria-label="Edit ${esc(o.t.title)} template" onclick="tplEdOpen('${o.t.id}')">✎</button></span>${tplRefLink(o.t)}${tplToolBtn(o.t)}`;
-  return `<div class="tplbar" id="tplbar"><span class="mut">Templates:</span>${m.length?m.map(pill).join(''):'<span class="mut">none matched this patient</span>'}${umacPill(p)}<button type="button" class="tplcp" title="Edit templates and reference links" onclick="tplEdOpen()">✎ Templates</button><span id="tplSearchWrap" style="position:relative;margin-left:auto"><input id="tplSearchInput" autocomplete="off" data-gramm="false" data-gramm_editor="false" data-enable-grammarly="false" placeholder="Find a template…" aria-label="Find a diagnosis template" oninput="tplDdOpen(this)" onfocus="tplDdOpen(this)" onkeydown="tplDdKey(event)" style="width:170px"><div id="tplSearchDropdown" role="listbox" style="display:none;position:absolute;z-index:9999;top:100%;right:0;margin-top:2px;min-width:230px;max-height:220px;overflow-y:auto;background:#fff;color:#222;border:1px solid #cbd5e1;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,0.14)"></div></span></div>`;}
+function tplBar(p){const all=tplAll();window.__tplCursor=false;if(!all.length)return '';const m=window.tplRankMatches?tplRankMatches(tplMatches(p)):tplMatches(p);
+  const pill=o=>`<span class="tplpill${window.tplQuiet&&tplQuiet(o.t.id)?' tplquiet':''}" title="${esc(o.t.title)}${o.src?' — matched in the '+o.src:''}"><button type="button" onclick="tplInsert('${o.t.id}')">+ ${esc(tplLabel(o.t))} Template</button><button type="button" class="tplcp" title="Copy this template to the clipboard" aria-label="Copy ${esc(o.t.title)} template" onclick="tplCopy('${o.t.id}')">⧉</button><button type="button" class="tplcp" title="Edit this template / its reference link" aria-label="Edit ${esc(o.t.title)} template" onclick="tplEdOpen('${o.t.id}')">✎</button><button type="button" class="tplcp" title="Hide this suggestion" aria-label="Hide ${esc(o.t.title)} suggestion" onclick="tplHide('${o.t.id}')">✕</button></span>${tplRefLink(o.t)}${tplToolBtn(o.t)}`;
+  return `<div class="tplbar" id="tplbar"><span class="mut">Templates:</span>${m.length?m.map(pill).join(''):'<span class="mut">none matched this patient</span>'}${umacPill(p)}<button type="button" class="tplcp" title="Edit templates and reference links" onclick="tplEdOpen()">✎ Templates</button><button type="button" class="tplcp tploe" style="margin-left:auto" title="Copy a de-identified question (diagnosis, rounded labs, generic tags) and open OpenEvidence" onclick="oeAskTpl()">Ask OE ↗</button><span id="tplSearchWrap" style="position:relative"><input id="tplSearchInput" autocomplete="off" data-gramm="false" data-gramm_editor="false" data-enable-grammarly="false" placeholder="Find a template…" aria-label="Find a diagnosis template" oninput="tplDdOpen(this)" onfocus="tplDdOpen(this)" onkeydown="tplDdKey(event)" style="width:170px"><div id="tplSearchDropdown" role="listbox" style="display:none;position:absolute;z-index:9999;top:100%;right:0;margin-top:2px;min-width:230px;max-height:220px;overflow-y:auto;background:#fff;color:#222;border:1px solid #cbd5e1;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,0.14)"></div></span></div>`;}
 document.addEventListener('focusin',e=>{if(e.target&&e.target.dataset&&e.target.dataset.b==='noteDraft.text')window.__tplCursor=true;});
 /* Reference link badge (UI only: tplInsert / tplCopy use t.body only, so it never reaches the note text). http(s) or relative URLs only. */
 const tplRefOk=u=>/^(?:https?:\/\/\S+|(?![a-z][a-z0-9+.-]*:)\S+)$/i.test(String(u||'').trim());
@@ -1865,7 +1869,7 @@ function consultSuggestBox(p){const ss=consultSuggestions(p).filter(s=>!s.have);
 const VIEWS={
 admission(p){const d=p.admission.detected;const conds=detectConds(p);
   return sec('Paste admission note',`<textarea data-b="admission.raw" rows="9" placeholder="Paste the admission H&P / consult note here">${esc(p.admission.raw)}</textarea>
-     <div class="actions"><button class="pri" onclick="summarizeAdmission()">Summarize admission</button><button onclick="aiAdmission()">Copy as AI prompt</button><button onclick="clearAdmission()" title="Wrong chart? Erase the pasted note, summary, problems and medications for this patient">Clear admission info</button><button onclick="hahToggle()" title="Hospital at Home admission note with the eligibility criteria (asks: caregiver or not)">🏠 Hospital at Home note</button><span class="mut">Summarize runs in this browser only — nothing is sent anywhere.</span></div>${hahPanel(p)}`,!p.admission.summary||!!(p.hah&&p.hah.open))
+     <div class="actions"><button class="pri" onclick="summarizeAdmission()">Summarize admission</button><button onclick="aiAdmission()">Copy as AI prompt</button><button onclick="clearAdmission()" title="Wrong chart? Erase the pasted note, summary, problems and medications for this patient">Clear admission info</button><button onclick="oeNoteOpen()" title="Scrub names, dates, ids and places in this browser, review the text, then copy it and open OpenEvidence">Ask OE (De-ID Note) ↗</button><button onclick="hahToggle()" title="Hospital at Home admission note with the eligibility criteria (asks: caregiver or not)">🏠 Hospital at Home note</button><span class="mut">Summarize runs in this browser only — nothing is sent anywhere.</span></div>${hahPanel(p)}`,!p.admission.summary||!!(p.hah&&p.hah.open))
   +sec('Paste contact info',`<div ondragover="event.preventDefault()" ondrop="if(event.dataTransfer.files.length){event.preventDefault();contactShotFiles(event.dataTransfer.files)}"><textarea data-b="contactRaw" rows="4" placeholder="Paste contacts as text, or press Ctrl+V here to paste a screenshot (PowerChart Patient Information → Contacts, face sheet or a note), e.g.  Smith, Mark   Spouse   Emergency Contact, NOK   Home (250) 555-0199   Mobile 250-555-0123">${esc(p.contactRaw||'')}</textarea>
      <div class="actions"><button class="pri" onclick="addContactsFromBox()">Add contacts</button><button onclick="document.getElementById('conInfoShot').click()">📷 Read a screenshot</button><input type="file" id="conInfoShot" accept="image/*" multiple style="display:none" onchange="contactShotFiles(this.files);this.value=''"><span class="mut">Ctrl+V a screenshot into the box, or drop one on this section. Name, relationship, SDM / NOK / POA and phone numbers are pulled out; duplicates are skipped.</span></div>
      <label class="f" style="margin-top:8px">Saved contacts (shown on the Patient list; one per line, edit freely)<textarea data-b="basics.contacts" rows="3" placeholder="Name (relationship, SDM) cell 250-555-0123">${esc(p.basics.contacts||'')}</textarea></label></div>`,!(p.basics.contacts||'').trim())
@@ -2115,7 +2119,7 @@ function gdBtn(t){const g=window.guidelineMatch&&window.guidelineMatch(t);return
 VIEWS.problems=function(p){const pr=p.admission.problems=p.admission.problems||[];const ix=pr.map((x,i)=>({x,i}));
   const act=ix.filter(o=>o.x.status!=='Resolved'),res=ix.filter(o=>o.x.status==='Resolved');
   const row=o=>{const x=o.x,i=o.i,on=x.status!=='Resolved';return `<div class="probcard${on?' act':''}"><div class="row">${LS('admission.problems',i,'status',['Active','Improving','Watching','Resolved'],x.status)}
-      ${L('admission.problems',i,'text',x.text,'Problem','text','grow',x.status==='Resolved'?'style="opacity:.6"':'')}${L('admission.problems',i,'plan',x.plan,'Plan / status','text','grow')}${gdBtn(x.text)}${x.text&&pmhxHas(p,x.text)?'<span class="chip" title="Already in the PMHx tab">✓ PMHx</span>':x.text?`<button class="sm" type="button" title="Add this to the PMHx tab (and the Patient List PMHx column)" onclick="pmhxPromote(${i})">+ PMHx</button>`:''}${X('admission.problems',i)}</div>
+      ${L('admission.problems',i,'text',x.text,'Problem','text','grow',x.status==='Resolved'?'style="opacity:.6"':'')}${L('admission.problems',i,'plan',x.plan,'Plan / status','text','grow')}${gdBtn(x.text)}${x.text?`<button class="sm no-print" type="button" title="Copy a de-identified question for this problem (rounded labs, generic tags) and open OpenEvidence" onclick="oeAskProblem(${i})">OE ↗</button>`:''}${x.text&&pmhxHas(p,x.text)?'<span class="chip" title="Already in the PMHx tab">✓ PMHx</span>':x.text?`<button class="sm" type="button" title="Add this to the PMHx tab (and the Patient List PMHx column)" onclick="pmhxPromote(${i})">+ PMHx</button>`:''}${X('admission.problems',i)}</div>
     <div style="margin:${on?'0':'0 0 10px 0'}">${x.admPlan?`<div class="mut">On admission: ${esc(x.admPlan)}</div>`:''}${LT('admission.problems',i,'course',x.course||'','Course: one dated line per day (Sync from daily notes fills this in; edit freely)',2)}</div></div>`;};
   return acuBar(p)+probPillBar(p)+sec(`Active problems (${act.length})`,act.map(row).join('')
       +`<button class="sm" onclick="addItem('admission.problems')">+ Problem</button> <button class="sm" onclick="syncProblemsClick()" title="Reads every daily note: updates each problem's plan and course, marks resolved problems, adds new ones">Sync from daily notes</button> <button class="sm" onclick="rebuildProblems()">Rebuild problems from note</button> <button class="sm" onclick="clearProblems()">Clear all problems</button>
@@ -2890,7 +2894,7 @@ function aiAdmission(){const p=curP();if(!p.admission.raw.trim()){toast('Paste t
   openModal('Admission note — AI prompt',p.admission.raw,'Summarize this hospital admission note for a hospitalist: one-line summary, PMHx, home meds, allergies, code status, and a numbered problem list with the plan for each. Also list antibiotics with start dates, pending tests, and things to watch for. Do not add facts not in the note.');}
 
 /* ============ settings, backup, demo ============ */
-function toggleData(){document.getElementById('datapanel').classList.toggle('hidden');}
+function toggleData(){document.getElementById('datapanel').classList.toggle('hidden');const d=document.getElementById('usageIns');if(d&&d.open&&window.usageInsightsRender)usageInsightsRender();}
 function exportData(){const blob=new Blob([JSON.stringify(S,null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='rounding-backup-'+todayStr()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);}
 function importData(inp){const f=inp.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!Array.isArray(d.patients))throw 0;delete d._preceptorFieldNotes;S=d;load2();save();render();toast('Backup loaded.');}catch(e){toast('That file is not a Rounding Notebook backup.');}inp.value='';};r.readAsText(f);}
 function load2(){S.settings=Object.assign(blank().settings,S.settings||{});S.patients=S.patients.map(ensure);syncSettings();}
@@ -3276,12 +3280,13 @@ function frmHx(p){try{return pmhxList(p).join('\n');}catch(e){return '';}}
 function frmActive(p){return frmScan(p,frmHx(p));}
 function frmBanner(p){if(!p||p.status!=='active')return '';const m=frmActive(p),o=[];
   Object.keys(FRM_FORMS).forEach(id=>{if(!m[id])return;const st=(p.forms||{})[id]||{};if(st.done||st.dismissed)return;
-    o.push(`<div class="frmban no-print">📋 Actionable Form Ready: <b>${esc(FRM_NAME[id])}</b> — <button type="button" class="pri sm" onclick="frmOpen('${id}')">Open Form</button> <button type="button" class="sm" onclick="frmDismiss('${id}')">Dismiss</button> <span class="mut">${esc(m[id].src)}: “${esc(m[id].snip)}”</span></div>`);});
+    if(window.HTUsage&&HTUsage.isQuiet('alert','frm:'+id)){o.push(`<span class="tplpill tplquiet no-print" title="${esc(FRM_NAME[id]+' — quieted: you have dismissed this suggestion often')}"><button type="button" onclick="frmOpenB('${id}')">📋 ${esc(FRM_NAME[id])}</button><button type="button" class="tplcp" aria-label="Dismiss" onclick="frmDismiss('${id}')">✕</button></span>`);return;}
+    o.push(`<div class="frmban no-print">📋 Actionable Form Ready: <b>${esc(FRM_NAME[id])}</b> — <button type="button" class="pri sm" onclick="frmOpenB('${id}')">Open Form</button> <button type="button" class="sm" onclick="frmDismiss('${id}')">Dismiss</button> <span class="mut">${esc(m[id].src)}: “${esc(m[id].snip)}”</span></div>`);});
   return o.join('');}
 function frmMenuList(p){const m=p?frmActive(p):{};return Object.keys(FRM_FORMS).map(id=>{const st=(p&&p.forms||{})[id]||{};return `<button type="button" class="sm" style="display:block;width:100%;text-align:left" onclick="frmOpen('${id}')">${st.done?'✓ ':m[id]?'● ':'○ '}${esc(FRM_NAME[id])}</button>`;}).join('');}
 function frmMenu(p){return `<details class="frmmenu no-print" style="display:inline-block;position:relative"><summary class="btnlike" style="cursor:pointer;display:inline-block;padding:3px 8px;border:1px solid #bbb;border-radius:5px">📋 Forms ▾</summary><div id="frmMenuList" style="position:absolute;z-index:6;background:#fff;border:1px solid #bbb;border-radius:6px;padding:4px;min-width:330px;box-shadow:0 3px 10px rgba(0,0,0,.2)">${frmMenuList(p)}<div class="mut" style="font-size:11px;padding:2px 4px">● trigger found · ✓ completed</div></div></details>`;}
 function frmBannerRefresh(){const p=curP(),el=document.getElementById('frmBanner');if(!p||!el)return;el.innerHTML=frmBanner(p);const m=document.getElementById('frmMenuList');if(m){const t=m.querySelector('div');m.innerHTML=frmMenuList(p)+(t?t.outerHTML:'');}}
-function frmDismiss(id){const p=curP();if(!p)return;frmSt(p,id).dismissed=true;save();frmBannerRefresh();}
+function frmDismiss(id){const p=curP();if(!p)return;if(window.HTUsage)HTUsage.logDismiss('alert','frm:'+id);frmSt(p,id).dismissed=true;save();frmBannerRefresh();}
 document.addEventListener('input',e=>{const t=e.target;if(!t||!t.closest||t.closest('#frmModal')||t.closest('#fnDrawer'))return;clearTimeout(FRM_T);FRM_T=setTimeout(frmBannerRefresh,700);});
 function frmField(f,v){const l=esc(f.l||''),req=f.req?'<span style="color:#c00"> *</span>':'',bad=f.req&&(f.t==='chk'?!v:!String(v||'').trim())?' style="outline:2px solid #e66"':'';
   if(f.t==='area')return `<label class="frmf w">${l}${req}<textarea rows="${f.r||3}" oninput="frmSet('${f.k}',this.value)">${esc(v||'')}</textarea></label>`;
@@ -3487,9 +3492,9 @@ function umacEval(p){if(!p||!window.UMACR||p.status!=='active')return null;umacF
   const texts=frmSources(p).concat([{src:'Admission note',text:(p.admission&&p.admission.raw)||''}]),probs=((p.admission&&p.admission.problems)||[]).filter(x=>x&&x.text&&x.status!=='Resolved').map(x=>String(x.text).split('\n')[0].trim());
   return UMACR.evaluate({texts,problems:probs,reason:p.reason,code:p.basics&&p.basics.code,labs:umacLabs(p)});}
 function umacPill(p){const st=(p&&p.forms||{}).umac||{};if(st.done||st.dismissed)return '';const ev=umacEval(p);if(!ev)return '';
-  return `<span class="tplpill no-print" id="umacPill" title="${esc('Urgency '+ev.urgency.toUpperCase()+': '+ev.reason.replace(/^[AB]:\s*/,'')+' ('+ev.src+': '+ev.snip+')')}"><button type="button" onclick="umacGo()">📨 Suggest UMAC Referral</button><button type="button" class="tplcp" title="Dismiss this suggestion" aria-label="Dismiss UMAC suggestion" onclick="umacDismiss()">✕</button></span>`;}
-function umacDismiss(){const p=curP();if(!p)return;frmSt(p,'umac').dismissed=true;save();renderMain();}
-function umacGo(){const p=curP(),ev=umacEval(p);if(!p||!ev){toast('No UMAC trigger found for this patient.');return;}
+  return `<span class="tplpill no-print${window.HTUsage&&HTUsage.isQuiet('alert','frm:umac')?' tplquiet':''}" id="umacPill" title="${esc('Urgency '+ev.urgency.toUpperCase()+': '+ev.reason.replace(/^[AB]:\s*/,'')+' ('+ev.src+': '+ev.snip+')')}"><button type="button" onclick="umacGo()">📨 Suggest UMAC Referral</button><button type="button" class="tplcp" title="Dismiss this suggestion" aria-label="Dismiss UMAC suggestion" onclick="umacDismiss()">✕</button></span>`;}
+function umacDismiss(){const p=curP();if(!p)return;if(window.HTUsage)HTUsage.logDismiss('alert','frm:umac');frmSt(p,'umac').dismissed=true;save();renderMain();}
+function umacGo(){if(window.HTUsage)HTUsage.logAccept('alert','frm:umac');const p=curP(),ev=umacEval(p);if(!p||!ev){toast('No UMAC trigger found for this patient.');return;}
   const vals=UMACR.pdfVals(p,ev,{followUp:window.FU?fuEff(p).text:''}),w=tkParent(),note='Fax UMAC at '+UMACR.FAX+', one referral per fax, with the labs and medication list attached.';
   if(w&&typeof w.TKOpenForm==='function'){let msg='';try{msg=w.TKOpenForm('umac',p.id,vals,{auto:true});}catch(e){msg=e.message;}
     if(!msg){toast('UMAC referral ('+ev.urgency.toUpperCase()+' priority): creating the PDF. '+note);return;}toast(msg);return;}
@@ -3596,6 +3601,79 @@ async function fnFileInit(){if(!FN_CAN)return;const h=await kv('fnfh');if(!h)ret
 // back in this window: pick up changes saved from another computer
 window.addEventListener('focus',async()=>{if(!fnFh||!fnFhOK||fnFBusy)return;try{const f=await fnFh.getFile();if(f.lastModified>fnFLast+1500){const d=await fnFileRead();if(d&&(d.savedAt||0)>(FNstate.savedAt||0))fnAdopt(d,'Updated field notes from '+fnFh.name+'.');fnFLast=Math.max(fnFLast,f.lastModified);}}catch(e){}});
 fnUI();fnFileInit();
+</script>
+<style>.tplquiet{opacity:.6;font-size:11px}.tplquiet button{font-size:11px;padding:2px 7px}.tploe{border:1px solid #bfdfe4;border-radius:14px;background:#fff;color:var(--acc);font-size:12px;padding:3px 9px;cursor:pointer}.tploe:hover{background:#d4ebef}
+#oeModal{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:80;display:flex;align-items:center;justify-content:center;padding:14px}#oeModal .oebox{background:#fff;border-radius:10px;padding:14px;width:min(820px,100%);max-height:92vh;overflow:auto;box-shadow:0 12px 40px rgba(0,0,0,.35)}
+#oeModal .oewarn{background:#fff4d6;border:1px solid #e8c766;color:#6a4a00;border-radius:6px;padding:7px 10px;font-size:13px;margin:6px 0}.oewrap{position:relative;height:340px}.oewrap .oebd,.oewrap textarea{position:absolute;inset:0;width:100%;height:100%;box-sizing:border-box;margin:0;padding:8px;font:13px/1.45 ui-monospace,Consolas,monospace;white-space:pre-wrap;word-wrap:break-word;overflow-y:scroll;border:1px solid #cbd5e1;border-radius:6px}.oewrap .oebd{color:transparent;pointer-events:none;background:#fff}.oewrap textarea{background:transparent;resize:none}.oewrap mark{background:#ffd54f;color:transparent;border-radius:2px}</style>
+<script>
+/* ---- Usage learning + OpenEvidence hand-off (js/usage-learning.js, js/oe-handoff.js). Everything here runs in this browser; the only thing that leaves it is text the user has seen
+   and copied by hand into OpenEvidence. Usage stats hold ids, counts and times only (never patient data). ---- */
+const OE_ROLE_WORDS=/^(spouse|wife|husband|son|daughter|mother|father|sister|brother|friend|nok|sdm|emergency|contact|primary|secondary|home|work|cell|mobile|phone|other|relationship|next|kin|poa|guardian|power|attorney|substitute|decision|maker|family|neighbour|neighbor|caregiver|partner)$/i;
+function oeMeta(p){const names=[];[(p.basics||{}).contacts,p.contactRaw,(p.nurse||{}).name].forEach(t=>String(t||'').replace(/\b[A-Z][a-z'’-]{2,}\b/g,w=>{if(!OE_ROLE_WORDS.test(w))names.push(w);return w;}));
+  return {name:p.name,mrn:p.mrn,phn:p.phn,dob:p.dob,room:p.room,phone:p.phone,cell:p.cell,address:p.address,fin:p.fin||p.encounter||'',extraNames:names};}
+function oeLabs(p){const G=labGroups(p),pick=rx=>G.find(g=>rx.test(g.name.trim()));const out={},num=x=>x&&parseFloat(String(x.latest.value).replace(/[^\d.\-]/g,''));
+  const take=(k,rx)=>{const g=pick(rx),v=num(g);if(g&&isFinite(v)&&isAbn(g.latest))out[k]={value:v,unit:g.unit||''};};
+  take('eGFR',/^e?gfr/i);take('Cr',/^(creatinine|cr)\b/i);take('K',/^(potassium|k)$/i);take('Na',/^(sodium|na)$/i);
+  const cc=pick(/corrected\s+(ca|calcium)/i);let ca=cc?num(cc):null;
+  if(!isFinite(ca)||ca==null){const c=pick(/^(calcium|ca)\b(?!.*ion)/i),a=pick(/^albumin/i);let cv=num(c),av=num(a);
+    if(c&&isFinite(cv)){if(cv>5)cv/=4.008;if(a&&isFinite(av)){if(av<10)av*=10;ca=cv+0.02*(40-av);}else ca=null;}}
+  if(isFinite(ca)&&ca!=null&&(ca<2.15||ca>2.6))out.correctedCa={value:ca,unit:'mmol/L'};
+  return out;}
+function oeQueryFor(p,title){const a=p.admission||{};return HTOE.buildDeidentifiedOEQuery({problem:title,meta:oeMeta(p),labs:oeLabs(p),pmhx:pmhxList(p),
+  meds:(a.meds||[]).map(m=>m.name).concat(String(a.medsRaw||'').split('\n').map(x=>x.split(/\s+/).slice(0,2).join(' ')))});}
+function oeCopyThenOpen(txt,msg){const done=()=>toast(msg||'De-identified question copied — press Ctrl+V in OpenEvidence');
+  const fb=()=>{const a=document.createElement('textarea');a.value=txt;document.body.appendChild(a);a.select();let k=false;try{k=document.execCommand('copy');}catch(e){}a.remove();k?done():toast('Could not copy — select the text and copy it by hand.');};
+  try{navigator.clipboard.writeText(txt).then(done,fb);}catch(e){fb();}
+  window.open(HTOE.OE_URL,'_blank','noopener,noreferrer');}
+function oeAsk(title){const p=curP();if(!p||!window.HTOE)return;if(!String(title||'').trim()){toast('Add a problem first, then ask OE.');return;}
+  if(window.HTUsage)HTUsage.logSearchPick('oe:question');oeCopyThenOpen(oeQueryFor(p,title));}
+function oeAskProblem(i){const p=curP();const x=p&&(p.admission.problems||[])[i];if(x)oeAsk(x.text);}
+function oeAskTpl(){const p=curP();if(!p)return;const m=tplMatches(p),t=m[0]&&m[0].t,pr=(p.admission.problems||[]).find(x=>x.text&&x.status!=='Resolved');oeAsk(t?t.title:pr?pr.text:'');}
+/* template pills: rank = problem-list match, then clinical urgency, then frecency; quiet ones last; ✕ hides one for this session and counts as a dismissal */
+function tplQuiet(id){return !!(window.HTUsage&&HTUsage.isQuiet('tpl',id));}
+function tplRankMatches(m){const H=window.__tplHide||{};return m.map((o,i)=>({o,i,r:window.HTUsage?HTUsage.tplRank(o.t.id):{urgency:0,frecency:0}})).filter(x=>!H[x.o.t.id])
+  .sort((a,b)=>(tplQuiet(a.o.t.id)-tplQuiet(b.o.t.id))||((a.o.src==='problem list'?0:1)-(b.o.src==='problem list'?0:1))||(b.r.urgency-a.r.urgency)||(b.r.frecency-a.r.frecency)||(a.i-b.i)).map(x=>x.o);}
+function tplHide(id){(window.__tplHide=window.__tplHide||{})[id]=1;if(window.HTUsage)HTUsage.logDismiss('tpl',id);const b=document.getElementById('tplbar'),p=curP();if(b&&p){const keep=document.getElementById('tplRefine');b.outerHTML=tplBar(p);if(keep&&keep.parentNode)keep.remove();}}
+function frmOpenB(id){if(window.HTUsage)HTUsage.logAccept('alert','frm:'+id);frmOpen(id);}
+/* Admission note scrubber + mandatory review */
+let OEN={dirty:false};
+function oeHl(t){return esc(t).replace(/\[REDACTED\]/g,'<mark>[REDACTED]</mark>')+'\n ';}
+function oeNoteOpen(){const p=curP();if(!p||!window.HTOE)return;const raw=(p.admission&&p.admission.raw)||'';if(!raw.trim()){toast('Paste and keep the admission note first.');return;}
+  OEN={dirty:false,p:p.id};const old=document.getElementById('oeModal');if(old)old.remove();const m=document.createElement('div');m.id='oeModal';
+  m.innerHTML=`<div class="oebox" role="dialog" aria-modal="true" aria-label="De-identified admission vignette"><div style="display:flex;gap:8px"><b style="flex:1;font-size:16px">Ask OpenEvidence — de-identified vignette</b><button type="button" onclick="oeNoteClose()" aria-label="Close">✕</button></div>
+    <div class="oewarn" role="alert">⚠️ Verify no names, locations, or unique personal details remain before copying. Scrubbing is automatic but not perfect; <b>read every line</b>. Edit the text freely.</div>
+    <label style="display:block;margin:4px 0"><input type="checkbox" id="oeSocial" checked onchange="oeRescrub()"> Strip Social History / Narrative Identifiers (Recommended)</label>
+    <div class="oewrap"><div class="oebd" id="oeBd"></div><textarea id="oeTa" spellcheck="false" oninput="OEN.dirty=true;oeSync()" onscroll="document.getElementById('oeBd').scrollTop=this.scrollTop"></textarea></div>
+    <div class="mut" id="oeCount" style="margin:4px 0"></div><div class="actions"><button class="pri" type="button" onclick="oeNoteCopy()">Copy De-Identified Vignette &amp; Open OpenEvidence ↗</button><button type="button" onclick="oeNoteClose()">Cancel</button></div></div>`;
+  document.body.appendChild(m);m.addEventListener('keydown',e=>{if(e.key==='Escape')oeNoteClose();});oeRescrub(true);document.getElementById('oeTa').focus();}
+function oeRescrub(first){const p=curP();if(!p)return;const ck=document.getElementById('oeSocial'),ta=document.getElementById('oeTa');
+  if(!first&&OEN.dirty&&!confirm('Re-run the scrub? This replaces the edits you made in the box.')){ck.checked=!ck.checked;return;}
+  ta.value=HTOE.scrubAdmissionNoteForOE(p.admission.raw,oeMeta(p),{stripSocial:ck.checked});OEN.dirty=false;oeSync();}
+function oeSync(){const ta=document.getElementById('oeTa');document.getElementById('oeBd').innerHTML=oeHl(ta.value);document.getElementById('oeBd').scrollTop=ta.scrollTop;const n=HTOE.countRedactions(ta.value);document.getElementById('oeCount').textContent=n+' item'+(n===1?'':'s')+' redacted'+(n?' (highlighted)':'')+'. Anything not highlighted was left as written.';}
+function oeNoteClose(){const m=document.getElementById('oeModal');if(m)m.remove();}
+function oeNoteCopy(){const ta=document.getElementById('oeTa');if(!ta||!ta.value.trim()){toast('Nothing to copy.');return;}const t=ta.value;oeNoteClose();
+  if(window.HTUsage)HTUsage.logSearchPick('oe:vignette');oeCopyThenOpen(t,'De-identified vignette copied — press Ctrl+V in OpenEvidence');}
+/* Template refinement: after inserting a template, offer to save the user's edits as their default (numbers masked, preview before saving) */
+function tplRefineOffer(id,ins){window.__tplLast={id,ins};const bar=document.getElementById('tplbar');if(!bar)return;let r=document.getElementById('tplRefine');
+  if(!r){r=document.createElement('div');r.id='tplRefine';r.className='mut no-print';r.style.cssText='font-size:12px;margin:-2px 0 6px';bar.insertAdjacentElement('afterend',r);}
+  const t=tplAll().find(x=>x.id===id);r.innerHTML=`Changed the ${esc(t?tplLabel(t):'')} template after inserting it? <a href="#" onclick="tplRefineOpen();return false">Save edits as default template</a>`;}
+function tplRefineOpen(){const L=window.__tplLast,ta=document.querySelector('[data-b="noteDraft.text"]'),t=L&&tplAll().find(x=>x.id===L.id);if(!t||!ta||!window.HTUsage){toast('Insert a template first.');return;}
+  const blk=HTUsage.extractBlock(ta.value,L.ins);if(!blk){toast('Could not find the inserted template in today\'s note.');return;}
+  const d=HTUsage.diffTemplate(t.body,L.ins,blk);if(!d.changed){toast('No edits to save yet — change the inserted text first.');return;}
+  const old=document.getElementById('oeModal');if(old)old.remove();const m=document.createElement('div');m.id='oeModal';
+  m.innerHTML=`<div class="oebox" role="dialog" aria-modal="true"><div style="display:flex;gap:8px"><b style="flex:1;font-size:16px">Save edits as the default ${esc(tplLabel(t))} template</b><button type="button" onclick="oeNoteClose()">✕</button></div>
+    <div class="oewarn">${d.added} line${d.added===1?'':'s'} added or reworded, ${d.removed} removed. Lines you did not touch keep their blanks; numbers in new lines became [__]. <b>Remove anything patient-specific</b> before saving.</div>
+    <textarea id="tplRefTa" rows="14" style="width:100%;box-sizing:border-box;font:13px/1.45 ui-monospace,Consolas,monospace">${esc(d.body)}</textarea>
+    <div class="actions"><button class="pri" type="button" onclick="tplRefineSave('${t.id}')">Save as my default</button><button type="button" onclick="oeNoteClose()">Cancel</button><span class="mut">Undo any time with Reset in ✎ Templates.</span></div></div>`;
+  document.body.appendChild(m);}
+function tplRefineSave(id){const t=tplAll().find(x=>x.id===id),ta=document.getElementById('tplRefTa');if(!t||!ta)return;const r=saveCustomTemplate(Object.assign({},t,{body:ta.value}));
+  if(r&&r.ok===false){toast('Not saved: '+(r.error||'invalid template'));return;}oeNoteClose();const b=document.getElementById('tplbar'),p=curP();if(b&&p)b.outerHTML=tplBar(p);const rf=document.getElementById('tplRefine');if(rf)rf.remove();toast('Saved your edits as the default '+tplLabel(t)+' template.');}
+/* Usage Insights panel (Settings / backup) */
+function usageInsightsRender(){const el=document.getElementById('usageInsBody');if(!el||!window.HTUsage)return;const i=HTUsage.insights(),li=(a,f)=>a.length?'<ul style="margin:2px 0 6px 18px;padding:0">'+a.map(x=>'<li>'+f(x)+'</li>').join('')+'</ul>':'<div style="margin:2px 0 6px">none yet</div>';
+  el.innerHTML=`<b>Top-used modules</b>${li(i.modules,x=>esc(x.key)+' ×'+x.n)}<b>Most-dismissed suggestions</b>${li(i.dismissed,x=>esc(x.id)+' — dismissed '+x.dis+', accepted '+x.acc+(x.quiet?' (auto-quieted)':''))}<b>Search terms with 0 local matches</b>${li(i.zero,x=>esc(x.q)+' ×'+x.n)}
+   <div class="actions"><button type="button" class="pri" onclick="usageCopyPrompt()">Copy Claude Improvement Prompt</button><button type="button" onclick="if(confirm('Erase the usage stats in this browser?')){HTUsage.reset();usageInsightsRender();}">Reset usage stats</button></div>`;}
+function usageCopyPrompt(){const t=HTUsage.claudePrompt();try{navigator.clipboard.writeText(t).then(()=>toast('Improvement prompt copied — paste it into Claude Code.'),()=>toast('Could not copy.'));}catch(e){toast('Could not copy.');}}
+if(window.HTUsage)HTUsage.init({module:'round'});
 </script>
 <script>
 /* ---- Search deep links (js/deeplink.js, injected by the toolkit shell): the shell search box sends { action, arg } here after this page loads.

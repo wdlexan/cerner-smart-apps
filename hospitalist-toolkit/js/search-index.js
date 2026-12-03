@@ -2,7 +2,7 @@
    Classic script (no DOM): sets window.HTSearchIndex and, under Node (tests), module.exports.
    HTSearchIndex.build(ctx)  -> entries. ctx = { tools, groups, pinned, templates, onc:{CANCERS,EMERG}, guidelines:{items}, forms }
                                (any part may be missing: that source is just skipped)
-   HTSearchIndex.search(entries, "febrile neut", 12) -> [{ entry, snippet, score }]
+   HTSearchIndex.search(entries, "febrile neut", 12, boostFn?) -> [{ entry, snippet, score }]
    An entry is { id, title, kw:[phrases], pill, tool, tab, dk, anchor, action, arg, desc }:
      tool    shell tab key (TOOLS key in shell.js) that is opened
      tab     tab / sub-tab inside that tool (Oncology: emerg, lung, ...; Rounding notebook: its tab key)
@@ -184,7 +184,7 @@
   }
 
   // Word-prefix match on title + keywords + pill; every word typed must match. Best title matches first.
-  function search(entries, query, limit) {
+  function search(entries, query, limit, boost) {   // boost(entry) -> extra points (frecency / urgency from usage-learning.js)
     var words = norm(query).split(" ").filter(Boolean);
     if (!words.length) return [];
     var res = [];
@@ -208,7 +208,8 @@
       if (!ok) return;
       var q = words.join(" ");
       if (h.t.trim() === q) score += 30; else if (h.t.indexOf(" " + q) === 0 || h.t.trim().indexOf(q) === 0) score += 15;
-      if (e.id.indexOf("tool:") === 0) score -= 1;   // a specific section beats its parent tab on ties
+      if (e.id.indexOf("tool:") === 0) score -= 1;
+      if (boost) { try { score += boost(e) || 0; } catch (x) {} }   // a specific section beats its parent tab on ties
       var snippet = "";
       for (var j = 0; j < h.phr.length && !snippet; j++) {
         var ph = h.phr[j];
