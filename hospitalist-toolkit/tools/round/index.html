@@ -918,19 +918,58 @@ const AP_ACT=/^(?:plan|continue|cont'?d?\b|start|restart|resume|stop|hold|d\/c\b
 const AP_ADMIN=/^(?:most\b|code(?:\s+status)?\b|dispo(?:sition)?\b|est(?:imated)?\.?\s+(?:length of stay|los|discharge|dc)\b|los\b|edd\b|expected (?:discharge|length of stay)\b|goals of care\b|goc\b)/i;
 const apStrip=l=>String(l||'').replace(/^\s*(?:#\s*\d*[.)]?|\d+[.)]|[-•*])\s*/,'').trim();
 function apAdminLines(apLines){return (apLines||[]).map(apStrip).filter(l=>AP_ADMIN.test(l)&&!/^(?:most|code)/i.test(l));}
-function problemsFromAP(apLines,joined){apLines=(apLines||[]).filter(l=>!AP_ADMIN.test(apStrip(l)));
-  const blocks=[];let cur=[];apLines.forEach(l=>{if(!l.trim()){if(cur.length)blocks.push(cur);cur=[];}else cur.push(l);});if(cur.length)blocks.push(cur);
-  let out;
-  if(blocks.length>=2)out=blocks.map(problemFromBlock);
-  else{const marked=apLines.some(l=>/^\s*(?:#|\d+[.)]|[-•*])/.test(l));
-    const src=marked?apLines.filter(l=>l.trim()):String(joined||'').split(/(?<=[.;])\s+/).filter(x=>x.length>3).slice(0,8);
-    /* group: a line that reads like an action (Plan…, Continue…, Monitor…) or an unnumbered line joins the problem above it */
-    const gs=[];src.forEach(l=>{const isMarked=/^\s*(?:#|\d+[.)]|[-•*])/.test(l);const t=apStrip(l);if(!t)return;
-      if(gs.length&&(AP_ACT.test(t)||(marked&&!isMarked)))gs[gs.length-1].push(t);else gs.push([t]);});
-    out=gs.map(problemFromBlock);}
-  return out.filter(Boolean).slice(0,15);}
+/* ---- Assessment & Plan problem detector: several structural signals, blank lines NEVER split a problem ----
+   1) isolate the A&P block (apIsolate; whole note only when asked for and no A&P header exists)  2) A numbered/# headers, B header + bullets/indents,
+   C "Condition: plan", D diagnosis keywords  3) sub-headers (Plan:, Workup:, Consults:, Follow-up:, Impression:) merge into the problem above  */
+const AP_START=/^(?:ASSESSMENT\s*(?:&|AND)?\s*PLAN|IMPRESSION\s*(?:&|AND)?\s*PLAN|ACTIVE\s+PROBLEMS|PROBLEM\s+LIST)\s*:?/im;
+const AP_END=/^(?:DISPOSITION|CODE\s+STATUS|GOALS\s+OF\s+CARE|DVT\s+PROPHYLAXIS|SIGN[- ]?OUT|DICTATED\s+BY|ELECTRONICALLY\s+SIGNED)\s*:?/im;
+const AP_SUB=/^(?:plan|work-?up|consults?|follow[- ]?up|f\/u|impression|assessment|labs?|imaging|medications?|meds|notes?|dispo(?:sition)?|diagnosis|dx|subjective|objective|hx|history)\s*:/i;
+const AP_COLON=/^([A-Z][A-Za-z0-9\s/()'-]{2,65}):\s*(.*)$/;
+let _apDx=null,_apDxN=-1;
+function apDxRe(){const T=(typeof window!=='undefined'&&window.DIAGNOSIS_TEMPLATES)||[];if(_apDx&&_apDxN===T.length)return _apDx;
+  const kw=[];T.forEach(t=>(t.keywords||[]).forEach(k=>kw.push(String(k).replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/\s+/g,'\\s+'))));
+  const mods='acute|exacerbation|failure|sepsis|septic|infection|injury|effusion|pneumonia|hypox\\w*|(?!(?:dia|pro)gnosis\\b)\\w+(?:emia|osis|itis|pathy|penia|uria|plegia)';
+  _apDxN=T.length;return(_apDx=new RegExp('(?<![A-Za-z0-9])(?:'+kw.concat([mods]).join('|')+')(?![A-Za-z0-9])','i'));}
+function apIsolate(text){const ls=String(text||'').split(/\r?\n/);let s=-1;for(let i=0;i<ls.length;i++)if(AP_START.test(ls[i].trim())){s=i;break;}
+  if(s<0)return null;let e=ls.length;for(let i=s+1;i<ls.length;i++)if(AP_END.test(ls[i].trim())){e=i;break;}
+  const body=ls.slice(s+1,e),first=ls[s].trim().replace(AP_START,'').trim();if(first)body.unshift(first);return body;}
+function apGroups(lines,joined,whole){
+  const T=l=>apStrip(l),dx=apDxRe(),out=[];
+  const act=l=>AP_ACT.test(T(l))||AP_SUB.test(T(l));
+  const attach=(g,l)=>{const t=T(l),c=AP_SUB.test(t)?t.replace(AP_SUB,'').trim():t;if(g&&c)g.push(c);};
+  const build=isHead=>{let g=null;lines.forEach(l=>{if(isHead(l)){g=[l];out.push(g);}else attach(g,l);});return out;};
+  if(whole){  /* no A&P header anywhere: only short lines that name a diagnosis become problems, nothing is attached */
+    lines.forEach(l=>{const t=T(l);if(t&&t.length<80&&dx.test(t)&&!act(l)&&/^\s*(?:\d{1,2}[.)]|#|[-•*]|[A-Z])/.test(l))out.push([l]);});return out;}
+  /* A: numbered / # headers (a numbered action like "1. Plan to continue…" stays in the plan above it) */
+  const numHead=l=>/^\s*(?:\d{1,2}[.)]\s+|#\d*[.)]?\s*)\S/.test(l)&&!act(l);
+  if(lines.some(numHead))return build(numHead);
+  /* B: a plain line (<100 chars) followed by bulleted / indented lines */
+  const isSub=l=>/^(?:\s*[-*•]|\t|\s{2,})/.test(l);
+  const cand=(l,i)=>!/^[\s\-*•]/.test(l)&&l.trim().length<100&&!act(l)&&i+1<lines.length&&isSub(lines[i+1]);
+  if(lines.some(cand)){let g=null;lines.forEach((l,i)=>{if(cand(l,i)){g=[l];out.push(g);}else attach(g,l);});return out;}
+  /* C: "Condition: plan" (left side must read as a clinical condition, not Plan:/Labs:/Note:…) */
+  const colHead=l=>{const m=T(l).match(AP_COLON);return !!m&&!AP_SUB.test(T(l))&&!AP_ACT.test(T(l))&&dx.test(m[1]);};
+  if(lines.some(colHead))return build(colHead);
+  /* D: diagnosis keywords / acute modifiers in unformatted text (one pasted paragraph is split into sentences) */
+  const src=lines.length>1?lines:String(joined||lines.join(' ')).split(/(?<=[.;])\s+/).filter(x=>x.length>3).slice(0,12);
+  let g=null;src.forEach(l=>{if(T(l)&&dx.test(T(l))&&!act(l)&&(!g||!/^\s*[-*•]|^\s{2,}/.test(l))){g=[l];out.push(g);}else attach(g,l);});return out;}
+function problemsFromAP(apLines,joined,fullText){
+  let lines=(apLines||[]).slice(),whole=false;
+  if(!lines.some(l=>l.trim())&&fullText){const iso=apIsolate(fullText);if(iso)lines=iso;else{lines=String(fullText).split(/\r?\n/);whole=true;}}
+  const cut=lines.findIndex(l=>AP_END.test(l.trim()));if(cut>=0)lines=lines.slice(0,cut);
+  lines=lines.map(l=>l.replace(/\s+$/,'')).filter(l=>l.trim()&&!AP_ADMIN.test(apStrip(l)));   /* empty lines collapse: they never split a problem */
+  return apGroups(lines,joined,whole).map(problemFromBlock).filter(Boolean).slice(0,15);}
+/* Detected Problems strip: one pill per problem the parser made; untick a pill to take that line out of the list (tick it again to bring it back) */
+function probPillsFrom(pr){return (pr||[]).map(x=>({text:x.text,plan:x.plan||'',on:true}));}
+function probPillIdx(p,pl){return p.admission.problems.findIndex(x=>x.text===pl.text&&(x.plan||'')===pl.plan);}
+function probPillToggle(i){const p=curP(),pl=((p.admission.probPills)||[])[i];if(!pl)return;
+  if(pl.on){const k=probPillIdx(p,pl);if(k<0){toast('That problem was already edited or removed in the list.');return;}p.admission.problems.splice(k,1);pl.on=false;}
+  else{if(probPillIdx(p,pl)<0)p.admission.problems.push({text:pl.text,status:'Active',plan:pl.plan});pl.on=true;}save();renderMain();}
+function probPillDel(i){const p=curP(),pl=((p.admission.probPills)||[])[i];if(!pl)return;if(pl.on){const k=probPillIdx(p,pl);if(k>=0)p.admission.problems.splice(k,1);}p.admission.probPills.splice(i,1);save();renderMain();}
+function probPillBar(p){const pp=p.admission.probPills||[];if(!pp.length)return '';
+  return `<div class="mut" style="margin:6px 0"><b>Detected Problems:</b> ${pp.map((x,i)=>`<span class="chip" style="display:inline-flex;gap:4px;align-items:center;margin:2px;${x.on?'':'opacity:.5;text-decoration:line-through'}"><span style="cursor:pointer" role="button" tabindex="0" title="${x.on?'Click to leave this line out of the problem list':'Click to put it back'}" onclick="probPillToggle(${i})">${x.on?'✓':'✗'} ${esc(x.text)}</span><span style="cursor:pointer" title="Dismiss this pill" onclick="probPillDel(${i})">×</span></span>`).join('')}</div>`;}
 function rebuildProblems(){const p=curP();if(!p.admission.raw.trim()){toast('No admission note pasted.');return;}if(p.admission.problems.length&&!confirmArm('prob'))return;
-  const r=parseNote(p.admission.raw);p.admission.problems=r.problems;p.admission.summary=r.summary;save();renderMain();toast(r.problems.length+' problems made from the note.');}
+  const r=parseNote(p.admission.raw,{fullFallback:true});p.admission.problems=r.problems;p.admission.probPills=probPillsFrom(r.problems);p.admission.summary=r.summary;save();renderMain();toast(r.problems.length+' problems made from the note.');}
 /* Reads the MOST level from pasted chart text. Handles PowerChart's
    "MOST / Intervention Level: M3 – ... (13/06/20) / MOST Ordered By: ..." block
    as well as "MOST: M2", "MOST M3", "code status C1", "GOC: M1". Uses the LAST match (most recent). */
@@ -1140,7 +1179,7 @@ function imagingFromNote(raw){const ls=String(raw||'').split(/\r?\n/);const out=
     if(!cur)return;if(/^\[\d+\]\s/.test(t)){end();return;}
     if(/^(assessment|plan|assessment\s*(?:and|&|\/)\s*plan|impression\s*(?:and|&|\/)\s*plan|physical exam|medications|allergies|labs?|lab results|a\/p)\b\s*:?/i.test(t)&&!/^impression\s*:?\s*$/i.test(t)){end();return;}
     cur.lines.push(l);});end();return out;}
-function parseNote(text){
+function parseNote(text,opts){
   const sec={};let curK='pre';sec.pre=[];let sinceRep=99;
   String(text||'').split(/\r?\n/).forEach(line=>{
     const L=line.trim();if(!L){(sec[curK]=sec[curK]||[]).push('');return;}
@@ -1154,7 +1193,7 @@ function parseNote(text){
     if(curK==='pmhx'&&/^#{1,6}\s+\S/.test(L)){curK='other';sec.other=sec.other||[];return;}   // a markdown # heading ends the PMHx section
     const lm=L.match(/^(Labs?|Lab results|Laboratory|Investigations|Results)\s*(\([^)]*\))\s*(.*)$/i);if(lm){curK='inv';(sec.inv=sec.inv||[]).push(L);return;}
     if(m&&HMAP[m[1].trim().toLowerCase()]){curK=HMAP[m[1].trim().toLowerCase()];sec[curK]=sec[curK]||[];if(m[2])sec[curK].push(m[2]);return;}
-    (sec[curK]=sec[curK]||[]).push(L);
+    (sec[curK]=sec[curK]||[]).push(curK==='ap'?line.replace(/\s+$/,''):L);   // A&P keeps its indentation (Rule B)
   });
   const j=k=>(sec[k]||[]).join(' ').replace(/\s+/g,' ').trim();
   const all=String(text||'');
@@ -1168,6 +1207,7 @@ function parseNote(text){
   let problems=problemsFromAP(apLines,j('ap'));
   /* a "Working diagnoses / Problem list" section: one problem per line (used when the note has no Assessment & Plan) */
   if(!problems.length){const plL=(sec.pl||[]).map(x=>x.trim()).filter(Boolean);if(plL.length)problems=plL.map(l=>problemFromBlock([l])).filter(Boolean).slice(0,15);}
+  if(!problems.length&&opts&&opts.fullFallback&&!apLines.some(l=>l.trim()))problems=problemsFromAP([],'',all);   // no A&P header at all: scan the whole note for diagnosis lines
   const abx=ABX.filter(a=>a[1].test(all)).map(a=>a[0]);
   const meds=parseMeds((sec.meds||[]).join('\n'));let labs=parseLabs((sec.inv||[]).join('\n'));if(!labs.length)labs=parseLabs(all);if(!labs.length){const cp=typeof curP==='function'?curP():null;labs=freeLabs((sec.inv||[]).length?(sec.inv||[]).join('\n'):all,(cp&&cp.admitDate)||todayStr());}
   const summary=[
@@ -1238,8 +1278,8 @@ function parseDemo(t){t=String(t||'');const o={};const MON={jan:1,feb:2,mar:3,ap
   const cp=tel(new RegExp('\\b(?:Cell(?:\\s*Phone)?|Mobile(?:\\s*Phone)?)\\s*(?:#|No\\.?)?\\s*[:#-]\\s*'+P,'i'));if(cp)o.cell=cp;
   return o;}
 function summarizeAdmission(){const p=curP();labCtx(p);const raw=p.admission.raw;if(!raw.trim()){toast('Paste the admission note first.');return;}
-  const r=parseNote(raw);p.admission.oneLiner=r.oneLiner;p.admission.summary=r.summary;pmhxAutoFill(p);
-  if(!p.admission.problems.length)p.admission.problems=r.problems;
+  const r=parseNote(raw,{fullFallback:true});p.admission.oneLiner=r.oneLiner;p.admission.summary=r.summary;pmhxAutoFill(p);
+  if(!p.admission.problems.length){p.admission.problems=r.problems;p.admission.probPills=probPillsFrom(r.problems);}
   const dm=parseDemo(raw);['dob','phn','mrn','address','phone','cell'].forEach(k=>{if(dm[k]&&(!p[k]||(k==='address'&&dm[k].startsWith(p[k])&&dm[k].length>p[k].length)))p[k]=dm[k];});if(!p.age&&p.dob)p.age=ageFrom(p.dob);
   if(!p.age&&r.age)p.age=r.age;if(!p.sex&&r.sex)p.sex=r.sex;if(!p.reason&&r.cc)p.reason=r.cc;
   if(dm.name&&!p.name)p.name=dm.name;if(dm.sex&&!p.sex)p.sex=dm.sex;if(dm.age&&!p.age)p.age=dm.age;
@@ -1307,7 +1347,7 @@ function showHah(){const p=curP();if(!p.hah||!p.hah.caregiver){toast('Answer: is
 function clearAdmission(){const p=curP();if(!p)return;if(!confirmArm('adm')){toast('Press "Clear admission info" again to erase the note, summary, problems and medications for this patient.');return;}
   const a=p.admission;a.raw='';a.oneLiner='';a.summary='';a.problems=[];a.detected=null;a.meds=[];a.medsRaw='';save();render();
   toast('Admission info cleared.'+(p.labs.length?' Labs read from the note are still on the Labs tab — use "Clear all labs" there if they belong to another patient.':''));}
-function clearProblems(){const p=curP();if(!p||!p.admission.problems.length)return;if(!confirmArm('problems'))return;p.admission.problems=[];save();renderMain();toast('All problems cleared for this patient.');}
+function clearProblems(){const p=curP();if(!p||!p.admission.problems.length)return;if(!confirmArm('problems'))return;p.admission.problems=[];p.admission.probPills=[];save();renderMain();toast('All problems cleared for this patient.');}
 
 /* ---- Problems tab: its own list (kept in p.admission.problems), synced from Daily notes, feeds the Discharge summary ---- */
 /* a template line the user left exactly as inserted (no [__] filled in, e.g. "- Monitor: daily weights…") is boilerplate, not course */
@@ -1993,7 +2033,7 @@ VIEWS.problems=function(p){const pr=p.admission.problems=p.admission.problems||[
   const row=o=>{const x=o.x,i=o.i,on=x.status!=='Resolved';return `<div class="probcard${on?' act':''}"><div class="row">${LS('admission.problems',i,'status',['Active','Improving','Watching','Resolved'],x.status)}
       ${L('admission.problems',i,'text',x.text,'Problem','text','grow',x.status==='Resolved'?'style="opacity:.6"':'')}${L('admission.problems',i,'plan',x.plan,'Plan / status','text','grow')}${x.text&&pmhxHas(p,x.text)?'<span class="chip" title="Already in the PMHx tab">✓ PMHx</span>':x.text?`<button class="sm" type="button" title="Add this to the PMHx tab (and the Patient List PMHx column)" onclick="pmhxPromote(${i})">+ PMHx</button>`:''}${X('admission.problems',i)}</div>
     <div style="margin:${on?'0':'0 0 10px 0'}">${x.admPlan?`<div class="mut">On admission: ${esc(x.admPlan)}</div>`:''}${LT('admission.problems',i,'course',x.course||'','Course: one dated line per day (Sync from daily notes fills this in; edit freely)',2)}</div></div>`;};
-  return acuBar(p)+sec(`Active problems (${act.length})`,act.map(row).join('')
+  return acuBar(p)+probPillBar(p)+sec(`Active problems (${act.length})`,act.map(row).join('')
       +`<button class="sm" onclick="addItem('admission.problems')">+ Problem</button> <button class="sm" onclick="syncProblemsClick()" title="Reads every daily note: updates each problem's plan and course, marks resolved problems, adds new ones">Sync from daily notes</button> <button class="sm" onclick="rebuildProblems()">Rebuild problems from note</button> <button class="sm" onclick="clearProblems()">Clear all problems</button>
       <label class="mut" style="display:block;margin-top:6px"><input type="checkbox" data-b="autoProb" ${p.autoProb!==false?'checked':''}> Update automatically when a daily note is saved</label>
       <div class="mut" style="margin-top:4px">Problems come from the admission note (Rebuild) and from the "# Problem: plan" lines in your daily notes (Sync). A plan you type over by hand is not replaced by Sync. The Discharge summary's "Course by problem" is built from this list.</div>`)

@@ -5,7 +5,7 @@ const a = html.indexOf("/* ============ Imaging reports + Specialist consults"),
 const c = html.indexOf("/* ---- Specialist consults ---- */"), d = html.indexOf("const CSTAT=");
 const src = "function trunc(t,n){t=String(t||'').replace(/\\s+/g,' ').trim();return t.length>n?t.slice(0,n-1)+'…':t;}const todayStr=()=>'2026-11-28';const document={addEventListener(){}};"
   + html.slice(a, b) + html.slice(c, d);
-const h1 = html.indexOf("/* radiology reports inside a pasted note"), h2 = html.indexOf("function parseNote(text){");
+const h1 = html.indexOf("/* radiology reports inside a pasted note"), h2 = html.indexOf("function parseNote(text");
 const P = new Function(src + html.slice(h1, h2) + "; return {parseImagingReport, splitReports, imgUrgent, parseConsult, findDate, imagingFromNote};")();
 let fail = 0;
 const eq = (n, g, w) => { const o = JSON.stringify(g) === JSON.stringify(w); if (!o) fail++; console.log((o ? "ok   " : "FAIL ") + n + ": got " + JSON.stringify(g) + (o ? "" : ", want " + JSON.stringify(w))); };
