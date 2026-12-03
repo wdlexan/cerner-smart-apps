@@ -147,6 +147,7 @@ table.mt tr.mchg td{background:#fdecea}
 @media print{.revpill,#revMenu,#revToast,#revConfetti{display:none!important}}
 </style>
 <script src="../../js/diagnosis-templates.js?v=20261203c"></script>
+<script src="../../js/hah-pathways.js?v=20261203a"></script>
 <script src="../../js/round-workflow.js?v=20261202d"></script>
 <script src="../../js/physio-tracker.js?v=20261202g"></script>
 <script src="../../js/discharge-barriers.js?v=20261202h"></script>
@@ -1671,7 +1672,7 @@ function renderMain(){
   const c=counts(p);const hd=p.admitDate?diff(p.admitDate,todayStr())+1:null;
   const tabs=[['admission','Admission'],['meds',`Meds${p.admission.meds.length?' ('+p.admission.meds.length+')':''}`],['labs',`Labs${p.labs.length?' ('+labGroups(p).filter(x=>isAbn(x.latest)).length+' abnormal)':''}`],['imaging',`Imaging${(p.imaging||[]).length?' ('+p.imaging.length+')':''}`],['consults',`Consults${(()=>{const n=(p.consults||[]).reduce((a,c)=>a+c.recs.filter(r=>!r.done).length,0);return (p.consults||[]).length?' ('+p.consults.length+(n?' · '+n+' rec'+(n>1?'s':'')+' open':'')+')':'';})()}`],['basics','Basics'],['notes',`Daily notes${p.notes.length?' ('+p.notes.length+')':''}`],['problems',`Problems${(p.admission.problems||[]).length?' ('+probActive(p)+')':''}`],['watch',`Watch for${p.watch.length?' ('+p.watch.length+')':''}`],['tasks',`To-do${c.openTasks?' ('+c.openTasks+')':''}`],
     ['pmhx',`PMHx${pmhxList(p).length?' ('+pmhxList(p).length+')':''}`],['pending',`Tests to review${c.pend?' ('+c.pend+')':''}`],['abx',`Antibiotics${c.abxA.length?' ('+c.abxA.length+')':''}`],['discharge','Discharge'+barrierTag(p)],['physio',physioTabLabel(p)]].sort((a,b)=>PT_TAB_ORDER.indexOf(a[0])-PT_TAB_ORDER.indexOf(b[0]));
-  M.innerHTML=`<div id="frmBanner">${frmBanner(p)}</div><div class="card"><div class="phead">
+  M.innerHTML=`<div id="frmBanner">${frmBanner(p)}</div><div id="hpBanner">${hpBanner(p)}</div><div class="card"><div class="phead">
      ${B('room',p.room,'Room','text','','size="7" data-side="1"')} ${B('name',p.name,'Name','text','','size="18" data-side="1"')}
      ${B('mrn',p.mrn,'MRN','text','','size="10"')} ${B('age',p.age,'Age','text','','size="3"')}
      <select data-b="sex">${opt([['','Sex'],'M','F','X'],p.sex)}</select>
@@ -1682,7 +1683,7 @@ function renderMain(){
    </div>
    <div style="margin-top:6px">${B('reason',p.reason,'Reason for admission / working diagnosis','text','','style="width:100%"')}</div>
    <div class="actions"><button class="pri" onclick="showHandover()">Handover summary</button><button class="pri" onclick="tmOpen()" title="Save a de-identified copy of this case to your teaching / M&amp;M archive">🎓 Save for Teaching / M&amp;M</button><button class="pri" onclick="showDischarge()">Discharge summary</button>
-     <button onclick="toggleDischarged()">${p.status==='active'?'Mark discharged':'Move back to my list'}</button><button onclick="delPatient()">Delete</button>${famBox(p)}${toolBar(p)}${frmMenu(p)}</div></div>
+     <button onclick="toggleDischarged()">${p.status==='active'?'Mark discharged':'Move back to my list'}</button><button onclick="delPatient()">Delete</button>${famBox(p)}<button class="pri" onclick="hpOpen()" title="Diagnosis-driven Hospital at Home screen: investigations, 4-point check, referral text">🏠 HaH Screen</button>${toolBar(p)}${frmMenu(p)}</div></div>
    <div class="tabs">${tabs.map(t=>`<button class="tab ${S.tab===t[0]?'on':''}" onclick="setTab('${t[0]}')">${t[1]}</button>`).join('')}</div>
    <div id="tabbody">${(VIEWS[S.tab]||VIEWS.admission)(p)}</div>`;
 }
@@ -2039,6 +2040,50 @@ VIEWS.problems=function(p){const pr=p.admission.problems=p.admission.problems||[
       <label class="mut" style="display:block;margin-top:6px"><input type="checkbox" data-b="autoProb" ${p.autoProb!==false?'checked':''}> Update automatically when a daily note is saved</label>
       <div class="mut" style="margin-top:4px">Problems come from the admission note (Rebuild) and from the "# Problem: plan" lines in your daily notes (Sync). A plan you type over by hand is not replaced by Sync. The Discharge summary's "Course by problem" is built from this list.</div>`)
     +(res.length?sec(`Resolved problems (${res.length})`,res.map(row).join('')):'');};
+/* ---- HaH Screen (diagnosis-driven Hospital at Home investigation & referral drawer; logic + pathway data in ../../js/hah-pathways.js, window.HP).
+   State: p.hahScreen = {path, chk:{itemId:false}, custom:[{text,on}], plan, v:{vitals,catch,consent,access}} in rounding-notebook-v1 (so in the JSON export). ---- */
+(function(){const st=document.createElement('style');st.textContent='#hpOv{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:20;display:flex;justify-content:flex-end}#hpDr{background:#fff;width:min(540px,100%);height:100%;overflow:auto;padding:14px 16px;box-sizing:border-box}#hpDr h3{margin:14px 0 6px}#hpDr label.hpc{display:flex;gap:8px;align-items:flex-start;margin:4px 0;line-height:1.3}#hpBanner .hpb{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0;padding:8px 12px;border-radius:8px;background:var(--grnbg);color:var(--grn);font-weight:700;border:1px solid var(--grn)}';document.head.appendChild(st);})();
+function hpCtx(p){return {reason:p.reason,problems:((p.admission&&p.admission.problems)||[]).filter(x=>x&&x.text&&x.status!=='Resolved').map(x=>x.text),admission:((p.admission&&p.admission.raw)||'')+'\n'+((p.admission&&p.admission.summary)||''),notes:(p.notes||[]).map(n=>n.text).join('\n')};}
+function hpExcl(p){const c=hpCtx(p);return HP.exclusions([c.reason,c.problems.join('\n'),c.admission,c.notes].join('\n'));}
+function hpBanner(p){if(!p||p.status!=='active'||!window.HP)return '';const m=HP.match(hpCtx(p));if(!m.length||hpExcl(p).length)return '';
+  return `<div class="hpb"><span>🏠 HaH Pathway Match: ${esc(m[0].title)}</span><button class="sm pri" type="button" onclick="hpOpen()">Open HaH Screen</button></div>`;}
+function hpState(p){const m=HP.match(hpCtx(p));p.hahScreen=p.hahScreen||{};const h=p.hahScreen;if(!h.path)h.path=m.length?m[0].id:'custom';h.chk=h.chk||{};h.custom=h.custom||[];h.v=h.v||{access:''};return h;}
+function hpOpen(){const p=curP();if(!p||!window.HP)return;hpState(p);save();hpRender();}
+function hpClose(){const e=document.getElementById('hpOv');if(e)e.remove();renderMain();}
+function hpRender(){const p=curP();if(!p)return;const h=hpState(p),v=h.v,ex=hpExcl(p),m=HP.match(hpCtx(p)),path=HP.byId(h.path);
+  const old=document.getElementById('hpOv'),keep=old?old.firstElementChild.scrollTop:0;if(old)old.remove();
+  const sel=`<select onchange="hpSetPath(this.value)" style="width:100%;padding:6px">${HAH_PATHWAYS.map(x=>`<option value="${x.id}"${h.path===x.id?' selected':''}>${esc(x.title)}</option>`).join('')}<option value="custom"${h.path==='custom'?' selected':''}>Custom Workup</option></select>`;
+  const hint=m.length?`<div class="mut" style="margin-top:4px">Auto-match: <b>${esc(m[0].title)}</b>${m.length>1?' (also: '+esc(m.slice(1,3).map(x=>x.title).join(', '))+')':''}</div>`:'<div class="mut" style="margin-top:4px">No diagnosis keyword matched; pick a pathway or use Custom Workup.</div>';
+  const warn=ex.length?`<div class="flag red" style="display:block;margin:8px 0;padding:6px 9px;white-space:normal">Possible HaH exclusion in the notes: ${esc(ex.join(', '))}. Check before referring.</div>`:'';
+  const inv=(path?path.invest:[]).map(it=>`<label class="hpc"><input type="checkbox" ${h.chk[it.id]===false?'':'checked'} onchange="hpTog('${it.id}',this.checked)"><span>${esc(it.text)}</span></label>`).join('');
+  const cus=h.custom.map((c,i)=>`<label class="hpc"><input type="checkbox" ${c.on===false?'':'checked'} onchange="hpCusTog(${i},this.checked)"><span style="flex:1">${esc(c.text)}</span><button class="sm" type="button" onclick="hpCusDel(${i})" aria-label="Remove">✕</button></label>`).join('');
+  const addr=HP.CATCHMENT_RE.test(p.address||'');
+  const cb=(k,t,extra)=>`<label class="hpc"><input type="checkbox" ${v[k]?'checked':''} onchange="hpVer('${k}',this.checked)"><span>${t}${extra||''}</span></label>`;
+  const d=document.createElement('div');d.id='hpOv';d.onclick=e=>{if(e.target===d)hpClose();};
+  d.innerHTML=`<div id="hpDr" role="dialog" aria-label="HaH Screen"><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">🏠 HaH Screen</h2><button type="button" onclick="hpClose()">Close</button></div>
+   <div class="mut">${esc([p.name,p.age?p.age+'y':'',p.sex,p.mrn?'MRN '+p.mrn:''].filter(Boolean).join(' · ')||'Patient')}</div>${warn}
+   <h3>1. Pathway</h3>${sel}${hint}
+   <h3>2. Investigations &amp; care for HaH to complete</h3>${inv||'<div class="mut">Custom workup: add items below.</div>'}${cus}
+   <div style="display:flex;gap:6px;margin-top:6px"><input id="hpAdd" placeholder="+ Add pending test / imaging…" style="flex:1" onkeydown="if(event.key==='Enter'){event.preventDefault();hpCusAdd();}"><button class="sm" type="button" onclick="hpCusAdd()">Add</button></div>
+   <h3>Treatment plan</h3><textarea rows="3" style="width:100%" onchange="hpPlan(this.value)">${esc(HP.planText(h.path,h))}</textarea>
+   <h3>3. 4-point quick verification</h3>
+   ${cb('vitals','Stable vitals / O2 ≤ 4 L')}${cb('catch','Greater Victoria catchment &amp; working phone',(p.address?` <span class="mut">(address: ${addr?'looks in catchment':'not recognised — check'}${p.phone||p.cell?'':'; no phone on file'})</span>`:' <span class="mut">(no address on file)</span>'))}${cb('consent','Patient / family consent')}
+   <label class="hpc"><span>IV access:</span><select onchange="hpVer('access',this.value)"><option value="">Select…</option>${HP.IV_ACCESS.map(x=>`<option${v.access===x?' selected':''}>${x}</option>`).join('')}</select></label>
+   <div style="margin-top:14px;display:flex;gap:8px;align-items:center"><button class="pri" id="hpCopy" type="button" onclick="hpCopy()">Copy HaH Consult Text</button><span class="mut">SMS / Teams message, signed Dr. Dong</span></div>
+   <div class="mut" style="margin-top:8px">Pathway content is unverified decision support; check your local HaH protocol.</div></div>`;
+  document.body.appendChild(d);d.firstElementChild.scrollTop=keep;}
+function hpSetPath(x){const p=curP();if(!p)return;hpState(p).path=x;p.hahScreen.chk={};delete p.hahScreen.plan;save();hpRender();}
+function hpTog(id,on){const p=curP();hpState(p).chk[id]=on;save();}
+function hpCusTog(i,on){const p=curP();hpState(p).custom[i].on=on;save();}
+function hpCusDel(i){const p=curP();hpState(p).custom.splice(i,1);save();hpRender();}
+function hpCusAdd(){const p=curP(),e=document.getElementById('hpAdd'),t=e?e.value.trim():'';if(!t)return;hpState(p).custom.push({text:t,on:true});save();hpRender();const n=document.getElementById('hpAdd');if(n)n.focus();}
+function hpPlan(x){const p=curP();hpState(p).plan=x;save();}
+function hpVer(k,x){const p=curP();hpState(p).v[k]=x;save();}
+function hpCopy(){const p=curP();if(!p)return;const t=HP.consultText(p,hpState(p)),b=document.getElementById('hpCopy');
+  const done=()=>{if(b){const o='Copy HaH Consult Text';b.textContent='✓ Copied!';b.style.background='#1e7e34';clearTimeout(b._h);b._h=setTimeout(()=>{b.textContent=o;b.style.background='';},2000);}};
+  const fb=()=>{const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy');}catch(e){}a.remove();done();};
+  try{navigator.clipboard.writeText(t).then(done,fb);}catch(e){fb();}}
+/* ---- end HaH Screen ---- */
 /* ---- Rounding workflow features: UI wiring (the logic is in ../../js/round-workflow.js, window.RW; all state is stored on the patient in 'rounding-notebook-v1' and so in its JSON export) ----
    1 Insert 24h Changes (Daily notes)   2 low-value care nudges (Watch for)   3 Generate Sign-Out (Daily notes)   4 Awaiting result chips (Tests to review)
    5 readiness pills + discharge block (Basics)   6 Scores (Problems)   7 goals of care / family log (Basics) */
