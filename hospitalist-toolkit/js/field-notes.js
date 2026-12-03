@@ -1,10 +1,10 @@
 /* Preceptor Field Notes (private). Classic script, no DOM: window.FN + module.exports.
-   Stored ONLY in localStorage 'preceptor-field-notes-v1' (never in rounding-notebook-v1, so never in patient records,
+   Stored ONLY in localStorage 'tk_preceptor_field_notes_v1' (never in rounding-notebook-v1, so never in patient records,
    the patient list, handover text or chart-tab sync). Logic here; UI wiring is in tools/round/index.html.
    Prompts / wording are unverified decision support for the preceptor's own use; edit freely. */
 (function (root) {
   'use strict';
-  var KEY = 'preceptor-field-notes-v1';
+  var KEY = 'tk_preceptor_field_notes_v1';
   var STAGES = ['Medical Student / Clerk', 'PGY1 (Months 1–6)', 'PGY1 (Months 7–12)', 'PGY2 (Months 13–18)', 'PGY2 (Months 19–24)'];
   var ROLES = ['FM Expert', 'Communicator', 'Collaborator', 'Health Advocate', 'Scholar', 'Leader/Manager', 'Professional'];
   var TYPES = ['Strength / Keep Doing', 'Next Step / Coaching', 'Stage Red Flag Check'];
