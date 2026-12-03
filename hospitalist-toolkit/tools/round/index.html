@@ -133,7 +133,7 @@ table.mt tr.mchg td{background:#fdecea}
 .bsgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:6px 10px;margin:6px 0}.bsgrid .f{font-size:12px}.bsgrid select{width:100%}.bschips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}.bschip{cursor:pointer;font:inherit;font-size:12px;border-radius:14px;padding:3px 10px;background:#fff;border:1px solid var(--line);color:var(--ink)}.bschip.on{background:#fee2e2;border-color:#dc2626;color:#991b1b;font-weight:600}.bshi{background:#fef2f2;border:1px solid #fecaca;border-left:5px solid #dc2626;border-radius:8px;padding:6px 10px;margin:6px 0;font-size:13px;color:#991b1b}
 #fnDrawer{position:fixed;top:0;right:0;bottom:0;width:min(460px,100%);background:#fff;border-left:2px solid #5b3a8c;box-shadow:-4px 0 16px rgba(0,0,0,.25);z-index:10;display:flex;flex-direction:column;padding:10px;gap:6px;overflow:auto;font-size:13px;color:#222}
 #fnDrawer label{display:flex;flex-direction:column;gap:2px;font-size:12px}#fnDrawer .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
-#fnDrawer .fnchip{border:1px solid #b9a5d6;background:#f4effb;color:#3b2466;border-radius:12px;padding:2px 8px;font-size:12px;cursor:pointer}#fnDrawer .fnchip.on{background:#5b3a8c;color:#fff}
+#fnDrawer .fnchip{border:1px solid #b9a5d6;background:#f4effb;color:#3b2466;border-radius:12px;padding:2px 8px;font-size:12px;cursor:pointer}#fnDrawer .fnchip.on{background:#5b3a8c;color:#fff}#fnDrawer .fnchips{display:flex;flex-wrap:wrap;gap:4px;max-height:220px;overflow:auto}#fnDrawer .fnrole{width:100%;font-size:11.5px;font-weight:700;color:#3b2466;margin-top:2px}#fnDrawer .fnchip.fncoach{background:#fffbeb;border-color:#d97706;color:#92400e}#fnDrawer .fnchip.used{opacity:.5}
 #fnDrawer details{border:1px solid #ddd;border-radius:6px;padding:4px 8px}#fnDrawer .fne{border-top:1px dashed #ddd;padding:3px 0;display:flex;gap:6px}
 #tmBtn{opacity:.5;padding:2px 7px}#tmBtn.on{opacity:1}
 @media print{#fnDrawer,#fnBtn,#tmBtn{display:none!important}}
@@ -162,7 +162,7 @@ table.mt tr.mchg td{background:#fdecea}
 <script src="../../js/followup-needed.js?v=20261202b"></script>
 <script src="../../js/baseline-sdoh.js?v=20261203zl"></script>
 <script src="../../js/nursing-hx.js?v=20261203zk"></script>
-<script src="../../js/field-notes.js?v=20261203d"></script>
+<script src="../../js/field-notes.js?v=20261203e"></script>
 <script src="../../js/cc-physicians.js?v=20261203j"></script>
 <script src="../../js/copd.js?v=20261203m"></script>
 <script src="../copd/actionplan.js?v=20261203q"></script>
@@ -3574,7 +3574,7 @@ const fnQ=n=>JSON.stringify(n).replace(/"/g,'&quot;');
 function fnStatus(){if(!FN_CAN)return 'Browser localStorage only (this browser cannot link a file — use Export / Import)';if(!fnFh)return 'Browser localStorage only';
   return fnFhOK?'Linked to '+fnFh.name+' — auto-saving':'Linked to '+fnFh.name+' — click Reconnect';}
 function fnRender(){
-  const L=FN.learners(FNstate),names=Object.keys(L).sort(),chips=FN.chips(fnStage,fnRoles,fnType===FN.TYPES[2]);
+  const L=FN.learners(FNstate),names=Object.keys(L).sort(),chips=FN.chipItems(fnRoles,fnType===FN.TYPES[2],fnStage);
   const head=`<div class="row"><b style="flex:1">🎓 Preceptor Field Notes — private</b><button onclick="fnClose()">✕</button></div>
   <div class="row"><button class="${fnTab==='notes'?'pri':''}" onclick="fnTabSet('notes')">Field Notes &amp; One45</button><button class="${fnTab==='loc'?'pri':''}" onclick="fnTabSet('loc')">Save Location</button></div>`;
   if(fnTab==='loc'){const warn=fnFh&&!fnFhOK;
@@ -3591,10 +3591,10 @@ function fnRender(){
   <label class="row" style="flex-direction:row"><input type="checkbox" ${FNstate.deid?'checked':''} onchange="FNstate.deid=this.checked;fnSave();fnRender()"> De-identify on copy (replace patient names/MRN/PHN with e.g. “CHF admission”)</label>
   <label>Learner name<input id="fnName" list="fnNames" value="${esc(fnDraft.name)}" oninput="fnDraft.name=this.value" placeholder="e.g. Dr. A. Singh"><datalist id="fnNames">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist></label>
   <label>Stage<select id="fnStage" onchange="fnStage=this.selectedIndex;fnRender()">${FN.STAGES.map((s,i)=>`<option ${i===fnStage?'selected':''}>${esc(s)}</option>`).join('')}</select></label>
-  <div>CanMEDS-FM role(s)</div><div class="row">${FN.ROLES.map(r=>`<span class="fnchip ${fnRoles.includes(r)?'on':''}" onclick="fnRole('${r}')">${esc(r)}</span>`).join('')}</div>
+  <div>CanMEDS-FM role(s)</div><div class="row">${FN.ROLES.map(r=>`<span class="fnchip ${fnRoles.includes(r)?'on':''}" onclick="fnRole('${r}')">${esc(FN.ROLE_LABEL[r]||r)}</span>`).join('')}</div>
   <label>Observation type<select id="fnType" onchange="fnType=this.value;fnRender()">${FN.TYPES.map(t=>`<option ${t===fnType?'selected':''}>${esc(t)}</option>`).join('')}</select></label>
   <div class="row"><button onclick="fnAttach()" title="Pulls only the de-identified diagnosis / complexity of the open patient">Attach Current Case Context</button><span class="mut" id="fnCtx">${fnCtx?esc(fnCtx)+' <a href="#" onclick="fnCtx=\'\';fnRender();return false">✕</a>':''}</span></div>
-  <div class="row">${chips.map((c,i)=>`<span class="fnchip" onclick="fnChip(${i})" title="Click to add">${esc(c)}</span>`).join('')}</div>
+  ${fnChipHtml(chips)}
   <textarea id="fnText" rows="4" oninput="fnDraft.text=this.value" placeholder="Observation (do not type patient names)…">${esc(fnDraft.text)}</textarea>
   <div class="row"><button class="pri" onclick="fnAdd()">Save observation</button></div>
   <hr style="width:100%">
@@ -3604,7 +3604,15 @@ function fnRender(){
   <span class="mut" id="fnMsg"></span>`;
 }
 function fnRole(r){fnRoles=fnRoles.includes(r)?fnRoles.filter(x=>x!==r):fnRoles.concat(r);fnRender();}
-function fnChip(i){const c=FN.chips(fnStage,fnRoles,fnType===FN.TYPES[2])[i];fnDraft.text=(fnDraft.text.trim()?fnDraft.text.trim()+'; ':'')+c;fnRender();document.getElementById('fnText').focus();}
+function fnChipHtml(chips){let h='',last=null;chips.forEach((c,i)=>{if(c.role!==last){last=c.role;if(c.role)h+=`<div class="fnrole">${esc(FN.ROLE_LABEL[c.role]||c.role)}${fnRoles.length?'':' <span class="mut">(select a role above to switch)</span>'}</div>`;}
+  const inDraft=fnDraft.text.toLowerCase().includes(c.text.toLowerCase());
+  h+=`<span class="fnchip${c.coach?' fncoach':''}${inDraft?' used':''}" onclick="fnChip(${i})" title="${c.coach?'Next step / coaching: ':''}${inDraft?'Already added':'Click to add'}">${c.coach?'<b>Coaching</b> · ':''}${esc(c.text.replace(/^Next step:\s*/i,''))}</span> `;});
+  return `<div class="fnchips">${h}</div>`;}
+function fnChip(i){const c=FN.chipItems(fnRoles,fnType===FN.TYPES[2],fnStage)[i];if(!c)return;const r=FN.addChip(fnDraft.text,c.text);
+  if(!r.added){const m=document.getElementById('fnMsg');if(m)m.textContent='Already in the note.';return;}
+  if(c.role&&!fnRoles.length)fnRoles=[c.role];                                  // tag the note with the preset's role so the One45 summary groups it
+  if(c.coach&&!fnDraft.text.trim()&&fnType===FN.TYPES[0])fnType=FN.TYPES[1];     // a coaching prompt on an empty note is a Next Step observation
+  fnDraft.text=r.text;fnRender();document.getElementById('fnText').focus();}
 function fnAttach(){const p=curP(),m=document.getElementById('fnMsg');if(!p){m.textContent='Open a patient first.';return;}
   const c=FN.caseContext(p,fnPatients());if(!c){m.textContent='No diagnosis found for this patient.';return;}fnCtx=c;fnRender();}
 function fnAdd(){const name=fnDraft.name.trim(),text=fnDraft.text.trim(),m=document.getElementById('fnMsg');

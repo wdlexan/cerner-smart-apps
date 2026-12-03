@@ -9,24 +9,108 @@
   var ROLES = ['FM Expert', 'Communicator', 'Collaborator', 'Health Advocate', 'Scholar', 'Leader/Manager', 'Professional'];
   var TYPES = ['Strength / Keep Doing', 'Next Step / Coaching', 'Stage Red Flag Check'];
 
-  // One-line starter chips: PROMPTS[stage index][role] -> array
-  var P = [
-    { 'FM Expert': ['Organized H&P with a reasonable differential; building a problem list', 'Presents concisely and commits to a leading diagnosis', 'Works on linking exam findings to the differential', 'Gets the basics of the plan right; working on doses and monitoring'],
-      'Communicator': ['Clear, respectful rapport with patient and family'], 'Collaborator': ['Asks nursing and allied health for input'], 'Health Advocate': ['Notices a social barrier to care'],
-      'Scholar': ['Looks up an answer and brings it back to the team'], 'Leader/Manager': ['Reliably completes assigned tasks and follows up'], 'Professional': ['Punctual, prepared, receptive to feedback'] },
-    { 'FM Expert': ['Structured H&P and broad differential; working on drug dosing specificity', 'Safe, complete admission orders; needs prompting on renal dose adjustment', 'Prioritizes problems but plan often lacks contingencies', 'Good first-line management of common inpatient problems'],
-      'Communicator': ['Gives clear plain-language updates; working on teach-back'], 'Collaborator': ['Early, respectful engagement with nursing and pharmacy'], 'Health Advocate': ['Asks about housing, supports and access at admission'],
-      'Scholar': ['Asks focused questions and finds evidence for them'], 'Leader/Manager': ['Manages a 4–6 patient list; needs help triaging'], 'Professional': ['Accepts feedback and acts on it; recognizes own limits'] },
-    { 'FM Expert': ['Focused pertinent positives/negatives; incorporated SDOH and early discharge planning', 'Plans include monitoring, contingencies and stop dates', 'Narrowing the differential efficiently; fewer low-yield tests', 'Anticipates common complications for the primary diagnosis'],
-      'Communicator': ['Leads a goals-of-care conversation with supervision'], 'Collaborator': ['Runs a concise huddle with nursing and allied health'], 'Health Advocate': ['Links discharge plan to community resources'],
-      'Scholar': ['Applies guidelines to the individual patient, not just recites them'], 'Leader/Manager': ['Handles a full list; sign-out is organized and if/then'], 'Professional': ['Owns an error openly and fixes the system issue'] },
-    { 'FM Expert': ['Navigated clinical ambiguity independently; clear family goals-of-care communication', 'Safe with uncertainty: states what would change the plan', 'Good judgment on when to investigate vs. watch', 'Selective, high-value consults with a clear question'],
-      'Communicator': ['Clear, empathic family meeting; sets expectations realistically'], 'Collaborator': ['Coordinates consultants and community teams; closes the loop'], 'Health Advocate': ['Advocates for equitable access and appropriate discharge supports'],
-      'Scholar': ['Teaches juniors at the bedside with evidence'], 'Leader/Manager': ['Prioritizes the day; delegates and supervises clerks well'], 'Professional': ['Reliable, honest about limits, role-models respect'] },
-    { 'FM Expert': ['Managed full ward caseload at near-independent level with strong resource stewardship', 'Practice-ready: efficient, safe and appropriately cautious', 'Needs the preceptor only for rare or high-stakes decisions', 'Strong transitions of care to the community'],
-      'Communicator': ['Handles conflict and difficult news with skill'], 'Collaborator': ['Leads the interprofessional team effectively'], 'Health Advocate': ['Considers system barriers and leads change for this patient group'],
-      'Scholar': ['Critically appraises and adapts practice; teaches the team'], 'Leader/Manager': ['Runs the service day, flow and discharges efficiently'], 'Professional': ['Models practice-ready professionalism and wellness'] }
-  ];
+  // Preset bank per CanMEDS-FM role: obs = clinical observations, next = one "Next step / coaching" prompt. Keys stay the stored role names (so saved notes and the One45 summary are unchanged); label is what the chip shows.
+  var BANK = {
+    "FM Expert": {
+      "label": "Family Medicine Expert",
+      "obs": [
+        "History is hypothesis-driven: pertinent positives/negatives and a focused exam that fit the working diagnosis",
+        "Builds a broad differential and ranks it, naming the can't-miss diagnoses",
+        "Diagnostic stewardship: orders tests that change management and can say what each result would change",
+        "Evidence-based management: first-line therapy chosen, doses adjusted for renal function and weight, monitoring and stop dates stated",
+        "Dynamic reassessment: rechecks the patient, trends vitals/labs and revises the plan when the course differs from expected",
+        "Procedures (e.g., paracentesis, thoracentesis, LP, lines): consent, indication, technique and safety checks done well",
+        "Deprescribing: reviews the med list for harm/benefit and stops or tapers low-value drugs",
+        "Handles uncertainty safely: states what would change the plan and the contingency"
+      ],
+      "next": "Next step: before each test or consult, state the pre-test probability and what result would change management"
+    },
+    "Communicator": {
+      "label": "Communicator",
+      "obs": [
+        "Builds rapport quickly; open-ended questions, active listening, plain language",
+        "Uses teach-back and checks understanding with patient and family",
+        "Leads a goals-of-care conversation: explores values, prognosis and code status with empathy",
+        "Oral presentation is concise, organized and commits to an assessment and plan",
+        "PowerChart notes are clear, timely and problem-based; plan is actionable and not copy-forward",
+        "Discharge summary is accurate and readable, with pending results, med changes and follow-up clearly flagged for the family physician",
+        "Delivers difficult news or manages conflict calmly and respectfully",
+        "Gives families regular updates and documents the conversations"
+      ],
+      "next": "Next step: open each family meeting with 'what is your understanding?' and close with a teach-back; trim presentations to under 3 minutes"
+    },
+    "Collaborator": {
+      "label": "Collaborator",
+      "obs": [
+        "Engages nursing, pharmacy, PT/OT, SW and discharge planning early and respectfully",
+        "Participates in the allied health huddle with a clear one-line update and a specific ask",
+        "Consult questions are specific and urgent/non-urgent is stated; calls the consultant when needed",
+        "Closes the loop on consultant recommendations and reconciles conflicting advice",
+        "Clear, structured handover with if/then contingencies; receives handover critically",
+        "Listens to and acts on nursing concerns about the patient's status",
+        "Contributes to team culture: thanks, shares credit, asks for input",
+        "Coordinates with community providers (family physician, home care) before discharge"
+      ],
+      "next": "Next step: bring one specific question to each allied health huddle and document who owns each action"
+    },
+    "Leader/Manager": {
+      "label": "Leader",
+      "obs": [
+        "Triages the ward list: sees the sickest and the discharges first, and escalates early",
+        "Organizes the day with a task list and a time plan; completes tasks reliably",
+        "Plans discharge from day 1: anticipates barriers, expected date of discharge and flow",
+        "Stewardship of resources: avoids low-value tests, consults and extra bed days",
+        "Delegates and supervises clerks or juniors appropriately",
+        "Takes ownership of a sign-out to the on-call team, with clear if/then guidance",
+        "Manages interruptions and competing priorities without dropping tasks",
+        "Contributes to a safer system: reports a near miss or suggests a process fix"
+      ],
+      "next": "Next step: write the day's priorities (sickest, discharges, pending results) before rounds and review them at midday"
+    },
+    "Health Advocate": {
+      "label": "Health Advocate",
+      "obs": [
+        "Asks about housing, income, supports and access at admission (SDOH)",
+        "Identifies barriers to adherence such as cost, literacy, language, transport and caregiver strain",
+        "Navigates PharmaCare / Fair PharmaCare, Special Authority and coverage for discharge meds",
+        "Links the discharge plan to community resources (home care, HaH, community pharmacy, PT/OT)",
+        "Advocates for the patient with consultants, case managers or social work",
+        "Considers equity, including Indigenous cultural safety and interpreter use",
+        "Counsels on prevention at the bedside: vaccines, smoking, alcohol, falls, driving",
+        "Supports patient autonomy, capacity assessment and substitute decision-maker involvement"
+      ],
+      "next": "Next step: document one SDOH finding per patient and one concrete action to address it before discharge"
+    },
+    "Scholar": {
+      "label": "Scholar",
+      "obs": [
+        "Asks a focused clinical question and returns with an answer from a good source",
+        "Appraises evidence critically and applies it to this patient, not just recites it",
+        "Uses guidelines and point-of-care tools appropriately and knows their limits",
+        "Teaches peers or juniors at the bedside or in a short teaching session",
+        "Shares a take-home point (EBM) at rounds",
+        "Reflects on cases, M&M or errors and identifies a learning goal",
+        "Reads around the cases and shows progress on the previous learning plan",
+        "Receives teaching well and asks for feedback"
+      ],
+      "next": "Next step: pick one question from each week's cases, find the best evidence, and present a 2-minute take-home to the team"
+    },
+    "Professional": {
+      "label": "Professional",
+      "obs": [
+        "Reliable and punctual: on time, prepared and follows through",
+        "Honest about limits and asks for help early (help-seeking) before harm occurs",
+        "Accepts feedback graciously and acts on it",
+        "Owns errors openly, discloses appropriately and helps fix the system issue",
+        "Respects patient privacy, dignity and boundaries; accurate documentation",
+        "Models respect for all team members regardless of role",
+        "Self-aware about wellness, fatigue and workload; seeks support when needed",
+        "Maintains professional behaviour under pressure, including with colleagues and families"
+      ],
+      "next": "Next step: name one thing you are unsure about at each day's start and ask for a check-in on it"
+    }
+  };
+  var ROLE_LABEL = {}; ROLES.forEach(function (r) { ROLE_LABEL[r] = BANK[r].label; });
   // Stage red-flag checks (what to watch for at this stage)
   var RED = [
     ['Cannot give a coherent presentation yet', 'Unsafe or unrecognized abnormal vitals / labs'],
@@ -45,11 +129,24 @@
     }
     return d;
   }
-  function chips(stageIdx, roles, redFlag) {
-    if (redFlag) return (RED[stageIdx] || []).slice();
-    var st = P[stageIdx] || P[1], out = [];
-    (roles && roles.length ? roles : ['FM Expert']).forEach(function (r) { (st[r] || []).forEach(function (c) { if (out.indexOf(c) < 0 && out.length < 6) out.push(c); }); });
+  // chipItems(roles, redFlag) -> [{text, role, coach}] for the selected roles (FM Expert when none), one group per role: observations first, then the coaching prompt
+  function chipItems(roles, redFlag, stageIdx) {
+    if (redFlag) return (RED[stageIdx] || []).map(function (t) { return { text: t, role: '', coach: false }; });
+    var out = [];
+    (roles && roles.length ? roles : [ROLES[0]]).forEach(function (r) {
+      var b = BANK[r]; if (!b) return;
+      b.obs.forEach(function (t) { out.push({ text: t, role: r, coach: false }); });
+      out.push({ text: b.next, role: r, coach: true });
+    });
     return out;
+  }
+  function chips(stageIdx, roles, redFlag) { return chipItems(roles, redFlag, stageIdx).map(function (c) { return c.text; }); }
+  // append a preset to the draft ("; " separated, as before) unless it is already there; returns {text, added}
+  function addChip(draft, chip) {
+    var d = String(draft || '').trim(), c = String(chip || '').trim();
+    if (!c) return { text: d, added: false };
+    if (d.toLowerCase().indexOf(c.toLowerCase()) >= 0) return { text: d, added: false };
+    return { text: d ? d.replace(/[;\s]+$/, '') + '; ' + c : c, added: true };
   }
 
   /* ---- de-identification ---- */
@@ -130,7 +227,7 @@
     return o.join('\n');
   }
 
-  var api = { KEY: KEY, STAGES: STAGES, ROLES: ROLES, TYPES: TYPES, blank: blank, sanitize: sanitize, chips: chips, deid: deid, caseContext: caseContext, ctxLabel: ctxLabel, learners: learners, summary: summary };
+  var api = { KEY: KEY, STAGES: STAGES, ROLES: ROLES, TYPES: TYPES, blank: blank, sanitize: sanitize, chips: chips, chipItems: chipItems, addChip: addChip, BANK: BANK, ROLE_LABEL: ROLE_LABEL, deid: deid, caseContext: caseContext, ctxLabel: ctxLabel, learners: learners, summary: summary };
   root.FN = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
