@@ -2,7 +2,7 @@
 const fs = require("fs");
 global.window = global; const BS = require("../js/baseline-sdoh.js"); global.BS = BS;
 const s = fs.readFileSync(__dirname + "/../tools/round/index.html", "utf8");
-const a = s.indexOf("function isoPills"), b = s.indexOf(".join('')}", a) + ".join('')}".length;   // just the function (code may be added after it)
+const a = s.indexOf("function isoPills"), b = s.indexOf(".join('');}", a) + ".join('');}".length;   // just the function (code may be added after it)
 const isoPills = new Function("trunc", "esc", s.slice(a, b) + ";return isoPills;")((x, n) => String(x).slice(0, n), x => String(x));
 let fail = 0;
 const eq = (n, g, w) => { const o = JSON.stringify(g) === JSON.stringify(w); if (!o) fail++; console.log((o ? "ok   " : "FAIL ") + n + ": got " + JSON.stringify(g) + (o ? "" : ", want " + JSON.stringify(w))); };
