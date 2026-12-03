@@ -1,0 +1,22 @@
+// Node test for js/tests-lines.js (Order:/Tests:/Pending:/F/U: lines -> Tests to review). Run from hospitalist-toolkit/: node tests/test_tests_lines.js
+const assert = require("assert"), TL = require("../js/tests-lines.js");
+let n = 0; const ok = (c, m) => { assert(c, m); n++; };
+const names = (t) => TL.parse(t).map((x) => x.name);
+const eq = (t, want) => ok(JSON.stringify(names(t)) === JSON.stringify(want), t + " -> " + JSON.stringify(names(t)) + " want " + JSON.stringify(want));
+eq("Order: CT head, Mg, K", ["CT head", "Mg", "K"]);
+eq("Orders: troponin x2; lytes; TSH", ["Troponin x2", "Lytes", "TSH"]);
+eq("- Tests: US abdo/pelvis, glucose mg/dL", ["US abdo/pelvis", "Glucose mg/dL"]);
+eq("* Pending: ecg, cxr", ["ECG", "CXR"]);
+eq("• F/U: echo", ["Echo"]);
+eq("  -  - pending tests: Mg/K/Phos", ["Mg", "K", "Phos"]);
+eq("ORDER: cbc, inr/ptt", ["CBC", "INR", "PTT"]);
+eq("Test: V/Q scan, U/S liver", ["V/Q scan", "U/S liver"]);
+eq("S: better\nPlan: continue abx\nOrders: lipase\n- Pending: blood cultures x2, urine C&S\nNote text", ["Lipase", "Blood cultures x2", "Urine C&S"]);
+eq("Orders: CT head, ct head, CT Head", ["CT head"]);
+eq("Ordered CT head today", []);
+eq("Test results: normal", []);
+eq("Orders: none", []); eq("Orders:", []); eq("Orders: cancelled CT, MRI brain", ["MRI brain"]);
+eq("Tests: x, K, a, Na", ["K", "Na"]);
+eq("Order: troponin\r\nPending: TSH\r\n", ["Troponin", "TSH"]);
+ok(TL.same("CT head", "ct  HEAD") && TL.same("Troponin", "troponin x2") && !TL.same("K", "Bloodwork") && TL.same("K", "k") && !TL.same("Mg", "Magnesium level"), "same()");
+console.log("test_tests_lines.js: " + n + " checks passed");

@@ -153,6 +153,7 @@ table.mt tr.mchg td{background:#fdecea}
 <script src="../../js/usage-learning.js?v=20261203zs"></script>
 <script src="../../js/oe-handoff.js?v=20261203zs"></script>
 <script src="../../js/module-deep-links.js?v=20261203zu"></script>
+<script src="../../js/tests-lines.js?v=20261203zw"></script>
 <script src="../../js/hah-pathways.js?v=20261203a"></script>
 <script src="../../js/round-workflow.js?v=20261202d"></script>
 <script src="../../js/physio-tracker.js?v=20261202g"></script>
@@ -1598,7 +1599,7 @@ function addSuggestion(kind,ci,ii){const c=COND.find(x=>x.id===ci);if(!c)return;
   if(kind==='pt'){addItem('discharge.ptWatch',{text:c.pt[ii]});}
   if(kind==='fu'){const f=c.fu[ii];addItem('discharge.followup',{type:f[0],what:f[1],when:f[2]});}
   toast('Added.');}
-function addNote(){const p=curP();const d=p.noteDraft;if(!d.text.trim()){toast('Write the note first.');return;}clearTimeout(cxT);try{cxCheck(p.id+'|draft',d.text,true);}catch(e){}delete cxSeen[p.id+'|draft'];
+function addNote(){const p=curP();const d=p.noteDraft;if(!d.text.trim()){toast('Write the note first.');return;}clearTimeout(ntT);const ntN=syncPrefixTests(p,d.text,'note'),ntNames=syncPrefixTests.last.slice();if(ntN)setTimeout(()=>toast('Added to Tests to review: '+ntNames.join(', ')),400);clearTimeout(cxT);try{cxCheck(p.id+'|draft',d.text,true);}catch(e){}delete cxSeen[p.id+'|draft'];
   const ei=d.editId?p.notes.findIndex(n=>n.id===d.editId):-1;
   if(ei>=0)Object.assign(p.notes[ei],{date:d.date||p.notes[ei].date,text:d.text,course:d.course,edited:Date.now()});else p.notes.push({id:uid(),date:d.date||todayStr(),text:d.text,course:d.course});
   const mm=[applyMOST(p,d.text),applyVTE(p,d.text)].filter(Boolean).join('; ');p.noteDraft={date:todayStr(),text:'',course:''};const lc=scanLines(p);const sp=p.autoProb!==false?syncProblemsFromNotes(p):null;save();renderMain();try{safetyCheck(p);}catch(e){}const f=testsInNotes(p).length;toast((ei>=0?'Note updated':'Note saved')+(sp&&sp.changed?' — Problems: '+probSyncText(sp):'')+(mm?' — '+mm:'')+(lc.length?' — Lines: '+lc.join(', '):'')+(()=>{const cs=consultSuggestions(p).filter(x=>!x.have);return cs.length?' — Suggested consult: '+cs.map(x=>x.svc).join(', ')+' (see top of this tab)':'';})()+(f?' — '+f+' ordered test'+(f>1?'s':'')+' found: add them on Tests to review.':'.'));}
@@ -1702,11 +1703,26 @@ function syncAdmTests(p){if(!p||!p.admission||!p.admission.raw)return 0;p.admTes
   admTestsFound(p.admission.raw).forEach(f=>{if(p.admTestKeys.includes(f.key))return;p.admTestKeys.push(f.key);
     if(have.some(h=>h&&(h===f.key||h.includes(f.key)||f.key.includes(h))))return;
     p.pending.push({test:f.name,ordered:p.admitDate||todayStr(),expected:'',status:'Pending',result:'',src:'adm'});n++;names.push(f.name);});
+  n+=syncPrefixTests(p,p.admission.raw,'adm',names);   // "Orders: / Tests: / Pending: / F/U:" lines
   if(n)syncAdmTests.last=names;return n;}
+/* "Order(s): / Test(s): / Pending (tests): / F/U:" lines in Daily Notes and the admission note -> Tests to review (js/tests-lines.js). A test is added once: it is skipped when
+   an equivalent test is already listed, and p.noteTestKeys remembers every one seen so a test deleted by hand does not come back. */
+function syncPrefixTests(p,text,src,names){const out=names||[];syncPrefixTests.last=out;if(!p||!window.TestsLines)return 0;p.pending=p.pending||[];p.noteTestKeys=p.noteTestKeys||[];let n=0;
+  TestsLines.parse(text).forEach(f=>{if(p.noteTestKeys.includes(f.key))return;p.noteTestKeys.push(f.key);
+    if(p.pending.some(x=>TestsLines.same(x.test,f.name)))return;
+    p.pending.push({test:f.name,ordered:src==='adm'?(p.admitDate||todayStr()):todayStr(),expected:'',status:'Pending',result:'',src:src==='adm'?'adm':'note'});n++;out.push(f.name);});
+  return n;}
+function pendTabLabel(p){const c=p.pending.filter(x=>x.status!=='Reviewed').length;const b=[...document.querySelectorAll('.tabs .tab')].find(x=>/setTab\('pending'\)/.test(x.getAttribute('onclick')||''));if(b)b.textContent='Tests to review ('+c+')';}
+let ntT=null;
+function ntRun(live){const p=curP(),ta=document.querySelector('[data-b="noteDraft.text"]');if(!p||!ta)return;let txt=ta.value;
+  if(live&&document.activeElement===ta){const ls=txt.split('\n'),ci=txt.slice(0,ta.selectionStart).split('\n').length-1;ls[ci]=ls[ci].replace(/[^,;]*$/,'');txt=ls.join('\n');}   // while typing, only finished items on the caret's line
+  const n=syncPrefixTests(p,txt,'note');if(!n)return;save();pendTabLabel(p);toast('Added to Tests to review: '+syncPrefixTests.last.join(', '));if(S.tab==='pending'&&!S.view)renderMain();}
+document.addEventListener('input',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.b==='noteDraft.text'){clearTimeout(ntT);ntT=setTimeout(()=>ntRun(true),700);}});
+document.addEventListener('focusout',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.b==='noteDraft.text'){clearTimeout(ntT);ntRun(false);}});
 let admT=null;
 document.addEventListener('input',e=>{const t=e.target;if(!t||!t.dataset||t.dataset.b!=='admission.raw')return;clearTimeout(admT);
   admT=setTimeout(()=>{const p=curP();if(!p)return;const n=syncAdmTests(p);if(!n)return;save();
-    const c=p.pending.filter(x=>x.status!=='Reviewed').length;const b=[...document.querySelectorAll('.tabs .tab')].find(x=>/setTab\('pending'\)/.test(x.getAttribute('onclick')||''));if(b)b.textContent='Tests to review ('+c+')';
+    pendTabLabel(p);
     toast('Added to Tests to review: '+syncAdmTests.last.join(', '));},900);});
 function abxInfo(a,ref){if(!a.start||!a.days)return null;ref=ref||todayStr();const day=diff(a.start,ref)+1;const last=addDays(a.start,Number(a.days)-1);return {day,last,left:Number(a.days)-day,pct:Math.max(0,Math.min(100,day/Number(a.days)*100))};}
 
