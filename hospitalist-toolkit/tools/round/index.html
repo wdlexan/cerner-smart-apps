@@ -1925,7 +1925,7 @@ VIEWS.problems=function(p){const pr=p.admission.problems=p.admission.problems||[
   const row=o=>{const x=o.x,i=o.i,on=x.status!=='Resolved';return `<div class="probcard${on?' act':''}"><div class="row">${LS('admission.problems',i,'status',['Active','Improving','Watching','Resolved'],x.status)}
       ${L('admission.problems',i,'text',x.text,'Problem','text','grow',x.status==='Resolved'?'style="opacity:.6"':'')}${L('admission.problems',i,'plan',x.plan,'Plan / status','text','grow')}${x.text&&pmhxHas(p,x.text)?'<span class="chip" title="Already in the PMHx tab">✓ PMHx</span>':x.text?`<button class="sm" type="button" title="Add this to the PMHx tab (and the Patient List PMHx column)" onclick="pmhxPromote(${i})">+ PMHx</button>`:''}${X('admission.problems',i)}</div>
     <div style="margin:${on?'0':'0 0 10px 0'}">${x.admPlan?`<div class="mut">On admission: ${esc(x.admPlan)}</div>`:''}${LT('admission.problems',i,'course',x.course||'','Course: one dated line per day (Sync from daily notes fills this in; edit freely)',2)}</div></div>`;};
-  return sec(`Active problems (${act.length})`,act.map(row).join('')
+  return acuBar(p)+sec(`Active problems (${act.length})`,act.map(row).join('')
       +`<button class="sm" onclick="addItem('admission.problems')">+ Problem</button> <button class="sm" onclick="syncProblemsClick()" title="Reads every daily note: updates each problem's plan and course, marks resolved problems, adds new ones">Sync from daily notes</button> <button class="sm" onclick="rebuildProblems()">Rebuild problems from note</button> <button class="sm" onclick="clearProblems()">Clear all problems</button>
       <label class="mut" style="display:block;margin-top:6px"><input type="checkbox" data-b="autoProb" ${p.autoProb!==false?'checked':''}> Update automatically when a daily note is saved</label>
       <div class="mut" style="margin-top:4px">Problems come from the admission note (Rebuild) and from the "# Problem: plan" lines in your daily notes (Sync). A plan you type over by hand is not replaced by Sync. The Discharge summary's "Course by problem" is built from this list.</div>`)
@@ -2347,9 +2347,14 @@ function acuAuto(p){const v=acuSignals(p),n=x=>x!=null;
 const acuState=p=>p.acuity&&p.acuity.manual?p.acuity.s:acuAuto(p);
 function acuCycle(id){const p=S.patients.find(x=>x.id===id);if(!p)return;const cur=acuState(p);p.acuity={s:ACU_STATES[(ACU_STATES.indexOf(cur)+1)%4],manual:true};save();renderMain();}
 function acuBadge(p){const s=acuState(p),man=p.acuity&&p.acuity.manual;return `<button type="button" class="acu ${acuCls(s)}${man?'':' auto'}" onclick="acuCycle('${p.id}')" title="${man?'Set by you. Click to cycle Stable → Watcher → Unstable → D/C Ready':'Auto-suggested from vitals / labs / admission note. Click to set it yourself (cycles Stable → Watcher → Unstable → D/C Ready)'}">${esc(s)}${man?'':' (auto)'}</button>`;}
-async function acuRefresh(){let ch=false;for(const p of S.patients.filter(x=>x.status==='active')){if(p.acuity&&p.acuity.manual)continue;let fd=null;try{fd=await rwFhir(p);}catch(e){}
+async function acuRefresh(force){let ch=false;for(const p of S.patients.filter(x=>x.status==='active')){if(p.acuity&&p.acuity.manual)continue;let fd=null;try{fd=await rwFhir(p);}catch(e){}
   const o=(fd&&fd.observations)||[];if(JSON.stringify(o).length!==JSON.stringify(ACU_FHIR[p.id]||[]).length){ACU_FHIR[p.id]=o;ch=true;}}
-  if(ch&&S.view==='list')renderMain();}
+  if(ch&&(S.view==='list'||force))renderMain();}
+/* Stability dropdown above Active problems (VIEWS.problems): same p.acuity as the Patient List pill, so both stay in sync through renderMain */
+function acuSet(id,v){const p=S.patients.find(x=>x.id===id);if(!p)return;if(v){p.acuity={s:v,manual:true};save();renderMain();}else{p.acuity=null;save();renderMain();acuRefresh(true);}}
+function acuBar(p){if(!(p.acuity&&p.acuity.manual))setTimeout(()=>{try{acuRefresh(true);}catch(e){}},0);const s=acuState(p),man=!!(p.acuity&&p.acuity.manual);return `<div class="acubar" style="margin:0 0 8px"><label for="acuSel" style="font-weight:600">Stability:</label>
+  <select id="acuSel" class="acu ${acuCls(s)}${man?'':' auto'}" title="${man?'Set by you':'Auto-suggested from FHIR vitals/labs, then the admission note'}" onchange="acuSet('${p.id}',this.value)">${[['','Auto (suggested'+(man?'':': '+s)+')'],...ACU_STATES.map(x=>[x,x])].map(([v,l])=>`<option value="${esc(v)}"${(man?p.acuity.s:'')===v?' selected':''}>${esc(l)}</option>`).join('')}</select>
+  <span class="mut">${man?'Manual: auto-suggest will not change it':'Auto: '+esc(s)}. Shown as the Acuity pill on the Patient List.</span></div>`;}
 function acuPriorityText(){const a=S.patients.filter(p=>p.status==='active').map(p=>({p,s:acuState(p)})).filter(o=>o.s==='Unstable'||o.s==='Watcher').sort((x,y)=>(x.s==='Unstable'?0:1)-(y.s==='Unstable'?0:1));
   return a.length?'PRIORITY (Unstable / Watchers):\n'+a.map(o=>'- '+o.s.toUpperCase()+': '+(o.p.room?o.p.room+' ':'')+(o.p.name||'Unnamed')).join('\n')+'\n\n':'';}
 function listView(){const t=todayStr(),we=S.settings.weekEnd;S.patients.filter(p=>p.status==='active').forEach(p=>scanLines(p));
