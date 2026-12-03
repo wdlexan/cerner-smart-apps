@@ -2429,6 +2429,7 @@ function isoPills(v){v=String(v==null?'':v).trim();
    Sources, in order: cached Cerner FHIR Condition (problem-list-item) via window.parent.TKFhirData, then the Past Medical History section of the pasted admission note.
    The Patient List PMHx column, its export row, the discharge summary and the diagnosis-template matcher all read pmhxList(p). ---- */
 const PMHX_STOP=/^(?:medications?(?:\s*(?:&|and|\/)\s*allergies)?|meds(?:\s*(?:&|and)\s*allergies)?|allerg(?:y|ies)(?:\s*(?:&|and)\s*\w+)?|home med(?:ication)?s?|medications? prior to admission|current medications|outpatient medications|social(?: history| hx)?|sh|shx|family(?: history| hx)?|fh|fhx|physical exam(?:ination)?|exam|vitals?|vital signs|investigations?|labs?|laboratory(?: data)?|results|imaging|hpi|history of (?:the )?present(?:ing)? illness|review of systems|ros|assessment(?: (?:and|&) plan)?|a\/p|plan|impression|code status|goals of care|functional status|surgical history|surgical hx|past surgical history|past surgical hx|psh|pshx|review of systems|physical|objective|a&p|assessment\/plan|impression (?:and|&) plan|assessment (?:and|&) plan)$/i;
+const PMHX_NOISE=/^(?:ongoing|historical|resolved|inactive|active|chronic|no (?:known )?(?:active )?(?:problems?|conditions?|diagnos[ei]s)(?: (?:recorded|documented|on file|found))?|no problems recorded|none(?: recorded| known)?)$/i;   // Cerner problem-list section headers / placeholders: never selectable conditions, never counted in the badge
 const pmhxKey=t=>String(t||'').toLowerCase().replace(/[^a-z0-9]+/g,'');
 const PMHX_BUL=/^(?:\s|[-•*·▪#]|\d{1,2}[.)](?!\d)\s*|\(\d{1,2}\)\s*)+/;   // bullet / "1." / "2)" / "(3)" prefixes (not "3rd degree" or "2.5 cm")
 const PMHX_CAT=/^(?:cardiac|cardiovascular|cv|oncology|onc|cancer|respiratory|pulmonary|resp|neuro(?:logic(?:al)?)?|psych(?:iatric)?|gi|gastrointestinal|gu|renal|endocrine|heme(?:atology)?|id|infectious|msk|musculoskeletal|rheum(?:atology)?|vascular|other|medical)$/i;
@@ -2439,7 +2440,7 @@ function pmhxSplitLine(s){const toks=[];let d=0,cur='',sep='';for(const c of Str
   const out=[];toks.forEach(k=>{const t=k.t.trim();if(!t)return;if(out.length&&k.sep===','&&PMHX_QUAL.test(t))out[out.length-1]+=', '+t;else out.push(t);});return out;}
 /* tidy a list: heading words and "Medications & Allergies" are never conditions; raw=true keeps what the user typed (no abbreviation / heading-only shortening) */
 function pmhxClean(list,raw){const seen={},out=[];(list||[]).forEach(x=>{let t=String(x||'').replace(PMHX_BUL,'').trim();if(!raw)t=abbr(headOnly(t));t=t.replace(/[\s.;,:]+$/,'').trim();
-  if(t.length<2||PMHX_STOP.test(t)||/^(none|nil|n\/a|unremarkable|see above)$/i.test(t)||(/\bmedications?\b/i.test(t)&&/\b(?:&|and)\s*allerg/i.test(t)))return;const k=pmhxKey(t);if(!k||seen[k])return;seen[k]=1;out.push(t);});return out;}
+  if(t.length<2||PMHX_STOP.test(t)||PMHX_NOISE.test(t)||/^(none|nil|n\/a|unremarkable|see above)$/i.test(t)||(/\bmedications?\b/i.test(t)&&/\b(?:&|and)\s*allerg/i.test(t)))return;const k=pmhxKey(t);if(!k||seen[k])return;seen[k]=1;out.push(t);});return out;}
 /* the Past Medical History section of an admission note. Start headers: PMHx / PMH / Past Medical History / Past Medical/Surgical History / Problem List/Past Medical History / Medical History / Relevant History (optional : - – — or trailing spaces; list may start on the same line).
    Stops ONLY at a known next-section heading (PMHX_STOP: PSHx, Surgical History, Medications, Home Meds, Allergies, Social/SHx, Family/FHx, HPI, ROS, Physical Exam, Impression, Plan, ...) or a markdown # heading; blank lines and sub-labels such as "Cardiac:" / "Oncology:" do not end it. */
 function pmhxFromNote(raw){const ls=String(raw||'').split(/\r?\n/),hre=/^\s*(?:#{1,6}\s*)?(?:\*\*|__)?\s*(problem list\s*\/\s*past medical history|past medical\s*\/\s*surgical history|past medical and surgical history|pmhx?\s*\/\s*pshx?|past medical history|relevant (?:medical )?history|medical history|past history|pmhx|pmh)\s*(?:\*\*|__)?\s*([:\-–—])?\s*(?:\*\*|__)?\s*(.*)$/i;
@@ -2455,7 +2456,7 @@ function pmhxFromNote(raw){const ls=String(raw||'').split(/\r?\n/),hre=/^\s*(?:#
 function pmhxFromAdmission(p){let it=pmhxFromNote(p.admission.raw);if(!it.length){const sp=String(p.admission.summary||'').split('\n').find(l=>/^PMHx:/i.test(l));if(sp)it=pmhxClean(pmhxSplitLine(sp.replace(/^PMHx:\s*/i,'')));}return it;}
 async function pmhxFhir(p){let fd=null;try{const w=window.parent;if(w&&w!==window&&typeof w.TKFhirData==='function')fd=await w.TKFhirData({id:p.id,mrn:p.mrn,phn:p.phn});}catch(e){}return pmhxClean(((fd&&fd.conditions)||[]).map(c=>c&&c.text));}
 function pmhxMerge(){const out=[],seen={};[].slice.call(arguments).forEach(l=>(l||[]).forEach(x=>{const k=pmhxKey(x);if(k&&!seen[k]){seen[k]=1;out.push(x);}}));return out;}
-const pmhxList=p=>Array.isArray(p.pmhxList)?p.pmhxList:pmhxFromAdmission(p);
+const pmhxList=p=>Array.isArray(p.pmhxList)?p.pmhxList.filter(x=>!PMHX_NOISE.test(String(x).trim())):pmhxFromAdmission(p);
 const pmhxHas=(p,t)=>{const k=pmhxKey(abbr(headOnly(t))),k2=pmhxKey(t);return pmhxList(p).some(x=>{const y=pmhxKey(x);return y===k||y===k2;});};
 function pmhxSet(p,items,auto,raw){p.pmhxList=pmhxClean(items,raw);p.pmhxAuto=!!auto;
   if(p.admission&&/^PMHx:/im.test(p.admission.summary||''))p.admission.summary=p.admission.summary.replace(/^PMHx:.*$/im,'PMHx: '+(p.pmhxList.length?trunc(p.pmhxList.join('; '),500):'—'));}   // Patient List and discharge read the new list at their next render
@@ -2467,16 +2468,31 @@ async function pmhxRefresh(p,quiet){const f=await pmhxFhir(p),a=pmhxFromAdmissio
   if(added>0||!Array.isArray(p.pmhxList)){pmhxSet(p,merged,base.length?p.pmhxAuto===true:true,true);save();if(curP()===p&&S.tab==='pmhx'&&!S.view)renderMain();}
   if(!quiet)toast(added>0?added+' condition'+(added>1?'s':'')+' added from '+(f.length?'FHIR / ':'')+'the admission note.':'PMHx already has everything found in '+(f.length?'FHIR and ':'')+'the admission note.');return added;}
 const pmhxFhirDone={};
+let pmhxEditing=false;   // Edit / Paste mode (UI only, not saved)
+/* PMHx <-> active Problems: a checked row = an active (not Resolved) problem with the same condition. Problems added by a tick carry src:'pmhx'. */
+const pmhxKeys=t=>{const a=pmhxKey(t),b=pmhxKey(abbr(headOnly(t)));return b&&b!==a?[a,b]:[a];};
+function pmhxProbIdx(p,t){const ks=pmhxKeys(t);return (p.admission.problems||[]).findIndex(x=>x&&x.text&&x.status!=='Resolved'&&pmhxKeys(x.text).some(k=>ks.includes(k)));}
+function pmhxToggle(i,on){const p=curP();if(!p)return;const t=(pmhxList(p)||[])[i];if(!t)return;p.admission.problems=p.admission.problems||[];const j=pmhxProbIdx(p,t);
+  if(on){if(j<0){p.admission.problems.push({text:t,status:'Active',plan:'',course:'',src:'pmhx'});toast('Added “'+t+'” to active Problems.');}}
+  else if(j>=0){const x=p.admission.problems[j];
+    if(x.src==='pmhx'||!(x.plan||x.course||x.admPlan)){p.admission.problems.splice(j,1);toast('Removed “'+t+'” from active Problems.');}
+    else toast('“'+x.text+'” already has a plan / course — remove it on the Problems tab.');}
+  save();renderMain();}   // renderMain re-draws Problems counts and diagnosis-template pills
+function pmhxEditMode(on){pmhxEditing=!!on;renderMain();if(on)setTimeout(()=>{const e=document.getElementById('pmhxBox');if(e)e.focus();},0);}
 VIEWS.pmhx=function(p){if(!Array.isArray(p.pmhxList)){pmhxSet(p,pmhxFromAdmission(p),true);save();}   // seeds from what the Patient List PMHx cell shows
   if(!pmhxFhirDone[p.id]){pmhxFhirDone[p.id]=1;pmhxRefresh(p,true);}
-  const it=p.pmhxList;
-  return sec(`Past medical history (${it.length})`,`<div class="mut" style="margin-bottom:6px">One condition per line. Shown in the Patient List PMHx column and the discharge summary. Pulled from Cerner problem-list conditions first, then the admission note.</div>
-    <textarea id="pmhxBox" rows="${Math.min(18,Math.max(5,it.length+2))}" oninput="pmhxEdit(this.value)" onblur="pmhxBlur(this.value)" placeholder="HFrEF&#10;Paroxysmal AF&#10;HTN&#10;T2DM&#10;Stage 3a CKD">${esc(it.join('\n'))}</textarea>
-    <div class="actions"><input id="pmhxAdd" placeholder="+ Add condition…" aria-label="Add a condition" style="flex:1;min-width:200px" onkeydown="if(event.key==='Enter'){event.preventDefault();pmhxAdd(this.value);}"><button class="sm" type="button" onclick="pmhxAdd(document.getElementById('pmhxAdd').value)">Add</button>
-      <button class="sm" type="button" onclick="pmhxRefresh(curP())">Refresh from Admission / FHIR</button><button class="sm" type="button" onclick="pmhxCopy()">Copy PMHx</button></div>
-    <div class="mut" style="margin-top:6px">Patient List: <b>${esc(it.join(' · ')||'—')}</b></div>`);}
+  const it=pmhxList(p),hd=`<span style="float:right"><button class="sm" type="button" onclick="event.preventDefault();event.stopPropagation();pmhxEditMode(${pmhxEditing?'false':'true'})">${pmhxEditing?'Done':'Edit / Paste'}</button></span>`;
+  const rows=it.map((t,i)=>{const on=pmhxProbIdx(p,t)>=0;return `<label class="row" style="align-items:center;gap:8px;padding:3px 0;cursor:pointer"><input type="checkbox" ${on?'checked':''} onchange="pmhxToggle(${i},this.checked)"><span class="grow">${esc(t)}</span>${on?'<span class="chip" style="font-size:11px;padding:1px 7px;opacity:.85">Active Problem</span>':''}</label>`;}).join('');
+  const addRow=`<div class="actions"><input id="pmhxAdd" placeholder="+ Add PMHx" aria-label="Add a condition" style="flex:1;min-width:200px" onkeydown="if(event.key==='Enter'){event.preventDefault();pmhxAdd(this.value);}"><button class="sm" type="button" onclick="pmhxAdd(document.getElementById('pmhxAdd').value)">+ Add PMHx</button>
+      <button class="sm" type="button" onclick="pmhxRefresh(curP())">Refresh from Admission / FHIR</button><button class="sm" type="button" onclick="pmhxCopy()">Copy PMHx</button></div>`;
+  const body=pmhxEditing
+   ?`<div class="mut" style="margin-bottom:6px">One condition per line; paste from Cerner as is (headers like Ongoing / Historical / Resolved are dropped). Click Done or leave the box to go back to the checklist.</div>
+    <textarea id="pmhxBox" rows="${Math.min(18,Math.max(5,it.length+2))}" oninput="pmhxEdit(this.value)" onblur="pmhxBlur(this.value)" placeholder="HFrEF&#10;Paroxysmal AF&#10;HTN&#10;T2DM&#10;Stage 3a CKD">${esc(it.join('\n'))}</textarea>`
+   :`<div class="mut" style="margin-bottom:6px">Tick a condition to add it to the active Problems list; untick to remove it. Shown in the Patient List PMHx column and the discharge summary. Pulled from Cerner problem-list conditions first, then the admission note.</div>
+    ${rows||'<div class="mut">No past medical history yet — use Edit / Paste or + Add PMHx.</div>'}${addRow}`;
+  return sec(`Past medical history (${it.length})${hd}`,body+`<div class="mut" style="margin-top:6px">Patient List: <b>${esc(it.join(' · ')||'—')}</b></div>`);};
 function pmhxEdit(v){const p=curP();if(!p)return;p.pmhxList=String(v).split('\n').map(x=>x.trim()).filter(Boolean);p.pmhxAuto=false;save();}
-function pmhxBlur(v){const p=curP();if(!p)return;pmhxSet(p,String(v).split('\n'),false,true);save();renderMain();}
+function pmhxBlur(v){const p=curP();if(!p)return;pmhxSet(p,String(v).split('\n'),false,true);pmhxEditing=false;save();renderMain();}
 function pmhxAdd(v){const p=curP();if(!p)return;const n=pmhxClean(String(v||'').split(/[;\n]/),true);if(!n.length)return;pmhxSet(p,pmhxMerge(pmhxList(p),n),false,true);save();renderMain();setTimeout(()=>{const e=document.getElementById('pmhxAdd');if(e)e.focus();},0);}
 function pmhxPromote(i){const p=curP();if(!p)return;const x=(p.admission.problems||[])[i];if(!x||!x.text)return;const t=abbr(headOnly(x.text));if(pmhxHas(p,x.text)){toast('Already in PMHx.');return;}
   pmhxSet(p,pmhxMerge(pmhxList(p),[t]),false,true);save();renderMain();toast('Added “'+t+'” to PMHx.');}
