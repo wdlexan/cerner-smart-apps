@@ -48,6 +48,34 @@ function drawMeds(c) {
     + '</table><div class="muted">Coverage: Regular Benefit or Special Authority (SA, Form 5362). Check the current PharmaCare formulary. Unverified decision support.</div>';
 }
 
+/* COPD Action Plan card (actionplan.js): auto-fills from the notebook patient and the tool state; a field you type in is never overwritten */
+const AP_IDS = ["name", "date", "gp", "provider", "spo2", "o2flow", "maint", "reliever", "pred", "abx"], apTyped = {};
+function planFields() { const f = {}; AP_IDS.forEach((k) => { f[k] = $("ap-" + k).value; }); return f; }
+function drawPlan(c) {
+  const P = window.CopdPlan; if (!P) return;
+  const tg = nbTarget(), gp = tg && (tg.p.ccDoctors || []).find((x) => /family|gp|general pract/i.test(x.role || "")),
+    d = P.defaults({ name: (tg && tg.p.name) || "", today: today(), gp: gp ? gp.name : "", regimen: c.reg.regimen && c.grp ? c.reg.regimen : "", homeO2: c.o2 });
+  AP_IDS.forEach((k) => { const el = $("ap-" + k); if (!apTyped[k] && document.activeElement !== el) el.value = d[k]; });
+  if (!$("ap-predlist").children.length) { $("ap-predlist").innerHTML = P.PRED.map((x) => `<option value="${esc(x)}">`).join(""); $("ap-abxlist").innerHTML = P.ABX.map((x) => `<option value="${esc(x)}">`).join(""); $("ap-pred").setAttribute("list", "ap-predlist"); $("ap-abx").setAttribute("list", "ap-abxlist"); }
+  $("ap-links").innerHTML = P.LINKS.map((l) => `<a class="lnk" href="${l.url}" target="_blank" rel="noopener">${esc(l.label)}</a>`).join("");
+}
+document.addEventListener("input", (e) => { if (e.target.classList && e.target.classList.contains("apf")) apTyped[e.target.id.slice(3)] = true; });
+function planPrint() {
+  const fr = document.createElement("iframe"); fr.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0"; document.body.appendChild(fr);
+  fr.srcdoc = window.CopdPlan.html(planFields()); fr.onload = () => { try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (e) { toast("Could not open the print dialog."); } setTimeout(() => fr.remove(), 60000); };
+}
+async function planCopy() {
+  const P = window.CopdPlan, f = planFields(), txt = P.text(f), one = P.line(f); let ok = false;
+  try { await navigator.clipboard.writeText(txt); ok = true; } catch (e) { const t = document.createElement("textarea"); t.value = txt; document.body.appendChild(t); t.select(); try { ok = document.execCommand("copy"); } catch (e2) {} t.remove(); }
+  const tg = nbTarget(); let wrote = false;
+  if (tg) {
+    try { const fr = window.parent.document.querySelector('#frames iframe[data-k="round"]'), w = fr && fr.contentWindow; if (w && typeof w.copdPlanApply === "function") wrote = w.copdPlanApply(tg.id, one); } catch (e) {}
+    if (!wrote) { const S = nbStore(), p = S && S.patients.find((x) => x.id === tg.id); if (p) { P.applyLine(p, one); S.savedAt = Date.now(); try { localStorage.setItem(NB_KEY, JSON.stringify(S)); wrote = true; } catch (e) {} } }
+  }
+  toast((ok ? "Action plan copied" : "Could not copy") + (wrote ? " and added to the discharge items." : tg ? "; could not write to the notebook." : "; no notebook patient is open."));
+}
+$("ap-print").onclick = planPrint; $("ap-copy").onclick = planCopy;
+
 function draw() {
   const c = compute(), s = c.s; state.last = c;
   $("tiles").innerHTML = tile("GOLD grade", c.grade ? "GOLD " + c.grade : "?", c.obs === false ? "FEV1/FVC ≥ 0.70: obstruction not confirmed" : c.obs ? "FEV1/FVC &lt; 0.70 confirms obstruction" : "enter FEV1/FVC", c.grade >= 3 ? "t2" : c.grade ? "t1" : "")
@@ -62,7 +90,7 @@ function draw() {
   $("alerts").innerHTML = al.join("");
   $("regimen").innerHTML = `<div class="alert info"><b>Regimen (GOLD 2026):</b> ${esc(c.reg.regimen)} ${c.reg.sa ? '<span class="chip c-sa">BC PharmaCare Special Authority</span>' : ""}</div>`
     + (c.reg.escalation.length ? `<div class="alert action"><b>Still exacerbating on triple therapy:</b>${ul(c.reg.escalation.map(esc))}</div>` : "");
-  drawMeds(c);
+  drawMeds(c); drawPlan(c);
   $("anth").innerHTML = alertBox(c.an.abx ? "action" : "info", esc(c.an.text)) + (c.s.exacerbating ? `<div><b>Action plan:</b> Prednisone 40 mg PO daily x 5 days (last dose ${R.nice(R.addDays(s.today, 4))}, day 1 = ${R.nice(s.today)}).</div><div><b>Mimic screen:</b>${ul(R.MIMICS.map(esc))}</div>` : "");
   const v = c.vb, vl = []; if (v.flags && v.flags.length) vl.push("Out of venous range: " + v.flags.map(esc).join(", ")); if (v.comp) vl.push("<b>" + esc(v.comp) + "</b>"); (v.lines || []).forEach((t) => vl.push(esc(t)));
   $("vbgout").innerHTML = v.ph == null && v.pco2 == null && v.hco3 == null ? "" : `<div class="muted">Venous reference: pH 7.31–7.41, PvCO2 41–51 mmHg, HCO3 22–29 mmol/L. 1-2-3-4-5 rule: HCO3 rises 1 per 10 mmHg PCO2 (acute) or 4 per 10 (chronic).</div>` + ul(vl);

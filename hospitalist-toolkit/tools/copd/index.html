@@ -52,6 +52,18 @@
         <label class="inl"><input type="checkbox" id="chronicBronchitis" data-in> Chronic bronchitis</label><label class="inl"><input type="checkbox" id="formerSmoker" data-in> Former smoker</label><label class="inl"><input type="checkbox" id="smokerNow" data-in> Current smoker</label></div>
       <div id="regimen"></div></div></details>
     <details class="card" open><summary><span>Medications (Canadian COPD pharmacotherapy)</span></summary><div class="body"><div class="row" id="medlinks"></div><details id="medref"><summary><b>All Canadian COPD Medications &amp; Devices</b></summary><div id="medtable"></div></details></div></details>
+
+    <details class="card" open><summary><span>COPD Action Plan (Green / Yellow / Red zones)</span></summary><div class="body">
+      <div class="muted">Fills from the open patient and the choices above; type over anything. Doses are defaults: confirm before giving to the patient.</div>
+      <div class="row"><label class="inl">Patient <input type="text" id="ap-name" class="apf" style="width:220px"></label><label class="inl">Date <input type="text" id="ap-date" class="apf" style="width:120px"></label><label class="inl">Family physician / NP <input type="text" id="ap-gp" class="apf" style="width:220px"></label></div>
+      <div class="row"><label class="inl">Provider <input type="text" id="ap-provider" class="apf" style="width:380px"></label><label class="inl">Target <input type="text" id="ap-spo2" class="apf" style="width:120px"></label><label class="inl">Home O2 <input type="text" id="ap-o2flow" class="apf" style="width:120px"></label></div>
+      <div class="row"><b style="color:#1d6b3a">GREEN</b> <label class="inl">Daily maintenance inhaler(s) + dose <input type="text" id="ap-maint" class="apf" style="width:420px"></label></div>
+      <div class="row"><b style="color:#8a5200">YELLOW</b> <label class="inl">1. Reliever <input type="text" id="ap-reliever" class="apf" style="width:420px"></label></div>
+      <div class="row"><label class="inl">2. Prednisone <input type="text" id="ap-pred" class="apf" style="width:420px"></label><datalist id="ap-predlist"></datalist></div>
+      <div class="row"><label class="inl">3. Antibiotic (green / yellow / rust sputum) <input type="text" id="ap-abx" class="apf" style="width:420px"></label><datalist id="ap-abxlist"></datalist></div>
+      <div class="row"><b style="color:#9b1c1c">RED</b><span>Call 911 / nearest ED: severe SOB at rest, cannot speak full sentences, confusion or drowsiness, sudden chest pain, fever / chills, coughing up blood. HealthLink BC 811; BC Lung 1-800-665-5864.</span></div>
+      <div class="row"><button type="button" class="primary" id="ap-print">Print Patient Action Plan</button><button type="button" id="ap-copy">Copy Action Plan to Discharge Summary</button></div>
+      <div class="row" id="ap-links"></div></div></details>
     <details class="card" open><summary><span>2. Exacerbation and inpatient bundle</span></summary><div class="body">
       <div class="row"><b>Anthonisen:</b><label class="inl"><input type="checkbox" id="dysp" data-in> more dyspnea</label><label class="inl"><input type="checkbox" id="spvol" data-in> more sputum</label><label class="inl"><input type="checkbox" id="purul" data-in> purulent sputum</label><label class="inl"><input type="checkbox" id="vent" data-in> needs NIV / ventilation</label></div>
       <div class="row"><label class="inl">BNP <input type="number" id="bnp" data-in> ng/L</label><label class="inl">Troponin <input type="number" step="any" id="trop" data-in></label><span class="muted">for the mimic screen</span></div><div id="anth"></div><div id="bundle"></div><div id="vaxbox"></div></div></details>
@@ -84,10 +96,11 @@
   <div id="toast" hidden></div>
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@2.5.2/build/fhir-client.js"></script>
   <script src="../../pdf-overlay.js?v=20261129a"></script>
-  <script src="../../js/copd.js?v=20261203p"></script>
-  <script src="meds.js?v=20261203p"></script>
-  <script src="graph.js?v=20261203p"></script>
-  <script src="chart.js?v=20261203p"></script>
-  <script src="app.js?v=20261203p"></script>
+  <script src="../../js/copd.js?v=20261203q"></script>
+  <script src="meds.js?v=20261203q"></script>
+  <script src="actionplan.js?v=20261203q"></script>
+  <script src="graph.js?v=20261203q"></script>
+  <script src="chart.js?v=20261203q"></script>
+  <script src="app.js?v=20261203q"></script>
 </body>
 </html>

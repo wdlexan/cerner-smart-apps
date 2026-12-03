@@ -156,6 +156,7 @@ table.mt tr.mchg td{background:#fdecea}
 <script src="../../js/field-notes.js?v=20261203d"></script>
 <script src="../../js/cc-physicians.js?v=20261203j"></script>
 <script src="../../js/copd.js?v=20261203m"></script>
+<script src="../copd/actionplan.js?v=20261203q"></script>
 <script src="../../js/umac-referral.js?v=20261203m"></script>
 </head>
 <body>
@@ -3302,6 +3303,7 @@ function ccModalAdd(){const p=curP(),n=document.getElementById('ccMName'),r=docu
 /* ---- COPD tool sync (logic: ../../js/copd.js applyToPatient; the tools/copd tab calls window.copdApply). Writes straight into p.admission.problems, p.tasks, p.discharge and p.watch; manual text is kept. ---- */
 window.copdApply=function(id,payload,inputs){const p=S.patients.find(x=>x.id===id);if(!p||!window.CopdRules)return false;CopdRules.applyToPatient(p,payload,todayStr(),inputs);save();if(!S.view)renderMain();
   toast('Synced COPD plan to Rounding Notebook');const t=document.getElementById('toast');if(t){t.style.background='#1d6b3a';t.style.color='#fff';clearTimeout(window.__copdT);window.__copdT=setTimeout(()=>{t.style.background='';t.style.color='';},2700);}return true;};
+window.copdPlanApply=function(id,one){const p=S.patients.find(x=>x.id===id);if(!p||!window.CopdPlan)return false;CopdPlan.applyLine(p,one);save();if(!S.view)renderMain();return true;};
 function copdSyncCard(p){if(!p||!p.copd||!p.copd.syncedAt||Date.now()-p.copd.syncedAt>10*60*1000)return '';
   return `<div class="card no-print" style="background:#e4f4ea;border-color:#1d6b3a"><b>🫁 Synced from the COPD tool</b> <span class="mut">(your own notes were kept)</span><ul style="margin:4px 0 0 18px">${(p.copd.added||[]).map(a=>`<li>${esc(a)}</li>`).join('')}</ul></div>`;}
 (function(){const w=(k,f)=>{const o=VIEWS[k];if(o)VIEWS[k]=function(p){return f(o,p);};};['problems','tasks','discharge','watch'].forEach(k=>w(k,(o,p)=>copdSyncCard(p)+o(p)));})();
