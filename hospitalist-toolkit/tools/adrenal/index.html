@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Adrenal insufficiency / stress-dose steroids</title>
+  <style>
+    :root { --bg:#f5f7fa; --card:#fff; --ink:#1f2933; --muted:#5f6c7b; --accent:#0b6bcb; --line:#dde3ea; --warn-bg:#fff4e5; --warn-line:#f0c27b;
+            --o-bg:rgba(249,115,22,.12); --o-line:#f97316; --o-ink:#c2410c; --o-chip-bg:#ffedd5; --o-chip-ink:#9a3412; }
+    @media (prefers-color-scheme: dark) { :root { --bg:#111418; --card:#1a1f26; --ink:#e8edf2; --muted:#9aa7b5; --accent:#6aa9ff; --line:#2b333d; --warn-bg:#3a2e15; --warn-line:#6b5420;
+            --o-ink:#fdba74; --o-chip-bg:rgba(249,115,22,.16); --o-chip-ink:#fdba74; } }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); }
+    header { padding:14px 20px; border-bottom:1px solid var(--line); background:var(--card); }
+    header h1 { margin:0; font-size:19px; } header .sub { font-size:13px; color:var(--muted); margin-top:2px; }
+    main { max-width:980px; margin:16px auto 40px; padding:0 16px; display:grid; gap:14px; }
+    .banner { background:var(--warn-bg); border:1px solid var(--warn-line); border-radius:8px; padding:10px 14px; font-size:13px; }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:10px; font-size:13.5px; }
+    .card > summary { padding:10px 16px; font-weight:700; font-size:15px; cursor:pointer; }
+    .card > .in { padding:0 16px 14px; }
+    table { border-collapse:collapse; width:100%; font-size:13.5px; }
+    th, td { border-bottom:1px solid var(--line); padding:6px 8px; text-align:left; vertical-align:top; }
+    td:first-child { width:230px; font-weight:600; }
+    ul.t { margin:0; padding-left:18px; } ul.t li { margin:3px 0; }
+    /* Treat rows: warm orange (same look the toolkit's + Note script gives every Treat row) */
+    tr.ht-treat-row > td { background:var(--o-bg); }
+    tr.ht-treat-row > td:first-child { color:var(--o-ink); font-weight:700; box-shadow:inset 3px 0 0 var(--o-line); }
+    .sel { border:1px solid var(--o-line); border-left-width:3px; background:var(--o-bg); border-radius:8px; padding:10px 12px; }
+    .sel h3 { margin:0 0 6px; font-size:14px; color:var(--o-ink); }
+    .chips { display:flex; flex-wrap:wrap; gap:6px; margin:6px 0 10px; }
+    .chips button { font:inherit; font-size:12.5px; font-weight:600; padding:4px 11px; border-radius:14px; cursor:pointer; color:var(--o-chip-ink); background:var(--o-chip-bg); border:1px solid var(--o-line); }
+    .chips button[aria-pressed=true] { background:var(--o-line); color:#1a1205; }
+    .reg { width:100%; } .reg td:first-child { width:170px; }
+    .reg td:first-child { color:var(--o-ink); }
+    button.add { font:inherit; font-size:13px; font-weight:700; padding:6px 12px; border-radius:8px; cursor:pointer; color:var(--o-chip-ink); background:var(--o-chip-bg); border:1px solid var(--o-line); margin-top:8px; }
+    button.add.done { color:#166534; background:#dcfce7; border-color:#86efac; }
+    .muted { color:var(--muted); font-size:12.5px; }
+    @media print { button { display:none !important; } }
+  </style>
+</head>
+<body>
+<header>
+  <h1>Adrenal insufficiency / stress-dose steroids</h1>
+  <div class="sub">GI &amp; endo · crisis recognition, tests, stress-dose hydrocortisone</div>
+</header>
+<main>
+  <div class="banner">Decision support written from general knowledge and <b>unverified</b>: check your local protocol, the patient and endocrinology advice. In a sick patient, <b>treat first, do not wait for cortisol results</b>.</div>
+
+  <details class="card" open id="ai-card">
+    <summary>Adrenal insufficiency / adrenal crisis</summary>
+    <div class="in">
+      <table>
+        <tr><td>When to suspect</td><td><ul class="t">
+          <li>Shock or hypotension poorly responsive to fluids / pressors</li>
+          <li>Unexplained hyponatremia; hyperkalemia (primary adrenal insufficiency only)</li>
+          <li>Fasting or unexplained hypoglycemia</li>
+          <li>Nausea / vomiting / abdominal pain; eosinophilia</li>
+          <li>Recent steroid withdrawal (prednisone equivalent ≥ 5 mg/day for ≥ 3 weeks)</li>
+          <li>Immune checkpoint inhibitor therapy (adrenalitis, hypophysitis)</li>
+        </ul></td></tr>
+        <tr><td>Tests</td><td><ul class="t">
+          <li>08:00 AM serum cortisol + plasma ACTH (if stable; &lt; 100 nmol/L confirms AI, &gt; 400–500 nmol/L makes AI unlikely)</li>
+          <li>Random serum cortisol + plasma ACTH STAT before steroids in unstable shock (do NOT delay treatment for results)</li>
+          <li>250 mcg cosyntropin (ACTH) stimulation test (use dexamethasone 4 mg IV instead of hydrocortisone if stim test planned within 24 h)</li>
+          <li>Electrolytes (Na, K), glucose, VBG/lactate, infectious &amp; medication/steroid-taper review</li>
+        </ul></td></tr>
+        <tr class="ht-treat-row"><td>Treat: 1. Adrenal crisis (unstable / shock)</td><td>Hydrocortisone 100 mg IV bolus STAT, then 50 mg IV q6h + 0.9% NaCl aggressive resuscitation (separate fludrocortisone not needed while hydrocortisone ≥ 50 mg/day).</td></tr>
+        <tr class="ht-treat-row"><td>Treat: 2. Unconfirmed AI needing stim test</td><td>Dexamethasone 4 mg IV once (does not cross-react with serum cortisol assay), draw cortisol/ACTH + cosyntropin stim test, then switch to hydrocortisone.</td></tr>
+        <tr class="ht-treat-row"><td>Treat: 3. Stress-dose steroids (known AI / HPA suppression)</td><td>Minor stress (febrile illness): double/triple oral maintenance or hydrocortisone 25–50 mg IV/PO q8h × 24–48 h. Moderate stress (pneumonia/surgery): hydrocortisone 50 mg IV q8h. Major stress (sepsis/ICU): hydrocortisone 100 mg IV bolus, then 50 mg IV q6–8h; taper by ~50%/day as stable.</td></tr>
+        <tr class="ht-treat-row"><td>Treat: 4. Other acute inpatient indications</td><td>Refractory septic shock on vasopressors: hydrocortisone 50 mg IV q6h. Myxedema coma: hydrocortisone 100 mg IV bolus, then 50–100 mg IV q8h BEFORE/WITH first IV levothyroxine dose.</td></tr>
+      </table>
+
+      <div class="sel" id="selector" style="margin-top:12px">
+        <h3>Stress-dose hydrocortisone quick-selector</h3>
+        <div class="chips" id="chips" role="group" aria-label="Clinical scenario"></div>
+        <table class="reg" id="reg"></table>
+        <button type="button" class="add" id="addReg">+ Add Regimen to Daily Note</button>
+      </div>
+    </div>
+  </details>
+</main>
+<script>
+(function () {
+  "use strict";
+  var REG = [
+    { id: "crisis", label: "Adrenal Crisis", bolus: "Hydrocortisone 100 mg IV STAT", maint: "50 mg IV q6h (200 mg/24 h) + 0.9% NaCl aggressive resuscitation",
+      taper: "When stable and eating: reduce by ~50%/day to oral maintenance (e.g. hydrocortisone 15–25 mg/day in divided doses; endocrine to guide)",
+      mineral: "Separate fludrocortisone not needed while hydrocortisone ≥ 50 mg/day; in primary AI add it once the dose falls below that" },
+    { id: "minor", label: "Minor Stress", bolus: "None (oral if able)", maint: "Double or triple the oral maintenance dose, or hydrocortisone 25–50 mg IV/PO q8h × 24–48 h",
+      taper: "Back to usual maintenance once the illness settles (24–48 h); IV if vomiting or not absorbing",
+      mineral: "Continue usual fludrocortisone" },
+    { id: "moderate", label: "Moderate Stress", bolus: "None routinely (consider 50 mg IV at induction for surgery)", maint: "Hydrocortisone 50 mg IV q8h (pneumonia / surgery)",
+      taper: "Reduce to maintenance over 1–3 days as the stress resolves",
+      mineral: "Continue usual fludrocortisone while below 50 mg/day hydrocortisone" },
+    { id: "major", label: "Major Stress / Sepsis", bolus: "Hydrocortisone 100 mg IV bolus", maint: "50 mg IV q6–8h (sepsis / ICU)",
+      taper: "Taper by ~50%/day as stable",
+      mineral: "Not needed while hydrocortisone ≥ 50 mg/day" },
+    { id: "myx", label: "Myxedema Coma", bolus: "Hydrocortisone 100 mg IV bolus", maint: "50–100 mg IV q8h, given BEFORE or WITH the first IV levothyroxine dose",
+      taper: "Continue until adrenal insufficiency is excluded (random cortisol drawn before the first dose), then taper",
+      mineral: "Not needed at these doses" },
+    { id: "pre", label: "Pre-Stim Test (Dexamethasone)", bolus: "Dexamethasone 4 mg IV once (does not cross-react with the cortisol assay)", maint: "None until the cosyntropin test is done: draw cortisol + ACTH first, stim test within 24 h",
+      taper: "Then switch to hydrocortisone per the result (crisis dosing if unstable)",
+      mineral: "Not applicable until diagnosis is confirmed" }
+  ];
+  var cur = "crisis", $ = function (id) { return document.getElementById(id); };
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function get() { return REG.filter(function (r) { return r.id === cur; })[0]; }
+  function draw() {
+    $("chips").innerHTML = REG.map(function (r) { return '<button type="button" data-id="' + r.id + '" aria-pressed="' + (r.id === cur) + '">' + esc(r.label) + "</button>"; }).join("");
+    var r = get();
+    $("reg").innerHTML = [["Bolus", r.bolus], ["Maintenance", r.maint], ["Taper", r.taper], ["Mineralocorticoid", r.mineral]].map(function (x) { return "<tr><td>" + x[0] + "</td><td>" + esc(x[1]) + "</td></tr>"; }).join("");
+  }
+  function text() { var r = get(); return "Stress-dose steroids – " + r.label + ": " + r.bolus + "; maintenance: " + r.maint + "; taper: " + r.taper + "; mineralocorticoid: " + r.mineral + "."; }
+  function send(btn) {
+    var t = text(); if (window.HTDailyNoteBtn && window.HTDailyNoteBtn.send) { window.HTDailyNoteBtn.send(t, "adrenal: " + get().label, btn); return; }
+    if (window.parent && window.parent !== window) window.parent.postMessage({ type: "HT_APPEND_DAILY_NOTE", text: t, source: "adrenal: " + get().label }, location.origin);
+    else { try { navigator.clipboard.writeText(t); } catch (e) {} }
+    var o = btn.textContent; btn.classList.add("done"); btn.textContent = "✓ Added"; setTimeout(function () { btn.classList.remove("done"); btn.textContent = o; }, 1500);
+  }
+  $("chips").addEventListener("click", function (e) { var b = e.target.closest("button[data-id]"); if (!b) return; cur = b.getAttribute("data-id"); draw(); });
+  $("addReg").addEventListener("click", function () { send(this); });
+  draw();
+})();
+</script>
+<script src="../../js/return-pill.js?v=20261204a"></script>
+</body>
+</html>

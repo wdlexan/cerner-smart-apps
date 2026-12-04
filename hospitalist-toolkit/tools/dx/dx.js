@@ -39,6 +39,7 @@
     notImprovingDay: 3,          // hospital day (or day on antibiotics) from which "not improving" applies
     feverC: 38.0,
     hrHigh: 100, rrHigh: 22, spo2Low: 92, sbpLow: 90,
+    adrenal: { sbp: 95, na: 132, k: 5.2, glucose: 3.9 },   // possible adrenal insufficiency / crisis: persistent SBP under sbp plus Na under na, K over k, glucose under glucose, or steroid / checkpoint-inhibitor exposure
     wbcHigh: 12, wbcRise: 2,     // ×10⁹/L
     creatRise: 26.5,             // µmol/L within 48 h
     lactateHigh: 2.0,            // mmol/L
@@ -89,6 +90,7 @@
     antifungal: ['fluconazole', 'caspofungin', 'micafungin', 'anidulafungin', 'voriconazole', 'amphotericin', 'isavuconazole', 'posaconazole'],
     vasopressor: ['norepinephrine', 'noradrenaline', 'vasopressin', 'phenylephrine', 'epinephrine', 'dopamine'],
     steroid: ['prednisone', 'prednisolone', 'hydrocortisone', 'methylprednisolone', 'dexamethasone', 'fludrocortisone'],
+    ici: ['pembrolizumab', 'nivolumab', 'ipilimumab', 'atezolizumab', 'durvalumab', 'cemiplimab', 'tremelimumab', 'avelumab', 'dostarlimab', 'keytruda', 'opdivo', 'yervoy'],
     thiamine: ['thiamine', 'vitamin b1'],
     anticoag: ['warfarin'],
     deliriogenic: ['zopiclone', 'zolpidem', 'lorazepam', 'diazepam', 'clonazepam', 'alprazolam', 'temazepam', 'oxazepam', 'midazolam',
@@ -457,6 +459,26 @@
         { text: 'Medications: antihypertensives, sedatives, opioids still running', state: 'ask' },
         { text: 'Anaphylaxis or adrenal crisis after a new drug', state: 'ask' }
       ] }));
+    }
+    // Possible adrenal insufficiency / crisis: persistent low SBP + (low Na, high K, low glucose, steroid or checkpoint-inhibitor exposure)
+    {
+      const A = CONFIG.adrenal, sbp95 = ctx.series('sbp').filter(o => o.time >= ctx.now - DAY && o.value < A.sbp);
+      if (sbp95.length >= 2) {
+        const na = last(ctx.series('na')), k = last(ctx.series('k')), glu = ctx.series('glucose').filter(o => o.time >= ctx.now - DAY && o.value < A.glucose);
+        const steroids = ctx.medsIn('steroid'), ici = ctx.medsIn('ici'), cort = ctx.series('cortisol'), hc = steroids.filter(m => m.classes.steroid.indexOf('hydrocortisone') >= 0);
+        const why = [];
+        if (na && na.value < A.na) why.push('Na ' + na.value + ' mmol/L');
+        if (k && k.value > A.k) why.push('K ' + k.value + ' mmol/L');
+        if (glu.length) why.push('glucose ' + minBy(glu, o => o.value).value + ' mmol/L');
+        if (steroids.length) why.push('steroid on the medication list (' + uniq(steroids.map(m => m.classes.steroid[0])).join(', ') + '): if recent withdrawal or a missed dose, think HPA suppression');
+        if (ici.length) why.push('checkpoint inhibitor (' + uniq(ici.map(m => m.classes.ici[0])).join(', ') + '): adrenalitis / hypophysitis');
+        if (why.length) out.push(R('review', 'Possible adrenal insufficiency / crisis', 'Persistent low BP with a clue to adrenal failure. Treat on suspicion; do not wait for results:', ['SBP under ' + A.sbp + ' on ' + sbp95.length + ' readings in 24 h (lowest ' + minBy(sbp95, o => o.value).value + ')'].concat(why), { checklist: [
+          { text: 'Random cortisol + ACTH drawn before steroids' + (cort.length ? ' (cortisol ' + last(cort).value + ' ' + fmtTime(last(cort).time) + ')' : ' (not drawn)'), state: cort.length ? 'done' : 'missing' },
+          { text: 'Hydrocortisone 100 mg IV then 50 mg q6h + saline if unstable' + (hc.length ? ' (hydrocortisone on the list)' : ''), state: stateOf(hc.length) },
+          { text: 'If a cosyntropin test is planned within 24 h: dexamethasone 4 mg IV instead of hydrocortisone', state: 'ask' },
+          { text: 'Na, K, glucose, lactate rechecked; look for the trigger (infection, missed steroid, bleeding, new drug)', state: 'ask' }
+        ] }));
+      }
     }
     // Confusion with alcohol use or malnutrition → thiamine
     const confNotes = notesOk ? findInNotes(notes, RX.confusion) : [];
