@@ -1750,7 +1750,7 @@ function counts(p){const t=todayStr(),we=S.settings.weekEnd;
   const pendAfter=p.pending.filter(x=>x.status==='Pending'&&we&&x.expected&&x.expected>we).length;
   const toReview=p.pending.filter(x=>x.status==='Resulted – needs review').length;
   const abxA=p.abx.map(a=>({a,i:abxInfo(a)})).filter(o=>o.i&&o.i.left>=0);
-  const ckDone=DCHK.filter(c=>p.discharge.checklist[c[0]]).length;
+  const ckDone=DCHK.filter(c=>dchkOn(p,c[0])).length;
   return {openTasks,overdueTasks,pend,pendAfter,toReview,abxA,ckDone};}
 
 function renderSide(){
@@ -2022,7 +2022,7 @@ discharge(p){const conds=detectConds(p);const pend=p.pending.filter(x=>x.status!
   +sec('Discharge plan',`<div class="grid2"><label class="f">Estimated discharge date ${B('discharge.edd',p.discharge.edd,'','date','','data-side="1"')}</label>
       <label class="f">Going to<select data-b="discharge.dispo">${opt([['','Not decided'],'Home','Home with home care','Assisted living','Long-term care','Rehab / GR','Transitional care','Hospice','Other hospital','Other'],p.discharge.dispo)}</select></label>
       <label class="f">Discharge diagnosis ${B('discharge.diagnosis',p.discharge.diagnosis,'Main diagnosis')}</label></div>`)
-  +sec(`Discharge checklist (${counts(p).ckDone}/${DCHK.length})`,DCHK.map(c=>`<label class="row" style="cursor:pointer"><input type="checkbox" data-b="discharge.checklist.${c[0]}" ${p.discharge.checklist[c[0]]?'checked':''}><span class="${p.discharge.checklist[c[0]]?'done':''}">${c[1]}</span></label>`).join('')
+  +sec(`Discharge checklist (${counts(p).ckDone}/${DCHK.length})`,DCHK.map(c=>dchkRow(p,c)).join('')
       +p.discharge.custom.map((x,i)=>`<div class="row"><input type="checkbox" data-l="discharge.custom" data-i="${i}" data-k="done" ${x.done?'checked':''}>${L('discharge.custom',i,'text',x.text,'Other discharge item','text','grow')}${X('discharge.custom',i)}</div>`).join('')
       +`<button class="sm" onclick="addItem('discharge.custom')">+ Item</button>`)
   +sec('Medication changes',p.discharge.medChanges.map((x,i)=>`<div class="row">${LS('discharge.medChanges',i,'type',['Started','Stopped','Dose changed','Held — restart later'],x.type)}${L('discharge.medChanges',i,'med',x.med,'Medication and dose','text','grow')}${L('discharge.medChanges',i,'reason',x.reason,'Reason','text','grow')}${X('discharge.medChanges',i)}</div>`).join('')+`<button class="sm" onclick="addItem('discharge.medChanges')">+ Medication change</button> <button class="sm pri" onclick="fillDischargeMeds()">↻ Compare / refresh from med lists</button> ${p.discharge.medChanges.length?`<button class="sm" onclick="clearDcMeds()">Clear list</button>`:''}<div class="mut" style="margin-top:4px">Compares the Home and Inpatient lists on the Meds tab and lists what is new, stopped (home med not ordered), or at a lower/higher dose. Inpatient orders are not discharge orders — edit or delete lines that will not apply at discharge. Hospital PRNs are left out. After you paste a new med list, press refresh: it rebuilds the lines it made and keeps lines you typed yourself.</div>`)
@@ -2037,9 +2037,22 @@ discharge(p){const conds=detectConds(p);const pend=p.pending.filter(x=>x.status!
   +`<div class="actions"><button class="pri" onclick="showDischarge(true)">Generate / Copy Discharge Summary</button></div>`;
 }};
 const DCHK=[['medrec','Medication reconciliation done'],['rx','Prescriptions written (antibiotic stop date on Rx)'],['labreq','Lab / imaging requisitions for after discharge'],
- ['fu','Follow-up appointments booked or referrals sent'],['pending','Pending results assigned to someone'],['homecare','Home care / community referrals'],
- ['equip','Equipment and mobility aids arranged'],['family','Family / SDM told about discharge'],['transport','Transport arranged'],['most','MOST / goals of care reviewed'],
- ['lines','Lines and catheters removed (or plan documented)'],['sidc','South Island Discharge Clinic referral considered'],['fp','Discharge summary sent to family physician']];
+ ['fu','Follow-up appointments booked or referrals sent'],['pending','Pending results assigned to someone'],['lines','Lines and catheters removed (or plan documented)']];
+/* Hospitalist-only checklist: 6 items. Older saved patients may still carry the 7 removed keys (homecare, equip, family, transport, most, sidc, fp) in p.discharge.checklist; they are never read, so counters stay out of 6.
+   "lines" auto-checks when no active line / catheter is found (the Lines slot, admission note, latest daily note, today's draft); a click on the box stores true / false and wins from then on (undefined = not overridden). */
+const LINE_RE=/(?<![A-Za-z0-9])(picc|midline|central\s+(?:venous\s+)?lines?|cvc|port[- ]?a[- ]?cath|foley|suprapubic|catheters?|chest\s+tubes?|jp\s+drains?|hemovac|piv|iv\s+access)(?![A-Za-z0-9])/gi;
+const LINE_NEG_BEFORE=/\b(?:no|without|denies|nil|not|removed|discontinued|d\/c'?d?|dc'?d)\b/i,LINE_NEG_AFTER=/^\W{0,3}(?:(?:was|were|has been|have been|is|are|now)\s+)?(?:removed|out|discontinued|d\/c'?d?|dc'?d|pulled|taken out|none)\b/i;
+function dchkLinesScan(p){const b=p.basics||{},a=p.admission||{};
+  const slot=(b.lines||[]).filter(x=>x&&(x.type||'').trim()&&!x.removed).map(x=>String(x.type).trim());if(slot.length)return slot[0];
+  const notes=[...(p.notes||[])].sort((x,y)=>(x.date||'')<(y.date||'')?1:-1),texts=[a.raw,notes[0]&&notes[0].text,p.noteDraft&&p.noteDraft.text];
+  for(const t of texts){const T=String(t||'');LINE_RE.lastIndex=0;let m;while((m=LINE_RE.exec(T))){const pre=T.slice(Math.max(0,m.index-30),m.index),cut=Math.max(pre.lastIndexOf('.'),pre.lastIndexOf(';'),pre.lastIndexOf('\n')),post=T.slice(m.index+m[0].length,m.index+m[0].length+25);
+    if(LINE_NEG_BEFORE.test(pre.slice(cut+1))||LINE_NEG_AFTER.test(post))continue;return m[0].toLowerCase().replace(/\s+/g,' ');}}
+  return '';}
+const dchkOn=(p,id)=>{const v=p.discharge.checklist[id];if(id==='lines'&&v===undefined)return !dchkLinesScan(p);return !!v;};
+function dchkRow(p,c){const on=dchkOn(p,c[0]);let tag='';
+  if(c[0]==='lines'&&p.discharge.checklist.lines===undefined)tag=on?' <span class="mut" style="font-size:11.5px">(auto: none)</span>':` <span style="font-size:11.5px;color:#b45309">(detected: ${esc(dchkLinesScan(p))})</span>`;
+  else if(c[0]==='lines'&&!p.discharge.checklist.lines&&dchkLinesScan(p))tag=` <span style="font-size:11.5px;color:#b45309">(detected: ${esc(dchkLinesScan(p))})</span>`;
+  return `<label class="row" style="cursor:pointer"><input type="checkbox" data-b="discharge.checklist.${c[0]}" ${on?'checked':''}><span class="${on?'done':''}">${c[1]}${tag}</span></label>`;}
 
 /* ============ output text ============ */
 function ptLine(p){const hd=p.admitDate?diff(p.admitDate,todayStr())+1:null;
@@ -2885,8 +2898,7 @@ function dischargeText(p){const d=p.discharge,b=p.basics,dc=d.edd||todayStr(),o=
   o.push(`Discharged to: ${d.dispo||'not documented'} on ${dc}`);
   if(b.mobility||b.mobilityNote)o.push(`Mobility: ${b.mobility||''}${b.mobilityNote?(b.mobility?' — ':'')+b.mobilityNote:''}`);
   const sup=(d.custom||[]).filter(x=>x.done&&x.text).map(x=>x.text);const ck=d.checklist||{};
-  if(ck.equip)sup.push('Equipment and mobility aids arranged');if(ck.family)sup.push('Family / SDM informed');if(ck.transport)sup.push('Transport arranged');
-  if(sup.length)o.push('Arranged: '+sup.join('; '));
+    if(sup.length)o.push('Arranged: '+sup.join('; '));
   if(b.lines.length)b.lines.forEach(l=>o.push(`Going home with: ${l.type} (inserted ${l.inserted})${l.plan?' — '+l.plan:''}`));
   if(b.diet)o.push('Diet: '+b.diet);
   {const bsl=window.BS?BS.summary(p):'';if(bsl)o.push(bsl);}
