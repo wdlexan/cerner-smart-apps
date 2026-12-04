@@ -116,6 +116,7 @@ label.f input,label.f select,label.f textarea{font-size:14px}
 .tsp{border:1px solid var(--line);border-radius:6px;padding:4px 8px 6px;margin:8px 0;background:var(--card)}.tsp>summary{cursor:pointer;font-weight:700;font-size:14px}.tsp .tsg{font-size:11.5px;color:var(--mut);font-weight:600;margin:6px 0 1px;text-transform:uppercase;letter-spacing:.03em}.tsgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px;margin-top:2px}.tsgrid .tsg{grid-column:1/-1;margin:2px 0 -4px}.tsp label.tsr{display:flex;gap:7px;align-items:center;min-width:0;padding:3px 6px;border:1px solid var(--line);border-radius:6px;font-size:13px;cursor:pointer;background:#fafcfd}.tsr .tsn{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tsr .tswp{flex:1 1 0;min-width:0;max-width:max-content;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:#eef1f3;border-radius:9px;padding:0 7px;font-size:11px}.tsr .tsok{flex:none}@media(max-width:639px){.tsgrid{grid-template-columns:1fr}}.tsp .tsw{color:var(--mut);font-size:12px}.tsp .tsok{white-space:nowrap;color:var(--grn);background:var(--grnbg);border-radius:9px;font-size:11px;padding:0 7px;white-space:nowrap}.tsempty{font-size:12.5px;color:var(--mut);margin:6px 0}
 .mgrp.mgcls{padding:0;overflow:hidden;border-color:#bfdbfe;background:var(--card)}details.mgrp.mgcls>summary.mgh{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin:0;padding:7px 12px;font-size:15px;color:#1e40af;background:linear-gradient(#e8f1fb,#dbeafe);border-bottom:1px solid #bfdbfe;border-radius:5px 5px 0 0;cursor:pointer;list-style:none}details.mgrp.mgcls>summary.mgh::-webkit-details-marker{display:none}details.mgrp.mgcls>summary.mgh::before{content:'▸';font-size:12px}details.mgrp.mgcls[open]>summary.mgh::before{content:'▾'}details.mgrp.mgcls:not([open])>summary.mgh{border-bottom:0;border-radius:5px}details.mgrp.mgcls>summary .mut{color:#3b6fd4;font-weight:600}.mgi{display:inline-flex;color:#1d4ed8}.mgi svg{width:16px;height:16px}.mgb{padding:4px 10px 8px}
 .tkbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 8px;position:sticky;top:0;z-index:2;background:var(--card);padding:2px 0}.tkbar #tkNew{flex:1 1 220px;min-width:0}.tkbar .sm.on{background:#0b6bcb;color:#fff}.tgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px}.tr{display:flex;align-items:center;gap:6px;min-height:32px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:#fff;min-width:0}.tr input[type=checkbox]{margin:0;flex:none}.tr .tn{flex:1 1 0;min-width:0;font-weight:600;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}.tr.done{background:#f6f8f9}.tr.done .tn{text-decoration:line-through;color:var(--mut);font-weight:500}.tr.done .tpill{opacity:.7}.tpill{flex:none;font-size:11px;color:var(--mut);background:#eef1f3;border-radius:9px;padding:0 7px;white-space:nowrap}.tr .flag{flex:none;font-size:10.5px;padding:0 6px;margin:0}.tr .tx{flex:none;border:0;background:none;color:var(--mut);font-size:16px;line-height:1;padding:0 3px;cursor:pointer;opacity:0}.tr:hover .tx,.tr .tx:focus{opacity:1}@media(hover:none){.tr .tx{opacity:.8}}.tdet{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:4px 6px;border:1px dashed var(--line);border-radius:6px;background:#fafcfd}.tdet[hidden]{display:none}.tdet .grow{flex:1 1 160px;min-width:0}@media(max-width:699px){.tgrid{grid-template-columns:1fr}}
+.ltn{white-space:nowrap;font-weight:600}
 .nebtn{font-size:12px;padding:1px 9px;margin-left:10px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);cursor:pointer;font-weight:600}.ne-min .ne-hide{display:none!important}.tplhd{border:0;background:none;padding:0 4px;font-weight:700;font-size:13px;color:var(--ink);cursor:pointer;display:inline-flex;gap:5px;align-items:center}.tplhd+span.mut{display:none}.tplbar.tpl-min>*:not(.tplhd){display:none!important}.tplurg{background:#b3261e;color:#fff;border-radius:9px;padding:0 7px;font-size:11px}
 .mcbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 6px}.mctog{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}.mctog button{border:0;border-radius:0;margin:0;padding:2px 10px;font-size:12.5px;background:var(--card);cursor:pointer}.mctog button.on{background:#0b6bcb;color:#fff}.dupw{display:inline-block;font-size:11.5px;padding:1px 8px;border-radius:9px;background:var(--ambbg);color:var(--amb);border:1px solid #f0d28a}.mtag{font-size:10.5px;color:var(--mut);border:1px solid var(--line);border-radius:8px;padding:0 5px;margin-left:3px}
 .mgrp{border:1px solid var(--line);border-radius:6px;padding:4px 8px 6px;margin:6px 0}
@@ -181,9 +182,10 @@ table.mt tr.mchg td{background:#fdecea}
 <script src="../dx/dx.js?v=20261204v"></script>
 <script src="../../js/dx-notebook.js?v=20261204n"></script>
 <script src="../../js/cmg-proxy.js?v=20261204g"></script>
-<script src="../../js/med-classes.js?v=20261205h"></script>
-<script src="../../js/test-suggest.js?v=20261205h"></script>
-<script src="../../js/test-groups.js?v=20261205h"></script>
+<script src="../../js/med-classes.js?v=20261205i"></script>
+<script src="../../js/test-suggest.js?v=20261205i"></script>
+<script src="../../js/test-groups.js?v=20261205i"></script>
+<script src="../../js/test-abbrev.js?v=20261205i"></script>
 <script src="../../js/cihi-pearls.js?v=20261204p"></script>
 <script src="../../js/escalation-rules.js?v=20261204a"></script>
 <script src="../../js/escalation-ui.js?v=20261204y"></script>
@@ -2659,6 +2661,9 @@ function openList(){S.view='list';save();render();}
 function closeList(){S.view='';save();render();}
 function listOpenP(id){S.view='';S.cur=id;save();render();try{safetyCheck(curP(),400);}catch(e){}}
 function listSeen(pid,on){const p=S.patients.find(x=>x.id===pid);if(!p)return;p.seenOn=on?todayStr():'';save();render();}
+/* Patient List To-do column + exported / printed rounding list show standard shorthand (js/test-abbrev.js); the full name stays in Tests to review and is the tooltip.
+   The row is a view of p.pending[i], so ticking it marks that same entry Reviewed (no copy, no duplicate). */
+const tdAbbr=t=>{try{return window.abbreviateTestForTodo?abbreviateTestForTodo(t):String(t||'');}catch(e){return String(t||'');}};
 function listDone(pid,kind,i){const p=S.patients.find(x=>x.id===pid);if(!p)return;
   if(kind==='task'){const it=p.tasks[i];if(!it)return;if(it.src==='family_update'){famSet(p,true);LIST_UNDO=null;toast('Family updated — recorded in today’s note.');save();render();return;}it.done=true;LIST_UNDO={pid,kind,i,moved:false};
     if(it.cat==='Order test'&&!it.moved){p.pending.push({test:it.text||'Test',ordered:todayStr(),expected:'',status:'Pending',result:''});it.moved=true;LIST_UNDO.moved=true;toast('Ordered — moved to Tests to review.');}else toast('Done: '+trunc(it.text||it.cat,60));}
@@ -2909,7 +2914,7 @@ function listView(){famSyncAll();const t=todayStr(),we=S.settings.weekEnd;S.pati
     const testHtml=tests.map(({x,i})=>{let f='';if(x.status==='Resulted – needs review')f='<span class="flag red" style="font-size:10.5px">result back</span>';
         else if(x.status==='Pending'&&we&&x.expected&&x.expected>we)f='<span class="flag amb" style="font-size:10.5px">after your week</span>';
         else if(x.status==='Pending'&&x.expected&&x.expected<t)f='<span class="flag red" style="font-size:10.5px">overdue</span>';
-        return `<label class="lchk"><input type="checkbox" title="Tick when reviewed" onchange="listDone('${p.id}','test',${i})"> <span>${esc(x.test)}${x.expected?' <span class="mut">('+fmt(x.expected)+')</span>':''} ${f}${x.result?'<br><span class="mut">'+esc(trunc(x.result,80))+'</span>':''}</span></label>`;}).join('')||'<span class="mut">—</span>';
+        return `<label class="lchk"><input type="checkbox" title="Tick when reviewed" onchange="listDone('${p.id}','test',${i})"> <span><span class="ltn" title="${esc(x.test)}">${esc(tdAbbr(x.test))}</span>${x.expected?' <span class="mut">('+fmt(x.expected)+')</span>':''} ${f}${x.result?'<br><span class="mut">'+esc(trunc(x.result,80))+'</span>':''}</span></label>`;}).join('')||'<span class="mut">—</span>';
     const probs=p.admission.problems.filter(x=>x.text&&x.status!=='Resolved');const pm=pmhxItems(p,r);
     const km=keyMeds(p);const gN=parseFloat(r.gfr);
     const lineCell=re=>(b.lines||[]).filter(l=>re.test(l.type||'')).map(l=>{const d=l.inserted?diff(l.inserted,t)+1:null;return `${esc(l.type)}${d?` <span class="flag ${/foley/i.test(l.type)&&d>=3?'amb':''}" style="font-size:10.5px">d${d}</span>`:''}`;}).join('<br>');
@@ -3322,7 +3327,7 @@ function listRow(p){const b=p.basics||{},lab=labGroups(p);const gfr=lab.find(x=>
     contact:trunc(b.contacts,30),most:String(b.code||'').replace(/^MOST\s*/i,'').toLowerCase().slice(0,4),allergy:yn(b.allergies,/^(nka|nkda|no known|none|nil|n)\b/i),
     gfr:gfr?gfr.latest.value:'',vtep:yn(b.vte,/^(none|no|not|n\b|nil|held|contraind)/i),fp:yn(b.fp,/^(none|no|unattached|n\b|nil)/i),isolation:b.isolation||'',
     issues,iv:ln.some(t=>/PIV|PICC|IV\b|CVC|central|midline/i.test(t))?'y':'',foley:ln.some(t=>/foley|catheter/i.test(t))?'y':'',
-    lab:p.pending.filter(x=>x.status!=='Reviewed').map(x=>x.test).slice(0,2).join(', '),todo:p.tasks.filter(x=>!x.done).map(x=>x.text)};}
+    lab:p.pending.filter(x=>x.status!=='Reviewed').map(x=>tdAbbr(x.test)).slice(0,2).join(', '),todo:p.tasks.filter(x=>!x.done).map(x=>x.text)};}
 async function exportList(){const act=S.patients.filter(p=>p.status==='active');if(!act.length){toast('No patients on My list.');return;}
   try{toast('Making the Excel file…');
     await loadScript('https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js',()=>window.JSZip);
