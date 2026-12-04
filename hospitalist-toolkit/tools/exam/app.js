@@ -77,7 +77,7 @@ const SYSTEMS = [
     { id: "bow", label: "Bowel sounds", n: "normal bowel sounds",
       a: ["hypoactive bowel sounds", "absent bowel sounds", "hyperactive bowel sounds",
           "tinkling bowel sounds"] },
-    { id: "pr", label: "DRE (if done)", n: "DRE: normal tone, brown stool, no melena or blood",
+    { id: "pr", label: "DRE (if done)", tip: "dre", n: "DRE: normal tone, brown stool, no melena or blood",
       a: ["DRE: melena", "DRE: bright red blood", "DRE: fecal impaction", "DRE: reduced tone",
           "DRE: enlarged prostate"] },
   ]},
@@ -278,6 +278,127 @@ const TEMPLATES = {
   "GI bleed / liver":        ["gen","heent","cvs","abdo","skin","neuro"],
 };
 
+// ---------------------------------------------------------------- DRE popover + MRC strength testing
+const TIPS = {
+  dre: `<h4>DRE: when to do it</h4>
+    <h5>Strong indications (GI/anorectal)</h5>
+    <ul><li>Chronic constipation in adults</li><li>Fecal incontinence</li><li>Rectal bleeding or suspected hemorrhoids (painless)</li><li>IBS with constipation</li></ul>
+    <h5>Prostate/urologic</h5>
+    <ul><li><b>Do it for:</b> LUTS, suspected prostatitis, or a confirmed elevated PSA</li><li><b>Skip it for:</b> asymptomatic screening</li></ul>
+    <h5>Acute and other settings (standard practice)</h5>
+    <ul><li>GI bleeding</li><li>Spinal cord or cauda equina</li><li>Other: suspected fecal impaction, perirectal abscess, or rectal trauma or foreign body</li></ul>
+    <h5 class="av">When to avoid or defer it</h5>
+    <ul><li>Acute anal pain</li><li>Profound neutropenia</li></ul>`,
+};
+
+const MRC = [
+  ["5", "Normal power against full resistance"],
+  ["4", "Active movement against gravity and resistance"],
+  ["3", "Active movement against gravity only"],
+  ["2", "Active movement with gravity eliminated"],
+  ["1", "Flicker or trace of contraction (no joint movement)"],
+  ["0", "No contraction"],
+];
+const STRENGTH = [
+  { grp: "Upper extremity", short: "UE", m: [
+    ["sabd", "Shoulder abduction (deltoid)", "C5"],
+    ["eflex", "Elbow flexion (biceps)", "C5–6"],
+    ["wext", "Wrist extension", "C6"],
+    ["eext", "Elbow extension (triceps)", "C7"],
+    ["grip", "Finger flexion / grip", "C8"],
+    ["fabd", "Finger abduction (interossei)", "T1"] ] },
+  { grp: "Lower extremity", short: "LE", m: [
+    ["hflex", "Hip flexion (iliopsoas)", "L2–3"],
+    ["kext", "Knee extension (quadriceps)", "L3–4"],
+    ["dflex", "Ankle dorsiflexion", "L4–5"],
+    ["hallux", "Great toe extension", "L5"],
+    ["pflex", "Ankle plantarflexion", "S1"] ] },
+];
+const STR_SIDES = [["R", "Right"], ["L", "Left"]];
+const strOpts = (v) => ["—", "5", "4", "3", "2", "1", "0"].map(o => `<option value="${o === "—" ? "" : o}" ${(v || "") === (o === "—" ? "" : o) ? "selected" : ""}>${o}</option>`).join("");
+
+function strengthHtml() {
+  return `<details class="str" ${state.strOpen ? "open" : ""}>
+    <summary>Strength Testing (Myotomes)${strCount() ? ` <span class="st">${strCount()} graded</span>` : ""}</summary>
+    <div class="strbody">
+      <div class="mrc"><b>MRC grading</b>${MRC.map(([g, t]) => `<div><span class="g">${g}</span> ${t}</div>`).join("")}</div>
+      <div class="strbtns"><button class="chip n" data-str-all5>All 5/5</button><button class="chip" data-str-clr>Clear strength</button></div>
+      ${STRENGTH.map(g => `<div class="strgrp"><div class="sh">${g.grp}<span class="sc">R</span><span class="sc">L</span></div>
+        ${g.m.map(([id, name, root]) => `<div class="sr"><span class="sn">${name} <i>${root}</i></span>
+          ${STR_SIDES.map(([s]) => `<select data-str="${id}.${s}" aria-label="${name} ${s === "R" ? "right" : "left"}">${strOpts((state.str[id] || {})[s])}</select>`).join("")}</div>`).join("")}
+      </div>`).join("")}
+    </div></details>`;
+}
+const strCount = () => Object.values(state.str).reduce((n, o) => n + (o.R ? 1 : 0) + (o.L ? 1 : 0), 0);
+
+function strengthPart(abnOnly, flag) {
+  const grade = (id, s) => (state.str[id] || {})[s] || "";
+  const out = []; let tested = 0, allFive = true;
+  STRENGTH.forEach(g => {
+    const items = [];
+    g.m.forEach(([id, name, root]) => {
+      const r = grade(id, "R"), l = grade(id, "L");
+      if (!r && !l) return;
+      tested += (r ? 1 : 0) + (l ? 1 : 0);
+      const abn = (r && r !== "5") || (l && l !== "5");
+      if (abn) allFive = false;
+      if (abnOnly && !abn) return;
+      const lab = `${name.toLowerCase().replace(/ \(.*\)/, "")} (${root})`;
+      items.push(r && l && r === l ? `${lab} ${r}/5 bilaterally` : [r && `R ${r}/5`, l && `L ${l}/5`].filter(Boolean).join(", ").replace(/^/, lab + " "));
+    });
+    if (items.length) out.push(`${g.short} ${items.join("; ")}`);
+  });
+  if (!tested) return "";
+  if (allFive) return abnOnly ? "" : "MRC strength 5/5 in all muscle groups tested";
+  return (flag ? "*" : "") + "MRC strength: " + out.join("; ");
+}
+
+function bindStrength(card) {
+  const d = card.querySelector("details.str");
+  if (!d) return;
+  d.ontoggle = () => { state.strOpen = d.open; };
+  const refresh = () => { d.querySelectorAll("select[data-str]").forEach(s => { const [id, side] = s.dataset.str.split("."); s.value = (state.str[id] || {})[side] || ""; });
+    const c = d.querySelector("summary"); c.innerHTML = `Strength Testing (Myotomes)${strCount() ? ` <span class="st">${strCount()} graded</span>` : ""}`; };
+  d.querySelectorAll("select[data-str]").forEach(s => s.onchange = () => {
+    const [id, side] = s.dataset.str.split(".");
+    (state.str[id] = state.str[id] || {})[side] = s.value;
+    refresh(); build();
+  });
+  d.querySelector("[data-str-all5]").onclick = (ev) => { ev.preventDefault(); STRENGTH.forEach(g => g.m.forEach(([id]) => { state.str[id] = { R: "5", L: "5" }; })); refresh(); build(); };
+  d.querySelector("[data-str-clr]").onclick = (ev) => { ev.preventDefault(); state.str = {}; refresh(); build(); };
+}
+
+// Hover / focus / tap popover; kept inside the viewport and never blocks the finding chips
+let tipEl = null, tipFor = null;
+function hideTip() { if (tipEl) tipEl.style.display = "none"; tipFor = null; }
+function showTip(anchor) {
+  const html = TIPS[anchor.dataset.tip]; if (!html) return;
+  if (!tipEl) { tipEl = document.createElement("div"); tipEl.className = "tippop"; tipEl.setAttribute("role", "tooltip"); document.body.appendChild(tipEl); }
+  tipFor = anchor; tipEl.innerHTML = html; tipEl.style.display = "block";
+  tipEl.style.left = "0px"; tipEl.style.top = "0px";
+  const r = anchor.getBoundingClientRect(), w = tipEl.offsetWidth, h = tipEl.offsetHeight, vw = document.documentElement.clientWidth, vh = window.innerHeight, m = 8;
+  let top = r.bottom + 6;
+  if (top + h > vh - m) top = Math.max(m, r.top - h - 6);
+  if (top + h > vh - m) top = Math.max(m, vh - h - m);
+  tipEl.style.left = Math.max(m, Math.min(r.left, vw - w - m)) + "px";
+  tipEl.style.top = top + "px";
+}
+function wireTips(root) {
+  root.querySelectorAll("[data-tip]").forEach(el => {
+    el.addEventListener("mouseenter", () => showTip(el));
+    el.addEventListener("mouseleave", hideTip);
+    el.addEventListener("focus", () => showTip(el));
+    el.addEventListener("blur", hideTip);
+    el.addEventListener("click", (ev) => { ev.stopPropagation(); showTip(el); });
+    el.addEventListener("keydown", (ev) => { if (ev.key === "Escape") hideTip(); });
+  });
+}
+if (typeof document !== "undefined") {
+  document.addEventListener("click", hideTip);
+  document.addEventListener("scroll", hideTip, true);
+  window.addEventListener("resize", hideTip);
+}
+
 const VITALS = [
   { id: "t",    label: "Temp (°C)",  codes: ["8310-5","8331-1"] },
   { id: "hr",   label: "HR",         codes: ["8867-4"] },
@@ -301,6 +422,8 @@ const state = {
   rosFree: {}, // sys -> free text
   view: "exam",
   edited: false,
+  str: {},       // muscle id -> {R, L} MRC grade
+  strOpen: false,
 };
 const $ = (s) => document.querySelector(s);
 const key = (s, e) => s + "." + e;
@@ -347,6 +470,7 @@ function sysStatus(sys) {
 
 function renderSystems() {
   const box = $("#systems");
+  hideTip();
   box.innerHTML = "";
   SYSTEMS.forEach(sys => {
     const card = document.createElement("div");
@@ -360,11 +484,12 @@ function renderSystems() {
       <div class="els">
         ${visEls(sys).map(e => {
           const v = state.el[key(sys.id, e.id)];
-          return `<div class="el"><div class="lab">${e.label}</div><div class="chips">
+          return `<div class="el"><div class="lab"${e.tip ? ` data-tip="${e.tip}" tabindex="0"` : ""}>${e.label}${e.tip ? ` <span class="ib" title="Clinical guide" aria-label="Clinical guide">ⓘ</span>` : ""}</div><div class="chips">
             <button class="chip n ${v === "n" ? "on" : ""}" data-e="${e.id}" data-n>✓ ${e.n}</button>
             ${e.a.map((a, i) => `<button class="chip a ${v instanceof Set && v.has(a) ? "on" : ""}" data-e="${e.id}" data-a="${i}">${a}</button>`).join("")}
           </div></div>`;
         }).join("")}
+        ${sys.id === "neuro" ? strengthHtml() : ""}
         <div class="free"><input placeholder="Other ${sys.name.toLowerCase()} findings (free text)…" value="${(state.free[sys.id] || "").replace(/"/g, "&quot;")}" data-free></div>
       </div>`;
     card.querySelector("[data-toggle]").onclick = () => {
@@ -374,8 +499,9 @@ function renderSystems() {
     const alln = card.querySelector("[data-alln]");
     if (alln) alln.onclick = () => { sys.els.forEach(e => { if (!isAbn(sys, e)) state.el[key(sys.id, e.id)] = "n"; }); renderSystems(); build(); };
     const clr = card.querySelector("[data-clr]");
-    if (clr) clr.onclick = () => { sys.els.forEach(e => delete state.el[key(sys.id, e.id)]); state.free[sys.id] = ""; renderSystems(); build(); };
-    card.querySelectorAll(".chip").forEach(b => b.onclick = () => clickChip(sys, b));
+    if (clr) clr.onclick = () => { sys.els.forEach(e => delete state.el[key(sys.id, e.id)]); state.free[sys.id] = ""; if (sys.id === "neuro") state.str = {}; renderSystems(); build(); };
+    card.querySelectorAll(".els > .el .chip").forEach(b => b.onclick = () => clickChip(sys, b));
+    wireTips(card); if (sys.id === "neuro") bindStrength(card);
     const fr = card.querySelector("[data-free]");
     if (fr) fr.oninput = () => { state.free[sys.id] = fr.value; build(); };
     box.appendChild(card);
@@ -480,6 +606,7 @@ function noteLines(abnOnly) {
       if (v === "n") { if (!abnOnly) parts.push(pre + (sys.labelled ? e.n : cap(e.n))); }
       else parts.push((flag ? "*" : "") + pre + (sys.labelled ? [...v].join(", ") : cap([...v].join(", "))));
     });
+    if (sys.id === "neuro") { const sp = strengthPart(abnOnly, flag); if (sp) parts.push(sp); }
     const fr = (state.free[sys.id] || "").trim();
     if (fr) parts.push(cap(fr.replace(/\.$/, "")));
     if (parts.length && sys.labelled && !$("#optPara").checked) lines.push(`${sys.name}:\n` + parts.map((p) => "  " + p.replace(/\.$/, "") + ".").join("\n"));
@@ -600,7 +727,7 @@ async function init() {
     SYSTEMS.forEach(s => { if (state.shown.has(s.id)) s.els.forEach(e => { if (!isAbn(s, e)) state.el[key(s.id, e.id)] = "n"; }); });
     renderSystems(); build();
   };
-  $("#clearAll").onclick = () => { if (state.view === "ros") { state.ros = {}; state.rosFree = {}; renderRos(); build(); return; } state.el = {}; state.free = {}; state.edited = false; $("#edited").style.display = "none"; renderSystems(); build(); };
+  $("#clearAll").onclick = () => { if (state.view === "ros") { state.ros = {}; state.rosFree = {}; renderRos(); build(); return; } state.el = {}; state.free = {}; state.str = {}; state.edited = false; $("#edited").style.display = "none"; renderSystems(); build(); };
   ["#optFlag","#optPara","#optNE","#optHdr","#incVit","#optRosRest"].forEach(s => $(s).onchange = build);
   $("#out").oninput = () => { state.edited = true; $("#edited").style.display = "block"; };
   $("#rebuild").onclick = (e) => { e.preventDefault(); state.edited = false; $("#edited").style.display = "none"; build(); };
