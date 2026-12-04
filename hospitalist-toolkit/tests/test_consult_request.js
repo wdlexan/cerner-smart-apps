@@ -43,4 +43,8 @@ CT.request(p, { service: "Gastroenterology", text: "second GI ask", at: "2026-12
 ok("several consults incl. two to the same service", p.consults.length === 4 && p.consults.filter((c) => c.service === "Gastroenterology").length === 2 && CT.counts(p).awaiting === 4);
 CT.reply(p, 0, { consultant: "Dr. Gut", status: "Following", recs: [], followup: "GI clinic 6 weeks" }, "note", "2026-12-04 20:00");
 ok("handover/discharge lines carry specialists + clinic follow-up", CT.lines(p, false).some((l) => /Gastroenterology \(Dr\. Gut\).*GI clinic 6 weeks/.test(l)) && JSON.parse(JSON.stringify(p)).consults[1].request.text.startsWith("CONSULT REQUEST — Infectious Diseases"));
+const bGi = CR.brief("gi", ctx), bId = CR.brief("id", ctx), bNe = CR.brief("neph", ctx);
+ok("brief(): service-specific problem / key facts / why", /bleed|Melena/i.test(bGi.problem) && /Hgb 142→88→91/.test(bGi.hx) && /apixaban \(held\)/.test(bGi.hx) && /endoscopy/.test(bGi.why));
+ok("brief(): ID and Nephrology differ", /ceftriaxone day 3/.test(bId.hx) && /antibiotic/.test(bId.why) && /Cr 90→210→150/.test(bNe.hx) && /AKI/.test(bNe.problem));
+ok("brief(): other has no why, never undefined", CR.brief("other", {}).why === "" && !/undefined|null/.test(JSON.stringify(CR.brief("cards", {}))));
 console.log(bad ? bad + " FAILED" : "all passed"); process.exit(bad ? 1 : 0);

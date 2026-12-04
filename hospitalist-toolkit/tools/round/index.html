@@ -169,7 +169,7 @@ table.mt tr.mchg td{background:#fdecea}
 <script src="../../js/round-workflow.js?v=20261204v"></script>
 <script src="../../js/sepsis-watch.js?v=20261204v"></script>
 <script src="../../js/consult-threads.js?v=20261204y"></script>
-<script src="../../js/consult-request.js?v=20261204z"></script>
+<script src="../../js/consult-request.js?v=20261205b"></script>
 <script src="../../js/soap-scaffold.js?v=20261204p"></script>
 <script src="../../js/exam-bridge.js?v=20261204l"></script>
 <script src="../../js/diagnostic-timeout.js?v=20261204m"></script>
@@ -1423,7 +1423,19 @@ function clearDcMeds(){const p=curP();if(!confirmArm('dcmeds'))return;p.discharg
 window.consultPatient=function(){const p=curP();if(!p)return null;let n=String(p.name||'').trim();if(/,/.test(n))n=n.split(',').map(x=>x.trim()).filter(Boolean).reverse().join(' ');
   const act=p.admission.problems.filter(x=>x.text&&x.status!=='Resolved').map(x=>x.text);
   let hx=p.admission.oneLiner||p.reason||'';hx=hx.replace(/^This is an? /i,'').replace(/^\d+[- ]?(year|yr|y)[- ]?old\s+(male|female|man|woman|M|F)\b[,]?\s*(with\s+)?(an?\s+)?/i,'').replace(/\s+/g,' ').trim();hx=hx.charAt(0).toUpperCase()+hx.slice(1);const w=hx.split(' ');if(w.length>28)hx=w.slice(0,28).join(' ')+'…';
-  return {key:p.id,name:n,age:p.age||'',sex:/^f/i.test(p.sex||'')?'female':/^m/i.test(p.sex||'')?'male':'',mrn:p.mrn||'',problem:act[0]||trunc(p.reason,60),hx,problems:act};};
+  if(window.CR&&window.CT){if(CRQ.fhId!==p.id){CRQ.fh=null;CRQ.fhId=p.id;try{tplFhirData(p).then(fh=>{if(curP()===p)CRQ.fh=fh;});}catch(e){}}}
+  const cx=window.CR?crCtx(p,CRQ.fhId===p.id?CRQ.fh:null):null;
+  /* notebook labs (FHIR first) as Observation-like rows so the drawer's "Labs to include" ticks work on this patient */
+  const labObs=cx?cx.labs.filter(l=>l&&isFinite(parseFloat(l.value))&&l.date).map(l=>({status:'final',code:{text:l.name},valueQuantity:{value:parseFloat(l.value),unit:l.unit||''},effectiveDateTime:l.at||(l.date+'T'+(/^\d{1,2}:\d{2}/.test(l.time||'')?l.time.slice(0,5):'12:00')+':00'),
+    interpretation:l.flag?[{coding:[{code:/critical/i.test(l.flag)?(/low/i.test(l.flag)?'LL':'HH'):/low/i.test(l.flag)?'L':'H'}]}]:[]})):[];
+  return {key:p.id,name:n,age:p.age||'',sex:/^f/i.test(p.sex||'')?'female':/^m/i.test(p.sex||'')?'male':'',mrn:p.mrn||'',problem:act[0]||trunc(p.reason,60),hx,problems:act,labs:labObs,
+    /* per-service Problem / Brief history / Why, from this patient's chart */
+    forService:svc=>{const q=curP();if(!q||q.id!==p.id||!window.CR)return {};return CR.brief(CR.specId(svc),crCtx(q,CRQ.fhId===q.id?CRQ.fh:null));},
+    /* log a sent text consult under the patient's Consults tab */
+    save:o=>{const q=curP();if(!q||q.id!==p.id||!window.CT)return {ok:false};const lc=String(o.service||'').toLowerCase(),sv=SERVICES.find(x=>x.toLowerCase()===lc)||{'icu':'ICU / Outreach','medical oncology':'Oncology','addiction medicine':'Addictions'}[lc]||o.service||'Other';
+      CT.ensure(q);const dup=q.consults.some(c=>CT.awaiting(c)&&c.service===sv&&c.request&&c.request.text===o.text);
+      if(!dup){const r=CT.request(q,{service:sv,consultant:o.dr||'',to:[o.dr,o.cell].filter(Boolean).join(' · '),text:o.text,via:'sms'});consultNoteBasics(q,q.consults[r.i]);save();renderMain();}
+      return {ok:true,dup,service:sv};}};};
 /* ---- Hospital at Home admission note: eligibility criteria, with or without a caregiver ---- */
 const HAH_CRIT=[['Demographics',['At least 17 years old','Not from Long Term Care','Living within the geographic catchment area','Safe Home Environment']],
  ['Clinical Characteristics',['Requiring acute care for a known, reversible condition','Clinically stable','Adequate ADL and IADL support','Low falls risk','Expected length of stay is less than 14 days','Unlikely to require multiple in-hospital tests, treatments or consultations','IV access obtained','No pain crisis','No advanced cirrhosis','No unstable psychiatric disorder or violence','Consenting to abstain from substance abuse']],
@@ -2522,8 +2534,8 @@ function addConsultBlank(pre){crqOpen(pre&&pre.service?pre:{});}
 function crCtx(p,fh){const a=p.admission||{},dayS=x=>String(x||'').slice(0,10),nm=o=>String((o&&o.code&&(o.code.text||((o.code.coding||[])[0]||{}).display))||'').trim();
   const labs=[];((fh&&fh.observations)||[]).forEach(o=>{if(!o||!o.code||((o.code.coding||[]).some(k=>VS_CODES.includes(String(k.code)))))return;const n=nm(o);if(!n)return;
     const q=o.valueQuantity,v=q&&q.value!=null?q.value:(o.valueString||(o.valueCodeableConcept&&(o.valueCodeableConcept.text||((o.valueCodeableConcept.coding||[])[0]||{}).display))||'');if(v===''||v==null)return;
-    const ic=String((((o.interpretation||[])[0]||{}).coding||[{}])[0].code||'').toUpperCase();labs.push({name:n,value:v,unit:(q&&(q.unit||q.code))||'',date:dayS(o.effectiveDateTime||o.issued),flag:/^H/.test(ic)?'High':/^L/.test(ic)?'Low':''});});
-  (p.labs||[]).forEach(l=>labs.push({name:l.name,value:l.value,unit:l.unit,date:l.date,flag:l.flag}));
+    const ic=String((((o.interpretation||[])[0]||{}).coding||[{}])[0].code||'').toUpperCase();labs.push({name:n,value:v,unit:(q&&(q.unit||q.code))||'',date:dayS(o.effectiveDateTime||o.issued),at:o.effectiveDateTime||o.issued||'',flag:/^H/.test(ic)?'High':/^L/.test(ic)?'Low':''});});
+  (p.labs||[]).forEach(l=>labs.push({name:l.name,value:l.value,unit:l.unit,date:l.date,time:l.time||'',flag:l.flag}));
   const meds=[],seen={},add=(name,held)=>{name=String(name||'').trim();if(!name)return;const k=name.toLowerCase().split(/\s+/)[0];if(seen[k])return;seen[k]=1;meds.push({name,held:!!held});};
   (a.meds||[]).forEach(m=>{const st=(m.dc||'')+' '+(m.group||'');if(!m.name||/stop|discontinu/i.test(st))return;add([m.name,m.dose,m.route,m.freq].filter(Boolean).join(' '),/hold|held/i.test(st));});
   ((fh&&fh.meds)||[]).forEach(r=>{const s=String(r&&r.status||'').toLowerCase();if(s&&s!=='active'&&s!=='intended')return;const cc=r.medicationCodeableConcept;add(cc&&(cc.text||((cc.coding||[])[0]||{}).display)||(r.medicationReference&&r.medicationReference.display));});
@@ -2535,7 +2547,7 @@ function crCtx(p,fh){const a=p.admission||{},dayS=x=>String(x||'').slice(0,10),n
 const CRQ={dirty:false,fh:null};
 function crqOpen(pre){pre=pre||{};let m=document.getElementById('crqOv');if(m)m.remove();m=document.createElement('div');m.id='crqOv';const host=document.getElementById('crqHost');
   m.style.cssText=host?'margin:8px 0':'position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:40;display:flex;align-items:center;justify-content:center';
-  const at=CT.stamp().replace(' ','T'),p=curP();CRQ.dirty=!!pre.text;
+  const at=CT.stamp().replace(' ','T'),p=curP();CRQ.dirty=!!pre.text;if(p&&CRQ.fhId!==p.id){CRQ.fh=null;CRQ.fhId=p.id;}
   m.innerHTML=`<div style="background:#fff;color:#111;${host?'border:2px solid var(--acc);width:auto':'width:min(660px,95vw);max-height:94vh;overflow:auto'};padding:14px 16px;border-radius:10px"><div class="row"><b style="flex:1">Consult requested — tailored request generator</b><button type="button" onclick="crqClose()">✕</button></div>
     <div class="mut" style="margin:4px 0">Pick the service: only the chart data that service wants is pulled into the message (labs, meds, antibiotics, imaging, vitals, notes). Edit any line, copy it, then save it as its own ⏳ Awaiting Consult card. You can save as many consults as you need, including several to the same service.</div>
     <div class="chips" id="crqChips" style="margin:6px 0">${CR.SPECS.map(([id,l])=>`<button type="button" class="chip" data-s="${id}" onclick="crqPick('${id}')">${esc(l)}</button>`).join('')}</div>
@@ -2545,7 +2557,7 @@ function crqOpen(pre){pre=pre||{};let m=document.getElementById('crqOv');if(m)m.
     <div class="actions"><button class="pri" onclick="crqSave()">Save Consult Request</button><button onclick="crqCopy()">Copy Request</button><button onclick="crqGen(true)" title="Rebuild the text from the chart (replaces your edits)">↻ Regenerate</button><button onclick="crqClose()">Cancel</button><span class="mut">[__] = not in the chart: fill it in before sending.</span></div></div>`;
   if(host){host.innerHTML='';host.appendChild(m);m.scrollIntoView({block:'nearest'});}else{m.addEventListener('mousedown',e=>{if(e.target===m)crqClose();});document.body.appendChild(m);}
   crqChipSync();if(pre.service&&!pre.text)crqGen(true);
-  try{tplFhirData(p).then(fh=>{CRQ.fh=fh;if(document.getElementById('crqOv')&&!CRQ.dirty&&((document.getElementById('crqText')||{}).value||'').trim())crqGen(true);}).catch(()=>{});}catch(e){}
+  try{tplFhirData(p).then(fh=>{if(curP()!==p)return;CRQ.fh=fh;if(document.getElementById('crqOv')&&!CRQ.dirty&&((document.getElementById('crqText')||{}).value||'').trim())crqGen(true);}).catch(()=>{});}catch(e){}
   setTimeout(()=>{const f=document.getElementById(pre.service?'crqText':'crqSvc');if(f&&!pre.service)f.focus();},0);}
 /* toolbar pills: open the composer for that service, or switch the open composer to it */
 function crqQuick(id){if(document.getElementById('crqOv')&&document.getElementById('crqSvc')){crqPick(id);return;}crqOpen({service:id==='other'?'Other':(CR.SPECS.find(x=>x[0]===id)||[0,''])[1]});}

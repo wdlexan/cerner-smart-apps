@@ -9,7 +9,7 @@
   "use strict";
   var SPECS = [["gi", "Gastroenterology"], ["id", "Infectious Diseases"], ["cards", "Cardiology"], ["neph", "Nephrology"], ["surg", "General Surgery"], ["resp", "Respirology"], ["neuro", "Neurology"], ["icu", "ICU / Outreach"], ["other", "Other"]];
   var MAP = { "gastroenterology": "gi", "hepatology": "gi", "infectious diseases": "id", "cardiology": "cards", "ccu": "cards", "cardiac surgery": "cards", "nephrology": "neph", "general surgery": "surg", "surgery": "surg", "vascular surgery": "surg", "thoracic surgery": "surg",
-    "respirology": "resp", "neurology": "neuro", "stroke": "neuro", "neurosurgery": "neuro", "icu / outreach": "icu", "icu / critical care": "icu" };
+    "respirology": "resp", "neurology": "neuro", "stroke": "neuro", "neurosurgery": "neuro", "icu / outreach": "icu", "icu": "icu", "icu / critical care": "icu" };
   function specId(service) { return MAP[String(service || "").trim().toLowerCase()] || "other"; }
   var MONTH = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   function md(d) { var m = String(d || "").match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? MONTH[+m[2] - 1] + " " + (+m[3]) : ""; }
@@ -183,6 +183,29 @@
       return footer(ctx, o);
     }
   };
+
+  /* short pre-fill for the "Consult message" drawer (consult-widget.js): problem to name, 1-2 key facts, why you need them */
+  var PROB = { gi: /bleed|melena|hematemesis|hematochezia|\bGI\b|hepat|cirrho|pancrea|bowel|colitis|crohn|varic|ulcer|jaundice|liver|biliary|cholang/i, id: /infect|pneumonia|sepsis|septic|cellulitis|abscess|\bUTI\b|pyelo|bacter|endocard|osteomy|fever|empyema|meningit|diverticulitis|c\.? ?diff/i,
+    cards: /heart|\bCHF\b|\bAF\b|fibrillation|\bACS\b|NSTEMI|STEMI|\bMI\b|troponin|cardiac|chest pain|arrhythm|syncope|HFrEF|HFpEF|valv|aortic/i, neph: /\bAKI\b|kidney|renal|\bCKD\b|hyperkal|hypona|acidosis|dialysis|nephr|electrolyte/i,
+    surg: /obstruction|appendic|cholecyst|perforat|hernia|abscess|ischemi|abdom|ulcer|trauma|fracture/i, resp: /COPD|asthma|pneumonia|respiratory|hypox|pleural|effusion|\bILD\b|\bPE\b|pulmonary|dyspnea/i,
+    neuro: /stroke|seizure|\bCVA\b|\bTIA\b|neuro|delirium|encephal|headache|dementia|weakness|syncope/i, icu: /sepsis|shock|respiratory failure|hypotens|arrest|\bDKA\b/i };
+  var WHY = { gi: "assessment and endoscopy", id: "antibiotic choice and duration", cards: "cardiac assessment and management", neph: "assessment and management", surg: "surgical assessment", resp: "respiratory assessment and management", neuro: "neurological assessment", icu: "assessment for a higher level of care", other: "" };
+  function arrow(s, mode) { if (!s.length) return ""; var last = s[s.length - 1].v, first = s[0].v; if (s.length === 1) return String(last); var ex = null; if (mode) s.forEach(function (x) { if (!ex || (mode === "nadir" ? x.v < ex.v : x.v > ex.v)) ex = x; });
+    return (ex && ex.v !== first && ex.v !== last) ? first + "→" + ex.v + "→" + last : first + "→" + last; }
+  function brief(id, ctx) {
+    ctx = ctx || {}; var re = PROB[id], pr = (ctx.problems || []).filter(Boolean), problem = (re && pr.find(function (x) { return re.test(x); })) || ctx.dx || pr[0] || "", f = [], v = ctx.vitals || {};
+    var A = function (label, key, mode) { var a = arrow(series(ctx, key), mode); if (a) f.push(label + " " + a); };
+    if (id === "gi") { A("Hgb", "hgb", "nadir"); var ac = (ctx.meds || []).filter(function (m) { return CLS.anticoag.test(m.name || "") || CLS.antiplatelet.test(m.name || ""); })[0]; if (ac) f.push("on " + trunc(ac.name, 30).split(" ")[0] + (ac.held ? " (held)" : "")); A("Plt", "plt"); A("INR", "inr"); }
+    else if (id === "id") { var a0 = (ctx.abx || []).filter(function (x) { return !x.stopped; })[0]; if (a0) { var d = dayNum(a0.start, ctx.today); f.push("on " + a0.drug + (d != null ? " day " + (d + 1) : "")); } if (v.tmax != null) f.push("Tmax " + v.tmax); A("WBC", "wbc", "peak");
+      var cu = sents(ctx.notes, /\bcultures?\b[^.\n]{0,40}\b(?:grew|positive|growth)|\bgrew\b|bacter[a]?emia/i, 1)[0]; if (cu) f.push(trunc(cu, 70)); }
+    else if (id === "cards") { A("Trop", "trop", "peak"); A("BNP", "bnp"); if (v.hr != null) f.push("HR " + v.hr); }
+    else if (id === "neph") { A("Cr", "cr", "peak"); A("K", "k"); A("HCO3", "hco3"); }
+    else if (id === "surg") { A("WBC", "wbc", "peak"); A("Lactate", "lact"); var im = imgs(ctx, /abdom|pelvis|appendic|cholecyst|bowel|hernia|\bCT\b/i, 1)[0]; if (im) f.push(trunc(im.replace(/^- /, ""), 80)); }
+    else if (id === "resp") { if (v.spo2 != null) f.push("SpO2 " + v.spo2 + "%" + (v.o2 && v.o2.on ? " on " + (v.o2.flow != null ? v.o2.flow + " L" : "O2") : "")); var cx = imgs(ctx, /chest|cxr|lung|pleural|ctpa/i, 1)[0]; if (cx) f.push(trunc(cx.replace(/^- /, ""), 80)); }
+    else if (id === "neuro") { var n0 = sents(ctx.notes, /\b(?:GCS|NIHSS|seizure|last known well|\bLKW\b|aphasia|hemipar\w+|weakness|confus\w+)\b/i, 1)[0]; if (n0) f.push(trunc(n0, 90)); A("Na", "na"); }
+    else if (id === "icu") { if (v.sbp != null) f.push("BP " + v.sbp + (v.dbp != null ? "/" + v.dbp : "")); if (v.hr != null) f.push("HR " + v.hr); A("Lactate", "lact"); }
+    var hx = f.length ? f.join(", ") + "." : ""; return { problem: problem, hx: trunc(hx, 220), why: WHY[id] || "" };
+  }
   function build(id, ctx, service) { ctx = ctx || {}; var t = (B[id] || B.other)(ctx); if (id === "other" && service && service !== "Other") t = t.replace("[service]", service); else t = t.replace("— [service]", "— [service / specialty]"); return t.replace(/\bundefined\b|\bnull\b/g, "[__]"); }
-  return { SPECS: SPECS, specId: specId, build: build, series: series, trend: trend, md: md };
+  return { SPECS: SPECS, specId: specId, build: build, brief: brief, series: series, trend: trend, md: md };
 });

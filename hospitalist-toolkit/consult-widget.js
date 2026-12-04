@@ -264,7 +264,7 @@
     document.head.appendChild(el("style", {}, css));
     const btn = el("button", { id: "cw-btn", type: "button", title: "Draft a consult message (ID, surgery, any service)" }, "✉ Consult");
     const pan = el("div", { id: "cw-pan", role: "dialog" }, `
-      <h3>Consult message</h3>
+      <h3 style="display:flex;align-items:center;gap:8px">Consult message <button type="button" class="ghost" id="cw-reset" title="Clear the recipient and rebuild the text for a new consult" style="margin-left:auto;padding:2px 9px;font-size:12px">↺ Reset / New Consult</button></h3>
       <div id="cw-sug" style="display:none;margin:4px 0 8px;padding:6px 8px;border:1px solid #f0c36d;background:#fff8e6;border-radius:8px;color:#3d2e00"></div>
       <div class="muted">~50 words. Pick a specialist, then 💬 Text opens Messages with their number and this message filled in – you tap Send.</div>
       <div class="row"><label>Find a specialist<input id="cw-q" type="search" placeholder="type a name or service…" autocomplete="off"></label></div>
@@ -290,7 +290,7 @@
       <div id="cw-qr" style="display:none;text-align:center;margin:8px 0;padding:8px;border:1px solid #cfd6df;border-radius:8px">
         <div style="font-weight:600;margin-bottom:4px">Scan with your iPhone camera</div><div id="cw-qrimg" style="background:#fff;display:inline-block;padding:6px;border-radius:6px"></div>
         <div class="muted" style="margin-top:4px">Messages opens on your phone with the number and message filled in – tap Send.<br><a href="#" id="cw-sms-here" style="color:#0b6bcb">or open this computer's messaging app</a> · <a href="#" id="cw-qrx" style="color:#0b6bcb">hide</a></div></div>
-      <div class="acts"><span id="cw-words" class="muted"></span><span><button class="ghost" id="cw-close" type="button">Close</button> <button class="ghost" id="cw-copy" type="button">Copy</button> <button id="cw-text" type="button">💬 Text</button></span></div>`);
+      <div class="acts"><span id="cw-words" class="muted"></span><span><button class="ghost" id="cw-close" type="button">Close</button> <button class="ghost" id="cw-copy" type="button">Copy</button> <button class="ghost" id="cw-logc" type="button" style="display:none" title="Log this consult request under the patient's Consults tab">💾 Save to Patient Consults</button> <button id="cw-text" type="button">💬 Text</button></span></div>`);
     document.body.appendChild(btn); document.body.appendChild(pan);
     const $ = (id) => pan.querySelector("#" + id);
     let edited = false, showAll = false, picked = null; // picked: Set of lab keys the user ticked (null = use the service defaults)
@@ -304,7 +304,7 @@
       $("cw-laball").textContent = showAll ? "show usual only" : `show all results (${labs.length})`;
     };
     // suggested consults from the chart: click one to fill in service, problem, why and the labs
-    let sugs = [];
+    let sugs = [], curOv = null, lastLogged = "";
     const drawSug = () => {
       const box = $("cw-sug");
       if (!sugs.length) { box.style.display = "none"; return; }
@@ -420,6 +420,29 @@
       if (c.service && c.service !== $("cw-svc").value) { $("cw-svc").value = c.service; picked = null; drawLabs(); }
       edited = false; refresh(); $("cw-q").value = ""; drawWho();
     };
+    // the Rounding notebook patient's own data for the chosen service: Problem, Brief history, Why, and the ticked labs
+    const applyOv = () => {
+      if (!curOv || !curOv.forService || $("cw-xp").value) return; let r = {}; try { r = curOv.forService($("cw-svc").value) || {}; } catch (e) {}
+      if (r.problem) $("cw-prob").value = r.problem; $("cw-hx").value = r.hx || ""; $("cw-why").value = r.why || ""; $("cw-labx").value = "";
+    };
+    // nothing from the last consult stays behind: Find a specialist, Send to, Cell and Dr. are cleared
+    const resetRecipient = () => { $("cw-q").value = ""; $("cw-who").value = ""; $("cw-cell").value = ""; $("cw-dr").value = ""; chosen = null; $("cw-qr").style.display = "none"; drawWho(); };
+    $("cw-svc").addEventListener("change", () => { resetRecipient(); picked = null; if (curOv) applyOv(); drawLabs(); edited = false; refresh(); });
+    $("cw-reset").onclick = () => {
+      resetRecipient(); ["cw-prob", "cw-hx", "cw-why", "cw-labx"].forEach((id) => ($(id).value = "")); $("cw-xp").value = ""; picked = null; lastLogged = "";
+      if (curOv) applyOv(); drawLabs(); edited = false; refresh();
+      $("cw-words").textContent = curOv ? `Reset – recipient cleared, text rebuilt from the chart for ${$("cw-svc").value}.` : "Reset – recipient and message text cleared."; $("cw-q").focus();
+    };
+    // log the request under the patient's Consults tab (automatically when you press Text; the Save button does it for Copy)
+    const logConsult = (auto) => {
+      if (curOv && $("cw-xp").value) { if (!auto) $("cw-words").textContent = "That patient is from the Excel list, not the notebook – not logged."; return; }
+      if (!curOv || !curOv.save) { if (!auto) $("cw-words").textContent = "Open the drawer from a Rounding notebook patient to log it."; return; }
+      const msg = $("cw-msg").value, key = msg + "|" + $("cw-svc").value; if (auto && lastLogged === key) return;
+      let r = null; try { r = curOv.save({ service: $("cw-svc").value, dr: $("cw-dr").value.trim(), cell: $("cw-cell").value.trim(), text: msg }); } catch (e) {}
+      if (r && r.ok) { lastLogged = key; $("cw-words").textContent = `Saved to Patient Consults – ⏳ Awaiting ${r.service}${r.dup ? " (already saved)" : ""}.`; }
+      else if (!auto) $("cw-words").textContent = "Could not save – is that patient still open in the Rounding notebook?";
+    };
+    $("cw-logc").onclick = () => logConsult(false);
     const addImported = (list) => {
       const key = (c) => digits(c.cell).slice(-10) || "n:" + c.name.toLowerCase();
       const have = new Set(parseContacts($("cw-list").value).map(key));
@@ -480,7 +503,7 @@
     $("cw-text").onclick = () => {
       const cell = $("cw-cell").value.trim();
       if (!/\d{3}/.test(cell)) { $("cw-cell").focus(); $("cw-words").textContent = "Pick a specialist or type a cell number first."; return; }
-      const msg = $("cw-msg").value;
+      const msg = $("cw-msg").value; logConsult(true);
       if (PHONE || MAC) window.location.href = smsLink(cell, msg, IOS || MAC);
       else showQr(smsLink(cell, msg, true), smsLink(cell, msg, false));   // QR is scanned by the iPhone; the "this computer" link is for Windows Phone Link
     };
@@ -504,9 +527,10 @@
       await loadPatient();
       // A tab with its own patient (Rounding notebook) can hand over that patient instead of the Cerner/test one
       let ov = null; try { ov = window.CONSULT_CTX && window.CONSULT_CTX.override && window.CONSULT_CTX.override(); } catch (e) {}
-      if (ov) { if (!chartSaved) chartSaved = { labs, micro, probs }; labs = []; micro = []; probs = ov.problems || []; }
+      curOv = ov || null; if (ov) { if (!chartSaved) chartSaved = { labs, micro, probs }; labs = summarizeLabs(ov.labs || []); micro = []; probs = ov.problems || []; }
       else if (chartSaved) { ({ labs, micro, probs } = chartSaved); chartSaved = null; }
-      if (ov && ov.key !== lastOv) { lastOv = ov.key; ["cw-prob", "cw-hx", "cw-why"].forEach((id) => ($(id).value = "")); $("cw-xp").value = ""; }
+      const newPt = !!(ov && ov.key !== lastOv);
+      if (newPt) { lastOv = ov.key; ["cw-prob", "cw-hx", "cw-why"].forEach((id) => ($(id).value = "")); $("cw-xp").value = ""; picked = null; }
       if (!ov && lastOv) { lastOv = null; ["cw-prob", "cw-hx", "cw-why"].forEach((id) => ($(id).value = "")); }
       const f = ov ? { name: ov.name, age: ov.age, sex: ov.sex, mrn: ov.mrn } : patientFields();
       if (ov) { $("cw-name").value = f.name || ""; $("cw-age").value = f.age || ""; $("cw-mrn").value = f.mrn || ""; $("cw-sex").value = f.sex || "";
@@ -517,7 +541,8 @@
       const t = topic().replace(/\s*\b(check|tab|review|by site|follow-?up|toolkit|calculator|summary|chooser|flowsheet|screen|monitor|app|pathway|matrix|tracker)\b.*$/i, "").trim();
       if (!$("cw-prob").value && t && !/^(rounding|patient list|today|notes|labs|forms|meds|physical exam|infections|antibiotic|what changed|ai|diagnosis|choosing wisely|consult|mobility|watch)/i.test(t)) $("cw-prob").value = t;
       $("cw-prob").placeholder = probs.length ? "pick from the problem list or type" : "e.g. ESBL pyelonephritis";
-      if (!$("cw-dr").value) { $("cw-svc").value = defaultService(); picked = null; drawLabs(); } drawWho(); edited = false; refresh();
+      if (!$("cw-dr").value) { $("cw-svc").value = defaultService(); picked = null; if (ov && newPt) applyOv(); drawLabs(); } drawWho(); edited = false; refresh();
+      $("cw-logc").style.display = ov && ov.save ? "" : "none";
       if (ov) $("cw-words").textContent = "Patient from the Rounding notebook" + (ov.mrn ? "" : " – no MRN saved there, type it in") + ".";
       else if (!pt) $("cw-words").textContent = "No chart patient (demo or not launched) – type name, age and MRN.";
       sugs = ov ? suggest({ labs: [], probs, micro: [] }) : pt ? suggest({ labs, probs, micro }) : []; drawSug(); badge();
