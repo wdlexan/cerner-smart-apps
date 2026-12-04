@@ -23,7 +23,10 @@
     Temp: { alias: ["Temp", "temperature", "Tmax"], r: [33, 43], loinc: ["8310-5", "8331-1"], name: /body temperature|^\s*temp/i },
     WBC: { alias: ["WBC", "white count"], r: [0.1, 500], loinc: ["6690-2", "26464-8"], name: /\bwbc\b|white (?:blood )?cell/i },
     Plt: { alias: ["Plt", "platelets", "platelet count"], r: [1, 2000], loinc: ["777-3", "26515-7"], name: /platelet|^\s*plt\b/i },
-    Glucose: { alias: ["Glucose", "BG", "blood sugar"], r: [0.5, 100], loinc: ["2345-7", "2339-0", "15074-8"], name: /glucose/i }
+    Glucose: { alias: ["Glucose", "BG", "blood sugar"], r: [0.5, 100], loinc: ["2345-7", "2339-0", "15074-8"], name: /glucose/i },
+    Mg: { alias: ["Mg", "Mg2+", "magnesium"], r: [0.1, 5], loinc: ["19123-9", "2601-3"], name: /magnesium/i },
+    INR: { alias: ["INR"], r: [0.5, 20], loinc: ["6301-6", "34714-6"], name: /\binr\b/i },
+    Age: { alias: ["Age"], r: [0, 120], loinc: [], name: /(?!)/ }
   };
   var ALIAS = {}; Object.keys(VARS).forEach(function (k) { ALIAS[k.toLowerCase()] = k; VARS[k].alias.forEach(function (a) { ALIAS[a.toLowerCase()] = k; }); });
   ALIAS["bp"] = "SBP"; ALIAS["pco2"] = "pCO2";
@@ -36,13 +39,31 @@
     if (!m) return null; var v = ALIAS[m[1].trim().toLowerCase().replace(/\s+/g, " ")]; if (!v) return null;
     return { v: v, op: OPN[m[2]] || m[2], n: parseFloat(m[3]), raw: String(s).trim() };
   }
+  /* "Na shift >= 6" (either direction), "Cr rise >= 26.5", "Hb drop >= 20" -> { v, mode:'shift'|'rise'|'drop', op, n, raw } or null; the change is latest minus the earliest value in the last ~24h */
+  var DMODE = { shift: "shift", change: "shift", delta: "shift", rise: "rise", drop: "drop", fall: "drop" };
+  function parseDelta(s) {
+    var m = String(s || "").match(/^\s*([A-Za-z][A-Za-z0-9 ]*?)\s+(shift|change|delta|rise|drop|fall)\s*(<=|>=|≤|≥|<|>)\s*(\d+(?:\.\d+)?)\s*$/i);
+    if (!m) return null; var v = ALIAS[m[1].trim().toLowerCase().replace(/\s+/g, " ")]; if (!v) return null;
+    return { v: v, mode: DMODE[m[2].toLowerCase()], op: OPN[m[3]] || m[3], n: parseFloat(m[4]), raw: String(s).trim() };
+  }
   /* numeric vitals / labs written in the note: { SBP:[94,...], MAP:[61], ... } (every plausible occurrence) */
   function extractValues(text) {
     var t = String(text || ""), out = {}, add = function (k, n) { var r = VARS[k].r; if (isFinite(n) && n >= r[0] && n <= r[1]) (out[k] = out[k] || []).push(n); };
     var m, bp = /(?<![A-Za-z0-9])(?:BP|blood pressure)\s*[:=]?\s*(\d{2,3})\s*\/\s*(\d{2,3})(?!\d)/gi; while ((m = bp.exec(t))) add("SBP", +m[1]);
     Object.keys(VARS).forEach(function (k) {
       var names = VARS[k].alias.map(rx).join("|"), re = new RegExp("(?<![A-Za-z0-9])(?:" + names + ")\\+?(?![A-Za-z0-9])\\s*(?:[:=]|\\bis\\b|\\bwas\\b|\\bof\\b|\\bat\\b)?\\s*(?:<|>|≤|≥|~|approx\\.?)?\\s*(\\d+(?:\\.\\d+)?)(?!\\s*\\/\\s*\\d)", "gi");
-      while ((m = re.exec(t))) add(k, parseFloat(m[1]));
+      while ((m = re.exec(t))) { if (k === "Mg" && /\d\s*$/.test(t.slice(Math.max(0, m.index - 3), m.index))) continue; add(k, parseFloat(m[1])); }   // "40 mg 2 tabs" is a dose, not magnesium
+    });
+    var ag = /(?<![A-Za-z0-9.])(\d{2,3})\s*(?:y\/?o\b|yo\b|y\.o\.|[- ]?(?:year|yr)s?[- ]?old)/gi; while ((m = ag.exec(t))) add("Age", +m[1]);
+    return out;
+  }
+  /* 24h shifts written in the note: "Na 124 -> 131", "Na 124 → 131", "Na from 124 to 131" => { Na:[+7] } (second minus first) */
+  function extractShifts(text) {
+    var t = String(text || ""), out = {}, m;
+    Object.keys(VARS).forEach(function (k) {
+      if (k === "Age") return; var names = VARS[k].alias.map(rx).join("|"), r = VARS[k].r,
+        re = new RegExp("(?<![A-Za-z0-9])(?:" + names + ")\\+?(?![A-Za-z0-9])\\s*(?:[:=])?\\s*(?:from\\s+)?(\\d+(?:\\.\\d+)?)\\s*(?:->|=>|→|➔|to)\\s*(\\d+(?:\\.\\d+)?)", "gi");
+      while ((m = re.exec(t))) { var a = parseFloat(m[1]), b = parseFloat(m[2]); if (a >= r[0] && a <= r[1] && b >= r[0] && b <= r[1]) (out[k] = out[k] || []).push(b - a); }
     });
     return out;
   }
@@ -50,7 +71,8 @@
   /* whole-word / phrase match, case-insensitive; occurrences inside a negation are skipped. returns the matched text or null */
   function matchKeyword(text, kw) {
     kw = String(kw || "").trim(); if (!kw) return null;
-    var re = new RegExp("(?<![A-Za-z0-9])" + kw.split(/\s+/).map(rx).join("\\s+") + "(?![A-Za-z0-9])", "gi"), t = String(text || ""), m;
+    var cs = kw.length <= 3 && kw === kw.toUpperCase() && /[A-Z]/.test(kw);   // "NS", "RL", "D5W": short all-caps tokens match case-sensitively so "ns" / "rl" inside prose do not fire
+    var re = new RegExp("(?<![A-Za-z0-9])" + kw.split(/\s+/).map(rx).join("\\s+") + "(?![A-Za-z0-9])", cs ? "g" : "gi"), t = String(text || ""), m;
     while ((m = re.exec(t))) {
       var before = t.slice(Math.max(0, m.index - 45), m.index), cut = Math.max(before.lastIndexOf("."), before.lastIndexOf(";"), before.lastIndexOf("\n"));
       if (!NEG.test(before.slice(cut + 1))) return m[0];
@@ -61,7 +83,7 @@
   var AGE_MS = 3 * 864e5;
   function conv(k, v, unit) {
     unit = String(unit || "");
-    if (k === "Hb" && /g\/dl/i.test(unit)) return v * 10; if (k === "Cr" && /mg\/dl/i.test(unit)) return v * 88.4;
+    if (k === "Hb" && /g\/dl/i.test(unit)) return v * 10; if (k === "Cr" && /mg\/dl/i.test(unit)) return v * 88.4; if (k === "Mg" && /mg\/dl/i.test(unit)) return v * 0.4114;
     if (k === "pCO2" && /kpa/i.test(unit)) return v * 7.5006; if (k === "Temp" && /f/i.test(unit) && v > 50) return (v - 32) * 5 / 9;
     return v;
   }
@@ -92,17 +114,88 @@
     });
     var out = {}; Object.keys(best).forEach(function (k) { out[k] = best[k].v; }); return out;
   }
+  /* 24h change per variable: latest value minus the earliest value that is within DELTA_MS before it (needs 2+ dated values). Chart Observations / pasted labs -> { Na: +8, Hb: -22, ... } */
+  var DELTA_MS = 26 * 36e5;
+  function seriesFromObs(obs, now) {
+    now = now || Date.now(); var out = {};
+    (obs || []).forEach(function (o) {
+      if (!o || !o.valueQuantity || o.valueQuantity.value == null || /entered-in-error|cancelled/i.test(o.status || "")) return;
+      var t = Date.parse(o.effectiveDateTime || o.issued || (o.meta && o.meta.lastUpdated) || "") || 0; if (!t || now - t > AGE_MS) return;
+      var nm = [(o.code && o.code.text) || ""].concat(((o.code && o.code.coding) || []).map(function (c) { return c.display || ""; })).join(" "), codes = ((o.code && o.code.coding) || []).map(function (c) { return String(c.code); });
+      Object.keys(VARS).forEach(function (k) {
+        var V = VARS[k]; if (k === "Age" || k === "pCO2") return;
+        if (!(codes.some(function (c) { return V.loinc.indexOf(c) >= 0; }) || V.name.test(nm))) return;
+        var q = o.valueQuantity, v = conv(k, +q.value, q.unit || q.code); if (!isFinite(v) || v < V.r[0] || v > V.r[1]) return; (out[k] = out[k] || []).push({ t: t, v: v });
+      });
+    });
+    return out;
+  }
+  function seriesFromLabs(labs, now) {
+    now = now || Date.now(); var out = {};
+    (labs || []).forEach(function (l) {
+      if (!l || l.value == null) return; var v0 = parseFloat(l.value); if (!isFinite(v0)) return;
+      var t = l.date ? Date.parse(l.date + "T" + (l.time || "12:00")) || 0 : 0; if (!t || now - t > AGE_MS) return;
+      Object.keys(VARS).forEach(function (k) {
+        if (/^(?:SBP|MAP|HR|RR|SpO2|Temp|Age|pCO2)$/.test(k) || !VARS[k].name.test(String(l.name || ""))) return;
+        var v = conv(k, v0, l.unit); if (v >= VARS[k].r[0] && v <= VARS[k].r[1]) (out[k] = out[k] || []).push({ t: t, v: v });
+      });
+    });
+    return out;
+  }
+  function deltasFromSeries(series) {
+    var out = {};
+    Object.keys(series || {}).forEach(function (k) {
+      var a = series[k].slice().sort(function (x, y) { return x.t - y.t; }), last = a[a.length - 1], first = null;
+      for (var i = 0; i < a.length - 1; i++) if (last.t - a[i].t <= DELTA_MS && last.t > a[i].t) { first = a[i]; break; }
+      if (first) out[k] = last.v - first.v;
+    });
+    return out;
+  }
   var fmtN = function (n) { return String(+(+n).toFixed(2)); };
-  /* evaluate(rules, { text, structured:{VAR:number} }) -> [{ rule, matches:[{kind,label}] }] for enabled rules with a match, high first */
+    function deltaLabel(d, x, chart) {
+    var note = d.v === "Na" ? (x > 0 ? " – overcorrection/ODS risk" : " – acute hyponatremia") : "";
+    return d.v + " " + (x > 0 ? "↑" : "↓") + fmtN(Math.abs(x)) + " in 24h" + note + (chart ? " (chart)" : "");
+  }
+  /* test one threshold string ("K < 3.5" or "Na shift >= 6") against the context; returns a match label or null */
+  function testThreshold(s, c) {
+    var d = parseDelta(s);
+    if (d) {
+      var fc = c.dl[d.v] != null, xs = fc ? [c.dl[d.v]] : (c.tdl[d.v] || []);
+      for (var j = 0; j < xs.length; j++) { var val = d.mode === "rise" ? xs[j] : d.mode === "drop" ? -xs[j] : Math.abs(xs[j]); if (OPS[d.op](val, d.n)) return deltaLabel(d, xs[j], fc); }
+      return null;
+    }
+    var th = parseThreshold(s); if (!th) return null; var fromChart = c.st[th.v] != null, vals = fromChart ? [c.st[th.v]] : (c.tv[th.v] || []);
+    for (var i = 0; i < vals.length; i++) if (OPS[th.op](vals[i], th.n)) return th.v + " " + fmtN(vals[i]) + (fromChart ? " (chart)" : "");
+    return null;
+  }
+  /* "NPO | fasting + insulin | gliclazide" -> [["NPO","fasting"],["insulin","gliclazide"]] */
+  function parseCombo(s) { return String(s || "").split("+").map(function (g) { return g.split("|").map(function (x) { return x.trim(); }).filter(Boolean); }).filter(function (g) { return g.length; }); }
+  var looksNumeric = /<=|>=|≤|≥|<|>/;
+  function testCombo(s, c) {   // every group needs one alternative (keyword in the note / meds, or a threshold); returns "a + b" or null
+    var groups = parseCombo(s), hits = []; if (groups.length < 1) return null;
+    for (var g = 0; g < groups.length; g++) {
+      var hit = null;
+      for (var a = 0; a < groups[g].length && !hit; a++) {
+        var alt = groups[g][a]; hit = looksNumeric.test(alt) ? testThreshold(alt, c) : (function (m) { return m ? "“" + m + "”" : null; })(matchKeyword(c.all, alt));
+      }
+      if (!hit) return null; hits.push(hit);
+    }
+    return hits.join(" + ");
+  }
+  /* evaluate(rules, { text, meds, structured:{VAR:number}, deltas:{VAR:24h change} }) -> [{ rule, matches:[{kind,label}] }] for enabled rules with a match, high first.
+     meds = extra medication text (chart MedicationRequest / MedicationStatement names, pasted med list); it counts for gate keywords and combos, not for plain keywords. */
   function evaluate(rules, ctx) {
-    ctx = ctx || {}; var text = String(ctx.text || ""), st = ctx.structured || {}, tv = extractValues(text), out = [];
+    ctx = ctx || {}; var text = String(ctx.text || ""), st = ctx.structured || {}, out = [],
+      c = { st: st, tv: extractValues(text), dl: ctx.deltas || {}, tdl: extractShifts(text), all: text + (ctx.meds ? "\n" + ctx.meds : "") };
     (rules || []).forEach(function (r, idx) {
       if (!r || r.enabled === false) return; var ms = [];
       (r.keywords || []).forEach(function (kw) { var m = matchKeyword(text, kw); if (m) ms.push({ kind: "keyword", label: "“" + m.toLowerCase() + "”" }); });
-      (r.thresholds || []).forEach(function (s) {
-        var th = parseThreshold(s); if (!th) return; var fromChart = st[th.v] != null, vals = fromChart ? [st[th.v]] : (tv[th.v] || []);
-        for (var i = 0; i < vals.length; i++) if (OPS[th.op](vals[i], th.n)) { ms.push({ kind: "threshold", label: th.v + " " + fmtN(vals[i]) + (fromChart ? " (chart)" : "") }); break; }
-      });
+      (r.thresholds || []).forEach(function (s) { var l = testThreshold(s, c); if (l) ms.push({ kind: "threshold", label: l }); });
+      if ((r.gatedThresholds || []).length) {
+        var gm = null; (r.gate || []).forEach(function (kw) { if (!gm) gm = matchKeyword(c.all, kw); });
+        if (gm) (r.gatedThresholds || []).forEach(function (s) { var l = testThreshold(s, c); if (l) ms.push({ kind: "threshold", label: l + " on “" + gm + "”" }); });
+      }
+      (r.combos || []).forEach(function (s) { var l = testCombo(s, c); if (l) ms.push({ kind: "combo", label: l }); });
       if (ms.length) out.push({ rule: r, matches: ms, idx: idx });
     });
     return out.sort(function (a, b) { return (a.rule.severity === "high" ? 0 : 1) - (b.rule.severity === "high" ? 0 : 1) || a.idx - b.idx; });
@@ -111,12 +204,16 @@
   function ifThenText(res) {
     if (!res.length) return "";
     return "24h watch-outs (If/Then):\n" + res.map(function (x) {
-      var r = x.rule; return "- " + (r.severity === "high" ? "[HIGH] " : "") + r.title + " (" + x.matches.map(function (m) { return m.label; }).join(", ") + "): if " + (lc1(r.watchFor) || "worsening") + " → " + (r.action || "reassess") + ".";
+      var r = x.rule; return "- " + (r.severity === "high" ? "[HIGH] " : "") + r.title + (r.category === "cihi_harm" ? " [CIHI Harm]" : "") + " (" + x.matches.map(function (m) { return m.label; }).join(", ") + "): if " + (lc1(r.watchFor) || "worsening") + " → " + (r.action || "reassess") + ".";
     }).join("\n");
   }
-  var invalidThresholds = function (r) { return (r.thresholds || []).filter(function (s) { return !parseThreshold(s); }); };
+  var invalidThresholds = function (r) {
+    var bad = function (s) { return !parseThreshold(s) && !parseDelta(s); }, out = (r.thresholds || []).concat(r.gatedThresholds || []).filter(bad);
+    (r.combos || []).forEach(function (c) { parseCombo(c).forEach(function (g) { g.forEach(function (a) { if (looksNumeric.test(a) && bad(a)) out.push(a); }); }); });
+    return out;
+  };
 
-  var api = { VARS: VARS, parseThreshold: parseThreshold, extractValues: extractValues, matchKeyword: matchKeyword, valuesFromObs: valuesFromObs, valuesFromLabs: valuesFromLabs, evaluate: evaluate, ifThenText: ifThenText, invalidThresholds: invalidThresholds };
+  var api = { VARS: VARS, parseThreshold: parseThreshold, parseDelta: parseDelta, parseCombo: parseCombo, extractValues: extractValues, extractShifts: extractShifts, seriesFromObs: seriesFromObs, seriesFromLabs: seriesFromLabs, deltasFromSeries: deltasFromSeries, matchKeyword: matchKeyword, valuesFromObs: valuesFromObs, valuesFromLabs: valuesFromLabs, evaluate: evaluate, ifThenText: ifThenText, invalidThresholds: invalidThresholds };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (typeof document === "undefined") return;
 
@@ -124,6 +221,7 @@
   var CSS = ".dwb{margin:0 0 8px}.dwb summary{cursor:pointer;display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-weight:600}.dwb summary .sp{flex:1}" +
     ".dwcard{border:1px solid;border-left-width:5px;border-radius:8px;padding:6px 10px;margin:5px 0;font-size:13px}.dwcard.high{background:#fef2f2;border-color:#fecaca;border-left-color:#dc2626}.dwcard.watch{background:#fffbeb;border-color:#fde68a;border-left-color:#d97706}" +
     ".dwbadge{display:inline-block;border-radius:10px;padding:0 7px;font-size:11px;font-weight:700;margin-left:6px}.high .dwbadge{background:#dc2626;color:#fff}.watch .dwbadge{background:#d97706;color:#fff}" +
+    ".dwcihi{display:inline-block;border:1px solid #cbd5e1;background:#f8fafc;color:#64748b;border-radius:10px;padding:0 6px;font-size:10px;font-weight:600;margin-left:6px;vertical-align:1px}.dwcat{font-size:12px;font-weight:700;color:#475569;margin:12px 0 0;border-top:1px solid #e5e7eb;padding-top:6px}" +
     ".dwchip{display:inline-block;border:1px solid #d1d5db;background:#fff;border-radius:10px;padding:0 7px;font-size:11.5px;margin:2px 4px 0 0}" +
     ".dwpill{display:inline-flex;gap:6px;align-items:center;border:1px solid #d1d5db;background:#f3f4f6;color:#6b7280;border-radius:12px;padding:1px 4px 1px 10px;font-size:12px;margin:0 0 8px}" +
     "#dwModal{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:13;display:flex;align-items:flex-start;justify-content:center;padding:14px;overflow:auto}" +
@@ -135,13 +233,34 @@
   var rules = function () { return root.DeclineRules ? root.DeclineRules.getDeclineRules() : []; };
   function compute(p) {
     if (!p) return { pid: "", text: "", results: [] };
-    var text = (p.admission && p.admission.raw) || "", chart = valuesFromLabs(p.labs), c = cache[p.id];
-    if (c) { var o = c.vals; Object.keys(o).forEach(function (k) { chart[k] = o[k]; }); }   // FHIR Observations win over pasted labs
-    return { pid: p.id, text: text, results: evaluate(rules(), { text: text, structured: chart }) };
+    var text = (p.admission && p.admission.raw) || "", chart = valuesFromLabs(p.labs), c = cache[p.id], deltas = deltasFromSeries(seriesFromLabs(p.labs)), meds = medText(p);
+    if (c) {   // FHIR Observations / medications win over pasted labs; the pasted admission note is the fallback
+      var o = c.vals; Object.keys(o).forEach(function (k) { chart[k] = o[k]; });
+      Object.keys(c.dl || {}).forEach(function (k) { deltas[k] = c.dl[k]; });
+      if (c.meds) meds = c.meds + "\n" + meds;
+    }
+    var age = parseFloat(p.age); if (isFinite(age) && age >= 0 && age <= 120) chart.Age = age;
+    return { pid: p.id, text: text, results: evaluate(rules(), { text: text, meds: meds, structured: chart, deltas: deltas }) };
+  }
+  /* medication names as text: the notebook's pasted med list (string / array / {raw}) */
+  function medText(p) {
+    var m = p && (p.meds || p.medications); if (!m) return "";
+    if (typeof m === "string") return m;
+    if (Array.isArray(m)) return m.map(function (x) { return typeof x === "string" ? x : (x && (x.name || x.text || x.drug || x.med)) || ""; }).join("\n");
+    return typeof m === "object" ? String(m.raw || m.text || "") : "";
+  }
+  /* host.meds(p) may return names or FHIR MedicationRequest / MedicationStatement resources */
+  function fhirMedText(list) {
+    return (list || []).map(function (x) {
+      if (typeof x === "string") return x; if (!x) return "";
+      var cc = x.medicationCodeableConcept || {}, mr = x.medicationReference || {};
+      return cc.text || ((cc.coding || [])[0] || {}).display || mr.display || x.name || "";
+    }).join("\n");
   }
   function cardHtml(x) {
     var r = x.rule;
-    return '<div class="dwcard ' + (r.severity === "high" ? "high" : "watch") + '"><b>' + esc(r.title) + '</b><span class="dwbadge">' + (r.severity === "high" ? "HIGH" : "WATCH") + "</span>" + (root.CIHI ? root.CIHI.rulePill(r) : "") + "<div>" +
+    var cp = root.CIHI ? root.CIHI.rulePill(r) : "";
+    return '<div class="dwcard ' + (r.severity === "high" ? "high" : "watch") + '"><b>' + esc(r.title) + '</b><span class="dwbadge">' + (r.severity === "high" ? "HIGH" : "WATCH") + "</span>" + (cp || (r.category === "cihi_harm" ? '<span class="dwcihi" title="CIHI Harm Prevention">CIHI Harm</span>' : "")) + "<div>" +
       x.matches.map(function (m) { return '<span class="dwchip">Matched: ' + esc(m.label) + "</span>"; }).join("") + "</div>" +
       (r.watchFor ? "<div><b>Watch:</b> " + esc(r.watchFor) + "</div>" : "") + (r.action ? "<div><b>Action:</b> " + esc(r.action) + "</div>" : "") + "</div>";
   }
@@ -157,7 +276,8 @@
   function run() {
     var p = host.patient(); last = compute(p); paint(); if (!p || !host.fhir) return;
     var c = cache[p.id]; if (c && Date.now() - c.at < 60000) return;
-    Promise.resolve(host.fhir(p)).then(function (obs) { if (!obs) return; cache[p.id] = { at: Date.now(), vals: valuesFromObs(obs) }; if (host.patient() === p) { last = compute(p); paint(); if (host.changed) host.changed(); } }).catch(function () {});
+    Promise.all([Promise.resolve(host.fhir(p)), host.meds ? Promise.resolve(host.meds(p)).catch(function () { return null; }) : null]).then(function (res) {
+      var obs = res[0], ml = res[1]; if (!obs && !ml) return; cache[p.id] = { at: Date.now(), vals: valuesFromObs(obs), dl: deltasFromSeries(seriesFromObs(obs)), meds: fhirMedText(ml) }; if (host.patient() === p) { last = compute(p); paint(); if (host.changed) host.changed(); } }).catch(function () {});
   }
   function refresh(delay) { clearTimeout(T); T = setTimeout(run, delay == null ? 300 : delay); }
   function copy() {
@@ -177,12 +297,16 @@
       '<label>Title<input type="text" data-f="title" value="' + esc(r.title) + '"></label>' +
       '<label>Keywords (comma-separated, whole words / phrases in the admission note)<input type="text" data-f="keywords" value="' + esc((r.keywords || []).join(", ")) + '"></label>' +
       '<label>Thresholds (comma-separated, e.g. SBP &lt; 100, Na &lt; 125; vitals/labs: ' + esc(Object.keys(VARS).join(", ")) + ')<input type="text" data-f="thresholds" value="' + esc((r.thresholds || []).join(", ")) + '"></label><div class="bad" data-bad>' + (bad.length ? "Not understood (ignored): " + esc(bad.join(", ")) : "") + "</div>" +
+      '<label>Category<select data-f="category"><option value=""' + (r.category ? "" : " selected") + '>None</option><option value="cihi_harm"' + (r.category === "cihi_harm" ? " selected" : "") + ">CIHI Harm Prevention</option></select></label>" +
+      '<label>Context keywords (comma-separated; e.g. drug names. The "only when present" thresholds below fire only if one is in the note / meds)<input type="text" data-f="gate" value="' + esc((r.gate || []).join(", ")) + '"></label>' +
+      '<label>Thresholds that need a context keyword (comma-separated, e.g. K &lt; 3.5, Mg &lt; 0.70, Cr rise &gt;= 26.5)<input type="text" data-f="gatedThresholds" value="' + esc((r.gatedThresholds || []).join(", ")) + '"></label>' +
+      '<label>Keyword combinations (one per line: <code>a | b + c | d</code> = (a or b) AND (c or d); an item can be a threshold, e.g. Age &gt;= 75)<textarea rows="2" data-f="combos">' + esc((r.combos || []).join("\n")) + "</textarea></label>" +
       '<label>Watch for<textarea rows="2" data-f="watchFor">' + esc(r.watchFor) + '</textarea></label><label>Action<textarea rows="2" data-f="action">' + esc(r.action) + "</textarea></label></div>";
   }
   function editorBody() {
     return '<div class="dwrow"><b style="flex:1;font-size:15px">⚙ 24h Watch rules</b><button data-act="x" title="Close without saving">✕</button></div>' +
       '<div class="mut" style="font-size:12px">Rules run on the pasted admission note and the chart / pasted labs. Edits apply when you press Save. Decision support only: check local protocols.</div>' +
-      W.map(ruleHtml).join("") +
+      (function () { var seen = false; return W.map(function (r, i) { var h = ""; if (r.category === "cihi_harm" && !seen) { seen = true; h = '<div class="dwcat">CIHI Harm Prevention</div>'; } return h + ruleHtml(r, i); }).join(""); })() +
       '<div class="dwrow"><button data-act="add">+ Add New Rule</button><button data-act="export">Export JSON</button><label style="display:inline-flex;margin:0">Import JSON <input type="file" accept=".json,application/json" data-act="import" style="width:auto"></label><button data-act="reset">Reset to Defaults</button><span style="flex:1"></span><button data-act="x">Cancel</button><button class="pri" data-act="save">Save</button></div><div class="mut" id="dwMsg" style="font-size:12px;margin-top:4px"></div>';
   }
   function closeEditor() { var m = document.getElementById("dwModal"); if (m) m.remove(); W = null; document.removeEventListener("keydown", escKey, true); }
@@ -198,7 +322,8 @@
     var edit = function (e) {
       var row = e.target.closest && e.target.closest(".dwr"), f = e.target.dataset && e.target.dataset.f; if (!row || !f) return; var r = W[+row.dataset.i];
       if (f === "enabled") { r.enabled = e.target.checked; row.classList.toggle("off", !r.enabled); }
-      else if (f === "keywords" || f === "thresholds") { r[f] = e.target.value.split(",").map(function (x) { return x.trim(); }).filter(Boolean); if (f === "thresholds") { var b = invalidThresholds(r), el = row.querySelector("[data-bad]"); el.textContent = b.length ? "Not understood (ignored): " + b.join(", ") : ""; } }
+      else if (f === "combos") { r.combos = e.target.value.split(/\n/).map(function (x) { return x.trim(); }).filter(Boolean); var bc = invalidThresholds(r), ec = row.querySelector("[data-bad]"); ec.textContent = bc.length ? "Not understood (ignored): " + bc.join(", ") : ""; }
+      else if (f === "keywords" || f === "thresholds" || f === "gate" || f === "gatedThresholds") { r[f] = e.target.value.split(",").map(function (x) { return x.trim(); }).filter(Boolean); if (f === "thresholds" || f === "gatedThresholds") { var b = invalidThresholds(r), el = row.querySelector("[data-bad]"); el.textContent = b.length ? "Not understood (ignored): " + b.join(", ") : ""; } }
       else r[f] = e.target.value;
     };
     box.addEventListener("input", edit); box.addEventListener("change", function (e) { if (e.target.dataset.act === "import") return; edit(e); });
@@ -213,7 +338,7 @@
       else if (a === "add") { W.push(DR.sanitizeRule({ id: "custom-" + Date.now().toString(36), title: "New rule", severity: "watch", keywords: [], thresholds: [], watchFor: "", action: "" }, W.length)); redraw(); var rs = box.querySelectorAll(".dwr"), l = rs[rs.length - 1]; if (l) { l.scrollIntoView({ block: "center" }); var t = l.querySelector('[data-f="title"]'); t.focus(); t.select(); } }
       else if (a === "del") { var i = +e.target.closest(".dwr").dataset.i; W.splice(i, 1); redraw(); }
       else if (a === "export") { var blob = new Blob([DR.exportJson(W)], { type: "application/json" }), l2 = document.createElement("a"); l2.href = URL.createObjectURL(blob); l2.download = "decline-watch-rules.json"; l2.click(); setTimeout(function () { URL.revokeObjectURL(l2.href); }, 2000); }
-      else if (a === "reset") { if (!confirm("Reset to the 7 default rules? Your custom rules and edits will be lost (after you press Save).")) return; W = JSON.parse(JSON.stringify(DR.DEFAULT_DECLINE_RULES)); redraw(); msg("Defaults loaded. Press Save to keep them."); }
+      else if (a === "reset") { if (!confirm("Reset to the " + DR.DEFAULT_DECLINE_RULES.length + " default rules? Your custom rules and edits will be lost (after you press Save).")) return; W = JSON.parse(JSON.stringify(DR.DEFAULT_DECLINE_RULES)); redraw(); msg("Defaults loaded. Press Save to keep them."); }
       else if (a === "save") { var r2 = DR.saveDeclineRules(W); if (!r2.ok) { msg(r2.error); return; } closeEditor(); last = null; refresh(0); if (host.changed) host.changed(); host.toast("Watch rules saved (" + r2.rules.length + ")."); }
     });
   }

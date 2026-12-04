@@ -48,7 +48,7 @@
   var CSS = ".cihi-pill{position:relative;display:inline-block;font-size:10.5px;line-height:15px;padding:0 6px;margin:0 4px 2px 0;border:1px solid #e5e7eb;border-radius:9px;background:#f9fafb;color:#6b7280;cursor:help;white-space:nowrap;font-weight:500}" +
     ".cihi-pill:hover::after,.cihi-pill:focus::after{content:attr(data-tip);position:absolute;left:0;top:100%;z-index:50;margin-top:3px;width:max-content;max-width:280px;white-space:normal;background:#111827;color:#f9fafb;padding:5px 8px;border-radius:6px;font-size:11.5px;line-height:1.35;font-weight:400;box-shadow:0 2px 8px rgba(0,0,0,.25)}" +
     ".cihi-hint{display:block;font-size:11px;color:#9ca3af;user-select:none;-webkit-user-select:none;margin:2px 0 0 6px;flex-basis:100%}" +
-    "html.cihi-off .cihi-pill,html.cihi-off .cihi-hint{display:none!important}@media print{.cihi-pill,.cihi-hint{display:none!important}}";
+    "html.cihi-off .cihi-pill,html.cihi-off .cihi-hint,html.cihi-off .dwcihi{display:none!important}@media print{.cihi-pill,.cihi-hint{display:none!important}}";
   function injectCss() { try { var d = root.document; if (!d || d.getElementById("cihiCss")) { applyClass(); return; } var s = d.createElement("style"); s.id = "cihiCss"; s.textContent = CSS; d.head.appendChild(s); applyClass(); } catch (e) {} }
 
   var negated = function (t, m) { var pre = t.slice(Math.max(0, m.index - 25), m.index), cut = Math.max(pre.lastIndexOf("."), pre.lastIndexOf("\n")); return /\b(?:no|denies|without|nil|negative for|not|resolved|removed)\b/i.test(pre.slice(cut + 1)); };
