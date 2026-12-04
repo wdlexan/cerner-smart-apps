@@ -5,11 +5,25 @@
   const SOAP = {};
   const HEAD = /^\s*#\s*(.*)$/, SLINE = /^(\s*)([SOAP])\s*:(.*)$/;
   const IND = "  ";
+  /* CIHI: abnormalities found at admission (labs / baseline conditions) are Diagnosis Type 1, present on admission. Hospital-acquired ones (Type 2) are never auto-tagged. */
+  SOAP.POA_TAG = "[POA - Type 1]";
+  const TAG_RE = /\s*\[\s*POA\s*-\s*Type\s*1\s*\]/gi;
+  const POA_RE = /\b(?:hypo|hyper)(?:natr|kal|calc|magnes|phosphat|glyc|tension|capn|xem|xi|thyroid)\w*|\b(?:aki|acute kidney injury|acute renal failure|renal failure|ckd|chronic kidney disease|an[a]?emi\w*|delirium|dementia|cognitive impairment|encephalopathy|acidosis|alkalosis|dka|sepsis|bacter[a]?emia|pneumonia|cap|uti|urosepsis|cellulitis|leukocytosis|thrombocytopeni\w*|neutropeni\w*|coagulopathy|rhabdo\w*|dehydration|volume overload|hf|chf|copd|afib|atrial fibrillation|gi bleed|ugib|lgib|hypoxi\w*|elevated (?:troponin|creatinine|lactate|inr|lfts?))\b/i;
+  const HAC_RE = /\b(?:hospital[- ]acquired|nosocomial|iatrogenic|post[- ]?op(?:erative)?|post[- ]?admit|in[- ]hospital|hap|cauti|clabsi|pressure (?:injury|ulcer)|new since admission)\b/i;
+  /* a problem title that names an admission / baseline abnormality and is not marked hospital-acquired */
+  SOAP.isPoaType1 = (title) => { const t = String(title || "").replace(TAG_RE, " "); return !!t.trim() && POA_RE.test(t) && !HAC_RE.test(t); };
+  /* "Hyponatremia (Na 119)" -> "Hyponatremia (Na 119) [POA - Type 1]"; never doubles the tag, never tags Post-Admit / hospital-acquired titles */
+  SOAP.tagPoa = (title) => { const t = String(title || ""); if (!t.trim() || TAG_RE.test(t)) { TAG_RE.lastIndex = 0; return t; } TAG_RE.lastIndex = 0; return SOAP.isPoaType1(t) ? t.replace(/\s+$/, "") + " " + SOAP.POA_TAG : t; };
+  /* unedited stewardship prompts from the diagnosis templates ("- [ ] ..." lines, inline "[Stop Date: ___ | Day _/_]") are dropped by prune(); a ticked "[x]" line or a filled-in prompt stays */
+  const PROMPT_RE = /^\s*(?:[-•*]\s*)?\[ \]\s*(?:⚠\s*)?(?:PPI\b|Review\/Hold FRIDs|Orthostatic vitals|Bladder scan \/ Bowel protocol|Hip protectors \/ PT mobility|\[Sick-Day Hold:|\[Target K\+)/i;
+  const STOP_RE = /[ \t]*\[Stop Date: ___ \| Day _\/_\]/g;
+  SOAP.PROMPT_RE = PROMPT_RE;
   /* "Severe hypotonic hyponatremia (Na 119)" -> { name, detail: "Na 119" }; "(POA)" / "(Post-Admit)" tags are dropped */
   SOAP.split = function (title) {
     let t = String(title || "").replace(/\s+/g, " ").trim().replace(/:\s*$/, ""); const det = [];
+    const poa1 = TAG_RE.test(t); TAG_RE.lastIndex = 0; t = t.replace(TAG_RE, "");
     t = t.replace(/\s*\(([^()]*)\)/g, (m, g) => { if (/^\s*(?:POA|post[- ]?admit)\s*$/i.test(g)) return ""; det.push(g.trim()); return ""; }).replace(/\s+/g, " ").trim();
-    return { name: t, detail: det.filter(Boolean).join("; ") };
+    return { name: t, detail: det.filter(Boolean).join("; "), ...(poa1 ? { poa1: true } : {}) };
   };
   /* heading text before the first colon that is not inside parentheses */
   function headParts(line) {
@@ -19,9 +33,9 @@
   }
   SOAP.lines = function (title, o) {
     const sp = SOAP.split(title); o = o || {};
-    return [IND + "S: ", IND + "O: " + sp.detail, IND + "A: " + sp.name + (sp.name ? " (" + (o.poa === false ? "Post-Admit" : "POA") + ")" : ""), IND + "P: "].join("\n");
+    return [IND + "S: ", IND + "O: " + sp.detail, IND + "A: " + sp.name + (sp.name ? " (" + (o.poa === false ? "Post-Admit" : "POA") + ")" + (o.poa !== false && (sp.poa1 || SOAP.isPoaType1(sp.name)) ? " " + SOAP.POA_TAG : "") : ""), IND + "P: "].join("\n");
   };
-  const defaultA = (val, name) => { const m = /^(.*?)\s*\((?:POA|post[- ]?admit)\)\s*$/i.exec(val.trim()); if (!m) return false; const n = m[1].trim().toLowerCase(); return !n || n === String(name || "").toLowerCase(); };
+  const defaultA = (val, name) => { const m = /^(.*?)\s*\((?:POA|post[- ]?admit)\)(?:\s*\[\s*POA\s*-\s*Type\s*1\s*\])?\s*$/i.exec(val.trim()); if (!m) return false; const n = m[1].trim().toLowerCase(); return !n || n === String(name || "").toLowerCase(); };
   /* blocks: [{h: headingIndex, from, to}] (to exclusive = next heading) */
   function blocks(ls) { const hs = []; ls.forEach((l, i) => { if (HEAD.test(l)) hs.push(i); }); return hs.map((h, k) => ({ h, to: k + 1 < hs.length ? hs[k + 1] : ls.length })); }
   /* add the S/O/A/P lines that are missing under each "# heading"; filled text is never changed */
@@ -29,7 +43,7 @@
     const ls = String(text || "").split("\n"); const bl = blocks(ls); let out = ls.slice();
     for (let k = bl.length - 1; k >= 0; k--) {
       const b = bl[k], hp = headParts(ls[b.h]); if (!hp || !hp.title) continue; if (only && !only(hp.title)) continue;
-      const sp = SOAP.split(hp.title), want = { S: IND + "S: ", O: IND + "O: " + sp.detail, A: IND + "A: " + sp.name + (sp.name ? " (POA)" : ""), P: IND + "P: " };
+      const sp = SOAP.split(hp.title), want = { S: IND + "S: ", O: IND + "O: " + sp.detail, A: IND + "A: " + sp.name + (sp.name ? " (POA)" + (sp.poa1 || SOAP.isPoaType1(sp.name) ? " " + SOAP.POA_TAG : "") : ""), P: IND + "P: " };
       const idx = {}; for (let i = b.h + 1; i < b.to; i++) { const m = SLINE.exec(ls[i]); if (m && idx[m[2]] == null) idx[m[2]] = i; }
       const order = ["S", "O", "A", "P"], add = []; // [position, line]
       order.forEach((L, oi) => { if (idx[L] != null) return;
@@ -43,7 +57,7 @@
   };
   /* drop empty S/O/A/P lines; a block whose SOAP lines are all empty (A may be the untouched default) loses them all */
   SOAP.prune = function (text) {
-    const ls = String(text || "").split("\n"), kill = {}; const bl = blocks(ls);
+    const ls = String(text || "").split("\n").filter((l) => !PROMPT_RE.test(l)).map((l) => l.replace(STOP_RE, "")), kill = {}; const bl = blocks(ls);
     const firstH = bl.length ? bl[0].h : ls.length;
     for (let i = 0; i < firstH; i++) { const m = SLINE.exec(ls[i]); if (m && !m[3].trim()) kill[i] = 1; }
     bl.forEach((b) => { const hp = headParts(ls[b.h]) || { title: "" }, name = SOAP.split(hp.title).name, rows = [];
