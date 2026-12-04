@@ -158,7 +158,7 @@ table.mt tr.mchg td{background:#fdecea}
 </style>
 <script src="../../shared/guidelines-data.js?v=20261203zd"></script>
 <script src="../../shared/guideline-drawer.js?v=20261203zt"></script>
-<script src="../../js/diagnosis-templates.js?v=20261203d"></script>
+<script src="../../js/diagnosis-templates.js?v=20261204p"></script>
 <script src="../../js/usage-learning.js?v=20261203zs"></script>
 <script src="../../js/oe-handoff.js?v=20261203zs"></script>
 <script src="../../js/module-deep-links.js?v=20261203zu"></script>
@@ -166,7 +166,7 @@ table.mt tr.mchg td{background:#fdecea}
 <script src="../../js/paste-router.js?v=20261203zy"></script>
 <script src="../../js/hah-pathways.js?v=20261203a"></script>
 <script src="../../js/round-workflow.js?v=20261204g"></script>
-<script src="../../js/soap-scaffold.js?v=20261204g"></script>
+<script src="../../js/soap-scaffold.js?v=20261204p"></script>
 <script src="../../js/exam-bridge.js?v=20261204l"></script>
 <script src="../../js/diagnostic-timeout.js?v=20261204m"></script>
 <script src="../dx/dx.js?v=20261204n"></script>
@@ -1322,6 +1322,7 @@ function parseNote(text,opts){
     problems.length&&('Impression / plan:\n'+problems.map(p=>'- '+p.text+(p.plan?' — '+p.plan:'')).join('\n')),
     apAdminLines(apLines).length&&('Disposition / length of stay:\n'+apAdminLines(apLines).map(l=>'- '+l).join('\n'))
   ].filter(Boolean).join('\n');
+  if(window.SOAP&&SOAP.tagPoa)problems.forEach(x=>{if(x&&x.text)x.text=SOAP.tagPoa(x.text);});   // CIHI: admission / baseline abnormalities carry [POA - Type 1]
   return {age,sex,code,oneLiner,summary,problems,abx,meds,labs,allergies:trunc(j('allergies'),150),cc:trunc(j('cc'),150),found:Object.keys(sec).filter(k=>k!=='pre'&&sec[k].length)};
 }
 
@@ -1464,11 +1465,11 @@ function notesProblems(text){const out=[];let cur=null;
     if(m||h){flush();cur={text:(m||h)[1],plan:m&&m[2].trim()&&!/\[_+\]/.test(m[2])?[m[2].trim()]:[]};return;}
     if(!cur)return;const t=l.trim();
     if(!t||/^(?:S|O|A\/P|Pending|To do)\s*:/i.test(t)||/^(?:hospital day|most\b|dispo)/i.test(t)){flush();return;}
-    if(/\[_+\]/.test(t)||tplStaticLine(t))return;cur.plan.push(t.replace(/^[-•*]\s*/,''));});flush();
+    if(/\[_+\]/.test(t)||tplStaticLine(t)||/^[-•*]?\s*\[ \]/.test(t))return;cur.plan.push(t.replace(/^[-•*]\s*/,'').replace(/\s*\[Stop Date: ___ \| Day _\/_\]/g,''));});flush();
   if(out.length||typeof parseNote!=='function')return out;
   try{return parseNote(text).problems.filter(x=>x&&x.text&&!/^(?:yesterday|plan\b|pending|to do|hospital day|dispo)/i.test(x.text)).map(x=>({text:x.text,plan:cleanProbPlan(x.plan)}));}catch(e){return [];}}
 const PROB_ABBR=[[/\b(?:aki|arf)\b/g,'kidney injury'],[/\b(?:chf|hf|hfref|hfpef)\b/g,'heart failure'],[/\b(?:cap|hap|vap)\b/g,'pneumonia'],[/\buti\b/g,'urinary tract infection'],[/\b(?:htn)\b/g,'hypertension'],[/\b(?:t2dm|t1dm|dm2|dm)\b/g,'diabetes'],[/\b(?:afib|a fib|af)\b/g,'atrial fibrillation'],[/\bckd\b/g,'chronic kidney disease'],[/\bcopd\b/g,'chronic obstructive pulmonary disease'],[/\bgib\b/g,'gi bleed'],[/\bdvt\b/g,'deep vein thrombosis'],[/\b(?:ards)\b/g,'respiratory distress']];
-const probKey=t=>PROB_ABBR.reduce((a,[re,to])=>a.replace(re,to),String(t||'').toLowerCase().replace(/[.\/]/g,' ')).replace(/\(.*?\)/g,' ').replace(/[^a-z0-9 ]+/g,' ').replace(/\b(?:the|of|and|with|on|due|to|a|an|acute|chronic|new|known|history|hx|possible|likely)\b/g,' ').replace(/\s+/g,' ').trim();
+const probKey=t=>PROB_ABBR.reduce((a,[re,to])=>a.replace(re,to),String(t||'').toLowerCase().replace(/\[\s*poa[^\]]*\]/g,' ').replace(/[.\/]/g,' ')).replace(/\(.*?\)/g,' ').replace(/[^a-z0-9 ]+/g,' ').replace(/\b(?:the|of|and|with|on|due|to|a|an|acute|chronic|new|known|history|hx|possible|likely)\b/g,' ').replace(/\s+/g,' ').trim();
 function probMatch(a,b){const x=probKey(a),y=probKey(b);if(!x||!y)return false;if(x===y)return true;
   const wb=(h,n)=>n.length>=4&&(' '+h+' ').includes(' '+n+' ');if(wb(x,y)||wb(y,x))return true;
   const tx=new Set(x.split(' ').filter(w=>w.length>=3)),ty=new Set(y.split(' ').filter(w=>w.length>=3));if(!tx.size||!ty.size)return false;

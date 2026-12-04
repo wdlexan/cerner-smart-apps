@@ -12,6 +12,8 @@
         "- Diuresis: furosemide [__] mg IV [__]; target net [__] L/day; switch to PO when [__]",
         "- Monitor: daily weights, strict I/O, lytes + Cr daily: K [__], Mg [__], Cr [__]",
         "- GDMT: ACEi/ARB/ARNI [__], beta-blocker [__], MRA [__], SGLT2i [__]; hold if [__]",
+        "- [ ] [Sick-Day Hold: SGLT2i / ACEi-ARB / NSAID]",
+        "- [ ] [Target K+ >= 4.0, Mg2+ >= 0.85]",
         "- Tests: troponin [__], BNP / NT-proBNP [__], ECG [__], echo [__]",
         "- Plan: 2 g Na diet, fluid limit [__]; dry weight [__]; HF clinic follow-up [__]"].join("\n") },
     { id: "copd", title: "COPD Exacerbation", category: "Respiratory",
@@ -29,7 +31,8 @@
       body: [
         "- Presentation: cough / fever / dyspnea x[__] d; CXR [__]; CURB-65 [__]",
         "- Resp: SpO2 [__]% on [__]; temp curve [__]",
-        "- Antibiotics: [__] day [__]/[__] (IV to PO when afebrile, stable, eating)",
+        "- Antibiotics: [__] day [__]/[__] [Stop Date: ___ | Day _/_] (IV to PO when afebrile, stable, eating)",
+        "- [ ] PPI check: if a PPI is listed without a GI bleed / ulcer indication, stop or de-prescribe",
         "- Micro: blood cx [__], sputum [__], urine Ag (Legionella / pneumococcus) [__], resp viral [__]",
         "- Monitor: WBC [__], O2 requirement; repeat CXR if not improving",
         "- Complications: effusion / empyema [__], sepsis [__]",
@@ -39,7 +42,8 @@
       body: [
         "- Source: [cystitis / pyelonephritis / CAUTI / urosepsis]; symptoms [__]; sepsis features [__]",
         "- Labs: UA [__], urine cx [__], blood cx [__], lactate [__], Cr [__]",
-        "- Antibiotics: [__] day [__]/[__]; adjust to susceptibilities [__]; prior resistant organism (ESBL) [__]",
+        "- Antibiotics: [__] day [__]/[__] [Stop Date: ___ | Day _/_]; adjust to susceptibilities [__]; prior resistant organism (ESBL) [__]",
+        "- [ ] PPI check: if a PPI is listed without a GI bleed / ulcer indication, stop or de-prescribe",
         "- Obstruction / no response by 48-72 h: renal US or CT [__]; catheter [__]",
         "- Fluids [__]; renal dosing [__]",
         "- Plan: IV to PO when [__]; total [__] days; catheter removal [__]; dispo [__]"].join("\n") },
@@ -51,6 +55,8 @@
         "- Workup: UA + sediment [__], urine lytes / FeNa / FeUrea [__], bladder scan / renal US [__]",
         "- Mgmt: fluids [__]; hold ACEi / ARB / NSAIDs / metformin / diuretics [__]; renally dose meds [__]",
         "- Monitor: daily Cr, K, HCO3; strict I/O; daily weights",
+        "- [ ] [Sick-Day Hold: SGLT2i / ACEi-ARB / NSAID]",
+        "- [ ] [Target K+ >= 4.0, Mg2+ >= 0.85]",
         "- RRT indications (refractory K, acidosis, volume, uremia): [__]",
         "- Plan: nephrology if [__]; repeat Cr before discharge [__]"].join("\n") },
     { id: "delirium", title: "Acute Delirium", category: "Neurology / Psych",
@@ -61,7 +67,21 @@
         "- Workup: vitals + glucose, lytes / Ca, CBC, UA, ECG / CXR [__]; CT head if focal / fall [__]",
         "- Non-drug: reorient, glasses / hearing aids, sleep hygiene, mobilize, family at bedside, avoid restraints",
         "- Meds: stop deliriogenic drugs [__]; antipsychotic only if danger to self / others [__]",
+        "- [ ] Review/Hold FRIDs (opioids, benzos, anticholinergics, sedatives, antipsychotics)",
+        "- [ ] Orthostatic vitals",
+        "- [ ] Bladder scan / Bowel protocol",
+        "- [ ] Hip protectors / PT mobility",
         "- Plan: capacity [__]; cognitive follow-up / dispo [__]"].join("\n") },
+    { id: "falls", title: "Falls / High Fall Risk", category: "Neurology / Psych",
+      keywords: ["falls", "fall risk", "recurrent falls", "post-fall", "fell"],
+      body: [
+        "- Event: mechanism [__]; syncope / prodrome [__]; head strike [__]; on anticoagulant [__]; injuries [__]",
+        "- Workup: orthostatics, glucose, ECG [__]; CT head / c-spine if indicated [__]; hip / limb imaging [__]",
+        "- [ ] Review/Hold FRIDs (opioids, benzos, anticholinergics, sedatives, antipsychotics)",
+        "- [ ] Orthostatic vitals",
+        "- [ ] Bladder scan / Bowel protocol",
+        "- [ ] Hip protectors / PT mobility",
+        "- Plan: bed alarm / fall bundle [__]; vitamin D / bone health [__]; PT / OT [__]; home safety / dispo [__]"].join("\n") },
     { id: "gib", title: "Upper/Lower GI Bleed", category: "Gastroenterology",
       keywords: ["gib", "gi bleed", "ugib", "lgib", "melena", "hematochezia"],
       body: [
@@ -87,7 +107,8 @@
       body: [
         "- Site / size [__]; borders marked [__]; onset [__]; purulence / abscess [__]; systemic signs [__]",
         "- Risk: DM [__], edema / venous disease [__]; necrotizing features (pain out of proportion, crepitus, bullae) [__]; bone involvement [__]",
-        "- Antibiotics: [__] day [__]/[__]; MRSA coverage if [__]",
+        "- Antibiotics: [__] day [__]/[__] [Stop Date: ___ | Day _/_]; MRSA coverage if [__]",
+        "- [ ] PPI check: if a PPI is listed without a GI bleed / ulcer indication, stop or de-prescribe",
         "- Care: elevate, mark borders, I&D if abscess [__]; blood cx if febrile / systemic [__]",
         "- Imaging: US for abscess [__]; XR / MRI if bone concern [__]",
         "- Plan: IV to PO when improving [__]; total [__] days; edema / skin care [__]; follow-up [__]"].join("\n") },
@@ -107,7 +128,8 @@
       body: [
         "- Febrile Neutropenia (ANC: [__], Tmax: [__]): MASCC Score [__]/26 ([__]).",
         "- Workup: Blood cultures x2 sets (peripheral + line lumens), urine culture, lactate, CXR pending/reviewed.",
-        "- Plan: Empiric antipseudomonal IV therapy ([__]), daily CBC/diff, strict neutropenic precautions (no rectal exams/temps/suppositories), monitor for count recovery."].join("\n") },
+        "- Plan: Empiric antipseudomonal IV therapy ([__]), daily CBC/diff, strict neutropenic precautions (no rectal exams/temps/suppositories), monitor for count recovery. [Stop Date: ___ | Day _/_]",
+        "- [ ] PPI check: if a PPI is listed without a GI bleed / ulcer indication, stop or de-prescribe"].join("\n") },
     { id: "pe", title: "Pulmonary Embolism (2026 AHA/ACC category A-E + R)", category: "Respiratory",
       referenceLabel: "2026 AHA/ACC PE Categories (A\u2013E)", referenceUrl: "./pe-categories.html",
       keywords: ["pulmonary embolism", "pulmonary embolus", "pulmonary emboli", "ctpa", "saddle embolus"],
@@ -333,8 +355,8 @@
     return String(body).split("\n").map((l) => (/^- GDMT:/.test(l) ? line : l)).join("\n");
   }
   /* ---------- populateTemplate: fill [__] blanks from the admission note + FHIR chart data ---------- */
-  const BLANK = /\[(?:__|[^\[\]]*\/[^\[\]]*)\]/g;                       // "[__]" or a choice such as "[HFrEF / HFpEF]"
-  const countBlanks = (t) => (String(t).match(BLANK) || []).length;
+  const BLANK = /\[(?!Stop Date:|Sick-Day Hold:|Target K\+)(?:__|[^\[\]]*\/[^\[\]]*)\]/g;                       // "[__]" or a choice such as "[HFrEF / HFpEF]"
+  const countBlanks = (t) => (String(t).replace(/^- \[ \].*$/gm, "").match(BLANK) || []).length;   // "- [ ] ..." stewardship prompts are checkable lines, not blanks
   const fillBlanks = (line, vals) => { let i = 0; return line.replace(BLANK, (m) => { const v = vals[i++]; return v == null || v === "" ? m : String(v); }); };
   const numOf = (x) => parseFloat(String(x).replace(/,/g, ""));
   const cleanNum = (n) => String(+n.toFixed(1));
@@ -786,6 +808,20 @@
     { re: /^- Febrile Neutropenia \(ANC:/, vals: (c) => (c.l1 ? [c.anc, c.tmax, c.score, c.risk] : [null, null, null, null]) },
     { re: /^- Plan: Empiric antipseudomonal/, vals: (c) => [c.abx] }
   ];
+  /* Infection / antibiotic templates carry a "PPI check" prompt: with a med list, it is dropped unless a PPI is listed without a GI bleed / ulcer indication (then it names the drug) */
+  const PPI_TEMPLATES = ["cap", "uti", "cellulitis", "fn"], PPI_RE = /\b(pantoprazole|omeprazole|esomeprazole|lansoprazole|rabeprazole|dexlansoprazole|pantoloc|losec|nexium|PPI)\b/i;
+  const PPI_INDICATION_RE = /\b(?:gi bleed\w*|g\.?i\.? hemorrhage|ugib|lgib|melena|hematemesis|hematochezia|(?:peptic|gastric|duodenal|stomach)?\s*ulcers?|pud|h\.? ?pylori|varic\w+|barrett\w*|zollinger)\b/i;
+  function ppiStewardship(body, id, ctx) {
+    if (PPI_TEMPLATES.indexOf(id) < 0) return body;
+    const fd = (ctx && ctx.fhirData) || {}, fhirNames = (fd.meds || []).map((x) => (x && ((x.medicationCodeableConcept && (x.medicationCodeableConcept.text || ((x.medicationCodeableConcept.coding || [])[0] || {}).display)) || (x.medicationReference && x.medicationReference.display))) || "").join("\n"),
+      meds = fhirNames + "\n" + String(ctx.medText || "") + "\n" + String(ctx.admissionText || ""), ind = PPI_INDICATION_RE.test(String(ctx.admissionText || "") + "\n" + String(ctx.problemListText || "") + "\n" + String(ctx.medText || "")),
+      m = PPI_RE.exec(meds), listKnown = !!(ctx.medListPresent || fhirNames.trim() || String(ctx.medText || "").trim() || String(ctx.admissionText || "").trim());
+    return String(body).split("\n").map((l) => {
+      if (!/^- \[ \] PPI check:/.test(l)) return l;
+      if (m && !ind) return "- [ ] ⚠ PPI listed (" + m[1].toLowerCase() + ") without GI bleed / ulcer indication: stop or de-prescribe?";
+      return listKnown ? null : l;
+    }).filter((l) => l !== null).join("\n");
+  }
   /* populateTemplate(templateBody, { templateId, admissionText, problemListText, fhirData: { observations, meds }, medText, medListPresent, now })
      Fills the blanks it can find (CHF today) and leaves every other [__] untouched so the clinician can see what is still missing. */
   function populateTemplate(body, ctx) {
@@ -799,6 +835,7 @@
       out = String(body).split("\n").map((l) => { const sl = PE_SLOTS.find((x) => x.re.test(l)); if (!sl || countBlanks(l) !== sl.vals({}).length) return l; return fillBlanks(l, sl.vals(c)); }).join("\n"); }
     else if (id === "fn") { const c = fnContext(ctx); c.l1 = true;
       out = String(body).split("\n").map((l) => { const sl = FN_SLOTS.find((x) => x.re.test(l)); if (!sl || countBlanks(l) !== sl.vals({}).length) return l; return fillBlanks(l, sl.vals(c)); }).join("\n"); }
+    out = ppiStewardship(out, id, ctx);
     // any template: {{tokens}}; "Label [__]" only for custom / edited templates (the stock bodies keep their own fill rules and stay as written)
     const def = DIAGNOSIS_TEMPLATES.find((t) => t.id === id), stock = !!def && def.body === body;
     if (!/\{\{/.test(out) && stock) return out;

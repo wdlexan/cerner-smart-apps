@@ -2,8 +2,8 @@ const S=require("../js/soap-scaffold.js"),C=require("../js/cmg-proxy.js"),assert
 // SOAP
 assert.deepStrictEqual(S.split("Severe hypotonic hyponatremia (Na 119)"),{name:"Severe hypotonic hyponatremia",detail:"Na 119"});
 const e=S.ensure("# Severe hypotonic hyponatremia (Na 119):\n- fluid restrict\n# AKI:\n  S: better\n  P: ");
-assert(/  O: Na 119\n  A: Severe hypotonic hyponatremia \(POA\)\n  P: \n- fluid restrict/.test(e));
-assert(/  S: better\n  O: \n  A: AKI \(POA\)\n  P: /.test(e));
+assert(/  O: Na 119\n  A: Severe hypotonic hyponatremia \(POA\) \[POA - Type 1\]\n  P: \n- fluid restrict/.test(e));
+assert(/  S: better\n  O: \n  A: AKI \(POA\) \[POA - Type 1\]\n  P: /.test(e));
 assert.strictEqual(S.ensure(e),e,"idempotent");
 const p=S.prune(e);assert(!/^\s*[SOAP]:\s*$/m.test(p));assert(/  S: better/.test(p));assert(/  O: Na 119/.test(p));
 assert.strictEqual(S.prune("# X:\n  S: \n  O: \n  A: X (POA)\n  P: \n- b"),"# X:\n- b");
@@ -21,3 +21,31 @@ const r=C.roster([pt,{age:50,admission:{raw:"x"}}]);assert(/Total patients: 2/.t
 assert.strictEqual(C.level(0),0);assert.strictEqual(C.level(9),4);
 assert.strictEqual(C.refresh(pt,"d"),true);assert.strictEqual(C.refresh(pt,"d2"),false);
 console.log("soap + cmg tests ok");
+
+// POA Type 1 auto-tag + stewardship prompt pruning
+{
+  const assert2 = require("assert"), S2 = require("../js/soap-scaffold.js"), T2 = require("../js/diagnosis-templates.js");
+  assert2.strictEqual(S2.tagPoa("Hyponatremia (Na 119)"), "Hyponatremia (Na 119) [POA - Type 1]");
+  assert2.strictEqual(S2.tagPoa(S2.tagPoa("AKI")), "AKI [POA - Type 1]");
+  assert2.strictEqual(S2.tagPoa("Chronic anemia"), "Chronic anemia [POA - Type 1]");
+  assert2.strictEqual(S2.tagPoa("Hospital-acquired pneumonia"), "Hospital-acquired pneumonia");
+  assert2.strictEqual(S2.tagPoa("Disposition planning"), "Disposition planning");
+  assert2(/A: AKI \(POA\) \[POA - Type 1\]/.test(S2.lines("AKI (Cr 190)")) && !/Type 1/.test(S2.lines("AKI", { poa: false })));
+  assert2.deepStrictEqual(S2.split("AKI [POA - Type 1]"), { name: "AKI", detail: "", poa1: true });
+  assert2.strictEqual(S2.prune("# AKI [POA - Type 1]:\n  S: \n  O: \n  A: AKI (POA) [POA - Type 1]\n  P: "), "# AKI [POA - Type 1]:");   // untouched default A with the tag still prunes
+  // every stewardship prompt line in the stock templates is pruned when untouched, kept when ticked or filled in
+  ["delirium", "falls", "cap", "uti", "cellulitis", "fn", "chf", "aki"].forEach((id) => {
+    const body = T2.getAllTemplates().find((t) => t.id === id).body, pr = body.split("\n").filter((l) => /^- \[ \]/.test(l));
+    assert2(pr.length >= 1, id + " has prompt lines");
+    const out = S2.prune("# X:\n  S: x\n" + body); pr.forEach((l) => assert2(!out.includes(l), id + " pruned: " + l));
+    assert2(S2.prune("- [x] Orthostatic vitals").includes("[x] Orthostatic vitals"));
+  });
+  assert2.strictEqual(S2.prune("- Antibiotics: ceftriaxone day 2/5 [Stop Date: ___ | Day _/_]"), "- Antibiotics: ceftriaxone day 2/5");
+  assert2(S2.prune("- Antibiotics: ceftriaxone day 2/5 [Stop Date: Dec 9 | Day 2/5]").includes("Dec 9"));
+  // PPI flag
+  const cap = T2.getAllTemplates().find((t) => t.id === "cap"), pop = (ctx) => T2.populateTemplate(cap.body, Object.assign({ templateId: "cap" }, ctx));
+  assert2(/⚠ PPI listed \(pantoprazole\) without GI bleed/.test(pop({ admissionText: "Meds: pantoprazole 40 mg daily, ramipril" })));
+  assert2(!/PPI/.test(pop({ admissionText: "Meds: pantoprazole 40 mg daily. Hx peptic ulcer disease" })) && !/PPI/.test(pop({ admissionText: "Meds: ramipril 5 mg daily" })));
+  assert2(/PPI check:/.test(pop({})));
+  console.log("ok  POA Type 1 + stewardship prompts");
+}
