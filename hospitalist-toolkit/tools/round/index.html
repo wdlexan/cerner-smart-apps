@@ -113,6 +113,7 @@ label.f input,label.f select,label.f textarea{font-size:14px}
 #datapanel{background:#fff;border-bottom:1px solid var(--line);padding:10px 14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 #toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#1d2a33;color:#fff;padding:8px 14px;border-radius:6px;z-index:10}
 @media(max-width:760px){.wrap{flex-direction:column}aside{width:auto;border-right:0;border-bottom:1px solid var(--line);max-height:45vh}}
+.mcbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 6px}.mctog{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}.mctog button{border:0;border-radius:0;margin:0;padding:2px 10px;font-size:12.5px;background:var(--card);cursor:pointer}.mctog button.on{background:#0b6bcb;color:#fff}.dupw{display:inline-block;font-size:11.5px;padding:1px 8px;border-radius:9px;background:var(--ambbg);color:var(--amb);border:1px solid #f0d28a}.mtag{font-size:10.5px;color:var(--mut);border:1px solid var(--line);border-radius:8px;padding:0 5px;margin-left:3px}
 .mgrp{border:1px solid var(--line);border-radius:6px;padding:4px 8px 6px;margin:6px 0}
 .mgrp.inpt{background:#fffbe6;border-color:#f0e2a8}
 .mgh{font-size:17px;font-weight:700;color:var(--ink);margin:2px 0 2px}
@@ -176,6 +177,7 @@ table.mt tr.mchg td{background:#fdecea}
 <script src="../dx/dx.js?v=20261204v"></script>
 <script src="../../js/dx-notebook.js?v=20261204n"></script>
 <script src="../../js/cmg-proxy.js?v=20261204g"></script>
+<script src="../../js/med-classes.js?v=20261205d"></script>
 <script src="../../js/cihi-pearls.js?v=20261204p"></script>
 <script src="../../js/escalation-rules.js?v=20261204a"></script>
 <script src="../../js/escalation-ui.js?v=20261204y"></script>
@@ -499,6 +501,7 @@ function fillDischargeMeds(){const p=curP();const r=compareMeds(p.admission.meds
   r.newIn.forEach(m=>add('Started',mname(m)+' '+mdesc(m),'New in hospital — continue at discharge?'));
   save();renderMain();toast(`Refreshed: ${n} change${n===1?'':'s'} from the med lists${kept?`, ${kept} line${kept===1?'':'s'} you typed kept`:''}.`+(n?' Review each line.':' Home and inpatient lists match.'));}
 let MOPEN={};
+function mcView(v){if(window.MC)MC.setMode(v);renderMain();}
 function addMed(g){const p=curP();const m=TPL['admission.meds']();m.group=g;p.admission.meds.push(m);save();renderMain();
   const el=document.querySelector(`[data-l="admission.meds"][data-i="${p.admission.meds.length-1}"][data-k="name"]`);if(el)el.focus();}
 /* IV fluids: normal saline, RL, D5W, Plasma-Lyte, 2/3-1/3, KCl in NS, bicarb drip … (not flushes / locks) */
@@ -1956,7 +1959,7 @@ admission(p){const d=p.admission.detected;const conds=detectConds(p);
 meds(p){tidyMeds(p);const ms=p.admission.meds;
   const noBpmh=/BPMH not completed|No active home medications|No home medications documented/i.test(p.admission.raw||'')&&!ms.some(m=>isHomeG(m.group));const groups=[...new Set(ms.map(m=>m.group||''))];
   const DCO=[['Continue','Continue'],['Stopped','Stopped'],['Dose changed','Dose changed'],['Held — restart later','Held'],['New this admission','New']];
-  const row=(m,i)=>`<tr class="${m.dc&&m.dc!=='Continue'?'mchg':''}"><td class="mn">${m.added&&!m.nameSet?L('admission.meds',i,'name',m.name,'Medication name','text','med grow','size="26" data-r="1"'):`<b>${esc(m.name.replace(/\s*\((.*?)\)/,(x,y)=>' ('+y+')'))}</b>`}${(m.cls||[]).map(c=>` <span class="badge ${/Anticoag|Opioid|Benzo|Insulin|Antipsych/.test(c)?'red':''}">${esc(c)}</span>`).join('')}</td>
+  const row=(m,i,tag)=>`<tr class="${m.dc&&m.dc!=='Continue'?'mchg':''}"><td class="mn">${m.added&&!m.nameSet?L('admission.meds',i,'name',m.name,'Medication name','text','med grow','size="26" data-r="1"'):`<b>${esc(m.name.replace(/\s*\((.*?)\)/,(x,y)=>' ('+y+')'))}</b>`}${(m.cls||[]).map(c=>` <span class="badge ${/Anticoag|Opioid|Benzo|Insulin|Antipsych/.test(c)?'red':''}">${esc(c)}</span>`).join('')}${window.MC&&MC.isHeld(m)?' <span class="badge amb" title="Held in hospital — reassess before discharge">HELD</span>':''}${tag||''}</td>
       <td class="md">${L('admission.meds',i,'dose',m.dose,'dose','text','med','size="13" data-r="1" title="Dose — edit if wrong"')}${L('admission.meds',i,'route',m.route,'route','text','med','size="6" data-r="1"')}${L('admission.meds',i,'freq',String(m.freq||'').replace(/,?\s*PRN\b/i,''),'how often','text','med','size="14" data-r="1"')}<label class="mut" style="font-size:12px;white-space:nowrap"><input type="checkbox" data-l="admission.meds" data-i="${i}" data-k="prn" ${m.prn?'checked':''}> PRN</label>${m.edited?' <span class="badge" title="You changed this line">edited</span>':''}</td>
       <td class="mx">${LS('admission.meds',i,'dc',DCO,m.dc||'Continue')}${m.dc&&m.dc!=='Continue'?L('admission.meds',i,'why',m.why||'','Reason','text','','size="14"'):''}${X('admission.meds',i)}</td></tr>`;
   const ivf=ms.map((m,i)=>({m,i})).filter(o=>isIVF(o.m));const ivfIdx=new Set(ivf.map(o=>o.i));
@@ -1969,6 +1972,15 @@ meds(p){tidyMeds(p);const ms=p.admission.meds;
       ${sch.length?`<div class="msub">Scheduled (${sch.length})</div><table class="mt">${sch.map(o=>row(o.m,o.i)).join('')}</table>`:''}
       ${prn.length?`<div class="msub">PRN (${prn.length})</div><table class="mt">${prn.map(o=>row(o.m,o.i)).join('')}</table>`:''}
       <button class="sm" style="margin-top:4px" onclick="addMed('${esc(g)}')">+ Add ${inpt?'inpatient':g?esc(g.toLowerCase()):''} med</button></details>`;};
+  const mcOn=!!window.MC&&MC.getMode()==='class';
+  const abxN=(p.abx||[]).map(a=>a.drug);
+  const classBlock=()=>{const items=ms.map((m,i)=>({m,i})).filter(o=>!ivfIdx.has(o.i));
+    return MC.groupMeds(items,abxN).map(g=>{const k='cls:'+g.id,op=MOPEN[k]!==false;const dw=MC.dupWarnings(g.items.map(o=>o.m),abxN,isInptG);
+      const held=g.items.filter(o=>MC.isHeld(o.m)).length;
+      return `<details class="mgrp" ${op?'open':''} data-g="${esc(k)}" ontoggle="MOPEN[this.dataset.g]=this.open"><summary class="mgh">${esc(g.label)} <span class="mut">(${g.items.length})</span>${held?` <span class="badge amb">${held} HELD</span>`:''}${dw.map(x=>` <span class="dupw" title="Check this is intended">⚠ ${esc(x.text)}</span>`).join('')}</summary>
+        <table class="mt">${g.items.map(o=>row(o.m,o.i,`<span class="mtag">${isHomeG(o.m.group)?'Home':esc(o.m.group||'Inpt')}</span>`+(g.id==='oth'?'':`<span class="mtag" title="Drug sub-class">${esc(o.cls.sub)}</span>`))).join('')}</table></details>`;}).join('')
+      +`<button class="sm" style="margin-top:4px" onclick="addMed('${esc(firstInpt||groups.find(x=>!!x)||'')}')">+ Add medication</button>`;};
+  const mcBar=window.MC?`<div class="mcbar"><span class="mctog" role="group" aria-label="Medication view"><button class="${mcOn?'on':''}" onclick="mcView('class')">By Class</button><button class="${mcOn?'':'on'}" onclick="mcView('flat')">Flat List</button></span>${MC.dupWarnings(ms,abxN,isInptG).map(x=>`<span class="dupw" title="Two drugs from the same high-risk class are active at once — check this is intended">⚠ ${esc(x.text)}</span>`).join('')}</div>`:'';
   const cr=compareMeds(ms);const li=a=>a.map(x=>`<li>${x}</li>`).join('');
   const cmp=cr?`<div class="mcmp"><b>Home vs inpatient</b> <span class="mut">— updated automatically from the two lists</span>
       <h4>Home meds held / not ordered in hospital (${cr.held.length})</h4>${cr.held.length?`<ul>${li(cr.held.map(m=>`<b>${esc(mname(m))}</b> <span class="mut">${esc(mdesc(m))}</span>`))}</ul>`:'<div class="ok">None — every scheduled home med has an inpatient order.</div>'}
@@ -1978,7 +1990,7 @@ meds(p){tidyMeds(p);const ms=p.admission.meds;
       ${cr.newIn.length?`<h4>New in hospital (${cr.newIn.length})</h4><div style="font-size:13px">${esc(cr.newIn.map(mname).join(', '))}</div>`:''}
       <div class="actions"><button class="sm pri" onmousedown="event.preventDefault()" onclick="refreshMedCompare()" title="Compare the Home and Inpatient lists again after your changes">↻ Refresh comparison</button><button class="sm" onclick="copyMedCompare()">Copy list</button>${cr.held.length?' <button class="sm" onclick="markHeldMeds()">Mark held home meds as "Held" for discharge</button>':''}
       <span class="mut">Matching is by drug name — check combination products and brand names.</span></div></div>`:(ms.length?`<div class="mcmp"><b>Home vs inpatient</b> <span class="mut">— needs a Home list and a hospital list (Inpatient / Scheduled / Continuous). Paste both into "Paste a medication list", with the "Home" heading above the home meds.</span></div>`:'');
-  return sec(`Medications (${ms.length})`,ms.length?cmp+(firstInpt?'':ivfBlock)+groups.map(block).join('')
+  return sec(`Medications (${ms.length})`,ms.length?mcBar+cmp+(mcOn?ivfBlock+classBlock():(firstInpt?'':ivfBlock)+groups.map(block).join(''))
       +`<div class="mut" style="margin-top:6px">Click a dose, route or frequency to correct it (the comparison updates when you leave the box). Set "At discharge" for any med you stop, change, hold or start — it goes into the discharge summary's medication changes.</div>`
       :'<div class="mut">No medications yet. Press Summarize admission on the Admission tab, or paste a med list below.</div>')
   +(noBpmh?`<div class="mcmp"><b>No home med list in the admission note</b> <span class="mut">— BPMH not completed / no home meds documented. Load the PharmaNet record below and use “+ Add to home list”.</span></div>`:'')
@@ -3040,7 +3052,7 @@ function dischargeText(p){const d=p.discharge,b=p.basics,dc=d.edd||todayStr(),o=
   const un=untrackedAbx(p);if(un.length){if(!p.abx.length)H('Antibiotics');o.push('Also mentioned in notes (not in the countdown — check dates/stop date): '+un.join(', '));}
   const mc=p.admission.meds.filter(m=>m.dc&&m.dc!=='Continue');
   const heldL=window.RW?RW.heldReassessLine(p,{now:dc}):'';   // CIHI: sick-day drugs held in hospital must not be silently dropped
-  if(d.medChanges.length||mc.length||heldL){H('Medication changes');mc.forEach(m=>o.push(`- ${m.dc}: ${medShort(m)}${m.why?' — '+m.why:''}`));d.medChanges.forEach(x=>o.push(`- ${x.type}: ${x.med}${x.reason?' — '+x.reason:''}`));if(heldL)o.push(heldL);}
+  if(d.medChanges.length||mc.length||heldL){H('Medication changes');(window.MC?MC.groupMeds(mc,(p.abx||[]).map(a=>a.drug)).reduce((a,g)=>a.concat(g.items.map(x=>x.m)),[]):mc).forEach(m=>o.push(`- ${m.dc}: ${medShort(m)}${m.why?' — '+m.why:''}`));d.medChanges.forEach(x=>o.push(`- ${x.type}: ${x.med}${x.reason?' — '+x.reason:''}`));if(heldL)o.push(heldL);}
   const labA=labGroups(p).filter(x=>x.vals.some(isAbn));if(labA.length){H('Key lab results');labA.forEach(x=>o.push('- '+labLine(x,true)));}
   const il=imagingLines(p,0,400).map(l=>l.replace('  <-- not yet reviewed',''));if(il.length){H('Imaging');o.push(...il);}
   if((p.consults||[]).length){H('Consultations');o.push(...consultLines(p,false));}
@@ -3243,7 +3255,7 @@ function tmSnapshot(p){const o=[],H=s=>{o.push('');o.push(s.toUpperCase());},sf=
   const bs=sf(()=>window.BS?BS.summary(p):'');H('Baseline & social (SDOH)');o.push(bs||(p.baseline&&p.baseline.raw)||'[__]');
   H('Active problems');const pr=(p.admission.problems||[]).filter(x=>x.text);if(pr.length)pr.forEach(x=>o.push(`- ${x.text}${x.status&&x.status!=='Active'?' ('+x.status+')':''}${x.plan?' — '+x.plan:''}${x.course?' | Course: '+x.course:''}`));else o.push('[__]');
   H('PMHx');const pm=sf(()=>pmhxList(p))||[];if(pm.length)pm.forEach(x=>o.push('- '+x));else o.push('[__]');
-  H('Medications');const ms=p.admission.meds||[];if(ms.length)ms.forEach(m=>o.push('- '+sf(()=>medShort(m))+(m.dc&&m.dc!=='Continue'?' ['+m.dc+']':'')));else o.push('[__]');
+  H('Medications');const ms=p.admission.meds||[];if(ms.length){if(window.MC&&MC.getMode()==='class')o.push(...MC.exportLines(ms,m=>sf(()=>medShort(m))||m.name,(p.abx||[]).map(a=>a.drug)));else ms.forEach(m=>o.push('- '+sf(()=>medShort(m))+(m.dc&&m.dc!=='Continue'?' ['+m.dc+']':'')));}else o.push('[__]');
   H('Antibiotics');if((p.abx||[]).length)p.abx.forEach(a=>o.push(`- ${a.drug||''} ${a.route||''}${a.indication?' for '+a.indication:''}${a.start?', started '+a.start:''}${a.days?', '+a.days+'-day course':''}`));else o.push('[__]');
   H('Labs');const lg=sf(()=>labGroups(p))||[];if(lg.length)lg.forEach(x=>o.push('- '+sf(()=>labLine(x,true))));else o.push('[__]');
   H('Imaging');const il=sf(()=>imagingLines(p,0,600))||[];if(il.length)o.push(...il);else o.push('[__]');
