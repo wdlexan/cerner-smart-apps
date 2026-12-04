@@ -68,6 +68,13 @@ summary::-webkit-details-marker{display:none}
 summary::before{content:"▸ ";display:inline-block;transition:transform .15s}
 details[open]>summary::before{transform:rotate(90deg)}
 .db{padding:2px 12px 12px}
+/* Discharge tab: cards flow into 2 columns (Discharge criteria + Barriers to Discharge first); banners / pills span both; 1 column under 900px */
+.discharge-cards-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
+.discharge-cards-grid>*{min-width:0;width:100%;box-sizing:border-box;margin:0;overflow-wrap:anywhere}
+.discharge-cards-grid>.dcfull{grid-column:1/-1;order:-2}.discharge-cards-grid>.dc-crit,.discharge-cards-grid>.dc-barr{order:-1}
+.discharge-cards-grid textarea,.discharge-cards-grid select,.discharge-cards-grid input:not([type=checkbox]):not([type=radio]){max-width:100%;box-sizing:border-box}
+.discharge-cards-grid table{display:block;max-width:100%;overflow-x:auto}
+@media (max-width:900px){.discharge-cards-grid{grid-template-columns:1fr}}
 .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:5px 0;border-bottom:1px dashed var(--line)}
 .row:last-child{border-bottom:0}
 .row .grow{flex:1;min-width:160px}
@@ -2395,9 +2402,9 @@ function barrierAllied(p){if(!window.DB)return '';const b=DB.parse(barrierEff(p)
 function barrierTag(p){if(!window.DB)return '';const n=DB.count(barrierEff(p).text);return n?` (${n} barrier${n>1?'s':''})`:'';}
 function barrierTouched(){const p=curP();if(!p||!window.DB)return;const d=p.discharge;if(d.barriersEdited===true)return;d.barriersEdited=true;d.barrierAuto=DB.autoLines(barrierScan(p));}
 function barrierCard(p){if(!window.DB)return '';const e=barrierEff(p),n=DB.count(e.text);
-  return sec(`Barriers to Discharge${n?' ('+n+')':''}`,`<textarea data-b="discharge.barriers" rows="${Math.min(16,Math.max(4,e.text.split('\n').length+1))}" oninput="barrierTouched()" placeholder="No barriers found in the chart. Add any by hand, one per line.">${esc(e.text)}</textarea>
+  return '<div class="dc-barr">'+sec(`Barriers to Discharge${n?' ('+n+')':''}`,`<textarea data-b="discharge.barriers" rows="${Math.min(16,Math.max(4,e.text.split('\n').length+1))}" oninput="barrierTouched()" placeholder="No barriers found in the chart. Add any by hand, one per line.">${esc(e.text)}</textarea>
     <div class="actions"><button type="button" class="pri" onclick="barrierRefresh()">Refresh from Chart</button><button type="button" class="sm" onclick="barrierCopy()">Copy Barriers</button><span class="mut">${e.edited?'Edited by you. Refresh re-scans the chart and keeps the lines you added.':'Follows the chart automatically until you edit the box.'}</span></div>
-    <div class="mut" style="margin-top:4px">Scanned from the admission note, Physio, labs / safety alerts, meds, antibiotics, consults and Tests to review. Keyword rules: edit anything that is wrong.</div>`,true);}
+    <div class="mut" style="margin-top:4px">Scanned from the admission note, Physio, labs / safety alerts, meds, antibiotics, consults and Tests to review. Keyword rules: edit anything that is wrong.</div>`,true)+'</div>';}
 function barrierRefresh(){const p=curP();if(!p||!window.DB)return;const d=p.discharge,sc=barrierScan(p),m=DB.merge(barrierEff(p).text,d.barrierAuto||[],sc);d.barrierAuto=DB.autoLines(sc);
   if(m.user.length){d.barriers=m.text;d.barriersEdited=true;}else{d.barriers='';d.barriersEdited=false;}save();renderMain();toast('Barriers re-scanned from the chart ('+DB.count(m.text)+')'+(m.user.length?', keeping '+m.user.length+' line'+(m.user.length>1?'s':'')+' you added.':'.'));}
 function barrierCopy(){const p=curP();if(!p||!window.DB)return;const l=DB.parse(barrierEff(p).text).all;if(!l.length){toast('No barriers to copy.');return;}const t='Barriers to Discharge / Disposition:\n'+l.map(x=>'- '+x).join('\n');try{navigator.clipboard.writeText(t).catch(()=>{});}catch(e){}toast('Copied '+l.length+' barrier'+(l.length>1?'s':'')+'.');}
@@ -3486,7 +3493,7 @@ function drRows(r){return r.items.map(i=>`<div class="drrow" style="display:flex
 function drBadgeOnly(r,click){const ok=r.x===r.y;return `<span class="flag ${ok?'grn':'amb'} no-print" style="cursor:pointer" onclick="${click}" title="${esc((ok?'All criteria met':'Unmet: '+r.items.filter(i=>!i.met).map(i=>i.label.replace(/:.*/,'')).join(', '))+'. Click for the breakdown.')}">${ok?'✓ Meets Discharge Criteria':'⏳ Criteria Pending'} (${r.x}/${r.y})</span>`;}
 function drHdr(p){if(!p||p.status!=='active')return '';const r=drEvaluate(p);
   return drBadgeOnly(r,'drToggle()')+(DR_OPEN?`<div class="no-print" style="flex-basis:100%;border:1px solid #ccd;border-radius:6px;padding:6px 8px;background:#fafbff;font-size:13px"><div style="display:flex"><b style="flex:1">Discharge criteria — from Daily notes, Discharge barriers, To-do and lines${r.dx.length?' · diagnosis rules: '+esc(r.dx.join(', ').toUpperCase()):''}</b><button type="button" class="x" onclick="drToggle()">✕</button></div>${drRows(r)}<div class="mut" style="font-size:11.5px;margin-top:4px">Tick / untick a row to override the automatic result. Decision support only; UI only, not added to any handover or note.</div></div>`:'');}
-function drCard(p){if(!p)return '';const r=drEvaluate(p);return `<div class="card no-print"><h3 style="margin:0 0 4px">Discharge criteria ${drBadgeOnly(r,'void 0')}</h3>${drRows(r)}<div class="mut" style="font-size:11.5px;margin-top:4px">Reads saved Daily notes (newest first), Discharge barriers, open To-do items and lines. Tick / untick to override. UI only, not added to any note.</div></div>`;}
+function drCard(p){if(!p)return '';const r=drEvaluate(p);return `<div class="card no-print dc-crit"><h3 style="margin:0 0 4px">Discharge criteria ${drBadgeOnly(r,'void 0')}</h3>${drRows(r)}<div class="mut" style="font-size:11.5px;margin-top:4px">Reads saved Daily notes (newest first), Discharge barriers, open To-do items and lines. Tick / untick to override. UI only, not added to any note.</div></div>`;}
 (function(){const o=VIEWS.discharge;if(o)VIEWS.discharge=function(p){return drCard(p)+o(p);};})();
 /* ---- end Discharge criteria evaluator ---- */
 /* ---- Discharge CC Physician Tracker (logic: ../../js/cc-physicians.js, window.CCD; state on the patient: p.ccDoctors [{name,role,source,selected}], p.ccRemoved) ----
@@ -3501,7 +3508,7 @@ async function ccFhirLoad(p){if(!window.CCD||!p||CC_FHIR[p.id])return;CC_FHIR[p.
   if(ccRefresh(p)){save();if(curP()===p&&!S.view){if(S.tab==='discharge')renderMain();if(!document.getElementById('modal').classList.contains('hidden'))ccModalRender(p,true);}}}
 function ccSelN(p){return (p.ccDoctors||[]).filter(x=>x.selected).length;}
 function ccBanner(p){if(!window.CCD||!p||p.status!=='active'||!CCD.dischargeSoon(p))return '';if(ccRefresh(p))save();const n=ccSelN(p);
-  return `<div class="card no-print" style="background:#fff7e0;border-color:#e0c060"><b>📬 CC on Discharge</b> — ${n?`${n} physician${n>1?'s':''} to CC: <span class="mut">${esc(CCD.format(p.ccDoctors).replace(/^CC:\s*/,''))}</span>`:'no physicians picked yet.'} <button type="button" class="sm" onclick="setTab('discharge')">Review CC list</button></div>`;}
+  return `<div class="card no-print dcfull" style="background:#fff7e0;border-color:#e0c060"><b>📬 CC on Discharge</b> — ${n?`${n} physician${n>1?'s':''} to CC: <span class="mut">${esc(CCD.format(p.ccDoctors).replace(/^CC:\s*/,''))}</span>`:'no physicians picked yet.'} <button type="button" class="sm" onclick="setTab('discharge')">Review CC list</button></div>`;}
 function ccCard(p){if(!window.CCD)return '';if(ccRefresh(p))save();ccFhirLoad(p);const l=p.ccDoctors||[];
   return sec(`CC on Discharge (${ccSelN(p)}/${l.length})`,`${l.map((x,i)=>`<div class="row"><input type="checkbox" ${x.selected?'checked':''} onchange="ccSet(${i},'selected',this.checked)" aria-label="CC ${esc(x.name)}"><input class="grow" value="${esc(x.name)}" onchange="ccSet(${i},'name',this.value)" placeholder="Name" style="min-width:110px"><input class="grow" value="${esc(x.role)}" onchange="ccSet(${i},'role',this.value)" placeholder="Role / specialty"><span class="mut" style="font-size:11.5px">${esc(x.source)}</span><button type="button" class="sm" onclick="ccDel(${i})" title="Remove (not re-added)">✕</button></div>`).join('')||'<div class="mut">No physicians found yet.</div>'}
     <div class="row"><input id="ccNewName" placeholder="Dr. name" style="min-width:110px"><input id="ccNewRole" placeholder="Role / specialty"><button type="button" class="sm" onclick="ccAdd()">+ Add</button><button type="button" class="sm" onclick="ccRescan()">↻ Re-scan chart</button></div>
@@ -3555,7 +3562,9 @@ function umacGo(){if(window.HTUsage)HTUsage.logAccept('alert','frm:umac');const 
   if(w&&typeof w.TKOpenForm==='function'){let msg='';try{msg=w.TKOpenForm('umac',p.id,vals,{auto:true});}catch(e){msg=e.message;}
     if(!msg){toast('UMAC referral ('+ev.urgency.toUpperCase()+' priority): creating the PDF. '+note);return;}toast(msg);return;}
   frmOpen('umac',true);toast(note);}
-(function(){const o=VIEWS.discharge;if(o)VIEWS.discharge=function(p){const b=umacPill(p);return (b?`<div class="no-print" style="margin:4px 0">${b}</div>`:'')+o(p);};})();
+(function(){const o=VIEWS.discharge;if(o)VIEWS.discharge=function(p){const b=umacPill(p);return (b?`<div class="no-print dcfull" style="margin:4px 0">${b}</div>`:'')+o(p);};})();
+/* Discharge tab 2-column card grid (CSS .discharge-cards-grid); outermost wrapper so every card added by the wrappers above lands inside it */
+(function(){const o=VIEWS.discharge;if(o)VIEWS.discharge=function(p){return `<div class="discharge-cards-grid">${o(p)}</div>`;};})();
 /* ---- end UMAC referral suggestion ---- */
 load();syncSettings();render();
 </script>
