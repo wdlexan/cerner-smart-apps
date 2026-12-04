@@ -1168,6 +1168,7 @@
   // ------------------------------------------------------------------
   // FHIR loading
   // ------------------------------------------------------------------
+  const hasPending = r => !!(r && r.pending && r.pending.length);
   function shortError(e) {
     const m = String((e && e.message) || e || 'failed');
     const code = m.match(/^\s*(\d{3})\b/);
@@ -1356,8 +1357,12 @@
     const show = res => {
       lastRes = res;
       const chosenDx = container.__dxChosen || null;
-      const result = evaluate(buildContext(res, { now, lookbackDays, chosenDx }));
+      // opts.augment(res) lets the page add data from another source (the Rounding notebook) where the chart has none; FHIR stays first
+      let used = res;
+      if (typeof opts.augment === 'function') { try { used = opts.augment(res) || res; } catch (e) { if (typeof console !== 'undefined') console.warn('[dx] augment', e); } }
+      const result = evaluate(buildContext(used, { now, lookbackDays, chosenDx }));
       container.innerHTML = render(result);
+      if (typeof opts.onResult === 'function') { try { opts.onResult(result, !hasPending(res)); } catch (e) { /* the page's hook must never break the check */ } }
       const rb = container.querySelector('.dx-retry');
       if (rb) rb.addEventListener('click', () => { mount(container, client, Object.assign({}, opts, { now: undefined })).catch(() => {}); });
       container.querySelectorAll('.dx-pick').forEach(cb => cb.addEventListener('change', () => {

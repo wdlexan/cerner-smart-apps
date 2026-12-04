@@ -120,6 +120,9 @@
 <script src="../discharge/rules.js?v=20261122a"></script>
 <script src="../discharge/chart.js?v=20261122a"></script>
 <script src="../dcclinic/rules.js?v=20261122a"></script>
+<script src="../dx/dx.js?v=20261204n"></script>
+<script src="../../js/round-workflow.js?v=20261204g"></script>
+<script src="../../js/dx-notebook.js?v=20261204n"></script>
 <script src="daily.js?v=20261122k"></script>
 <script src="dailyui.js?v=20261122k"></script>
 <script>
@@ -254,12 +257,13 @@
     $("review").hidden = !rows.length;
     $("dl").textContent = old ? `Add new patients to ${old.name}` : "Download Excel";
     $("spare").parentElement.hidden = !!old;
+    dxList = dxNb();
     const order = PList.group(rows).flatMap((g) => g.patients);
     $("tbl").innerHTML = `<tr><th title="Put this patient in the Excel file">In</th>${COLS.map(([, h]) => `<th>${h}</th>`).join("")}<th></th></tr>` +
       order.map((r) => { const i = rows.indexOf(r); return `<tr class="${r.discharged ? "dc" : ""} ${r.include ? "" : "off"}">
         <td><input type="checkbox" data-inc="${i}" ${r.include ? "checked" : ""}>${inOld(r) ? '<div class="small muted" title="Already in your file: left as you typed it, only empty age/MRN/sex filled">in file</div>' : ""}</td>
         ${COLS.map(([k]) => `<td class="${(r.low || []).includes(LOWMAP[k] || k) ? "low" : ""} ${k === "floor" ? "floor" : ""}"><input data-i="${i}" data-k="${k}" value="${esc(r[k] == null ? "" : r[k])}" ${k === "age" || k === "los" || k === "sex" ? 'style="width:52px"' : ""}></td>`).join("")}
-        <td style="white-space:nowrap"><button class="ghost chart" data-open="${i}" title="Add MOST, allergy, gfr, issues, to do … from a note or chart screenshot">${r.open ? "▾" : "▸"} Chart info${filled(r) ? " ✓" + filled(r) : ""}</button>
+        <td style="white-space:nowrap">${dxCell(r, i)}<button class="ghost chart" data-open="${i}" title="Add MOST, allergy, gfr, issues, to do … from a note or chart screenshot">${r.open ? "▾" : "▸"} Chart info${filled(r) ? " ✓" + filled(r) : ""}</button>
           <button class="ghost" data-del="${i}" title="Remove" style="padding:2px 8px">✕</button></td></tr>${r.open ? detail(r, i) : ""}`; }).join("");
     $("tbl").querySelectorAll("input[data-k]").forEach((x) => (x.onchange = () => {
       const r = rows[+x.dataset.i], k = x.dataset.k;
@@ -269,6 +273,7 @@
       draw();
     }));
     $("tbl").querySelectorAll("[data-inc]").forEach((x) => (x.onchange = () => { rows[+x.dataset.inc].include = x.checked; draw(); }));
+    $("tbl").querySelectorAll("[data-dxpill]").forEach((b) => (b.onclick = () => dxJump(+b.dataset.dxrow)));
     $("tbl").querySelectorAll("[data-del]").forEach((x) => (x.onclick = () => { rows.splice(+x.dataset.del, 1); draw(); }));
     $("tbl").querySelectorAll("[data-open]").forEach((x) => (x.onclick = () => { const r = rows[+x.dataset.open]; r.open = !r.open; draw(); if (r.open) { const t = document.querySelector(`[data-ctext="${x.dataset.open}"]`); if (t) t.focus(); } }));
     $("tbl").querySelectorAll("[data-cf]").forEach((x) => (x.onchange = () => {
@@ -286,6 +291,22 @@
     });
     $("tbl").querySelectorAll("[data-cread]").forEach((b) => (b.onclick = () => chartText(+b.dataset.cread)));
     $("tbl").querySelectorAll("[data-cfile]").forEach((f) => (f.onchange = () => { if (f.files[0]) chartImage(+f.dataset.cfile, f.files[0]); }));
+  }
+
+  // ---- Diagnosis check pill: only for rows that are in the Rounding notebook (matched by MRN, else name, like "Send to Rounding notebook") and have something to review ----
+  const dxNb = () => { try { return (JSON.parse(localStorage.getItem("rounding-notebook-v1") || "null") || {}).patients || []; } catch (e) { return []; } };
+  const dxNorm = (n) => String(n || "").toLowerCase().replace(/[^a-z]/g, "");
+  function dxMatch(r, list) { return list.find((x) => x.status !== "discharged" && ((r.mrn && x.mrn && x.mrn === r.mrn) || (!(r.mrn && x.mrn) && dxNorm(x.name) && dxNorm(x.name) === dxNorm(r.name)))) || null; }
+  let dxList = [];
+  function dxCell(r, i) {
+    if (!window.DXNB || !window.DX || r.discharged) return "";
+    try { const nb = dxMatch(r, dxList); if (!nb) return ""; return DXNB.pill(DXNB.best(nb, Date.now(), { vitals: window.RW && RW.vitalsFromText }), `data-dxrow="${i}"`); } catch (e) { return ""; }
+  }
+  function dxJump(i) {
+    const nb = dxMatch(rows[i], dxNb()), m = $("dlmsg"); if (!nb) return;
+    let msg = "Open the toolkit shell to jump to the Diagnosis check.";
+    try { if (window.parent !== window && typeof window.parent.TKOpenForNotebook === "function") msg = window.parent.TKOpenForNotebook(JSON.parse(JSON.stringify(nb)), "dx"); } catch (e) { msg = e.message; }
+    if (msg && m) { m.className = "small err"; m.textContent = msg; }
   }
 
   // ---- Chart info for one patient ----

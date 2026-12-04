@@ -80,7 +80,7 @@ FHIR.oauth2.ready().then(init).catch((e) => {
 
 async function init(client) {
   state.client = client;
-  client.patient.read().then((p) => { state.patient = p; $("patient").textContent = describe(p); })
+  client.patient.read().then((p) => { state.patient = p; $("patient").textContent = describe(p); dxPill(); })
     .catch(() => ($("patient").textContent = "Patient " + client.patient.id));
   setupPrint();
   renderSettings();
@@ -967,3 +967,18 @@ function esc(s) {
   return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
+
+/* Diagnosis check pill: only when there is something to review (promptsToReview > 0). Counts from the Rounding notebook's data for this patient (admission date, problems, labs, meds, notes),
+   or the fuller FHIR + notebook result if the Diagnosis check tab has run since. Click opens the Diagnosis check tab for this same patient. */
+function dxPill() {
+  try {
+    if (!window.DXNB || !window.DX || !state.patient) return;
+    let S = null; try { S = JSON.parse(localStorage.getItem("rounding-notebook-v1") || "null"); } catch (e) {}
+    const nb = DXNB.matchPatient((S && S.patients) || [], state.patient);
+    const s = DXNB.shared(String(state.patient.id || ""), nb) || (nb ? DXNB.best(nb, Date.now(), { vitals: window.RW && RW.vitalsFromText }) : null);
+    const host = $("patient"); if (!host || !s || !s.n) return;
+    host.insertAdjacentHTML("beforeend", DXNB.pill(s));
+    const b = host.querySelector("[data-dxpill]");
+    if (b) b.onclick = () => { try { window.parent.postMessage({ type: "HT_OPEN_MODULE_LINK", tool: "dx" }, location.origin); } catch (e) {} };
+  } catch (e) { console.warn("dx pill", e); }
+}

@@ -168,6 +168,8 @@ table.mt tr.mchg td{background:#fdecea}
 <script src="../../js/soap-scaffold.js?v=20261204g"></script>
 <script src="../../js/exam-bridge.js?v=20261204l"></script>
 <script src="../../js/diagnostic-timeout.js?v=20261204m"></script>
+<script src="../dx/dx.js?v=20261204n"></script>
+<script src="../../js/dx-notebook.js?v=20261204n"></script>
 <script src="../../js/cmg-proxy.js?v=20261204g"></script>
 <script src="../../js/decline-rules.js?v=20261204a"></script>
 <script src="../../js/decline-watch.js?v=20261204b"></script>
@@ -3640,7 +3642,7 @@ async function dgCopy(){const p=curP();if(!p)return;const t=dgDraft(p);try{await
 (function(){const o=VIEWS.discharge;if(o)VIEWS.discharge=function(p){return `<div class="discharge-cards-grid"><div class="dcfull dgbar no-print"><button type="button" class="pri" onclick="dgCopy()">📋 Copy D/C Summary Draft</button><button type="button" class="chip" onclick="dgReset()" title="Restore card order and expand all cards">Reset layout</button></div>${o(p)}</div>`;};
   const rm=renderMain;renderMain=function(){const r=rm.apply(this,arguments);try{if(S.tab==='discharge'&&!S.view)dgEnhance();}catch(e){console.error(e);}return r;};})();
 /* ---- end UMAC referral suggestion ---- */
-load();syncSettings();render();
+load();syncSettings();try{render();}catch(e){}   /* later script blocks define more helpers; the final render() runs after the last one */
 </script>
 
 <div id="fnDrawer" class="hidden" role="dialog" aria-label="Preceptor field notes"></div>
@@ -3903,12 +3905,12 @@ function examApplyPending(){let d=null;try{d=JSON.parse(sessionStorage.getItem('
   const p=(S.patients||[]).find(x=>x.id===d.pid);if(!p){toast('Physical exam not inserted: that patient is not in this notebook.');return false;}
   p.noteDraft=p.noteDraft||{date:todayStr(),text:'',course:''};
   const ta=document.querySelector('[data-b="noteDraft.text"]'),live=ta&&ta.isConnected&&curP()===p,base=live?ta.value:(p.noteDraft.text||'');
-  p.noteDraft.text=d.kind==='ecg'?EB.mergeEcg(base,d.text):EB.merge(base,d.text);
+  p.noteDraft.text=d.kind==='dx'&&window.DXNB?DXNB.mergeNote(base,String(d.text).split('\n')):d.kind==='ecg'?EB.mergeEcg(base,d.text):EB.merge(base,d.text);
   let c=null;try{c=JSON.parse(sessionStorage.getItem(RCTX)||'null');}catch(e){}
   if(S.cur!==p.id)selectP(p.id);S.tab='notes';S.view='';save();try{render();}catch(e){}
   try{sessionStorage.setItem(RCTX,JSON.stringify({id:p.id,tab:'notes',view:'',y:c&&c.id===p.id?c.y||0:0,sy:c&&c.sy||0,at:Date.now()}));}catch(e){}
   setTimeout(()=>{const t=document.querySelector('[data-b="noteDraft.text"]');if(t){const i=t.value.search(/PHYSICAL EXAM/i);if(i>=0)t.scrollTop=Math.max(0,(t.value.slice(0,i).split('\n').length-2)*18);}},60);
-  toast((d.kind==='ecg'?'ECG interpretation':'Physical exam')+' inserted into today\'s Daily Note.');return true;}
+  toast((d.kind==='dx'?'Diagnosis check summary':d.kind==='ecg'?'ECG interpretation':'Physical exam')+' inserted into today\'s Daily Note.');return true;}
 document.addEventListener('keydown',e=>{if(e.altKey&&!e.ctrlKey&&!e.metaKey&&(e.key==='p'||e.key==='P')&&S.tab==='notes'&&!S.view&&document.querySelector('[data-b="noteDraft.text"]')){e.preventDefault();examOpen();}});
 window.addEventListener('message',e=>{if(e.origin===location.origin&&e.data&&e.data.type==='HT_NB_RESTORE')examApplyPending();});
 setTimeout(examApplyPending,0);
@@ -3963,6 +3965,26 @@ function dtoSnooze(){const p=curP();if(!p)return;p.dto.snooze=todayStr();save();
 function dtoInsert(){const p=curP();if(!p)return;const t=document.querySelector('#dtoModal [data-dto-t]');if(t)p.dto.cur[t.dataset.dtoT]=t.value;
   const line=DTO.summary(p.dto.cur);p.noteDraft=p.noteDraft||{date:todayStr(),text:'',course:''};const ta=document.querySelector('[data-b="noteDraft.text"]'),live=ta&&ta.isConnected,base=live?ta.value:(p.noteDraft.text||''),nv=DTO.merge(base,line);
   p.noteDraft.text=nv;if(live)ta.value=nv;p.dto.done=todayStr();dtoLog(p);save();dtoClose();dtoRefresh();if(S.tab==='notes'&&!S.view&&!live)renderMain();toast('Diagnostic Time-Out added to today\'s Daily Note.');}
+/* ---- Diagnosis check strip (logic js/dx-notebook.js, window.DXNB + tools/dx/dx.js, window.DX) ----
+   Sits at the top of Problems (above the problem list) and of Daily notes (above Today's note). No prompts: one quiet "✓ Dx Check: Clear" link. Prompts: an amber (red when a can't-miss bundle fired)
+   expandable banner with the titles, and "Review & Insert Note" which writes 1-2 lines under A/P in today's draft. Evaluated from this notebook patient's admission date, problems / reason, labs, notes,
+   antibiotics and meds; if the Diagnosis check tab has run for this patient since the notebook last changed, its fuller FHIR + notebook count is used instead (DXNB.best). Memoised per patient. */
+const DXS={};
+function dxSum(p){if(!window.DXNB||!window.DX||!p||p.status!=='active')return null;const dl=((p.noteDraft||{}).text||'').length,k=DXNB.sig(p)+'|'+dl+'|'+todayStr();let m=DXS[p.id];
+  const fresh=DXNB.shared('pdfpt-nb-'+p.id,p);if(fresh)return fresh;if(m&&m.k===k)return m.s;
+  let s=null;try{s=DXNB.evaluate(p,Date.now(),{vitals:window.RW&&RW.vitalsFromText});}catch(e){s={n:0,prompts:[],cantMiss:false};}DXS[p.id]={k,s};return s;}
+function dxStrip(p){const s=dxSum(p);if(!s)return '';
+  if(!s.n)return `<div class="dxStrip dxClear"><a href="#" onclick="openTool('dx');return false" title="Open the Diagnosis check for this patient">✓ Dx Check: Clear</a></div>`;
+  const red=s.cantMiss,lab=(red?'🚨':'⚠️')+' Dx Check ('+s.n+'): '+s.prompts.map(x=>x.short).join(' · ');
+  return `<details class="dxStrip dxBan ${red?'dxRed':'dxAmb'}"><summary title="${esc(lab)}">${esc(lab)}</summary><div class="dxBody"><ul>${s.prompts.map(x=>`<li><b>${esc(x.title)}</b>${x.summary?': '+esc(trunc(x.summary,160)):''}${x.alt?`<div class="mut">→ ${esc(trunc(x.alt,200))}</div>`:''}</li>`).join('')}</ul>
+   <div class="dxAct"><button class="pri" onclick="dxInsert()" title="Adds 1-2 lines to today's Assessment / Plan (an earlier Diagnosis check line is replaced)">Review &amp; Insert Note</button><button onclick="openTool('dx')">Open Diagnosis Check</button></div></div></details>`;}
+function dxInsert(){const p=curP();if(!p||!window.DXNB)return;const s=dxSum(p)||{n:0,prompts:[]},lines=DXNB.line(s);p.noteDraft=p.noteDraft||{date:todayStr(),text:'',course:''};
+  const ta=document.querySelector('[data-b="noteDraft.text"]'),live=ta&&ta.isConnected,base=live?ta.value:(p.noteDraft.text||''),nv=DXNB.mergeNote(base,lines);p.noteDraft.text=nv;if(live)ta.value=nv;save();
+  if(S.tab!=='notes'){S.tab='notes';S.view='';render();}toast('Diagnosis check added to today\'s Assessment / Plan.');}
+(function(){const st=document.createElement('style');st.textContent='.dxStrip{margin:0 0 8px;font-size:12.5px;min-height:20px}.dxClear{color:#6b7280;line-height:20px}.dxClear a{color:#6b7280;text-decoration:none;border-bottom:1px dotted #9aa4b2}.dxClear a:hover{color:#1f7a4d}'+
+  '.dxBan{border-radius:8px;border:1px solid #e0b24a;background:#fff6dc;color:#6b4a00}.dxBan.dxRed{border-color:#e08a8a;background:#fdeaea;color:#8a1c1c}.dxBan>summary{cursor:pointer;font-weight:700;padding:6px 10px;list-style:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dxBan>summary::-webkit-details-marker{display:none}'+
+  '.dxBan[open]>summary{white-space:normal}.dxBody{padding:2px 12px 8px;color:#1d2433}.dxBody ul{margin:2px 0 6px;padding-left:18px}.dxBody li{margin:3px 0}.dxAct{display:flex;gap:8px;flex-wrap:wrap}';document.head.appendChild(st);})();
+{const _vp=VIEWS.problems;VIEWS.problems=function(p){return dxStrip(p)+_vp.apply(this,arguments);};const _vn=VIEWS.notes;VIEWS.notes=function(p){return dxStrip(p)+_vn.apply(this,arguments);};}
 window.addEventListener('message',e=>{if(e.origin!==location.origin)return;const d=e.data;if(!d||d.type!=='HT_DAILY_NOTE_APPENDED'||typeof S==='undefined'||!S)return;
   htAppendTo((S.patients||[]).find(x=>x.id===d.pid),String(d.text||'').trim());});
 </script>
@@ -4058,6 +4080,7 @@ window.HT_JUMP_HANDLERS=(function(){
   },true);
 })();
 </script>
+<script>try{render();}catch(e){console.warn("render",e);}</script>
 <script src="./rounding-delights/rounding-delights.js?v=20261203zv"></script>
 </body>
 </html>

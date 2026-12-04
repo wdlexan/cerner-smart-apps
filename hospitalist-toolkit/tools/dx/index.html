@@ -19,9 +19,14 @@
   .banner { max-width: 900px; padding: 8px 12px; border-radius: 8px; margin-bottom: 12px; font-size: 13px; }
   .banner-demo { background: #e6f1fb; color: #0c447c; }
   .banner-error { background: #fcebeb; color: #791f1f; white-space: pre-wrap; }
+  .dxtop { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-height: 34px; max-width: 900px; }
+  button.dxins { font: inherit; font-weight: 600; padding: 6px 14px; border-radius: 6px; border: 1px solid #1f7a4d; background: #1f7a4d; color: #fff; cursor: pointer; }
+  #dxinsmsg { font-size: 12.5px; color: #1f7a4d; }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/fhirclient@2.5.2/build/fhir-client.js"></script><script src="../../pdf-overlay.js?v=20261129a"></script>
 <script src="dx.js"></script>
+<script src="../../js/round-workflow.js?v=20261204g"></script>
+<script src="../../js/dx-notebook.js?v=20261204n"></script>
 <script src="dx-mock.js"></script>
 </head>
 <body>
@@ -43,6 +48,7 @@
   </div>
 </header>
 <main>
+  <div class="dxtop"><button type="button" id="insNote" class="dxins" title="Copies a 1-2 line summary of the prompts reviewed and, when this patient is in the Rounding notebook, puts it under that patient's Assessment / Plan and returns there">Copy / Insert into Rounding Note</button><span id="dxinsmsg" role="status"></span></div>
   <div id="banner"></div>
   <div id="dx-tab"></div>
 </main>
@@ -52,6 +58,30 @@
   const $ = id => document.getElementById(id);
   const lookback = () => parseInt($('window').value, 10);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  /* Rounding notebook link: notebook data fills what the chart does not have (FHIR first); the result is shared so Today, Patient list and the notebook show the same count */
+  const nbList = () => { try { return ((JSON.parse(localStorage.getItem('rounding-notebook-v1') || 'null') || {}).patients) || []; } catch (e) { return []; } };
+  let nbp = null, lastSumm = null;
+  const nbFor = fp => (window.DXNB && fp) ? DXNB.matchPatient(nbList(), fp) : null;
+  const dxOpts = () => ({
+    augment: res => { nbp = nbFor(res && res.patient); if (!nbp || !window.DXNB) return res; return DXNB.merge(res, DXNB.resources(nbp, Date.now(), {})); },
+    onResult: (result, final) => {
+      if (!window.DXNB) return; lastSumm = DXNB.summary(result);
+      const fid = result.ctx && result.ctx.patient && result.ctx.patient.id;
+      if (final) { if (fid) DXNB.share(String(fid), lastSumm, nbp); if (nbp) DXNB.share('pdfpt-nb-' + nbp.id, lastSumm, nbp); }
+    }
+  });
+  const say = t => { const m = $('dxinsmsg'); if (m) m.textContent = t; };
+  function insertNote() {
+    if (!lastSumm || !window.DXNB) { say('Still loading: try again in a moment.'); return; }
+    const text = DXNB.line(lastSumm).join('\n');
+    const copy = () => { try { return navigator.clipboard.writeText(text); } catch (e) { return Promise.reject(e); } };
+    copy().catch(() => { const a = document.createElement('textarea'); a.value = text; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); } catch (e) {} a.remove(); });
+    if (!nbp) { say('Copied. This patient is not in the Rounding notebook, so paste it into the Assessment / Plan.'); return; }
+    try { sessionStorage.setItem('tk_exam_pending_v1', JSON.stringify({ pid: nbp.id, text, kind: 'dx', at: Date.now() })); } catch (e) { say('Copied, but could not hand it to the notebook: ' + e.message); return; }
+    say('Copied and added to the Assessment / Plan.');
+    if (window.HTReturn && HTReturn.go) HTReturn.go(); else { try { window.parent.postMessage({ type: 'HT_GO_NOTEBOOK' }, location.origin); } catch (e) {} }
+  }
+  document.addEventListener('DOMContentLoaded', () => { const b = $('insNote'); if (b) b.onclick = insertNote; });
   const showError = msg => { $('banner').innerHTML = '<div class="banner banner-error">' + esc(msg) + '</div>'; };
 
   function patientLine(p) {
@@ -74,7 +104,7 @@
     const now = Date.now();
     const mock = DXMock.makeMockResources(now);
     $('patient').textContent = 'Demo patient · 71 y · male';
-    const run = () => DX.mount($('dx-tab'), null, { now: Date.now(), lookbackDays: lookback(), loader: () => Promise.resolve(mock) });
+    const run = () => DX.mount($('dx-tab'), null, Object.assign(dxOpts(), { now: Date.now(), lookbackDays: lookback(), loader: () => Promise.resolve(mock) }));
     $('refresh').onclick = run;
     $('window').onchange = run;
     await run();
@@ -93,7 +123,7 @@
     window.smartClient = client;
     client.patient.read().then(p => { $('patient').innerHTML = patientLine(p); })
       .catch(() => { $('patient').textContent = 'Patient ' + (client.patient.id || ''); });
-    const run = () => DX.mount($('dx-tab'), client, { lookbackDays: lookback() }).catch(e => console.error('[dx]', e));
+    const run = () => DX.mount($('dx-tab'), client, Object.assign(dxOpts(), { lookbackDays: lookback() })).catch(e => console.error('[dx]', e));
     $('refresh').onclick = run;
     $('window').onchange = run;
     run();
