@@ -12,16 +12,16 @@
     { id: "resp-fatigue", title: "Respiratory Fatigue / CO2 Retention", enabled: true, severity: "high",
       keywords: ["hypercapnia", "hypercapnic", "bipap", "optiflow", "high flow", "work of breathing", "accessory muscle"], thresholds: ["RR > 22", "SpO2 < 90", "pCO2 > 50"],
       watchFor: "Rising PaCO2, somnolence, worsening tachypnea (RR > 24)", action: "Target SpO2 88-92% if COPD; repeat VBG in 2-4h; low threshold for RT/ICU" },
-    { id: "hyponatremia", title: "Severe Hyponatremia (Overcorrection Risk)", enabled: true, severity: "high",
+    { id: "hyponatremia", cihi_harm: "A09", title: "Severe Hyponatremia (Overcorrection Risk)", enabled: true, severity: "high",
       keywords: ["hyponatremia", "siadh", "osmotic demyelination", "desmopressin", "ddavp"], thresholds: ["Na < 125"],
       watchFor: "Auto-diuresis (>100 mL/h) causing Na rise > 8 mmol/L in 24h", action: "Monitor strict I&O; recheck Na q4h; have D5W/DDAVP rescue plan ready" },
-    { id: "gi-bleed", title: "Active / Recent GI Bleed", enabled: true, severity: "high",
+    { id: "gi-bleed", cihi_harm: "A01", title: "Active / Recent GI Bleed", enabled: true, severity: "high",
       keywords: ["melena", "hematemesis", "hematochezia", "gi bleed", "ugib", "lgib", "varices"], thresholds: ["Hb < 80"],
       watchFor: "Re-bleeding, orthostasis, Hb drop, hemodynamic instability", action: "Confirm active Type & Screen; hold anticoagulants/antiplatelets; PPI + GI scope plan" },
-    { id: "delirium-falls", title: "Acute Delirium / Withdrawal / Fall Risk", enabled: true, severity: "watch",
+    { id: "delirium-falls", cihi_harm: "A05", title: "Acute Delirium / Withdrawal / Fall Risk", enabled: true, severity: "watch",
       keywords: ["delirium", "ciwa", "alcohol withdrawal", "agitated", "sundowning", "fall risk"], thresholds: [],
       watchFor: "Escalating agitation, aspiration, oversedation, inpatient falls", action: "PRN CIWA/CAM protocol; minimize sedatives; apply fall bundle / hip protector" },
-    { id: "cardiorenal", title: "Cardiorenal / Diuretic Tightrope", enabled: true, severity: "watch",
+    { id: "cardiorenal", cihi_harm: "A09", title: "Cardiorenal / Diuretic Tightrope", enabled: true, severity: "watch",
       keywords: ["decompensated hf", "volume overload", "diuresis", "cardiorenal"], thresholds: ["Cr > 180"],
       watchFor: "Worsening Cr, hypotension, or inadequate net negative fluid balance", action: "Strict daily weights + I&O; check lytes/Cr AM; adjust diuretic if UOP < 500 mL" },
     { id: "sepsis", title: "Sepsis / Fragile Infection", enabled: true, severity: "watch",
@@ -38,7 +38,7 @@
     var title = String(r.title == null ? "" : r.title).trim();
     var id = String(r.id || "").trim() || "custom-" + Date.now().toString(36) + "-" + (i || 0);
     return { id: id, title: title || "Untitled rule", enabled: r.enabled !== false, severity: r.severity === "watch" ? "watch" : "high",
-      keywords: list(r.keywords), thresholds: list(r.thresholds), watchFor: String(r.watchFor || "").trim(), action: String(r.action || "").trim() };
+      keywords: list(r.keywords), thresholds: list(r.thresholds), watchFor: String(r.watchFor || "").trim(), action: String(r.action || "").trim(), cihi_harm: /^(?:A0[1579]|B13|C21|POA1)$/.test(String(r.cihi_harm || "")) ? String(r.cihi_harm) : "" };
   }
   function sanitizeRules(arr) {
     var seen = {}, out = [];

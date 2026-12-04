@@ -565,7 +565,7 @@
     });
 
     document.getElementById('rd-pearl').addEventListener('click', () => {
-      showToast(PEARLS[pearlIdx++ % PEARLS.length]);
+      { const pool = window.CIHI ? CIHI.mix(PEARLS) : PEARLS; showToast(pool[pearlIdx++ % pool.length]); }
       beep(700);
     });
 

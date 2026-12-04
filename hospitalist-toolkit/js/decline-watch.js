@@ -141,7 +141,7 @@
   }
   function cardHtml(x) {
     var r = x.rule;
-    return '<div class="dwcard ' + (r.severity === "high" ? "high" : "watch") + '"><b>' + esc(r.title) + '</b><span class="dwbadge">' + (r.severity === "high" ? "HIGH" : "WATCH") + "</span><div>" +
+    return '<div class="dwcard ' + (r.severity === "high" ? "high" : "watch") + '"><b>' + esc(r.title) + '</b><span class="dwbadge">' + (r.severity === "high" ? "HIGH" : "WATCH") + "</span>" + (root.CIHI ? root.CIHI.rulePill(r) : "") + "<div>" +
       x.matches.map(function (m) { return '<span class="dwchip">Matched: ' + esc(m.label) + "</span>"; }).join("") + "</div>" +
       (r.watchFor ? "<div><b>Watch:</b> " + esc(r.watchFor) + "</div>" : "") + (r.action ? "<div><b>Action:</b> " + esc(r.action) + "</div>" : "") + "</div>";
   }
