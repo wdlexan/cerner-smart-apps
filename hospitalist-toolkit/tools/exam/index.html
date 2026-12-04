@@ -107,6 +107,23 @@
   .sg-b{font:inherit;font-size:12px;padding:2px 12px;border-radius:14px;border:1px solid var(--line);background:#fff;cursor:pointer}
   .sg-b.p.on{background:var(--ab);border-color:var(--ab);color:#fff}.sg-b.n.on{background:var(--ok);border-color:var(--ok);color:#fff}
   .sg-empty{color:var(--muted);padding:12px 0;font-size:13px}
+  .card.hl{box-shadow:inset 3px 0 0 #f0b429}
+  .card.hl h2 .hlb{font-size:10.5px;font-weight:600;padding:1px 7px;border-radius:9px;background:#fff6dc;color:#8a6100;border:1px solid #f0d58a}
+  .btn.pri2{background:var(--ok);border-color:var(--ok)}
+  details.les{margin:0;border-top:1px dashed var(--line)}
+  details.les summary{cursor:pointer;font-weight:600;font-size:12.5px;padding:8px 12px}
+  details.les summary .st{font-size:11px;font-weight:600;padding:1px 7px;border-radius:9px;background:var(--okbg);color:var(--ok)}
+  .lesbody{padding:0 12px 10px}
+  .lesbody h4{margin:8px 0 4px;font-size:11.5px;text-transform:uppercase;letter-spacing:.03em;color:var(--muted)}
+  .lesbody .chip[title]{cursor:help}
+  .lesbody .chip.on{background:var(--acc);border-color:var(--acc);color:#fff}
+  .lesbody input[type=text]{font:inherit;padding:5px 8px;border:1px solid var(--line);border-radius:6px;width:100%;margin-top:6px}
+  .lesprev{margin-top:10px;padding:8px 10px;background:#f5f6f8;border:1px dashed var(--line);border-radius:8px;font-size:13px;min-height:20px}
+  .leslist{margin:8px 0 0;padding:0;list-style:none}
+  .leslist li{display:flex;gap:6px;align-items:flex-start;padding:4px 0;border-bottom:1px dashed var(--line);font-size:13px}
+  .leslist li span{flex:1}
+  .leslist button,.lesbtns button{font:inherit;font-size:12px;padding:2px 9px;border-radius:6px;border:1px solid var(--line);background:#fff;cursor:pointer}
+  .lesbtns{display:flex;gap:6px;margin-top:8px}
 </style>
 </head>
 <body>
@@ -154,6 +171,7 @@
       <div class="edited" id="edited">You edited the note by hand. Clicking findings will not overwrite it — <a href="#" id="rebuild">rebuild from clicks</a>.</div>
       <div style="padding:0 12px 10px"><textarea id="out" spellcheck="false"></textarea></div>
       <div class="btnrow">
+        <button class="btn pri2" id="insDaily" style="display:none" title="Put this exam into today's Daily Note (replaces an earlier exam block) and go back to it">⬅ Insert into Daily Note</button>
         <button class="btn" id="copy">Copy to clipboard</button>
         <button class="btn sec" id="copyAbn" title="Copy only the abnormal findings">Copy abnormals only</button>
       </div>
@@ -161,9 +179,10 @@
   </aside>
 </main>
 <div class="toast" id="toast"></div>
-<script src="stigmata-data.js?v=20261204i"></script>
-<script src="app.js?v=20261204i"></script>
-<script src="stigmata-ui.js?v=20261204i"></script>
+<script src="../../js/exam-bridge.js?v=20261204j"></script>
+<script src="stigmata-data.js?v=20261204j"></script>
+<script src="app.js?v=20261204j"></script>
+<script src="stigmata-ui.js?v=20261204j"></script>
 <script src="../../js/return-pill.js?v=20261204a"></script>
 </body>
 </html>

@@ -278,6 +278,65 @@ const TEMPLATES = {
   "GI bleed / liver":        ["gen","heent","cvs","abdo","skin","neuro"],
 };
 
+// ---------------------------------------------------------------- skin lesion / wound builder (sentence logic: ../../js/exam-bridge.js EB.lesionSentence)
+const LES_PRIMARY = [["Macule (<1 cm flat)", "Flat, non-palpable colour change, under 1 cm"], ["Patch (≥1 cm flat)", "Flat, non-palpable colour change, 1 cm or more"],
+  ["Papule (<1 cm raised)", "Solid raised lesion under 1 cm"], ["Plaque (≥1 cm raised)", "Raised, flat-topped lesion 1 cm or more across"],
+  ["Nodule (>1 cm deep)", "Solid lesion over 1 cm that extends into the dermis or deeper"], ["Wheal", "Transient, itchy, raised pink swelling (hive)"],
+  ["Vesicle (<1 cm fluid)", "Clear fluid-filled blister under 1 cm"], ["Bulla (≥1 cm fluid)", "Fluid-filled blister 1 cm or more"], ["Pustule", "Raised lesion filled with pus"]];
+const LES_FEAT = [["Erythematous (blanching)", "Red and fades with pressure (vasodilation)"], ["Non-blanching (petechiae/purpura)", "Red-purple and does not fade with pressure (bleeding into skin)"],
+  ["Violaceous", "Purple-blue colour"], ["Hyper/hypopigmented", "Darker or lighter than surrounding skin"], ["Scaly", "Flaking surface skin"], ["Crusted", "Dried serum, blood or pus on the surface"],
+  ["Excoriated", "Scratch marks / linear erosions"], ["Eroded / Ulcerated", "Loss of epidermis (erosion) or into dermis and deeper (ulcer)"], ["Slough / Eschar", "Yellow-white devitalised tissue (slough) or black dry necrotic tissue (eschar)"],
+  ["Warm", "Warmer than the surrounding skin"], ["Tender", "Painful to palpation"], ["Indurated", "Firm, hard thickening of the tissue"], ["Fluctuant", "Fluid-filled, compressible: suggests abscess"]];
+const LES_CONF = [["Discrete", "Individual lesions that do not touch"], ["Confluent", "Lesions that merge together"], ["Annular", "Ring-shaped, clearing in the centre"], ["Dermatomal", "Follows a single dermatome (e.g. zoster)"],
+  ["Linear", "Arranged in a line"], ["Morbilliform", "Measles-like: widespread small macules and papules that coalesce"], ["Targetoid", "Concentric rings with a dusky centre"],
+  ["Well-demarcated", "Sharp, clearly defined edge"], ["Ill-defined / spreading", "Indistinct edge that blends in; may be advancing"], ["Borders marked with pen", "Margin traced in skin marker to track progression"]];
+const LES_LOC = ["Face", "Trunk", "Back / Sacrum", "L UE", "R UE", "L Hand", "R Hand", "L Thigh", "R Thigh", "L Shin", "R Shin", "L Foot / Heel", "R Foot / Heel"];
+const LES_PI = [["Stage 1", "Intact skin, non-blanchable erythema"], ["Stage 2", "Partial-thickness loss with exposed dermis (blister or shallow open)"], ["Stage 3", "Full-thickness skin loss; fat visible, no bone/tendon/muscle"],
+  ["Stage 4", "Full-thickness loss with exposed fascia, muscle, tendon, ligament, cartilage or bone"], ["Unstageable", "Base obscured by slough or eschar, depth unknown"], ["DTPI", "Deep tissue pressure injury: persistent purple/maroon discoloration or blood blister"]];
+const lesLocWord = (l) => l.replace(/^L /, "left ").replace(/^R /, "right ").replace(/ UE$/, " upper extremity").toLowerCase();
+const lesSentence = (L) => EB.lesionSentence(Object.assign({}, L, { loc: (L.loc || []).map(lesLocWord) }));
+const lesEmpty = () => ({ primary: "", features: [], config: [], loc: [], size: "", pressure: "" });
+const lesDraftAny = (d) => !!(d.primary || d.pressure || d.size.trim() || d.features.length || d.config.length || d.loc.length);
+
+function lesionHtml() {
+  const d = state.les.draft, on = (arr, v) => arr.includes(v) ? " on" : "";
+  const pill = (grp, [v, def]) => `<button type="button" class="chip${grp === "primary" ? on(d.primary ? [d.primary] : [], v) : grp === "pressure" ? on(d.pressure ? [d.pressure] : [], v) : on(d[grp], v)}" data-les="${grp}" data-v="${v.replace(/"/g, "&quot;")}" title="${def.replace(/"/g, "&quot;")}">${v}</button>`;
+  const prev = lesDraftAny(d) ? lesSentence(d) : "";
+  return `<details class="les" ${state.les.open ? "open" : ""}>
+    <summary>🩹 Skin Lesion / Wound Builder${state.les.list.length ? ` <span class="st">${state.les.list.length} added</span>` : ""}</summary>
+    <div class="lesbody">
+      <h4>Primary lesion</h4><div class="chips">${LES_PRIMARY.map(x => pill("primary", x)).join("")}</div>
+      <h4>Colour &amp; secondary features (multi-select)</h4><div class="chips">${LES_FEAT.map(x => pill("features", x)).join("")}</div>
+      <h4>Configuration &amp; borders</h4><div class="chips">${LES_CONF.map(x => pill("config", x)).join("")}</div>
+      <h4>Location &amp; size</h4><div class="chips">${LES_LOC.map(x => `<button type="button" class="chip${on(d.loc, x)}" data-les="loc" data-v="${x}" title="Add this location">${x}</button>`).join("")}</div>
+      <input type="text" data-les-size placeholder="Size / detail, e.g. 8 × 5 cm, anterior" value="${d.size.replace(/"/g, "&quot;")}">
+      <h4>Pressure injury staging (optional)</h4><div class="chips">${LES_PI.map(x => pill("pressure", x)).join("")}</div>
+      <div class="lesprev" data-les-prev>${prev ? prev.replace(/</g, "&lt;") + "." : '<span style="color:var(--muted)">Pick pills above to build a description…</span>'}</div>
+      <div class="lesbtns"><button type="button" class="chip n" data-les-add>+ Add Lesion</button><button type="button" data-les-clr>Reset pills</button></div>
+      <ul class="leslist">${state.les.list.map((L, i) => `<li><span><b>Lesion ${i + 1}:</b> ${lesSentence(L).replace(/</g, "&lt;")}.</span><button type="button" data-les-edit="${i}" title="Load back into the builder">Edit</button><button type="button" data-les-del="${i}" title="Remove">✕</button></li>`).join("")}</ul>
+    </div></details>`;
+}
+function bindLesion(card) {
+  const d0 = card.querySelector("details.les"); if (!d0) return;
+  d0.ontoggle = () => { state.les.open = d0.open; persist(); };
+  const redo = () => { state.les.open = true; renderSystems(); build(); persist(); };
+  d0.querySelectorAll("[data-les]").forEach(b => b.onclick = (ev) => {
+    ev.preventDefault(); const g = b.dataset.les, v = b.dataset.v, d = state.les.draft;
+    if (g === "primary" || g === "pressure") d[g] = d[g] === v ? "" : v;
+    else { const i = d[g].indexOf(v); i >= 0 ? d[g].splice(i, 1) : d[g].push(v); }
+    redo();
+  });
+  const sz = d0.querySelector("[data-les-size]");
+  sz.oninput = () => { state.les.draft.size = sz.value; const p = d0.querySelector("[data-les-prev]"), t = lesDraftAny(state.les.draft) ? lesSentence(state.les.draft) : ""; p.textContent = t ? t + "." : "Pick pills above to build a description…"; persist(); };
+  d0.querySelector("[data-les-add]").onclick = (ev) => { ev.preventDefault();
+    if (!lesDraftAny(state.les.draft)) { toast("Pick at least one pill first"); return; }
+    state.les.list.push(JSON.parse(JSON.stringify(state.les.draft))); state.les.draft = lesEmpty(); state.edited = false; $("#edited").style.display = "none"; redo(); };
+  d0.querySelector("[data-les-clr]").onclick = (ev) => { ev.preventDefault(); state.les.draft = lesEmpty(); redo(); };
+  d0.querySelectorAll("[data-les-del]").forEach(b => b.onclick = (ev) => { ev.preventDefault(); state.les.list.splice(+b.dataset.lesDel, 1); redo(); });
+  d0.querySelectorAll("[data-les-edit]").forEach(b => b.onclick = (ev) => { ev.preventDefault(); const i = +b.dataset.lesEdit; state.les.draft = JSON.parse(JSON.stringify(state.les.list[i])); state.les.list.splice(i, 1); redo(); });
+}
+const lesParts = () => state.les.list.map((L, i) => `Lesion ${i + 1}: ${lesSentence(L)}`).filter(x => x.length > 10);
+
 // ---------------------------------------------------------------- DRE popover + MRC strength testing
 const TIPS = {
   dre: `<h4>DRE: when to do it</h4>
@@ -425,6 +484,8 @@ const state = {
   stig: {},      // stigmata id -> "p" | "n"
   str: {},       // muscle id -> {R, L} MRC grade
   strOpen: false,
+  les: { open: false, draft: { primary: "", features: [], config: [], loc: [], size: "", pressure: "" }, list: [] },  // skin lesion / wound builder
+  hl: [],        // system ids the Daily Note mentions (subtle highlight)
 };
 const $ = (s) => document.querySelector(s);
 const key = (s, e) => s + "." + e;
@@ -475,11 +536,11 @@ function renderSystems() {
   box.innerHTML = "";
   SYSTEMS.forEach(sys => {
     const card = document.createElement("div");
-    card.className = "card" + (state.shown.has(sys.id) ? "" : " off");
+    card.className = "card" + (state.shown.has(sys.id) ? "" : " off") + (state.hl.includes(sys.id) ? " hl" : "");
     const [cls, txt] = sysStatus(sys);
     card.innerHTML = `
       <h2><span style="cursor:pointer" data-toggle title="Show / hide this system">${state.shown.has(sys.id) ? "▾" : "▸"} ${sys.name}</span>
-        <span class="st ${cls}">${state.shown.has(sys.id) ? txt : "hidden"}</span><span class="sp"></span>
+        <span class="st ${cls}">${state.shown.has(sys.id) ? txt : "hidden"}</span>${state.hl.includes(sys.id) ? `<span class="hlb" title="This problem or term appears in today's Daily Note">● in note</span>` : ""}<span class="sp"></span>
         ${state.shown.has(sys.id) ? `<button class="norm" data-alln>All normal</button><button data-clr>Clear</button>` : ""}
       </h2>
       <div class="els">
@@ -490,7 +551,7 @@ function renderSystems() {
             ${e.a.map((a, i) => `<button class="chip a ${v instanceof Set && v.has(a) ? "on" : ""}" data-e="${e.id}" data-a="${i}">${a}</button>`).join("")}
           </div></div>`;
         }).join("")}
-        ${sys.id === "neuro" ? strengthHtml() : ""}
+        ${sys.id === "neuro" ? strengthHtml() : ""}${sys.id === "skin" ? lesionHtml() : ""}
         <div class="free"><input placeholder="Other ${sys.name.toLowerCase()} findings (free text)…" value="${(state.free[sys.id] || "").replace(/"/g, "&quot;")}" data-free></div>
       </div>`;
     card.querySelector("[data-toggle]").onclick = () => {
@@ -500,9 +561,9 @@ function renderSystems() {
     const alln = card.querySelector("[data-alln]");
     if (alln) alln.onclick = () => { sys.els.forEach(e => { if (!isAbn(sys, e)) state.el[key(sys.id, e.id)] = "n"; }); renderSystems(); build(); };
     const clr = card.querySelector("[data-clr]");
-    if (clr) clr.onclick = () => { sys.els.forEach(e => delete state.el[key(sys.id, e.id)]); state.free[sys.id] = ""; if (sys.id === "neuro") state.str = {}; renderSystems(); build(); };
+    if (clr) clr.onclick = () => { sys.els.forEach(e => delete state.el[key(sys.id, e.id)]); state.free[sys.id] = ""; if (sys.id === "neuro") state.str = {}; if (sys.id === "skin") { state.les.list = []; state.les.draft = lesEmpty(); } renderSystems(); build(); };
     card.querySelectorAll(".els > .el .chip").forEach(b => b.onclick = () => clickChip(sys, b));
-    wireTips(card); if (sys.id === "neuro") bindStrength(card);
+    wireTips(card); if (sys.id === "neuro") bindStrength(card); if (sys.id === "skin") bindLesion(card);
     const fr = card.querySelector("[data-free]");
     if (fr) fr.oninput = () => { state.free[sys.id] = fr.value; build(); };
     box.appendChild(card);
@@ -600,7 +661,8 @@ function noteLines(abnOnly) {
   SYSTEMS.forEach(sys => {
     const sg = typeof stigParts === "function" ? stigParts(sys.id) : { pos: [], neg: [] };
     const sgPos = sg.pos, sgNeg = abnOnly ? [] : sg.neg;
-    if (!state.shown.has(sys.id) && !sgPos.length && !sgNeg.length) return;
+    const lesP = sys.id === "skin" ? lesParts() : [];
+    if (!state.shown.has(sys.id) && !sgPos.length && !sgNeg.length && !lesP.length) return;
     const parts = [];
     (state.shown.has(sys.id) ? visEls(sys) : []).forEach(e => {
       const v = state.el[key(sys.id, e.id)];
@@ -614,6 +676,10 @@ function noteLines(abnOnly) {
     if (sys.id === "neuro" && state.shown.has(sys.id)) { const sp = strengthPart(abnOnly, flag); if (sp) parts.push(sp); }
     const fr = (state.free[sys.id] || "").trim();
     if (fr) parts.push(cap(fr.replace(/\.$/, "")));
+    if (lesP.length) {   // each lesion goes on its own indented line under "Skin / wounds:" (one paragraph when that option is on)
+      if ($("#optPara").checked) parts.push(...lesP.map(x => (flag ? "*" : "") + x));
+      else { lines.push((parts.length ? `${sys.name}: ${parts.join(". ")}.` : `${sys.name}:`) + "\n" + lesP.map(x => "  " + (flag ? "*" : "") + x.replace(/\.$/, "") + ".").join("\n")); return; }
+    }
     if (parts.length && sys.labelled && !$("#optPara").checked) lines.push(`${sys.name}:\n` + parts.map((p) => "  " + p.replace(/\.$/, "") + ".").join("\n"));
     else if (parts.length) lines.push(`${sys.name}: ${parts.join(". ")}.`);
     else notDone.push(sys.name);
@@ -641,8 +707,8 @@ function buildText(abnOnly = false) {
 }
 
 function build() {
-  if (state.edited) return;
-  $("#out").value = buildText();
+  if (!state.edited) $("#out").value = buildText();
+  persist();
 }
 
 // ---------------------------------------------------------------- FHIR
@@ -702,6 +768,51 @@ function loadDemo() {
   state.vitTime = "Demo values (no SMART launch detected).";
 }
 
+// ---------------------------------------------------------------- Daily Note bridge + state kept across tab switches
+// The exam tab can be reloaded when the notebook re-opens it (notebook-open.js), so the clicks are kept in sessionStorage per notebook patient.
+function bridgePid() {
+  let pid = "";
+  try { const tk = window.parent !== window && window.parent.TK; if (tk && /^pdfpt-nb-/.test(tk.patientId || "")) pid = tk.patientId.replace(/^pdfpt-nb-/, ""); } catch (e) {}
+  if (!pid) try { const c = JSON.parse(sessionStorage.getItem(EB.CTX_KEY) || "null"); if (c && c.pid && Date.now() - c.at < 12 * 3600e3) pid = c.pid; } catch (e) {}
+  return pid;
+}
+const stKey = () => "tk_exam_state_v1:" + (bridgePid() || "demo");
+function persist() {
+  try {
+    const el = {}; Object.entries(state.el).forEach(([k, v]) => { el[k] = v instanceof Set ? [...v] : v; });
+    sessionStorage.setItem(stKey(), JSON.stringify({ tpl: state.tpl, shown: [...state.shown], el, free: state.free, vit: state.vit, vitTime: state.vitTime, ros: state.ros, rosFree: state.rosFree,
+      view: state.view, edited: state.edited, out: state.edited ? $("#out").value : "", stig: state.stig, str: state.str, strOpen: state.strOpen, les: state.les, opts: ["#optFlag", "#optPara", "#optNE", "#optHdr", "#incVit", "#optRosRest"].map(s => $(s).checked) }));
+  } catch (e) { /* storage full or blocked: the exam still works, it just is not remembered */ }
+}
+function restoreState() {
+  let d = null; try { d = JSON.parse(sessionStorage.getItem(stKey()) || "null"); } catch (e) {}
+  if (!d) return false;
+  try {
+    state.tpl = TEMPLATES[d.tpl] ? d.tpl : state.tpl; state.shown = new Set(d.shown || TEMPLATES[state.tpl]);
+    state.el = {}; Object.entries(d.el || {}).forEach(([k, v]) => { state.el[k] = Array.isArray(v) ? new Set(v) : v; });
+    Object.assign(state, { free: d.free || {}, vit: Object.assign(state.vit, d.vit || {}), vitTime: d.vitTime || state.vitTime, ros: d.ros || {}, rosFree: d.rosFree || {}, stig: d.stig || {}, str: d.str || {}, strOpen: !!d.strOpen });
+    if (d.les) state.les = { open: !!d.les.open, draft: Object.assign(lesEmpty(), d.les.draft), list: d.les.list || [] };
+    ["#optFlag", "#optPara", "#optNE", "#optHdr", "#incVit", "#optRosRest"].forEach((s, i) => { if (d.opts && typeof d.opts[i] === "boolean") $(s).checked = d.opts[i]; });
+    if (d.edited && d.out) { state.edited = true; $("#out").value = d.out; $("#edited").style.display = "block"; }
+    if (d.view === "ros") setView("ros");
+    return true;
+  } catch (e) { console.warn("exam state not restored", e); return false; }
+}
+function initBridge() {
+  let c = null; try { c = JSON.parse(sessionStorage.getItem(EB.CTX_KEY) || "null"); } catch (e) {}
+  state.hl = c && c.pid === bridgePid() && Array.isArray(c.systems) ? c.systems : [];
+  $("#insDaily").style.display = bridgePid() ? "" : "none";
+  $("#insDaily").onclick = () => {
+    const txt = $("#out").value.trim(), pid = bridgePid();
+    if (!txt) { toast("Nothing to insert yet — click some findings first"); return; }
+    if (!pid) { toast("No Daily Note patient is linked to this tab"); return; }
+    persist();
+    try { sessionStorage.setItem(EB.PENDING_KEY, JSON.stringify({ pid, text: txt, at: Date.now() })); } catch (e) { toast("Could not hand the exam to the Daily Note: " + e.message); return; }
+    if (window.HTReturn && HTReturn.go) HTReturn.go();
+    else { try { window.parent.postMessage({ type: "HT_GO_NOTEBOOK" }, location.origin); } catch (e) {} }
+  };
+}
+
 // ---------------------------------------------------------------- wire up
 function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 1600); }
 
@@ -719,6 +830,7 @@ async function init() {
     catch (e) { console.error(e); $("#pt").textContent = "FHIR error: " + e.message; }
   } else loadDemo();
 
+  initBridge(); restoreState(); renderTemplates(); setView(state.view); if (window.stigRender) stigRender();
   renderVitals(); renderSystems(); build();
 
   $("#vExam").onclick = () => setView("exam");
@@ -732,9 +844,9 @@ async function init() {
     SYSTEMS.forEach(s => { if (state.shown.has(s.id)) s.els.forEach(e => { if (!isAbn(s, e)) state.el[key(s.id, e.id)] = "n"; }); });
     renderSystems(); build();
   };
-  $("#clearAll").onclick = () => { if (state.view === "ros") { state.ros = {}; state.rosFree = {}; renderRos(); build(); return; } state.el = {}; state.free = {}; state.str = {}; state.stig = {}; if (window.stigRender) stigRender(); state.edited = false; $("#edited").style.display = "none"; renderSystems(); build(); };
+  $("#clearAll").onclick = () => { if (state.view === "ros") { state.ros = {}; state.rosFree = {}; renderRos(); build(); return; } state.el = {}; state.free = {}; state.str = {}; state.stig = {}; state.les.list = []; state.les.draft = lesEmpty(); if (window.stigRender) stigRender(); state.edited = false; $("#edited").style.display = "none"; renderSystems(); build(); };
   ["#optFlag","#optPara","#optNE","#optHdr","#incVit","#optRosRest"].forEach(s => $(s).onchange = build);
-  $("#out").oninput = () => { state.edited = true; $("#edited").style.display = "block"; };
+  $("#out").oninput = () => { state.edited = true; $("#edited").style.display = "block"; persist(); };
   $("#rebuild").onclick = (e) => { e.preventDefault(); state.edited = false; $("#edited").style.display = "none"; build(); };
   $("#copy").onclick = () => copyText($("#out").value);
   $("#copyAbn").onclick = () => {

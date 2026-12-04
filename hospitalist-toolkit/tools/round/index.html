@@ -166,6 +166,7 @@ table.mt tr.mchg td{background:#fdecea}
 <script src="../../js/hah-pathways.js?v=20261203a"></script>
 <script src="../../js/round-workflow.js?v=20261204g"></script>
 <script src="../../js/soap-scaffold.js?v=20261204g"></script>
+<script src="../../js/exam-bridge.js?v=20261204j"></script>
 <script src="../../js/cmg-proxy.js?v=20261204g"></script>
 <script src="../../js/decline-rules.js?v=20261204a"></script>
 <script src="../../js/decline-watch.js?v=20261204b"></script>
@@ -1979,7 +1980,7 @@ basics(p){const b='basics.';
      <label class="f">Consultants following<textarea data-b="basics.consultants" rows="2" placeholder="e.g. Cardiology, Ortho">${esc(p.basics.consultants)}</textarea></label></div>`);
 },
 notes(p){autoDraft(p);famCarry(p);const d=p.noteDraft;const sorted=p.notes.map((n,i)=>({n,i})).sort((a,b)=>a.n.date<b.n.date?1:-1);
-  return consultSuggestBox(p)+sec('Today’s note',`<div class="phead"><label class="mut">Date ${B('noteDraft.date',d.date,'','date')}</label><button class="sm" onclick="soapTemplate()">Insert SOAP + problem list</button><button class="sm" onclick="soapAdd()" title="Add missing S: / O: / A: / P: lines under every # Problem heading (Alt+S). Filled text is never changed.">+ SOAP</button><button class="sm" onclick="soapClean()" title="Remove empty S/O/A/P lines (and fully empty SOAP blocks). Also happens automatically on save, copy and export.">Clean Empty SOAP</button><button class="sm" onclick="soapCopy()" title="Copy the note with empty SOAP lines removed">📋 Copy note</button><button class="sm" onclick="insert24h()" title="Prepends an Overnight / 24h Changes summary: new fever, Hb drop, Cr rise, new O2, medication changes">Insert 24h Changes</button><button class="sm" onclick="genSignout()" title="Drafts If / Then contingencies from the problems, labs and Watch for list and copies the hand-off block">Generate Sign-Out</button><button class="sm" onclick="draftFromLast()" title="Draft today's note from the last saved note: yesterday's numbers with today's labs, yesterday's plan as things to check">✨ Draft from last note</button><button class="sm" onclick="carryForward()">Copy last note forward</button>${famBox(p)}${p.watch.length?`<button class="sm" onclick="watchToNote()" title="Add the Watch for items (${p.watch.length}) to this note">+ Watch-for list (${p.watch.length})</button>`:''}</div>
+  return consultSuggestBox(p)+sec('Today’s note',`<div class="phead"><label class="mut">Date ${B('noteDraft.date',d.date,'','date')}</label><button class="sm" onclick="soapTemplate()">Insert SOAP + problem list</button><button class="sm" onclick="soapAdd()" title="Add missing S: / O: / A: / P: lines under every # Problem heading (Alt+S). Filled text is never changed.">+ SOAP</button><button class="sm" onclick="soapClean()" title="Remove empty S/O/A/P lines (and fully empty SOAP blocks). Also happens automatically on save, copy and export.">Clean Empty SOAP</button><button class="sm" onclick="soapCopy()" title="Copy the note with empty SOAP lines removed">📋 Copy note</button><button class="sm" onclick="examOpen()" title="Open the Physical Exam tab for this patient; Insert into Daily Note brings the exam back here (Alt+P)">🩺 Exam</button><button class="sm" onclick="insert24h()" title="Prepends an Overnight / 24h Changes summary: new fever, Hb drop, Cr rise, new O2, medication changes">Insert 24h Changes</button><button class="sm" onclick="genSignout()" title="Drafts If / Then contingencies from the problems, labs and Watch for list and copies the hand-off block">Generate Sign-Out</button><button class="sm" onclick="draftFromLast()" title="Draft today's note from the last saved note: yesterday's numbers with today's labs, yesterday's plan as things to check">✨ Draft from last note</button><button class="sm" onclick="carryForward()">Copy last note forward</button>${famBox(p)}${p.watch.length?`<button class="sm" onclick="watchToNote()" title="Add the Watch for items (${p.watch.length}) to this note">+ Watch-for list (${p.watch.length})</button>`:''}</div>
       ${d.autoFrom&&d.text===d.autoText?'<div class="mut" style="margin-top:6px;font-size:12.5px">✨ Drafted from the last note — yesterday\'s numbers carried forward (→ __ = today\'s value to fill in), yesterday\'s plan as things to check. Edit every line before saving.</div>':''}${tplBar(p)}<textarea data-b="noteDraft.text" rows="14" style="margin-top:6px" placeholder="S / O / A&P …">${esc(d.text)}</textarea>
       <label class="f" style="margin-top:6px">One line for the hospital course (used in handover and discharge summary)${B('noteDraft.course',d.course,'e.g. Febrile overnight; switched ceftriaxone → pip-tazo; CT shows small effusion','text','','style="width:100%"')}</label>
       <div class="actions">${d.editId&&p.notes.some(n=>n.id===d.editId)?`<button class="pri" onclick="addNote()">Update note</button><button onclick="cancelEdit()">Cancel edit</button><span class="mut">Editing the saved note from ${esc(d.date)}</span>`:'<button class="pri" onclick="addNote()">Save note</button>'}</div>`)
@@ -3885,6 +3886,31 @@ document.addEventListener('scroll',()=>{clearTimeout(rctxT);rctxT=setTimeout(rct
 document.addEventListener('click',()=>setTimeout(rctxSave,0),true);window.addEventListener('pagehide',rctxSave);
 window.addEventListener('message',e=>{if(e.origin===location.origin&&e.data&&e.data.type==='HT_NB_RESTORE')rctxRestore();});
 setTimeout(rctxRestore,0);
+/* ---- Daily Note <-> Physical Exam bridge (logic js/exam-bridge.js, window.EB; exam side tools/exam/app.js) ----
+   examOpen: saves the draft, remembers patient + tab (rctxSave) and the exam systems the problem list / note mention (sessionStorage EB.CTX_KEY), then opens the Exam tab for this patient.
+   examApplyPending: the exam tab leaves its note in sessionStorage EB.PENDING_KEY and returns here (HT_GO_NOTEBOOK -> HT_NB_RESTORE, or on load); the text replaces any existing
+   PHYSICAL EXAMINATION block in today's draft (never duplicated), then the patient + Daily notes tab are shown again. Consumed once, so repeat messages are harmless. */
+function examOpen(){const p=curP();if(!p){toast('Open a patient first.');return;}
+  const ta=document.querySelector('[data-b="noteDraft.text"]');if(ta&&ta.isConnected){p.noteDraft=p.noteDraft||{date:todayStr(),text:'',course:''};p.noteDraft.text=ta.value;}
+  const probs=((p.admission||{}).problems||[]).filter(x=>x&&x.text&&x.status!=='Resolved').map(x=>x.text).join('\n');
+  let sys=[];try{sys=window.EB?EB.scan(probs+'\n'+((p.noteDraft||{}).text||'')):[];}catch(e){}
+  try{sessionStorage.setItem('tk_exam_ctx_v1',JSON.stringify({pid:p.id,systems:sys,at:Date.now()}));}catch(e){}
+  S.tab='notes';save();rctxSave();openTool('exam');}
+function examApplyPending(){let d=null;try{d=JSON.parse(sessionStorage.getItem('tk_exam_pending_v1')||'null');}catch(e){}
+  if(!d)return false;try{sessionStorage.removeItem('tk_exam_pending_v1');}catch(e){}
+  if(!window.EB||!d.pid||!d.text||Date.now()-(d.at||0)>600000||typeof S==='undefined'||!S)return false;
+  const p=(S.patients||[]).find(x=>x.id===d.pid);if(!p){toast('Physical exam not inserted: that patient is not in this notebook.');return false;}
+  p.noteDraft=p.noteDraft||{date:todayStr(),text:'',course:''};
+  const ta=document.querySelector('[data-b="noteDraft.text"]'),live=ta&&ta.isConnected&&curP()===p,base=live?ta.value:(p.noteDraft.text||'');
+  p.noteDraft.text=EB.merge(base,d.text);
+  let c=null;try{c=JSON.parse(sessionStorage.getItem(RCTX)||'null');}catch(e){}
+  if(S.cur!==p.id)selectP(p.id);S.tab='notes';S.view='';save();try{render();}catch(e){}
+  try{sessionStorage.setItem(RCTX,JSON.stringify({id:p.id,tab:'notes',view:'',y:c&&c.id===p.id?c.y||0:0,sy:c&&c.sy||0,at:Date.now()}));}catch(e){}
+  setTimeout(()=>{const t=document.querySelector('[data-b="noteDraft.text"]');if(t){const i=t.value.search(/PHYSICAL EXAM/i);if(i>=0)t.scrollTop=Math.max(0,(t.value.slice(0,i).split('\n').length-2)*18);}},60);
+  toast('Physical exam inserted into today\'s Daily Note.');return true;}
+document.addEventListener('keydown',e=>{if(e.altKey&&!e.ctrlKey&&!e.metaKey&&(e.key==='p'||e.key==='P')&&S.tab==='notes'&&!S.view&&document.querySelector('[data-b="noteDraft.text"]')){e.preventDefault();examOpen();}});
+window.addEventListener('message',e=>{if(e.origin===location.origin&&e.data&&e.data.type==='HT_NB_RESTORE')examApplyPending();});
+setTimeout(examApplyPending,0);
 window.addEventListener('message',e=>{if(e.origin!==location.origin)return;const d=e.data;if(!d||d.type!=='HT_DAILY_NOTE_APPENDED'||typeof S==='undefined'||!S)return;
   htAppendTo((S.patients||[]).find(x=>x.id===d.pid),String(d.text||'').trim());});
 </script>
