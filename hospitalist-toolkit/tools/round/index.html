@@ -157,6 +157,8 @@ table.mt tr.mchg td{background:#fdecea}
 <script src="../../js/paste-router.js?v=20261203zy"></script>
 <script src="../../js/hah-pathways.js?v=20261203a"></script>
 <script src="../../js/round-workflow.js?v=20261202d"></script>
+<script src="../../js/decline-rules.js?v=20261204a"></script>
+<script src="../../js/decline-watch.js?v=20261204a"></script>
 <script src="../../js/physio-tracker.js?v=20261202g"></script>
 <script src="../../js/discharge-barriers.js?v=20261202h"></script>
 <script src="../../js/followup-needed.js?v=20261202b"></script>
@@ -3730,6 +3732,15 @@ function htAppendTo(p,text){if(!p||!text)return false;p.noteDraft=p.noteDraft||{
   const base=live?ta.value:(p.noteDraft.text||'');if(base.includes(text)){if(live)p.noteDraft.text=ta.value;save();return true;}
   const nv=htJoinNote(base,text);if(live){ta.value=nv;ta.scrollTop=ta.scrollHeight;}p.noteDraft.text=nv;save();return true;}
 function htAppendDaily(text){const p=typeof curP==='function'&&curP();if(!p){toast('Open a patient first.');return;}htAppendTo(p,String(text||'').trim());toast('Added to Daily Note');}
+/* ---- 24h Decline Watch (rules js/decline-rules.js, matching + banner + editor js/decline-watch.js, window.DW) ----
+   Banner sits right under the Stability dropdown (Problems tab). Re-evaluated (debounced 300 ms) when a patient is selected, the admission note is typed or pasted, or rules are saved.
+   Chart values (FHIR via the shell, else the notebook's pasted labs) win; the admission note is the fallback. Nothing is stored on the patient: rules are in localStorage 'tk_decline_watch_rules_v1'. */
+if(window.DW){DW.attach({patient:()=>{try{return curP();}catch(e){return null;}},fhir:p=>tplFhirData(p).then(f=>f&&f.observations),toast:m=>toast(m)});
+  const _acu=acuBar;acuBar=function(p){setTimeout(()=>DW.refresh(0),0);return _acu(p)+DW.html(p);};
+  const _sel=selectP;selectP=function(id){const r=_sel.apply(this,arguments);DW.refresh();return r;};
+  document.addEventListener('input',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.b==='admission.raw')DW.refresh();});
+  document.addEventListener('paste',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.b==='admission.raw')DW.refresh(400);});}
+/* ---- end 24h Decline Watch ---- */
 /* Return from a sub-tool (js/return-pill.js): remember the active patient, tab and scroll in sessionStorage 'tk_round_ctx_v1' and put them back when the shell
    switches back to this frame (HT_NB_RESTORE) or when this page is opened on its own. */
 const RCTX='tk_round_ctx_v1';let rctxT=null;

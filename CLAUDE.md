@@ -290,3 +290,7 @@ Cross-cutting tests (no single tab): `test_suggest.js` (suggest.js), `test_overl
 
 
 - **Rounding Delights Module:** Located in `hospitalist-toolkit/tools/round/rounding-delights/rounding-delights.js` and loaded via a single `<script>` tag in `hospitalist-toolkit/tools/round/index.html`. If the user says "remove rounding delights", delete the `rounding-delights/` folder, remove that single `<script>` tag from `index.html`, remove this line from `CLAUDE.md`, and push to `main`.
+
+## 24h Decline Watchlist (`hospitalist-toolkit/js/decline-rules.js` + `js/decline-watch.js`)
+- `decline-rules.js` (classic, `window.DeclineRules` + `module.exports`): `DEFAULT_DECLINE_RULES` (7 rules `{id,title,enabled,severity:'high'|'watch',keywords,thresholds,watchFor,action}`), `getDeclineRules/saveDeclineRules/resetDeclineRules`, import/export JSON; stored in localStorage `tk_decline_watch_rules_v1`.
+- `decline-watch.js` (`window.DW`): matching (`evaluate`: whole-word keywords with negation skip; thresholds like `SBP < 100` from note text, chart values via FHIR `Observation` then pasted labs win), banner `DW.html(p)`, Copy If/Then, `⚙ Rules` editor modal. Wired in `tools/round/index.html` (block `24h Decline Watch`): banner under the Stability dropdown (Problems tab, wraps `acuBar`), debounced refresh on `selectP` and admission-note input/paste. Not in the shell `index.html` (that file has no patient/admission note). Tests: `tests/test_decline_watch.js`.
