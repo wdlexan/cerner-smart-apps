@@ -165,7 +165,7 @@ table.mt tr.mchg td{background:#fdecea}
 <script src="../../js/tests-lines.js?v=20261203zx"></script>
 <script src="../../js/paste-router.js?v=20261203zy"></script>
 <script src="../../js/hah-pathways.js?v=20261203a"></script>
-<script src="../../js/round-workflow.js?v=20261204g"></script>
+<script src="../../js/round-workflow.js?v=20261204s"></script>
 <script src="../../js/soap-scaffold.js?v=20261204p"></script>
 <script src="../../js/exam-bridge.js?v=20261204l"></script>
 <script src="../../js/diagnostic-timeout.js?v=20261204m"></script>
@@ -178,7 +178,7 @@ table.mt tr.mchg td{background:#fdecea}
 <script src="../../js/decline-rules.js?v=20261204b"></script>
 <script src="../../js/decline-watch.js?v=20261204c"></script>
 <script src="../../js/elos.js?v=20261204g"></script>
-<script src="../../js/acuity-matrix.js?v=20261204g"></script>
+<script src="../../js/acuity-matrix.js?v=20261204s"></script>
 <script src="../../js/physio-tracker.js?v=20261202g"></script>
 <script src="../../js/discharge-barriers.js?v=20261202h"></script>
 <script src="../../js/followup-needed.js?v=20261202b"></script>
@@ -2224,7 +2224,7 @@ function hpCusDel(i){const p=curP();hpState(p).custom.splice(i,1);save();hpRende
 function hpCusAdd(){const p=curP(),e=document.getElementById('hpAdd'),t=e?e.value.trim():'';if(!t)return;hpState(p).custom.push({text:t,on:true});save();hpRender();const n=document.getElementById('hpAdd');if(n)n.focus();}
 function hpPlan(x){const p=curP();hpState(p).plan=x;save();}
 function hpVer(k,x){const p=curP();hpState(p).v[k]=x;save();}
-function hpCopy(){const p=curP();if(!p)return;const t=HP.consultText(p,hpState(p)),b=document.getElementById('hpCopy');
+function hpCopy(){const p=curP();if(!p)return;const hl=window.RW?RW.heldReassessLine(p,{now:todayStr()}):'',t=HP.consultText(p,hpState(p))+(hl?'\n\n'+hl:''),b=document.getElementById('hpCopy');
   const done=()=>{if(b){const o='Copy HaH Consult Text';b.textContent='✓ Copied!';b.style.background='#1e7e34';clearTimeout(b._h);b._h=setTimeout(()=>{b.textContent=o;b.style.background='';},2000);}};
   const fb=()=>{const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy');}catch(e){}a.remove();done();};
   try{navigator.clipboard.writeText(t).then(done,fb);}catch(e){fb();}}
@@ -2933,7 +2933,8 @@ function dischargeText(p){const d=p.discharge,b=p.basics,dc=d.edd||todayStr(),o=
      o.push(`- ${a.drug} ${a.route}${a.indication?' for '+a.indication:''}: started ${a.start}, ${a.days}-day course. `+(i.left>0?`CONTINUE at home — last dose ${i.last} (${i.left} more day${i.left>1?'s':''} after discharge).`:`Completed${i.last?' '+i.last:''}.`));});}
   const un=untrackedAbx(p);if(un.length){if(!p.abx.length)H('Antibiotics');o.push('Also mentioned in notes (not in the countdown — check dates/stop date): '+un.join(', '));}
   const mc=p.admission.meds.filter(m=>m.dc&&m.dc!=='Continue');
-  if(d.medChanges.length||mc.length){H('Medication changes');mc.forEach(m=>o.push(`- ${m.dc}: ${medShort(m)}${m.why?' — '+m.why:''}`));d.medChanges.forEach(x=>o.push(`- ${x.type}: ${x.med}${x.reason?' — '+x.reason:''}`));}
+  const heldL=window.RW?RW.heldReassessLine(p,{now:dc}):'';   // CIHI: sick-day drugs held in hospital must not be silently dropped
+  if(d.medChanges.length||mc.length||heldL){H('Medication changes');mc.forEach(m=>o.push(`- ${m.dc}: ${medShort(m)}${m.why?' — '+m.why:''}`));d.medChanges.forEach(x=>o.push(`- ${x.type}: ${x.med}${x.reason?' — '+x.reason:''}`));if(heldL)o.push(heldL);}
   const labA=labGroups(p).filter(x=>x.vals.some(isAbn));if(labA.length){H('Key lab results');labA.forEach(x=>o.push('- '+labLine(x,true)));}
   const il=imagingLines(p,0,400).map(l=>l.replace('  <-- not yet reviewed',''));if(il.length){H('Imaging');o.push(...il);}
   if((p.consults||[]).length){H('Consultations');o.push(...consultLines(p,false));}
@@ -3664,6 +3665,7 @@ function dgDraft(p){const o=[],pl=((p.admission&&p.admission.problems)||[]).filt
   o.push('','Hospital course highlights:');const hc=pl.map(x=>{const t=last(x);return t?'- '+x.text.trim()+(x.status==='Resolved'?' (resolved)':'')+': '+t:'';}).filter(Boolean);o.push(...(hc.length?hc:['- [__]']));
   const fu=[];try{if(window.FU){fuEff(p).text.split('\n').forEach(l=>{const t=l.trim();if(t&&!/^[^-•*\s][^\n]*:\s*$/.test(t))fu.push('- '+t.replace(/^[-•*]\s*/,''));});}}catch(e){}
   (p.pending||[]).forEach(x=>{if(x&&(x.test||'').trim()&&!/^(?:Reviewed)$/.test(x.status||''))fu.push('- Pending test: '+x.test.trim());});
+  {const hl=window.RW?RW.heldReassessLine(p,{now:(p.discharge&&p.discharge.edd)||todayStr()}):'';if(hl)o.push('',hl);}
   o.push('','Pending follow-ups:',...(fu.length?fu.filter((l,i)=>fu.indexOf(l)===i):['- [__]']));
   const cc=window.CCD?CCD.format(p.ccDoctors):'';o.push('',cc||'CC: [__]');return o.join('\n');}
 async function dgCopy(){const p=curP();if(!p)return;const t=dgDraft(p);try{await navigator.clipboard.writeText(t);}catch(e){const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');}catch(_){}ta.remove();}toast('D/C summary draft copied.');}
@@ -3903,7 +3905,8 @@ function amInfo(p){const now=todayStr();let be={all:[],byDomain:{med:[],func:[],
   return {id:p.id,room:p.room,name:p.name,elos:elosFor(p),tag:top.length>42?top.slice(0,41)+'…':top,
     info:{stability:stab,dwHigh:dw.filter(x=>x.rule.severity==='high').length,dwWatch:dw.filter(x=>x.rule.severity!=='high').length,critUnreviewed:crit,ivActive:ivAbx||ivMed,monitoring:o2,problemFlag:flag,
       readyMarked:rdyAll,edd:(p.discharge&&p.discharge.edd)||'',today:now,barriers:{count:be.all.length,placement:AM_PLACE.test(be.all.join('\n'))||AM_PLACE.test((p.discharge&&p.discharge.dispo)||''),med:be.byDomain.med.length},
-      physioRed:!!(pv&&pv.key==='red'),override:p.matrix||null}};}
+      physioRed:!!(pv&&pv.key==='red'),override:p.matrix||null,verify:amVerify(p).length,verifyTip:amVerify(p).join(' | ')}};}
+function amVerify(p){try{return window.RW?RW.verifyLines(p,{now:todayStr()}):[];}catch(e){return [];}}
 const amRows=()=>S.patients.filter(p=>p.status==='active').map(amInfo);
 function amView(){if(!window.AM)return '';if(!document.getElementById('amCss')){const st=document.createElement('style');st.id='amCss';st.textContent=AM.CSS;document.head.appendChild(st);}
   const rows=amRows();return rows.length?AM.html(rows):'<div class="mut">No active patients.</div>';}

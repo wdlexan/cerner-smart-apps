@@ -37,6 +37,8 @@
     var m = {}; if (target.acuity !== auto.acuity) m.acuity = target.acuity; if (target.ready !== auto.ready) m.ready = target.ready;
     return m.acuity || m.ready ? m : null;
   }
+  /* info.verify = number of drug classes (diuretic, RAAS, SGLT2i, insulin, anticoagulant) started / held / dose-changed in the last 24 h (RW.medChanges24); info.verifyTip = the prompts */
+  var verifyN = function (i) { return (i && i.verify) | 0; };
   var hahBadge = function (c, i) { return c.acuity !== "high" && !!(i.ivActive || i.monitoring); };
   /* rows: [{ id, room, name, tag, info }] -> { cells:{"high|ready":[row...]}, rows:[...with .c], ready, high } */
   function build(list) {
@@ -54,7 +56,7 @@
     var ov = r.c.manual.acuity || r.c.manual.ready;
     return '<div class="amcard" draggable="true" data-id="' + esc(r.id) + '" ondragstart="amDrag(event,this)" ondragend="amDragEnd(this)" onclick="amOpen(\'' + esc(r.id) + '\')" title="' + esc((r.name || "Unnamed") + " — click to open the chart; drag to another cell to override") + '">' +
       '<div class="amtop"><b>' + esc(r.room || "—") + '</b><span>' + esc(initials(r.name)) + "</span>" +
-      (r.elos ? '<span class="elos ' + esc(r.elos.cls) + '" title="' + esc(r.elos.tip) + '">' + esc(r.elos.short) + "</span>" : "") + (r.hah ? '<span class="ambadge hah" title="Moderate/low acuity with IV or monitoring needs: possible Hospital at Home">HaH</span>' : "") +
+      (r.elos ? '<span class="elos ' + esc(r.elos.cls) + '" title="' + esc(r.elos.tip) + '">' + esc(r.elos.short) + "</span>" : "") + (verifyN(r.info) ? '<span class="ambadge vfy" title="' + esc((r.info.verifyTip || "Medication change in the last 24 h") + "") + '">⟳ Verify</span>' : "") + (r.hah ? '<span class="ambadge hah" title="Moderate/low acuity with IV or monitoring needs: possible Hospital at Home">HaH</span>' : "") +
       (ov ? '<span class="ambadge ov" title="Tier set by you (drag keeps it). Click to go back to automatic" onclick="event.stopPropagation();amReset(\'' + esc(r.id) + '\')">✎ ↺</span>' : "") + "</div>" +
       (r.tag ? '<div class="amtag">' + esc(r.tag) + "</div>" : "") + "</div>";
   }
@@ -76,8 +78,8 @@
     ".amcell{min-height:84px;border:1px solid #e5e7eb;border-radius:8px;padding:6px;position:relative;display:flex;flex-direction:column;gap:5px}.amcell.over{outline:3px dashed #2563eb;outline-offset:-3px}.amcn{position:absolute;top:4px;right:6px}" +
     ".amn{display:inline-block;min-width:18px;text-align:center;background:#111827;color:#fff;border-radius:9px;padding:0 5px;font-size:11px;font-weight:700}.amcell .amn{background:rgba(17,24,39,.65)}" +
     ".amcard{background:#fff;border:1px solid #d1d5db;border-radius:6px;padding:4px 7px;font-size:12.5px;cursor:grab;box-shadow:0 1px 2px rgba(0,0,0,.08);margin-right:22px}.amcard:hover{border-color:#2563eb}.amcard.dragging{opacity:.4}" +
-    ".amtop{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.amtag{color:#4b5563;font-size:11.5px;margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ambadge{border-radius:8px;padding:0 6px;font-size:10.5px;font-weight:700}.ambadge.hah{background:#0e7490;color:#fff}.ambadge.ov{background:#fef3c7;color:#92400e;cursor:pointer}" +
+    ".ambadge.vfy{background:#fef3c7;color:#92400e;border:1px solid #fcd34d}.amtop{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.amtag{color:#4b5563;font-size:11.5px;margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ambadge{border-radius:8px;padding:0 6px;font-size:10.5px;font-weight:700}.ambadge.hah{background:#0e7490;color:#fff}.ambadge.ov{background:#fef3c7;color:#92400e;cursor:pointer}" +
     "@media print{.amcard{box-shadow:none}}";
-  var api = { ACU: ACU, RDY: RDY, ACU_LABEL: ACU_LABEL, RDY_LABEL: RDY_LABEL, acuityAuto: acuityAuto, readyAuto: readyAuto, classify: classify, applyDrop: applyDrop, build: build, html: html, countText: countText, initials: initials, CSS: CSS };
+  var api = { ACU: ACU, RDY: RDY, ACU_LABEL: ACU_LABEL, RDY_LABEL: RDY_LABEL, acuityAuto: acuityAuto, readyAuto: readyAuto, classify: classify, applyDrop: applyDrop, build: build, html: html, countText: countText, verifyN: verifyN, initials: initials, CSS: CSS };
   root.AM = api; if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

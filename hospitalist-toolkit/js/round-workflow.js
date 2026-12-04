@@ -104,14 +104,14 @@
   RW.medNames = function (p, fhirMeds) {
     const act = [], held = [];
     ((p.admission && p.admission.meds) || []).forEach((m) => { if (!m || !m.name) return; const st = (m.dc || "") + " " + (m.group || ""), n = baseName(m.name); if (!n) return;
-      if (/hold/i.test(st)) held.push(n); else if (!/stop|discontinu/i.test(st)) act.push(n); });
+      if (/hold|held/i.test(st)) held.push(n); else if (!/stop|discontinu/i.test(st)) act.push(n); });
     (fhirMeds || []).forEach((r) => { const s = String((r && r.status) || "").toLowerCase(); if (s && s !== "active" && s !== "intended") return; const cc = r.medicationCodeableConcept, n = baseName((cc && (cc.text || ((cc.coding || [])[0] || {}).display)) || (r.medicationReference && r.medicationReference.display) || ""); if (n) act.push(n); });
     const a = uniq(act).filter((x) => held.indexOf(x) < 0);
     return { active: a, held: uniq(held) };
   };
   /* every active medicine line as free text: structured list + pasted med list / admission note lines that are not held / stopped */
   RW.medLines = function (p) {
-    const out = []; ((p.admission && p.admission.meds) || []).forEach((m) => { if (m && m.name && !/stop|discontinu|hold/i.test((m.dc || "") + " " + (m.group || ""))) out.push([m.name, m.dose, m.route, m.freq].filter(Boolean).join(" ")); });
+    const out = []; ((p.admission && p.admission.meds) || []).forEach((m) => { if (m && m.name && !/stop|discontinu|hold|held/i.test((m.dc || "") + " " + (m.group || ""))) out.push([m.name, m.dose, m.route, m.freq].filter(Boolean).join(" ")); });
     let skip = false; [p.admission && p.admission.medsRaw, p.admission && p.admission.raw].forEach((txt) => String(txt || "").split(/\n|;\s+(?=[A-Za-z])/).forEach((raw) => { const l = raw.trim(); if (!l) return;
       if (/^[A-Za-z][A-Za-z /&()'-]{2,45}:?$/.test(l)) { skip = /discontinued|stopped|held|not taking|allerg/i.test(l); return; } if (skip) return; out.push(l); }));
     return out;
@@ -219,8 +219,79 @@
     const ab = Object.keys(RW.latestLabs(p.labs)).length ? (p.labs || []).filter((l) => l.flag && !/^normal$/i.test(l.flag)) : []; const seen = {}, abn = []; ab.sort((a, b) => ((b.date || "") + (b.time || "")).localeCompare((a.date || "") + (a.time || ""))).forEach((l) => { const k = l.name.toLowerCase(); if (!seen[k]) { seen[k] = 1; abn.push(l.name + " " + l.value + (l.unit ? " " + l.unit : "") + " " + l.flag.replace(/^Critical /, "crit ")[0].toUpperCase() + " (" + dLabel(l.date) + ")"); } });
     if (abn.length) lines.push("", "Abnormal labs: " + abn.slice(0, 8).join("; "));
     const pend = (p.pending || []).filter((x) => x.test && x.status !== "Reviewed").map((x) => x.test).concat((p.loop || []).filter((x) => x.status === "Awaiting").map((x) => x.text)); if (pend.length) lines.push("Pending: " + uniq(pend).slice(0, 8).join("; "));
+    const vf = RW.verifyLines(p, o); if (vf.length) { lines.push("", "Medication changes, last 24 h:"); vf.forEach((l) => lines.push("- " + l)); }
     const rules = RW.signoutRules(p, o); lines.push("", "If / Then:"); if (rules.length) rules.forEach((r) => lines.push("- " + r.text)); else lines.push("- Nothing specific from the problems, labs or watch list: call MRP for any concern");
     return lines.join("\n");
+  };
+
+  /* ================= 3b. transition safety: high-risk medication changes (CIHI harm prevention) ================= */
+  /* started / held / dose-changed diuretic, RAAS blocker, SGLT2i, insulin or anticoagulant in the last 24 h -> "[Verify/Recheck]" sign-out prompts;
+     sick-day drugs (SGLT2i, ACEi/ARB, diuretics, NSAIDs, anticoagulants) held at any point and not back on the list -> "Held Medications to Reassess:" at discharge / HaH handoff.
+     Sources: the morning snapshots (p.snaps: started / held since the last one, names only, so no dose changes) and the saved + draft daily notes (verbs next to a drug name). Keyword rules: unverified. */
+  RW.MED_CLASSES = [
+    { id: "diuretic", label: "diuretic", sick: true, re: /\b(?:furosemide|lasix|hydrochlorothiazide|hctz|chlorthalidone|metolazone|spironolactone|eplerenone|torsemide|bumetanide|indapamide|acetazolamide)\b/i },
+    { id: "raas", label: "ACEi/ARB/ARNI", sick: true, re: /\b(?:ramipril|perindopril|lisinopril|enalapril|trandolapril|captopril|quinapril|candesartan|losartan|valsartan|irbesartan|telmisartan|olmesartan|entresto|sacubitril)\b/i },
+    { id: "sglt2", label: "SGLT2i", sick: true, re: /\b(?:empagliflozin|dapagliflozin|canagliflozin|ertugliflozin|jardiance|forxiga|farxiga|invokana)\b/i },
+    { id: "insulin", label: "insulin", sick: false, re: /\b(?:insulin|glargine|detemir|degludec|aspart|lispro|glulisine|lantus|tresiba|humulin|novolin|novorapid|humalog)\b/i },
+    { id: "anticoag", label: "anticoagulant", sick: true, re: /\b(?:apixaban|rivaroxaban|dabigatran|edoxaban|warfarin|heparin|enoxaparin|dalteparin|tinzaparin|eliquis|xarelto|lovenox)\b/i },
+    { id: "nsaid", label: "NSAID", sick: true, track: false, re: /\b(?:ibuprofen|naproxen|ketorolac|diclofenac|celecoxib|meloxicam|indomethacin|nsaids?)\b/i }
+  ];
+  const medClass = (txt) => RW.MED_CLASSES.filter((c) => c.re.test(String(txt || "")));
+  const medBase = (t) => String(t || "").toLowerCase().replace(/\s*\d.*$/, "").replace(/[^a-z0-9 -]/g, "").trim();
+  const VERB_HOLD = /\b(?:hold|held|holding|withh[eo]ld|withheld|stopp?ed|stop|discontinued?|d\/c'?d)\b/i, VERB_START = /\b(?:start(?:ed)?|restart(?:ed)?|resum(?:e|ed|ing)|initiat(?:e|ed)|begin|began|commenc(?:e|ed)|add(?:ed)?)\b/i,
+    VERB_DOSE = /\b(?:increas(?:e|ed|ing)|decreas(?:e|ed|ing)|reduc(?:e|ed|ing)|up-?titrat\w*|down-?titrat\w*|titrat\w*|dose (?:change|reduction|increase)|changed? (?:the )?dose|switch(?:ed)? to|adjust(?:ed)?)\b/i,
+    COND = /\b(?:hold (?:if|for|when|parameters?)|if\b[^.]{0,40}\bhold|no\b|not|never|avoid|continue)\b/i;
+  const changeOf = (sent) => (VERB_START.test(sent) && /\b(?:restart|resum)/i.test(sent) ? "restarted" : VERB_HOLD.test(sent) ? "held" : VERB_START.test(sent) ? "started" : VERB_DOSE.test(sent) ? "dose-changed" : null);
+  /* [{cls, drug, change, date}] from note text, oldest first; sentences with a drug name and an action verb (not a "hold if SBP < 100" parameter) */
+  function scanNoteChanges(text, date) {
+    const out = [];
+    String(text || "").split(/\n|(?<=[.;])\s+/).forEach((sent) => {
+      if (!sent.trim() || /\[_+\]/.test(sent) || /^\s*(?:[-•*]\s*)?\[ \]/.test(sent)) return;
+      const cls = medClass(sent); if (!cls.length) return; if (/\bhold (?:if|for|when|parameters?)\b/i.test(sent) || (/^\s*(?:no|not|continue)\b/i.test(sent) && !VERB_HOLD.test(sent))) return;
+      const ch = changeOf(sent); if (!ch) return;
+      cls.forEach((c) => { const m = c.re.exec(sent); out.push({ cls: c.id, drug: m ? m[0].toLowerCase() : c.label, change: ch, date: date || "" }); });
+    });
+    return out;
+  }
+  const yday = (now) => { const n = iso2n(now); return n == null ? "" : new Date((n - 1) * 864e5).toISOString().slice(0, 10); };
+  /* [{ id, label, changes:[{drug, change}], prompt }]: one entry per drug class changed in the last 24 h */
+  RW.medChanges24 = function (p, o) {
+    o = o || {}; const now = o.now || "", found = [];
+    const cur = o.snap || RW.snapshot(p, { now }), prev = RW.prior(p, now);
+    if (prev) {
+      const pm = (prev.meds || []).map(medBase), ph = (prev.held || []).map(medBase);
+      (cur.meds || []).forEach((x) => { const b = medBase(x); medClass(x).filter((c) => c.track !== false).forEach((c) => { if (pm.indexOf(b) < 0) found.push({ cls: c.id, drug: b, change: ph.indexOf(b) >= 0 ? "restarted" : "started" }); }); });
+      (cur.held || []).forEach((x) => { const b = medBase(x); medClass(x).filter((c) => c.track !== false).forEach((c) => { if (ph.indexOf(b) < 0) found.push({ cls: c.id, drug: b, change: "held" }); }); });
+    }
+    const since = yday(now), notes = notesSorted(p).filter((n) => !since || (n.date || "") >= since).map((n) => ({ t: n.text, d: n.date }));
+    if (p.noteDraft && (p.noteDraft.text || "").trim()) notes.push({ t: p.noteDraft.text, d: now });
+    notes.forEach((n) => scanNoteChanges(n.t, n.d).forEach((c) => { if (RW.MED_CLASSES.some((m) => m.id === c.cls && m.track !== false)) found.push(c); }));
+    const by = {}, order = [];
+    found.forEach((f) => { const g = by[f.cls] || (by[f.cls] = { id: f.cls, label: RW.MED_CLASSES.filter((c) => c.id === f.cls)[0].label, changes: [] }); if (!by[f.cls].n) { by[f.cls].n = 1; order.push(f.cls); }
+      if (!g.changes.some((c) => c.drug === f.drug && c.change === f.change)) g.changes.push({ drug: f.drug, change: f.change }); });
+    return order.map((id) => { const g = by[id], held = g.changes.some((c) => c.change === "held");
+      const prompt = id === "diuretic" ? "Recheck BMP/K+ post-diuretic change" : id === "raas" ? "Recheck BMP/K+ and BP post-ACEi/ARB change" : id === "sglt2" ? "Confirm oral intake; recheck BMP/ketones if unwell post-SGLT2i change"
+        : id === "insulin" ? "Recheck glucose q4-6h; confirm insulin matches intake" : held ? "Confirm VTE/anticoagulant restart timing" : "Recheck CBC/Cr post-anticoagulant change; watch for bleeding";
+      return { id, label: g.label, changes: g.changes, prompt }; });
+  };
+  RW.verifyLines = function (p, o) { return RW.medChanges24(p, o).map((g) => "[Verify/Recheck] " + g.prompt + " (" + g.changes.map((c) => c.drug + " " + c.change).join(", ") + ")"); };
+  /* sick-day drugs held during the admission and not back on the list: [{drug, label}] */
+  RW.heldSickDay = function (p, o) {
+    o = o || {}; const sick = (txt) => medClass(txt).filter((c) => c.sick);
+    const state = {};   // base -> 'held' | 'back' | 'decided'
+    const mark = (name, st) => sick(name).forEach((c) => { const b = medBase(name) || c.label; if (st === "held" && state[b] !== "decided") state[b] = "held"; else if (st !== "held") state[b] = st; if (!state["_l" + b]) state["_l" + b] = c.label; });
+    const A = (p.admission && p.admission.meds) || [];
+    A.forEach((m) => { if (!m || !m.name) return; const dc = m.dc || ""; if (/hold|held/i.test(dc + " " + (m.group || ""))) mark(m.name, "held"); else if (/^stop|discontinu/i.test(dc)) mark(m.name, "decided"); });
+    ((p.discharge && p.discharge.medChanges) || []).forEach((x) => { if (!x || !x.med) return; if (/held|hold/i.test(x.type || "")) mark(x.med, "held"); else if (/stop/i.test(x.type || "")) mark(x.med, "decided"); else if (/start|dose/i.test(x.type || "")) mark(x.med, "back"); });
+    Object.keys(p.snaps || {}).sort().forEach((d) => ((p.snaps[d] && p.snaps[d].held) || []).forEach((n) => mark(n, "held")));
+    notesSorted(p).slice().reverse().forEach((n) => scanNoteChanges(n.text, n.date).forEach((c) => { if (c.change === "held") mark(c.drug, "held"); else if (c.change === "restarted" || c.change === "started") mark(c.drug, "back"); }));
+    if (p.noteDraft && p.noteDraft.text) scanNoteChanges(p.noteDraft.text, o.now).forEach((c) => { if (c.change === "held") mark(c.drug, "held"); else if (c.change === "restarted" || c.change === "started") mark(c.drug, "back"); });
+    const cur = RW.medNames(p, o.fhirMeds), activeNow = (cur.active || []).map(medBase);   // currently ordered = not held any more
+    return Object.keys(state).filter((b) => b.charAt(0) !== "_" && state[b] === "held" && activeNow.indexOf(b) < 0).map((b) => ({ drug: b, label: state["_l" + b] }));
+  };
+  RW.heldReassessLine = function (p, o) {
+    const h = RW.heldSickDay(p, o); if (!h.length) return "";
+    return "Held Medications to Reassess: " + h.map((x) => x.drug + " (" + x.label + ")").join(", ") + " — held in hospital; decide restart vs. stop and document so none is permanently omitted at discharge.";
   };
 
   /* ================= 4. loop-closer: "Order…", "Rule out…", "Pending…", "Consult…" ================= */
