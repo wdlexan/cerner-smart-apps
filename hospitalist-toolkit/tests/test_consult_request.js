@@ -47,4 +47,23 @@ const bGi = CR.brief("gi", ctx), bId = CR.brief("id", ctx), bNe = CR.brief("neph
 ok("brief(): service-specific problem / key facts / why", /bleed|Melena/i.test(bGi.problem) && /Hgb 142→88→91/.test(bGi.hx) && /apixaban \(held\)/.test(bGi.hx) && /endoscopy/.test(bGi.why));
 ok("brief(): ID and Nephrology differ", /ceftriaxone day 3/.test(bId.hx) && /antibiotic/.test(bId.why) && /Cr 90→210→150/.test(bNe.hx) && /AKI/.test(bNe.problem));
 ok("brief(): other has no why, never undefined", CR.brief("other", {}).why === "" && !/undefined|null/.test(JSON.stringify(CR.brief("cards", {}))));
+
+// Stage 1 text -> Consult message drawer fields
+const stage1 = `CONSULT REQUEST — Infectious Diseases
+Reason for admission / main problem: MRSA bacteremia r/o endocarditis
+Question for ID: antibiotic choice/duration, source control, endocarditis work-up
+Cultures / microbiology:
+- Dec 2 Blood culture: MRSA 2/2
+- note: TTE pending.
+Relevant PMHx: CKD3; DM2; HTN; CAD
+Source control status: [__]`;
+const ex = CR.extract(stage1, "id", { problems: ["MRSA bacteremia"], abx: [{ drug: "vancomycin", start: "2026-12-02" }], today: "2026-12-04", vitals: { tmax: 38.4 } });
+ok("extract: problem / why / hx / other results from Stage 1", ex.problem === "MRSA bacteremia" && /endocarditis work-up/.test(ex.why) && /vancomycin day 3/.test(ex.hx) && /PMHx CKD3, DM2, HTN/.test(ex.hx) && /Blood cx: MRSA 2\/2; TTE pending/.test(ex.labx));
+ok("extract: [__] placeholders stripped, never undefined", !/\[__\]|undefined|null/.test(JSON.stringify(ex)) && CR.extract("CONSULT REQUEST — GI\nQuestion for GI: [__] (e.g. EGD)", "gi", { problems: ["Upper GI bleed"] }).why === "assessment and endoscopy");
+ok("extract: free-text SBAR still gives a question", /assess for ICU/.test(CR.extract("S: SBP 84. B: pneumonia. Please assess for ICU transfer.", "icu", {}).why));
+// labs keep latest / prev in the right order in the drawer
+{ const h = require("fs").readFileSync(__dirname + "/../tools/round/index.html", "utf8"), a = h.indexOf("function crLabObs"), b = h.indexOf("window.consultPatient=function");
+  const crLabObs = new Function(h.slice(a, b) + ";return crLabObs;")(); global.window = {}; require("../consult-widget.js"); const CW = global.window.ConsultWidget;
+  const show = (labs) => CW.labLine(CW.summarizeLabs(crLabObs(labs)).filter((x) => x.key === "Cr"));
+  ok("drawer labs: Cr 310 (prev 140), not inverted", show([{ name: "Creatinine", value: 310, date: "2026-12-04" }, { name: "Creatinine", value: 140, date: "2026-12-03" }]) === "Labs: Cr 310 (prev 140)." && show([{ name: "Creatinine", value: 140, date: "2026-12-01" }, { name: "Creatinine", value: 310, date: "2026-12-04" }, { name: "Creatinine", value: 310, date: "2026-12-04", at: "2026-12-04T05:00:00Z" }]) === "Labs: Cr 310 (prev 140)."); }
 console.log(bad ? bad + " FAILED" : "all passed"); process.exit(bad ? 1 : 0);

@@ -304,7 +304,7 @@
       $("cw-laball").textContent = showAll ? "show usual only" : `show all results (${labs.length})`;
     };
     // suggested consults from the chart: click one to fill in service, problem, why and the labs
-    let sugs = [], curOv = null, lastLogged = "";
+    let sugs = [], curOv = null, lastLogged = "", curLink = null;   // curLink: the Consults-tab card this message was opened from { cid, svc, sync(fields) }
     const drawSug = () => {
       const box = $("cw-sug");
       if (!sugs.length) { box.style.display = "none"; return; }
@@ -427,9 +427,9 @@
     };
     // nothing from the last consult stays behind: Find a specialist, Send to, Cell and Dr. are cleared
     const resetRecipient = () => { $("cw-q").value = ""; $("cw-who").value = ""; $("cw-cell").value = ""; $("cw-dr").value = ""; chosen = null; $("cw-qr").style.display = "none"; drawWho(); };
-    $("cw-svc").addEventListener("change", () => { resetRecipient(); picked = null; if (curOv) applyOv(); drawLabs(); edited = false; refresh(); });
+    $("cw-svc").addEventListener("change", () => { if (curLink && mapSvc(curLink.svc) !== $("cw-svc").value) curLink = null; resetRecipient(); picked = null; if (curOv) applyOv(); drawLabs(); edited = false; refresh(); });
     $("cw-reset").onclick = () => {
-      resetRecipient(); ["cw-prob", "cw-hx", "cw-why", "cw-labx"].forEach((id) => ($(id).value = "")); $("cw-xp").value = ""; picked = null; lastLogged = "";
+      curLink = null; resetRecipient(); ["cw-prob", "cw-hx", "cw-why", "cw-labx"].forEach((id) => ($(id).value = "")); $("cw-xp").value = ""; picked = null; lastLogged = "";
       if (curOv) applyOv(); drawLabs(); edited = false; refresh();
       $("cw-words").textContent = curOv ? `Reset – recipient cleared, text rebuilt from the chart for ${$("cw-svc").value}.` : "Reset – recipient and message text cleared."; $("cw-q").focus();
     };
@@ -438,6 +438,11 @@
       if (curOv && $("cw-xp").value) { if (!auto) $("cw-words").textContent = "That patient is from the Excel list, not the notebook – not logged."; return; }
       if (!curOv || !curOv.save) { if (!auto) $("cw-words").textContent = "Open the drawer from a Rounding notebook patient to log it."; return; }
       const msg = $("cw-msg").value, key = msg + "|" + $("cw-svc").value; if (auto && lastLogged === key) return;
+      if (curLink && curLink.sync) {   // opened from a consult card: keep that card in step (consultant, time sent, number) instead of adding a second one
+        let r = null; try { r = curLink.sync({ service: $("cw-svc").value, dr: $("cw-dr").value.trim(), cell: $("cw-cell").value.trim(), text: msg }); } catch (e) {}
+        if (r && r.ok) { lastLogged = key; $("cw-words").textContent = "Consult card updated (consultant, time sent) in Patient Consults."; } else if (!auto) $("cw-words").textContent = "Could not update the consult card.";
+        return;
+      }
       let r = null; try { r = curOv.save({ service: $("cw-svc").value, dr: $("cw-dr").value.trim(), cell: $("cw-cell").value.trim(), text: msg }); } catch (e) {}
       if (r && r.ok) { lastLogged = key; $("cw-words").textContent = `Saved to Patient Consults – ⏳ Awaiting ${r.service}${r.dup ? " (already saved)" : ""}.`; }
       else if (!auto) $("cw-words").textContent = "Could not save – is that patient still open in the Rounding notebook?";
@@ -507,9 +512,9 @@
       if (PHONE || MAC) window.location.href = smsLink(cell, msg, IOS || MAC);
       else showQr(smsLink(cell, msg, true), smsLink(cell, msg, false));   // QR is scanned by the iPhone; the "this computer" link is for Windows Phone Link
     };
-    $("cw-close").onclick = () => (pan.style.display = "none");
+    $("cw-close").onclick = () => { pan.style.display = "none"; curLink = null; };
     document.addEventListener("keydown", (e) => { if (e.key === "Escape") pan.style.display = "none"; });
-    $("cw-copy").onclick = () => { $("cw-msg").select(); try { navigator.clipboard.writeText($("cw-msg").value); } catch (e) { document.execCommand("copy"); } $("cw-copy").textContent = "Copied"; setTimeout(() => ($("cw-copy").textContent = "Copy"), 1200); };
+    $("cw-copy").onclick = () => { if (curLink) logConsult(true); $("cw-msg").select(); try { navigator.clipboard.writeText($("cw-msg").value); } catch (e) { document.execCommand("copy"); } $("cw-copy").textContent = "Copied"; setTimeout(() => ($("cw-copy").textContent = "Copy"), 1200); };
     // count of suggested consults on the button, worked out in the background once the chart is reachable
     const badge = () => { const n = pt ? sugs.length : 0, u = sugs.some((x) => x.urgent);
       btn.textContent = n ? `✉ Consult · ${n} suggested` : "✉ Consult"; btn.style.background = n ? (u ? "#b42318" : "#b7791f") : "";
@@ -549,14 +554,20 @@
     };
     // Open the panel from a tool (e.g. Rounding notebook: "complex infection" typed in a note) with a service and reason filled in
     const mapSvc = (x) => { x = String(x || "").toLowerCase().trim(); if (!x) return "";
-      const alias = { "infectious diseases": "Infectious diseases", "oncology": "Medical oncology", "hepatology": "Gastroenterology", "icu / critical care": "ICU", "critical care": "ICU", "palliative care": "Palliative care", "general surgery": "General surgery", "vascular surgery": "Vascular surgery", "thoracic surgery": "Thoracic surgery", "stroke": "Neurology", "thrombosis": "Hematology" };
+      const alias = { "infectious diseases": "Infectious diseases", "oncology": "Medical oncology", "hepatology": "Gastroenterology", "icu / critical care": "ICU", "critical care": "ICU", "palliative care": "Palliative care", "general surgery": "General surgery", "vascular surgery": "Vascular surgery", "thoracic surgery": "Thoracic surgery", "stroke": "Neurology", "thrombosis": "Hematology", "icu / outreach": "ICU", "ccu": "Cardiology", "cardiac surgery": "Cardiac surgery" };
       return alias[x] || SERVICES.find((s) => s.toLowerCase() === x) || SERVICES.find((s) => s.toLowerCase().startsWith(x.split(/\s+/)[0])) || "Other"; };
     window.ConsultWidget.open = async (o) => { o = o || {};
       if (pan.style.display !== "block") await btn.onclick();
-      const sv = mapSvc(o.service); if (sv && $("cw-svc").value !== sv) { $("cw-svc").value = sv; $("cw-svc").dispatchEvent(new Event("change")); }
-      if (o.why != null) $("cw-why").value = sv === "Other" && o.service ? o.service + ": " + o.why : o.why;
-      if (o.problem && !$("cw-prob").value) $("cw-prob").value = o.problem;
-      edited = false; refresh();
+      const sv = mapSvc(o.service); curLink = o.link || null;
+      if (sv) { $("cw-svc").value = sv; resetRecipient(); picked = null; if (curOv && !$("cw-xp").value) applyOv(); }   // clears the last specialist's name / cell; the notebook patient's own data for this service
+      if (o.patient) { const q = o.patient; if (q.name) $("cw-name").value = q.name; if (q.age != null && q.age !== "") $("cw-age").value = q.age; if (q.mrn) $("cw-mrn").value = q.mrn; if (q.sex) $("cw-sex").value = q.sex; $("cw-xp").value = ""; }
+      if (o.dr != null) $("cw-dr").value = o.dr; if (o.cell != null) $("cw-cell").value = o.cell;
+      if (o.problem != null && String(o.problem).trim()) $("cw-prob").value = o.problem;
+      if (o.hx != null && String(o.hx).trim()) $("cw-hx").value = o.hx;
+      if (o.why != null) $("cw-why").value = sv === "Other" && o.service && !o.full ? o.service + ": " + o.why : o.why;
+      if (o.labx != null) $("cw-labx").value = o.labx;
+      if (Array.isArray(o.labs)) { const have = new Set(labs.map((l) => l.key)); picked = new Set(o.labs.filter((k) => have.has(k))); }
+      drawLabs(); drawWho(); edited = false; refresh();
       if (o.note) $("cw-words").textContent = o.note; };
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();

@@ -206,6 +206,26 @@
     else if (id === "icu") { if (v.sbp != null) f.push("BP " + v.sbp + (v.dbp != null ? "/" + v.dbp : "")); if (v.hr != null) f.push("HR " + v.hr); A("Lactate", "lact"); }
     var hx = f.length ? f.join(", ") + "." : ""; return { problem: problem, hx: trunc(hx, 220), why: WHY[id] || "" };
   }
+
+  /* Stage 1 request text -> the SMS drawer's fields. Empty [__] placeholders are stripped; chart data (ctx) fills what the text lacks. */
+  function clr(t) { return String(t || "").replace(/\[__[^\]]*\]/g, "").replace(/\(\s*e\.g\.[^)]*\)/gi, "").replace(/\s{2,}/g, " ").replace(/\s+([,.;:])/g, "$1").trim(); }
+  function extract(text, id, ctx) {
+    var raw = String(text || ""), b = brief(id, ctx || {}), m;
+    var problem = b.problem; if (!problem && (m = raw.match(/^Reason for admission \/ main problem:\s*(.+)$/im))) problem = clr(m[1]);
+    var why = ""; if ((m = raw.match(/^(?:Question for [^:\n]+|Question|Reason for call):[ \t]*(.*)$/im))) why = clr(m[1]).replace(/^[\s:,\-–]+|[\s.]+$/g, "");
+    if (why.length < 4) { m = raw.match(/\b(?:could you|would you|please|requesting|request for|advice (?:on|re)|need(?:s)? (?:your|help))[^.?\n]*[.?]?/i); why = m && !/^CONSULT REQUEST/.test(m[0]) ? clr(m[0]).replace(/[.?]+$/, "") : ""; }
+    if (why.length < 4) why = b.why;
+    var parts = []; if (b.hx) parts.push(b.hx.replace(/\.$/, ""));
+    if ((m = raw.match(/^Relevant PMHx:\s*(.+)$/im))) { var px = clr(m[1]).split(/;\s*/).filter(Boolean).slice(0, 3); if (px.length) parts.push("PMHx " + px.join(", ")); }
+    if (parts.length < 2 && (m = raw.match(/^Vitals:\s*(.+)$/im)) && !/\[__\]/.test(m[1])) parts.push(m[1].replace(/\s*·\s*/g, ", ").replace(/\.$/, ""));
+    if (!parts.length) { var ss = []; raw.split(/\n/).map(clr).filter(function (l) { return l.length > 12 && !/:\s*$/.test(l) && !/^(?:Patient|Allergies|Code status|Contact|CONSULT REQUEST|Vitals|Question|Reason for)\b/i.test(l); }).forEach(function (l) { ss = ss.concat(l.split(/(?<=[.!?])\s+/)); }); parts = ss.filter(function (x) { return x.length > 12; }).slice(0, 2).map(function (x) { return x.replace(/[.]+$/, ""); }); }
+    var hx = trunc(parts.slice(0, 3).join(". "), 230); if (hx) hx = hx.replace(/\.?$/, ".");
+    var items = [], sec = false; raw.split(/\n/).forEach(function (l) {
+      if (/^(?:cultures \/ microbiology|[A-Za-z \/-]*imaging[A-Za-z \/-]*|[A-Za-z \/-]*endoscopy|[A-Za-z \/]*microbiology):\s*$/i.test(l.trim())) { sec = true; return; }
+      if (sec && /^\s*-\s+/.test(l)) { var x = l.replace(/^\s*-\s+/, "").replace(/^note:\s*/i, "").replace(/^[A-Z][a-z]{2} \d{1,2}\s+/, "").replace(/\bcultures?\b/ig, "cx"); if (!/none found|none documented|\[__\]|^\s*$/i.test(x)) items.push(trunc(x, 70)); return; }
+      sec = false; });
+    return { problem: problem || "", hx: hx, why: why || "", labx: items.slice(0, 3).join("; ") };
+  }
   function build(id, ctx, service) { ctx = ctx || {}; var t = (B[id] || B.other)(ctx); if (id === "other" && service && service !== "Other") t = t.replace("[service]", service); else t = t.replace("— [service]", "— [service / specialty]"); return t.replace(/\bundefined\b|\bnull\b/g, "[__]"); }
-  return { SPECS: SPECS, specId: specId, build: build, brief: brief, series: series, trend: trend, md: md };
+  return { SPECS: SPECS, specId: specId, build: build, brief: brief, extract: extract, series: series, trend: trend, md: md };
 });
