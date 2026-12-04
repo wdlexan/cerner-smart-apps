@@ -164,7 +164,9 @@ table.mt tr.mchg td{background:#fdecea}
 <script src="../../js/tests-lines.js?v=20261203zx"></script>
 <script src="../../js/paste-router.js?v=20261203zy"></script>
 <script src="../../js/hah-pathways.js?v=20261203a"></script>
-<script src="../../js/round-workflow.js?v=20261204f"></script>
+<script src="../../js/round-workflow.js?v=20261204g"></script>
+<script src="../../js/soap-scaffold.js?v=20261204g"></script>
+<script src="../../js/cmg-proxy.js?v=20261204g"></script>
 <script src="../../js/decline-rules.js?v=20261204a"></script>
 <script src="../../js/decline-watch.js?v=20261204b"></script>
 <script src="../../js/acuity-matrix.js?v=20261204b"></script>
@@ -1522,7 +1524,7 @@ function tplHeadingEnd(v,t){const re=tplRes(t),ls=v.split('\n');let off=0;
   return null;}
 function tplPlace(v,t,cursor,selStart,selEnd){let pos=v.length,body=t.body;
   if(cursor){pos=selStart;}
-  else{const h=tplHeadingEnd(v,t);if(h!=null)pos=h;else body='# '+tplLabel(t)+':\n'+body;}
+  else{const h=tplHeadingEnd(v,t);if(h!=null)pos=h;else body='# '+tplLabel(t)+':\n'+(window.SOAP?SOAP.lines(tplLabel(t))+'\n':'')+body;}
   const end=cursor?selEnd:pos,before=v.slice(0,pos),after=v.slice(end);let ins=body;
   if(before&&!before.endsWith('\n'))ins='\n'+ins;if(after&&!after.startsWith('\n'))ins+='\n';
   return {pos,end,ins};}
@@ -1615,7 +1617,7 @@ function addSuggestion(kind,ci,ii){const c=COND.find(x=>x.id===ci);if(!c)return;
   if(kind==='pt'){addItem('discharge.ptWatch',{text:c.pt[ii]});}
   if(kind==='fu'){const f=c.fu[ii];addItem('discharge.followup',{type:f[0],what:f[1],when:f[2]});}
   toast('Added.');}
-function addNote(){const p=curP();const d=p.noteDraft;if(!d.text.trim()){toast('Write the note first.');return;}clearTimeout(ntT);const ntN=syncPrefixTests(p,d.text,'note'),ntNames=syncPrefixTests.last.slice();if(ntN)setTimeout(()=>toast('Added to Tests to review: '+ntNames.join(', ')),400);clearTimeout(cxT);try{cxCheck(p.id+'|draft',d.text,true);}catch(e){}delete cxSeen[p.id+'|draft'];
+function addNote(){const p=curP();const d=p.noteDraft;if(window.SOAP)d.text=SOAP.prune(d.text);if(!d.text.trim()){toast('Write the note first.');return;}clearTimeout(ntT);const ntN=syncPrefixTests(p,d.text,'note'),ntNames=syncPrefixTests.last.slice();if(ntN)setTimeout(()=>toast('Added to Tests to review: '+ntNames.join(', ')),400);clearTimeout(cxT);try{cxCheck(p.id+'|draft',d.text,true);}catch(e){}delete cxSeen[p.id+'|draft'];
   const ei=d.editId?p.notes.findIndex(n=>n.id===d.editId):-1;
   if(ei>=0)Object.assign(p.notes[ei],{date:d.date||p.notes[ei].date,text:d.text,course:d.course,edited:Date.now()});else p.notes.push({id:uid(),date:d.date||todayStr(),text:d.text,course:d.course});
   const mm=[applyMOST(p,d.text),applyVTE(p,d.text)].filter(Boolean).join('; ');p.noteDraft={date:todayStr(),text:'',course:''};const lc=scanLines(p);const sp=p.autoProb!==false?syncProblemsFromNotes(p):null;save();renderMain();try{safetyCheck(p);}catch(e){}const f=testsInNotes(p).length;toast((ei>=0?'Note updated':'Note saved')+(sp&&sp.changed?' — Problems: '+probSyncText(sp):'')+(mm?' — '+mm:'')+(lc.length?' — Lines: '+lc.join(', '):'')+(()=>{const cs=consultSuggestions(p).filter(x=>!x.have);return cs.length?' — Suggested consult: '+cs.map(x=>x.svc).join(', ')+' (see top of this tab)':'';})()+(f?' — '+f+' ordered test'+(f>1?'s':'')+' found: add them on Tests to review.':'.'));}
@@ -1674,7 +1676,7 @@ function autoDraft(p){const d=p.noteDraft;if(d.editId||d.text.trim())return;cons
   d.text=predictNote(p,last,d.date);d.autoFrom=last.id;d.autoText=d.text;save();}
 function soapTemplate(){const p=curP();const hd=p.admitDate?diff(p.admitDate,p.noteDraft.date||todayStr())+1:'';
   const ab=p.abx.map(a=>{const i=abxInfo(a,p.noteDraft.date);return i?`${a.drug} day ${i.day}/${a.days}`:''}).filter(Boolean).join(', ');
-  p.noteDraft.text=(p.noteDraft.text?p.noteDraft.text+'\n\n':'')+`Hospital day ${hd}${ab?' | Abx: '+ab:''}\nS: \nO: \nA/P:\n`+p.admission.problems.filter(x=>x.status!=='Resolved').map(x=>'# '+x.text+': ').join('\n');save();renderMain();}
+  p.noteDraft.text=(p.noteDraft.text?p.noteDraft.text+'\n\n':'')+`Hospital day ${hd}${ab?' | Abx: '+ab:''}\n`+p.admission.problems.filter(x=>x.status!=='Resolved').map(x=>'# '+x.text+':'+(window.SOAP?'\n'+SOAP.lines(x.text):' ')).join('\n');save();renderMain();}
 function consultMsg(i){const p=curP();const t=p.tasks[i];const first=S.settings.first||'___';
   const brief=firstSentence(p.admission.oneLiner||p.reason||'',170).replace(/…$/,'');
   const msg=`Hello Dr. ___, This is ${first}, hospitalist. I have ${p.name||'[name]'}, ${p.age||'[age]'}${p.sex||''}, MRN ${p.mrn||'[MRN]'}${p.room?' in '+p.room:''}. ${brief}${brief&&!/[.!?]$/.test(brief)?'.':''} ${t.text?t.text+(/[.!?]$/.test(t.text)?'':'.'):''} Your help is much appreciated. Thanks, ${first}`.replace(/\s+/g,' ');
@@ -1976,7 +1978,7 @@ basics(p){const b='basics.';
      <label class="f">Consultants following<textarea data-b="basics.consultants" rows="2" placeholder="e.g. Cardiology, Ortho">${esc(p.basics.consultants)}</textarea></label></div>`);
 },
 notes(p){autoDraft(p);famCarry(p);const d=p.noteDraft;const sorted=p.notes.map((n,i)=>({n,i})).sort((a,b)=>a.n.date<b.n.date?1:-1);
-  return consultSuggestBox(p)+sec('Today’s note',`<div class="phead"><label class="mut">Date ${B('noteDraft.date',d.date,'','date')}</label><button class="sm" onclick="soapTemplate()">Insert SOAP + problem list</button><button class="sm" onclick="insert24h()" title="Prepends an Overnight / 24h Changes summary: new fever, Hb drop, Cr rise, new O2, medication changes">Insert 24h Changes</button><button class="sm" onclick="genSignout()" title="Drafts If / Then contingencies from the problems, labs and Watch for list and copies the hand-off block">Generate Sign-Out</button><button class="sm" onclick="draftFromLast()" title="Draft today's note from the last saved note: yesterday's numbers with today's labs, yesterday's plan as things to check">✨ Draft from last note</button><button class="sm" onclick="carryForward()">Copy last note forward</button>${famBox(p)}${p.watch.length?`<button class="sm" onclick="watchToNote()" title="Add the Watch for items (${p.watch.length}) to this note">+ Watch-for list (${p.watch.length})</button>`:''}</div>
+  return consultSuggestBox(p)+sec('Today’s note',`<div class="phead"><label class="mut">Date ${B('noteDraft.date',d.date,'','date')}</label><button class="sm" onclick="soapTemplate()">Insert SOAP + problem list</button><button class="sm" onclick="soapAdd()" title="Add missing S: / O: / A: / P: lines under every # Problem heading (Alt+S). Filled text is never changed.">+ SOAP</button><button class="sm" onclick="soapClean()" title="Remove empty S/O/A/P lines (and fully empty SOAP blocks). Also happens automatically on save, copy and export.">Clean Empty SOAP</button><button class="sm" onclick="soapCopy()" title="Copy the note with empty SOAP lines removed">📋 Copy note</button><button class="sm" onclick="insert24h()" title="Prepends an Overnight / 24h Changes summary: new fever, Hb drop, Cr rise, new O2, medication changes">Insert 24h Changes</button><button class="sm" onclick="genSignout()" title="Drafts If / Then contingencies from the problems, labs and Watch for list and copies the hand-off block">Generate Sign-Out</button><button class="sm" onclick="draftFromLast()" title="Draft today's note from the last saved note: yesterday's numbers with today's labs, yesterday's plan as things to check">✨ Draft from last note</button><button class="sm" onclick="carryForward()">Copy last note forward</button>${famBox(p)}${p.watch.length?`<button class="sm" onclick="watchToNote()" title="Add the Watch for items (${p.watch.length}) to this note">+ Watch-for list (${p.watch.length})</button>`:''}</div>
       ${d.autoFrom&&d.text===d.autoText?'<div class="mut" style="margin-top:6px;font-size:12.5px">✨ Drafted from the last note — yesterday\'s numbers carried forward (→ __ = today\'s value to fill in), yesterday\'s plan as things to check. Edit every line before saving.</div>':''}${tplBar(p)}<textarea data-b="noteDraft.text" rows="14" style="margin-top:6px" placeholder="S / O / A&P …">${esc(d.text)}</textarea>
       <label class="f" style="margin-top:6px">One line for the hospital course (used in handover and discharge summary)${B('noteDraft.course',d.course,'e.g. Febrile overnight; switched ceftriaxone → pip-tazo; CT shows small effusion','text','','style="width:100%"')}</label>
       <div class="actions">${d.editId&&p.notes.some(n=>n.id===d.editId)?`<button class="pri" onclick="addNote()">Update note</button><button onclick="cancelEdit()">Cancel edit</button><span class="mut">Editing the saved note from ${esc(d.date)}</span>`:'<button class="pri" onclick="addNote()">Save note</button>'}</div>`)
@@ -2962,7 +2964,7 @@ function aiAdmission(){const p=curP();if(!p.admission.raw.trim()){toast('Paste t
 
 /* ============ settings, backup, demo ============ */
 function toggleData(){document.getElementById('datapanel').classList.toggle('hidden');const d=document.getElementById('usageIns');if(d&&d.open&&window.usageInsightsRender)usageInsightsRender();}
-function exportData(){const blob=new Blob([JSON.stringify(S,null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='rounding-backup-'+todayStr()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);}
+function exportData(){const blob=new Blob([JSON.stringify(window.SOAP?JSON.parse(JSON.stringify(S),function(k,v){return (k==='text'&&typeof v==='string'&&/^\s*#.*\n\s*[SOAP]\s*:/m.test(v))?SOAP.prune(v):v;}):S,null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='rounding-backup-'+todayStr()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);}
 function importData(inp){const f=inp.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!Array.isArray(d.patients))throw 0;delete d._preceptorFieldNotes;S=d;load2();save();render();toast('Backup loaded.');}catch(e){toast('That file is not a Rounding Notebook backup.');}inp.value='';};r.readAsText(f);}
 function load2(){S.settings=Object.assign(blank().settings,S.settings||{});S.patients=S.patients.map(ensure);syncSettings();}
 let clearArm=false;
@@ -3567,6 +3569,36 @@ function umacGo(){if(window.HTUsage)HTUsage.logAccept('alert','frm:umac');const 
     if(!msg){toast('UMAC referral ('+ev.urgency.toUpperCase()+' priority): creating the PDF. '+note);return;}toast(msg);return;}
   frmOpen('umac',true);toast(note);}
 (function(){const o=VIEWS.discharge;if(o)VIEWS.discharge=function(p){const b=umacPill(p);return (b?`<div class="no-print dcfull" style="margin:4px 0">${b}</div>`:'')+o(p);};})();
+/* ---- SOAP scaffolding actions (logic in ../../js/soap-scaffold.js) ---- */
+function soapSetDraft(nv){const ta=document.querySelector('[data-b="noteDraft.text"]'),p=curP();if(!p)return;
+  if(ta){if(ta.value===nv)return;ta.focus();ta.setSelectionRange(0,ta.value.length);let ok=false;try{ok=document.execCommand('insertText',false,nv);}catch(e){}
+    if(!ok||ta.value!==nv){ta.value=nv;ta.dispatchEvent(new Event('input',{bubbles:true}));}p.noteDraft.text=ta.value;}
+  else{p.noteDraft.text=nv;}save();}
+function soapAdd(){if(!window.SOAP)return;const ta=document.querySelector('[data-b="noteDraft.text"]'),p=curP();if(!p)return;const v=ta?ta.value:p.noteDraft.text,nv=SOAP.ensure(v);
+  if(nv===v){toast(/^\s*#/m.test(v)?'Every # Problem already has S / O / A / P lines.':'Add a "# Problem:" heading first (or use Insert SOAP + problem list).');return;}soapSetDraft(nv);toast('Added the missing S / O / A / P lines.');}
+function soapClean(){if(!window.SOAP)return;const ta=document.querySelector('[data-b="noteDraft.text"]'),p=curP();if(!p)return;const v=ta?ta.value:p.noteDraft.text,nv=SOAP.prune(v);
+  if(nv===v){toast('No empty SOAP lines.');return;}soapSetDraft(nv);toast('Removed empty SOAP lines.');}
+async function soapCopy(){const p=curP();if(!p)return;const ta=document.querySelector('[data-b="noteDraft.text"]'),t=window.SOAP?SOAP.prune(ta?ta.value:p.noteDraft.text):(ta?ta.value:p.noteDraft.text);
+  try{await navigator.clipboard.writeText(t);}catch(e){const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy');}catch(_){}a.remove();}toast('Note copied (empty SOAP lines removed).');}
+document.addEventListener('keydown',e=>{if(e.altKey&&!e.ctrlKey&&!e.metaKey&&(e.key==='s'||e.key==='S')&&S.tab==='notes'&&!S.view&&document.querySelector('[data-b="noteDraft.text"]')){e.preventDefault();soapAdd();}});
+/* ---- CMG+ comorbidity / coding capture proxy (logic in ../../js/cmg-proxy.js, window.CMG; estimate stored on the patient as p.cmgEstimate) ---- */
+function cmgTick(p){if(!window.CMG||!p)return false;try{if(CMG.refresh(p,todayStr())){save();return true;}}catch(e){console.error(e);}return false;}
+function cmgBadge(p){const e=p&&p.cmgEstimate;return e?`<span class="flag ${e.level>=3?'red':e.level>=1?'amb':'grn'}" title="Proxy estimate of CIHI CMG+ comorbidity level (not the official grouper)">${esc(CMG.pill(e))}</span>`:'';}
+function cmgPoaSet(id,v){const p=curP();if(!p)return;CMG.setPoa(p,id,v==='poa');cmgTick(p);save();renderMain();}
+function cmgAdd(id,soap){const p=curP(),g=p&&p.cmgEstimate&&p.cmgEstimate.gaps.find(x=>x.id===id);if(!g)return;
+  if(!p.admission.problems.some(x=>x.text&&x.text.toLowerCase().indexOf(g.dx.toLowerCase())>=0))p.admission.problems.push({text:g.dx,status:'Active',plan:'',course:'',src:'cmg'});
+  if(soap&&window.SOAP&&typeof htAppendTo==='function')htAppendTo(p,'# '+g.dx+':\n'+SOAP.lines(g.dx));
+  cmgTick(p);save();renderMain();toast('Added “'+g.dx+'” to the Problem List'+(soap?' and a SOAP block to today’s note':'')+'.');}
+async function cmgCopy(kind){const p=curP();if(!p&&kind==='list')return;const t=kind==='list'?'CODABLE PROBLEM LIST\n'+CMG.codableList(p):CMG.roster(S.patients,todayStr());
+  try{await navigator.clipboard.writeText(t);}catch(e){const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy');}catch(_){}a.remove();}toast(kind==='list'?'Codable problem list copied.':'De-identified roster report copied.');}
+function cmgCard(p){if(!window.CMG||!p)return '';const e=p.cmgEstimate;if(!e)return '';
+  const rows=e.comorbs.map(c=>`<div class="row" style="display:flex;gap:6px;align-items:center"><span class="grow">${esc(c.label)} <span class="mut">(+${c.w}; “${esc(c.evidence)}”)</span></span><select onchange="cmgPoaSet('${c.id}',this.value)" aria-label="Present on admission or post-admit"><option value="poa" ${c.poa?'selected':''}>POA</option><option value="post" ${c.poa?'':'selected'}>Post-Admit</option></select></div>`).join('')||'<div class="mut">No documented comorbidities found yet.</div>';
+  const gaps=e.gaps.map(g=>`<div class="row" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span class="flag amb">Documentation gap</span><span class="grow"><b>${esc(g.dx)}</b>? <span class="mut">${esc(g.evidence)} — no “${esc(g.dx)}” wording in the chart</span></span><button class="sm" onclick="cmgAdd('${g.id}',false)">+ Add to Problem List</button><button class="sm" onclick="cmgAdd('${g.id}',true)" title="Also adds a # ${esc(g.dx)}: SOAP block to today’s note">+ with SOAP block</button></div>`).join('');
+  return `<div class="dcfull no-print" style="margin:4px 0">${sec(`${cmgBadge(p)} <span class="mut">Age tier ${esc(e.ageTier||'?')} · score ${e.score}</span>`,`${gaps?`<div style="margin-bottom:6px"><b>Codable diagnosis gaps (check before discharge)</b>${gaps}</div>`:''}<b>Documented comorbidities</b>${rows}<div style="margin-top:6px"><b>Flagged interventions</b>: ${e.interventions.length?e.interventions.map(i=>esc(i.label)+' <span class="mut">(“'+esc(i.evidence)+'”)</span>').join(', '):'<span class="mut">none found</span>'}</div>
+    <div class="actions"><button class="pri" onclick="cmgCopy('list')">Copy Codable Problem List</button><button onclick="cmgCopy('roster')">Copy Roster Acuity Report</button></div><div class="mut" style="font-size:11.5px">Proxy estimate from documented wording, labs and procedures; weights and level cut-offs are unverified approximations, not the CIHI grouper. Roster report contains counts only (no names, MRNs or rooms).</div>`,e.gaps.length>0)}</div>`;}
+(function(){const o=VIEWS.discharge;if(o)VIEWS.discharge=function(p){cmgTick(p);return cmgCard(p)+o(p);};
+  const rm=renderMain;renderMain=function(){const r=rm.apply(this,arguments);try{const p=curP();if(p&&cmgTick(p)&&S.tab==='discharge'&&!S.view)rm.apply(this,arguments);}catch(e){console.error(e);}return r;};
+  let t=null;document.addEventListener('input',e=>{const k=e.target&&e.target.dataset&&e.target.dataset.b;if(k!=='noteDraft.text'&&k!=='admission.raw')return;clearTimeout(t);t=setTimeout(()=>{const p=curP();if(p)cmgTick(p);},900);});})();
 /* Discharge tab 2-column card grid (CSS .discharge-cards-grid); outermost wrapper so every card added by the wrappers above lands inside it */
 /* ---- Discharge cards: ⋮⋮ reorder handle + collapse (kept in localStorage tk_dc_cards_v1) and "Copy D/C Summary Draft" ---- */
 const DG_KEY='tk_dc_cards_v1';
