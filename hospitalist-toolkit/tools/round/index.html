@@ -168,6 +168,7 @@ table.mt tr.mchg td{background:#fdecea}
 <script src="../../js/hah-pathways.js?v=20261203a"></script>
 <script src="../../js/round-workflow.js?v=20261204v"></script>
 <script src="../../js/sepsis-watch.js?v=20261204v"></script>
+<script src="../../js/consult-threads.js?v=20261204y"></script>
 <script src="../../js/soap-scaffold.js?v=20261204p"></script>
 <script src="../../js/exam-bridge.js?v=20261204l"></script>
 <script src="../../js/diagnostic-timeout.js?v=20261204m"></script>
@@ -176,7 +177,7 @@ table.mt tr.mchg td{background:#fdecea}
 <script src="../../js/cmg-proxy.js?v=20261204g"></script>
 <script src="../../js/cihi-pearls.js?v=20261204p"></script>
 <script src="../../js/escalation-rules.js?v=20261204a"></script>
-<script src="../../js/escalation-ui.js?v=20261204a"></script>
+<script src="../../js/escalation-ui.js?v=20261204y"></script>
 <script src="../../js/decline-rules.js?v=20261204b"></script>
 <script src="../../js/decline-watch.js?v=20261204v"></script>
 <script src="../../js/elos.js?v=20261204g"></script>
@@ -1805,7 +1806,7 @@ function renderMain(){
   const p=curP();backfill(p);if(p&&syncAdmTests(p))save();if(p&&famSync(p))save();if(p){const lc=scanLines(p);if(lc.length)setTimeout(()=>toast('Lines from notes: '+lc.join(', ')),50);}
   if(!p){M.innerHTML=`<div class="card"><h2 style="margin-top:0">Rounding Notebook</h2><p>Add a patient on the left, paste the admission note, and press <b>Summarize admission</b>. Chart a short note each day; when you are done, press <b>Handover summary</b> or <b>Discharge summary</b> to compile everything.</p><p class="mut">Set your working week in the bar at the top so pending tests and antibiotic stop dates that fall after your week are flagged for handover.</p></div>`;return;}
   const c=counts(p);const hd=p.admitDate?diff(p.admitDate,todayStr())+1:null;
-  const tabs=[['admission','Admission'],['meds',`Meds${p.admission.meds.length?' ('+p.admission.meds.length+')':''}`],['labs',`Labs${p.labs.length?' ('+labGroups(p).filter(x=>isAbn(x.latest)).length+' abnormal)':''}`],['imaging',`Imaging${(p.imaging||[]).length?' ('+p.imaging.length+')':''}`],['consults',`Consults${(()=>{const n=(p.consults||[]).reduce((a,c)=>a+c.recs.filter(r=>!r.done).length,0);return (p.consults||[]).length?' ('+p.consults.length+(n?' · '+n+' rec'+(n>1?'s':'')+' open':'')+')':'';})()}`],['basics','Basics'],['notes',`Daily notes${p.notes.length?' ('+p.notes.length+')':''}`],['problems',`Problems${(p.admission.problems||[]).length?' ('+probActive(p)+')':''}`],['watch',`Watch for${p.watch.length?' ('+p.watch.length+')':''}`],['tasks',`To-do${c.openTasks?' ('+c.openTasks+')':''}`],
+  const tabs=[['admission','Admission'],['meds',`Meds${p.admission.meds.length?' ('+p.admission.meds.length+')':''}`],['labs',`Labs${p.labs.length?' ('+labGroups(p).filter(x=>isAbn(x.latest)).length+' abnormal)':''}`],['imaging',`Imaging${(p.imaging||[]).length?' ('+p.imaging.length+')':''}`],['consults',window.CT?CT.tabLabel(p):'Consults'],['basics','Basics'],['notes',`Daily notes${p.notes.length?' ('+p.notes.length+')':''}`],['problems',`Problems${(p.admission.problems||[]).length?' ('+probActive(p)+')':''}`],['watch',`Watch for${p.watch.length?' ('+p.watch.length+')':''}`],['tasks',`To-do${c.openTasks?' ('+c.openTasks+')':''}`],
     ['pmhx',`PMHx${pmhxList(p).length?' ('+pmhxList(p).length+')':''}`],['pending',`Tests to review${c.pend?' ('+c.pend+')':''}`],['abx',`Antibiotics${c.abxA.length?' ('+c.abxA.length+')':''}`],['discharge','Discharge'+barrierTag(p)],['physio',physioTabLabel(p)]].sort((a,b)=>PT_TAB_ORDER.indexOf(a[0])-PT_TAB_ORDER.indexOf(b[0]));
   M.innerHTML=`<div id="frmBanner">${frmBanner(p)}</div><div id="hpBanner">${hpBanner(p)}</div><div class="card"><div class="phead">
      ${B('room',p.room,'Room','text','','size="7" data-side="1"')} ${B('name',p.name,'Name','text','','size="18" data-side="1"')}
@@ -2487,7 +2488,7 @@ VIEWS.imaging=function(p){p.imaging=p.imaging||[];const flt=p.imgFilter||'';
   +(p.imaging.length&&!list.length?'<div class="mut">No reports match this filter.</div>':'');};
 
 /* ---- Specialist consults ---- */
-const SERVICES=['Cardiology','Nephrology','Respirology','Gastroenterology','Hepatology','Infectious Diseases','Neurology','Endocrinology','Hematology','Oncology','Rheumatology','Geriatrics','Psychiatry','Palliative Care','General Surgery','Orthopedics','Urology','Vascular Surgery','Neurosurgery','Plastic Surgery','Thoracic Surgery','Cardiac Surgery','ENT','Ophthalmology','Dermatology','Gynecology','ICU / Critical Care','Physiatry / Rehab','Interventional Radiology','Thrombosis','Addictions','Stroke','Social Work','Other'];
+const SERVICES=['Cardiology','Nephrology','Respirology','Gastroenterology','Hepatology','Infectious Diseases','Neurology','Endocrinology','Hematology','Oncology','Rheumatology','Geriatrics','Psychiatry','Palliative Care','General Surgery','Orthopedics','Urology','Vascular Surgery','Neurosurgery','Plastic Surgery','Thoracic Surgery','Cardiac Surgery','ENT','Ophthalmology','Dermatology','Gynecology','ICU / Critical Care','ICU / Outreach','CCU','Physiatry / Rehab','Interventional Radiology','Thrombosis','Addictions','Stroke','Social Work','Other'];
 const SVC_RE=[['Cardiology',/cardiolog|\bCCU\b|\bheart function/i],['Nephrology',/nephrolog|renal (service|consult)|kidney (service|consult)/i],['Respirology',/respirolog|pulmonolog|respiratory medicine/i],['Gastroenterology',/gastroenterolog|\bGI (service|consult)/i],['Hepatology',/hepatolog/i],['Infectious Diseases',/infectious disease|\bID (service|consult)/i],['Neurology',/neurolog(?!ical)/i],['Endocrinology',/endocrin/i],['Hematology',/h(a)?ematolog|thrombosis service/i],['Oncology',/oncolog/i],['Rheumatology',/rheumatolog/i],['Geriatrics',/geriatric/i],['Psychiatry',/psychiatr|consultation[- ]liaison/i],['Palliative Care',/palliative/i],['General Surgery',/general surgery|acute care surgery/i],['Orthopedics',/orthop(a)?edic/i],['Urology',/urolog/i],['Vascular Surgery',/vascular surg/i],['Neurosurgery',/neurosurg/i],['ICU / Critical Care',/\bICU\b|critical care|intensiv/i],['Physiatry / Rehab',/physiatr|rehab/i],['Addictions',/addiction|\bACT\b team|substance use/i],['Stroke',/stroke (service|team|neurolog)/i],['ENT',/\bENT\b|otolaryng/i],['Thoracic Surgery',/thoracic surg/i],['Cardiac Surgery',/cardiac surg/i],['Plastic Surgery',/plastic surg/i],['Ophthalmology',/ophthalm/i],['Dermatology',/dermatolog/i],['Gynecology',/gyn(a)?ecolog/i],['Interventional Radiology',/interventional radiolog|\bIR (consult|service)/i]];
 function consultService(t){const h=String(t||'').slice(0,600);const f=SVC_RE.find(s=>s[1].test(h))||SVC_RE.find(s=>s[1].test(t));return f?f[0]:'Other';}
 function consultDr(t){const m=String(t||'').match(/\b(?:Dr\.?|Doctor)\s+([A-Z][A-Za-z'-]+(?:\s+[A-Z]\.?(?=\s))?(?:\s+[A-Z][A-Za-z'-]+)?)/);return m?'Dr. '+m[1].trim():'';}
@@ -2506,32 +2507,65 @@ function parseConsult(t){t=String(t||'').trim();if(!t)return null;
   return {service:consultService(t),consultant:consultDr(t),date:findDate(t)||'',status:consultStatus(t),question:trunc(sectionAfter(t,/^(reason for (consult(ation)?|referral)|consult(ation)? (question|request)|question)\b[\s:]*/i),250),
     recs:consultRecs(t),followup:consultFollowup(t),text:t,added:todayStr()};}
 function addConsultFromBox(){const p=curP();if(!p)return;const raw=(p.consultRaw||'').trim();if(!raw){toast('Paste a consult note first.');return;}
-  const c=parseConsult(raw);p.consults=p.consults||[];p.consults.push(c);p.consultRaw='';
+  const c=parseConsult(raw);p.consults=p.consults||[];CT.ensure(p);
+  const ai=CT.findAwaiting(p,c.service);
+  if(ai>=0&&confirm('You already have a ⏳ Awaiting Consult request to '+p.consults[ai].service+(p.consults[ai].request&&p.consults[ai].request.at?' (sent '+p.consults[ai].request.at+')':'')+'.\n\nOK = attach this note to that request (the request text is kept above it).\nCancel = save it as a new consult.')){
+    CT.reply(p,ai,c,raw);p.consultRaw='';consultNoteBasics(p,p.consults[ai]);save();renderMain();toast(c.service+' note attached to the request — Consult Completed.');return;}
+  p.consults.push(c);CT.ensure(p);p.consultRaw='';
   const have=String(p.basics.consultants||'').toLowerCase();if(c.service!=='Other'&&!have.includes(c.service.toLowerCase()))p.basics.consultants=(p.basics.consultants?p.basics.consultants.trim()+'\n':'')+c.service+(c.consultant?' — '+c.consultant:'');
   save();renderMain();toast(`${c.service} consult added — ${c.recs.length} recommendation${c.recs.length===1?'':'s'} found${c.date?'':'; set the date'}. Check them below.`);}
-function addConsultBlank(){const p=curP();p.consults=p.consults||[];p.consults.push({service:'Other',consultant:'',date:todayStr(),status:'Requested',question:'',recs:[],followup:'',text:'',added:todayStr()});save();renderMain();}
+function consultNoteBasics(p,c){const have=String(p.basics.consultants||'').toLowerCase();if(c.service&&c.service!=='Other'&&!have.includes(c.service.toLowerCase()))p.basics.consultants=(p.basics.consultants?p.basics.consultants.trim()+'\n':'')+c.service+(c.consultant?' — '+c.consultant:'');}
+/* Stage 1: "+ Consult requested" form (also used by the SBAR escalation modal through ESCUI): specialty, consultant / pager / ext, time, the exact message sent */
+function addConsultBlank(pre){crqOpen(pre&&pre.service?pre:{});}
+function crqOpen(pre){let m=document.getElementById('crqOv');if(m)m.remove();m=document.createElement('div');m.id='crqOv';m.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:40;display:flex;align-items:center;justify-content:center';
+  const at=CT.stamp().replace(' ','T');
+  m.innerHTML=`<div style="background:#fff;color:#111;width:min(580px,94vw);max-height:92vh;overflow:auto;padding:14px 16px;border-radius:10px"><div class="row"><b style="flex:1">Consult requested</b><button type="button" onclick="crqClose()">✕</button></div>
+    <label class="f">Specialty / service<input id="crqSvc" list="crqSvcL" value="${esc(pre.service||'')}" placeholder="Cardiology, Nephrology, ICU / Outreach…" style="width:100%"><datalist id="crqSvcL">${SERVICES.map(x=>`<option value="${esc(x)}">`).join('')}</datalist></label>
+    <div class="row"><label class="f" style="flex:1">Consultant / pager / ext.<input id="crqTo" placeholder="Dr … / pager 1234 / ext 5678" style="width:100%"></label><label class="f">Time sent<input id="crqAt" type="datetime-local" value="${at}"></label></div>
+    <label class="f">Consult request / SBAR message sent<textarea id="crqText" rows="9" style="width:100%" placeholder="Paste or type exactly what you sent to the specialist">${esc(pre.text||'')}</textarea></label>
+    <div class="actions"><button class="pri" onclick="crqSave()">Save request</button><button onclick="crqClose()">Cancel</button><span class="mut">Saved as ⏳ Awaiting Consult until you attach the specialist's note.</span></div></div>`;
+  m.addEventListener('mousedown',e=>{if(e.target===m)crqClose();});document.body.appendChild(m);setTimeout(()=>{const f=document.getElementById(pre.service?'crqText':'crqSvc');if(f)f.focus();},0);}
+function crqClose(){const m=document.getElementById('crqOv');if(m)m.remove();}
+function crqSave(){const p=curP();if(!p)return;const v=id=>(document.getElementById(id)||{}).value||'';const svc=v('crqSvc').trim();if(!svc){toast('Pick or type the specialty first.');return;}
+  const r=CT.request(p,{service:svc,to:v('crqTo').trim(),at:(v('crqAt')||'').replace('T',' ')||CT.stamp(),text:v('crqText'),via:'manual'});consultNoteBasics(p,p.consults[r.i]);crqClose();S.tab='consults';save();render();toast('Saved to Consults — ⏳ Awaiting '+svc+'.');}
+function consultReqEdit(i,v){const p=curP(),c=p&&p.consults[i];if(!c)return;c.request=c.request||{text:'',at:CT.stamp(),to:'',via:'manual'};c.request.text=v;save();}
+function consultAttachToggle(i){const e=document.getElementById('cxAtt-'+i);if(!e)return;e.style.display=e.style.display==='none'?'':'none';const t=e.querySelector('textarea');if(t&&e.style.display!=='none')t.focus();}
+function consultAttach(i){const p=curP(),c=p&&p.consults[i];if(!c)return;const raw=String(c.attachRaw||'').trim();if(!raw){toast('Paste the specialist note (or read a screenshot) first.');return;}
+  const parsed=parseConsult(raw);CT.reply(p,i,parsed,raw);consultNoteBasics(p,c);save();renderMain();
+  toast(`${c.service} note attached — ✅ Consult Completed, ${c.recs.length} recommendation${c.recs.length===1?'':'s'}.${c.esc&&!c.esc.ack?' You can mark the escalation acknowledged below.':''}`);}
+async function consultAttachShot(i,files){files=[...(files||[])].filter(f=>/^image\//.test(f.type));const p=curP(),c=p&&p.consults[i];if(!c||!files.length){toast('No image found — copy a screenshot first (Win+Shift+S).');return;}
+  toast('Reading '+files.length+' screenshot'+(files.length>1?'s':'')+'… (first time takes ~10 s)');
+  try{await loadTess();let txt='';for(const f of files)txt+=(txt?'\n\n':'')+await ocrPlain(f);c.attachRaw=((c.attachRaw||'').trim()?c.attachRaw.trim()+'\n\n':'')+txt.trim();save();renderMain();toast('Screenshot read — check the text, then press Attach note.');}
+  catch(e){toast(e.message||'Could not read the screenshot.');}}
+function consultEscAck(i){const p=curP();if(!p||!CT.ack(p,i,todayStr()))return;save();renderMain();toast('Escalation marked acknowledged — SBAR and consult history kept.');}
 function recToTask(ci,ri){const p=curP();const c=p.consults[ci],r=c&&c.recs[ri];if(!r)return;p.tasks.push({cat:'Other',text:`${c.service}: ${trunc(r.text,140)}`,due:todayStr(),done:false});save();renderMain();toast('Added to To-do.');}
 function consultToFollowup(ci){const p=curP();const c=p.consults[ci];if(!c)return;p.discharge.followup.push({type:'Specialist',what:trunc(`${c.service}${c.consultant?' ('+c.consultant+')':''}${c.followup?' — '+c.followup:''}`,250),when:'',status:'To book'});save();renderMain();toast('Added to Discharge → Follow-up.');}
 const CSTAT=['Requested','Seen','Following','Signed off'];
-VIEWS.consults=function(p){p.consults=p.consults||[];
+VIEWS.consults=function(p){p.consults=p.consults||[];CT.ensure(p);
   const list=p.consults.map((c,i)=>({c,i})).sort((a,b)=>(b.c.date||'9').localeCompare(a.c.date||'9'));
   return sec('Paste a specialist consult note',`<textarea data-b="consultRaw" rows="7" placeholder="Paste the consult note (e.g. Cardiology, Nephrology, ID). The service, consultant, date, recommendations and any clinic follow-up are pulled out.">${esc(p.consultRaw||'')}</textarea>
-     <div class="actions"><button class="pri" onclick="addConsultFromBox()">Add consult</button><button onclick="addConsultBlank()" title="Consult requested but not seen yet">+ Consult requested</button><button onclick="document.getElementById('conShotFile').click()">📷 Read a screenshot</button><button onclick="curP().consultRaw='';save();renderMain();">Clear box</button><input type="file" id="conShotFile" accept="image/*" multiple style="display:none" onchange="imgShotFiles(this.files);this.value=''"><span class="mut">Runs in this browser only — nothing is sent anywhere.</span></div>${shotZone('consult note')}`,!p.consults.length)
+     <div class="actions"><button class="pri" onclick="addConsultFromBox()">Add consult</button><button onclick="addConsultBlank()" title="Save the request / SBAR you sent before the specialist replies">+ Consult requested</button><button onclick="document.getElementById('conShotFile').click()">📷 Read a screenshot</button><button onclick="curP().consultRaw='';save();renderMain();">Clear box</button><input type="file" id="conShotFile" accept="image/*" multiple style="display:none" onchange="imgShotFiles(this.files);this.value=''"><span class="mut">Runs in this browser only — nothing is sent anywhere.</span></div>${shotZone('consult note')}`,!p.consults.length)
   +list.map(({c,i})=>{const open=c.recs.filter(r=>!r.done).length;
-    const title=`${esc(c.service)}${c.consultant?' — '+esc(c.consultant):''} · ${c.date?fmt(c.date):'<span class="flag amb">no date</span>'} <span class="flag ${c.status==='Signed off'?'grn':c.status==='Requested'?'amb':''}">${esc(c.status)}</span>${open?` <span class="flag amb">${open} rec${open>1?'s':''} to action</span>`:''}`;
+    const aw=CT.awaiting(c),title=`${esc(c.service)}${c.consultant?' — '+esc(c.consultant):''} · ${c.date?fmt(c.date):'<span class="flag amb">no date</span>'} <span class="flag ${aw?'amb':'grn'}">${CT.badge(c)}</span> <span class="mut">${esc(c.status)}</span>${c.esc?' <span class="flag red" title="Logged from the ward escalation SBAR">🚨 escalation</span>':''}${open?` <span class="flag amb">${open} rec${open>1?'s':''} to action</span>`:''}`;
     return sec(title,`<div class="row">${LS('consults',i,'service',SERVICES,c.service)}${L('consults',i,'consultant',c.consultant,'Consultant','text','','size="16"')}<label class="mut">Date ${L('consults',i,'date',c.date,'','date')}</label>${LS('consults',i,'status',CSTAT,c.status)}${X('consults',i)}</div>
+      ${c.request?`<div style="border-left:3px solid #f59e0b;padding:4px 10px;margin:8px 0;background:#fffbeb"><b>📤 Stage 1 — Request sent</b> <span class="mut">${esc(c.request.at||'')}${c.request.to?' · '+esc(c.request.to):''}${c.request.via==='sbar'?' · SBAR escalation':''}</span>
+        <textarea rows="${Math.min(12,Math.max(3,(c.request.text||'').split('\n').length+1))}" style="width:100%;margin-top:4px" onchange="consultReqEdit(${i},this.value)" placeholder="The message you sent to the specialist">${esc(c.request.text||'')}</textarea></div>`:''}
+      ${aw?`<div class="actions"><button class="pri sm" onclick="consultAttachToggle(${i})">+ Attach Specialist Consult Note</button></div>
+        <div id="cxAtt-${i}" style="${c.attachRaw?'':'display:none;'}margin:6px 0"><textarea data-l="consults" data-i="${i}" data-k="attachRaw" rows="8" style="width:100%" placeholder="Paste the specialist's consult note here (consultant, date, recommendations and clinic follow-up are pulled out)">${esc(c.attachRaw||'')}</textarea>
+          <div class="actions"><button class="pri" onclick="consultAttach(${i})">Attach note</button><button onclick="document.getElementById('cxShot-${i}').click()">📷 Read a screenshot</button><input type="file" id="cxShot-${i}" accept="image/*" multiple style="display:none" onchange="consultAttachShot(${i},this.files);this.value=''"><span class="mut">Request text above is kept; status flips to Consult Completed.</span></div></div>`
+      :c.reply?`<div style="border-left:3px solid #16a34a;padding:4px 10px;margin:8px 0;background:#f0fdf4"><b>📥 Stage 2 — Specialist reply</b> <span class="mut">${esc(c.reply.at||'')}${c.reply.consultant?' · '+esc(c.reply.consultant):''}</span></div>`:''}
+      ${c.esc?`<div class="row" style="margin:6px 0"><span class="flag ${c.esc.ack?'grn':'amb'}">🚨 Ward escalation (${esc((window.ESC&&ESC.PATHS[c.esc.path]||{}).dest||c.esc.path)}) ${c.esc.ack?'acknowledged '+esc(c.esc.ackAt||''):'SBAR logged'}</span>${!c.esc.ack&&!aw?`<button class="sm" onclick="consultEscAck(${i})" title="Marks the escalation handled and hides its header pill today; the SBAR and consult note stay on the record">Mark escalation acknowledged / resolved</button>`:''}</div>`:''}
       <label class="f" style="margin-top:6px">Question asked ${L('consults',i,'question',c.question,'Why we consulted','text','','style="width:100%"')}</label>
       <div class="mut" style="margin:8px 0 4px">Recommendations — tick when actioned</div>
       ${c.recs.map((r,j)=>`<div class="row ${r.done?'done':''}"><input type="checkbox" data-l="consults.${i}.recs" data-i="${j}" data-k="done" ${r.done?'checked':''}>${L('consults.'+i+'.recs',j,'text',r.text,'Recommendation','text','grow')}<button class="sm" onclick="recToTask(${i},${j})" title="Add to To-do">+ To-do</button>${X('consults.'+i+'.recs',j)}</div>`).join('')}
       <button class="sm" onclick="addItem('consults.${i}.recs')">+ Recommendation</button>
       <label class="f" style="margin-top:8px">Outpatient follow-up from this service ${L('consults',i,'followup',c.followup,'e.g. Nephrology clinic in 4 weeks','text','','style="width:100%"')}</label>
       <div class="actions"><button class="sm" onclick="consultToFollowup(${i})">+ Discharge follow-up</button></div>
-      ${c.text?`<details><summary class="mut">Full consult note</summary><textarea data-l="consults" data-i="${i}" data-k="text" rows="12">${esc(c.text)}</textarea></details>`:''}`,c.status!=='Signed off'||open>0);}).join('');};
+      ${c.text?`<details><summary class="mut">${c.reply?'Specialist consult note (attached)':'Full consult note'}</summary><textarea data-l="consults" data-i="${i}" data-k="text" rows="12">${esc(c.text)}</textarea></details>`:''}`,c.status!=='Signed off'||open>0);}).join('');};
 
 /* lines for handover / discharge */
 function imagingLines(p,max,len){return (p.imaging||[]).slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')).slice(0,max||99).map(x=>`- ${x.date||'date?'} ${x.exam||x.mod}: ${trunc(x.impression,len||300)}${x.followup?' [Follow-up: '+trunc(x.followup,200)+']':''}${x.reviewed?'':'  <-- not yet reviewed'}`);}
-function consultLines(p,openOnly){return (p.consults||[]).map(c=>{const recs=c.recs.filter(r=>!openOnly||!r.done);
-  return `- ${c.service}${c.consultant?' ('+c.consultant+')':''}${c.date?' '+c.date:''} [${c.status}]${recs.length?': '+recs.map(r=>trunc(r.text,160).replace(/[.;]\s*$/,'')).join('; '):''}${c.followup?' | Follow-up: '+c.followup:''}`;});}
+function consultLines(p,openOnly){return window.CT?CT.lines(p,openOnly):[];}
 
 /* ---- My list on screen (VGH list format) with each patient's open to-dos and tests to review as tick boxes ---- */
 let LIST_UNDO=null;
@@ -3935,7 +3969,10 @@ if(window.ESCUI&&window.ESC){
     wardText:p=>{const cut=escDay(2);return [...(p.notes||[])].filter(n=>(n.date||'')>=cut).sort((a,b)=>(a.date||'')<(b.date||'')?-1:1).map(n=>n.text||'').concat([(p.noteDraft&&p.noteDraft.text)||'']).join('\n');},
     edText:p=>[p.reason,p.admission&&p.admission.raw].concat((p.notes||[]).map(n=>n.text)).filter(Boolean).join('\n'),
     fhir:p=>tplFhirData(p).then(f=>f&&f.observations),labs:p=>p.labs||[],dw:p=>window.DW?DW.results(p):[],today:todayStr,toast:m=>toast(m),save:()=>save(),
-    dx:p=>{const pr=((p.admission&&p.admission.problems)||[]).filter(x=>x&&x.text&&x.status!=='Resolved')[0];return p.reason||(pr&&pr.text)||(p.admission&&p.admission.oneLiner)||'';},code:p=>(p.basics&&p.basics.code)||''});
+    dx:p=>{const pr=((p.admission&&p.admission.problems)||[]).filter(x=>x&&x.text&&x.status!=='Resolved')[0];return p.reason||(pr&&pr.text)||(p.admission&&p.admission.oneLiner)||'';},code:p=>(p.basics&&p.basics.code)||'',
+    logConsult:o=>{const p=curP();if(!p||!window.CT)return -1;const svc={surg:'General Surgery'}[o.path]||o.dest,r=CT.request(p,{service:svc,text:o.text,via:'sbar',esc:{path:o.path},question:'Ward escalation: '+(o.title||o.dest)});consultNoteBasics(p,p.consults[r.i]);save();renderMain();toast('Saved to Consults — ⏳ Awaiting '+svc+(r.updated?' (request updated).':'.'));return r.i;},
+    consultState:path=>{const p=curP();if(!p||!window.CT)return null;let k=-1;(p.consults||[]).forEach((c,i)=>{if(c.esc&&c.esc.path===path)k=i;});if(k<0)return null;const c=p.consults[k];return {i:k,awaiting:CT.awaiting(c),ack:!!c.esc.ack,service:c.service,at:(c.request&&c.request.at)||''};},
+    openConsults:()=>{ESCUI.close();setTab('consults');},ackConsult:i=>consultEscAck(i)});
   const _rmE=renderMain;renderMain=function(){const r=_rmE.apply(this,arguments);ESCUI.refresh(50);return r;};
   const _selE=selectP;selectP=function(id){const r=_selE.apply(this,arguments);ESCUI.refresh(50);return r;};
   document.addEventListener('input',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.b==='noteDraft.text')ESCUI.refresh(1200);});

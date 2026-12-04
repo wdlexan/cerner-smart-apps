@@ -56,8 +56,21 @@
     }).join("") : '<p class="em">No escalation trigger found in the recent notes (last 2 days + today\'s draft) or chart values. Nothing to do.</p>';
     return '<div class="eg"><b>Before calling:</b> confirm Goals of Care / Code Status. ' + (code ? "Documented: " + esc(code) + "." : "Code status is not documented.") + "</div>" + body +
       (dw.length ? '<div class="eg"><b>24-Hour Decline Watch (HIGH):</b> ' + dw.map(esc).join(" · ") + "<br>Check the pathways above and consider early Outreach / ICU review.</div>" : "") +
-      '<button type="button" class="sm" onclick="ESCUI.copy()">Copy SBAR Escalation Note</button><pre id="escSbar">' + esc(sbarText(p)) + "</pre>";
+      '<button type="button" class="sm" onclick="ESCUI.copy()">Copy SBAR Escalation Note</button>' + logBtns(p, r) + '<pre id="escSbar">' + esc(sbarText(p)) + "</pre>";
   }
+  /* Save the SBAR as a tracked consult request (Consults tab, "Awaiting Consult") per escalation pathway */
+  function logBtns(p, r) {
+    if (!host.logConsult) return "";
+    return r.paths.map(function (k) {
+      var st = host.consultState ? host.consultState(k) : null, d = ESC.PATHS[k].dest, line = "";
+      if (st) line = st.awaiting ? '<span class="em"> ⏳ Saved to Consults — awaiting ' + esc(st.service) + (st.at ? " (sent " + esc(st.at) + ")" : "") + '. <a href="#" onclick="ESCUI.goConsults();return false">Open Consults</a> to attach the specialist note.</span>'
+        : '<span class="em"> ✅ Consult note attached. ' + (st.ack ? "Escalation acknowledged." : '<a href="#" onclick="ESCUI.ackConsult(' + st.i + ');return false">Mark escalation acknowledged / resolved</a>') + ' <a href="#" onclick="ESCUI.goConsults();return false">Open Consults</a></span>';
+      return '<div class="eg"><button type="button" class="sm" onclick="ESCUI.log(\'' + k + '\')">Save SBAR &amp; Log Consult Request (' + esc(d) + ")</button>" + line + "</div>";
+    }).join("");
+  }
+  function log(path) { var p = host.patient(); if (!p || !host.logConsult) return; host.logConsult({ path: path, dest: ESC.PATHS[path].dest, title: ESC.PATHS[path].title, text: sbarText(p) }); render(); }
+  function goConsults() { if (host.openConsults) host.openConsults(); }
+  function ackConsult(i) { if (host.ackConsult) host.ackConsult(i); render(); paint(); }
   function sbarText(p) {
     var r = wardEval(p, true), txt = host.wardText(p);
     return ESC.sbar({ res: r, age: p.age, sex: p.sex, dx: host.dx(p), code: host.code(p), day: p.admitDate ? Math.max(1, Math.round((Date.parse(host.today()) - Date.parse(p.admitDate)) / 864e5) + 1) : "", tried: ESC.interventions(txt) });
@@ -85,5 +98,5 @@
   }
   function fb(t) { var ta = document.createElement("textarea"); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand("copy"); } catch (e) {} ta.remove(); }
   function attach(h) { Object.keys(h).forEach(function (k) { host[k] = h[k]; }); css(); }
-  root.ESCUI = { attach: attach, pill: pill, refresh: refresh, paint: paint, open: open, close: close, tick: tick, dismiss: dismiss, copy: copy, evalWard: wardEval, sbarText: sbarText };
+  root.ESCUI = { attach: attach, pill: pill, refresh: refresh, paint: paint, open: open, close: close, tick: tick, dismiss: dismiss, copy: copy, log: log, goConsults: goConsults, ackConsult: ackConsult, evalWard: wardEval, sbarText: sbarText };
 })(window);
