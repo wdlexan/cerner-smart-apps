@@ -422,6 +422,7 @@ const state = {
   rosFree: {}, // sys -> free text
   view: "exam",
   edited: false,
+  stig: {},      // stigmata id -> "p" | "n"
   str: {},       // muscle id -> {R, L} MRC grade
   strOpen: false,
 };
@@ -597,16 +598,20 @@ function noteLines(abnOnly) {
   const flag = $("#optFlag").checked;
   const lines = [], notDone = [];
   SYSTEMS.forEach(sys => {
-    if (!state.shown.has(sys.id)) return;
+    const sg = typeof stigParts === "function" ? stigParts(sys.id) : { pos: [], neg: [] };
+    const sgPos = sg.pos, sgNeg = abnOnly ? [] : sg.neg;
+    if (!state.shown.has(sys.id) && !sgPos.length && !sgNeg.length) return;
     const parts = [];
-    visEls(sys).forEach(e => {
+    (state.shown.has(sys.id) ? visEls(sys) : []).forEach(e => {
       const v = state.el[key(sys.id, e.id)];
       if (!v) return;
       const pre = sys.labelled ? e.label + ": " : "";
       if (v === "n") { if (!abnOnly) parts.push(pre + (sys.labelled ? e.n : cap(e.n))); }
       else parts.push((flag ? "*" : "") + pre + (sys.labelled ? [...v].join(", ") : cap([...v].join(", "))));
     });
-    if (sys.id === "neuro") { const sp = strengthPart(abnOnly, flag); if (sp) parts.push(sp); }
+    if (sgPos.length) parts.push((flag ? "*" : "") + (sys.labelled ? "Stigmata: " + sgPos.join(", ") : cap(sgPos.join(", "))));
+    if (sgNeg.length) parts.push(sys.labelled ? "Stigmata: " + sgNeg.join(", ") : cap(sgNeg.join(", ")));
+    if (sys.id === "neuro" && state.shown.has(sys.id)) { const sp = strengthPart(abnOnly, flag); if (sp) parts.push(sp); }
     const fr = (state.free[sys.id] || "").trim();
     if (fr) parts.push(cap(fr.replace(/\.$/, "")));
     if (parts.length && sys.labelled && !$("#optPara").checked) lines.push(`${sys.name}:\n` + parts.map((p) => "  " + p.replace(/\.$/, "") + ".").join("\n"));
@@ -727,7 +732,7 @@ async function init() {
     SYSTEMS.forEach(s => { if (state.shown.has(s.id)) s.els.forEach(e => { if (!isAbn(s, e)) state.el[key(s.id, e.id)] = "n"; }); });
     renderSystems(); build();
   };
-  $("#clearAll").onclick = () => { if (state.view === "ros") { state.ros = {}; state.rosFree = {}; renderRos(); build(); return; } state.el = {}; state.free = {}; state.str = {}; state.edited = false; $("#edited").style.display = "none"; renderSystems(); build(); };
+  $("#clearAll").onclick = () => { if (state.view === "ros") { state.ros = {}; state.rosFree = {}; renderRos(); build(); return; } state.el = {}; state.free = {}; state.str = {}; state.stig = {}; if (window.stigRender) stigRender(); state.edited = false; $("#edited").style.display = "none"; renderSystems(); build(); };
   ["#optFlag","#optPara","#optNE","#optHdr","#incVit","#optRosRest"].forEach(s => $(s).onchange = build);
   $("#out").oninput = () => { state.edited = true; $("#edited").style.display = "block"; };
   $("#rebuild").onclick = (e) => { e.preventDefault(); state.edited = false; $("#edited").style.display = "none"; build(); };

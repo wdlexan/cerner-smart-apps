@@ -84,6 +84,29 @@
   .strgrp .sr{display:grid;grid-template-columns:1fr 58px 58px;gap:6px;align-items:center;padding:3px 0;font-size:12.5px}
   .strgrp .sr i{color:var(--muted);font-style:normal;font-size:11.5px;margin-left:3px}
   .strgrp select{font:inherit;padding:3px 4px;border:1px solid var(--line);border-radius:6px;width:100%}
+  #stigBtn.has{background:#f0b429;color:#1d2433;border-color:#f0b429}
+  #stigDrawer{position:fixed;top:0;right:0;bottom:0;width:min(420px,100vw);z-index:40;background:#fff;border-left:1px solid var(--line);box-shadow:-8px 0 24px rgba(0,0,0,.2);overflow:auto;transform:translateX(105%);visibility:hidden;transition:transform .18s}
+  #stigDrawer.on{transform:none;visibility:visible}
+  #stigDrawer .sg-top{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:8px;background:#1d2433;color:#fff;padding:10px 12px}
+  #stigDrawer .sg-top b{flex:1;font-size:14px}.sg-cnt{font-size:11.5px;background:#f0b429;color:#1d2433;border-radius:9px;padding:0 8px;font-weight:700}.sg-cnt:empty{display:none}
+  #stigClose{background:transparent;border:0;color:#fff;font-size:20px;cursor:pointer;line-height:1}
+  .sg-tip{font-size:12px;color:var(--muted);padding:8px 12px 0}
+  #stigBody{padding:8px 12px 20px}
+  #stigBody select,#stigBody input[type=search]{width:100%;font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:6px;margin-bottom:6px}
+  .sg-pills{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:6px}
+  .sg-pill{font:inherit;font-size:12px;padding:2px 9px;border-radius:13px;border:1px solid var(--line);background:#fff;cursor:pointer}.sg-pill.on{background:var(--acc);border-color:var(--acc);color:#fff}
+  .sg-grp{border:1px solid var(--line);border-radius:10px;margin-top:10px}
+  .sg-h{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:7px 10px;background:#f5f6f8;border-radius:10px 10px 0 0;font-size:13px}.sg-h .sp{flex:1}
+  .sg-n{font-size:11px;color:var(--muted)}.sg-n.hot{color:var(--ab);font-weight:700}
+  .sg-mini{font:inherit;font-size:11.5px;padding:1px 7px;border-radius:6px;border:1px solid var(--line);background:#fff;cursor:pointer}
+  .sg-it{padding:7px 10px;border-top:1px dashed var(--line)}
+  .sg-nm{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px}
+  .sg-tag{font-size:10.5px;padding:0 6px;border-radius:8px;background:#eef0f3;color:var(--muted)}.sg-tag.t{background:#eaf0fd;color:var(--acc)}
+  .sg-pearl{font-size:12.5px;color:#374151;margin:2px 0 5px}
+  .sg-btns{display:flex;gap:6px}
+  .sg-b{font:inherit;font-size:12px;padding:2px 12px;border-radius:14px;border:1px solid var(--line);background:#fff;cursor:pointer}
+  .sg-b.p.on{background:var(--ab);border-color:var(--ab);color:#fff}.sg-b.n.on{background:var(--ok);border-color:var(--ok);color:#fff}
+  .sg-empty{color:var(--muted);padding:12px 0;font-size:13px}
 </style>
 </head>
 <body>
@@ -96,6 +119,7 @@
   <label style="font-size:12.5px" id="tplWrap">Exam template
     <select id="tpl"></select>
   </label>
+  <button id="stigBtn" aria-expanded="false" title="Stigmata and syndrome clusters (pearls, present / absent)">🔍 Stigmata &amp; Clusters</button>
   <button id="allNormal" title="Mark every element in the shown systems normal">All normal</button>
   <button id="clearAll">Clear</button>
 </header>
@@ -137,7 +161,9 @@
   </aside>
 </main>
 <div class="toast" id="toast"></div>
-<script src="app.js?v=20261204h"></script>
+<script src="stigmata-data.js?v=20261204i"></script>
+<script src="app.js?v=20261204i"></script>
+<script src="stigmata-ui.js?v=20261204i"></script>
 <script src="../../js/return-pill.js?v=20261204a"></script>
 </body>
 </html>
