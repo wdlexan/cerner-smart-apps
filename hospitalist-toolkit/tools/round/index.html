@@ -167,7 +167,8 @@ table.mt tr.mchg td{background:#fdecea}
 <script src="../../js/round-workflow.js?v=20261204f"></script>
 <script src="../../js/decline-rules.js?v=20261204a"></script>
 <script src="../../js/decline-watch.js?v=20261204b"></script>
-<script src="../../js/acuity-matrix.js?v=20261204b"></script>
+<script src="../../js/cmg-proxy.js?v=20261204g"></script>
+<script src="../../js/acuity-matrix.js?v=20261204g"></script>
 <script src="../../js/physio-tracker.js?v=20261202g"></script>
 <script src="../../js/discharge-barriers.js?v=20261202h"></script>
 <script src="../../js/followup-needed.js?v=20261202b"></script>
@@ -2736,10 +2737,11 @@ function acuBar(p){if(!(p.acuity&&p.acuity.manual))setTimeout(()=>{try{acuRefres
   <span class="mut">${man?'Manual: auto-suggest will not change it':'Auto: '+esc(s)}. Shown as the Acuity pill on the Patient List.</span></div>`;}
 function acuPriorityText(){const a=S.patients.filter(p=>p.status==='active').map(p=>({p,s:acuState(p)})).filter(o=>o.s==='Unstable'||o.s==='Watcher').sort((x,y)=>(x.s==='Unstable'?0:1)-(y.s==='Unstable'?0:1));
   return a.length?'PRIORITY (Unstable / Watchers):\n'+a.map(o=>'- '+o.s.toUpperCase()+': '+(o.p.room?o.p.room+' ':'')+(o.p.name||'Unnamed')).join('\n')+'\n\n':'';}
+const elosRatio=p=>{const e=elosFor(p);return e?e.ratio:-1;};
 function listView(){famSyncAll();const t=todayStr(),we=S.settings.weekEnd;S.patients.filter(p=>p.status==='active').forEach(p=>scanLines(p));
   setTimeout(()=>{try{acuRefresh();}catch(e){}},0);
   const acuF=S.acuF||'',acuRank=s=>ACU_SORT.indexOf(s);
-  const act=S.patients.filter(p=>p.status==='active').filter(p=>!acuF||acuState(p)===acuF).sort((a,b)=>(S.acuSort?acuRank(acuState(a))-acuRank(acuState(b)):0)||(a.room||'~').localeCompare(b.room||'~',undefined,{numeric:true}));
+  const act=S.patients.filter(p=>p.status==='active').filter(p=>!acuF||acuState(p)===acuF).sort((a,b)=>(S.acuSort?acuRank(acuState(a))-acuRank(acuState(b)):0)||(S.elosSort?elosRatio(b)-elosRatio(a):0)||(a.room||'~').localeCompare(b.room||'~',undefined,{numeric:true}));
   const hide=S.listHide||'';
   const rows=act.map(p=>{const r=listRow(p),b=p.basics||{};const hd=p.admitDate?diff(p.admitDate,t)+1:null;
     const tasks=p.tasks.map((x,i)=>({x,i})).filter(o=>!o.x.done).sort((a,b)=>(a.x.due||'9').localeCompare(b.x.due||'9'));
@@ -2769,7 +2771,7 @@ function listView(){famSyncAll();const t=todayStr(),we=S.settings.weekEnd;S.pati
       <td class="lacu">${acuBadge(p)}</td>
       <td class="lrn">${nurseCell(p)}</td>
       <td class="lcon no-print">${contactCell(p)}</td>
-      <td class="ladm no-print">${esc(r.admit)}${hd!=null?`<div class="mut">day ${hd}</div>`:''}${p.discharge.edd?`<div class="mut">EDD ${fmt(p.discharge.edd)}</div>`:''}</td>
+      <td class="ladm no-print">${esc(r.admit)}${hd!=null?`<div class="mut">day ${hd}</div>`:''}${elosPill(p)}${p.discharge.edd?`<div class="mut">EDD ${fmt(p.discharge.edd)}</div>`:''}</td>
       <td class="lsm">${r.most?'<b>'+esc(r.most.toUpperCase())+'</b>':'<span class="flag amb">?</span>'}</td>
       <td class="lsm" title="${esc(b.allergies||'Allergies not recorded')}">${r.allergy==='y'?'<b class="flag red">Yes</b>':r.allergy==='n'?'No':'<span class="flag amb">?</span>'}</td>
       <td class="lsm">${r.gfr!==''?`<span class="${gN<30?'flag red':gN<60?'flag amb':''}">${esc(String(r.gfr))}</span>`:'<span class="mut">—</span>'}</td>
@@ -2790,7 +2792,7 @@ function listView(){famSyncAll();const t=todayStr(),we=S.settings.weekEnd;S.pati
      <div class="actions plist-actions" style="margin:0"><select title="Row size" onchange="S.listDense=this.value;save();renderMain()">${opt([['','Compact rows (~4 cm)'],['full','Full rows']],S.listDense||'')}</select><select onchange="S.listHide=this.value;save();renderMain()">${opt([['','Show to-dos and tests'],['r','Show to-dos only'],['t','Show tests only'],['tr','Hide both']],hide)}</select>
      ${LIST_UNDO?'<button onclick="listUndo()">↶ Undo last tick</button>':''}<button onclick="window.print()">🖨 Print</button><button onclick="exportList()" title="Download as an Excel file in your VGH list format">📄 Excel</button><button class="pri" onclick="closeList()">Close list</button></div></div>
      <div class="mut" style="margin:4px 0 8px">${nT} open to-do${nT===1?'':'s'} · ${nR} test${nR===1?'':'s'} to review. Tick a box when it's done and it disappears (it stays in the patient's chart as done / reviewed). Click a name to open the patient.</div>
-     <div class="acubar"><b style="font-size:12px">Acuity:</b>${[['','All'],['Unstable','Unstable'],['Watcher','Watchers'],['D/C Ready','D/C Ready']].map(([v,l])=>`<button type="button" class="acuf${acuF===v?' on':''}" onclick="S.acuF='${v}';save();renderMain()">${l}</button>`).join('')}<button type="button" class="acuf${S.acuSort?' on':''}" title="Unstable → Watcher → Stable → D/C Ready (click again for room order)" onclick="S.acuSort=!S.acuSort;save();renderMain()">Sort by Acuity</button></div>
+     <div class="acubar"><b style="font-size:12px">Acuity:</b>${[['','All'],['Unstable','Unstable'],['Watcher','Watchers'],['D/C Ready','D/C Ready']].map(([v,l])=>`<button type="button" class="acuf${acuF===v?' on':''}" onclick="S.acuF='${v}';save();renderMain()">${l}</button>`).join('')}<button type="button" class="acuf${S.acuSort?' on':''}" title="Unstable → Watcher → Stable → D/C Ready (click again for room order)" onclick="S.acuSort=!S.acuSort;save();renderMain()">Sort by Acuity</button><button type="button" class="acuf${S.elosSort?' on':''}" title="Patients closest to or past their estimated length of stay first (day / ELOS)" onclick="S.elosSort=!S.elosSort;save();renderMain()">Sort by ELOS %</button></div>
      ${act.length?`<div class="plkey"><b>Acuity:</b> S = Stable · W = Watcher · U = Unstable · D = D/C Ready</div><div class="plwrap" style="overflow-x:auto"><table class="plist plgrp ${S.listDense==='full'?'':'compact'}"><thead><tr><th>Room</th><th>Age</th><th>Patient</th><th>Acuity</th><th>RN</th><th class="no-print">Contact</th><th class="no-print">Admit</th><th class="lsm">MOST</th><th class="lsm">Allergy</th><th class="lsm">GFR</th><th class="lsm">VTEp</th><th>FP</th><th class="no-print">Admission reason</th><th>Active problems</th><th class="lsm">Isolation</th><th>PMHx</th><th>Key meds</th><th class="pcol">IV</th><th class="pcol">Foley</th>${hide.includes('t')?'':'<th class="pcol">To do</th>'}${hide.includes('r')?'':'<th class="pcol">Tests to review</th>'}</tr></thead>${rows}</table></div>`:'<div class="mut">No patients on My list yet.</div>'}</div>`;}
 
 /* ---- Nurse assignments: drop a screenshot of the assignment list, match each row to a patient by room (or last name) ---- */
@@ -3805,6 +3807,10 @@ if(window.DW){DW.attach({patient:()=>{try{return curP();}catch(e){return null;}}
    Each active patient's facts come from existing state: Stability (acuState), 24h Decline Watch results (DW.results), unreviewed critical labs (critEval vs Tests to review),
    Barriers to Discharge (barrierEff + DB.parse), Physio colour (PT.view), Readiness pills (rdyData), EDD (p.discharge.edd). Manual tiers: p.matrix = {acuity?, ready?} in rounding-notebook-v1
    (so they are saved, exported and shared with the chart tabs the same way as the rest of the notebook). Dragging a card to a cell sets the tiers; dropping on the automatic tier clears the override. */
+/* ELOS badge (logic: ../../js/cmg-proxy.js, window.CMG): D<day>/<elos>d on the Patient List Admitted cell and on matrix cards */
+function elosFor(p){try{if(!window.CMG||!p||!p.admitDate)return null;if(!document.getElementById('elosCss')){const st=document.createElement('style');st.id='elosCss';st.textContent=CMG.CSS;document.head.appendChild(st);}
+  return CMG.estimate({problems:((p.admission&&p.admission.problems)||[]).filter(x=>x&&x.text&&x.status!=='Resolved').map(x=>x.text),reason:p.reason||(p.admission&&p.admission.oneLiner)||'',text:(p.admission&&p.admission.raw)||'',age:parseFloat(p.age)||0,admitDate:p.admitDate,today:todayStr(),edd:(p.discharge&&p.discharge.edd)||''});}catch(e){return null;}}
+const elosPill=p=>{const e=elosFor(p);return e?`<div><span class="elos ${e.cls}" title="${esc(e.tip)}">${esc(e.pill)}</span></div>`:'';};
 const AM_PLACE=/placement|\bALC\b|alternate level|\bLTC\b|long[- ]term care|\brehab\b|assisted living|transitional care|awaiting (?:a )?bed|other hospital/i;
 function amInfo(p){const now=todayStr();let be={all:[],byDomain:{med:[],func:[],pend:[],soc:[],other:[]}},ctx=null;
   try{if(window.DB)be=DB.parse(barrierEff(p).text);}catch(e){}try{ctx=barrierCtx(p);}catch(e){}
@@ -3814,7 +3820,7 @@ function amInfo(p){const now=todayStr();let be={all:[],byDomain:{med:[],func:[],
   const ivAbx=!!(ctx&&ctx.abx.some(a=>/\biv\b|intraven/i.test(a.route||''))),ivMed=be.byDomain.med.some(l=>/^IV (?:antibiotic|medications)/i.test(l)),o2=be.byDomain.med.some(l=>/^Supplemental O2/i.test(l));
   const flag=((p.admission&&p.admission.problems)||[]).some(x=>x&&x.text&&x.status!=='Resolved'&&x.flag&&x.flag!=='none');
   const top=dw[0]?dw[0].rule.title:(be.all[0]||'');
-  return {id:p.id,room:p.room,name:p.name,tag:top.length>42?top.slice(0,41)+'…':top,
+  return {id:p.id,room:p.room,name:p.name,elos:elosFor(p),tag:top.length>42?top.slice(0,41)+'…':top,
     info:{stability:stab,dwHigh:dw.filter(x=>x.rule.severity==='high').length,dwWatch:dw.filter(x=>x.rule.severity!=='high').length,critUnreviewed:crit,ivActive:ivAbx||ivMed,monitoring:o2,problemFlag:flag,
       readyMarked:rdyAll,edd:(p.discharge&&p.discharge.edd)||'',today:now,barriers:{count:be.all.length,placement:AM_PLACE.test(be.all.join('\n'))||AM_PLACE.test((p.discharge&&p.discharge.dispo)||''),med:be.byDomain.med.length},
       physioRed:!!(pv&&pv.key==='red'),override:p.matrix||null}};}

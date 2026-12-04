@@ -54,7 +54,7 @@
     var ov = r.c.manual.acuity || r.c.manual.ready;
     return '<div class="amcard" draggable="true" data-id="' + esc(r.id) + '" ondragstart="amDrag(event,this)" ondragend="amDragEnd(this)" onclick="amOpen(\'' + esc(r.id) + '\')" title="' + esc((r.name || "Unnamed") + " — click to open the chart; drag to another cell to override") + '">' +
       '<div class="amtop"><b>' + esc(r.room || "—") + '</b><span>' + esc(initials(r.name)) + "</span>" +
-      (r.hah ? '<span class="ambadge hah" title="Moderate/low acuity with IV or monitoring needs: possible Hospital at Home">HaH</span>' : "") +
+      (r.elos ? '<span class="elos ' + esc(r.elos.cls) + '" title="' + esc(r.elos.tip) + '">' + esc(r.elos.short) + "</span>" : "") + (r.hah ? '<span class="ambadge hah" title="Moderate/low acuity with IV or monitoring needs: possible Hospital at Home">HaH</span>' : "") +
       (ov ? '<span class="ambadge ov" title="Tier set by you (drag keeps it). Click to go back to automatic" onclick="event.stopPropagation();amReset(\'' + esc(r.id) + '\')">✎ ↺</span>' : "") + "</div>" +
       (r.tag ? '<div class="amtag">' + esc(r.tag) + "</div>" : "") + "</div>";
   }
