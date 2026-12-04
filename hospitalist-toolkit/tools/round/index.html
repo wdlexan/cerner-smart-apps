@@ -134,6 +134,7 @@ table.mt tr.mchg td{background:#fdecea}
 .probcard.act{background:#fefce8;border:1px solid #fde68a;border-radius:8px;padding:10px 12px;margin-bottom:10px}.probcard.act input,.probcard.act textarea,.probcard.act select{background:#fff}
 .nudge{background:#fffbeb;border:1px solid #fde68a;border-left:5px solid #d97706;border-radius:8px;padding:8px 12px;margin-bottom:8px}.rdybar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px}.rdy{border:1px solid;border-radius:14px;padding:3px 10px;font:inherit;font-size:12px;cursor:pointer;background:#fff;text-align:left}.rdy small{display:block;font-size:10.5px;opacity:.85}.rdy.ok{background:#dcfce7;border-color:#16a34a;color:#14532d}.rdy.warn{background:#fef3c7;border-color:#d97706;color:#78350f}.rdy.bad{background:#fee2e2;border-color:#dc2626;color:#7f1d1d}.rdy.todo{background:#f1f5f9;border-color:#cbd5e1;color:#475569}.scrow{display:flex;gap:8px;align-items:center;margin:2px 0}
 .ppills{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}.ppill{border:2px solid var(--c);color:var(--c);background:#fff;border-radius:16px;padding:4px 16px;font:inherit;font-weight:600;cursor:pointer}.ppill.on{background:var(--c);color:#fff}.ppill small{font-weight:400;opacity:.85}.psum{background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin-bottom:8px;display:flex;flex-direction:column;gap:4px}.pbadge{display:inline-block;border:1px solid;border-radius:12px;padding:0 8px;font-size:12px;font-weight:600;cursor:pointer;margin:0 4px 2px 0;white-space:nowrap}
+.tbar{display:inline-flex;gap:3px;align-items:center;margin:0 4px 2px 0;vertical-align:middle}.tpill{border:1px solid #cbd5e1;background:#f8fafc;color:#64748b;border-radius:10px;padding:0 7px;font-size:11px;line-height:17px;cursor:pointer;white-space:nowrap;font-weight:600}.tpill.on{background:#dcfce7;border-color:#16a34a;color:#166534}.tpill.amb{background:#fef3c7;border-color:#d97706;color:#92400e}.tpill i{font-style:normal;font-size:9.5px;margin-left:3px;opacity:.8;border-left:1px solid currentColor;padding-left:3px}
 .fallpill{display:inline-block;background:#fee2e2;border:1px solid #dc2626;color:#991b1b;border-radius:12px;padding:0 9px;font-size:12px;font-weight:700;cursor:pointer;margin:0 4px 2px 0;white-space:nowrap}.fallrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
 .labv{cursor:pointer;border-bottom:1px dashed var(--mut)}.labv:hover,.labv:focus{background:var(--acc2);outline:none}.labin{padding:1px 4px;font:inherit;width:auto}
 .nhxbox{margin:4px 0 2px}.nhxbox>label{font-size:12px;font-weight:600}.nhxrow{display:flex;gap:6px;align-items:flex-start}.nhxrow textarea{flex:1;min-width:0;border:1px solid var(--line);border-radius:6px;padding:4px 6px;font-size:12px;resize:vertical}.nhxbtns{display:flex;flex-direction:column;gap:4px}
@@ -1802,7 +1803,7 @@ function renderMain(){
      ${B('mrn',p.mrn,'MRN','text','','size="10"')} ${B('age',p.age,'Age','text','','size="3"')}
      <select data-b="sex">${opt([['','Sex'],'M','F','X'],p.sex)}</select>
      <label class="mut">Admitted ${B('admitDate',p.admitDate,'','date','','data-side="1"')}</label>
-     ${hd!=null?`<span class="flag grn">Hospital day ${hd}</span>`:''}<span id="dtoHdr">${dtoBadge(p)}</span><span id="physioHdr">${physioHdrHtml(p)}</span>${revPill(p)}${drHdr(p)}${p.nurse&&p.nurse.name?`<span class="flag ${nurseStale(p.nurse)?'amb':''}" title="${esc('Nurse from '+fmt(p.nurse.date)+' '+p.nurse.shift+' shift — edit on the Nurses tab')}" style="cursor:pointer" onclick="S.view='nurses';save();render()">RN: ${esc(p.nurse.name)}${p.nurse.phone?' ☎ '+esc(p.nurse.phone):''}</span>`:''}</div><div class="phead" style="margin-top:6px">
+     ${hd!=null?`<span class="flag grn">Hospital day ${hd}</span>`:''}<span id="dtoHdr">${dtoBadge(p)}</span><span id="physioHdr">${physioHdrHtml(p)}</span><span id="tetherBar">${tetherBar(p)}</span>${revPill(p)}${drHdr(p)}${p.nurse&&p.nurse.name?`<span class="flag ${nurseStale(p.nurse)?'amb':''}" title="${esc('Nurse from '+fmt(p.nurse.date)+' '+p.nurse.shift+' shift — edit on the Nurses tab')}" style="cursor:pointer" onclick="S.view='nurses';save();render()">RN: ${esc(p.nurse.name)}${p.nurse.phone?' ☎ '+esc(p.nurse.phone):''}</span>`:''}</div><div class="phead" style="margin-top:6px">
      <label class="mut">DOB ${B('dob',p.dob,'','date','','data-r="1"')}</label> ${B('phn',p.phn,'PHN (10 digits)','text','','size="13" inputmode="numeric"')}
      ${B('address',p.address,'Address: street, city, BC postal code','text','grow','style="flex:1;min-width:280px"')} ${B('phone',p.phone,'Home phone','text','','size="13" inputmode="tel"')} ${B('cell',p.cell,'Cell','text','','size="13" inputmode="tel"')}${p.phn&&!/^9\d{9}$/.test(String(p.phn).replace(/\D/g,''))?'<span class="flag amb">PHN should be 10 digits starting with 9</span>':''}${p.status!=='active'?'<span class="flag amb">Discharged</span>':''}
    </div>
@@ -2237,7 +2238,7 @@ async function insert24h(){const p=curP();if(!p||!window.RW)return;const fd=awai
   RW.record(p,cur);p.noteDraft=p.noteDraft||{date:todayStr(),text:'',course:''};p.noteDraft.text=RW.prependBlock(p.noteDraft.text,block);save();renderMain();
   toast(prev?'Inserted the changes since '+fmt(prev.date)+'.':'No earlier snapshot yet: today\'s is saved to compare against tomorrow.');}
 /* 3. sign-out */
-async function genSignout(){const p=curP();if(!p||!window.RW)return;const fd=await rwFhir(p);rwShow('Sign-out — '+(p.name||p.room||'patient'),acuPriorityText()+RW.signout(p,{now:todayStr(),snap:RW.snapshot(p,rwOpts(p,fd))}));}
+async function genSignout(){const p=curP();if(!p||!window.RW)return;const fd=await rwFhir(p);rwShow('Sign-out — '+(p.name||p.room||'patient'),acuPriorityText()+tetherSignoutLine(p)+RW.signout(p,{now:todayStr(),snap:RW.snapshot(p,rwOpts(p,fd))}));}
 /* 2. nudges */
 let NUDGES_CUR=[];
 function nudgeCards(p){if(!window.RW)return '';NUDGES_CUR=RW.nudges(p,{now:todayStr()});
@@ -2325,6 +2326,27 @@ function physioAddTodo(){const p=curP();if(!p||!window.PT)return;const r=PT.addT
 /* ---- High Fall Risk (logic in ../../js/physio-tracker.js: PT.fallRisk / PT.setFall; manual choice stored as p.physio.fallManual) ---- */
 function fallPill(p){if(!window.PT)return '';const r=PT.fallRisk(p);if(!r.on)return '';return `<span class="fallpill" onclick="setTab('basics')" title="${esc((r.manual==='on'?'Turned on by you':r.reasons.join('; '))+'. Click to open Basics')}">⚠️ Fall Risk</span>`;}
 function physioHdrHtml(p){return physioBadge(p)+fallPill(p);}
+
+/* ---- Tether & Harm Audit pill bar (IV Fluids, Foley, Telemetry, FRIDs/Sedatives): p.tether[key]={on,startedAt,manual48}; stored in rounding-notebook-v1 so TKSyncNotebook / export carry it ---- */
+const TETHERS=[['ivf','IV Fluids'],['foley','Foley'],['tele','Telemetry'],['frid','FRIDs/Sedatives']];
+const TETHER_TIP='CIHI Harm Audit: >=48h dwell/exposure — remove or document clinical justification today.';
+function tetherHrs(t){return t&&t.on&&t.startedAt?(Date.now()-t.startedAt)/36e5:0;}
+function tetherOver(t){return !!(t&&t.on&&(t.manual48||tetherHrs(t)>=48));}
+function tetherBar(p){const T=p.tether||{};
+  return `<span class="tbar" title="Tether & Harm Audit">${TETHERS.map(([k,l])=>{const t=T[k]||{},over=tetherOver(t),h=Math.floor(tetherHrs(t));
+    const tip=over?TETHER_TIP:(t.on?l+' on for '+(h<1?'<1':h)+'h — click to turn off':'Click to mark '+l+' active (starts the dwell clock)');
+    return `<button type="button" class="tpill ${over?'amb':t.on?'on':''}" title="${esc(tip)}" onclick="tetherToggle('${k}')">${l}${t.on?`<i title="${esc(t.manual48?'Marked >48h manually; click to clear':'Mark as >48h manually')}" onclick="event.stopPropagation();tetherManual('${k}')">${over?'>48h':'48h?'}</i>`:''}</button>`;}).join('')}</span>`;}
+function tetherRefresh(p){const e=document.getElementById('tetherBar');if(e)e.innerHTML=tetherBar(p);}
+function tetherToggle(k){const p=curP();if(!p)return;p.tether=p.tether||{};const t=p.tether[k]=p.tether[k]||{};
+  if(t.on){t.on=false;t.stoppedAt=Date.now();t.manual48=false;
+    if(k==='foley'){p.discharge=p.discharge||{};p.discharge.checklist=p.discharge.checklist||{};if(p.discharge.checklist.lines!==true){p.discharge.checklist.lines=true;toast('Foley removed — Discharge checklist "Lines and catheters removed" ticked.');}}}
+  else{t.on=true;t.startedAt=Date.now();t.manual48=false;delete t.stoppedAt;}
+  save();tetherRefresh(p);}
+function tetherManual(k){const p=curP();if(!p||!p.tether||!p.tether[k])return;p.tether[k].manual48=!p.tether[k].manual48;save();tetherRefresh(p);}
+function tetherSignoutLine(p){const o=TETHERS.filter(([k])=>tetherOver((p.tether||{})[k])).map(([k,l])=>{const t=p.tether[k],h=t.manual48&&!(tetherHrs(t)>=48)?'>48h':Math.floor(tetherHrs(t))+'h';return l+' ('+h+')';});
+  return o.length?'Tethers >48h: '+o.join(', ')+' — remove or document justification.\n':'';}
+setInterval(()=>{try{const p=curP();if(p&&p.tether)tetherRefresh(p);}catch(e){}},600000);
+/* ---- end Tether & Harm Audit ---- */
 function fallRow(p){if(!window.PT)return '';const r=PT.fallRisk(p);
   const why=r.on?(r.manual==='on'?'turned on by you':r.reasons.join('; ')):(r.manual==='off'&&r.auto?'turned off by you (automatic rule would flag: '+r.reasons.join('; ')+')':'');
   return `<div class="fallrow"><label style="font-weight:600"><input type="checkbox" ${r.on?'checked':''} onchange="fallToggle(this.checked)"> High Fall Risk</label>${physioBadge(p)}${fallPill(p)}<span class="mut">${esc(why||'Turns on by itself when the Physio status is Red or the note mentions a fall history or syncope.')}</span>${r.manual?'<button type="button" class="sm" onclick="fallToggle(null)">Back to automatic</button>':''}</div>`;}
