@@ -422,6 +422,7 @@ const state = {
   rosFree: {}, // sys -> free text
   view: "exam",
   edited: false,
+  derm: { def: {}, level: "" }, // dermatome map: "L5.L" -> true, sensory level
   stig: {},      // stigmata id -> "p" | "n"
   str: {},       // muscle id -> {R, L} MRC grade
   strOpen: false,
@@ -480,7 +481,7 @@ function renderSystems() {
     card.innerHTML = `
       <h2><span style="cursor:pointer" data-toggle title="Show / hide this system">${state.shown.has(sys.id) ? "▾" : "▸"} ${sys.name}</span>
         <span class="st ${cls}">${state.shown.has(sys.id) ? txt : "hidden"}</span><span class="sp"></span>
-        ${state.shown.has(sys.id) ? `<button class="norm" data-alln>All normal</button><button data-clr>Clear</button>` : ""}
+        ${state.shown.has(sys.id) ? `${sys.id === "neuro" ? `<button data-derm title="Dermatome and sensory map (click to chart)">🧍 Dermatome Map</button>` : ""}<button class="norm" data-alln>All normal</button><button data-clr>Clear</button>` : ""}
       </h2>
       <div class="els">
         ${visEls(sys).map(e => {
@@ -500,9 +501,10 @@ function renderSystems() {
     const alln = card.querySelector("[data-alln]");
     if (alln) alln.onclick = () => { sys.els.forEach(e => { if (!isAbn(sys, e)) state.el[key(sys.id, e.id)] = "n"; }); renderSystems(); build(); };
     const clr = card.querySelector("[data-clr]");
-    if (clr) clr.onclick = () => { sys.els.forEach(e => delete state.el[key(sys.id, e.id)]); state.free[sys.id] = ""; if (sys.id === "neuro") state.str = {}; renderSystems(); build(); };
+    if (clr) clr.onclick = () => { sys.els.forEach(e => delete state.el[key(sys.id, e.id)]); state.free[sys.id] = ""; if (sys.id === "neuro") { state.str = {}; state.derm = { def: {}, level: "" }; if (window.dmRefresh) dmRefresh(); } renderSystems(); build(); };
     card.querySelectorAll(".els > .el .chip").forEach(b => b.onclick = () => clickChip(sys, b));
     wireTips(card); if (sys.id === "neuro") bindStrength(card);
+    const dmb = card.querySelector("[data-derm]"); if (dmb) { dmb.onclick = () => dermSetOpen(!document.getElementById("dmDrawer").classList.contains("on")); if (typeof dermatomeParts === "function" && dermatomeParts().length) dmb.classList.add("has"); }
     const fr = card.querySelector("[data-free]");
     if (fr) fr.oninput = () => { state.free[sys.id] = fr.value; build(); };
     box.appendChild(card);
@@ -600,7 +602,8 @@ function noteLines(abnOnly) {
   SYSTEMS.forEach(sys => {
     const sg = typeof stigParts === "function" ? stigParts(sys.id) : { pos: [], neg: [] };
     const sgPos = sg.pos, sgNeg = abnOnly ? [] : sg.neg;
-    if (!state.shown.has(sys.id) && !sgPos.length && !sgNeg.length) return;
+    const dmParts = sys.id === "neuro" && typeof dermatomeParts === "function" ? dermatomeParts() : [];
+    if (!state.shown.has(sys.id) && !sgPos.length && !sgNeg.length && !dmParts.length) return;
     const parts = [];
     (state.shown.has(sys.id) ? visEls(sys) : []).forEach(e => {
       const v = state.el[key(sys.id, e.id)];
@@ -611,6 +614,7 @@ function noteLines(abnOnly) {
     });
     if (sgPos.length) parts.push((flag ? "*" : "") + (sys.labelled ? "Stigmata: " + sgPos.join(", ") : cap(sgPos.join(", "))));
     if (sgNeg.length) parts.push(sys.labelled ? "Stigmata: " + sgNeg.join(", ") : cap(sgNeg.join(", ")));
+    dmParts.forEach(t => parts.push((flag ? "*" : "") + t));
     if (sys.id === "neuro" && state.shown.has(sys.id)) { const sp = strengthPart(abnOnly, flag); if (sp) parts.push(sp); }
     const fr = (state.free[sys.id] || "").trim();
     if (fr) parts.push(cap(fr.replace(/\.$/, "")));
@@ -732,7 +736,7 @@ async function init() {
     SYSTEMS.forEach(s => { if (state.shown.has(s.id)) s.els.forEach(e => { if (!isAbn(s, e)) state.el[key(s.id, e.id)] = "n"; }); });
     renderSystems(); build();
   };
-  $("#clearAll").onclick = () => { if (state.view === "ros") { state.ros = {}; state.rosFree = {}; renderRos(); build(); return; } state.el = {}; state.free = {}; state.str = {}; state.stig = {}; if (window.stigRender) stigRender(); state.edited = false; $("#edited").style.display = "none"; renderSystems(); build(); };
+  $("#clearAll").onclick = () => { if (state.view === "ros") { state.ros = {}; state.rosFree = {}; renderRos(); build(); return; } state.el = {}; state.free = {}; state.str = {}; state.stig = {}; state.derm = { def: {}, level: "" }; if (window.dmRefresh) dmRefresh(); if (window.stigRender) stigRender(); state.edited = false; $("#edited").style.display = "none"; renderSystems(); build(); };
   ["#optFlag","#optPara","#optNE","#optHdr","#incVit","#optRosRest"].forEach(s => $(s).onchange = build);
   $("#out").oninput = () => { state.edited = true; $("#edited").style.display = "block"; };
   $("#rebuild").onclick = (e) => { e.preventDefault(); state.edited = false; $("#edited").style.display = "none"; build(); };
