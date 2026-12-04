@@ -173,6 +173,8 @@ table.mt tr.mchg td{background:#fdecea}
 <script src="../../js/dx-notebook.js?v=20261204n"></script>
 <script src="../../js/cmg-proxy.js?v=20261204g"></script>
 <script src="../../js/cihi-pearls.js?v=20261204p"></script>
+<script src="../../js/escalation-rules.js?v=20261204a"></script>
+<script src="../../js/escalation-ui.js?v=20261204a"></script>
 <script src="../../js/decline-rules.js?v=20261204b"></script>
 <script src="../../js/decline-watch.js?v=20261204c"></script>
 <script src="../../js/elos.js?v=20261204g"></script>
@@ -1806,7 +1808,7 @@ function renderMain(){
      ${B('mrn',p.mrn,'MRN','text','','size="10"')} ${B('age',p.age,'Age','text','','size="3"')}
      <select data-b="sex">${opt([['','Sex'],'M','F','X'],p.sex)}</select>
      <label class="mut">Admitted ${B('admitDate',p.admitDate,'','date','','data-side="1"')}</label>
-     ${hd!=null?`<span class="flag grn">Hospital day ${hd}</span>`:''}<span id="dtoHdr">${dtoBadge(p)}</span><span id="physioHdr">${physioHdrHtml(p)}</span><span id="tetherBar">${tetherBar(p)}</span>${revPill(p)}${drHdr(p)}${p.nurse&&p.nurse.name?`<span class="flag ${nurseStale(p.nurse)?'amb':''}" title="${esc('Nurse from '+fmt(p.nurse.date)+' '+p.nurse.shift+' shift — edit on the Nurses tab')}" style="cursor:pointer" onclick="S.view='nurses';save();render()">RN: ${esc(p.nurse.name)}${p.nurse.phone?' ☎ '+esc(p.nurse.phone):''}</span>`:''}</div><div class="phead" style="margin-top:6px">
+     ${hd!=null?`<span class="flag grn">Hospital day ${hd}</span>`:''}<span id="dtoHdr">${dtoBadge(p)}</span><span id="physioHdr">${physioHdrHtml(p)}</span><span id="tetherBar">${tetherBar(p)}</span><span id="escBar">${window.ESCUI?ESCUI.pill(p):''}</span>${revPill(p)}${drHdr(p)}${p.nurse&&p.nurse.name?`<span class="flag ${nurseStale(p.nurse)?'amb':''}" title="${esc('Nurse from '+fmt(p.nurse.date)+' '+p.nurse.shift+' shift — edit on the Nurses tab')}" style="cursor:pointer" onclick="S.view='nurses';save();render()">RN: ${esc(p.nurse.name)}${p.nurse.phone?' ☎ '+esc(p.nurse.phone):''}</span>`:''}</div><div class="phead" style="margin-top:6px">
      <label class="mut">DOB ${B('dob',p.dob,'','date','','data-r="1"')}</label> ${B('phn',p.phn,'PHN (10 digits)','text','','size="13" inputmode="numeric"')}
      ${B('address',p.address,'Address: street, city, BC postal code','text','grow','style="flex:1;min-width:280px"')} ${B('phone',p.phone,'Home phone','text','','size="13" inputmode="tel"')} ${B('cell',p.cell,'Cell','text','','size="13" inputmode="tel"')}${p.phn&&!/^9\d{9}$/.test(String(p.phn).replace(/\D/g,''))?'<span class="flag amb">PHN should be 10 digits starting with 9</span>':''}${p.status!=='active'?'<span class="flag amb">Discharged</span>':''}
    </div>
@@ -3865,6 +3867,21 @@ if(window.DW){DW.attach({patient:()=>{try{return curP();}catch(e){return null;}}
   document.addEventListener('input',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.b==='admission.raw')DW.refresh();});
   document.addEventListener('paste',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.b==='admission.raw')DW.refresh(400);});}
 /* ---- end 24h Decline Watch ---- */
+/* ---- Escalation screen (engine js/escalation-rules.js = window.ESC, shared with the ED Screen tab; UI js/escalation-ui.js = window.ESCUI) ----
+   Exception-only header pill (#escBar) from recent notes (last 2 days + today's draft) and chart values; the admission note is only used by the modal's ED Screen tab, so an old ED hypotension never alarms a stable ward patient.
+   State: p.escScreen.ticks, p.escOff (dismissed today). Decline Watch HIGH cards have a "Ward escalation check" button that opens the modal. */
+if(window.ESCUI&&window.ESC){
+  const escDay=n=>{const d=new Date();d.setDate(d.getDate()-n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
+  ESCUI.attach({patient:()=>{try{return curP();}catch(e){return null;}},
+    wardText:p=>{const cut=escDay(2);return [...(p.notes||[])].filter(n=>(n.date||'')>=cut).sort((a,b)=>(a.date||'')<(b.date||'')?-1:1).map(n=>n.text||'').concat([(p.noteDraft&&p.noteDraft.text)||'']).join('\n');},
+    edText:p=>[p.reason,p.admission&&p.admission.raw].concat((p.notes||[]).map(n=>n.text)).filter(Boolean).join('\n'),
+    fhir:p=>tplFhirData(p).then(f=>f&&f.observations),labs:p=>p.labs||[],dw:p=>window.DW?DW.results(p):[],today:todayStr,toast:m=>toast(m),save:()=>save(),
+    dx:p=>{const pr=((p.admission&&p.admission.problems)||[]).filter(x=>x&&x.text&&x.status!=='Resolved')[0];return p.reason||(pr&&pr.text)||(p.admission&&p.admission.oneLiner)||'';},code:p=>(p.basics&&p.basics.code)||''});
+  const _rmE=renderMain;renderMain=function(){const r=_rmE.apply(this,arguments);ESCUI.refresh(50);return r;};
+  const _selE=selectP;selectP=function(id){const r=_selE.apply(this,arguments);ESCUI.refresh(50);return r;};
+  document.addEventListener('input',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.b==='noteDraft.text')ESCUI.refresh(1200);});
+}
+/* ---- end Escalation screen ---- */
 /* ---- Acuity x Discharge Readiness matrix (logic + HTML in ../../js/acuity-matrix.js, window.AM) ----
    Each active patient's facts come from existing state: Stability (acuState), 24h Decline Watch results (DW.results), unreviewed critical labs (critEval vs Tests to review),
    Barriers to Discharge (barrierEff + DB.parse), Physio colour (PT.view), Readiness pills (rdyData), EDD (p.discharge.edd). Manual tiers: p.matrix = {acuity?, ready?} in rounding-notebook-v1

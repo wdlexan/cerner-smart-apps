@@ -207,6 +207,8 @@ function evLines(v) {
 function render(R, allNotes) {
   const { F, S, measures, rec, missing } = R;
   let html = `<section class="banner ${rec.code}"><b>${esc(rec.title)}</b><div>${esc(rec.detail)}</div></section>`;
+  const esR = window.ESC ? ESC.evaluate({ text: (state.notes || []).map((n) => n.text).join("\n"), mode: "ed" }) : null;
+  if (esR && esR.paths.length) html += `<section class="card"><b>Escalation pathways (shared engine with the ward Escalation Check)</b>` + esR.paths.map((k) => `<div class="f"><b>${esc(ESC.PATHS[k].dest)}</b> <span class="note">${esc(ESC.PATHS[k].title)}</span>` + esR.byPath[k].map((h) => `<div class="ev">• ${esc(h.label)} <i>${esc(h.ev.join(", "))}</i></div>`).join("") + `</div>`).join("") + `<p class="note">Consider redirecting from the Hospitalist service. Confirm Goals of Care / Code Status first.</p></section>`;
   html += `<section class="card"><div class="chips">` + GROUP_ORDER.map((g) => `<span class="chip ${S[g] >= 3 ? "on" : ""}">${SCORE_LABEL[g]}: ${S[g]}</span>`).join("") +
     `</div><p class="note">Scores add the weight of each distinct finding (3 strong, 2 moderate, 1 minor); 3 or more in a category counts as a signal. This is a keyword screen of the note and supports, but does not replace, the admitting physician's judgment and your hospital's admission criteria.</p></section>`;
 

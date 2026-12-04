@@ -260,7 +260,7 @@
   function cardHtml(x) {
     var r = x.rule;
     var cp = root.CIHI ? root.CIHI.rulePill(r) : "";
-    return '<div class="dwcard ' + (r.severity === "high" ? "high" : "watch") + '"><b>' + esc(r.title) + '</b><span class="dwbadge">' + (r.severity === "high" ? "HIGH" : "WATCH") + "</span>" + (cp || (r.category === "cihi_harm" ? '<span class="dwcihi" title="CIHI Harm Prevention">CIHI Harm</span>' : "")) + "<div>" +
+    return '<div class="dwcard ' + (r.severity === "high" ? "high" : "watch") + '"><b>' + esc(r.title) + '</b><span class="dwbadge">' + (r.severity === "high" ? "HIGH" : "WATCH") + "</span>" + (cp || (r.category === "cihi_harm" ? '<span class="dwcihi" title="CIHI Harm Prevention">CIHI Harm</span>' : "")) + (r.severity === "high" && root.ESCUI ? '<button class="sm no-print" style="margin-left:6px" onclick="event.stopPropagation();ESCUI.open(\'ward\')" title="Open the Ward Escalation / Transfer Check">Ward escalation check</button>' : "") + "<div>" +
       x.matches.map(function (m) { return '<span class="dwchip">Matched: ' + esc(m.label) + "</span>"; }).join("") + "</div>" +
       (r.watchFor ? "<div><b>Watch:</b> " + esc(r.watchFor) + "</div>" : "") + (r.action ? "<div><b>Action:</b> " + esc(r.action) + "</div>" : "") + "</div>";
   }
