@@ -157,7 +157,7 @@
   function run() {
     var p = host.patient(); last = compute(p); paint(); if (!p || !host.fhir) return;
     var c = cache[p.id]; if (c && Date.now() - c.at < 60000) return;
-    Promise.resolve(host.fhir(p)).then(function (obs) { if (!obs) return; cache[p.id] = { at: Date.now(), vals: valuesFromObs(obs) }; if (host.patient() === p) { last = compute(p); paint(); } }).catch(function () {});
+    Promise.resolve(host.fhir(p)).then(function (obs) { if (!obs) return; cache[p.id] = { at: Date.now(), vals: valuesFromObs(obs) }; if (host.patient() === p) { last = compute(p); paint(); if (host.changed) host.changed(); } }).catch(function () {});
   }
   function refresh(delay) { clearTimeout(T); T = setTimeout(run, delay == null ? 300 : delay); }
   function copy() {
@@ -214,10 +214,10 @@
       else if (a === "del") { var i = +e.target.closest(".dwr").dataset.i; W.splice(i, 1); redraw(); }
       else if (a === "export") { var blob = new Blob([DR.exportJson(W)], { type: "application/json" }), l2 = document.createElement("a"); l2.href = URL.createObjectURL(blob); l2.download = "decline-watch-rules.json"; l2.click(); setTimeout(function () { URL.revokeObjectURL(l2.href); }, 2000); }
       else if (a === "reset") { if (!confirm("Reset to the 7 default rules? Your custom rules and edits will be lost (after you press Save).")) return; W = JSON.parse(JSON.stringify(DR.DEFAULT_DECLINE_RULES)); redraw(); msg("Defaults loaded. Press Save to keep them."); }
-      else if (a === "save") { var r2 = DR.saveDeclineRules(W); if (!r2.ok) { msg(r2.error); return; } closeEditor(); last = null; refresh(0); host.toast("Watch rules saved (" + r2.rules.length + ")."); }
+      else if (a === "save") { var r2 = DR.saveDeclineRules(W); if (!r2.ok) { msg(r2.error); return; } closeEditor(); last = null; refresh(0); if (host.changed) host.changed(); host.toast("Watch rules saved (" + r2.rules.length + ")."); }
     });
   }
   function attach(h) { host = Object.assign(host, h || {}); if (!document.getElementById("dwCss")) { var st = document.createElement("style"); st.id = "dwCss"; st.textContent = CSS; document.head.appendChild(st); } }
-  Object.assign(api, { attach: attach, html: html, refresh: refresh, copy: copy, openEditor: openEditor, setCollapsed: setCollapsed, closeEditor: closeEditor });
+  Object.assign(api, { results: function (p) { return compute(p).results; }, attach: attach, html: html, refresh: refresh, copy: copy, openEditor: openEditor, setCollapsed: setCollapsed, closeEditor: closeEditor });
   root.DW = api;
 })(typeof window !== "undefined" ? window : globalThis);

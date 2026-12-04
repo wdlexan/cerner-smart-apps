@@ -158,7 +158,8 @@ table.mt tr.mchg td{background:#fdecea}
 <script src="../../js/hah-pathways.js?v=20261203a"></script>
 <script src="../../js/round-workflow.js?v=20261202d"></script>
 <script src="../../js/decline-rules.js?v=20261204a"></script>
-<script src="../../js/decline-watch.js?v=20261204a"></script>
+<script src="../../js/decline-watch.js?v=20261204b"></script>
+<script src="../../js/acuity-matrix.js?v=20261204b"></script>
 <script src="../../js/physio-tracker.js?v=20261202g"></script>
 <script src="../../js/discharge-barriers.js?v=20261202h"></script>
 <script src="../../js/followup-needed.js?v=20261202b"></script>
@@ -172,7 +173,7 @@ table.mt tr.mchg td{background:#fdecea}
 </head>
 <body>
 <header>
-  <div class="brand">Rounding Notebook <span class="vtabs"><button id="vtNote" class="on" onclick="closeList()" title="One patient at a time">📝 Notebook</button><button id="vtList" onclick="openList()" title="All patients on one page with their to-dos and tests to review">📋 Patient list</button><button id="vtNurse" onclick="S.view='nurses';save();render()" title="Drop a screenshot of the nurse assignments">👩‍⚕️ Nurses</button><button id="vtOvn" onclick="S.view='ovn';save();render()" title="Sign-out text for unstable patients to send to the on-call hospitalist">🌙 Overnight handover</button></span></div>
+  <div class="brand">Rounding Notebook <span class="vtabs"><button id="vtNote" class="on" onclick="closeList()" title="One patient at a time">📝 Notebook</button><button id="vtList" onclick="openList()" title="All patients on one page with their to-dos and tests to review">📋 Patient list</button><button id="vtMatrix" onclick="openMatrix()" title="Acuity × discharge readiness matrix: click a card to open the chart, drag it to override its tier">⊞ Matrix</button><span id="amCount" class="mut" style="font-size:12px;font-weight:600"></span><button id="vtNurse" onclick="S.view='nurses';save();render()" title="Drop a screenshot of the nurse assignments">👩‍⚕️ Nurses</button><button id="vtOvn" onclick="S.view='ovn';save();render()" title="Sign-out text for unstable patients to send to the on-call hospitalist">🌙 Overnight handover</button></span></div>
   <span>My week <input type="date" id="wkStart"> to <input type="date" id="wkEnd"></span>
   <button onclick="handoverAll()">Handover — all patients</button>
   <details id="revMenu" style="position:relative"><summary id="revSum" title="Patients reviewed today (resets each day)" style="cursor:pointer;font-weight:600;padding:2px 8px;border:1px solid rgba(255,255,255,.4);border-radius:5px;list-style:none">Reviewed: 0 / 0</summary><div style="position:absolute;z-index:20;right:0;top:100%;background:#fff;color:#222;border:1px solid #bbb;border-radius:6px;padding:4px;min-width:150px;box-shadow:0 3px 10px rgba(0,0,0,.25)"><button type="button" class="sm" style="display:block;width:100%;color:#222;background:#fff;border-color:#bbb" onclick="revReplay()">🎉 Replay</button><button type="button" class="sm" style="display:block;width:100%;margin-top:3px;color:#222;background:#fff;border-color:#bbb" onclick="revReset()">Reset checks</button></div></details>
@@ -1775,7 +1776,7 @@ function backfill(p){if(!p||!p.admission||!(p.admission.raw||'').trim()||(p._fil
     if(!p.basics.code)applyMOST(p,p.admission.raw);if(!p.basics.isolation&&typeof BS!=='undefined'&&BS.isolation){const iso=BS.isolation(p.admission.raw);if(iso)p.basics.isolation=iso;}applyVTE(p,[p.admission.raw].concat((p.notes||[]).map(n=>n.text||'')).join('\n'));abxFromOrders(p);p.labs=(p.labs||[]).filter(l=>!/^(?:[munpµ]?(?:mol|g|L|mL|U|IU)\b|mmol|umol|mL\/|g\/L|mg\/L|ng\/L|U\/L|x?10\*)/i.test(l.name||''));p._fillV=BF_VER;save();}catch(e){}}
 const BF_VER=6;
 function renderMain(){
-  const M=document.getElementById('main');if(S.view==='list'){M.innerHTML=listView();compactList(M);return;}if(S.view==='nurses'){M.innerHTML=nursesView();return;}if(S.view==='ovn'){M.innerHTML=ovnView();ovnBadge();return;}ovnBadge();
+  const M=document.getElementById('main');if(S.view==='list'){M.innerHTML=listView();compactList(M);return;}if(S.view==='matrix'){M.innerHTML=amView();return;}if(S.view==='nurses'){M.innerHTML=nursesView();return;}if(S.view==='ovn'){M.innerHTML=ovnView();ovnBadge();return;}ovnBadge();
   const p=curP();backfill(p);if(p&&syncAdmTests(p))save();if(p&&famSync(p))save();if(p){const lc=scanLines(p);if(lc.length)setTimeout(()=>toast('Lines from notes: '+lc.join(', ')),50);}
   if(!p){M.innerHTML=`<div class="card"><h2 style="margin-top:0">Rounding Notebook</h2><p>Add a patient on the left, paste the admission note, and press <b>Summarize admission</b>. Chart a short note each day; when you are done, press <b>Handover summary</b> or <b>Discharge summary</b> to compile everything.</p><p class="mut">Set your working week in the bar at the top so pending tests and antibiotic stop dates that fall after your week are flagged for handover.</p></div>`;return;}
   const c=counts(p);const hd=p.admitDate?diff(p.admitDate,todayStr())+1:null;
@@ -3119,7 +3120,7 @@ async function tmLink(create){if(!(window.showOpenFilePicker&&window.showSaveFil
       try{const j=JSON.parse(await (await TM.fh.getFile()).text()),inc=Array.isArray(j)?j:(j.cases||[]),cur=tmLoad(),ids=new Set(cur.map(c=>c.id));let add=0;inc.forEach(c=>{if(c&&c.id&&c.text&&!ids.has(c.id)){cur.push(c);add++;}});if(add)tmStore(cur);tmMsg('Linked; merged '+add+' case(s) from the file.');}catch(e){tmMsg('Linked (file was empty or not case JSON).');}}
     TM.fname=TM.fh.name;await tmWriteFile();tmRender();}catch(e){if(e&&e.name!=='AbortError')tmMsg('Could not link the file: '+(e.message||e));}}
 /* ---- end Teaching / M&M ---- */
-function render(){renderSide();renderMain();revUpdate();const vn=document.getElementById('vtNote'),vl=document.getElementById('vtList');if(vn&&vl){vn.classList.toggle('on',!S.view);vl.classList.toggle('on',S.view==='list');const vr=document.getElementById('vtNurse');if(vr)vr.classList.toggle('on',S.view==='nurses');const vo=document.getElementById('vtOvn');if(vo)vo.classList.toggle('on',S.view==='ovn');document.body.classList.toggle('listmode',S.view==='list'||S.view==='nurses'||S.view==='ovn');}if(typeof cloudUI==='function')try{const sd=document.getElementById('cloudSide');if(sd)sd.textContent=document.getElementById('cloudBtn').textContent;}catch(e){}}
+function render(){renderSide();renderMain();revUpdate();const vn=document.getElementById('vtNote'),vl=document.getElementById('vtList');if(vn&&vl){vn.classList.toggle('on',!S.view);vl.classList.toggle('on',S.view==='list');const vr=document.getElementById('vtNurse');if(vr)vr.classList.toggle('on',S.view==='nurses');const vo=document.getElementById('vtOvn');if(vo)vo.classList.toggle('on',S.view==='ovn');const vm=document.getElementById('vtMatrix');if(vm)vm.classList.toggle('on',S.view==='matrix');document.body.classList.toggle('listmode',S.view==='list'||S.view==='nurses'||S.view==='ovn'||S.view==='matrix');try{amCount();}catch(e){}}if(typeof cloudUI==='function')try{const sd=document.getElementById('cloudSide');if(sd)sd.textContent=document.getElementById('cloudBtn').textContent;}catch(e){}}
 let stoT=null;window.addEventListener('storage',e=>{if(e.key!==KEY||e.newValue===e.oldValue)return;clearTimeout(stoT);stoT=setTimeout(()=>{load();syncSettings();render();cloudInit();toast('Patient list updated.');},400);});
 function openHfHandout(){try{if(window.parent!==window&&typeof window.parent.showAt==='function'){window.parent.showAt('chf','handout-card','dc');return;}}catch(e){}
   window.open((location.pathname.includes('/tools/round/')?'../chf/index.html':'../hospitalist-toolkit/tools/chf/index.html')+'#handout','_blank','noopener');}
@@ -3741,6 +3742,40 @@ if(window.DW){DW.attach({patient:()=>{try{return curP();}catch(e){return null;}}
   document.addEventListener('input',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.b==='admission.raw')DW.refresh();});
   document.addEventListener('paste',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.b==='admission.raw')DW.refresh(400);});}
 /* ---- end 24h Decline Watch ---- */
+/* ---- Acuity x Discharge Readiness matrix (logic + HTML in ../../js/acuity-matrix.js, window.AM) ----
+   Each active patient's facts come from existing state: Stability (acuState), 24h Decline Watch results (DW.results), unreviewed critical labs (critEval vs Tests to review),
+   Barriers to Discharge (barrierEff + DB.parse), Physio colour (PT.view), Readiness pills (rdyData), EDD (p.discharge.edd). Manual tiers: p.matrix = {acuity?, ready?} in rounding-notebook-v1
+   (so they are saved, exported and shared with the chart tabs the same way as the rest of the notebook). Dragging a card to a cell sets the tiers; dropping on the automatic tier clears the override. */
+const AM_PLACE=/placement|\bALC\b|alternate level|\bLTC\b|long[- ]term care|\brehab\b|assisted living|transitional care|awaiting (?:a )?bed|other hospital/i;
+function amInfo(p){const now=todayStr();let be={all:[],byDomain:{med:[],func:[],pend:[],soc:[],other:[]}},ctx=null;
+  try{if(window.DB)be=DB.parse(barrierEff(p).text);}catch(e){}try{ctx=barrierCtx(p);}catch(e){}
+  const dw=(window.DW&&DW.results)?DW.results(p):[],stab=acuState(p),pv=window.PT?PT.view(p.physio):null;
+  let crit=0;try{crit=critEval(p,p.labs||[]).filter(c=>!(p.pending||[]).some(x=>x.ckey===c.key&&x.status==='Reviewed')).length;}catch(e){}
+  let rdyAll=false;try{const d=rdyData(p);rdyAll=d.length>0&&d.every(x=>x.state==='ok');}catch(e){}
+  const ivAbx=!!(ctx&&ctx.abx.some(a=>/\biv\b|intraven/i.test(a.route||''))),ivMed=be.byDomain.med.some(l=>/^IV (?:antibiotic|medications)/i.test(l)),o2=be.byDomain.med.some(l=>/^Supplemental O2/i.test(l));
+  const flag=((p.admission&&p.admission.problems)||[]).some(x=>x&&x.text&&x.status!=='Resolved'&&x.flag&&x.flag!=='none');
+  const top=dw[0]?dw[0].rule.title:(be.all[0]||'');
+  return {id:p.id,room:p.room,name:p.name,tag:top.length>42?top.slice(0,41)+'…':top,
+    info:{stability:stab,dwHigh:dw.filter(x=>x.rule.severity==='high').length,dwWatch:dw.filter(x=>x.rule.severity!=='high').length,critUnreviewed:crit,ivActive:ivAbx||ivMed,monitoring:o2,problemFlag:flag,
+      readyMarked:rdyAll,edd:(p.discharge&&p.discharge.edd)||'',today:now,barriers:{count:be.all.length,placement:AM_PLACE.test(be.all.join('\n'))||AM_PLACE.test((p.discharge&&p.discharge.dispo)||''),med:be.byDomain.med.length},
+      physioRed:!!(pv&&pv.key==='red'),override:p.matrix||null}};}
+const amRows=()=>S.patients.filter(p=>p.status==='active').map(amInfo);
+function amView(){if(!window.AM)return '';if(!document.getElementById('amCss')){const st=document.createElement('style');st.id='amCss';st.textContent=AM.CSS;document.head.appendChild(st);}
+  const rows=amRows();return rows.length?AM.html(rows):'<div class="mut">No active patients.</div>';}
+function amCount(){const el=document.getElementById('amCount');if(!el||!window.AM)return;const rows=amRows();const m=AM.build(rows);el.textContent=rows.length?m.ready+' Ready Today | '+m.high+' High Acuity':'';}
+let amT=null;const amSoon=()=>{clearTimeout(amT);amT=setTimeout(()=>{try{amCount();}catch(e){}},400);};
+function openMatrix(){S.view=S.view==='matrix'?'':'matrix';save();render();}
+function amOpen(id){S.view='';S.cur=id;save();render();try{safetyCheck(curP(),400);}catch(e){}}
+let amDragId=null;
+function amDrag(e,el){amDragId=el.dataset.id;try{e.dataTransfer.setData('text/plain',amDragId);e.dataTransfer.effectAllowed='move';}catch(x){}el.classList.add('dragging');}
+function amDragEnd(el){el.classList.remove('dragging');document.querySelectorAll('.amcell.over').forEach(c=>c.classList.remove('over'));}
+function amOver(e,el){e.preventDefault();try{e.dataTransfer.dropEffect='move';}catch(x){}el.classList.add('over');}
+function amDrop(e,acuity,ready,el){e.preventDefault();if(el)el.classList.remove('over');let id=amDragId;try{id=e.dataTransfer.getData('text/plain')||id;}catch(x){}amDragId=null;
+  const p=S.patients.find(x=>x.id===id);if(!p)return;const auto=AM.classify(Object.assign({},amInfo(p).info,{override:null})).auto,m=AM.applyDrop(auto,{acuity,ready});
+  if(m)p.matrix=m;else delete p.matrix;save();renderMain();amCount();toast((p.room?p.room+' ':'')+'moved to '+AM.ACU_LABEL[acuity]+' · '+AM.RDY_LABEL[ready]+(m?' (set by you)':' (automatic)'));}
+function amReset(id){const p=S.patients.find(x=>x.id===id);if(!p)return;delete p.matrix;save();renderMain();amCount();toast('Back to automatic tiers.');}
+if(window.AM){const _rm=renderMain;renderMain=function(){const r=_rm.apply(this,arguments);amSoon();return r;};if(window.DW)DW.attach({changed:()=>{if(S.view==='matrix')renderMain();else amSoon();}});setTimeout(amCount,600);}
+/* ---- end Acuity x Discharge Readiness matrix ---- */
 /* Return from a sub-tool (js/return-pill.js): remember the active patient, tab and scroll in sessionStorage 'tk_round_ctx_v1' and put them back when the shell
    switches back to this frame (HT_NB_RESTORE) or when this page is opened on its own. */
 const RCTX='tk_round_ctx_v1';let rctxT=null;
