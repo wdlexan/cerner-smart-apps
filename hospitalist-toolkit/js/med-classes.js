@@ -92,7 +92,17 @@ function exportLines(meds,fmt,abxNames){
   var o=[];groupMeds(meds,abxNames).forEach(function(g){o.push(g.label+' ('+g.items.length+'):');g.items.forEach(function(it){var m=it.m;o.push('- '+f(m)+(isHeld(m)?' [HELD]':(m.dc&&m.dc!=='Continue'?' ['+m.dc+']':'')));});});
   return o;
 }
-var MC={GROUPS:G,SUBCLASSES:S,classify:classify,groupMeds:groupMeds,dupWarnings:dupWarnings,exportLines:exportLines,isHeld:isHeld,isStopped:isStopped,labelOf:labelOf,
+var P={
+ ac:'<path d="M12 3s6 6.5 6 10.5a6 6 0 0 1-12 0C6 9.5 12 3 12 3z"/><path d="M9.5 14a2.5 2.5 0 0 0 2.5 2.5"/>',
+ cv:'<path d="M12 20s-8-4.9-8-10.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 8 2.5C20 15.1 12 20 12 20z"/><path d="M7 12h2.5l1.5-2.5 2 5 1.5-2.5H17"/>',
+ en:'<path d="m18 2 4 4"/><path d="m17 7 3-3"/><path d="M19 9 8.7 19.3c-1 1-2.5 1-3.4 0l-.6-.6c-1-1-1-2.5 0-3.4L15 5"/><path d="m9 11 4 4"/><path d="m5 19-3 3"/><path d="m14 4 6 6"/>',
+ ai:'<path d="M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6z"/><path d="M12 9v6M9 12h6"/>',
+ cns:'<path d="M9.5 4A3 3 0 0 0 6.5 7a3 3 0 0 0-2 2.8 3 3 0 0 0 1 2.2 3 3 0 0 0 .5 4.5A3 3 0 0 0 9.5 20a2.5 2.5 0 0 0 2.5-2.5v-12A2.5 2.5 0 0 0 9.5 4z"/><path d="M14.5 4a3 3 0 0 1 3 3 3 3 0 0 1 2 2.8 3 3 0 0 1-1 2.2 3 3 0 0 1-.5 4.5 3 3 0 0 1-3.5 3.5 2.5 2.5 0 0 1-2.5-2.5"/><path d="M9 9.5h1.5M13.5 9.5H15M9 14h1.5M13.5 14H15"/>',
+ resp:'<path d="M12 3v7"/><path d="m12 10-2 2m2-2 2 2"/><path d="M10 9C8 9 5.5 11 5 16.5c-.2 2.4 1 3.5 2.5 3.5S10 19 10 17V9z"/><path d="M14 9c2 0 4.5 2 5 7.5.2 2.4-1 3.5-2.5 3.5S14 19 14 17V9z"/>',
+ gi:'<path d="M8 3v4c0 1.5 1 2.2 2.5 2.7C13 10.5 14 11.2 14 13c0 1.8-1.4 3-3 3-1.1 0-2 .6-2 1.6 0 1.7 1.6 2.9 4 2.9 4 0 7-3 7-7 0-3-1.6-4.6-4-5.6C16.4 7.3 16 6.5 16 5V3"/><path d="M8 3h2M14 3h2"/>',
+ oth:'<path d="M10.5 20.5a4.95 4.95 0 0 1-7-7l10-10a4.95 4.95 0 0 1 7 7z"/><path d="m8.5 8.5 7 7"/>'};
+function icon(id){return '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+(P[id]||P.oth)+'</svg>';}
+var MC={icon:icon,GROUPS:G,SUBCLASSES:S,classify:classify,groupMeds:groupMeds,dupWarnings:dupWarnings,exportLines:exportLines,isHeld:isHeld,isStopped:isStopped,labelOf:labelOf,
   getMode:function(){try{return root.localStorage&&root.localStorage.getItem('tk_meds_view')==='flat'?'flat':'class';}catch(e){return 'class';}},
   setMode:function(v){try{root.localStorage&&root.localStorage.setItem('tk_meds_view',v==='flat'?'flat':'class');}catch(e){}}};
 if(typeof module!=='undefined'&&module.exports)module.exports=MC;

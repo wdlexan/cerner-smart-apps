@@ -19,4 +19,5 @@ eq(MC.dupWarnings([mk('metoprolol'),mk('metoprolol')]).length,0,'same drug twice
 eq(MC.dupWarnings([mk('metoprolol'),mk('atenolol','Continue','Home')],null,g=>/inpt|inpatient/i.test(g)).length,0,'home vs inpt ignored');
 eq(MC.dupWarnings([mk('heparin flush 10 units/mL'),mk('apixaban')]).length,0,'flush ignored');
 const ex=MC.exportLines([mk('apixaban 5 mg'),mk('metoprolol','Held'),mk('foo')]);eq(ex[0],'Anticoagulants & Antiplatelets (1):','hdr');eq(ex.some(l=>/metoprolol \[HELD\]/.test(l)),true,'held tag');eq(ex[ex.length-2],'Other / Unclassified (1):','other');
+MC.GROUPS.forEach(x=>eq(/^<svg[^>]*width="16"[\s\S]*<\/svg>$/.test(MC.icon(x.id)),true,'icon '+x.id));
 console.log(f?f+' failed':'all passed');process.exit(f?1:0);

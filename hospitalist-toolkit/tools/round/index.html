@@ -114,6 +114,7 @@ label.f input,label.f select,label.f textarea{font-size:14px}
 #toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#1d2a33;color:#fff;padding:8px 14px;border-radius:6px;z-index:10}
 @media(max-width:760px){.wrap{flex-direction:column}aside{width:auto;border-right:0;border-bottom:1px solid var(--line);max-height:45vh}}
 .tsp{border:1px solid var(--line);border-radius:6px;padding:4px 8px 6px;margin:8px 0;background:var(--card)}.tsp>summary{cursor:pointer;font-weight:700;font-size:14px}.tsp .tsg{font-size:11.5px;color:var(--mut);font-weight:600;margin:6px 0 1px;text-transform:uppercase;letter-spacing:.03em}.tsp label.tsr{display:flex;gap:7px;align-items:flex-start;padding:2px 0;font-size:13.5px;cursor:pointer}.tsp .tsw{color:var(--mut);font-size:12px}.tsp .tsok{color:var(--grn);background:var(--grnbg);border-radius:9px;font-size:11px;padding:0 7px;white-space:nowrap}.tsempty{font-size:12.5px;color:var(--mut);margin:6px 0}
+.mgrp.mgcls{padding:0;overflow:hidden;border-color:#bfdbfe;background:var(--card)}details.mgrp.mgcls>summary.mgh{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin:0;padding:7px 12px;font-size:15px;color:#1e40af;background:linear-gradient(#e8f1fb,#dbeafe);border-bottom:1px solid #bfdbfe;border-radius:5px 5px 0 0;cursor:pointer;list-style:none}details.mgrp.mgcls>summary.mgh::-webkit-details-marker{display:none}details.mgrp.mgcls>summary.mgh::before{content:'▸';font-size:12px}details.mgrp.mgcls[open]>summary.mgh::before{content:'▾'}details.mgrp.mgcls:not([open])>summary.mgh{border-bottom:0;border-radius:5px}details.mgrp.mgcls>summary .mut{color:#3b6fd4;font-weight:600}.mgi{display:inline-flex;color:#1d4ed8}.mgi svg{width:16px;height:16px}.mgb{padding:4px 10px 8px}
 .mcbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 6px}.mctog{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}.mctog button{border:0;border-radius:0;margin:0;padding:2px 10px;font-size:12.5px;background:var(--card);cursor:pointer}.mctog button.on{background:#0b6bcb;color:#fff}.dupw{display:inline-block;font-size:11.5px;padding:1px 8px;border-radius:9px;background:var(--ambbg);color:var(--amb);border:1px solid #f0d28a}.mtag{font-size:10.5px;color:var(--mut);border:1px solid var(--line);border-radius:8px;padding:0 5px;margin-left:3px}
 .mgrp{border:1px solid var(--line);border-radius:6px;padding:4px 8px 6px;margin:6px 0}
 .mgrp.inpt{background:#fffbe6;border-color:#f0e2a8}
@@ -178,8 +179,8 @@ table.mt tr.mchg td{background:#fdecea}
 <script src="../dx/dx.js?v=20261204v"></script>
 <script src="../../js/dx-notebook.js?v=20261204n"></script>
 <script src="../../js/cmg-proxy.js?v=20261204g"></script>
-<script src="../../js/med-classes.js?v=20261205e"></script>
-<script src="../../js/test-suggest.js?v=20261205e"></script>
+<script src="../../js/med-classes.js?v=20261205f"></script>
+<script src="../../js/test-suggest.js?v=20261205f"></script>
 <script src="../../js/cihi-pearls.js?v=20261204p"></script>
 <script src="../../js/escalation-rules.js?v=20261204a"></script>
 <script src="../../js/escalation-ui.js?v=20261204y"></script>
@@ -513,6 +514,8 @@ function ivfLine(m){const rate=(String(m.freq||'')+' '+String(m.dose||'')).match
   return `${(m.name||'').replace(/\s*\(([^)]*)\)\s*$/,(x,y)=>' ('+y+')')}${m.dose&&!/mL\s*\/\s*h/i.test(m.dose)&&!String(m.name||'').replace(/\s/g,'').toLowerCase().includes(String(m.dose).replace(/\s/g,'').toLowerCase())?' '+m.dose:''}${rate?' @ '+rate[1]+' mL/h':m.freq?' · '+m.freq:''}${m.prn?' PRN':''}`.replace(/\s+/g,' ').trim();}
 function tidyMeds(p){let ch=false;const ms=p.admission.meds;
   const keep=ms.filter(m=>!NOTMED.test(m.name||''));if(keep.length!==ms.length){p.admission.meds=keep;ch=true;}
+  p.admission.meds.forEach(m=>{ // repair lines read before the range-dose fix: name "Hydromorphone 1-", dose "2 mg", freq "PO/SC q4h PRN pain"
+    const rg=String(m.name||'').match(/^(.*\S)\s+([<>]?[\d.]+\s*[-–])$/);if(rg&&/^[\d.]+\s*(?:mg|mcg|g|units?|IntUnit|mL|mmol|mEq|%|puffs?|tabs?|drops?)\b/i.test(m.dose||'')){m.name=rg[1];m.dose=rg[2].replace(/\s+/g,'')+m.dose;if(!m.route){const r=medRouteSplit(m.freq);if(r){m.route=r[0];m.freq=r[1];}}ch=true;}});
   p.admission.meds.forEach(m=>{ // repair lines read before the 1,500 mg fix: dose "1", route "500 mg = 3 tab", freq "oral, TID"
     if(/^\d{1,3}$/.test(m.dose||'')&&/^\d{3}\s*[a-z]/i.test(m.route||'')){m.dose=m.dose+m.route;const f=String(m.freq||'').split(/\s*,\s*/);m.route=f.length>1?f.shift():'';m.freq=f.join(', ');ch=true;}});
   { const L=p.admission.meds; // a name split across two lines: "Normal Saline 1000" + "mL (NS 1000 mL)"
@@ -657,6 +660,14 @@ function pnSection(p){const r=pnCompare(p);const box=`<textarea data-b="pnRaw" r
   return sec(`PharmaNet — compare with home meds`,cmp+tbl+`<details style="margin-top:6px"><summary class="mgh">Load a new PharmaNet record</summary>${drop+box}</div></details>`,true);}
 
 const MEDGROUP=/^(Inpatient|Home|Prescriptions?|Documented|Outpatient|Continued|Discontinued|PRN medications|Scheduled|Continuous)\b[:\s]*/i;
+/* pill tags on a medication row: class badges, HELD, then extra tags (Home / sub-class); the same label is never shown twice, and a sub-class that only repeats a class badge is dropped */
+function badgeHtml(m,extra){const seen=[],o=[];const has=t=>seen.some(x=>x===t.toLowerCase());
+  (m.cls||[]).forEach(c=>{if(has(c))return;seen.push(c.toLowerCase());o.push(` <span class="badge ${/Anticoag|Opioid|Benzo|Insulin|Antipsych/.test(c)?'red':''}">${esc(c)}</span>`);});
+  if(window.MC&&MC.isHeld(m)){seen.push('held');o.push(' <span class="badge amb" title="Held in hospital — reassess before discharge">HELD</span>');}
+  (extra||[]).forEach(t=>{const l=String(t.t).toLowerCase();if(!l||has(l)||(t.sub&&seen.some(x=>l.indexOf(x)===0)))return;seen.push(l);o.push(`<span class="mtag"${t.title?` title="${esc(t.title)}"`:''}>${esc(t.t)}</span>`);});
+  return o.join('');}
+/* "PO/SC q4h PRN pain" -> ['PO/SC','q4h PRN pain']; null when the text does not start with a route */
+function medRouteSplit(f){const m=String(f||'').match(/^((?:PO|PR|SL|SC|SQ|SUBCUT\w*|IV|IVP|IVPB|IM|IN|INH|NG|PEG|NJ|TOP|ORAL)(?:\s*[\/,]\s*(?:PO|PR|SL|SC|SQ|IV|IM|IN|INH|NG))*)(?![A-Za-z])\s*(.*)$/i);return m&&m[2]!==undefined?[m[1].replace(/\s+/g,''),m[2]]:null;}
 function parseMeds(text){const out=[];let group='';
   const SPLIT=/(?<!\d)\s+(?!(?:mL|mg|mcg|g|L|units?|mmol|mEq)\b)(?=(?:[a-z]|[A-Z]{2,}[a-z])[A-Za-z\-]*(?:\s[a-zA-Z][A-Za-z\-]+){0,3}\s*(?:\([^)]*\))?\s*,\s*[<>]?[\d.]+)/;
   const glue=arr=>{const o=[];let carry='';arr.forEach(f=>{const g=f.match(MEDGROUP);const body=g?f.slice(g[0].length):f;
@@ -668,7 +679,7 @@ function parseMeds(text){const out=[];let group='';
     e=e.replace(/(\d),(\d{3})(?!\d)/g,'$1$2'); // 1,500 mg -> 1500 mg
     const parts=[];{let d=0,cur='';for(const ch of e){if(ch==='(')d++;if(ch===')')d=Math.max(0,d-1);if(ch===','&&!d){parts.push(cur.trim());cur='';}else cur+=ch;}parts.push(cur.trim());} // commas inside (...) stay in the name
     let name=parts[0],dose=parts[1]||'',route=parts[2]||'',freq=parts.slice(3).join(', ');
-    if(parts.length===1){const m=e.match(/^(.+?)\s+([<>]?[\d.]+\s*(?:mg|mcg|g|units?|IntUnit|mL|mmol|mEq|%|puffs?|tabs?|drops?)\b)\s*(.*)$/i);if(m){name=m[1];dose=m[2];freq=m[3];}}
+    if(parts.length===1){const m=e.match(/^(.+?)\s+([<>]?[\d.]+(?:\s*[-–]\s*[\d.]+)?\s*(?:mg|mcg|g|units?|IntUnit|mL|mmol|mEq|%|puffs?|tabs?|drops?)\b)\s*(.*)$/i);if(m){name=m[1];dose=m[2];freq=m[3];const r=medRouteSplit(freq);if(r){route=r[0];freq=r[1];}}}
     out.push({name:name.trim(),dose:dose.trim(),route:route.trim(),freq:freq.trim(),prn:/\bPRN\b/i.test(e),group,cls:medClass(name),dc:'Continue'});}));
   return out;}
 /* ---- lab parser (Cerner "Event Name  Result  Date/Time" rows, and similar) ---- */
@@ -1961,8 +1972,8 @@ admission(p){const d=p.admission.detected;const conds=detectConds(p);
 meds(p){tidyMeds(p);const ms=p.admission.meds;
   const noBpmh=/BPMH not completed|No active home medications|No home medications documented/i.test(p.admission.raw||'')&&!ms.some(m=>isHomeG(m.group));const groups=[...new Set(ms.map(m=>m.group||''))];
   const DCO=[['Continue','Continue'],['Stopped','Stopped'],['Dose changed','Dose changed'],['Held — restart later','Held'],['New this admission','New']];
-  const row=(m,i,tag)=>`<tr class="${m.dc&&m.dc!=='Continue'?'mchg':''}"><td class="mn">${m.added&&!m.nameSet?L('admission.meds',i,'name',m.name,'Medication name','text','med grow','size="26" data-r="1"'):`<b>${esc(m.name.replace(/\s*\((.*?)\)/,(x,y)=>' ('+y+')'))}</b>`}${(m.cls||[]).map(c=>` <span class="badge ${/Anticoag|Opioid|Benzo|Insulin|Antipsych/.test(c)?'red':''}">${esc(c)}</span>`).join('')}${window.MC&&MC.isHeld(m)?' <span class="badge amb" title="Held in hospital — reassess before discharge">HELD</span>':''}${tag||''}</td>
-      <td class="md">${L('admission.meds',i,'dose',m.dose,'dose','text','med','size="13" data-r="1" title="Dose — edit if wrong"')}${L('admission.meds',i,'route',m.route,'route','text','med','size="6" data-r="1"')}${L('admission.meds',i,'freq',String(m.freq||'').replace(/,?\s*PRN\b/i,''),'how often','text','med','size="14" data-r="1"')}<label class="mut" style="font-size:12px;white-space:nowrap"><input type="checkbox" data-l="admission.meds" data-i="${i}" data-k="prn" ${m.prn?'checked':''}> PRN</label>${m.edited?' <span class="badge" title="You changed this line">edited</span>':''}</td>
+  const row=(m,i,tag)=>`<tr class="${m.dc&&m.dc!=='Continue'?'mchg':''}"><td class="mn">${m.added&&!m.nameSet?L('admission.meds',i,'name',m.name,'Medication name','text','med grow','size="26" data-r="1"'):`<b>${esc(m.name.replace(/\s*\((.*?)\)/,(x,y)=>' ('+y+')'))}</b>`}${badgeHtml(m,tag)}</td>
+      <td class="md">${L('admission.meds',i,'dose',m.dose,'dose','text','med','size="13" data-r="1" title="Dose — edit if wrong"')}${L('admission.meds',i,'route',m.route,'route','text','med','size="6" data-r="1"')}${L('admission.meds',i,'freq',String(m.freq||'').replace(/,?\s*PRN\b(?!\s+[A-Za-z])/i,''),'how often','text','med','size="14" data-r="1"')}<label class="mut" style="font-size:12px;white-space:nowrap"><input type="checkbox" data-l="admission.meds" data-i="${i}" data-k="prn" ${m.prn?'checked':''}> PRN</label>${m.edited?' <span class="badge" title="You changed this line">edited</span>':''}</td>
       <td class="mx">${LS('admission.meds',i,'dc',DCO,m.dc||'Continue')}${m.dc&&m.dc!=='Continue'?L('admission.meds',i,'why',m.why||'','Reason','text','','size="14"'):''}${X('admission.meds',i)}</td></tr>`;
   const ivf=ms.map((m,i)=>({m,i})).filter(o=>isIVF(o.m));const ivfIdx=new Set(ivf.map(o=>o.i));
   const ivfBlock=ivf.length?`<details class="mgrp inpt" open style="border-left:4px solid #0b6bcb"><summary class="mgh">💧 IV fluids <span class="mut">(${ivf.length}) — also shown in the IV column of the Patient list</span></summary><table class="mt">${ivf.map(o=>row(o.m,o.i)).join('')}</table></details>`:'';
@@ -1979,8 +1990,8 @@ meds(p){tidyMeds(p);const ms=p.admission.meds;
   const classBlock=()=>{const items=ms.map((m,i)=>({m,i})).filter(o=>!ivfIdx.has(o.i));
     return MC.groupMeds(items,abxN).map(g=>{const k='cls:'+g.id,op=MOPEN[k]!==false;const dw=MC.dupWarnings(g.items.map(o=>o.m),abxN,isInptG);
       const held=g.items.filter(o=>MC.isHeld(o.m)).length;
-      return `<details class="mgrp" ${op?'open':''} data-g="${esc(k)}" ontoggle="MOPEN[this.dataset.g]=this.open"><summary class="mgh">${esc(g.label)} <span class="mut">(${g.items.length})</span>${held?` <span class="badge amb">${held} HELD</span>`:''}${dw.map(x=>` <span class="dupw" title="Check this is intended">⚠ ${esc(x.text)}</span>`).join('')}</summary>
-        <table class="mt">${g.items.map(o=>row(o.m,o.i,`<span class="mtag">${isHomeG(o.m.group)?'Home':esc(o.m.group||'Inpt')}</span>`+(g.id==='oth'?'':`<span class="mtag" title="Drug sub-class">${esc(o.cls.sub)}</span>`))).join('')}</table></details>`;}).join('')
+      return `<details class="mgrp mgcls" ${op?'open':''} data-g="${esc(k)}" ontoggle="MOPEN[this.dataset.g]=this.open"><summary class="mgh"><span class="mgi">${MC.icon(g.id)}</span>${esc(g.label)} <span class="mut">(${g.items.length})</span>${held?` <span class="badge amb">${held} HELD</span>`:''}${dw.map(x=>` <span class="dupw" title="Check this is intended">⚠ ${esc(x.text)}</span>`).join('')}</summary>
+        <div class="mgb"><table class="mt">${g.items.map(o=>row(o.m,o.i,[{t:isHomeG(o.m.group)?'Home':(o.m.group||'Inpt')},...(g.id==='oth'?[]:[{t:o.cls.sub,sub:1,title:'Drug sub-class'}])])).join('')}</table></div></details>`;}).join('')
       +`<button class="sm" style="margin-top:4px" onclick="addMed('${esc(firstInpt||groups.find(x=>!!x)||'')}')">+ Add medication</button>`;};
   const mcBar=window.MC?`<div class="mcbar"><span class="mctog" role="group" aria-label="Medication view"><button class="${mcOn?'on':''}" onclick="mcView('class')">By Class</button><button class="${mcOn?'':'on'}" onclick="mcView('flat')">Flat List</button></span>${MC.dupWarnings(ms,abxN,isInptG).map(x=>`<span class="dupw" title="Two drugs from the same high-risk class are active at once — check this is intended">⚠ ${esc(x.text)}</span>`).join('')}</div>`:'';
   const cr=compareMeds(ms);const li=a=>a.map(x=>`<li>${x}</li>`).join('');
