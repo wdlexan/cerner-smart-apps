@@ -70,6 +70,8 @@
     if (temps.length) o.tmax = Math.max.apply(null, temps);
     let m = t.match(/\b(?:HR|heart rate|pulse)\s*[:=]?\s*(\d{2,3})\b/i); if (m) o.hr = +m[1];
     m = t.match(/\bBP\s*[:=]?\s*(\d{2,3})\s*\/\s*(\d{2,3})/i); if (m) { o.sbp = +m[1]; o.dbp = +m[2]; }
+    if (o.sbp == null) { m = t.match(/\bSBP\s*[:=]?\s*(?:<|≤|~|of|to)?\s*(\d{2,3})\b(?!\s*\/)/i); if (m) o.sbp = +m[1]; }
+    m = t.match(/\bMAP\s*[:=]?\s*(?:<|≤|~|of|to)?\s*(\d{2,3})\b/i); if (m) o.map = +m[1];
     m = t.match(/\b(?:RR|resp(?:iratory)? rate)\s*[:=]?\s*(\d{1,2})\b/i); if (m) o.rr = +m[1];
     m = t.match(/\b(?:SpO2|SaO2|O2 sats?|sats?|oxygen saturation)\s*[:=]?\s*(\d{2,3})\s*%?(?:\s*(?:on|@|with)\s*(\d+(?:\.\d+)?\s*L(?:\/min)?(?:\s*(?:NP|NC|nasal prongs?|nasal cannula|O2))?|room air|RA\b|(?:high[- ]flow|HFNC|BiPAP|CPAP|NRB|non-rebreather|venturi|face ?mask)[^.\n;,]*))?/i);
     let flow = null, device = "", room = false;

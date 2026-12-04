@@ -442,6 +442,29 @@
           { text: 'Infectious diseases consult', state: notesOk ? stateOf(has(RX.idConsult, first.time)) : 'unknown' }
         ] }));
     }
+    // Possible sepsis / septic shock: low BP (SBP <= 100, or MAP < 65) with suspected infection, qSOFA >= 2, or SIRS >= 2 + infection (rules in js/sepsis-watch.js)
+    {
+      const SWm = (typeof module === 'object' && typeof require === 'function') ? (() => { try { return require('../../js/sepsis-watch.js'); } catch (e) { return null; } })() : (typeof self !== 'undefined' ? self.SW : null);
+      if (SWm) {
+        const cur = k => { const x = last(ctx.series(k).filter(o => o.time >= ctx.now - DAY)); return x ? x.value : null; };
+        const infTxt = ctx.conditions.filter(c => c.active && SWm.INF_RE.test(c.text)).map(c => c.text);
+        const infNote = notesOk ? findInNotes(notes, SWm.INF_RE).map(h => h.match) : [];
+        const abx = ctx.medsIn('antibiotic');
+        const inf = [].concat(infTxt.length ? ['infection / diagnosis: ' + infTxt[0].toLowerCase()] : infNote.length ? ['infection / diagnosis: ' + infNote[0].toLowerCase()] : [], abx.length ? ['antibiotic order: ' + abx[0].classes.antibiotic[0]] : []);
+        const ment = notesOk && findInNotes(notes, SWm.MENT_RE).length > 0, mapv = cur('map');
+        const sw = SWm.assess({ sbp: cur('sbp'), map: mapv, rr: cur('rr'), hr: cur('hr'), temp: cur('temp'), wbc: cur('wbc'), mentation: ment, infection: inf });
+        if (sw.flag) {
+          const lac = ctx.series('lactate'), lacLast = last(lac), cult = ctx.series('lactate').length;
+          out.push(R('review', sw.shock ? 'Possible septic shock' : 'Possible sepsis', (sw.shock ? 'SBP under 90 or MAP under 65 with suspected infection. Treat as septic shock until proven otherwise:' : 'Low BP with sepsis criteria:'),
+            sw.reasons.concat(sw.qsofa >= 2 && !/qSOFA/.test(sw.reasons.join()) ? ['qSOFA ' + sw.qsofa] : []), { checklist: [
+              { text: 'Lactate' + (lacLast ? ' ' + lacLast.value + ' (' + fmtTime(lacLast.time) + ')' : ' not drawn') + '; repeat in 2-4 h if raised', state: cult ? (lacLast.value >= 2 ? 'missing' : 'done') : 'missing' },
+              { text: 'Blood cultures x2 before antibiotics; antibiotics within 1 h if shock' + (abx.length ? ' (on ' + abx[0].classes.antibiotic[0] + ')' : ''), state: stateOf(abx.length) },
+              { text: '30 mL/kg crystalloid if SBP < 90 / MAP < 65 / lactate >= 4; vasopressor (norepinephrine) if MAP < 65 after fluids', state: ctx.medsIn('vasopressor').length ? 'done' : 'ask' },
+              { text: 'Source control, ICU / outreach review, hold antihypertensives and SGLT2i / ACEi / ARB', state: 'ask' }
+            ] }));
+        }
+      }
+    }
     // Refractory hypotension
     const sbpLow = ctx.series('sbp').filter(o => o.time >= ctx.now - DAY && o.value < CONFIG.sbpLow);
     const press = ctx.medsIn('vasopressor');

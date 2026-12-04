@@ -231,6 +231,15 @@
   try { collapsed = localStorage.getItem("tk_decline_watch_collapsed") === "1"; } catch (e) {}
   var host = { patient: function () { return null; }, fhir: null, toast: function () {} };
   var rules = function () { return root.DeclineRules ? root.DeclineRules.getDeclineRules() : []; };
+  /* low BP + suspected infection / qSOFA >= 2 / SIRS >= 2 (js/sepsis-watch.js): chart values and the notebook's vitals record / notes feed it */
+  function swResult(p, chart) {
+    if (!root.SW || !p || p.status === "discharged") return null;
+    var r; try { r = root.SW.evaluate(p, { values: chart, fhirVitals: (cache[p.id] && cache[p.id].fv) || null }); } catch (e) { return null; }
+    if (!r || !r.flag) return null;
+    return { idx: -1, matches: r.reasons.map(function (x) { return { kind: "combo", label: x }; }), sw: r.flag, rule: { id: "sepsis-shock", title: r.flag === "shock" ? "🚨 Possible Septic Shock (SBP < 90)" : "Possible sepsis (low BP + criteria)", enabled: true, severity: "high",
+      watchFor: r.flag === "shock" ? "SBP < 90 or MAP < 65, rising lactate, new pressor need, falling urine output" : "SBP falling toward 90, rising lactate, RR / HR climbing, new confusion",
+      action: "Lactate, blood cultures x2, antibiotics within 1 h, 30 mL/kg crystalloid if shock, escalate to ICU / outreach; use the + Sepsis / Septic Shock template" } };
+  }
   function compute(p) {
     if (!p) return { pid: "", text: "", results: [] };
     var text = (p.admission && p.admission.raw) || "", chart = valuesFromLabs(p.labs), c = cache[p.id], deltas = deltasFromSeries(seriesFromLabs(p.labs)), meds = medText(p);
@@ -240,7 +249,9 @@
       if (c.meds) meds = c.meds + "\n" + meds;
     }
     var age = parseFloat(p.age); if (isFinite(age) && age >= 0 && age <= 120) chart.Age = age;
-    return { pid: p.id, text: text, results: evaluate(rules(), { text: text, meds: meds, structured: chart, deltas: deltas }) };
+    var results = evaluate(rules(), { text: text, meds: meds, structured: chart, deltas: deltas }), sw = swResult(p, chart);
+    if (sw) results.unshift(sw);
+    return { pid: p.id, text: text, results: results };
   }
   /* medication names as text: the notebook's pasted med list (string / array / {raw}) */
   function medText(p) {
@@ -277,7 +288,7 @@
     var p = host.patient(); last = compute(p); paint(); if (!p || !host.fhir) return;
     var c = cache[p.id]; if (c && Date.now() - c.at < 60000) return;
     Promise.all([Promise.resolve(host.fhir(p)), host.meds ? Promise.resolve(host.meds(p)).catch(function () { return null; }) : null]).then(function (res) {
-      var obs = res[0], ml = res[1]; if (!obs && !ml) return; cache[p.id] = { at: Date.now(), vals: valuesFromObs(obs), dl: deltasFromSeries(seriesFromObs(obs)), meds: fhirMedText(ml) }; if (host.patient() === p) { last = compute(p); paint(); if (host.changed) host.changed(); } }).catch(function () {});
+      var obs = res[0], ml = res[1]; if (!obs && !ml) return; cache[p.id] = { at: Date.now(), fv: root.RW && root.RW.vitalsFromObs ? root.RW.vitalsFromObs(obs, Date.now()) : null, vals: valuesFromObs(obs), dl: deltasFromSeries(seriesFromObs(obs)), meds: fhirMedText(ml) }; if (host.patient() === p) { last = compute(p); paint(); if (host.changed) host.changed(); } }).catch(function () {});
   }
   function refresh(delay) { clearTimeout(T); T = setTimeout(run, delay == null ? 300 : delay); }
   function copy() {
