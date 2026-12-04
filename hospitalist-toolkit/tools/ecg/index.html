@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ECG Interpreter &amp; Killer Patterns</title>
+<style>
+  :root{--bg:#f5f6f8;--card:#fff;--ink:#1d2433;--muted:#667085;--line:#e3e6eb;--ok:#1f7a4d;--okbg:#e7f5ee;--ab:#b42318;--abbg:#fdecea;--acc:#2d5bd7;--amb:#9a6700;--ambbg:#fff6dc}
+  *{box-sizing:border-box}
+  body{margin:0;padding-top:34px;font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+  header{background:#1d2433;color:#fff;padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+  header h1{font-size:16px;margin:0}
+  .viewsw{display:inline-flex;margin:12px 14px 0}
+  .viewsw button{font:inherit;padding:6px 14px;border:1px solid var(--line);background:#fff;cursor:pointer}
+  .viewsw button:first-child{border-radius:7px 0 0 7px}.viewsw button:last-child{border-radius:0 7px 7px 0;margin-left:-1px}
+  .viewsw button.on{background:#1d2433;color:#fff;border-color:#1d2433;font-weight:700}
+  main{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:14px;padding:14px;align-items:start}
+  @media (max-width:1000px){main{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;margin-bottom:12px}
+  .card h2{font-size:14px;margin:0;padding:9px 12px;border-bottom:1px solid var(--line)}
+  .body{padding:10px 12px}
+  .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0}
+  .lab{font-weight:600;font-size:12.5px;color:var(--muted);min-width:64px}
+  .chip{font:inherit;font-size:12.5px;padding:3px 10px;border-radius:14px;border:1px solid var(--line);background:#fff;cursor:pointer;color:var(--ink)}
+  .chip:hover{border-color:#9aa4b2}.chip.on{background:var(--acc);border-color:var(--acc);color:#fff}
+  .chip.ste.on{background:var(--ab);border-color:var(--ab)}.chip.std.on{background:#7a4a00;border-color:#7a4a00}.chip.twi.on{background:#5b3fa8;border-color:#5b3fa8}
+  .seg{display:inline-flex}.seg button{font:inherit;font-size:13px;min-width:46px;padding:4px 8px;border:1px solid var(--line);background:#fff;cursor:pointer;margin-left:-1px}
+  .seg button:first-child{border-radius:7px 0 0 7px;margin-left:0}.seg button:last-child{border-radius:0 7px 7px 0}.seg button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+  .axout{font-weight:700;margin-left:8px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}
+  .grid label{font-size:11.5px;color:var(--muted);display:block}
+  input[type=text],input[type=number],textarea{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:6px;width:100%}
+  .qt{width:100%;border-collapse:collapse;margin-top:8px;font-size:13px}.qt th,.qt td{padding:4px 8px;border-bottom:1px dashed var(--line);text-align:left}
+  .qt td.v{font-weight:700;font-variant-numeric:tabular-nums}.qt td.hi{color:var(--ab);background:var(--abbg)}
+  .alert{margin-top:8px;padding:8px 10px;border-radius:8px;background:var(--abbg);color:var(--ab);border:1px solid #f0b5ae;font-size:13px}
+  .note{margin-top:6px;font-size:12px;color:var(--muted)}
+  .checks{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:4px 12px}.checks label{display:flex;gap:6px;align-items:center;cursor:pointer;font-size:13px}
+  aside{position:sticky;top:8px}
+  aside textarea{height:300px;font:12.5px/1.45 ui-monospace,Consolas,monospace;resize:vertical}
+  .btns{display:flex;flex-wrap:wrap;gap:8px;padding:0 12px 12px}
+  .btn{font:inherit;font-weight:600;padding:8px 14px;border-radius:7px;border:1px solid var(--acc);background:var(--acc);color:#fff;cursor:pointer}
+  .btn.sec{background:#fff;color:var(--acc)}.btn.go{background:var(--ok);border-color:var(--ok)}
+  .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1d2433;color:#fff;padding:8px 16px;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none}.toast.show{opacity:1}
+  .hint{font-size:12px;margin:6px 0 0}.hint a{color:var(--acc);cursor:pointer;text-decoration:underline;margin-right:10px}
+  /* reference */
+  #ref{padding:0 14px 20px;display:none}
+  .refwrap{display:grid;grid-template-columns:230px minmax(0,1fr);gap:14px;align-items:start}
+  @media (max-width:900px){.refwrap{grid-template-columns:1fr}}
+  .toc{position:sticky;top:8px;display:flex;flex-direction:column;gap:4px}
+  .toc button{font:inherit;text-align:left;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer;font-size:12.5px}.toc button.on{border-color:var(--acc);background:#eef3ff;font-weight:700}
+  .toc input{margin-bottom:4px}
+  .pat{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 16px;margin-bottom:12px}
+  .pat.hit{box-shadow:0 0 0 2px #f0b429}
+  .pat h3{margin:0 0 8px;font-size:15px}.pat h4{margin:12px 0 3px;font-size:11.5px;text-transform:uppercase;letter-spacing:.03em;color:var(--acc)}.pat h4.av{color:var(--ab)}
+  .pat ul{margin:0;padding-left:18px}.pat li{margin:2px 0}
+  .tg{font-size:11px;font-weight:700;padding:1px 8px;border-radius:9px;margin-left:6px;vertical-align:middle}.tg.red{background:var(--abbg);color:var(--ab)}.tg.amber{background:var(--ambbg);color:var(--amb)}
+  figure{margin:6px 0 10px}figcaption{font-size:12px;color:var(--muted)}
+  .ecgfig{width:100%;max-width:520px;height:auto;background:#fff8f8;border:1px solid #f0d4d4;border-radius:6px;display:block}
+  .ecgfig .g{stroke:#f3d3d3;stroke-width:.4}.ecgfig .g.m{stroke:#e8b4b4;stroke-width:.7}
+  .ecgfig .w{fill:none;stroke:#111;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}.ecgfig .l{font:600 7.5px system-ui,sans-serif;fill:#333}
+  .disc{font-size:12px;color:var(--muted);margin:0 0 10px}
+</style>
+</head>
+<body>
+<header><h1>ECG Interpreter &amp; Killer Patterns</h1><span id="pt" style="font-size:13px;opacity:.85"></span></header>
+<div class="viewsw"><button id="vInt" class="on">Interpreter</button><button id="vRef">Can't-miss patterns</button></div>
+<div id="interp">
+<main>
+  <section>
+    <div class="card"><h2>1 · Rate &amp; rhythm</h2><div class="body">
+      <div class="grid" style="max-width:180px"><div><label for="hr">Heart rate (bpm)</label><input id="hr" type="number" min="20" max="300" inputmode="numeric"></div></div>
+      <div class="row" id="rhythm"></div>
+      <div class="hint" id="rhHint"></div>
+    </div></div>
+    <div class="card"><h2>2 · Axis quick-selector</h2><div class="body">
+      <div class="row"><span class="lab">Lead I</span><span class="seg" id="segI"></span><span class="lab" style="margin-left:14px">aVF</span><span class="seg" id="segF"></span><span class="axout" id="axout"></span></div>
+    </div></div>
+    <div class="card"><h2>3 · Intervals &amp; live QTc</h2><div class="body">
+      <div class="grid"><div><label for="pr">PR (ms)</label><input id="pr" type="number" inputmode="numeric"></div><div><label for="qrs">QRS (ms)</label><input id="qrs" type="number" inputmode="numeric"></div><div><label for="qt">QT (ms)</label><input id="qt" type="number" inputmode="numeric"></div></div>
+      <label style="display:flex;gap:6px;align-items:center;margin-top:8px;font-size:13px"><input type="checkbox" id="wide" checked> Apply wide-QRS correction when QRS ≥ 120 ms (Bogossian-type)</label>
+      <div id="qtout"></div>
+    </div></div>
+    <div class="card"><h2>4 · Conduction, hypertrophy, R-wave progression</h2><div class="body"><div class="checks" id="flags"></div></div></div>
+    <div class="card"><h2>5 · ST-T changes by territory</h2><div class="body" id="terr"></div></div>
+    <div class="card"><h2>6 · Other / comparison</h2><div class="body"><input type="text" id="other" placeholder="e.g. new compared with ECG of Dec 1; Q waves III; low voltage"></div></div>
+  </section>
+  <aside>
+    <div class="card"><h2>ECG note</h2>
+      <div class="body"><textarea id="out" spellcheck="false" placeholder="Fill in the steps on the left…"></textarea><div class="note" id="edited" style="display:none">Edited by hand: clicking no longer rewrites it. <a href="#" id="rebuild">rebuild</a></div></div>
+      <div class="btns"><button class="btn go" id="ins" style="display:none" title="Put this into today's Daily Note (replaces an earlier ECG block) and go back to it">⬅ Insert into Daily Note</button><button class="btn" id="copy">Copy</button><button class="btn sec" id="clear">Clear</button></div>
+    </div>
+  </aside>
+</main></div>
+<div id="ref">
+  <p class="disc">Schematic teaching drawings drawn in the page (no images), summarized from common teaching sources: unverified decision support. Confirm with the full tracing, old ECGs, your protocols and cardiology.</p>
+  <div class="refwrap"><nav class="toc" id="toc"></nav><div id="pats"></div></div>
+</div>
+<div class="toast" id="toast"></div>
+<script src="../../js/exam-bridge.js?v=20261204l"></script>
+<script src="rules.js?v=20261204l"></script>
+<script src="patterns.js?v=20261204l"></script>
+<script src="app.js?v=20261204l"></script>
+<script src="../../js/return-pill.js?v=20261204a"></script>
+</body>
+</html>

@@ -4,7 +4,7 @@
    A tab is only loaded the first time you open it, and stays loaded when you switch away. */
 
 // To add a tool: put its files in tools/<folder>/ and add a line here.
-const TOOL_V = "20261204k"; // bump this whenever a tool changes, so browsers do not show a stale cached tab
+const TOOL_V = "20261204l"; // bump this whenever a tool changes, so browsers do not show a stale cached tab
 const TOOLS = [
   { key: "today", label: "Today (what changed)", tags: "what changed daily trends vitals overnight summary", path: "tools/today/index.html" },
   { key: "plist", label: "Patient list (screenshot)", tags: "patient list screenshot excel spreadsheet rounding list census floor ward ocr", path: "tools/plist/index.html" },
@@ -63,6 +63,7 @@ const TOOLS = [
   { key: "pleural", label: "Pleural effusion", tags: "pleural effusion thoracentesis tap chest tube chest drain pigtail ipc indwelling pleural catheter pleurx talc pleurodesis empyema parapneumonic hemothorax chylothorax hepatic hydrothorax light criteria exudate transudate pleural fluid ph ldh glucose ada tpa dnase mist2 rapid lent air leak subcutaneous emphysema re-expansion pulmonary edema", path: "tools/pleural/index.html" },
   { key: "copd",  label: "COPD (GOLD 2026, home O2)", tags: "copd aecopd chronic obstructive pulmonary disease emphysema chronic bronchitis gold abe spirometry fev1 pft laba lama ics triple therapy inhaler eosinophils bode home oxygen home o2 medpro vbg hypercapnia bipap niv prednisone anthonisen pulmonary rehab action plan", path: "tools/copd/index.html" },
   { key: "af",    label: "AF (acute illness)",   tags: "atrial fibrillation afib a fib rapid ventricular rvr rate control digoxin metoprolol beta blocker diltiazem amiodarone anticoagulation chads65 pneumonia sepsis", path: "tools/af/index.html" },
+  { key: "ecg",   label: "ECG interpreter & killer patterns", tags: "ecg ekg electrocardiogram interpret rhythm axis qtc qt bazett fridericia framingham torsades brugada wellens de winter sgarbossa lbbb posterior mi left main wpw hyperkalemia hypokalemia pe s1q3t3 pericarditis st elevation stemi", path: "tools/ecg/index.html" },
   { key: "acls",  label: "ACLS (code & peri-arrest)", tags: "acls code blue cardiac arrest cpr resuscitation rosc code timer epinephrine amiodarone lidocaine defibrillation shock vf vt pea asystole hs and ts reversible causes bradycardia atropine pacing tachycardia cardioversion synchronized adenosine procainamide torsades post arrest targeted temperature dnr most code status goals of care family update", path: "tools/acls/index.html" },
   { key: "lytes", label: "Electrolytes (K, PO4, Ca, Mg)", tags: "electrolytes hypomagnesemia hypermagnesemia potassium hypokalemia hyperkalemia phosphate phosphorus hypophosphatemia hyperphosphatemia calcium hypocalcemia hypercalcemia magnesium lytes refeeding tumour lysis", path: "tools/lytes/index.html" },
   { key: "acidbase", label: "Acid-base", tags: "acid base abg vbg blood gas anion gap ph co2 bicarbonate",         path: "tools/acidbase/index.html" },
@@ -157,7 +158,7 @@ async function start(client) {
 const PINNED = ["today", "plist", "round"];
 const GROUPS = [
   { name: "Chart", keys: ["labs", "crit", "notes", "exam", "watch", "ai", "calc"] },
-  { name: "Heart & lung", keys: ["acls", "acs", "chf", "as", "echo", "af", "ild", "pleural", "copd"] },
+  { name: "Heart & lung", keys: ["ecg", "acls", "acs", "chf", "as", "echo", "af", "ild", "pleural", "copd"] },
   { name: "Kidney", keys: ["aki", "lytes", "hypona", "acidbase", "ktx"] },
   { name: "Neuro", keys: ["neuro", "stroke", "seizure", "dementia", "pd", "ae", "cryo"] },
   { name: "GI & endo", keys: ["liver", "sbo", "ibd", "dm", "edr"] },

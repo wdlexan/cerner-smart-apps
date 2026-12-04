@@ -32,6 +32,8 @@
       words: ["ild\\b", "interstitial", "pulmonary fibrosis", "ipf\\b", "fibrosis", "honeycomb", "ground glass", "pneumonitis", "nintedanib", "pirfenidone"] },
     { key: "acls", hint: "ACLS: code timer, rhythm algorithms, Hs and Ts, peri-arrest, post-ROSC",
       words: ["code blue", "cardiac arrest", "arrest", "acls", "cpr", "rosc", "pea\\b", "asystole", "vf\\b", "vt\\b", "ventricular tachy", "bradycard", "unstable tachy"] },
+    { key: "ecg", hint: "ECG interpreter: rate, axis, live QTc (Bazett / Fridericia / Framingham), killer patterns (Brugada, Wellens, Sgarbossa, WPW)",
+      words: ["ecg", "ekg", "qtc", "qt prolong", "long qt", "torsades", "brugada", "wellens", "sgarbossa", "de winter", "delta wave", "wpw\\b", "pre-excitation", "peaked t"] },
     { key: "abxmap", hint: "Antibiotic chooser: click the body site for empiric choices by allergy, MRSA/ESBL risk; reads culture screenshots",
       words: ["which antibiotic", "what antibiotic", "empiric", "cellulitis", "pneumonia", "cap\\b", "hap\\b", "aspiration", "uti\\b", "urinary tract", "pyelo", "urosepsis", "prostatitis", "cholangitis", "cholecystitis", "diverticulitis", "septic arthritis", "osteomyelitis", "meningitis", "penicillin allergy", "pcn allergy", "mrsa", "esbl", "pseudomonas", "culture and sensitiv", "c ?& ?s\\b", "sensitivities", "susceptib", "c\\.? diff"] },
     { key: "abx", hint: "Antibiotic stewardship: day count, planned duration, IV to PO switch, renal dosing, echo needed for bacteremia",

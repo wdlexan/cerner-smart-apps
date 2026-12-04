@@ -166,7 +166,7 @@ table.mt tr.mchg td{background:#fdecea}
 <script src="../../js/hah-pathways.js?v=20261203a"></script>
 <script src="../../js/round-workflow.js?v=20261204g"></script>
 <script src="../../js/soap-scaffold.js?v=20261204g"></script>
-<script src="../../js/exam-bridge.js?v=20261204j"></script>
+<script src="../../js/exam-bridge.js?v=20261204l"></script>
 <script src="../../js/cmg-proxy.js?v=20261204g"></script>
 <script src="../../js/decline-rules.js?v=20261204a"></script>
 <script src="../../js/decline-watch.js?v=20261204b"></script>
@@ -3902,12 +3902,12 @@ function examApplyPending(){let d=null;try{d=JSON.parse(sessionStorage.getItem('
   const p=(S.patients||[]).find(x=>x.id===d.pid);if(!p){toast('Physical exam not inserted: that patient is not in this notebook.');return false;}
   p.noteDraft=p.noteDraft||{date:todayStr(),text:'',course:''};
   const ta=document.querySelector('[data-b="noteDraft.text"]'),live=ta&&ta.isConnected&&curP()===p,base=live?ta.value:(p.noteDraft.text||'');
-  p.noteDraft.text=EB.merge(base,d.text);
+  p.noteDraft.text=d.kind==='ecg'?EB.mergeEcg(base,d.text):EB.merge(base,d.text);
   let c=null;try{c=JSON.parse(sessionStorage.getItem(RCTX)||'null');}catch(e){}
   if(S.cur!==p.id)selectP(p.id);S.tab='notes';S.view='';save();try{render();}catch(e){}
   try{sessionStorage.setItem(RCTX,JSON.stringify({id:p.id,tab:'notes',view:'',y:c&&c.id===p.id?c.y||0:0,sy:c&&c.sy||0,at:Date.now()}));}catch(e){}
   setTimeout(()=>{const t=document.querySelector('[data-b="noteDraft.text"]');if(t){const i=t.value.search(/PHYSICAL EXAM/i);if(i>=0)t.scrollTop=Math.max(0,(t.value.slice(0,i).split('\n').length-2)*18);}},60);
-  toast('Physical exam inserted into today\'s Daily Note.');return true;}
+  toast((d.kind==='ecg'?'ECG interpretation':'Physical exam')+' inserted into today\'s Daily Note.');return true;}
 document.addEventListener('keydown',e=>{if(e.altKey&&!e.ctrlKey&&!e.metaKey&&(e.key==='p'||e.key==='P')&&S.tab==='notes'&&!S.view&&document.querySelector('[data-b="noteDraft.text"]')){e.preventDefault();examOpen();}});
 window.addEventListener('message',e=>{if(e.origin===location.origin&&e.data&&e.data.type==='HT_NB_RESTORE')examApplyPending();});
 setTimeout(examApplyPending,0);
