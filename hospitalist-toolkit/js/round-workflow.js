@@ -56,6 +56,13 @@
   }
 
   /* ---------- vitals + O2 from free text and from FHIR Observations ---------- */
+  /* "room air" wordings, shared with the Rounding page's Discharge criteria (DR_CRIT.o2.pos); roomAirAt = index of the last non-negated match, else -1 */
+  RW.O2_ROOM_AIR = [/\bon\s+RA\b/ig, /\broom\s+air\b/ig, /\b(?:sats?|spo2|saturations?|satting)\b[^.\n]{0,25}\bRA\b/ig, /\boff\s+(?:the\s+)?(?:supplemental\s+)?(?:O2|oxygen)\b/ig, /\bweaned\s+(?:off|to\s+(?:RA|room\s+air))\b/ig];
+  RW.roomAirAt = function (text) {
+    const t = String(text || ""); let best = -1;
+    RW.O2_ROOM_AIR.forEach((re) => { const g = new RegExp(re.source, "ig"); let m; while ((m = g.exec(t))) { if (/\b(?:no|not|without|denies|nil|w\/o)\b[^.\n;,]{0,14}$/i.test(t.slice(Math.max(0, m.index - 24), m.index))) continue; if (m.index > best) best = m.index; if (!m[0].length) g.lastIndex++; } });
+    return best;
+  };
   RW.vitalsFromText = function (text) {
     const t = String(text || ""), o = {};
     const temps = [...t.matchAll(/\b(?:tmax|t\s*max|temp(?:erature)?|T)\s*[:=]?\s*(3[4-9](?:\.\d)?|4[0-2](?:\.\d)?)\s*(?:°\s*C|C\b|°)?(?!\d|\s*(?:%|L\b|mg|kg|mmol))/gi)].map((x) => parseFloat(x[1]))
@@ -69,7 +76,12 @@
     if (m) { o.spo2 = +m[1]; if (m[2]) { if (/room air|^RA$/i.test(m[2].trim())) room = true; else { const f = m[2].match(/(\d+(?:\.\d+)?)\s*L/i); if (f) flow = +f[1]; device = m[2].replace(/^\d+(?:\.\d+)?\s*L(?:\/min)?\s*/i, "").trim() || (f ? "" : m[2].trim()); } } }
     if (flow == null) { const f = t.match(/\b(\d+(?:\.\d+)?)\s*L(?:\/min)?\s*(NP|NC|nasal prongs?|nasal cannula|O2|oxygen)\b/i); if (f) { flow = +f[1]; device = device || f[2]; } }
     if (!device) { const d = t.match(/\b(HFNC|high[- ]flow|BiPAP|CPAP|NRB|non-rebreather|venturi|nasal prongs?|nasal cannula)\b/i); if (d) device = d[1]; }
-    if (flow != null || device) o.o2 = { on: true, flow, device }; else if (room || /\broom air\b/i.test(t)) o.o2 = { on: false, flow: null, device: "" };
+    const raAt = RW.roomAirAt(t);   // same room-air patterns as Discharge criteria "Oxygenation" (page DR_CRIT.o2.pos); the later mention wins
+    const o2At = Math.max.apply(null, [...t.matchAll(/\b\d+(?:\.\d+)?\s*L(?:\/min)?\s*(?:NP|NC|nasal|O2|oxygen)|\b(?:HFNC|high[- ]flow|BiPAP|CPAP|NRB|non-rebreather|venturi|nasal prongs?|nasal cannula)\b/gi)].map((x) => x.index).concat([-1]));
+    if ((flow != null || device) && !(raAt > o2At)) o.o2 = { on: true, flow, device }; else if (room || raAt >= 0) o.o2 = { on: false, flow: null, device: "" };
+    // "afebrile" written after (or without) a temperature means the fever is over: no Tmax, so an old T 38.4 stops raising "Unstable vitals"
+    const afAt = Math.max.apply(null, [...t.matchAll(/\b(?:afebrile|no\s+fevers?|fever\s+resolved|defervesced)\b/gi)].map((x) => x.index).concat([-1]));
+    if (afAt >= 0) { const tAt = Math.max.apply(null, [...t.matchAll(/\b(?:tmax|t\s*max|temp(?:erature)?|T|febrile|fever(?:ed)?)\s*(?:to|of|up to|[:=])?\s*(?:3[4-9]|4[0-2])(?:\.\d)?/gi)].map((x) => x.index).concat([-1])); if (afAt > tAt) { delete o.tmax; o.afebrile = true; } }
     return o;
   };
   const q = (o) => (o && o.valueQuantity && o.valueQuantity.value != null ? { v: +o.valueQuantity.value, u: o.valueQuantity.unit || o.valueQuantity.code || "" } : null);
@@ -110,7 +122,7 @@
     o = o || {}; const now = o.now || "", nowMs = iso2n(now) ? iso2n(now) * 864e5 + 12 * 36e5 : Date.now();
     const labs = RW.latestLabs((p.labs || []).concat(o.extraLabs || [])), L = {}; Object.keys(labs).forEach((k) => (L[k] = labs[k].v));
     const draft = (p.noteDraft && p.noteDraft.text) || "", last = notesSorted(p)[0], texts = [draft, last && last.text, p.admission && p.admission.raw];
-    const v = {}, o2 = {}; texts.forEach((t) => { if (!t) return; const x = RW.vitalsFromText(t); ["tmax", "hr", "sbp", "dbp", "rr", "spo2"].forEach((k) => { if (v[k] == null && x[k] != null) v[k] = x[k]; }); if (x.o2 && o2.on === undefined) Object.assign(o2, x.o2); });
+    const v = {}, o2 = {}; texts.forEach((t) => { if (!t) return; const x = RW.vitalsFromText(t); if (x.afebrile && v.tmax == null) v.afebrile = true; if (x.o2 && !x.o2.on && x.spo2 == null && v.spo2 == null) v.noSpo2 = true; ["tmax", "hr", "sbp", "dbp", "rr", "spo2"].forEach((k) => { if (v[k] == null && !(k === "tmax" && v.afebrile) && !(k === "spo2" && v.noSpo2) && x[k] != null) v[k] = x[k]; }); if (x.o2 && o2.on === undefined) Object.assign(o2, x.o2); });
     const fv = RW.vitalsFromObs(o.fhirObs || [], nowMs); ["tmax", "hr", "sbp", "dbp", "rr", "spo2"].forEach((k) => { if (fv[k] != null) v[k] = fv[k]; }); if (fv.o2) { o2.on = fv.o2.on; o2.flow = fv.o2.flow; o2.device = o2.device || ""; }
     const md = RW.medNames(p, o.fhirMeds);
     return { date: now, vitals: v, o2: { on: !!o2.on, flow: o2.flow == null ? null : o2.flow, device: o2.device || "", known: o2.on !== undefined }, labs: L, meds: md.active.sort(), held: md.held.sort() };
@@ -214,16 +226,19 @@
   /* ================= 4. loop-closer: "Order…", "Rule out…", "Pending…", "Consult…" ================= */
   const LOOP_BAD = /^(?:none|nil|nothing|n\/a|na|results?|discharge|placement|bed|pt|ot|pt\/ot|family|sdm|approval|insurance|transfer|home care|social work|\.\.\.)$|\b(?:discharge|placement|bed available|family meeting|pt\/ot|physio|social work|insurance)\b/i;
   const chip = (s) => String(s || "").replace(/^[\s:,\-–]+|[\s.:,;\-–]+$/g, "").replace(/\s+/g, " ").trim();
+  const CONSULT_BEFORE = /\b([A-Za-z][A-Za-z/&-]{1,19})\s+consult(?:ation)?s?\b(?!\s*(?:with|to|for|:))/i, CONSULT_SKIP = /^(?:a|an|the|new|urgent|and|or|no|not|any|of|per|pending|requested|request|awaiting|await|for|with|to|will|please)$/i;
   RW.loopFind = function (texts) {
     const out = [];
     (texts || []).forEach((src) => String((src && src.text) || "").split(/\n/).forEach((line) => {
-      const add = (kind, raw) => { raw.split(kind === "consult" ? /\s*[;]\s*/ : /\s*(?:,|;|\band\b|\+)\s*/i).forEach((part) => { const t = chip(part); if (!t || t.length < 3 || t.length > 60 || LOOP_BAD.test(t) || /^(?:no|not)\b/i.test(t)) return;
+      const add = (kind, raw) => { raw.split(kind === "consult" ? /\s*[;]\s*/ : /\s*(?:,|;|\band\b|\+)\s*/i).forEach((part) => { const t = chip(part); if (!t || t.length < (kind === "consult" ? 2 : 3) || t.length > 60 || (kind === "consult" ? /^(?:none|nil|nothing|n\/a|na|results?|\.\.\.)$/i : LOOP_BAD).test(t) || /^(?:no|not)\b/i.test(t)) return;
         out.push({ key: kind + ":" + t.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim(), kind, text: kind === "consult" ? "Consult " + t.replace(/^(?:with|to|for)\s+/i, "") : t, date: src.date || "", from: src.from || "" }); }); };
       let m; const body = line.replace(/^\s*(?:[-•*#]|\d+[.)])\s*/, "");
       if ((m = body.match(/\b(?:order(?:ed)?|will order|to order)\s*[:\-]?\s*([^.\n]{3,100})/i)) && !/\border(?:ed)?\s+(?:of|set|sets|entry)\b/i.test(m[0])) add("test", m[1]);
       if ((m = body.match(/\b(?:rule out|r\/o)\s+([^.\n]{2,80})/i))) add("test", "R/O " + chip(m[1]));
       if ((m = body.match(/\bpending\s*[:\-]?\s*([^.\n]{3,100})/i)) && !/\b(?:no|nothing|none)\s+pending\b/i.test(m[0])) add("test", m[1]);
-      if ((m = body.match(/\bconsult(?:ation)?s?\s*(?:with|to|for)?\s*[:\-]?\s*([A-Za-z][^.\n]{2,60})/i)) && !/\bconsulted\b/i.test(m[0])) add("consult", m[1]);
+      { const bm = body.match(CONSULT_BEFORE), am = body.match(/\bconsult(?:ation)?s?\b\s*(?:with|to|for)?\s*[:\-]?\s*([A-Za-z][^.\n]{1,60})/i);   // whole-word: "GI consult" -> GI; never the "ation" tail of "consultation"
+        if (bm && !CONSULT_SKIP.test(bm[1]) && !/\bconsulted\b/i.test(body)) add("consult", bm[1]);
+        else if (am && !/\bconsulted\b/i.test(am[0])) add("consult", am[1]); }
     }));
     const seen = {}; return out.filter((x) => (seen[x.key] ? false : (seen[x.key] = 1)));
   };

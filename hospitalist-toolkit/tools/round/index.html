@@ -72,6 +72,7 @@ details[open]>summary::before{transform:rotate(90deg)}
 .discharge-cards-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
 .discharge-cards-grid>*{min-width:0;width:100%;box-sizing:border-box;margin:0;overflow-wrap:anywhere}
 .discharge-cards-grid>.dcfull{grid-column:1/-1;order:-2}.discharge-cards-grid>.dc-crit,.discharge-cards-grid>.dc-barr{order:-1}
+.discharge-cards-grid>.dgbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.dg-h{cursor:grab;user-select:none;color:#888;margin-right:6px;font-weight:700;letter-spacing:-2px}.dg-h:active{cursor:grabbing}.dg-over{outline:2px dashed #4a90d9;outline-offset:2px}.dg-drag{opacity:.45}.dg-tb{display:flex;align-items:center;gap:4px;margin-bottom:4px}.dg-tb button{padding:0 6px}
 .discharge-cards-grid textarea,.discharge-cards-grid select,.discharge-cards-grid input:not([type=checkbox]):not([type=radio]){max-width:100%;box-sizing:border-box}
 .discharge-cards-grid table{display:block;max-width:100%;overflow-x:auto}
 @media (max-width:900px){.discharge-cards-grid{grid-template-columns:1fr}}
@@ -163,7 +164,7 @@ table.mt tr.mchg td{background:#fdecea}
 <script src="../../js/tests-lines.js?v=20261203zx"></script>
 <script src="../../js/paste-router.js?v=20261203zy"></script>
 <script src="../../js/hah-pathways.js?v=20261203a"></script>
-<script src="../../js/round-workflow.js?v=20261202d"></script>
+<script src="../../js/round-workflow.js?v=20261204f"></script>
 <script src="../../js/decline-rules.js?v=20261204a"></script>
 <script src="../../js/decline-watch.js?v=20261204b"></script>
 <script src="../../js/acuity-matrix.js?v=20261204b"></script>
@@ -2393,7 +2394,10 @@ document.addEventListener('focusout',e=>{const t=e.target,p=curP();if(t&&t.datas
 function barrierCtx(p){const now=todayStr(),snap=window.RW?RW.snapshot(p,{now}):null,pv=window.PT?PT.view(p.physio):null,fall=window.PT?PT.fallRisk(p):{on:false,reasons:[]};let alerts=[];
   try{alerts=safPending(p.id,safetyEval(p,p.labs||[],[])).map(a=>a.title);}catch(e){}
   const abx=(p.abx||[]).map(a=>({a,i:abxInfo(a,now)})).filter(o=>o.i&&o.i.left>=0).map(o=>({drug:o.a.drug,route:o.a.route||'',day:o.i.day,days:Number(o.a.days)||null}));
-  return {now,abx,o2:snap?snap.o2:null,vitals:snap?snap.vitals:{},alerts,physio:pv?{key:pv.key,name:pv.name,title:pv.title,short:pv.short}:null,fall};}
+  const ov=(p.dcrit&&p.dcrit.ov)||{},o2=snap?Object.assign({},snap.o2):null,vit=snap?Object.assign({},snap.vitals):{};
+  if(o2&&ov.o2===true)o2.on=false;   /* ticked 'Oxygenation: room air' in Discharge criteria clears the Supplemental O2 barrier */
+  if(ov.vitals===true){delete vit.tmax;delete vit.sbp;delete vit.hr;delete vit.rr;delete vit.spo2;}   /* ticked 'Stability' clears Unstable vitals */
+  return {now,abx,o2,vitals:vit,alerts,physio:pv?{key:pv.key,name:pv.name,title:pv.title,short:pv.short}:null,fall};}
 const barrierScan=p=>DB.scan(p,barrierCtx(p));
 /* the text shown: what you wrote once you have edited it (or an old one-line barrier), else a live scan of the chart */
 function barrierEff(p){const d=p.discharge||{};if(!window.DB)return {edited:true,text:d.barriers||''};if(d.barriersEdited===true||(d.barriers&&!d.barrierAuto))return {edited:true,text:d.barriers||''};return {edited:false,text:DB.text(barrierScan(p))};}
@@ -3404,7 +3408,7 @@ async function frmCopy(){const p=curP();if(!p||!FRM_CUR)return;const t=frmText(F
 const DR_NEG_GUARD=/\b(?:no|not|without|denies|denied|resolved|nil|w\/o|negative for|r\/o|ruled out|free of|off)\b[^.\n;,]{0,14}$/i;
 const DR_CRIT={
  o2:{label:'Oxygenation: room air / off supplemental O2',
-  pos:[/\bon\s+RA\b/ig,/\broom\s+air\b/ig,/\b(?:sats?|spo2|saturations?|satting)\b[^.\n]{0,25}\bRA\b/ig,/\boff\s+(?:the\s+)?(?:supplemental\s+)?(?:O2|oxygen)\b/ig,/\bweaned\s+(?:off|to\s+(?:RA|room\s+air))\b/ig],
+  pos:(window.RW&&RW.O2_ROOM_AIR)?RW.O2_ROOM_AIR.map(r=>new RegExp(r.source,'ig')):[/\bon\s+RA\b/ig,/\broom\s+air\b/ig,/\b(?:sats?|spo2|saturations?|satting)\b[^.\n]{0,25}\bRA\b/ig,/\boff\s+(?:the\s+)?(?:supplemental\s+)?(?:O2|oxygen)\b/ig,/\bweaned\s+(?:off|to\s+(?:RA|room\s+air))\b/ig],   /* shared with RW.roomAirAt (barrier scan) */
   weak:[/\b(?:spo2|sats?)\s*(?:>=|≥|>|of|at)?\s*(?:9[2-9]|100)\s*%?/ig],
   neg:[/\b(?:on|requiring|requires|needs?|remains? on|still on)\s+(?:supplemental\s+)?(?:O2|oxygen)\b/ig,/\b\d+(?:\.\d+)?\s*L(?:\s*\/\s*min)?\s*(?:NP|nasal|via|O2|oxygen)/ig,/\bNP\s*\d/ig,/\bHFNC\b/ig,/\bBiPAP\b/ig,/\bnasal\s+prongs\b/ig,/\bnot\s+weaned\b/ig,/\bhypox\w+\b/ig]},
  route:{label:'Route: tolerating PO / off IV medications',
@@ -3564,7 +3568,41 @@ function umacGo(){if(window.HTUsage)HTUsage.logAccept('alert','frm:umac');const 
   frmOpen('umac',true);toast(note);}
 (function(){const o=VIEWS.discharge;if(o)VIEWS.discharge=function(p){const b=umacPill(p);return (b?`<div class="no-print dcfull" style="margin:4px 0">${b}</div>`:'')+o(p);};})();
 /* Discharge tab 2-column card grid (CSS .discharge-cards-grid); outermost wrapper so every card added by the wrappers above lands inside it */
-(function(){const o=VIEWS.discharge;if(o)VIEWS.discharge=function(p){return `<div class="discharge-cards-grid">${o(p)}</div>`;};})();
+/* ---- Discharge cards: ⋮⋮ reorder handle + collapse (kept in localStorage tk_dc_cards_v1) and "Copy D/C Summary Draft" ---- */
+const DG_KEY='tk_dc_cards_v1';
+function dgLoad(){try{const x=JSON.parse(localStorage.getItem(DG_KEY)||'{}');return {order:Array.isArray(x.order)?x.order:[],closed:x.closed&&typeof x.closed==='object'?x.closed:{}};}catch(e){return {order:[],closed:{}};}}
+function dgSave(x){try{localStorage.setItem(DG_KEY,JSON.stringify(x));}catch(e){}}
+const dgKey=el=>{const h=el.querySelector('summary,b,h3,h4');return String(h?h.textContent:el.className).replace(/[^A-Za-z ]/g,' ').replace(/\s+/g,' ').trim().toLowerCase().split(' ').slice(0,3).join(' ')||'card';};
+function dgCards(){const r=document.querySelector('.discharge-cards-grid');return r?[...r.children].filter(c=>!c.classList.contains('dcfull')):[];}
+function dgVisual(){return dgCards().map((el,i)=>({el,i,o:+getComputedStyle(el).order||0})).sort((a,b)=>a.o-b.o||a.i-b.i).map(x=>x.el);}
+function dgApplyOrder(keys){const els=dgCards();els.forEach(el=>{const k=keys.indexOf(dgKey(el));el.style.order=String(k<0?keys.length+1:k);});}
+function dgEnhance(){const root=document.querySelector('.discharge-cards-grid');if(!root||root.dataset.dg)return;root.dataset.dg='1';const st=dgLoad();let drag=null;
+  if(st.order.length)dgApplyOrder(st.order);
+  dgCards().forEach(el=>{const k=dgKey(el),det=el.matches('details')?el:el.querySelector(':scope>details'),h=document.createElement('span');h.className='dg-h no-print';h.textContent='⋮⋮';h.title='Drag to reorder';h.setAttribute('aria-label','Drag to reorder');
+    if(det){const sm=det.querySelector('summary');if(!sm)return;sm.insertBefore(h,sm.firstChild);if(st.closed[k])det.open=false;
+      det.addEventListener('toggle',()=>{const q=dgLoad();if(det.open)delete q.closed[k];else q.closed[k]=1;dgSave(q);});}
+    else{const tb=document.createElement('div');tb.className='dg-tb no-print';const b=document.createElement('button');b.type='button';b.className='chip';b.textContent=st.closed[k]?'▸':'▾';b.title='Collapse / expand';
+      const body=[...el.children];const setC=c=>{body.forEach(x=>{x.style.display=c?'none':'';});b.textContent=c?'▸':'▾';};if(st.closed[k])setC(true);
+      b.onclick=()=>{const c=b.textContent==='▾';setC(c);const q=dgLoad();if(c)q.closed[k]=1;else delete q.closed[k];dgSave(q);};tb.append(h,b);el.insertBefore(tb,el.firstChild);}
+    h.addEventListener('mousedown',()=>{el.draggable=true;});h.addEventListener('mouseup',()=>{el.draggable=false;});h.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();});
+    el.addEventListener('dragstart',e=>{if(!el.draggable)return;drag=el;el.classList.add('dg-drag');try{e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',k);}catch(_){}});
+    el.addEventListener('dragend',()=>{el.draggable=false;el.classList.remove('dg-drag');dgCards().forEach(c=>c.classList.remove('dg-over'));drag=null;});
+    el.addEventListener('dragover',e=>{if(drag&&drag!==el){e.preventDefault();el.classList.add('dg-over');}});el.addEventListener('dragleave',()=>el.classList.remove('dg-over'));
+    el.addEventListener('drop',e=>{if(!drag||drag===el)return;e.preventDefault();el.classList.remove('dg-over');const keys=dgVisual().map(dgKey).filter(x=>x!==dgKey(drag));keys.splice(keys.indexOf(k),0,dgKey(drag));dgApplyOrder(keys);const q=dgLoad();q.order=keys;dgSave(q);});});}
+function dgReset(){const q=dgLoad();q.order=[];q.closed={};dgSave(q);renderMain();toast('Discharge card layout reset.');}
+/* clipboard text: active diagnoses, hospital course highlights, pending follow-ups, ticked CC: doctors ([__] where nothing is documented) */
+function dgDraft(p){const o=[],pl=((p.admission&&p.admission.problems)||[]).filter(x=>x&&x.text&&x.text.trim()),act=pl.filter(x=>x.status!=='Resolved'),res=pl.filter(x=>x.status==='Resolved');
+  const last=x=>{const cl=String(x.course||'').split('\n').map(l=>l.trim()).filter(Boolean);const t=cl.length?cl[cl.length-1]:String(x.plan||'').split('\n')[0].trim();return t.length>160?t.slice(0,159)+'…':t;};
+  o.push('DISCHARGE SUMMARY DRAFT — '+fmt((p.discharge&&p.discharge.edd)||todayStr()),'');
+  o.push('Active diagnoses:');if(act.length)act.forEach(x=>o.push('- '+x.text.trim()));else if(p.discharge&&p.discharge.diagnosis)o.push('- '+p.discharge.diagnosis);else o.push('- [__]');
+  o.push('','Hospital course highlights:');const hc=pl.map(x=>{const t=last(x);return t?'- '+x.text.trim()+(x.status==='Resolved'?' (resolved)':'')+': '+t:'';}).filter(Boolean);o.push(...(hc.length?hc:['- [__]']));
+  const fu=[];try{if(window.FU){fuEff(p).text.split('\n').forEach(l=>{const t=l.trim();if(t&&!/^[^-•*\s][^\n]*:\s*$/.test(t))fu.push('- '+t.replace(/^[-•*]\s*/,''));});}}catch(e){}
+  (p.pending||[]).forEach(x=>{if(x&&(x.test||'').trim()&&!/^(?:Reviewed)$/.test(x.status||''))fu.push('- Pending test: '+x.test.trim());});
+  o.push('','Pending follow-ups:',...(fu.length?fu.filter((l,i)=>fu.indexOf(l)===i):['- [__]']));
+  const cc=window.CCD?CCD.format(p.ccDoctors):'';o.push('',cc||'CC: [__]');return o.join('\n');}
+async function dgCopy(){const p=curP();if(!p)return;const t=dgDraft(p);try{await navigator.clipboard.writeText(t);}catch(e){const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');}catch(_){}ta.remove();}toast('D/C summary draft copied.');}
+(function(){const o=VIEWS.discharge;if(o)VIEWS.discharge=function(p){return `<div class="discharge-cards-grid"><div class="dcfull dgbar no-print"><button type="button" class="pri" onclick="dgCopy()">📋 Copy D/C Summary Draft</button><button type="button" class="chip" onclick="dgReset()" title="Restore card order and expand all cards">Reset layout</button></div>${o(p)}</div>`;};
+  const rm=renderMain;renderMain=function(){const r=rm.apply(this,arguments);try{if(S.tab==='discharge'&&!S.view)dgEnhance();}catch(e){console.error(e);}return r;};})();
 /* ---- end UMAC referral suggestion ---- */
 load();syncSettings();render();
 </script>

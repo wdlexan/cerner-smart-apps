@@ -1,0 +1,11 @@
+const RW=require("../js/round-workflow.js"),assert=require("assert");
+const f=x=>RW.loopFind([{text:x}]).map(o=>o.text);
+assert.deepStrictEqual(f("GI consult pending"),["Consult GI"]);
+assert.deepStrictEqual(f("GI consultation."),["Consult GI"]);
+assert.deepStrictEqual(f("PT consult"),["Consult PT"]);
+assert.deepStrictEqual(f("Awaiting consultation"),[]);
+assert.deepStrictEqual(f("Consultation with cardiology"),["Consult cardiology"]);
+const p={notes:[{date:"2026-12-03",text:"afebrile, on RA"}],admission:{raw:"Tmax 38.9, SpO2 88% on 3 L NP"}};
+const s=RW.snapshot(p,{now:"2026-12-04"});assert.strictEqual(s.vitals.tmax,undefined);assert.strictEqual(s.vitals.spo2,undefined);assert.strictEqual(s.o2.on,false);
+assert.strictEqual(RW.snapshot({notes:[],admission:{raw:"Tmax 38.9"}},{now:"2026-12-04"}).vitals.tmax,38.9);
+console.log("consult + afebrile/RA tests ok");
