@@ -481,6 +481,7 @@ const state = {
   rosFree: {}, // sys -> free text
   view: "exam",
   edited: false,
+  derm: { def: {}, level: "" }, // dermatome map: "L5.L" -> true, sensory level
   stig: {},      // stigmata id -> "p" | "n"
   str: {},       // muscle id -> {R, L} MRC grade
   strOpen: false,
@@ -541,7 +542,7 @@ function renderSystems() {
     card.innerHTML = `
       <h2><span style="cursor:pointer" data-toggle title="Show / hide this system">${state.shown.has(sys.id) ? "▾" : "▸"} ${sys.name}</span>
         <span class="st ${cls}">${state.shown.has(sys.id) ? txt : "hidden"}</span>${state.hl.includes(sys.id) ? `<span class="hlb" title="This problem or term appears in today's Daily Note">● in note</span>` : ""}<span class="sp"></span>
-        ${state.shown.has(sys.id) ? `<button class="norm" data-alln>All normal</button><button data-clr>Clear</button>` : ""}
+        ${state.shown.has(sys.id) ? `${sys.id === "neuro" ? `<button data-derm title="Dermatome and sensory map (click to chart)">🧍 Dermatome Map</button>` : ""}<button class="norm" data-alln>All normal</button><button data-clr>Clear</button>` : ""}
       </h2>
       <div class="els">
         ${visEls(sys).map(e => {
@@ -561,9 +562,10 @@ function renderSystems() {
     const alln = card.querySelector("[data-alln]");
     if (alln) alln.onclick = () => { sys.els.forEach(e => { if (!isAbn(sys, e)) state.el[key(sys.id, e.id)] = "n"; }); renderSystems(); build(); };
     const clr = card.querySelector("[data-clr]");
-    if (clr) clr.onclick = () => { sys.els.forEach(e => delete state.el[key(sys.id, e.id)]); state.free[sys.id] = ""; if (sys.id === "neuro") state.str = {}; if (sys.id === "skin") { state.les.list = []; state.les.draft = lesEmpty(); } renderSystems(); build(); };
+    if (clr) clr.onclick = () => { sys.els.forEach(e => delete state.el[key(sys.id, e.id)]); state.free[sys.id] = ""; if (sys.id === "neuro") { state.str = {}; state.derm = { def: {}, level: "" }; if (window.dmRefresh) dmRefresh(); } if (sys.id === "skin") { state.les.list = []; state.les.draft = lesEmpty(); } renderSystems(); build(); };
     card.querySelectorAll(".els > .el .chip").forEach(b => b.onclick = () => clickChip(sys, b));
     wireTips(card); if (sys.id === "neuro") bindStrength(card); if (sys.id === "skin") bindLesion(card);
+    const dmb = card.querySelector("[data-derm]"); if (dmb) { dmb.onclick = () => dermSetOpen(!document.getElementById("dmDrawer").classList.contains("on")); if (typeof dermatomeParts === "function" && dermatomeParts().length) dmb.classList.add("has"); }
     const fr = card.querySelector("[data-free]");
     if (fr) fr.oninput = () => { state.free[sys.id] = fr.value; build(); };
     box.appendChild(card);
@@ -662,7 +664,8 @@ function noteLines(abnOnly) {
     const sg = typeof stigParts === "function" ? stigParts(sys.id) : { pos: [], neg: [] };
     const sgPos = sg.pos, sgNeg = abnOnly ? [] : sg.neg;
     const lesP = sys.id === "skin" ? lesParts() : [];
-    if (!state.shown.has(sys.id) && !sgPos.length && !sgNeg.length && !lesP.length) return;
+    const dmParts = sys.id === "neuro" && typeof dermatomeParts === "function" ? dermatomeParts() : [];
+    if (!state.shown.has(sys.id) && !sgPos.length && !sgNeg.length && !dmParts.length && !lesP.length) return;
     const parts = [];
     (state.shown.has(sys.id) ? visEls(sys) : []).forEach(e => {
       const v = state.el[key(sys.id, e.id)];
@@ -673,6 +676,7 @@ function noteLines(abnOnly) {
     });
     if (sgPos.length) parts.push((flag ? "*" : "") + (sys.labelled ? "Stigmata: " + sgPos.join(", ") : cap(sgPos.join(", "))));
     if (sgNeg.length) parts.push(sys.labelled ? "Stigmata: " + sgNeg.join(", ") : cap(sgNeg.join(", ")));
+    dmParts.forEach(t => parts.push((flag ? "*" : "") + t));
     if (sys.id === "neuro" && state.shown.has(sys.id)) { const sp = strengthPart(abnOnly, flag); if (sp) parts.push(sp); }
     const fr = (state.free[sys.id] || "").trim();
     if (fr) parts.push(cap(fr.replace(/\.$/, "")));
@@ -781,7 +785,7 @@ function persist() {
   try {
     const el = {}; Object.entries(state.el).forEach(([k, v]) => { el[k] = v instanceof Set ? [...v] : v; });
     sessionStorage.setItem(stKey(), JSON.stringify({ tpl: state.tpl, shown: [...state.shown], el, free: state.free, vit: state.vit, vitTime: state.vitTime, ros: state.ros, rosFree: state.rosFree,
-      view: state.view, edited: state.edited, out: state.edited ? $("#out").value : "", stig: state.stig, str: state.str, strOpen: state.strOpen, les: state.les, opts: ["#optFlag", "#optPara", "#optNE", "#optHdr", "#incVit", "#optRosRest"].map(s => $(s).checked) }));
+      view: state.view, edited: state.edited, out: state.edited ? $("#out").value : "", stig: state.stig, str: state.str, strOpen: state.strOpen, derm: state.derm, les: state.les, opts: ["#optFlag", "#optPara", "#optNE", "#optHdr", "#incVit", "#optRosRest"].map(s => $(s).checked) }));
   } catch (e) { /* storage full or blocked: the exam still works, it just is not remembered */ }
 }
 function restoreState() {
@@ -791,6 +795,7 @@ function restoreState() {
     state.tpl = TEMPLATES[d.tpl] ? d.tpl : state.tpl; state.shown = new Set(d.shown || TEMPLATES[state.tpl]);
     state.el = {}; Object.entries(d.el || {}).forEach(([k, v]) => { state.el[k] = Array.isArray(v) ? new Set(v) : v; });
     Object.assign(state, { free: d.free || {}, vit: Object.assign(state.vit, d.vit || {}), vitTime: d.vitTime || state.vitTime, ros: d.ros || {}, rosFree: d.rosFree || {}, stig: d.stig || {}, str: d.str || {}, strOpen: !!d.strOpen });
+    if (d.derm && typeof d.derm === "object") state.derm = d.derm;
     if (d.les) state.les = { open: !!d.les.open, draft: Object.assign(lesEmpty(), d.les.draft), list: d.les.list || [] };
     ["#optFlag", "#optPara", "#optNE", "#optHdr", "#incVit", "#optRosRest"].forEach((s, i) => { if (d.opts && typeof d.opts[i] === "boolean") $(s).checked = d.opts[i]; });
     if (d.edited && d.out) { state.edited = true; $("#out").value = d.out; $("#edited").style.display = "block"; }
@@ -844,7 +849,7 @@ async function init() {
     SYSTEMS.forEach(s => { if (state.shown.has(s.id)) s.els.forEach(e => { if (!isAbn(s, e)) state.el[key(s.id, e.id)] = "n"; }); });
     renderSystems(); build();
   };
-  $("#clearAll").onclick = () => { if (state.view === "ros") { state.ros = {}; state.rosFree = {}; renderRos(); build(); return; } state.el = {}; state.free = {}; state.str = {}; state.stig = {}; state.les.list = []; state.les.draft = lesEmpty(); if (window.stigRender) stigRender(); state.edited = false; $("#edited").style.display = "none"; renderSystems(); build(); };
+  $("#clearAll").onclick = () => { if (state.view === "ros") { state.ros = {}; state.rosFree = {}; renderRos(); build(); return; } state.el = {}; state.free = {}; state.str = {}; state.stig = {}; state.les.list = []; state.les.draft = lesEmpty(); state.derm = { def: {}, level: "" }; if (window.dmRefresh) dmRefresh(); if (window.stigRender) stigRender(); state.edited = false; $("#edited").style.display = "none"; renderSystems(); build(); };
   ["#optFlag","#optPara","#optNE","#optHdr","#incVit","#optRosRest"].forEach(s => $(s).onchange = build);
   $("#out").oninput = () => { state.edited = true; $("#edited").style.display = "block"; persist(); };
   $("#rebuild").onclick = (e) => { e.preventDefault(); state.edited = false; $("#edited").style.display = "none"; build(); };

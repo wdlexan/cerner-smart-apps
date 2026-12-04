@@ -77,6 +77,7 @@ function stigRender() {
 
 function stigSetOpen(v) {
   const d = document.getElementById("stigDrawer");
+  if (v && window.dermSetOpen) dermSetOpen(false);
   d.classList.toggle("on", v); document.getElementById("stigBtn").setAttribute("aria-expanded", v ? "true" : "false");
   if (v) stigRender();
 }
