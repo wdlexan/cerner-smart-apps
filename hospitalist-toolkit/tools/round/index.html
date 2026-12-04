@@ -3730,6 +3730,17 @@ function htAppendTo(p,text){if(!p||!text)return false;p.noteDraft=p.noteDraft||{
   const base=live?ta.value:(p.noteDraft.text||'');if(base.includes(text)){if(live)p.noteDraft.text=ta.value;save();return true;}
   const nv=htJoinNote(base,text);if(live){ta.value=nv;ta.scrollTop=ta.scrollHeight;}p.noteDraft.text=nv;save();return true;}
 function htAppendDaily(text){const p=typeof curP==='function'&&curP();if(!p){toast('Open a patient first.');return;}htAppendTo(p,String(text||'').trim());toast('Added to Daily Note');}
+/* Return from a sub-tool (js/return-pill.js): remember the active patient, tab and scroll in sessionStorage 'tk_round_ctx_v1' and put them back when the shell
+   switches back to this frame (HT_NB_RESTORE) or when this page is opened on its own. */
+const RCTX='tk_round_ctx_v1';let rctxT=null;
+function rctxSave(){try{const m=document.getElementById('main'),sd=document.getElementById('side');if(!S||!S.cur||!m||!m.offsetWidth)return;sessionStorage.setItem(RCTX,JSON.stringify({id:S.cur,tab:S.tab||'',view:S.view||'',y:m?m.scrollTop:0,sy:sd?sd.scrollTop:0,at:Date.now()}));}catch(e){}}
+function rctxRestore(){let c=null;try{c=JSON.parse(sessionStorage.getItem(RCTX)||'null');}catch(e){}if(!c||!c.id||!S||!(S.patients||[]).some(x=>x.id===c.id))return;
+  if(S.cur!==c.id||(c.tab&&S.tab!==c.tab)||(S.view||'')!==(c.view||'')){S.cur=c.id;if(c.tab)S.tab=c.tab;S.view=c.view||'';try{render();}catch(e){}}
+  const put=()=>{const m=document.getElementById('main'),sd=document.getElementById('side');if(m)m.scrollTop=c.y||0;if(sd)sd.scrollTop=c.sy||0;};requestAnimationFrame(()=>{put();requestAnimationFrame(put);});}
+document.addEventListener('scroll',()=>{clearTimeout(rctxT);rctxT=setTimeout(rctxSave,150);},true);
+document.addEventListener('click',()=>setTimeout(rctxSave,0),true);window.addEventListener('pagehide',rctxSave);
+window.addEventListener('message',e=>{if(e.origin===location.origin&&e.data&&e.data.type==='HT_NB_RESTORE')rctxRestore();});
+setTimeout(rctxRestore,0);
 window.addEventListener('message',e=>{if(e.origin!==location.origin)return;const d=e.data;if(!d||d.type!=='HT_DAILY_NOTE_APPENDED'||typeof S==='undefined'||!S)return;
   htAppendTo((S.patients||[]).find(x=>x.id===d.pid),String(d.text||'').trim());});
 </script>

@@ -169,5 +169,6 @@
 document.addEventListener("click", (e) => { const a = e.target.closest && e.target.closest("a.hf-handout-link"); if (!a) return; e.preventDefault();
   try { if (window.parent !== window && typeof window.parent.showAt === "function") { window.parent.showAt("chf", "handout-card", "dc"); return; } } catch (x) {}
   window.open(a.getAttribute("href") + "", "_blank", "noopener"); });</script>
+<script src="../../js/return-pill.js?v=20261204a"></script>
 </body>
 </html>

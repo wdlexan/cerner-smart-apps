@@ -4,7 +4,7 @@
    A tab is only loaded the first time you open it, and stays loaded when you switch away. */
 
 // To add a tool: put its files in tools/<folder>/ and add a line here.
-const TOOL_V = "20261203zzzz"; // bump this whenever a tool changes, so browsers do not show a stale cached tab
+const TOOL_V = "20261204a"; // bump this whenever a tool changes, so browsers do not show a stale cached tab
 const TOOLS = [
   { key: "today", label: "Today (what changed)", tags: "what changed daily trends vitals overnight summary", path: "tools/today/index.html" },
   { key: "plist", label: "Patient list (screenshot)", tags: "patient list screenshot excel spreadsheet rounding list census floor ward ocr", path: "tools/plist/index.html" },
@@ -256,6 +256,14 @@ function openModuleLink(d) {
   if (window.HTDeepLink) window.HTDeepLink.jump(entry, d.q || ""); else show(t.key);
 }
 window.addEventListener("message", (e) => { if (e.origin === location.origin && e.data && e.data.type === "HT_OPEN_MODULE_LINK") openModuleLink(e.data); });
+// "← Rounding Notebook" pill / Alt+B / Esc inside a tool (js/return-pill.js): switch to the Rounding tab and tell it to restore its patient + scroll
+window.addEventListener("message", (e) => {
+  if (e.origin !== location.origin || !e.data || e.data.type !== "HT_GO_NOTEBOOK") return;
+  show("round");
+  const f = document.querySelector('#frames iframe[data-k="round"]');
+  const tell = () => { try { f.contentWindow.postMessage({ type: "HT_NB_RESTORE" }, location.origin); } catch (x) {} };
+  if (f) { tell(); setTimeout(tell, 120); }
+});
 
 // ---- Find a tool: type to filter the tabs. Matches the tab name and clinical words (e.g. "sodium" finds Hyponatremia).
 // Enter opens the first match, Esc clears. Press "/" anywhere in the header to jump to the box.
