@@ -4,7 +4,7 @@
    A tab is only loaded the first time you open it, and stays loaded when you switch away. */
 
 // To add a tool: put its files in tools/<folder>/ and add a line here.
-const TOOL_V = "20261207b"; // bump this whenever a tool changes, so browsers do not show a stale cached tab
+const TOOL_V = "20261207c"; // bump this whenever a tool changes, so browsers do not show a stale cached tab
 const TOOLS = [
   { key: "today", label: "Today (what changed)", tags: "what changed daily trends vitals overnight summary", path: "tools/today/index.html" },
   { key: "plist", label: "Patient list (screenshot)", tags: "patient list screenshot excel spreadsheet rounding list census floor ward ocr", path: "tools/plist/index.html" },
@@ -26,6 +26,7 @@ const TOOLS = [
   { key: "abx",   label: "Antibiotics", tags: "antibiotics antimicrobial stewardship iv po switch duration",          path: "tools/abx/index.html" },
   { key: "abxmap", label: "Antibiotic chooser (body map)", tags: "antibiotic chooser body map which antibiotic empiric choice site lung skin bladder kidney prostate colon gallbladder joint brain sinus dental groin sepsis c diff allergy mrsa esbl pseudomonas", path: "tools/abxmap/index.html" },
   { key: "hahabx", label: "HaH antibiotics (home IV)", tags: "hospital at home hah opat home iv antibiotics elastomeric ball continuous infusion cadd pump nurse visits bid tid meropenem ertapenem piperacillin tazobactam cloxacillin cefazolin probenecid penicillin ceftazidime vancomycin", path: "tools/hahabx/index.html" },
+  { key: "fever", label: "New fever in hospitalized patient", tags: "new fever hospitalized inpatient hospital-acquired fever nosocomial fever fever workup blood cultures drug fever vte clabsi cauti vap c diff c. difficile nms neuroleptic malignant serotonin syndrome malignant hyperthermia hyperpyrexia sepsis neutropenic fever stewardship withhold antibiotics procalcitonin postoperative fever", path: "tools/fever/index.html" },
   { key: "fuo",   label: "Fever of unknown origin (FUO)", tags: "fuo fever of unknown origin pyrexia prolonged fever unexplained fever nosocomial fever neutropenic fever drug fever hlh hscore still disease yamaguchi gca giant cell arteritis temporal arteritis pet-ct pet ct endocarditis culture negative tb tuberculosis lymphoma ferritin night sweats relative bradycardia", path: "tools/fuo/index.html" },
   { key: "asplenia", label: "Asplenia (no spleen)", tags: "asplenia asplenic hyposplenia hyposplenism splenectomy no spleen post-splenectomy opsi overwhelming post splenectomy infection sickle cell howell-jolly encapsulated pneumococcal vaccine pcv20 pcv21 prevnar pneumovax ppv23 meningococcal menacwy menveo menquadfi nimenrix menb bexsero trumenba hib vaccine booster prophylaxis penicillin v standby antibiotic pill in pocket capnocytophaga dog bite babesia malaria pneumonia ceftriaxone", path: "tools/asplenia/index.html" },
   { key: "rbc", label: "Red cell transfusion", tags: "transfusion transfuse red cells rbc prbc packed red blood cells blood hemoglobin haemoglobin hb hgb anemia anaemia threshold restrictive liberal 70 80 100 g/l acs mi mint hip fracture focus gi bleed varices tbi sickle palliative single unit taco trali irradiated iron deficiency iv iron monoferric ferritin choosing wisely using blood wisely jehovah", path: "tools/rbc/index.html" },
@@ -163,7 +164,7 @@ const GROUPS = [
   { name: "Kidney", keys: ["aki", "lytes", "hypona", "acidbase", "ktx"] },
   { name: "Neuro", keys: ["neuro", "stroke", "seizure", "dementia", "pd", "ae", "cryo"] },
   { name: "GI & endo", keys: ["liver", "sbo", "ibd", "dm", "adrenal", "edr"] },
-  { name: "Infection", keys: ["abx", "abxmap", "hahabx", "inf", "covid", "fuo", "asplenia"] },
+  { name: "Infection", keys: ["abx", "abxmap", "hahabx", "inf", "covid", "fever", "fuo", "asplenia"] },
   { name: "Onc & heme", keys: ["onc", "tox", "bsab", "pc", "rbc", "g6pd", "sero"] },
   { name: "Safety", keys: ["ddi", "supp", "deprx", "meds", "opioid", "withdrawal", "pain", "risk", "wound", "cw", "dx"] },
   { name: "Admit & discharge", keys: ["ed", "hah", "hip", "consult", "mobility", "discharge", "dcclinic", "forms"] }];

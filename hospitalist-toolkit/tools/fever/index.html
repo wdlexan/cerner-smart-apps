@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>New fever in hospitalized patient</title>
+  <style>
+    :root { --bg:#f5f7fa; --card:#fff; --ink:#1f2933; --muted:#5f6c7b; --accent:#0b6bcb; --line:#dde3ea;
+            --r-bg:#fde8e8; --r-ink:#9b1c1c; --a-bg:#fff1d6; --a-ink:#8a5200; --b-bg:#e3eefc; --b-ink:#0b4a99; --g-bg:#e4f4ea; --g-ink:#1d6b3a; --warn-bg:#fff4e5; --warn-line:#f0c27b; }
+    @media (prefers-color-scheme: dark) { :root { --bg:#111418; --card:#1a1f26; --ink:#e8edf2; --muted:#9aa7b5; --accent:#6aa9ff; --line:#2b333d;
+            --r-bg:#4a1d1d; --r-ink:#ffb3b3; --a-bg:#4a3511; --a-ink:#ffd38a; --b-bg:#14325c; --b-ink:#a9cdff; --g-bg:#16361f; --g-ink:#9be0b1; --warn-bg:#3a2e15; --warn-line:#6b5420; } }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); }
+    header { padding:14px 20px; border-bottom:1px solid var(--line); background:var(--card); }
+    header h1 { margin:0; font-size:19px; } header .sub { font-size:13px; color:var(--muted); margin-top:2px; }
+    main { max-width:980px; margin:16px auto 40px; padding:0 16px; display:grid; gap:14px; }
+    .banner { background:var(--warn-bg); border:1px solid var(--warn-line); border-radius:8px; padding:10px 14px; font-size:13px; }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:10px; font-size:13.5px; }
+    .card > summary { padding:10px 16px; font-weight:700; font-size:15px; cursor:pointer; display:flex; justify-content:space-between; gap:10px; }
+    .card > .body { padding:0 16px 14px; }
+    select, input, button { font:inherit; font-size:13px; padding:5px 8px; border:1px solid var(--line); border-radius:6px; background:var(--card); color:var(--ink); }
+    button { cursor:pointer; } button.primary { border-color:var(--accent); color:var(--accent); }
+    input[type=number] { width:80px; }
+    .row { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin:8px 0; }
+    .inl { display:inline-flex; gap:6px; align-items:center; }
+    .muted { color:var(--muted); } .err { color:var(--r-ink); }
+    .tiles { display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:10px; }
+    .tile { border-radius:10px; padding:10px 14px; border:1px solid var(--line); background:var(--card); }
+    .tile .k { font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.03em; }
+    .tile .big { font-size:26px; font-weight:700; margin:2px 0; }
+    .tile .s { font-size:12.5px; }
+    .t0 { background:var(--g-bg); color:var(--g-ink); } .t1 { background:var(--b-bg); color:var(--b-ink); } .t2 { background:var(--a-bg); color:var(--a-ink); } .t3 { background:var(--r-bg); color:var(--r-ink); }
+    .t0 .k, .t1 .k, .t2 .k, .t3 .k { color:inherit; opacity:.8; }
+    .alert { border-left:4px solid; border-radius:6px; padding:8px 12px; margin:6px 0; }
+    .alert b { margin-right:6px; }
+    .alert.urgent { background:var(--r-bg); color:var(--r-ink); } .alert.action { background:var(--a-bg); color:var(--a-ink); } .alert.info { background:var(--b-bg); color:var(--b-ink); }
+    table { border-collapse:collapse; width:100%; font-size:13px; }
+    th, td { border-bottom:1px solid var(--line); padding:5px 8px; text-align:left; white-space:nowrap; }
+    th { color:var(--muted); font-weight:600; }
+    td.num { text-align:right; font-variant-numeric:tabular-nums; } td.wrap { white-space:normal; }
+    td.hi { color:var(--r-ink); font-weight:600; } td.old { color:var(--a-ink); }
+    .scroll { overflow-x:auto; }
+    .plan h3 { font-size:14px; margin:12px 0 4px; } .plan ul { margin:4px 0 8px 18px; padding:0; } .plan li { margin:3px 0; }
+    .plan .urgent h3 { color:var(--r-ink); } .plan .action h3 { color:var(--a-ink); }
+    .chip { display:inline-block; padding:1px 8px; border-radius:10px; font-size:12px; font-weight:600; }
+    table.wk { font-size:12.5px; line-height:1.25; } table.wk th, table.wk td { padding:2px 6px; vertical-align:middle; }
+    table.wk td:first-child { width:46%; } table.wk td .muted { font-size:11.5px; } table.wk .chip { padding:0 6px; font-size:11px; }
+    table.wk select.ovr { font-size:11.5px; padding:1px 2px; height:22px; } table.wk th:last-child, table.wk td:last-child { width:1%; }
+    .hidedone { display:inline-flex; gap:4px; align-items:center; font-size:12.5px; margin:0 0 4px; color:var(--muted); } .hidedone input { margin:0; }
+    .c-yes { background:var(--g-bg); color:var(--g-ink); } .c-no { background:var(--r-bg); color:var(--r-ink); } .c-unknown { background:var(--a-bg); color:var(--a-ink); }
+    .src { font-size:12px; color:var(--muted); margin-top:8px; }
+    svg text { fill:var(--muted); font-size:11px; }
+    .mgrid { display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:10px; margin:8px 0; }
+    .mgrid fieldset { border:1px solid var(--line); border-radius:8px; padding:6px 12px 8px; margin:0; display:grid; gap:6px; }
+    .mgrid legend { font-weight:600; font-size:13px; padding:0 4px; }
+    .mgrid label:not(.inl) { display:grid; grid-template-columns:90px 80px auto; align-items:center; gap:6px; }
+    .mgrid .u { font-size:12px; color:var(--muted); }
+    .mgrid label select { grid-column:span 2; justify-self:start; }
+    input.typed { border-color:var(--accent); font-weight:600; }
+    .verdict { border-radius:10px; padding:10px 14px; margin:10px 0 6px; }
+    .verdict .big { font-size:18px; font-weight:700; }
+    tr.match td { background:var(--b-bg); color:var(--b-ink); font-weight:600; }
+    td.lv-flag { color:var(--a-ink); font-weight:600; } td.lv-ok { color:var(--g-ink); font-weight:600; }
+    .flag { color:var(--r-ink); font-weight:700; }
+    .agent td { white-space:normal; vertical-align:top; } .st-ok { color:var(--g-ink); font-weight:700; } .st-caution { color:var(--a-ink); font-weight:700; } .st-avoid { color:var(--r-ink); font-weight:700; }
+    .esc-now { background:var(--r-bg); color:var(--r-ink); } .esc-today { background:var(--a-bg); color:var(--a-ink); } .esc-later { background:var(--b-bg); color:var(--b-ink); }
+    .esc { border-radius:6px; padding:6px 10px; margin:5px 0; } .esc b { margin-right:6px; }
+    textarea { width:100%; min-height:220px; font:12.5px ui-monospace,Consolas,monospace; padding:8px; border:1px solid var(--line); border-radius:6px; background:var(--card); color:var(--ink); }
+    .check li.have { color:var(--g-ink); } .check li.miss { color:var(--ink); } .check .why { color:var(--muted); font-size:12px; }
+    .mini { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:10px; } .mini .ttl { font-weight:600; font-size:13px; }
+    .bands td { white-space:normal; } tr.me td { background:var(--b-bg); color:var(--b-ink); font-weight:600; }
+    .handout { border:1px dashed var(--line); border-radius:8px; padding:10px 14px; background:var(--card); max-height:420px; overflow:auto; }
+    .rv { border-radius:10px; padding:10px 14px; margin:8px 0; } .rv .big { font-size:17px; font-weight:700; }
+    .rv-pci { background:var(--b-bg); color:var(--b-ink); } .rv-cabg { background:var(--a-bg); color:var(--a-ink); } .rv-both { background:var(--g-bg); color:var(--g-ink); } .rv-info { background:var(--card); border:1px solid var(--line); }
+    .inputs fieldset { border:1px solid var(--line); border-radius:8px; padding:6px 12px 8px; margin:6px 0; } .inputs legend { font-weight:600; font-size:13px; padding:0 4px; }
+    .inputs .row { margin:4px 0; } .auto { font-size:11px; color:var(--accent); margin-left:3px; }
+    .ref td { white-space:normal; vertical-align:top; }
+    tr.dim td { opacity:.55; } .dd { border:1px solid var(--line); border-radius:8px; padding:6px 10px; margin:6px 0; } .dd > summary { cursor:pointer; } .ddb { margin-top:6px; display:grid; gap:4px; }
+    .inputs fieldset .row label.inl { min-width:260px; }
+    @media print { .noprint { display:none; } }
+  
+    .alert.critical { background:#7a0f0f; color:#fff; border-left-color:#ff4d4d; font-size:14.5px; }
+    .alert.stewardship { background:var(--g-bg); color:var(--g-ink); }
+    .alert.warnb { background:var(--a-bg); color:var(--a-ink); } .alert.bad { background:var(--r-bg); color:var(--r-ink); } .alert.ok { background:var(--g-bg); color:var(--g-ink); }
+    .alert.urgent, .alert.critical, .alert.stewardship, .alert.info { border-left-color:currentColor; }
+    .ctx ul { margin:4px 0 0 18px; padding:0; } .ctx li { margin:3px 0; }
+    .chk { display:grid; grid-template-columns:repeat(auto-fit, minmax(330px, 1fr)); gap:4px 14px; margin:6px 0; }
+    .chk label { display:flex; gap:6px; align-items:flex-start; font-size:13px; } .chk input[type=checkbox] { margin-top:3px; }
+    .dev { display:flex; gap:8px; align-items:center; } .dev input[type=number] { width:60px; }
+    .vit { display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:8px 12px; }
+    .vit label { display:grid; gap:2px; font-size:12.5px; } .vit .ch { font-size:11.5px; color:var(--muted); } .vit input { width:100%; }
+    .dx { border:1px solid var(--line); border-radius:8px; padding:8px 12px; margin:6px 0; } .dx.hit { border-color:var(--accent); background:var(--b-bg); color:var(--b-ink); }
+    .dx .nm { font-weight:700; } .dx .cl { font-size:12.5px; margin-top:2px; } .dx .wn { font-size:12.5px; margin-top:4px; padding:3px 8px; border-radius:6px; background:var(--a-bg); color:var(--a-ink); display:inline-block; }
+    .dx .pl { font-size:12.5px; margin-top:4px; font-style:italic; }
+    .fitchip { float:right; } .emg { background:var(--r-bg); color:var(--r-ink); }
+    .ord { display:flex; gap:8px; align-items:flex-start; padding:4px 0; border-bottom:1px solid var(--line); } .ord:last-child { border-bottom:0; }
+    .ord .t { flex:1; } .ord .why { font-size:11.5px; color:var(--muted); } .ord .wn { font-size:12px; color:var(--r-ink); font-weight:600; }
+    .pw { border:1px solid var(--line); border-radius:8px; padding:6px 14px 8px; margin:8px 0; } .pw.on { border:2px solid var(--accent); background:var(--b-bg); color:var(--b-ink); }
+    .pw h3 { font-size:14px; margin:6px 0 2px; } .pw ul { margin:2px 0 4px 18px; padding:0; }
+    .refs li { margin:3px 0; }
+    #note, #ordersum { min-height:260px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>New fever in a hospitalized patient</h1>
+    <div class="sub">Stewardship framing, red-flag escalation, differential with bedside clues, targeted history and exam, stepwise workup builder, empiric treatment reference and a PowerChart note. Reads the chart when opened from Cerner; works by hand too.</div>
+  </header>
+  <main>
+    <div class="banner ctx"><b>Most new inpatient fevers are hospital-acquired infections, but about 31% in critically ill cohorts are noninfectious (e.g., VTE, drug fever, neurogenic fever).</b>
+      <ul><li>Leukocytosis does NOT reliably distinguish infectious from noninfectious fever.</li>
+      <li>Base the workup on bedside assessment, devices, procedures, new medications (1-3 weeks), and days since admission/surgery. Avoid reflexive pan-culturing.</li></ul>
+      <div style="margin-top:6px"><b>Decision-support draft. It orders nothing.</b> Rules follow the supplied framework and have <b>not been verified</b>: check against local protocols. Use made-up or Cerner sandbox patients until Island Health approves real data.</div></div>
+    <div id="tempbadge"></div>
+    <div id="actions"></div>
+
+    <details class="card inputs" open>
+      <summary><span>Temperature and patient data</span><span class="muted" id="ptsum"></span></summary>
+      <div class="body">
+        <div id="pstatus" class="muted">Open from Cerner to read the chart, or pick a made-up patient:</div>
+        <div class="row"><select id="testsel"><option value="">Made-up patient...</option></select><button id="clear" hidden>Clear</button></div>
+        <div id="errs" class="err" style="font-size:12.5px"></div>
+        <div class="row">
+          <label class="inl">Temperature site <select id="site"></select></label>
+          <label class="inl">Days since admission <input type="number" min="0" data-n="admitDays"></label>
+          <label class="inl">Days since surgery <input type="number" min="0" data-n="pod"></label>
+          <label class="inl">Admitting diagnosis <input id="admitDx" size="30"></label>
+        </div>
+        <div class="vit" id="vit"></div>
+        <div class="src" id="autonote"></div>
+      </div>
+    </details>
+
+    <details class="card inputs" open>
+      <summary><span>Red flags (drive the action banners)</span><span class="muted" id="flagsum"></span></summary>
+      <div class="body">
+        <div class="chk" id="flags"></div>
+        <div class="chk"><label><input type="checkbox" data-c="f_stable"> Hemodynamically stable and the bedside picture favors a noninfectious cause</label></div>
+        <div class="muted" style="font-size:12px">Hyperpyrexia banner: temperature 40 deg C or higher with rigidity, clonus or autonomic instability (ticked under the exam).</div>
+      </div>
+    </details>
+
+    <details class="card inputs" open>
+      <summary><span>Targeted history, devices and bedside exam</span></summary>
+      <div class="body">
+        <h3 style="font-size:14px;margin:6px 0">Active devices (days since insertion)</h3><div class="chk" id="devs"></div>
+        <div id="medlist"></div>
+        <h3 style="font-size:14px;margin:10px 0 2px">History</h3><div class="chk" id="hist"></div>
+        <h3 style="font-size:14px;margin:10px 0 2px">Focused exam: lungs, every line and catheter site, wounds, sacrum and heels, calves, joints, RUQ, skin, mental status, rigidity and clonus</h3><div class="chk" id="exam"></div>
+        <h3 style="font-size:14px;margin:10px 0 2px">Suspicion that adds tests</h3><div class="chk" id="susp"></div>
+      </div>
+    </details>
+
+    <details class="card" open><summary><span>Differential diagnosis</span><span class="muted" id="ddxsum"></span></summary><div class="body" id="ddx"></div></details>
+    <details class="card" open><summary><span>Stepwise diagnostic workup</span><span class="muted" id="wsum"></span></summary><div class="body" id="work"></div></details>
+    <details class="card" open><summary><span>Empiric treatment and stewardship reference</span></summary><div class="body" id="treat"></div></details>
+    <details class="card" open><summary><span>PowerChart note</span></summary><div class="body"><textarea id="note"></textarea><div class="row"><button id="copy" class="primary">Copy PowerChart Fever Note</button><span class="muted" id="copied">Plain ASCII text. Edit before pasting. Nothing is saved.</span></div></div></details>
+    <details class="card"><summary><span>Evidence &amp; References (2016-2026)</span></summary><div class="body"><ol class="refs" id="refs"></ol></div></details>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/fhirclient@2.5.2/build/fhir-client.js"></script>
+  <script src="../../pdf-overlay.js?v=20261129a"></script>
+  <script src="rules.js?v=20261207a"></script>
+  <script src="../fuo/chart.js?v=20261123a"></script>
+  <script src="samples.js?v=20261207a"></script>
+  <script src="app.js?v=20261207a"></script>
+  <script src="../../subtabs.js?v=20261121f"></script>
+  <script>SubTabs.mount({ store: "fever", top: ["#tempbadge", "#actions"], dotSel: ".alert.urgent, .alert.critical", tabs: [
+      {"key": "assess", "label": "Triage & bedside", "match": ["Temperature and patient data", "Red flags", "Targeted history"]},
+      {"key": "ddx", "label": "Differential", "match": ["Differential diagnosis"]},
+      {"key": "workup", "label": "Workup", "match": ["Stepwise diagnostic workup"]},
+      {"key": "tx", "label": "Treatment", "match": ["Empiric treatment"]},
+      {"key": "note", "label": "Note & evidence", "match": ["PowerChart note", "Evidence"]}] });</script>
+<script src="../../js/return-pill.js?v=20261204a"></script>
+</body>
+</html>
