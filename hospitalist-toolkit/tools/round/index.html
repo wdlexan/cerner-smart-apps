@@ -174,7 +174,7 @@ table.mt tr.mchg td{background:#fdecea}
 <script src="../../js/module-deep-links.js?v=20261203zu"></script>
 <script src="../../js/tests-lines.js?v=20261203zx"></script>
 <script src="../../js/paste-router.js?v=20261203zy"></script>
-<script src="../../js/hah-pathways.js?v=20261203a"></script>
+<script src="../../js/hah-pathways.js?v=20261207l"></script>
 <script src="../../js/round-workflow.js?v=20261204v"></script>
 <script src="../../js/sepsis-watch.js?v=20261204v"></script>
 <script src="../../js/consult-threads.js?v=20261204y"></script>
@@ -2303,8 +2303,13 @@ VIEWS.problems=function(p){const pr=p.admission.problems=p.admission.problems||[
 /* ---- HaH Screen (diagnosis-driven Hospital at Home investigation & referral drawer; logic + pathway data in ../../js/hah-pathways.js, window.HP).
    State: p.hahScreen = {path, chk:{itemId:false}, custom:[{text,on}], plan, v:{vitals,catch,consent,access}} in rounding-notebook-v1 (so in the JSON export). ---- */
 (function(){const st=document.createElement('style');st.textContent='#hpOv{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:20;display:flex;justify-content:flex-end}#hpDr{background:#fff;width:min(540px,100%);height:100%;overflow:auto;padding:14px 16px;box-sizing:border-box}#hpDr h3{margin:14px 0 6px}#hpDr label.hpc{display:flex;gap:8px;align-items:flex-start;margin:4px 0;line-height:1.3}#hpBanner .hpb{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0;padding:8px 12px;border-radius:8px;background:var(--grnbg);color:var(--grn);font-weight:700;border:1px solid var(--grn)}';document.head.appendChild(st);})();
-function hpCtx(p){return {reason:p.reason,problems:((p.admission&&p.admission.problems)||[]).filter(x=>x&&x.text&&x.status!=='Resolved').map(x=>x.text),admission:((p.admission&&p.admission.raw)||'')+'\n'+((p.admission&&p.admission.summary)||''),notes:(p.notes||[]).map(n=>n.text).join('\n')};}
-function hpExcl(p){const c=hpCtx(p);return HP.exclusions([c.reason,c.problems.join('\n'),c.admission,c.notes].join('\n'));}
+/* newest value of each gate lab from the notebook's labs (chart-synced / pasted); anything missing is read from the note text by HP.gate */
+function hpLabs(p){const want=[['pH',/^(?:(?:venous |arterial |capillary )?ph(?: (?:venous|arterial|capillary))?)$/i],['HCO3',/^(?:hco3|bicarbonate|carbon dioxide total|co2 total|total co2)$/i],['AG',/^anion gap$/i],['Na',/^(?:sodium|na)$/i],['K',/^(?:potassium|k)$/i],['Cl',/^(?:chloride|cl)$/i],['lactate',/^(?:lactate|lactic acid)$/i],['eGFR',/^e?gfr/i]],out={};
+  (p.labs||[]).slice().sort((a,b)=>String(a.date||'')+String(a.time||'')<String(b.date||'')+String(b.time||'')?-1:1).forEach(l=>{const n=String(l.name||'').trim(),v=parseFloat(String(l.value).replace(/[^\d.]/g,''));if(!isFinite(v))return;const w=want.find(x=>x[1].test(n));if(w)out[w[0]]=v;});return out;}
+function hpVitals(p){let v={};try{v=(window.swEval&&swEval(p).vitals)||{};}catch(e){}return {sbp:v.sbp,hr:v.hr,rr:v.rr,spo2:v.spo2};}
+function hpCtx(p){return {labs:hpLabs(p),vitals:hpVitals(p),reason:p.reason,problems:((p.admission&&p.admission.problems)||[]).filter(x=>x&&x.text&&x.status!=='Resolved').map(x=>x.text),admission:((p.admission&&p.admission.raw)||'')+'\n'+((p.admission&&p.admission.summary)||''),notes:(p.notes||[]).map(n=>n.text).join('\n')};}
+function hpGate(p){return HP.gate(hpCtx(p));}   /* safety gate: unstable / high-acuity = Ineligible for HaH */
+function hpExcl(p){const c=hpCtx(p);return HP.gate(c).reasons.concat(HP.exclusions([c.reason,c.problems.join('\n'),c.admission,c.notes].join('\n')));}
 function hpBanner(p){if(!p||p.status!=='active'||!window.HP)return '';if(window.swEval&&swEval(p).shock)return '';   /* possible septic shock: no Hospital at Home eligibility banner */const m=HP.match(hpCtx(p));if(!m.length||hpExcl(p).length)return '';
   return `<div class="hpb"><span>🏠 HaH Pathway Match: ${esc(m[0].title)}</span><button class="sm pri" type="button" onclick="hpOpen()">Open HaH Screen</button></div>`;}
 function hpState(p){const m=HP.match(hpCtx(p));p.hahScreen=p.hahScreen||{};const h=p.hahScreen;if(!h.path)h.path=m.length?m[0].id:'custom';h.chk=h.chk||{};h.custom=h.custom||[];h.v=h.v||{access:''};return h;}
@@ -2313,8 +2318,8 @@ function hpClose(){const e=document.getElementById('hpOv');if(e)e.remove();rende
 function hpRender(){const p=curP();if(!p)return;const h=hpState(p),v=h.v,ex=hpExcl(p),m=HP.match(hpCtx(p)),path=HP.byId(h.path);
   const old=document.getElementById('hpOv'),keep=old?old.firstElementChild.scrollTop:0;if(old)old.remove();
   const sel=`<select onchange="hpSetPath(this.value)" style="width:100%;padding:6px">${HAH_PATHWAYS.map(x=>`<option value="${x.id}"${h.path===x.id?' selected':''}>${esc(x.title)}</option>`).join('')}<option value="custom"${h.path==='custom'?' selected':''}>Custom Workup</option></select>`;
-  const hint=m.length?`<div class="mut" style="margin-top:4px">Auto-match: <b>${esc(m[0].title)}</b>${m.length>1?' (also: '+esc(m.slice(1,3).map(x=>x.title).join(', '))+')':''}</div>`:'<div class="mut" style="margin-top:4px">No diagnosis keyword matched; pick a pathway or use Custom Workup.</div>';
-  const warn=ex.length?`<div class="flag red" style="display:block;margin:8px 0;padding:6px 9px;white-space:normal">Possible HaH exclusion in the notes: ${esc(ex.join(', '))}. Check before referring.</div>`:'';
+  const hint=gt.ineligible?'<div class="mut" style="margin-top:4px">Safety gate failed, so no diagnosis was matched. Pick a pathway only if the patient has stabilised.</div>':m.length?`<div class="mut" style="margin-top:4px">Auto-match: <b>${esc(m[0].title)}</b>${m.length>1?' (also: '+esc(m.slice(1,3).map(x=>x.title).join(', '))+')':''}</div>`:'<div class="mut" style="margin-top:4px">No diagnosis keyword matched; pick a pathway or use Custom Workup.</div>';
+  const gt=hpGate(p),warn=gt.ineligible?`<div class="flag red" style="display:block;margin:8px 0;padding:6px 9px;white-space:normal"><b>Ineligible for HaH</b> (unstable / high acuity): ${esc(gt.reasons.join('; '))}. No pathway is suggested.</div>`:ex.length?`<div class="flag red" style="display:block;margin:8px 0;padding:6px 9px;white-space:normal">Possible HaH exclusion in the notes: ${esc(ex.join(', '))}. Check before referring.</div>`:'';
   const inv=(path?path.invest:[]).map(it=>`<label class="hpc"><input type="checkbox" ${h.chk[it.id]===false?'':'checked'} onchange="hpTog('${it.id}',this.checked)"><span>${esc(it.text)}</span></label>`).join('');
   const cus=h.custom.map((c,i)=>`<label class="hpc"><input type="checkbox" ${c.on===false?'':'checked'} onchange="hpCusTog(${i},this.checked)"><span style="flex:1">${esc(c.text)}</span><button class="sm" type="button" onclick="hpCusDel(${i})" aria-label="Remove">✕</button></label>`).join('');
   const addr=HP.CATCHMENT_RE.test(p.address||'');

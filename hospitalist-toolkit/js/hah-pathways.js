@@ -105,9 +105,72 @@
 
   function byId(id) { for (let i = 0; i < HAH_PATHWAYS.length; i++) if (HAH_PATHWAYS[i].id === id) return HAH_PATHWAYS[i]; return null; }
 
+  /* ---- Clinical safety exclusion gate: runs BEFORE any diagnosis is matched; ANY hit = "Ineligible for HaH" and match() returns no pathway ----
+     ctx may carry structured values (win over note text): ctx.labs = {pH,HCO3,AG,Na,K,Cl,lactate,eGFR} (numbers), ctx.vitals = {sbp,hr,rr,spo2}.
+     Missing values are read from the note text (reason, problems, admission, notes). A value is skipped when written as baseline / history / negated.
+     Cut-offs are the user's (unverified decision support; check the local HaH protocol). Returns {ineligible, reasons:[strings]}. */
+  const GATE_NEG = /\b(no|not|without|denies|denied|negative for|nil|never|resolved|ruled out|r\/o|history of|hx of|h\/o|prior|previous|past|remote|baseline|usual|chronic)\b[^.\n]{0,25}$/i;
+  const GATE_STATES = [
+    ['DKA', /\bDKA\b/i], ['ketoacidosis', /\bketoacidosis\b/i], ['adrenal crisis', /\badrenal crisis\b/i], ['septic shock', /\bseptic shock\b/i],
+    ['GI bleed', /\bGI bleed(?:ing)?\b/i], ['melena', /\bmelena\b/i], ['hematemesis', /\bhaematemesis\b|\bhematemesis\b/i],
+    ['acute delirium', /\bacute delirium\b/i], ['intractable vomiting', /\bintractable vomiting\b/i],
+    ['unable to tolerate PO', /\bunable to (?:tolerate|take) (?:PO|oral(?:ly)?)\b/i], ['continuous insulin infusion', /\bcontinuous insulin infusion\b|\binsulin infusion\b|\binsulin drip\b/i]];
+  /* every reading of a lab/vital in the text; "7.14 -> 7.32" keeps the last number; readings near baseline / history words are skipped */
+  function readings(text, nameRe) {
+    const out = [], re = new RegExp('(?<![A-Za-z0-9])(?:' + nameRe + ')\\s*(?:level|of|is|was|:|=)?\\s*' + '(\\d+(?:\\.\\d+)?)((?:\\s*(?:→|->|=>)\\s*\\d+(?:\\.\\d+)?)*)', 'gi');
+    let m; while ((m = re.exec(text))) {
+      if (GATE_NEG.test(text.slice(Math.max(0, m.index - 30), m.index))) continue;
+      const chain = (m[2] || '').match(/\d+(?:\.\d+)?/g); out.push(parseFloat(chain ? chain[chain.length - 1] : m[1])); }
+    return out;
+  }
+  function gate(ctx) {
+    ctx = ctx || {};
+    const text = [ctx.reason, (ctx.problems || []).join('\n'), ctx.admission, ctx.notes].map(function (x) { return String(x || ''); }).join('\n');
+    const L = ctx.labs || {}, V = ctx.vitals || {}, why = [];
+    const num = function (v) { return v == null || v === '' || isNaN(Number(v)) ? null : Number(v); };
+    const pick = function (struct, re, test) { const s = num(struct); if (s != null) return [s]; return readings(text, re).filter(function (x) { return x != null; }); };
+    const any = function (arr, f) { return arr.some(f); };
+    /* acid-base */
+    const ph = pick(L.pH, 'v?pH|venous pH|arterial pH').filter(function (x) { return x > 6.5 && x < 8; }),
+      hco3 = pick(L.HCO3, 'HCO3-?|bicarb(?:onate)?').filter(function (x) { return x < 60; });
+    let ag = pick(L.AG, 'anion gap|AG').filter(function (x) { return x < 60; });
+    if (!ag.length) { const na = pick(L.Na, 'Na\\+?|sodium'), cl = pick(L.Cl, 'Cl-?|chloride'); if (na.length && cl.length && hco3.length) ag = [Math.round(na[na.length - 1] - cl[cl.length - 1] - hco3[hco3.length - 1])]; }
+    if (any(ph, function (x) { return x < 7.30; })) why.push('pH < 7.30 (' + Math.min.apply(null, ph) + ')');
+    if (any(ph, function (x) { return x > 7.52; })) why.push('pH > 7.52 (' + Math.max.apply(null, ph) + ')');
+    if (any(hco3, function (x) { return x < 16; })) why.push('HCO3 < 16 (' + Math.min.apply(null, hco3) + ')');
+    if (any(ag, function (x) { return x >= 16; })) why.push('anion gap >= 16 (' + Math.max.apply(null, ag) + ')');
+    /* vital signs (structured first, else the note text) */
+    const bp = []; { const re = /(?<![A-Za-z0-9])(?:BP|blood pressure)\s*[:=]?\s*(\d{2,3})\s*\/\s*\d{2,3}/gi; let m; while ((m = re.exec(text))) if (!GATE_NEG.test(text.slice(Math.max(0, m.index - 30), m.index))) bp.push(+m[1]); }
+    const sbp = num(V.sbp) != null ? [num(V.sbp)] : bp.concat(readings(text, 'SBP')),
+      hr = num(V.hr) != null ? [num(V.hr)] : readings(text, 'HR|heart rate|pulse'),
+      rr = num(V.rr) != null ? [num(V.rr)] : readings(text, 'RR|resp(?:iratory)? rate'),
+      sp = num(V.spo2) != null ? [num(V.spo2)] : readings(text, 'SpO2|O2 sats?|sats?|oxygen saturation').filter(function (x) { return x >= 40 && x <= 100; });
+    if (any(sbp, function (x) { return x < 95 && x >= 40; })) why.push('SBP < 95 (' + Math.min.apply(null, sbp.filter(function (x) { return x >= 40; })) + ')');
+    if (any(hr, function (x) { return x > 110 && x < 260; })) why.push('HR > 110 (' + Math.max.apply(null, hr) + ')');
+    if (any(rr, function (x) { return x > 24 && x < 80; })) why.push('RR > 24 (' + Math.max.apply(null, rr) + ')');
+    if (any(sp, function (x) { return x < 90; }) && !/\b(?:chronic (?:hypercapni\w*|CO2 retention)|CO2 retainer|baseline hypercapni\w*)\b/i.test(text)) why.push('SpO2 < 90% (' + Math.min.apply(null, sp) + ')');
+    /* electrolytes / renal / metabolic */
+    const k = pick(L.K, 'K\\+?|potassium').filter(function (x) { return x > 1 && x < 10; }), na = pick(L.Na, 'Na\\+?|sodium').filter(function (x) { return x > 90 && x < 200; }),
+      lac = pick(L.lactate, 'lactate|lactic acid').filter(function (x) { return x < 30; }), gfr = pick(L.eGFR, 'eGFR|GFR').filter(function (x) { return x < 200; });
+    if (any(k, function (x) { return x >= 5.5; })) why.push('K >= 5.5 (' + Math.max.apply(null, k) + ')');
+    if (any(k, function (x) { return x < 3.0; })) why.push('K < 3.0 (' + Math.min.apply(null, k) + ')');
+    if (any(na, function (x) { return x < 128; })) why.push('Na < 128 (' + Math.min.apply(null, na) + ')');
+    if (any(na, function (x) { return x > 150; })) why.push('Na > 150 (' + Math.max.apply(null, na) + ')');
+    if (any(lac, function (x) { return x >= 2.5; })) why.push('lactate >= 2.5 (' + Math.max.apply(null, lac) + ')');
+    if (any(gfr, function (x) { return x < 30; }) && /\b(?:oligur\w*|anuri\w*|vomit\w*|emesis|poor urine output|low urine output)\b/i.test(text)) why.push('acute eGFR < 30 with oliguria / vomiting (' + Math.min.apply(null, gfr) + ')');
+    /* high-acuity states */
+    GATE_STATES.forEach(function (g) {
+      const re = new RegExp(g[1].source, 'gi'); let m;
+      while ((m = re.exec(text))) { if (!GATE_NEG.test(text.slice(Math.max(0, m.index - 30), m.index))) { why.push(g[0]); break; } }
+    });
+    return { ineligible: why.length > 0, reasons: why };
+  }
+
   /* ctx = {reason, problems:[strings], admission, notes}; reason x5, active problems x3, admission note / daily notes x1 (per keyword that hits) */
   function match(ctx) {
     ctx = ctx || {};
+    const g = gate(ctx);            /* safety gate FIRST: an unstable / high-acuity patient is never matched to a HaH pathway */
+    if (g.ineligible) { const none = []; none.blocked = g.reasons; return none; }
     const reason = String(ctx.reason || ''), probs = (ctx.problems || []).join('\n'),
       other = String(ctx.admission || '') + '\n' + String(ctx.notes || '');
     const res = HAH_PATHWAYS.map(function (p, idx) {
@@ -118,6 +181,7 @@
       return { id: p.id, title: p.title, score: s, idx: idx };
     }).filter(function (r) { return r.score > 0; });
     res.sort(function (a, b) { return b.score - a.score || a.idx - b.idx; });
+    res.blocked = [];
     return res;
   }
 
@@ -177,7 +241,7 @@
     return L.join('\n');
   }
 
-  const api = { HAH_PATHWAYS: HAH_PATHWAYS, IV_ACCESS: IV_ACCESS, CATCHMENT_RE: CATCHMENT_RE, byId: byId, match: match, exclusions: exclusions,
+  const api = { HAH_PATHWAYS: HAH_PATHWAYS, IV_ACCESS: IV_ACCESS, CATCHMENT_RE: CATCHMENT_RE, byId: byId, match: match, gate: gate, exclusions: exclusions,
     itemsOn: itemsOn, customOn: customOn, planText: planText, titleOf: titleOf, consultText: consultText };
   root.HP = api; root.HAH_PATHWAYS = HAH_PATHWAYS;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
