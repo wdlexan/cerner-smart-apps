@@ -765,14 +765,17 @@ function freeLabs(text,date){const out=[];if(!date)return out;
     // urinalysis: keep the words as a text result (stops at the next lab name)
     const u=line.match(new RegExp('\\b(?:urinalysis|\\bua\\b|urine dip(?:stick)?)\\s*:?\\s*([\\s\\S]*?)(?=\\s+'+NAME+'\\s*(?:of|is|was|:|=)?\\s*[<>]?\\d|$)','i'));
     if(u&&/\d\+|positive|negative|trace|nitrite|leuk|blood|protein|ketone/i.test(u[1]))ua=u[1].replace(/[\s,.;]+$/,'').replace(/\s+(?:positive|negative) for$/i,'').trim();
-    const RE=new RegExp('(?:^|[\\s,(])('+NAME+')\\s*(?:of|is|was|level|count|:|=)?\\s*([<>]?\\d+(?:\\.\\d+)?)(?!\\s*(?:\\+|mg\\b|mcg|mEq|meq|units?\\b|tabs?\\b|g\\b|%\\s*(?:dextrose|nacl)|x\\s*\\d|mmol\\s+(?:po|iv|oral)))','gi');
+    const RE=new RegExp('(?:^|[\\s,(])('+NAME+')\\s*(?:of|is|was|level|count|:|=)?\\s*([<>]?\\d+(?:\\.\\d+)?)(?!\\.?\\d)(?!\\s*(?:\\+|mg\\b(?!\\s*\\/)|mcg|mEq(?!\\s*\\/)|meq(?!\\s*\\/)|units?\\b|tabs?\\b|g\\b(?!\\s*\\/)|%\\s*(?:dextrose|nacl)|x\\s*\\d|mmol\\s+(?:po|iv|oral)))','gi');
     let m;while((m=RE.exec(line))){const nm=m[1],def=FREE_LABS.find(x=>new RegExp('^(?:'+x[0].source+')$','i').test(nm.trim()));if(!def)continue;
       if(/chloride|replacement|supplement|\bkcl\b|sulfate|gluconate|carbonate|phosphate\s+\d+\s*mmol/i.test(line.slice(Math.max(0,m.index-18),m.index+nm.length+2))&&def[1]!=='Chloride'&&!/^chloride$/i.test(nm.trim()))continue;
       if(found.some(f=>f.name===def[1]))continue;
-      const v=parseFloat(m[2].replace(/[<>]/,''));const flag=def[3]!=null&&v<def[3]?'Low':def[4]!=null&&v>def[4]?'High':'';
-      found.push({name:def[1],value:m[2],unit:def[2],flag,date,time:'',src:'note'});}
+      let v=parseFloat(m[2].replace(/[<>]/,'')),val=m[2];
+      /* Hemoglobin is kept in g/L: x10 only when the text says g/dL, or the number is clearly g/dL (< 30) and not labelled g/L */
+      if(def[1]==='Hemoglobin'){const aft=line.slice(m.index+m[0].length);if(/^\s*g\s*\/\s*dl\b/i.test(aft)||(v<30&&!/^\s*g\s*\/\s*l\b/i.test(aft))){v=Math.round(v*100)/10;val=String(v);}}
+      const flag=def[3]!=null&&v<def[3]?'Low':def[4]!=null&&v>def[4]?'High':'';
+      found.push({name:def[1],value:val,unit:def[2],flag,date,time:'',src:'note'});}
     {const sh=line.match(/^\s*(?:h(?:a)?emoglobin|hgb|hb|hg)\s*[:=]?\s*(\d+(?:\.\d+)?)\s*(g\s*\/\s*d?l)?(?:\s*(?:[(\[]?\s*\d+(?:\.\d+)?\s*[-–]\s*\d+(?:\.\d+)?\s*[)\]]?|low|high|critical|[lh]))*\s*$/i); // shorthand "hb 60" / "hg: 60 g/L (120-170)"
-      if(sh){let v=parseFloat(sh[1]);if(/dl/i.test(sh[2]||'')||v<30)v=Math.round(v*100)/10;out.push({name:'Hemoglobin',value:String(v),unit:'g/L',flag:v<120?'Low':v>170?'High':'',date,time:'',src:'note'});return;}}
+      if(sh){let v=parseFloat(sh[1]);if(/dl/i.test(sh[2]||'')||(v<30&&!sh[2]))v=Math.round(v*100)/10;out.push({name:'Hemoglobin',value:String(v),unit:'g/L',flag:v<120?'Low':v>170?'High':'',date,time:'',src:'note'});return;}}
     if(found.length>=2||(found.length&&ua)||(found.length&&trend)){out.push(...found);if(ua)out.push({name:'Urinalysis',value:ua,unit:'',flag:/\d\+|positive|nitrite/i.test(ua)?'Abnormal':'',date,time:'',src:'note'});}});
   return out;}
 /* ---- eGFR from the admission note (single-digit and "eGFR 5" / "eGFR: 5" / "eGFR = 5" / "eGFR-5" / "(eGFR 5)" / "eGFR <15 mL/min" forms) ----

@@ -30,4 +30,18 @@ L.filter((x) => x.name !== "Urinalysis").forEach((l) => {
   const r = X.fromText(`${n} ${l.value} ${l.unit}`.trim(), {}); const it = (r.items || []).find((i) => i.kind === "lab");
   ok("tabs recognise " + l.name, !!it && it.value === parseFloat(l.value), r.items);
 });
+// Hemoglobin stays in g/L: "Hb 132 g/L" must not become 13 (Low). x10 only for g/dL (explicit, or an unlabelled number < 30).
+{ const hb = (t) => freeLabs(t, "2026-12-06").filter((x) => x.name === "Hemoglobin").map((x) => x.value + "|" + x.unit + "|" + x.flag).join(",");
+  ok("Hb 132 g/L (single lab) = 132, normal", hb("Hb 132 g/L") === "132|g/L|", hb("Hb 132 g/L"));
+  ok("Hb 138 g/L (single lab) = 138, normal", hb("Hb 138 g/L") === "138|g/L|");
+  ok("Hgb 13.2 g/dL (single lab) = 132 g/L", hb("Hgb 13.2 g/dL") === "132|g/L|");
+  ok("Hgb 132 g/L, WBC, Plt (multi-lab line) = 132, not 13 Low", hb("Hgb 132 g/L, WBC 6.1, Plt 210") === "132|g/L|", hb("Hgb 132 g/L, WBC 6.1, Plt 210"));
+  ok("Hb 138 g/L multi-lab line = 138", hb("Hb 138 g/L, Na 140, K 4.1") === "138|g/L|");
+  ok("Hgb 13.2 g/dL multi-lab line = 132 (not 13)", hb("Hgb 13.2 g/dL, WBC 6.1, Plt 210") === "132|g/L|", hb("Hgb 13.2 g/dL, WBC 6.1, Plt 210"));
+  ok("unlabelled 13.2 (< 30) read as g/dL", hb("Hb 13.2, WBC 6.1") === "132|g/L|");
+  ok("unlabelled 132 kept", hb("Hb 132, WBC 6.1") === "132|g/L|");
+  ok("a true low (Hb 68 g/L) is still flagged Low", hb("Hb 68 g/L, WBC 6.1") === "68|g/L|Low");
+  ok("Hb 9.5 g/dL = 95, Low", hb("Hb 9.5 g/dL, WBC 6.1") === "95|g/L|Low");
+  const o = freeLabs("Albumin 36 g/L, CRP 25 mg/L, K 4.1 mEq/L, Na 140", "2026-12-06"), g = (n) => (o.find((x) => x.name === n) || {}).value;
+  ok("same-line g/L, mg/L, mEq/L values are not cut short", g("Albumin") === "36" && g("C Reactive Protein") === "25" && g("Potassium") === "4.1", o); }
 console.log(fail ? fail + " FAILED" : "all passed"); process.exit(fail ? 1 : 0);
