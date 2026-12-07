@@ -8,8 +8,8 @@
 'use strict';
 if(!root.TS&&typeof require==='function'){try{require('./test-suggest.js');}catch(e){}}
 var TS=root.TS;
-var G={endo:'Endocrine & steroids',meds:'Medication holds & renal adjustments',fluids:'Fluids, sepsis & electrolytes',resp:'Respiratory & antimicrobials',card:'Cardiac & VTE prophylaxis'};
-var GROUPS=[G.meds,G.fluids,G.resp,G.card,G.endo];
+var G={endo:'Endocrine & steroids',meds:'Medication holds & renal adjustments',fluids:'Fluids, sepsis & electrolytes',resp:'Respiratory & antimicrobials',card:'Cardiac & VTE prophylaxis',dem:'Dementia / delirium'};
+var GROUPS=[G.meds,G.fluids,G.resp,G.card,G.endo,G.dem];
 function num(v){var x=parseFloat(String(v==null?'':v).replace(/^[<>]=?/,''));return isNaN(x)?null:x;}
 function has(t,re){return TS?TS.has(t,re):re.test(String(t||''));}
 function last(s){return s&&s.length?s[s.length-1]:null;}
@@ -92,6 +92,11 @@ function suggest(ctx){
     if(hypot)wa.push(pill(bpTxt,true));if(lowNa)wa.push(pill('Na '+NAs.v,true));if(lowGlu)wa.push(pill('Glucose '+GLU.v,true));
     if(iv)add('ai-iv-hydrocortisone',G.endo,'Stress-dose IV hydrocortisone 100 mg IV stat, then 50 mg IV q8h (or IV methylprednisolone if preferred)',wa);
     else add('ai-oral-prednisone',G.endo,'Stress-dose oral prednisone 20–40 mg PO daily',wa);}
+  // ---- Dementia / cognitive decline / delirium (same trigger as the workup rules in js/test-suggest.js); action text only, no prefix or rationale in the note line
+  if(TS.DEM_RE&&has(text+'\n'+pm,TS.DEM_RE)){
+    add('dem-hold-deliriogenic',G.dem,'Review & hold deliriogenic meds (anticholinergics, benzodiazepines, sedatives)',[pill('Dementia / delirium',false)]);
+    add('dem-delirium-bundle',G.dem,'Non-pharmacologic delirium bundle (reorientation, sleep hygiene, glasses/hearing aids, bowel/bladder care)',[pill('Dementia / delirium',false)]);
+    add('dem-precautions',G.dem,'Fall & wandering precautions + collateral baseline function history',[pill('Dementia admission',false)]);}
   items.sort(function(a,b){return GROUPS.indexOf(a.group)-GROUPS.indexOf(b.group);});
   return items;
 }

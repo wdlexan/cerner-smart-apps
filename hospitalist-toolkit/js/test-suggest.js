@@ -25,6 +25,10 @@ function series(labs,key){var out=[];(labs||[]).forEach(function(l){if(!l||!l.na
 var GC=/\b(prednisone|prednisolone|methylprednisolone|hydrocortisone|dexamethasone|budesonide)\b/i;
 function gcHas(str){var ls=String(str||'').split('\n'),i,l;for(i=0;i<ls.length;i++){l=ls[i];if(!GC.test(l))continue;if(/\bbudesonide\b/i.test(l)&&!/\b(?:prednisone|prednisolone|methylprednisolone|hydrocortisone|dexamethasone)\b/i.test(l)&&(/\b(?:inhal\w*|turbuhaler|pulmicort|symbicort|nasal|rhinocort|nebul\w*)\b/i.test(l)||!/\b(?:oral|entocort|uceris|cortiment|capsule|po|ec)\b/i.test(l)))continue;if(has(l,GC))return true;}return false;}
 function last(s){return s.length?s[s.length-1]:null;}
+/* Dementia / cognitive decline / delirium trigger (whole words; negation-aware via has()). Shared with js/treatment-suggest.js (TS.DEM_RE). */
+var DEM_RE=/\b(?:dementia|alzheimer(?:'?s)?|vascular dementia|lewy bod(?:y|ies)|cognitive decline|cognitive impairment|memory loss|delirium|confusion|encephalopathy)\b/;
+var DEM_ACUTE=/\b(?:delirium|confusion|encephalopathy|(?:acute|new|sudden|recent|worsening)\s+(?:\w+\s+){0,2}(?:cognitive|memory|mental status)\s*(?:change|decline|impairment|loss)?)\b/;
+var DEM_REDFLAG=/\b(?:falls?|fell|head trauma|anticoagulants?|apixaban|rivaroxaban|warfarin|dabigatran|clopidogrel|focal|weakness|rapid|acute onset|gait)\b/;
 var DEFS={ // key -> [name, group]; first rule that adds a key sets the name
  ecgs:['12-lead ECG STAT'],ecg:['12-lead ECG'],kre:['Repeat K+ in 1–2 h (post-shift)'],mg:['Serum Mg2+'],krr:['Repeat K+ after repletion'],
  sosm:['Serum & urine osmolality'],una:['Urine Na+'],tsh:['TSH'],cort:['AM cortisol'],nare:['Repeat Na+ q4–6h'],
@@ -89,9 +93,24 @@ function suggest(ctx){
   var nr=ctx.nms;
   if(!nr&&root.DeclineRules&&root.DeclineRules.evaluateNMS){try{nr=root.DeclineRules.evaluateNMS({text:text,meds:meds,vitals:{Temp:num(vit.tmax!=null?vit.tmax:vit.temp),HR:hr,SBP:sbp}},labs);}catch(e){nr=null;}}
   if(nr&&nr.triggered&&(nr.suggestTests||[]).length)add('ck','NMS screen: '+nr.why,'Neuro & medication toxicity');
+  // --- Dementia / cognitive decline / delirium: reversible-cause workup, delirium screen, CT head only with a red flag. Skips anything already in the labs / imaging text.
+  var demText=text+'\n'+String(ctx.pmhx||'');
+  if(has(demText,DEM_RE)){
+    function labHas(re){return (labs||[]).some(function(l){return l&&l.name&&re.test(String(l.name));});}
+    var G1='Metabolic & reversible cognitive workup',G2='Infectious & delirium screen',G3='Neuroimaging';
+    if(!(labHas(/\btsh\b|thyroid stimulating/i)&&labHas(/\bb-?12\b|cobalamin/i)))add('demTshB12','Dementia / cognitive workup',G1,'TSH & Vitamin B12');
+    if(!(labHas(/^calcium\b|^ca\b/i)&&labHas(/\bmagnesium\b|^mg\b/i)&&labHas(/phosph|^po4\b/i)&&labHas(/\b(?:alt|ast|alanine|aspartate|alkaline phos\w*|alp|liver)\b/i)))add('demLytesLft','Dementia / delirium screen',G1,'Extended electrolytes (Ca, Mg, PO4) & LFTs');
+    if(has(demText,DEM_ACUTE)){
+      var uaDone=labHas(/urinalysis|urine culture|^ua\b/i),cxrDone=has(demText,/\b(?:cxr|chest x-?ray|chest radiograph|chest xr)\b/);
+      if(!(uaDone&&cxrDone))add('demUaCxr','Delirium / infection screen',G2,'Urinalysis / culture & Chest X-ray');
+      if(!(labHas(/\becg\b|\bekg\b/i)||has(demText,/\b(?:ecg|ekg|12-?lead|qtc)\b/)))add('demEcg','Delirium / baseline QTc',G2,'12-lead ECG (baseline QTc)');
+      if(!has(demText,/\b(?:bladder scan|post-?void residual|PVR)\b/))add('demBladder','Delirium trigger check',G2,'Bladder scan / post-void residual');
+    }
+    if(has(demText,DEM_REDFLAG)&&!has(demText,/\bCT\s+(?:head|brain)\b/))add('demCtHead','Cognitive decline + red flag: trauma/anticoag/focal/acute',G3,'CT Head without contrast');
+  }
   return items;
 }
-var TSX={suggest:suggest,series:series,has:has,gcHas:gcHas,DEFS:DEFS};
+var TSX={DEM_RE:DEM_RE,suggest:suggest,series:series,has:has,gcHas:gcHas,DEFS:DEFS};
 if(typeof module!=='undefined'&&module.exports)module.exports=TSX;
 root.TS=TSX;
 })(typeof window!=='undefined'?window:globalThis);
