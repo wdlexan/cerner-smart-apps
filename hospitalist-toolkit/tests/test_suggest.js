@@ -108,4 +108,19 @@ const shell = require("fs").readFileSync(__dirname + "/../shell.js", "utf8");
 const tabKeys = Array.from(shell.matchAll(/\{ key: "([a-z0-9]+)"/g)).map((m) => m[1]);
 const bad = R.TOPICS.map((t) => t.key).filter((x) => !tabKeys.includes(x));
 ok("all topic keys exist in shell.js TOOLS", bad.length === 0, bad);
+
+// ---- New fever tab: fever / febrile / T or Tmax at or above 38.0 ----
+const hasFever = (q) => keys(R.ask(q)).includes("fever");
+ok("fever word -> fever tab", hasFever("new fever on day 6 after hip surgery"));
+ok("febrile -> fever tab", hasFever("febrile overnight, cultures sent"));
+ok("Tmax >= 38.0°C -> fever tab", hasFever("Tmax >= 38.0°C overnight"));
+ok("T >= 38.0 -> fever tab", hasFever("vitals: T >= 38.0, HR 104"));
+ok("T 38.6 -> fever tab", hasFever("BP 120/70, T 38.6, HR 98"));
+ok("Temp 38.0 exactly -> fever tab", hasFever("Temp 38.0 this morning"));
+ok("Tmax 39.1 -> fever tab", hasFever("Tmax 39.1 in the last 24 h"));
+ok("temp 37.9 -> no fever tab", !hasFever("Temp 37.9, HR 80"));
+ok("Tmax 37.4 afebrile -> no fever tab", !hasFever("afebrile, Tmax 37.4"));
+ok("no fever -> no fever tab", !hasFever("no fever or chills, eating well"));
+ok("Tmax <= 37.8 -> no fever tab", !hasFever("Tmax <= 37.8"));
+ok("Wt 39 kg / BP not read as a temperature", !hasFever("Wt 39 kg, BP 120/70"));
 console.log(fail ? fail + " FAILED" : "all passed"); process.exit(fail ? 1 : 0);

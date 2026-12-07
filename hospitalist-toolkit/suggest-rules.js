@@ -42,6 +42,8 @@
       words: ["infection", "sepsis", "septic", "source", "necrotizing", "nec fasc", "abscess", "fever", "lactate", "rigor", "dental", "sinusitis", "joint infection"] },
     { key: "fuo", hint: "Fever of unknown origin: staged work-up, HLH and Still's scores, GCA, when to get PET-CT",
       words: ["fuo\\b", "unknown origin", "unexplained fever", "prolonged fever", "persistent fever", "fever not settling", "night sweats", "drug fever", "hlh", "ferritin", "still.?s disease"] },
+    { key: "fever", hint: "New fever in hospital: temperature check, red-flag triage (sepsis, hyperpyrexia), differential by devices / new drugs / post-op day, targeted workup, when to withhold antibiotics, PowerChart note",
+      words: ["fever", "febrile", "pyrexi", "hyperpyrexi", "(?:t[\\s-]?max|temp(?:erature)?|t)\\s*(?:>=?|≥|=|:|of|is|was|to|up to|reach(?:ed|ing))?\\s*(?:3[89]|4[0-2])(?:\\.\\d+)?(?![\\d.]*\\d)"] },
     { key: "withdrawal", hint: "Withdrawal: alcohol (CIWA-Ar, PAWSS, thiamine), GHB, benzodiazepines, opioids (COWS, buprenorphine/methadone), stimulants, cannabis, gabapentinoids, baclofen, xylazine, nicotine",
       words: ["withdraw", "ciwa", "\\bcows\\b", "pawss", "delirium tremens", "\\bdts?\\b", "alcohol use", "etoh", "heavy drink", "ghb\\b", "\\bgbl\\b", "opioid use disorder", "\\boud\\b", "heroin", "fentanyl use", "suboxone", "buprenorph", "methadone", "kadian", "cocaine", "methamphet", "crystal meth", "cannabis", "hyperemesis", "xylazine", "kratom", "f1[0-9]\\."] },
     { key: "asplenia", hint: "Asplenia: OPSI check, pneumonia antibiotics without a spleen, vaccines due (PCV20, MenACWY, MenB, Hib), prophylaxis and standby antibiotic",
