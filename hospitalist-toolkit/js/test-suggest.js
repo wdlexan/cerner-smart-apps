@@ -29,7 +29,7 @@ var DEFS={ // key -> [name, group]; first rule that adds a key sets the name
  trop:['Serial troponin (3–6 h)'],
  ddimer:['D-dimer or CTPA (r/o PE)'],
  gs:['Group & screen / crossmatch'],cbc:['Repeat CBC in 6–12 h'],coag:['INR / PTT / fibrinogen'],
- bhb:['Serum beta-hydroxybutyrate'],vbg:['VBG'],acth:['ACTH']};
+ ck:['Serum CK (creatine kinase)'],bhb:['Serum beta-hydroxybutyrate'],vbg:['VBG'],acth:['ACTH']};
 var ALIAS={uaS:'ua',ecgs:'ecg',cort:'cort'};
 function suggest(ctx){
   ctx=ctx||{};var labs=ctx.labs||[],vit=ctx.vitals||{},text=String(ctx.text||''),meds=(ctx.meds||[]).map(String),abx=(ctx.abx||[]).map(String);
@@ -74,6 +74,10 @@ function suggest(ctx){
   if(refr){var cw=[];if(NA&&NA.v<135)cw.push('Na '+NA.v);if(K&&K.v>5.0)cw.push('K '+K.v);
     var pm=String(ctx.pmhx||'');var ster=meds.some(function(n){return /\b(prednisone|prednisolone|dexamethasone|methylprednisolone|hydrocortisone)\b/i.test(n);})||has(text+'\n'+pm,/\b(steroid|prednisone|prednisolone|dexamethasone)s?\b[^.\n]{0,20}\b(history|chronic|long[- ]term|taper|home|course)\b|\b(chronic|long[- ]term|home)\s+(?:steroid|prednisone)/);if(ster)cw.push('steroid history');
     if(cw.length){var r='refractory hypotension + '+cw.join(', ');add('cort',r,'Endocrine & metabolic','Random serum cortisol');add('acth',r,'Endocrine & metabolic');}}
+  // --- Neuro & medication toxicity: NMS screen (DeclineRules.evaluateNMS, js/decline-rules.js) -> serum CK when no recent CK is known. ctx.nms = the banner's result (window.DW), else evaluated here from the same ctx.
+  var nr=ctx.nms;
+  if(!nr&&root.DeclineRules&&root.DeclineRules.evaluateNMS){try{nr=root.DeclineRules.evaluateNMS({text:text,meds:meds,vitals:{Temp:num(vit.tmax!=null?vit.tmax:vit.temp),HR:hr,SBP:sbp}},labs);}catch(e){nr=null;}}
+  if(nr&&nr.triggered&&(nr.suggestTests||[]).length)add('ck','NMS screen: '+nr.why,'Neuro & medication toxicity');
   return items;
 }
 var TSX={suggest:suggest,series:series,has:has,DEFS:DEFS};

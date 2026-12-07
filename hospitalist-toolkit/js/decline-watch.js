@@ -26,6 +26,7 @@
     Glucose: { alias: ["Glucose", "BG", "blood sugar"], r: [0.5, 100], loinc: ["2345-7", "2339-0", "15074-8"], name: /glucose/i },
     Mg: { alias: ["Mg", "Mg2+", "magnesium"], r: [0.1, 5], loinc: ["19123-9", "2601-3"], name: /magnesium/i },
     INR: { alias: ["INR"], r: [0.5, 20], loinc: ["6301-6", "34714-6"], name: /\binr\b/i },
+    CK: { alias: ["CK", "CPK", "creatine kinase"], r: [5, 500000], loinc: ["2157-6"], name: /creatine (?:kinase|phosphokinase)\b(?!.*\b(?:MB|isoenzyme)\b)|^\s*(?:ck|cpk)\b(?!.*\bMB\b)/i },
     Age: { alias: ["Age"], r: [0, 120], loinc: [], name: /(?!)/ }
   };
   var ALIAS = {}; Object.keys(VARS).forEach(function (k) { ALIAS[k.toLowerCase()] = k; VARS[k].alias.forEach(function (a) { ALIAS[a.toLowerCase()] = k; }); });
@@ -222,6 +223,8 @@
     ".dwcard{border:1px solid;border-left-width:5px;border-radius:8px;padding:6px 10px;margin:5px 0;font-size:13px}.dwcard.high{background:#fef2f2;border-color:#fecaca;border-left-color:#dc2626}.dwcard.watch{background:#fffbeb;border-color:#fde68a;border-left-color:#d97706}" +
     ".dwbadge{display:inline-block;border-radius:10px;padding:0 7px;font-size:11px;font-weight:700;margin-left:6px}.high .dwbadge{background:#dc2626;color:#fff}.watch .dwbadge{background:#d97706;color:#fff}" +
     ".dwcihi{display:inline-block;border:1px solid #cbd5e1;background:#f8fafc;color:#64748b;border-radius:10px;padding:0 6px;font-size:10px;font-weight:600;margin-left:6px;vertical-align:1px}.dwcat{font-size:12px;font-weight:700;color:#475569;margin:12px 0 0;border-top:1px solid #e5e7eb;padding-top:6px}" +
+    ".dwss{margin:3px 0}.dwss .dwdrug{display:inline-block;border:1px solid #fca5a5;background:#fff;border-radius:10px;padding:0 7px;font-size:12px;font-weight:600;margin:2px 4px 0 0}.dwss .dwheld{border-style:dashed;color:#92400e}" +
+    ".dwcmp{margin:6px 0 2px}.dwcmp summary{cursor:pointer;font-weight:600;font-size:12.5px;color:#7f1d1d}.dwcmp table{border-collapse:collapse;width:100%;margin-top:4px;font-size:12px;background:#fff}.dwcmp th,.dwcmp td{border:1px solid #e5e7eb;padding:3px 6px;vertical-align:top;text-align:left}.dwcmp th{background:#f3f4f6}.dwcmp .hit{background:#fef9c3}" +
     ".dwchip{display:inline-block;border:1px solid #d1d5db;background:#fff;border-radius:10px;padding:0 7px;font-size:11.5px;margin:2px 4px 0 0}" +
     ".dwpill{display:inline-flex;gap:6px;align-items:center;border:1px solid #d1d5db;background:#f3f4f6;color:#6b7280;border-radius:12px;padding:1px 4px 1px 10px;font-size:12px;margin:0 0 8px}" +
     "#dwModal{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:13;display:flex;align-items:flex-start;justify-content:center;padding:14px;overflow:auto}" +
@@ -251,7 +254,23 @@
     var age = parseFloat(p.age); if (isFinite(age) && age >= 0 && age <= 120) chart.Age = age;
     var results = evaluate(rules(), { text: text, meds: meds, structured: chart, deltas: deltas }), sw = swResult(p, chart);
     if (sw) results.unshift(sw);
+    ssnmsResults(p, chart, meds).reverse().forEach(function (x) { results.unshift(x); });
     return { pid: p.id, text: text, results: results };
+  }
+  /* Serotonin syndrome / NMS screens (decline-rules.js evaluateSerotoninSyndrome / evaluateNMS). Text = admission note + latest saved daily note + today's draft; meds = chart meds + pasted list + the Meds tab;
+     vitals and CK come from the chart / pasted labs first, the text is the fallback. Returned as result objects the banner draws (x.ssnms carries the culprit meds, findings and suggested tests). */
+  function ssnmsResults(p, chart, meds) {
+    var DR = root.DeclineRules; if (!DR || !DR.evaluateSerotoninSyndrome || !p || p.status === "discharged") return [];
+    var notes = (p.notes || []).slice().sort(function (a, b) { return String(a.date || "") < String(b.date || "") ? 1 : -1; }), adm = p.admission || {},
+      text = [adm.raw || "", (notes[0] && notes[0].text) || "", (p.noteDraft && p.noteDraft.text) || ""].filter(Boolean).join("\n"),
+      all = [meds || "", (adm.meds || []).map(function (m) { return (m && m.name) || ""; }).join("\n"), adm.medsRaw || ""].filter(Boolean).join("\n"),
+      pn = { text: text, meds: all, vitals: { Temp: chart.Temp, HR: chart.HR, SBP: chart.SBP } }, labs = chart.CK != null ? { CK: chart.CK } : null, out = [];
+    [DR.evaluateSerotoninSyndrome(pn, labs), DR.evaluateNMS(pn, labs)].forEach(function (r) {
+      if (!r || !r.triggered) return; var R = (DR.SSNMS_RULES || {})[r.id] || {};
+      out.push({ idx: -1, ssnms: r, matches: r.findings.map(function (f) { return { kind: "combo", label: f }; }),
+        rule: { id: r.id + "-alert", title: (r.id === "ss" ? "🧠 " : "🌡 ") + r.title, enabled: true, severity: "high", watchFor: R.watchFor || "", action: R.action || "" } });
+    });
+    return out;
   }
   /* medication names as text: the notebook's pasted med list (string / array / {raw}) */
   function medText(p) {
@@ -270,10 +289,20 @@
   }
   function cardHtml(x) {
     var r = x.rule;
-    var cp = root.CIHI ? root.CIHI.rulePill(r) : "";
+    var cp = root.CIHI ? root.CIHI.rulePill(r) : "", sn = x.ssnms;
     return '<div class="dwcard ' + (r.severity === "high" ? "high" : "watch") + '"><b>' + esc(r.title) + '</b><span class="dwbadge">' + (r.severity === "high" ? "HIGH" : "WATCH") + "</span>" + (cp || (r.category === "cihi_harm" ? '<span class="dwcihi" title="CIHI Harm Prevention">CIHI Harm</span>' : "")) + (r.severity === "high" && root.ESCUI ? '<button class="sm no-print" style="margin-left:6px" onclick="event.stopPropagation();ESCUI.open(\'ward\')" title="Open the Ward Escalation / Transfer Check">Ward escalation check</button>' : "") + "<div>" +
       x.matches.map(function (m) { return '<span class="dwchip">Matched: ' + esc(m.label) + "</span>"; }).join("") + "</div>" +
-      (r.watchFor ? "<div><b>Watch:</b> " + esc(r.watchFor) + "</div>" : "") + (r.action ? "<div><b>Action:</b> " + esc(r.action) + "</div>" : "") + "</div>";
+      (sn ? ssnmsExtra(sn, "before") : "") + (r.watchFor ? "<div><b>Watch:</b> " + esc(r.watchFor) + "</div>" : "") + (r.action ? "<div><b>Action:</b> " + esc(r.action) + "</div>" : "") + (sn ? ssnmsExtra(sn, "after") : "") + "</div>";
+  }
+  var cmpOpen = false;
+  function ssnmsExtra(sn, where) {
+    var DR = root.DeclineRules;
+    if (where === "before") return '<div class="dwss"><b>Culprit medications detected:</b> ' + sn.culprits.map(function (m) { return '<span class="dwdrug' + (m.held ? " dwheld" : "") + '">' + esc(m.drug.charAt(0).toUpperCase() + m.drug.slice(1)) + (m.held ? " (held / missed)" : "") + "</span>"; }).join("") +
+      '<div style="font-size:12px;color:#7f1d1d">Triggered because: ' + esc(sn.why) + (sn.pathway ? " [" + esc(sn.pathway) + "]" : "") + "</div></div>";
+    var rows = (DR && DR.SSNMS_COMPARE) || [], isSs = sn.id === "ss";
+    return (sn.suggestTests && sn.suggestTests.length ? '<div class="dwss"><b>Suggested test:</b> ' + sn.suggestTests.map(esc).join(", ") + ' <span class="mut">(no recent CK found; tick it under Suggested tests &amp; workup to add it to Tests to review and the daily note)</span></div>' : "") +
+      '<details class="dwcmp" ' + (cmpOpen ? "open" : "") + ' ontoggle="DW.setCmp(this.open)"><summary>SS vs. NMS Bedside Differentiator</summary><table><tr><th></th><th' + (isSs ? ' class="hit"' : "") + '>Serotonin syndrome (SS)</th><th' + (isSs ? "" : ' class="hit"') + ">Neuroleptic malignant syndrome (NMS)</th></tr>" +
+      rows.map(function (r) { return "<tr><th>" + esc(r.k) + "</th><td" + (isSs ? ' class="hit"' : "") + ">" + esc(r.ss) + "</td><td" + (isSs ? "" : ' class="hit"') + ">" + esc(r.nms) + "</td></tr>"; }).join("") + "</table></details>";
   }
   function html(p) {
     var cur = last && p && last.pid === p.id && last.text === ((p.admission && p.admission.raw) || "") ? last : (last = compute(p)), res = cur.results;
@@ -354,6 +383,6 @@
     });
   }
   function attach(h) { host = Object.assign(host, h || {}); if (!document.getElementById("dwCss")) { var st = document.createElement("style"); st.id = "dwCss"; st.textContent = CSS; document.head.appendChild(st); } }
-  Object.assign(api, { results: function (p) { return compute(p).results; }, attach: attach, html: html, refresh: refresh, copy: copy, openEditor: openEditor, setCollapsed: setCollapsed, closeEditor: closeEditor });
+  Object.assign(api, { results: function (p) { return compute(p).results; }, ssnms: function (p) { return compute(p).results.filter(function (x) { return x.ssnms; }).map(function (x) { return x.ssnms; }); }, setCmp: function (v) { cmpOpen = !!v; }, attach: attach, html: html, refresh: refresh, copy: copy, openEditor: openEditor, setCollapsed: setCollapsed, closeEditor: closeEditor });
   root.DW = api;
 })(typeof window !== "undefined" ? window : globalThis);
