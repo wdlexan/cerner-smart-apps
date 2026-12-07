@@ -746,7 +746,7 @@ const FREE_LABS=[ // [pattern, name, unit, low, high]
   [/\begfr\b|\bgfr\b/i,'eGFR','mL/min/1.73m2',60,null],
   [/creatinine|\bcreat\b|\bcr\b/i,'Creatinine','umol/L',45,110],
   [/\burea\b|\bbun\b/i,'Urea','mmol/L',2.5,8],
-  [/glucose|\bbg\b/i,'Glucose','mmol/L',3.6,11],
+  [/glucose|\bglu\b|\bbg\b/i,'Glucose','mmol/L',3.6,11],
   [/(?:total )?bilirubin|\bt\.? ?bili\b|\bbili\b/i,'Bilirubin Total','umol/L',null,21],
   [/\balt\b/i,'ALT','U/L',null,40],
   [/\bast\b/i,'AST','U/L',null,40],
@@ -758,7 +758,8 @@ const FREE_LABS=[ // [pattern, name, unit, low, high]
   [/lactate|lactic acid/i,'Lactate','mmol/L',null,2],
   [/\binr\b/i,'INR','',null,1.2],
   [/\bptt\b|\baptt\b/i,'PTT','s',null,40],
-  [/troponin|\btrop\b/i,'Troponin','ng/L',null,null],
+  [/troponin(?:\s?[it])?|hs-?tn[it]|\btrop\b/i,'Troponin','ng/L',null,null],
+  [/(?:vitamin |vit\.? )?\bb-?12\b/i,'Vitamin B12','pmol/L',150,null],
   [/\btsh\b/i,'TSH','mU/L',0.3,4.5],
   [/ferritin/i,'Ferritin','ug/L',null,null],
   [/procalcitonin|\bpct\b/i,'Procalcitonin','ug/L',null,0.5],
@@ -786,6 +787,37 @@ function freeLabs(text,date){const out=[];if(!date)return out;
     {const sh=line.match(/^\s*(?:h(?:a)?emoglobin|hgb|hb|hg)\s*[:=]?\s*(\d+(?:\.\d+)?)\s*(g\s*\/\s*d?l)?(?:\s*(?:[(\[]?\s*\d+(?:\.\d+)?\s*[-–]\s*\d+(?:\.\d+)?\s*[)\]]?|low|high|critical|[lh]))*\s*$/i); // shorthand "hb 60" / "hg: 60 g/L (120-170)"
       if(sh){let v=parseFloat(sh[1]);if(/dl/i.test(sh[2]||'')||(v<30&&!sh[2]))v=Math.round(v*100)/10;out.push({name:'Hemoglobin',value:String(v),unit:'g/L',flag:labAutoFlag({name:'Hemoglobin',value:String(v),unit:'g/L'},LAB_SEX),date,time:'',src:'note'});return;}}
     if(found.length>=2||(found.length&&ua)||(found.length&&trend)){out.push(...found);if(ua)out.push({name:'Urinalysis',value:ua,unit:'',flag:/\d\+|positive|nitrite/i.test(ua)?'Abnormal':'',date,time:'',src:'note'});}});
+  return out;}
+/* ---- one-lab-per-line results in an admission note: "- WBC: 10.2 x 10^9/L", "* Hemoglobin 98 g/L", "• Cr: 180 umol/L (Baseline 82 umol/L)", "Troponin I 45 ng/L"
+   freeLabs needs 2+ labs on a line, so single lines were missed. Strips a leading bullet (- * •), allows an optional ":" / "=" before the number, takes the FIRST number,
+   and ignores a trailing unit, H/L flag, reference range and (parenthetical baseline). A line only counts if nothing else is left after those (so "K 20 mmol PO BID",
+   "Mg 2 g IV once", "Na 2 g diet" are plan/med text and are skipped). Conventional units (mg/dL, g/dL, ng/mL) are converted to SI. First value per test wins. ---- */
+const LL_UNIT='x?\\s*10\\s*[\\^*]\\s*\\d+\\s*\\/\\s*L|[µu]mol\\/L|mmol\\/L|[µu]g\\/L|ng\\/L|ng\\/mL|pmol\\/L|g\\/d?L|mg\\/d?L|mg\\/L|m?I?U\\/L|mEq\\/L|mL\\/min(?:\\/1\\.73\\s*m(?:2|²))?|%|sec|s';
+const LL_CONV={Hemoglobin:[['g/dl',10]],Glucose:[['mg/dl',1/18.016]],Creatinine:[['mg/dl',88.4]],Urea:[['mg/dl',0.357]],Calcium:[['mg/dl',0.2495]],Albumin:[['g/dl',10]],'Bilirubin Total':[['mg/dl',17.1]],Magnesium:[['mg/dl',0.4114]],Phosphate:[['mg/dl',0.3229]],Troponin:[['ng/ml',1000]]};
+function lineLabs(text,date){const out=[];if(!date)return out;
+  const NAME='('+FREE_LABS.map(x=>x[0].source).join('|')+')';
+  const RE=new RegExp('^'+NAME+'(?:\\s+(?:level|count))?\\s*[:=]?\\s*([<>≤≥]?\\s*\\d+(?:\\.\\d+)?)(?![\\d.:\\/])(.*)$','i');
+  const UNIT=new RegExp('^\\s*('+LL_UNIT+')(?![A-Za-z])','i');
+  String(text||'').split(/\r?\n/).forEach(raw=>{
+    const line=raw.replace(/^\s*(?:[-*•▪◦·]|\d+[.)])\s+/,'').replace(/^\s*[-*•▪◦·]\s*/,'').trim();
+    if(!line||line.length>160)return;
+    const m=line.match(RE);if(!m)return;
+    const def=FREE_LABS.find(x=>new RegExp('^(?:'+x[0].source+')$','i').test(m[1].trim()));if(!def||out.some(o=>o.name===def[1]))return;
+    let rest=m[3]||'';const flagTxt=(rest.match(/(?:^|[\s(,])(HH|LL|H|L|C|A|Critical High|Critical Low|Critical|High|Low|Abnormal)(?=[\s),.;]|$)/i)||[])[1]||'';
+    const arrow=/↑/.test(rest)?'High':/↓/.test(rest)?'Low':'';
+    let unit='';const um=rest.match(UNIT);if(um){unit=um[1].replace(/\s+/g,'');rest=rest.slice(um[0].length);}
+    rest=rest.replace(/\([^)]*\)|\[[^\]]*\]/g,' ')                                  // (Baseline 82 umol/L), (135-145), (H)
+      .replace(new RegExp('\\d+(?:\\.\\d+)?\\s*[-–]\\s*\\d+(?:\\.\\d+)?(?:\\s*(?:'+LL_UNIT+'))?','gi'),' ')   // bare reference range
+      .replace(/(?:^|\s)(?:HH|LL|H|L|C|A|Critical High|Critical Low|Critical|High|Low|Abnormal)(?=\s|$|[,.;])/gi,' ')
+      .replace(/[↑↓*]/g,' ').replace(/\b(?:on (?:admission|arrival|presentation|admit)|today|stat|at admission)\b/gi,' ');
+    if(/[A-Za-z0-9]/.test(rest.replace(/[\s,;.:]+/g,'')))return;                       // anything left = a plan / med line, not a result
+    let val=m[2].replace(/\s+/g,'').replace('≤','<').replace('≥','>');let num=parseFloat(val.replace(/[<>]/,''));
+    const conv=(LL_CONV[def[1]]||[]).find(c=>c[0]===unit.toLowerCase());
+    if(conv){num=Math.round(num*conv[1]*100)/100;val=String(num);}
+    else if(/^(?:mg\/d?l|g\/d?l|ng\/ml)$/i.test(unit)&&unit.toLowerCase()!==String(def[2]).toLowerCase())return;   // conventional unit we cannot convert: do not guess
+    else if(def[1]==='Hemoglobin'&&!unit&&num<30){num=Math.round(num*100)/10;val=String(num);}                       // "Hb 9.8" is g/dL
+    const base={name:def[1],value:val,unit:def[2]};const fl=slFlag(flagTxt)||arrow||labAutoFlag(base,LAB_SEX);
+    out.push({name:def[1],value:val,unit:def[2],flag:fl,date,time:'',src:'note'});});
   return out;}
 /* ---- eGFR from the admission note (single-digit and "eGFR 5" / "eGFR: 5" / "eGFR = 5" / "eGFR-5" / "(eGFR 5)" / "eGFR <15 mL/min" forms) ----
    Reads the whole note, case-insensitive. Mentions near baseline/prior/usual words are skipped; values in the Labs/Investigations section win,
@@ -1368,6 +1400,8 @@ function parseNote(text,opts){
   if(!problems.length&&opts&&opts.fullFallback&&!apLines.some(l=>l.trim()))problems=problemsFromAP([],'',all);   // no A&P header at all: scan the whole note for diagnosis lines
   const abx=ABX.filter(a=>a[1].test(all)).map(a=>a[0]);
   const meds=parseMeds((sec.meds||[]).join('\n'));let labs=parseLabs((sec.inv||[]).join('\n'));if(!labs.length)labs=parseLabs(all);if(!labs.length){const cp=typeof curP==='function'?curP():null;labs=freeLabs((sec.inv||[]).length?(sec.inv||[]).join('\n'):all,(cp&&cp.admitDate)||todayStr());}
+  {const cp=typeof curP==='function'?curP():null,dt=(cp&&cp.admitDate)||todayStr(),src=(sec.inv||[]).length?(sec.inv||[]).join('\n'):all;   /* bulleted / colon / full-name, one lab per line: add tests not already read */
+    let ex=lineLabs(src,dt);if(!ex.length&&(sec.inv||[]).length)ex=lineLabs(all,dt);ex.forEach(l=>{if(!labs.some(o=>slCanon(o.name)===l.name))labs.push(l);});}
   {const g=admGfr(all,(sec.inv||[]).join('\n'));if(g&&!labs.some(l=>/gfr/i.test(l.name)))labs.push({name:'eGFR',value:g.value,unit:'mL/min/1.73m2',flag:g.num<60?'Low':'',date:((typeof curP==='function'&&curP())||{}).admitDate||todayStr(),time:'',src:'note'});}
   const summary=[
     j('cc')&&('Reason for admission: '+trunc(j('cc'),200)),
