@@ -15,7 +15,7 @@
     { key: "aki", hint: "AKI: pre-renal / renal / post-renal, GN and AIN work-up, expected recovery, when to call nephrology",
       words: ["aki", "acute kidney", "creatinine", "renal failure", "kidney injury", "oliguri", "anuri", "low urine", "urine output", "hydronephro", "rhabdo", "glomerulonephritis", "interstitial nephritis", "ain\\b", "contrast nephro", "dialysis"] },
     { key: "acidbase", hint: "Acid-base: step-by-step ABG/VBG reading, anion gap, delta ratio, compensation, RTA type (urine AG, urine pH, K)",
-      words: ["acid base", "acidosis", "alkalosis", "anion gap", "abg", "vbg", "blood gas", "bicarb", "hco3", "low ph", "osmolar gap", "dka", "ketoacidosis", "kussmaul", "lactic acid", "rta\\b", "renal tubular", "tubular acidosis", "nagma", "normal anion gap", "non.?gap", "hyperchlor", "urine anion gap", "fanconi"] },
+      words: ["acid.?base", "acidosis", "alkalosis", "acidemia", "alkalemia", "hypercapni", "anion gap", "abg", "vbg", "blood gas", "bicarb", "hco3", "low ph", "osmolar gap", "dka", "ketoacidosis", "kussmaul", "lactic acid", "rta\\b", "renal tubular", "tubular acidosis", "nagma", "normal anion gap", "non.?gap", "hyperchlor", "urine anion gap", "fanconi"] },
     { key: "chf", hint: "Heart failure: NT-proBNP by age, diuretic plan, IV to PO switch, GDMT, amyloid clues, handout",
       words: ["chf", "heart failure", "hfref", "hfpef", "adhf", "fluid overload", "volume overload", "pulmonary edema", "pulmonary oedema", "bnp", "probnp", "diures", "furosemide", "lasix", "leg swelling", "edema", "oedema", "orthopnea", "pnd\\b", "gdmt", "entresto", "low ef", "reduced ef", "cardiomyopath", "amyloid"] },
     { key: "acs", hint: "NSTEMI: who needs DAPT and which, anticoagulation, cath vs medical, type 2 MI",
@@ -176,6 +176,7 @@
     if (an === "ca") return /mg\/dl/.test(u) || (!u && v > 5) ? v / 4.008 : v;
     if (an === "mg") return /mg\/dl/.test(u) ? v / 2.43 : /meq/.test(u) ? v / 2 : v;
     if (an === "po4") return /mg\/dl/.test(u) ? v / 3.097 : v;
+    if (an === "alb") return /g\/dl/.test(u) || (!u && v < 10) ? v * 10 : v;
     if (an === "hgb") return /g\/dl/.test(u) || (!u && v < 25) ? v * 10 : v;
     if (an === "trop") return /ng\/ml|ug\/l|µg\/l/.test(u) ? v * 1000 : v; // to ng/L
     if (an === "bili") return /mg\/dl/.test(u) ? v * 17.1 : v;
@@ -197,6 +198,9 @@
     ["lactate", "Lactate", "mmol/L", ["2524-7", "32693-4", "2518-9"], /lact(ate|ic)/i],
     ["bhb", "Beta-hydroxybutyrate", "mmol/L", ["53060-9"], /hydroxybutyrate|\bb.?ohb\b|\bbhb\b|serum ketones/i],
     ["ag", "Anion gap", "mmol/L", ["33037-3", "1863-0"], /anion gap/i],
+    ["agc", "Albumin-corrected anion gap", "mmol/L", [], /(?!)/],
+    ["cl", "Chloride", "mmol/L", ["2075-0", "2069-3", "2078-4"], /^chloride|\bcl\b/i],
+    ["alb", "Albumin", "g/L", ["1751-7", "2862-1", "61151-7"], /^albumin(?!.*(urine|ratio|csf))/i],
     ["pco2", "pCO2", "mmHg", ["2019-8", "2021-4", "11557-6"], /\bp[av]?\s?co2\b/i],
     ["ntbnp", "NT-proBNP", "ng/L", ["33762-6", "71425-3"], /nt.?pro.?bnp/i],
     ["bnp", "BNP", "ng/L", ["30934-4", "42637-9"], /^bnp|b.?type natri/i],
@@ -219,6 +223,16 @@
     for (const l of LABS) if (l[4].test(name.trim())) return l[0];
     return null;
   }
+  /* AG = Na - (Cl + HCO3), even when no "anion gap" is written; corrected AG = AG + 0.25 x (40 - albumin g/L).
+     Only fills what is missing, so a reported AG or a FHIR value always wins. `na` is the latest sodium (may come from another source). */
+  function deriveAG(L, na) {
+    const v = (k) => (L[k] && L[k][0] ? L[k][0].v : null);
+    const n = na != null ? na : v("na"), cl = v("cl"), hc = v("hco3");
+    if (!L.ag && n != null && cl != null && hc != null) L.ag = [{ v: n - (cl + hc), t: (L.hco3[0] || {}).t || 0, derived: true }];
+    const ag = v("ag"), alb = v("alb");
+    if (!L.agc && ag != null && alb != null) L.agc = [{ v: ag + 0.25 * (40 - alb), t: L.ag[0].t || 0, derived: true }];
+    return L;
+  }
   /* Turn FHIR Observations into { na:[{v,t,unit,flag}], … }, newest first, in SI units. */
   function labsFromObs(obsList) {
     const out = {};
@@ -231,7 +245,7 @@
       (out[k] = out[k] || []).push({ v: toSI(k, Number(q.value), q.unit || q.code), t, flag });
     });
     Object.values(out).forEach((a) => a.sort((x, y) => y.t - x.t));
-    return out;
+    return deriveAG(out);
   }
   /* Numbers typed or pasted in plain text: "Na 121", "K+ 6.1", "creat 240", "pH 7.21", "trop 85". Newest wins (first written). */
   const TYPED = [
@@ -243,14 +257,16 @@
     ["creat", /\b(?:cr|creat(?:inine)?)\s*(?:of|is|was|=|:)?\s*(\d{1,4}(?:\.\d{1,2})?)\b/i],
     ["glucose", /\b(?:glucose|bg|blood sugar|sugar|cbg|gluc)\s*(?:of|is|was|=|:)?\s*(\d{1,3}(?:\.\d)?)\b/i],
     ["ph", /\bph\s*(?:of|is|was|=|:)?\s*(7\.\d{1,2}|6\.\d{1,2})\b/i],
-    ["hco3", /\b(?:hco3-?|bicarb(?:onate)?)\s*(?:of|is|was|=|:)?\s*(\d{1,2}(?:\.\d)?)\b/i],
+    ["hco3", /\b(?:hco3-?|hco₃-?|bicarb(?:onate)?)\s*(?:of|is|was|=|:)?\s*(\d{1,2}(?:\.\d)?)\b/i],
     ["lactate", /\b(?:lactate|lactic(?: acid)?)\s*(?:of|is|was|=|:)?\s*(\d{1,2}(?:\.\d)?)\b/i],
     ["ntbnp", /\b(?:nt-?pro-?bnp|probnp)\s*(?:of|is|was|=|:)?\s*(\d{2,6})\b/i],
     ["bnp", /\bbnp\s*(?:of|is|was|=|:)?\s*(\d{2,5})\b/i],
     ["trop", /\b(?:hs-?)?trop(?:onin)?(?:\s*[it])?\s*(?:of|is|was|=|:)?\s*(\d{1,5}(?:\.\d{1,3})?)\b/i],
     ["bhb", /\b(?:beta.?hydroxybutyrate|b.?ohb|bhb|serum ketones)\s*(?:of|is|was|=|:)?\s*(\d{1,2}(?:\.\d{1,2})?)\b/i],
-    ["ag", /\b(?:anion gap|ag)\s*(?:of|is|was|=|:)?\s*(\d{1,2})\b/i],
-    ["pco2", /\bp[av]?\s?co2\s*(?:of|is|was|=|:)?\s*(\d{2,3})\b/i],
+    ["ag", /\b(?:anion[\s-]?gap|ag)\s*(?:of|is|was|=|:)?\s*(\d{1,2}(?:\.\d)?)\b/i],
+    ["cl", /\b(?:cl[-+]?|chloride)\s*(?:of|is|was|=|:)?\s*(\d{2,3})\b/i],
+    ["alb", /\b(?:albumin|alb)\s*(?:of|is|was|=|:)?\s*(\d{1,2}(?:\.\d)?)\b/i],
+    ["pco2", /\bp[av]?\s?co(?:2|₂)\s*(?:of|is|was|=|:)?\s*(\d{2,3}(?:\.\d)?)\b/i],
     ["bili", /\b(?:t\.?\s?bili|bili(?:rubin)?)\s*(?:of|is|was|=|:)?\s*(\d{1,3})\b/i],
     ["inr", /\binr\s*(?:of|is|was|=|:)?\s*(\d(?:\.\d{1,2})?)\b/i],
     ["hgb", /\b(?:hgb|hb|h(?:a)?emoglobin)\s*(?:of|is|was|=|:)?\s*(\d{1,3}(?:\.\d)?)\b/i],
@@ -266,6 +282,7 @@
       if (k === "creat" && v < 20) v *= 88.4;            // mg/dL written as 2.1
       if (k === "glucose" && v > 40) v /= 18;            // mg/dL
       if (k === "hgb" && v < 25) v *= 10;                // g/dL
+      if (k === "alb" && v < 10) v *= 10;                // g/dL
       if (k === "ca" && v > 5) v /= 4.008;               // mg/dL
       out[k] = [{ v, t: 0, typed: true }];
     });
@@ -274,7 +291,7 @@
     const base = /\bbaseline\s*(?:cr(?:eat(?:inine)?)?)?\s*(?:of|is|was|=|:|~)?\s*(\d{2,4})/i.exec(s);
     if (fromTo) out.creat = [{ v: +fromTo[2], t: 1, typed: true }, { v: +fromTo[1], t: 0, typed: true }];
     else if (base && out.creat) out.creat.push({ v: +base[1], t: 0, typed: true });
-    return out;
+    return deriveAG(out);
   }
 
   // ---- Lab rules: [tool, test(latest, series, labs) -> reason or ""] ----
@@ -296,12 +313,13 @@
       if (now.v >= 150) return [fmt("creat", now.v) + " (raised; no baseline found)", 1];
       return null;
     }],
-    ["acidbase", (L) => { const x = first(L, "ph"); return x && (x.v < 7.32 ? ["pH " + x.v.toFixed(2) + " (acidemia)", 3] : x.v > 7.48 ? ["pH " + x.v.toFixed(2) + " (alkalemia)", 2] : null); }],
-    ["acidbase", (L) => { const x = first(L, "hco3"); return x && (x.v < 18 ? [fmt("hco3", x.v) + " (low)", 2] : x.v > 32 ? [fmt("hco3", x.v) + " (high)", 1] : null); }],
-    ["acidbase", (L) => { const x = first(L, "ag"); return x && x.v > 16 ? [fmt("ag", x.v) + " (high anion gap)", 2] : null; }],
+    ["acidbase", (L) => { const x = first(L, "ph"); return x && (x.v < 7.35 ? ["pH " + x.v.toFixed(2) + " (acidemia)", x.v < 7.32 ? 3 : 2] : x.v > 7.45 ? ["pH " + x.v.toFixed(2) + " (alkalemia)", 2] : null); }],
+    ["acidbase", (L) => { const x = first(L, "hco3"); return x && (x.v < 22 ? [fmt("hco3", x.v) + " (low)", x.v < 18 ? 2 : 1.5] : x.v > 28 ? [fmt("hco3", x.v) + " (high)", x.v > 32 ? 1.5 : 1] : null); }],
+    ["acidbase", (L) => { const x = first(L, "ag"); return x && x.v > 14 ? [fmt("ag", x.v) + (x.derived ? " (calculated Na - Cl - HCO3; high anion gap)" : " (high anion gap)"), x.v > 16 ? 2 : 1.5] : null; }],
+    ["acidbase", (L) => { const x = first(L, "agc"), a = first(L, "ag"); return x && x.v > 14 && !(a && a.v > 14 && Math.abs(a.v - x.v) < 0.05) ? [fmt("agc", x.v) + " (high; corrected for albumin)", x.v > 16 ? 2 : 1.5] : null; }],
     ["acidbase", (L) => { const x = first(L, "bhb"); return x && x.v >= 3 ? [fmt("bhb", x.v) + " (ketoacidosis?)", 3] : null; }],
     ["dm", (L) => { const x = first(L, "bhb"); return x && x.v >= 1.5 ? [fmt("bhb", x.v) + (x.v >= 3 ? " (DKA range)" : " (ketosis)"), x.v >= 3 ? 3 : 2] : null; }],
-    ["acidbase", (L) => { const x = first(L, "pco2"); return x && (x.v > 50 ? [fmt("pco2", x.v) + " (high: hypercapnia)", 2] : null); }],
+    ["acidbase", (L) => { const x = first(L, "pco2"); return x && (x.v > 45 ? [fmt("pco2", x.v) + " (high: hypercapnia)", x.v > 50 ? 2 : 1.5] : x.v < 35 ? [fmt("pco2", x.v) + " (low: hypocapnia)", 1.5] : null); }],
     ["inf", (L) => { const x = first(L, "lactate"); return x && x.v > 2 ? [fmt("lactate", x.v) + " (raised: sepsis or hypoperfusion?)", x.v >= 4 ? 3 : 2] : null; }],
     ["chf", (L) => { const x = first(L, "ntbnp"); return x && x.v > 900 ? [fmt("ntbnp", x.v) + " (raised)", x.v > 1800 ? 3 : 2] : null; }],
     ["chf", (L) => { const x = first(L, "bnp"); return x && x.v > 300 ? [fmt("bnp", x.v) + " (raised)", 2] : null; }],
@@ -341,7 +359,12 @@
       if (s.reasons.some((r) => r.text === reason)) return;
       s.score += w; s.reasons.push({ text: reason, src });
     };
-    const L = facts.labs || {};
+    const L = Object.assign({}, facts.labs || {});
+    if (facts.text) { // Data priority: chart (FHIR) values first; numbers in the pasted note only fill what the chart lacks
+      const T = labsFromText(facts.text);
+      ["ph", "pco2", "hco3", "cl", "alb", "ag", "bhb"].forEach((k) => { if (!L[k] && T[k]) L[k] = T[k]; });
+      deriveAG(L, L.na ? null : (T.na && T.na[0] ? T.na[0].v : null));
+    } else deriveAG(L);
     LAB_RULES.forEach(([key, fn]) => { const r = fn(L); if (r) add(key, r[0], r[1], "lab"); });
     // problems / diagnoses
     (facts.conditions || []).forEach((c) => { const h = topicHits(c); Object.keys(h).forEach((k) => add(k, "Problem: " + c, 2.5, "problem")); });
@@ -365,6 +388,6 @@
     return suggest({ labs, text, textLabel: "You typed" });
   }
 
-  const api = { suggest, ask, topicHits, labsFromObs, labsFromText, toSI, TOPICS, HINT, LAB };
+  const api = { suggest, ask, topicHits, labsFromObs, labsFromText, deriveAG, toSI, TOPICS, HINT, LAB };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.TKSuggestRules = api;
 })(typeof window !== "undefined" ? window : this);

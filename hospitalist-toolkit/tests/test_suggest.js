@@ -74,6 +74,35 @@ const many = Array.from({ length: 12 }, (_, i) => "Drug" + i + " 10 mg");
 ok("12 meds -> deprescribing", keys(R.suggest({ meds: many })).includes("deprx"));
 ok("urine creatinine ignored", !R.labsFromObs([obs("zz", 9000, "umol/L", 0, "Creatinine urine")]).creat);
 
+// ---- acid-base: inline and Key: Value formats, derived anion gap, broadened triggers ----
+const abInline = "Admission labs:\npH 7.14, pCO2 52 mmHg, pO2 68 mmHg, HCO3 17 mmol/L, Lactate 2.8 mmol/L\nNa 136 mmol/L, K 4.9 mmol/L, Cl 105 mmol/L, HCO3 17 mmol/L\nAlbumin 28 g/L";
+const abKV = "pH: 7.14\npCO2: 52\nHCO3: 17\nNa: 136\nCl: 105\nAlbumin: 28";
+const noteSug = (t) => R.suggest({ labs: {}, text: t, textLabel: "Recent note mentions" });
+[["inline", abInline], ["Key: Value", abKV]].forEach(([n, t]) => {
+  const L2 = R.labsFromText(t);
+  ok(n + ": AG derived 136-(105+17)=14", L2.ag && Math.round(L2.ag[0].v) === 14, JSON.stringify(L2.ag));
+  ok(n + ": corrected AG 14+0.25*(40-28)=17", L2.agc && Math.round(L2.agc[0].v) === 17, JSON.stringify(L2.agc));
+  const sg = noteSug(t), ab = sg.find((x) => x.key === "acidbase");
+  ok(n + ": pasted note suggests Acid-base first", sg[0] && sg[0].key === "acidbase", sg.map((x) => x.key));
+  ok(n + ": reason shows corrected AG", ab && /corrected for albumin/.test(ab.reasons.map((x) => x.text).join()), ab && JSON.stringify(ab.reasons));
+});
+ok("explicit AG wins over derived", R.labsFromText("Na 140 Cl 100 HCO3 20 anion gap 25").ag[0].v === 25);
+ok("no albumin -> no corrected AG", !R.labsFromText("Na 136 Cl 105 HCO3 17").agc);
+ok("albumin g/dL converted", R.labsFromText("albumin 2.8 g/dL").alb[0].v === 28);
+ok("PaCO2 / PvCO2 parsed", R.labsFromText("PaCO2 52").pco2[0].v === 52 && R.labsFromText("PvCO2: 60").pco2[0].v === 60);
+ok("Bicarbonate parsed", R.labsFromText("Bicarbonate 17").hco3[0].v === 17);
+const one = (labs) => R.suggest({ labs }).some((x) => x.key === "acidbase");
+const mk = (o) => { const L3 = {}; Object.keys(o).forEach((k) => (L3[k] = [{ v: o[k], t: 0 }])); return L3; };
+ok("pH 7.34 triggers", one(mk({ ph: 7.34 })) && one(mk({ ph: 7.46 })));
+ok("pH 7.40 does not", !one(mk({ ph: 7.40 })));
+ok("PaCO2 46 / 34 trigger, 40 does not", one(mk({ pco2: 46 })) && one(mk({ pco2: 34 })) && !one(mk({ pco2: 40 })));
+ok("HCO3 21 / 29 trigger, 24 does not", one(mk({ hco3: 21 })) && one(mk({ hco3: 29 })) && !one(mk({ hco3: 24 })));
+ok("AG 15 triggers, 14 does not", one(mk({ ag: 15 })) && !one(mk({ ag: 14 })));
+ok("normal gas + lytes does not trigger", !noteSug("pH 7.40, pCO2 40, HCO3 24, Na 140, Cl 104, Albumin 40").some((x) => x.key === "acidbase"));
+["acidosis", "alkalosis", "acid-base", "anion gap", "DKA", "ketoacidosis", "hypercapnia", "ABG", "VBG"].forEach((w) =>
+  ok("text '" + w + "' triggers", noteSug("Plan: review " + w + " today").some((x) => x.key === "acidbase")));
+ok("FHIR value wins over note text", (() => { const sg = R.suggest({ labs: mk({ ph: 7.40 }), text: "pH 7.14" }); const a = sg.find((x) => x.key === "acidbase"); return !a || !/7\.14/.test(a.reasons.map((x) => x.text).join()); })());
+
 // ---- every topic points at a real toolkit tab ----
 const shell = require("fs").readFileSync(__dirname + "/../shell.js", "utf8");
 const tabKeys = Array.from(shell.matchAll(/\{ key: "([a-z0-9]+)"/g)).map((m) => m[1]);
