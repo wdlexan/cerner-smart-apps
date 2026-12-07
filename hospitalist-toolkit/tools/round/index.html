@@ -186,8 +186,9 @@ table.mt tr.mchg td{background:#fdecea}
 <script src="../../js/dx-notebook.js?v=20261204n"></script>
 <script src="../../js/cmg-proxy.js?v=20261204g"></script>
 <script src="../../js/med-classes.js?v=20261205j"></script>
-<script src="../../js/test-suggest.js?v=20261207h"></script>
-<script src="../../js/treatment-suggest.js?v=20261207i"></script>
+<script src="../../js/acid-base-engine.js?v=20261207k"></script>
+<script src="../../js/test-suggest.js?v=20261207k"></script>
+<script src="../../js/treatment-suggest.js?v=20261207k"></script>
 <script src="../../js/learned-rules.js?v=20261207i"></script>
 <script src="../../js/test-groups.js?v=20261205j"></script>
 <script src="../../js/test-abbrev.js?v=20261205j"></script>
@@ -3873,7 +3874,7 @@ function tsCtx(p){const ta=document.querySelector('[data-b="noteDraft.text"]');c
   ((fd&&fd.meds)||[]).forEach(r=>{const s=String(r&&r.status||'').toLowerCase();if(s&&s!=='active'&&s!=='intended')return;const cc=r.medicationCodeableConcept;const n=cc&&(cc.text||((cc.coding||[])[0]||{}).display)||(r.medicationReference&&r.medicationReference.display);if(n)names.push(n);});
   let nms=null;try{if(window.DW&&DW.ssnms)nms=DW.ssnms(p).find(x=>x.id==='nms')||null;}catch(e){}   // NMS screen from the 24h Watch banner (same text, meds, vitals and CK), so the CK suggestion matches the alert
   const gcl=[];((p.admission&&p.admission.meds)||[]).forEach(m=>{if(m&&m.name)gcl.push(m.name);});((fd&&fd.meds)||[]).forEach(r=>{const cc=r&&r.medicationCodeableConcept;const n=cc&&(cc.text||((cc.coding||[])[0]||{}).display)||(r&&r.medicationReference&&r.medicationReference.display);if(n)gcl.push(n);});   // every med incl. held / stopped: a held steroid is itself a trigger
-  return {labs,vitals:vit,text:note+'\n'+probs,pmhx:pm,meds:names,abx:(p.abx||[]).map(a=>a.drug),nms,gcHist:gcl.join('\n')+'\n'+pm+'\n'+((p.admission&&p.admission.raw)||'')};}
+  return {labs,vitals:vit,abManual:(window.AcidBase&&AcidBase.loadManual())||null,text:note+'\n'+probs,pmhx:pm,meds:names,abx:(p.abx||[]).map(a=>a.drug),nms,gcHist:gcl.join('\n')+'\n'+pm+'\n'+((p.admission&&p.admission.raw)||'')};}
 function tsPanel(p){let items=[];try{if(window.TS)items=TS.suggest(tsCtx(p));}catch(e){items=[];}
   try{if(window.LR)items=LR.mergeGroups(items.concat(LR.surface('tests',lrText(p),items)));}catch(e){}TS_CUR=items;
   setTimeout(()=>{tsFhirLoad(p);tsInd();},0);
@@ -3958,6 +3959,10 @@ function txPanel(p){let items=[],cx=null;try{if(window.TX){cx=txCtx(p);items=TX.
   const rows=items.map((it,i)=>{const m=txFind(p,it);const grp=it.group!==g?(g=it.group,gHead(TX_GRP.find(x=>x.name===it.group))):'';const why=TX.whyText(it);
     return grp+`<label class="tsr txr" title="${esc(it.action+' — '+why)}"><input type="checkbox" ${m?'checked':''} onchange="txTick(${i},this.checked)"><b class="tsn">${esc(it.name)}</b><span class="txws">${it.why.map(w=>`<span class="txw${w.amb?' amb':''}">${esc(w.t)}</span>`).join('')}</span>${it.learned?lrPill(it):''}${m?'<span class="tsok">✓ In Plan</span>':''}</label>`;}).join('');
   return `<details class="tsp txp" ${op?'open':''} ontoggle="MOPEN.tx=this.open"><summary>Suggested treatments &amp; orders <span class="badge amb">${items.length}</span>${done?` <span class="badge grn">${done} in Plan</span>`:''}<button type="button" class="tsall" onclick="event.preventDefault();event.stopPropagation();txAll(${done===items.length?'false':'true'})">${done===items.length?'Clear all':'Select all ('+items.length+')'}</button>${lrBtn()}</summary><div class="tsgrid">${rows}</div><div class="tsw" style="margin-top:4px">Rule-based decision support from the labs, vitals, meds, allergies and this note — check local protocols and doses. Ticking adds the treatment as a line in today’s Plan; it does not place an order.</div></details>`;}
+/* Live sync from the Acid-Base tab: it writes localStorage tk_active_acid_base_result and posts {type:'tk_acid_base_result',payload}; either one re-renders both suggestion panels (the engine reads the stored result in tsCtx). */
+(function(){const K=window.AcidBase&&AcidBase.STORE_KEY;if(!K)return;let t=null;const go=()=>{clearTimeout(t);t=setTimeout(()=>{try{tsRefresh();}catch(e){}try{txRefresh();}catch(e){}},150);};
+window.addEventListener('storage',e=>{if(e.key===K||e.key===null)go();});
+window.addEventListener('message',e=>{if(e.origin!==location.origin||!e.data||e.data.type!=='tk_acid_base_result')return;try{if(e.data.payload)AcidBase.saveManual(e.data.payload);else AcidBase.clearManual();}catch(_){}go();});})();
 function txRefresh(){const w=document.getElementById('txWrap'),p=curP();if(!w||!p||!window.TX)return;const open=w.querySelector('details');if(open)MOPEN.tx=open.open;w.innerHTML=txPanel(p);txInd();}
 function txInd(){document.querySelectorAll('#txWrap input[data-txg]').forEach(c=>{c.indeterminate=c.dataset.st==='some';});}
 /* one item on/off; returns 'added' | 'removed' | '' (already as asked) */

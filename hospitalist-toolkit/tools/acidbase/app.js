@@ -67,9 +67,26 @@ function medClasses() { return R.classifyMeds(state.f ? state.f.medNames : []); 
 
 /* ---- drawing ---- */
 function tile(k, big, s, cls) { return `<div class="tile ${cls || ""}"><div class="k">${esc(k)}</div><div class="big">${big == null || big === "" ? "–" : esc(big)}</div><div class="s">${s || ""}</div></div>`; }
+/* Live sync to the Rounding notebook (js/acid-base-engine.js): when the user has typed values (not a made-up patient), broadcast them via localStorage tk_active_acid_base_result + postMessage to the sibling frames;
+   with nothing typed the result is cleared. The notebook recomputes the disorders from these values, so a manually found problem (osmolar gap, albumin-corrected HAGMA ...) shows in its Suggested tests / treatments. */
+function broadcastAcidBase(m, out) {
+  try {
+    const AB = window.AcidBase; if (!AB) return;
+    const t = typed(), sample = $("testsel") && $("testsel").value;
+    let payload = null;
+    if (!sample && MF.some((k) => t[k] != null)) {
+      const v = m.v;
+      payload = AB.makePayload({ pH: v.pH, pCO2: v.pCO2, Na: v.Na, K: v.K, Cl: v.Cl, HCO3: v.HCO3 != null ? v.HCO3 : v.tCO2, Albumin: v.albumin, Glucose: v.glucose, Lactate: v.lactate, Cr: v.creatinine, Osm: v.osm, Urea: v.urea, Ethanol: v.ethanol, BHB: v.bhb }, { source: "typed" });
+      AB.saveManual(payload);
+    } else AB.clearManual();
+    const w = window.parent;
+    if (w && w !== window) for (let i = 0; i < w.frames.length; i++) { const f = w.frames[i]; if (f !== window) { try { f.postMessage({ type: "tk_acid_base_result", payload }, location.origin); } catch (e) {} } }
+  } catch (e) {}
+}
 function draw() {
   const m = merged(), v = m.v, meds = medClasses(), out = R.interpret(v, meds), d = out.derived;
   state.last = { m, out, meds };
+  broadcastAcidBase(m, out);
   // inputs: chart values as placeholders
   const t = typed();
   MF.forEach((k) => { const el = $("m-" + k), c = m.chart[k]; el.placeholder = c ? fmt(k, c.v) : ""; el.title = c ? "Chart: " + fmt(k, c.v) + " (" + fmtDT(c.t) + (c.shown && c.shown.trim() !== fmt(k, c.v) ? ", reported " + c.shown : "") + ")" : ""; el.classList.toggle("typed", t[k] != null); });

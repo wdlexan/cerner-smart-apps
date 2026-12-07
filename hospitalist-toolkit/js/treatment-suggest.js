@@ -7,8 +7,9 @@
 (function(root){
 'use strict';
 if(!root.TS&&typeof require==='function'){try{require('./test-suggest.js');}catch(e){}}
+if(!root.AcidBase&&typeof require==='function'){try{require('./acid-base-engine.js');}catch(e){}}
 var TS=root.TS;
-var G={endo:'Endocrine & steroids',meds:'Medication holds & renal adjustments',fluids:'Fluids, sepsis & electrolytes',resp:'Respiratory & antimicrobials',card:'Cardiac & VTE prophylaxis',dem:'Dementia / delirium',acid:'Acid-base'};
+var G={endo:'Endocrine & steroids',meds:'Medication holds & renal adjustments',fluids:'Fluids, sepsis & electrolytes',resp:'Respiratory & antimicrobials',card:'Cardiac & VTE prophylaxis',dem:'Dementia / delirium',acid:'ACID-BASE & ELECTROLYTES'};
 var GROUPS=[G.meds,G.fluids,G.resp,G.card,G.endo,G.dem,G.acid];
 function num(v){var x=parseFloat(String(v==null?'':v).replace(/^[<>]=?/,''));return isNaN(x)?null:x;}
 function has(t,re){return TS?TS.has(t,re):re.test(String(t||''));}
@@ -92,13 +93,9 @@ function suggest(ctx){
     if(hypot)wa.push(pill(bpTxt,true));if(lowNa)wa.push(pill('Na '+NAs.v,true));if(lowGlu)wa.push(pill('Glucose '+GLU.v,true));
     if(iv)add('ai-iv-hydrocortisone',G.endo,'Stress-dose IV hydrocortisone 100 mg IV stat, then 50 mg IV q8h (or IV methylprednisolone if preferred)',wa);
     else add('ai-oral-prednisone',G.endo,'Stress-dose oral prednisone 20–40 mg PO daily',wa);}
-  // ---- Acid-base (TS.acidBase: anion gap from parsed Na / Cl / HCO3, albumin-corrected when albumin is present); action text only in the note
-  var AB=TS.acidBase?TS.acidBase(labs,text):null;
-  if(AB){
-    if(AB.hagma)add('ab-hagma',G.acid,'Treat underlying cause of HAGMA (IV fluids/dextrose for starvation/alcoholic ketosis, sepsis/perfusion resuscitation, or DKA insulin protocol)',[pill('HAGMA: AG '+AB.ag,true)]);
-    if(AB.mixed)add('ab-mixed',G.acid,'Isotonic 0.9% NaCl resuscitation + potassium repletion to correct chloride-depletion metabolic alkalosis alongside HAGMA',[pill('Mixed HAGMA + Met Alkalosis',true)]);
-    if(AB.severe&&(AB.nagma||renalLow||crRise))add('ab-bicarb',G.acid,'Consider isotonic sodium bicarbonate infusion if pH < 7.15–7.20 and severe AKI/NAGMA',[pill(AB.ph!=null&&AB.ph<7.20?'Severe acidemia: pH '+AB.ph:'Severe acidemia: HCO3 '+AB.hco3,true)]);
-    if(AB.resp)add('ab-resp',G.acid,'Target SpO2 88–92%, optimize bronchodilators, and assess for BiPAP / NIV',[pill('Resp acidosis: pCO2 '+AB.pco2+', pH '+AB.ph,true)]);}
+  // ---- Acid-base: js/acid-base-engine.js (window.AcidBase): labs + a fresh manual result from the Acid-Base tab (ctx.abManual); clean action text, group "ACID-BASE & ELECTROLYTES"
+  try{var ABE=root.AcidBase;if(ABE){var abr=ABE.analyzeFromLabList(labs,{text:text,manual:ctx.abManual,aki:!!(renalLow||crRise)});
+    abr.suggestedTreatments.forEach(function(t){add(t.key,G.acid,t.action,t.why.map(function(w){return pill(w.t,w.amb);}));});}}catch(e){}
   // ---- Dementia / cognitive decline / delirium (same trigger as the workup rules in js/test-suggest.js); action text only, no prefix or rationale in the note line
   if(TS.DEM_RE&&has(text+'\n'+pm,TS.DEM_RE)){
     add('dem-hold-deliriogenic',G.dem,'Review & hold deliriogenic meds (anticholinergics, benzodiazepines, sedatives)',[pill('Dementia / delirium',false)]);
