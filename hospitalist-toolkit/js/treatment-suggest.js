@@ -2,7 +2,7 @@
    TX.suggest(ctx) -> [{key,group,name,action,why:[{t,amb}]}]  (one item per drug for the hold rules; `why` = the trigger pills: amb = a measured abnormal value, otherwise grey)
    ctx = {labs:[{name,value,unit,flag,date,time}], vitals:{sbp,dbp,hr,spo2}, text (note + problems + admission note + imaging), pmhx, meds:[name] (active home + inpatient + FHIR),
           abx:[name], allergies (string), age, sex, vte (VTE plan text), held:[item keys the user already ticked]}
-   TX.noteLine(item) -> "- Treat: <action> (<triggers>)";  TX.planSync(text,line,on,planMade) -> {text,res,planMade} puts / removes ONE line in the Plan section of a daily note, never twice.
+   TX.noteLine(item) -> "- <action>" (no prefix, no trigger text);  TX.planSync(text,line,on,planMade) -> {text,res,planMade} puts / removes ONE line in the Plan section of a daily note, never twice.
    Reuses TS.series / TS.has (labs normalised, negation-aware text match). Unverified decision support: thresholds are the user's rules; check local protocols. */
 (function(root){
 'use strict';
@@ -79,7 +79,7 @@ function suggest(ctx){
   return items;
 }
 function whyText(it){return (it.why||[]).map(function(w){return w.t;}).join('; ');}
-function noteLine(it){var w=whyText(it);return '- Treat: '+String(it.action||it.name).replace(/\s+/g,' ').trim()+(w?' ('+w+')':'');}
+function noteLine(it){return '- '+String(it.action||it.name).replace(/\s+/g,' ').trim();}   // label only: the trigger pills stay in the panel, never in the note
 /* ---- Plan section of a daily note (plain text, "\n" lines) ---- */
 var PLAN_H=/^\s*(?:#{1,3}\s*)?\**(?:plan|a\s*&\s*p|a\/p|assessment\s*(?:and|&|\/)\s*plan|impression\s*(?:and|&|\/)\s*plan)\**\s*:?\s*$/i,
     PLAN_WHOLE=/a\s*&\s*p|a\/p|assessment|impression/i,

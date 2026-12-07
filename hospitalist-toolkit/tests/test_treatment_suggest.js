@@ -74,7 +74,7 @@ ok("items come out in group order", gi.every((v, i) => i === 0 || gi[i - 1] <= v
 // ---- note line + Plan insertion ----
 const it = find(TX.suggest({ meds: ["Ramipril"], labs: [lab("eGFR", 24)], vitals: {}, text: "" }), "hold-acearb-ramipril");
 const line = TX.noteLine(it);
-ok("note line format", line === "- Treat: Hold ramipril (AKI: eGFR 24)", line);
+ok("note line = bare label, no Treat: prefix, no trigger text", line === "- Hold ramipril", line);
 let s = TX.planSync("S: tired\nO: BP 92/58\n\nPlan:\n- Monitor Cr", line, true, false);
 ok("goes under the existing Plan: heading", s.text === "S: tired\nO: BP 92/58\n\nPlan:\n- Monitor Cr\n" + line, JSON.stringify(s.text));
 let s2 = TX.planSync(s.text, line, true, s.planMade);
@@ -84,8 +84,8 @@ ok("unticking removes exactly that line", s3.text === "S: tired\nO: BP 92/58\n\n
 let n1 = TX.planSync("S: tired\nO: BP 92/58", line, true, false);
 ok("no Plan heading -> one is created at the end", n1.text === "S: tired\nO: BP 92/58\n\nPlan:\n" + line + "\n" && n1.planMade === true, JSON.stringify(n1.text));
 let n2 = TX.planSync(n1.text, TX.noteLine({ action: "Target SpO2 88–92%", why: [] }), true, n1.planMade);
-ok("second tick joins the same Plan block", (n2.text.match(/Plan:/g) || []).length === 1 && /Hold ramipril[^\n]*\n- Treat: Target SpO2 88–92%/.test(n2.text), JSON.stringify(n2.text));
-let n3 = TX.planSync(TX.planSync(n2.text, line, false, true).text, "- Treat: Target SpO2 88–92%", false, true);
+ok("second tick joins the same Plan block", (n2.text.match(/Plan:/g) || []).length === 1 && /- Hold ramipril\n- Target SpO2 88–92%/.test(n2.text), JSON.stringify(n2.text));
+let n3 = TX.planSync(TX.planSync(n2.text, line, false, true).text, "- Target SpO2 88–92%", false, true);
 ok("unticking everything removes the Plan heading we created", n3.text === "S: tired\nO: BP 92/58" && n3.planMade === false, JSON.stringify(n3.text));
 let n4 = TX.planSync("# AKI: fluids\n  S:\n\nPlan:\n- Hold nephrotoxins\n\nDisposition:\n- Home Friday", line, true, false);
 ok("insert stops before the next heading (Disposition:)", n4.text.indexOf(line) < n4.text.indexOf("Disposition:") && n4.text.indexOf(line) > n4.text.indexOf("Hold nephrotoxins"), JSON.stringify(n4.text));
@@ -95,5 +95,6 @@ let n6 = TX.planSync("Plan:\n- Hold nephrotoxins", line, true, false);
 let n7 = TX.planSync(n6.text, line, false, false);
 ok("a hand-written Plan heading is never deleted", /^Plan:\n- Hold nephrotoxins$/.test(n7.text), JSON.stringify(n7.text));
 
+ok("noteLine never carries the pills", !/\(|Treat:/.test(TX.noteLine(find(TX.suggest({ meds: [], labs: [], vitals: { spo2: 86 }, pmhx: "COPD", text: "COPD exacerbation wheezes" }), "copd-spo2"))));
 console.log(fail ? "\n" + fail + " FAILED" : "\nall passed");
 process.exit(fail ? 1 : 0);

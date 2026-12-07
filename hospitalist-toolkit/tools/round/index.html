@@ -186,7 +186,7 @@ table.mt tr.mchg td{background:#fdecea}
 <script src="../../js/cmg-proxy.js?v=20261204g"></script>
 <script src="../../js/med-classes.js?v=20261205j"></script>
 <script src="../../js/test-suggest.js?v=20261207a"></script>
-<script src="../../js/treatment-suggest.js?v=20261207f"></script>
+<script src="../../js/treatment-suggest.js?v=20261207g"></script>
 <script src="../../js/test-groups.js?v=20261205j"></script>
 <script src="../../js/test-abbrev.js?v=20261205j"></script>
 <script src="../../js/cihi-pearls.js?v=20261204p"></script>
@@ -3898,15 +3898,15 @@ async function tsFhirLoad(p){const e=TSFD[p.id];if(e&&(e.loading||Date.now()-e.t
 document.addEventListener('input',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.b==='noteDraft.text'){clearTimeout(tsRefresh.t);tsRefresh.t=setTimeout(tsRefresh,500);}});
 /* ---- end Suggested tests & workup ---- */
 /* ---- Suggested treatments & orders under Suggested tests & workup (rules in ../../js/treatment-suggest.js, window.TX). Same card / group / tick model as the tests panel.
-   Nothing is stored apart from the note itself: ticking appends ONE "- Treat: <action> (<triggers>)" line to the Plan section of today's draft (p.noteDraft.text; "Plan:" is created at the end when the note has none,
-   p.noteDraft.txPlanMade remembers that so unticking the last line removes it again). A row is ticked when its "- Treat: <action>" line is in the draft, so ticking twice never duplicates and deleting the line by hand unticks it.
+   Nothing is stored apart from the note itself: ticking appends ONE "- <label>" line (no prefix, no trigger text; the trigger pills stay on the panel row) to the Plan section of today's draft (p.noteDraft.text; "Plan:" is created at the end when the note has none,
+   p.noteDraft.txPlanMade remembers that so unticking the last line removes it again). A row is ticked when its "- <label>" line is in the draft, so ticking twice never duplicates and deleting the line by hand unticks it.
    Data priority: live Cerner meds / labs first (TSFD, via tsCtx), then the pasted admission note; fd.allergies / fd.conditions (AllergyIntolerance / Condition) are used when the shell supplies them. ---- */
 let TX_CUR=[],TX_GRP=[];
 function txNote(p){const ta=document.querySelector('[data-b="noteDraft.text"]');return ta?ta.value:((p.noteDraft||{}).text||'');}
-function txFind(p,it){const pre='- Treat: '+it.action;return txNote(p).split('\n').find(l=>{const t=l.trim();return t===pre||t.startsWith(pre+' (');});}   // the note's own line for this item (its trigger text may be older)
+function txFind(p,it){const a='- '+it.action,old='- Treat: '+it.action;return txNote(p).split('\n').find(l=>{const t=l.trim();return t===a||t===old||t.startsWith(old+' (');});}   // the note's own line for this item: "- <label>" (earlier versions wrote "- Treat: <label> (<triggers>)", still recognised so it can be unticked)
 function txCtx(p){const c=tsCtx(p),a=p.admission||{},fe=TSFD[p.id],fd=fe&&fe.fd,nm=r=>{const cc=r&&r.code;return cc&&(cc.text||((cc.coding||[])[0]||{}).display)||'';};
   const imp=(p.imaging||[]).map(x=>x&&(x.impression||'')).join('\n');let al=(p.basics&&p.basics.allergies)||'';((fd&&fd.allergies)||[]).forEach(r=>{const n=nm(r);if(n)al+=(al?'; ':'')+n;});
-  const held=[];txNote(p).split('\n').forEach(l=>{const m=l.match(/^\s*-\s*Treat:\s*Review (\w+) dose \/ hold/);if(m)held.push('hold-doac-'+m[1].toLowerCase());});
+  const held=[];txNote(p).split('\n').forEach(l=>{const m=l.match(/^\s*-\s*(?:Treat:\s*)?Review (\w+) dose \/ hold/);if(m)held.push('hold-doac-'+m[1].toLowerCase());});
   return Object.assign(c,{text:c.text+'\n'+(a.raw||'')+'\n'+(a.summary||'')+'\n'+imp+'\n'+((fd&&fd.conditions)||[]).map(nm).join('\n'),allergies:al,age:p.age,sex:p.sex,vte:(p.basics&&p.basics.vte)||'',held});}
 function txPanel(p){let items=[];try{if(window.TX)items=TX.suggest(txCtx(p));}catch(e){items=[];}TX_CUR=items;
   setTimeout(txInd,0);
@@ -3917,7 +3917,7 @@ function txPanel(p){let items=[];try{if(window.TX)items=TX.suggest(txCtx(p));}ca
     return `<div class="tsg"><label class="tsgl" title="${st==='all'?'Remove this whole group from today’s Plan':'Add every treatment in this group to today’s Plan'}"><input type="checkbox" data-txg="${gi}" data-st="${st}" ${st==='all'?'checked':''} aria-label="Select all: ${esc(G.name)}" onchange="txGroup(${gi},this.checked)"> ${esc(G.name)} <span class="tsgn">(${n}/${G.idx.length})</span></label></div>`;};
   const rows=items.map((it,i)=>{const m=txFind(p,it);const grp=it.group!==g?(g=it.group,gHead(TX_GRP.find(x=>x.name===it.group))):'';const why=TX.whyText(it);
     return grp+`<label class="tsr txr" title="${esc(it.action+' — '+why)}"><input type="checkbox" ${m?'checked':''} onchange="txTick(${i},this.checked)"><b class="tsn">${esc(it.name)}</b><span class="txws">${it.why.map(w=>`<span class="txw${w.amb?' amb':''}">${esc(w.t)}</span>`).join('')}</span>${m?'<span class="tsok">✓ In Plan</span>':''}</label>`;}).join('');
-  return `<details class="tsp txp" ${op?'open':''} ontoggle="MOPEN.tx=this.open"><summary>Suggested treatments &amp; orders <span class="badge amb">${items.length}</span>${done?` <span class="badge grn">${done} in Plan</span>`:''}<button type="button" class="tsall" onclick="event.preventDefault();event.stopPropagation();txAll(${done===items.length?'false':'true'})">${done===items.length?'Clear all':'Select all ('+items.length+')'}</button></summary><div class="tsgrid">${rows}</div><div class="tsw" style="margin-top:4px">Rule-based decision support from the labs, vitals, meds, allergies and this note — check local protocols and doses. Ticking adds a “- Treat:” line to today’s Plan; it does not place an order.</div></details>`;}
+  return `<details class="tsp txp" ${op?'open':''} ontoggle="MOPEN.tx=this.open"><summary>Suggested treatments &amp; orders <span class="badge amb">${items.length}</span>${done?` <span class="badge grn">${done} in Plan</span>`:''}<button type="button" class="tsall" onclick="event.preventDefault();event.stopPropagation();txAll(${done===items.length?'false':'true'})">${done===items.length?'Clear all':'Select all ('+items.length+')'}</button></summary><div class="tsgrid">${rows}</div><div class="tsw" style="margin-top:4px">Rule-based decision support from the labs, vitals, meds, allergies and this note — check local protocols and doses. Ticking adds the treatment as a line in today’s Plan; it does not place an order.</div></details>`;}
 function txRefresh(){const w=document.getElementById('txWrap'),p=curP();if(!w||!p||!window.TX)return;const open=w.querySelector('details');if(open)MOPEN.tx=open.open;w.innerHTML=txPanel(p);txInd();}
 function txInd(){document.querySelectorAll('#txWrap input[data-txg]').forEach(c=>{c.indeterminate=c.dataset.st==='some';});}
 /* one item on/off; returns 'added' | 'removed' | '' (already as asked) */
