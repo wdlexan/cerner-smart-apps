@@ -13,12 +13,17 @@ var NAMES={
  cr:/^creatinine\b(?!.*\b(?:urine|random|clearance|ratio)\b)/i,egfr:/^(?:e?gfr)\b|\begfr\b/i,
  hb:/^(?:hemoglobin|haemoglobin|hgb|hb)\b/i,lact:/^(?:lactate|lactic acid)\b/i,
  cl:/^chloride\b(?!.*\b(?:urine|random|csf)\b)/i,hco3:/^(?:bicarbonate|hco3|total co2|co2)\b/i,ag:/^anion gap\b/i,
+ gluc:/^(?:glucose|poc glucose|point of care glucose|random glucose|glucose,? (?:random|poc|bedside))\b(?!.*\b(?:urine|csf|fluid)\b)/i,cort:/\bcortisol\b/i,
  trop:/troponin|\bhs-?tn[it]?\b|^tn[it]\b/i};
 /* time-ordered numeric series (oldest first) for one lab; units normalised: Cr umol/L, Hb g/L, lactate mmol/L */
 function series(labs,key){var out=[];(labs||[]).forEach(function(l){if(!l||!l.name||!NAMES[key].test(String(l.name).trim()))return;var v=num(l.value);if(v==null)return;var u=String(l.unit||'');
   if(key==='cr'&&/mg\s*\/\s*dl/i.test(u))v=Math.round(v*88.4);if(key==='hb'&&(/g\s*\/\s*dl/i.test(u)||v<30))v=Math.round(v*10);if(key==='lact'&&/mg\s*\/\s*dl/i.test(u))v=+(v*0.111).toFixed(1);
+  if(key==='gluc'&&(/mg\s*\/\s*dl/i.test(u)||(!u&&v>40)))v=+(v/18).toFixed(1);
   out.push({v:v,d:l.date||'',t:(l.date||'')+(l.time||''),flag:l.flag||''});});
   return out.sort(function(a,b){return a.t<b.t?-1:a.t>b.t?1:0;});}
+/* systemic glucocorticoid on a med / history line (inhaled / nasal budesonide does not count; oral budesonide does) */
+var GC=/\b(prednisone|prednisolone|methylprednisolone|hydrocortisone|dexamethasone|budesonide)\b/i;
+function gcHas(str){var ls=String(str||'').split('\n'),i,l;for(i=0;i<ls.length;i++){l=ls[i];if(!GC.test(l))continue;if(/\bbudesonide\b/i.test(l)&&!/\b(?:prednisone|prednisolone|methylprednisolone|hydrocortisone|dexamethasone)\b/i.test(l)&&(/\b(?:inhal\w*|turbuhaler|pulmicort|symbicort|nasal|rhinocort|nebul\w*)\b/i.test(l)||!/\b(?:oral|entocort|uceris|cortiment|capsule|po|ec)\b/i.test(l)))continue;if(has(l,GC))return true;}return false;}
 function last(s){return s.length?s[s.length-1]:null;}
 var DEFS={ // key -> [name, group]; first rule that adds a key sets the name
  ecgs:['12-lead ECG STAT'],ecg:['12-lead ECG'],kre:['Repeat K+ in 1–2 h (post-shift)'],mg:['Serum Mg2+'],krr:['Repeat K+ after repletion'],
@@ -29,7 +34,7 @@ var DEFS={ // key -> [name, group]; first rule that adds a key sets the name
  trop:['Serial troponin (3–6 h)'],
  ddimer:['D-dimer or CTPA (r/o PE)'],
  gs:['Group & screen / crossmatch'],cbc:['Repeat CBC in 6–12 h'],coag:['INR / PTT / fibrinogen'],
- ck:['Serum CK (creatine kinase)'],bhb:['Serum beta-hydroxybutyrate'],vbg:['VBG'],acth:['ACTH']};
+ ck:['Serum CK (creatine kinase)'],bhb:['Serum beta-hydroxybutyrate'],vbg:['VBG'],acth:['ACTH'],cortacth:['Stat random/morning cortisol & ACTH']};
 var ALIAS={uaS:'ua',ecgs:'ecg',cort:'cort'};
 function suggest(ctx){
   ctx=ctx||{};var labs=ctx.labs||[],vit=ctx.vitals||{},text=String(ctx.text||''),meds=(ctx.meds||[]).map(String),abx=(ctx.abx||[]).map(String);
@@ -74,13 +79,19 @@ function suggest(ctx){
   if(refr){var cw=[];if(NA&&NA.v<135)cw.push('Na '+NA.v);if(K&&K.v>5.0)cw.push('K '+K.v);
     var pm=String(ctx.pmhx||'');var ster=meds.some(function(n){return /\b(prednisone|prednisolone|dexamethasone|methylprednisolone|hydrocortisone)\b/i.test(n);})||has(text+'\n'+pm,/\b(steroid|prednisone|prednisolone|dexamethasone)s?\b[^.\n]{0,20}\b(history|chronic|long[- ]term|taper|home|course)\b|\b(chronic|long[- ]term|home)\s+(?:steroid|prednisone)/);if(ster)cw.push('steroid history');
     if(cw.length){var r='refractory hypotension + '+cw.join(', ');add('cort',r,'Endocrine & metabolic','Random serum cortisol');add('acth',r,'Endocrine & metabolic');}}
+  // --- Adrenal insufficiency / occult adrenal crisis: chronic systemic glucocorticoid + hypotension or hyponatremia, and no cortisol result yet -> ONE item "Stat random/morning cortisol & ACTH"
+  // (folds in the cortisol / ACTH items other rules added). Treatment side: js/treatment-suggest.js.
+  var gcOn=gcHas(ctx.gcHist!=null?ctx.gcHist:meds.join('\n')),cortDoc=last(series(labs,'cort'))||has(text,/\bcortisol\b[^.\n]{0,15}\d/);
+  var aiw=[];if(gcOn&&sbp!=null&&sbp<95)aiw.push('Chronic steroid + SBP '+sbp);if(gcOn&&NA&&NA.v<132)aiw.push('Chronic steroid + Na '+NA.v);
+  if(aiw.length&&!cortDoc){add('cortacth',aiw.join('; '),'Endocrine & metabolic');
+    ['cort','acth'].forEach(function(k){var o=byKey[k];if(!o)return;o.why.forEach(function(w){if(byKey.cortacth.why.indexOf(w)<0)byKey.cortacth.why.push(w);});items.splice(items.indexOf(o),1);delete byKey[k];});}
   // --- Neuro & medication toxicity: NMS screen (DeclineRules.evaluateNMS, js/decline-rules.js) -> serum CK when no recent CK is known. ctx.nms = the banner's result (window.DW), else evaluated here from the same ctx.
   var nr=ctx.nms;
   if(!nr&&root.DeclineRules&&root.DeclineRules.evaluateNMS){try{nr=root.DeclineRules.evaluateNMS({text:text,meds:meds,vitals:{Temp:num(vit.tmax!=null?vit.tmax:vit.temp),HR:hr,SBP:sbp}},labs);}catch(e){nr=null;}}
   if(nr&&nr.triggered&&(nr.suggestTests||[]).length)add('ck','NMS screen: '+nr.why,'Neuro & medication toxicity');
   return items;
 }
-var TSX={suggest:suggest,series:series,has:has,DEFS:DEFS};
+var TSX={suggest:suggest,series:series,has:has,gcHas:gcHas,DEFS:DEFS};
 if(typeof module!=='undefined'&&module.exports)module.exports=TSX;
 root.TS=TSX;
 })(typeof window!=='undefined'?window:globalThis);

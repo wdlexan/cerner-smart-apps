@@ -8,8 +8,8 @@
 'use strict';
 if(!root.TS&&typeof require==='function'){try{require('./test-suggest.js');}catch(e){}}
 var TS=root.TS;
-var G={meds:'Medication holds & renal adjustments',fluids:'Fluids, sepsis & electrolytes',resp:'Respiratory & antimicrobials',card:'Cardiac & VTE prophylaxis'};
-var GROUPS=[G.meds,G.fluids,G.resp,G.card];
+var G={endo:'Endocrine & steroids',meds:'Medication holds & renal adjustments',fluids:'Fluids, sepsis & electrolytes',resp:'Respiratory & antimicrobials',card:'Cardiac & VTE prophylaxis'};
+var GROUPS=[G.meds,G.fluids,G.resp,G.card,G.endo];
 function num(v){var x=parseFloat(String(v==null?'':v).replace(/^[<>]=?/,''));return isNaN(x)?null:x;}
 function has(t,re){return TS?TS.has(t,re):re.test(String(t||''));}
 function last(s){return s&&s.length?s[s.length-1]:null;}
@@ -75,6 +75,23 @@ function suggest(ctx){
   var ther=anyMed(meds,THERAPEUTIC),therHeldByUser=held.some(function(k){return /^hold-doac-/.test(k);}),ufhOn=anyMed(meds,/\b(heparin|UFH)\b/i)||has(String(ctx.vte||''),/\b(heparin|UFH)\b/),
       bleed=has(text,/\b(melena|melaena|hematemesis|haematemesis|UGIB|GI bleed\w*|active bleed\w*|hemorrhag\w*|haemorrhag\w*)\b/);
   if(renalLow&&(!ther||therHeldByUser)&&!ufhOn&&!bleed)add('vte-ufh',G.card,'Unfractionated heparin 5,000 U SC q8–12h instead of LMWH',[pill(egTxt,true),pill(ther?'Therapeutic anticoag held':'No therapeutic anticoag',false)]);
+  // ---- Endocrine & steroids: adrenal insufficiency / occult adrenal crisis -> stress-dose glucocorticoid
+  // Trigger A: explicit mention (adrenal insufficiency / crisis, Addison, HPA axis suppression). Trigger B: a systemic glucocorticoid on the home / history list AND any of
+  // steroid held / missed, NPO / vomiting / cannot take PO, SBP < 95, Na < 132, or unexplained glucose < 4.0. IV if NPO / vomiting / SBP < 95 / crisis, otherwise oral prednisone.
+  var NAs=last(TS.series(labs,'na')),GLU=last(TS.series(labs,'gluc')),gc=TS.gcHas(ctx.gcHist!=null?ctx.gcHist:meds.join('\n')),
+      aiExp=has(text+'\n'+pm,/\b(adrenal insufficiency|adrenal crisis|addison\w*|HPA[- ]axis suppression)\b/),crisis=has(text,/\badrenal crisis\b/),
+      GCW='(?:prednisone|prednisolone|methylprednisolone|hydrocortisone|dexamethasone|budesonide|steroids?)',
+      gcMissed=has(text,new RegExp('\\b'+GCW+'\\b[^.\\n]{0,30}\\b(?:held|withheld|missed|stopped|omitted|ran out|not given)\\b|\\b(?:held|withheld|missed|stopped|omitted|ran out of)\\b[^.\\n]{0,30}\\b'+GCW+'\\b')),
+      noPO=has(text,/\b(NPO|nil per os|vomit\w*|emesis|not tolerating (?:PO|oral)|unable to (?:take|tolerate|keep down)[^.\n]{0,25}(?:PO|oral|pills|meds))\b/),
+      lowNa=NAs&&NAs.v<132,diabMed=anyMed(meds,/\b(insulin|glargine|lantus|humalog|novorapid|glyburide|glibenclamide|gliclazide|glimepiride|repaglinide)\b/i),lowGlu=GLU&&GLU.v<4.0&&!diabMed;
+  if(aiExp||(gc&&(gcMissed||noPO||hypot||lowNa||lowGlu))){
+    var iv=noPO||hypot||crisis,wa=[];
+    if(gc)wa.push(pill(iv?'Chronic steroid + NPO/hypotension':'Chronic steroid + acute illness',true));
+    if(aiExp)wa.push(pill(crisis?'Adrenal crisis (notes)':'Adrenal insufficiency (notes)',crisis));
+    if(gcMissed)wa.push(pill('Steroid held / missed',false));if(noPO)wa.push(pill('NPO / vomiting',false));
+    if(hypot)wa.push(pill(bpTxt,true));if(lowNa)wa.push(pill('Na '+NAs.v,true));if(lowGlu)wa.push(pill('Glucose '+GLU.v,true));
+    if(iv)add('ai-iv-hydrocortisone',G.endo,'Stress-dose IV hydrocortisone 100 mg IV stat, then 50 mg IV q8h (or IV methylprednisolone if preferred)',wa);
+    else add('ai-oral-prednisone',G.endo,'Stress-dose oral prednisone 20–40 mg PO daily',wa);}
   items.sort(function(a,b){return GROUPS.indexOf(a.group)-GROUPS.indexOf(b.group);});
   return items;
 }

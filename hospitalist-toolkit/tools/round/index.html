@@ -185,8 +185,8 @@ table.mt tr.mchg td{background:#fdecea}
 <script src="../../js/dx-notebook.js?v=20261204n"></script>
 <script src="../../js/cmg-proxy.js?v=20261204g"></script>
 <script src="../../js/med-classes.js?v=20261205j"></script>
-<script src="../../js/test-suggest.js?v=20261207a"></script>
-<script src="../../js/treatment-suggest.js?v=20261207g"></script>
+<script src="../../js/test-suggest.js?v=20261207h"></script>
+<script src="../../js/treatment-suggest.js?v=20261207h"></script>
 <script src="../../js/test-groups.js?v=20261205j"></script>
 <script src="../../js/test-abbrev.js?v=20261205j"></script>
 <script src="../../js/cihi-pearls.js?v=20261204p"></script>
@@ -3835,7 +3835,8 @@ function tsCtx(p){const ta=document.querySelector('[data-b="noteDraft.text"]');c
   const names=[];((p.admission&&p.admission.meds)||[]).forEach(m=>{if(m&&m.name&&!/stop|discontinu|hold|held/i.test((m.dc||'')+' '+(m.group||'')))names.push(m.name);});
   ((fd&&fd.meds)||[]).forEach(r=>{const s=String(r&&r.status||'').toLowerCase();if(s&&s!=='active'&&s!=='intended')return;const cc=r.medicationCodeableConcept;const n=cc&&(cc.text||((cc.coding||[])[0]||{}).display)||(r.medicationReference&&r.medicationReference.display);if(n)names.push(n);});
   let nms=null;try{if(window.DW&&DW.ssnms)nms=DW.ssnms(p).find(x=>x.id==='nms')||null;}catch(e){}   // NMS screen from the 24h Watch banner (same text, meds, vitals and CK), so the CK suggestion matches the alert
-  return {labs,vitals:vit,text:note+'\n'+probs,pmhx:pm,meds:names,abx:(p.abx||[]).map(a=>a.drug),nms};}
+  const gcl=[];((p.admission&&p.admission.meds)||[]).forEach(m=>{if(m&&m.name)gcl.push(m.name);});((fd&&fd.meds)||[]).forEach(r=>{const cc=r&&r.medicationCodeableConcept;const n=cc&&(cc.text||((cc.coding||[])[0]||{}).display)||(r&&r.medicationReference&&r.medicationReference.display);if(n)gcl.push(n);});   // every med incl. held / stopped: a held steroid is itself a trigger
+  return {labs,vitals:vit,text:note+'\n'+probs,pmhx:pm,meds:names,abx:(p.abx||[]).map(a=>a.drug),nms,gcHist:gcl.join('\n')+'\n'+pm+'\n'+((p.admission&&p.admission.raw)||'')};}
 function tsPanel(p){let items=[];try{if(window.TS)items=TS.suggest(tsCtx(p));}catch(e){items=[];}TS_CUR=items;
   setTimeout(()=>{tsFhirLoad(p);tsInd();},0);
   if(!items.length)return '<div class="tsempty">Suggested tests &amp; workup (0) — no rules triggered by the labs, vitals, meds or note.</div>';
