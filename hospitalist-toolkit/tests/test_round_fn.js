@@ -24,12 +24,12 @@ ok("parseNote: meds section ends at bold/bulleted headers", /hb=L\.replace\(\/\^
 const m = html.match(/function parseNote\(text,opts\)\{[\s\S]*?\n\}\n/);
 const stub = (n) => n; // run parseNote with just enough helpers
 try {
-  const src = html.match(/const HEAD=[\s\S]*?const HMAP=\{\};[^\n]*\n/)[0] + html.match(/const MEDGROUP=[\s\S]*?\nfunction parseMeds[\s\S]*?\n  return out;\}\n/)[0] + "\nreturn {HMAP,parseMeds};";
+  const src = html.match(/const HEAD=[\s\S]*?const HMAP=\{\};[^\n]*\n/)[0] + html.match(/const MEDGROUP=[\s\S]*?\nfunction parseMeds[\s\S]*?\n  return out;\}\n/)[0] + "\nreturn {HMAP,parseMeds,medHdr};";
   const api = new Function("medClass", "NOTMED", src)(() => [], /^$/ );
   // simulate the section loop only
   const loop = html.match(/function parseNote\(text,opts\)\{\n  const sec=\{\};[\s\S]*?\n  \}\);\n/)[0].replace("function parseNote(text,opts){", "function secSplit(text){").replace(/\n  \}\);\n$/, "\n  });\n  return sec;}\n");
   const REP_HEAD = /^$/ , IMG = null;
-  const split = new Function("HMAP", "REP_HEAD", loop + "\nreturn secSplit;")(api.HMAP, /^\u0000$/);
+  const split = new Function("HMAP", "REP_HEAD", "medHdr", loop + "\nreturn secSplit;")(api.HMAP, /^\u0000$/, api.medHdr);
   const sec = split("Medications:\nmetoprolol 25 mg PO BID\n**Physical Exam:**\nBP 114/68");
   ok("meds contains only metoprolol", (sec.meds || []).join("|") === "metoprolol 25 mg PO BID", sec.meds);
   ok("bold Physical Exam header ends meds", (sec.exam || []).includes("BP 114/68"), sec);

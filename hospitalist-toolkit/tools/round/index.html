@@ -417,7 +417,7 @@ function detectConds(p){const txt=[p.reason,p.admission.raw,p.admission.summary,
 const HEAD={cc:['chief complaint','cc','reason for admission','reason for referral','presenting complaint','reason for consult','reason for consultation'],
  hpi:['history of present illness','hpi','history of presenting illness','presenting illness','history of the presenting illness'],
  pmhx:['past medical history','pmhx','pmh','medical history','past history','past medical/surgical history','past medical and surgical history','past medical / surgical history','problem list/past medical history','problem list / past medical history','relevant history','relevant medical history'],
- meds:['medications & allergies','medications and allergies','meds & allergies','meds and allergies','medications','home medications','meds','medications prior to admission','current medications','outpatient medications','home meds','medication list'],
+ meds:['medications & allergies','medications and allergies','meds & allergies','meds and allergies','medications','home medications','meds','medications prior to admission','current medications','outpatient medications','home meds','medication list','bpmh','best possible medication history','home medication list','pre-admission medications','preadmission medications','pre-admission meds','pre admission medications','admission medications','admission meds','prior to admission medications','medications on admission'],
  allergies:['allergies','allergy','drug allergies'],
  fam:['family history','family hx','fhx','fh'],vit:['vitals','vital signs','vitals on admission'],ros:['review of systems','ros'],surg:['surgical history','past surgical history','psh','pshx'],
  social:['social history','social hx','sh','shx','social'],func:['functional status','function','baseline function','functional history','baseline'],
@@ -426,6 +426,10 @@ const HEAD={cc:['chief complaint','cc','reason for admission','reason for referr
  ap:['assessment and plan','assessment & plan','impression and plan','impression & plan','impression','assessment','a/p','a&p','plan','assessment/plan'],
  code:['code status','goals of care','most','goc'],
  pl:['working diagnoses','working diagnosis','admitting diagnoses','admitting diagnosis','admission diagnoses','admission diagnosis','principal diagnosis','problem list','active problems','active problem list','diagnoses']};
+/* medication heading in any common form: "Medications:", "Home Medications (BPMH):", "- BPMH:", "**Current Medications**", "Pre-admission Medications: ramipril 5 mg ..."
+   medHdr(line) -> text after the heading ('' when none), or null when the line is not a medication heading. A bulleted line only counts when nothing follows the heading. */
+const MEDHDR=/^\s*(?:([-•·]+)\s*)?#{0,6}\s*\**\s*(?:(?:home|current|admission|pre-?\s?admission|prior[- ]to[- ]admission|outpatient)\s+)?(?:medications?|meds|medication list|bpmh|best possible medication history)(?:\s+(?:list|on admission|prior to admission))?\s*(?:\([^)]*\))?\s*\**\s*(?:([:–—-]+)\s*\**\s*(.*))?$/i;
+function medHdr(L){const m=String(L||'').match(MEDHDR);if(!m)return null;const rest=(m[3]||'').replace(/^\**\s*/,'').trim();if(m[1]&&rest)return null;return rest;}
 const HMAP={};for(const k in HEAD)HEAD[k].forEach(h=>HMAP[h]=k);
 /* ---- medication list parser (Cerner style: "name (brand), dose, route, frequency, PRN" one after another) ---- */
 const MEDCLASS=[['Anticoagulant',/apixaban|rivaroxaban|edoxaban|dabigatran|warfarin|enoxaparin|dalteparin|tinzaparin|heparin|fondaparinux/i],
@@ -674,18 +678,24 @@ function badgeHtml(m,extra){const seen=[],o=[];const has=t=>seen.some(x=>x===t.t
 /* "PO/SC q4h PRN pain" -> ['PO/SC','q4h PRN pain']; null when the text does not start with a route */
 function medRouteSplit(f){const m=String(f||'').match(/^((?:PO|PR|SL|SC|SQ|SUBCUT\w*|IV|IVP|IVPB|IM|IN|INH|NG|PEG|NJ|TOP|ORAL)(?:\s*[\/,]\s*(?:PO|PR|SL|SC|SQ|IV|IM|IN|INH|NG))*)(?![A-Za-z])\s*(.*)$/i);return m&&m[2]!==undefined?[m[1].replace(/\s+/g,''),m[2]]:null;}
 function parseMeds(text){const out=[];let group='';
-  const SPLIT=/(?<!\d)\s+(?!(?:mL|mg|mcg|g|L|units?|mmol|mEq)\b)(?=(?:[a-z]|[A-Z]{2,}[a-z])[A-Za-z\-]*(?:\s[a-zA-Z][A-Za-z\-]+){0,3}\s*(?:\([^)]*\))?\s*,\s*[<>]?[\d.]+)/;
+  const SPLIT=/(?<!\d)\s+(?!(?:mL|mg|mcg|g|L|units?|mmol|mEq|oral|tablets?|capsules?|caplets?|injectable|injection|solution|suspension|syrup|elixir|liquid|cream|ointment|gel|patch|powder|inhaler|spray|drops|suppository|extended|delayed|release|chewable|disintegrating|film)\b)(?=(?:[a-z]|[A-Z]{2,}[a-z])[A-Za-z\-]*(?:\s[a-zA-Z][A-Za-z\-]+){0,3}\s*(?:\([^)]*\))?\s*,\s*[<>]?[\d.]+)/;
   const glue=arr=>{const o=[];let carry='';arr.forEach(f=>{const g=f.match(MEDGROUP);const body=g?f.slice(g[0].length):f;
       if(/^[a-z][A-Za-z\-]*$/.test(body.trim())){carry+=(g?g[0]:'')+body.trim()+' ';return;}o.push(carry+f);carry='';});if(carry)o.push(carry.trim());
       return o.map(x=>{const g=x.match(/^(.*?)\b(Inpatient|Home|Prescriptions?|Documented|Outpatient)\s+(.*)$/);return g&&!g[1].trim()?x:x;});};
-  String(text||'').split(/\r?\n/).map(l=>l.replace(/(\d),(\d{3})(?!\d)/g,'$1$2')).forEach(line=>glue(line.split(SPLIT)).forEach(e=>{e=e.replace(/^\s*[-•*\d.)]+\s+/,'').trim();if(!e)return;
-    const g=e.match(MEDGROUP);if(g){group=g[1];e=e.slice(g[0].length).trim();if(/^(medications?|meds|medication list|list)\s*:?$/i.test(e))return;}if(!e||NOTMED.test(e))return;
-    if(!/\d/.test(e)&&!/,/.test(e)){if(e.length<40&&!/[a-z]{3,}\s+[a-z]{3,}\s+[a-z]{3,}/.test(e))group=e.replace(/:$/,'');else if(e.length<60)out.push({name:e,dose:'',route:'',freq:'',prn:false,group,cls:medClass(e),dc:'Continue'});return;}
+  String(text||'').split(/\r?\n/).map(l=>l.replace(/(\d),(\d{3})(?!\d)/g,'$1$2')).forEach(line=>glue(line.split(SPLIT)).forEach(e=>{const e0=e.replace(/\*{2}|__/g,'');e=e0.replace(/^\s*(?:[-–—•·▪◦*]+\s*|\d{1,2}[.)]\s+)+/,'').trim();const bullet=e.length<e0.trim().length;if(!e)return;   // leading indent / - * • 1. markers
+    if(!MEDGROUP.test(e)){const h=medHdr(e);if(h!==null&&(/\(/.test(e)||!/^(?:medications?|meds|medication list)\s*:?$/i.test(e))){   // "BPMH:", "Current Medications:", "Pre-admission Medications (BPMH):" are headings, not drugs
+      if(/^(?:bpmh|best possible|pre-?\s?admission|prior)/i.test(e))group='Home';if(h&&/\d\s*(?:mg|mcg|g|units?|mL|%)/i.test(h))e=h;else return;}}
+    const g=e.match(MEDGROUP);if(g){group=g[1];e=e.slice(g[0].length).trim();if(/^(medications?|meds|medication list|list)\s*(?:\([^)]*\))?\s*:?$/i.test(e))return;}if(!e||NOTMED.test(e))return;
+    if(!/\d/.test(e)&&!/,/.test(e)){if(bullet&&!/:$/.test(e)&&e.length<60){out.push({name:e,dose:'',route:'',freq:'',prn:false,group,cls:medClass(e),dc:'Continue'});return;}if(e.length<40&&!/[a-z]{3,}\s+[a-z]{3,}\s+[a-z]{3,}/.test(e))group=e.replace(/:$/,'');else if(e.length<60)out.push({name:e,dose:'',route:'',freq:'',prn:false,group,cls:medClass(e),dc:'Continue'});return;}
     e=e.replace(/(\d),(\d{3})(?!\d)/g,'$1$2'); // 1,500 mg -> 1500 mg
+    /* trailing clinical comments "(discontinue in acute stroke)", "(currently HELD ...)" come off before dose / route / frequency are read; kept as m.note, with m.flags ['held','discontinue'].
+       A "(BID)" / "(PO)" style bracket is a frequency or route, so it stays. */
+    const eFull=e;let note='';for(let k=0;k<3;k++){const tm=e.match(/^(.*?\S)\s*\(([^()]*)\)[\s.;]*$/);if(!tm||!/\d/.test(tm[1])||/^(?:\d*x\/?\s*(?:day|daily)|daily|bid|tid|qid|q\d+h|qhs|hs|od|qd|prn|qam|qpm|mane|nocte|weekly|monthly|po|iv|sc|sq|im|sl|pr)\b/i.test(tm[2].trim()))break;e=tm[1].replace(/[,\s]+$/,'');note=note?tm[2].trim()+'; '+note:tm[2].trim();}
+    const flags=[];if(/\b(?:held|holding|on hold)\b|\bhold\b(?!\s+(?:if|for|when|parameters?|prior|before|on|until))/i.test(note))flags.push('held');if(/\b(?:discontinu\w*|d\/c|stop(?:ped)?|avoid|do not (?:give|use|restart))\b/i.test(note))flags.push('discontinue');
     const parts=[];{let d=0,cur='';for(const ch of e){if(ch==='(')d++;if(ch===')')d=Math.max(0,d-1);if(ch===','&&!d){parts.push(cur.trim());cur='';}else cur+=ch;}parts.push(cur.trim());} // commas inside (...) stay in the name
     let name=parts[0],dose=parts[1]||'',route=parts[2]||'',freq=parts.slice(3).join(', ');
     if(parts.length===1){const m=e.match(/^(.+?)\s+([<>]?[\d.]+(?:\s*[-–]\s*[\d.]+)?\s*(?:mg|mcg|g|units?|IntUnit|mL|mmol|mEq|%|puffs?|tabs?|drops?)\b)\s*(.*)$/i);if(m){name=m[1];dose=m[2];freq=m[3];const r=medRouteSplit(freq);if(r){route=r[0];freq=r[1];}}}
-    out.push({name:name.trim(),dose:dose.trim(),route:route.trim(),freq:freq.trim(),prn:/\bPRN\b/i.test(e),group,cls:medClass(name),dc:'Continue'});}));
+    const o={name:name.trim(),dose:dose.trim(),route:route.trim(),freq:freq.trim(),prn:/\bPRN\b/i.test(eFull),group,cls:medClass(name),dc:'Continue'};if(note){o.note=note;if(flags.length)o.flags=flags;}out.push(o);}));
   return out;}
 /* ---- lab parser (Cerner "Event Name  Result  Date/Time" rows, and similar) ---- */
 let LAB_CTX=null;function labCtx(p){LAB_CTX=p&&p.admitDate?{lo:addDays(p.admitDate,-7),hi:addDays(todayStr(),1)}:null;}
@@ -1308,11 +1318,12 @@ function parseNote(text,opts){
   String(text||'').split(/\r?\n/).forEach(line=>{
     const L=line.trim();if(!L){(sec[curK]=sec[curK]||[]).push('');return;}
     /* medication section ends at any standard header, even when formatted "**Physical Exam:**" or "- Labs:" (strip bullets/asterisks first) */
-    if(curK==='meds'){const hb=L.replace(/^[\s*\-•]+|\*+/g,'').trim();const hh=hb.match(/^(Allergies|Allergy|Physical Exam(?:ination)?|Vitals?(?: Signs)?|Labs?|Lab Results|Diagnostics?|Microbiology|Imaging|Clinical Scores?|Assessment(?:\s*(?:and|&|\/)\s*Plan)?|Plan|Impression)\s*(?::|-{1,2}|–|—|$)\s*(.*)$/i);
-      if(hh){const k=/^(?:allerg)/i.test(hh[1])?'allergies':/^(?:physical)/i.test(hh[1])?'exam':/^vital/i.test(hh[1])?'vit':/^(?:lab|diagnos|micro|imaging)/i.test(hh[1])?'inv':/^(?:clinical|plan)/i.test(hh[1])?'ap':'ap';
+    if(curK==='meds'){const hb=L.replace(/^[\s*\-•]+|\*+/g,'').trim();const hh=hb.match(/^(Allergies|Allergy|Physical Exam(?:ination)?|Vitals?(?: Signs)?|Labs?|Lab Results|Investigations?|Results?|Diagnostics?|Microbiology|Imaging|Clinical Scores?|Assessment(?:\s*(?:and|&|\/)\s*Plan)?|Plan|Impression)\s*(?:\([^)]*\))?\s*(?::|-{1,2}|–|—|$)\s*(.*)$/i);   // optional "(qualifier)" after the heading
+      if(hh){const k=/^(?:allerg)/i.test(hh[1])?'allergies':/^(?:physical)/i.test(hh[1])?'exam':/^vital/i.test(hh[1])?'vit':/^(?:lab|diagnos|micro|imaging|investig|result)/i.test(hh[1])?'inv':/^(?:clinical|plan)/i.test(hh[1])?'ap':'ap';
         curK=/^clinical/i.test(hh[1])?'other':k;sec[curK]=sec[curK]||[];if(hh[2])sec[curK].push(hh[2]);return;}}
-    const m=L.match(/^([A-Za-z][A-Za-z &\/]{0,45}?)\s*(?::|-{1,2}|–|—)\s*(.*)$/);
-    const whole=L.replace(/^[#*\s]+/,'').replace(/[:*\s]+$/,'').toLowerCase();
+    {const mh=medHdr(L);if(mh!==null){curK='meds';sec.meds=sec.meds||[];if(mh)sec.meds.push(mh);return;}}   // "Home Medications (BPMH):", "- BPMH:", "**Current Medications**" ...
+    const m=L.match(/^([A-Za-z][A-Za-z &\/]{0,45}?)\s*(?:\([^)]{0,40}\)\s*)?(?::|-{1,2}|–|—)\s*(.*)$/);
+    const whole0=L.replace(/^[#*\s]+/,'').replace(/[:*\s]+$/,'').toLowerCase();const whole=HMAP[whole0]?whole0:whole0.replace(/\s*\([^)]*\)$/,'').replace(/[:\s]+$/,'');
     if(REP_HEAD.test(L)&&curK==='inv')sinceRep=0;else sinceRep++;
     /* a radiology report's IMPRESSION / FINDINGS inside the results section is part of the report, not the A/P */
     const hk=HMAP[whole]?whole:(m?m[1].trim().toLowerCase():'');
