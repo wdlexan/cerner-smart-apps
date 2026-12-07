@@ -150,6 +150,7 @@ table.mt tr.mchg td{background:#fdecea}
 #fnDrawer{position:fixed;top:0;right:0;bottom:0;width:min(460px,100%);background:#fff;border-left:2px solid #5b3a8c;box-shadow:-4px 0 16px rgba(0,0,0,.25);z-index:10;display:flex;flex-direction:column;padding:10px;gap:6px;overflow:auto;font-size:13px;color:#222}
 #fnDrawer label{display:flex;flex-direction:column;gap:2px;font-size:12px}#fnDrawer .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 #fnDrawer .fnchip{border:1px solid #b9a5d6;background:#f4effb;color:#3b2466;border-radius:12px;padding:2px 8px;font-size:12px;cursor:pointer}#fnDrawer .fnchip.on{background:#5b3a8c;color:#fff}#fnDrawer .fnchips{display:flex;flex-wrap:wrap;gap:4px;max-height:220px;overflow:auto}#fnDrawer .fnrole{width:100%;font-size:11.5px;font-weight:700;color:#3b2466;margin-top:2px}#fnDrawer .fnchip.fncoach{background:#fffbeb;border-color:#d97706;color:#92400e}#fnDrawer .fnchip.used{opacity:.5}
+#fnDrawer .nepanel{border:1px solid #5b3a8c;border-radius:8px;padding:6px 8px;display:flex;flex-direction:column;gap:6px;background:#fbf9fe}#fnDrawer .nepanel>summary{cursor:pointer;color:#3b2466}#fnDrawer .nepanel textarea{width:100%;box-sizing:border-box;font:12px/1.4 inherit}#fnDrawer .nebox{border-radius:6px;padding:4px 8px}#fnDrawer .nebox.g{border-color:#86d19a;background:#f1faf4}#fnDrawer .nebox.a{border-color:#e9b44c;background:#fffbf0}#fnDrawer .nebox ul{margin:4px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:5px}#fnDrawer .nechk{flex-direction:row!important;gap:6px!important;align-items:flex-start;font-size:12.5px!important}#fnDrawer .nechk input{margin-top:3px}#fnDrawer .nebadge{display:inline-block;border-radius:10px;padding:1px 8px;font-size:11px;font-weight:700;margin-right:4px}#fnDrawer .nebadge.g{background:#d9f2e0;color:#1e6b3a}#fnDrawer .nebadge.a{background:#fde9bd;color:#8a5a00}#fnDrawer .nebadge.ok{background:#d9f2e0;color:#1e6b3a;padding:4px 8px;border-radius:6px;font-size:12px}#fnDrawer .nesafe{color:#b45309;font-weight:700}
 #fnDrawer details{border:1px solid #ddd;border-radius:6px;padding:4px 8px}#fnDrawer .fne{border-top:1px dashed #ddd;padding:3px 0;display:flex;gap:6px}
 #tmBtn{opacity:.5;padding:2px 7px}#tmBtn.on{opacity:1}
 @media print{#fnDrawer,#fnBtn,#tmBtn{display:none!important}}
@@ -201,6 +202,7 @@ table.mt tr.mchg td{background:#fdecea}
 <script src="../../js/baseline-sdoh.js?v=20261203zl"></script>
 <script src="../../js/nursing-hx.js?v=20261203zk"></script>
 <script src="../../js/field-notes.js?v=20261203e"></script>
+<script src="../../js/note-evaluator.js?v=20261207b"></script>
 <script src="../../js/cc-physicians.js?v=20261203j"></script>
 <script src="../../js/copd.js?v=20261203m"></script>
 <script src="../copd/actionplan.js?v=20261203q"></script>
@@ -3993,7 +3995,7 @@ function fnRender(){
     <hr style="width:100%"><b>Manual backup</b>
     <div class="row"><button onclick="fnExport()">Export (.json)</button><label class="row" style="flex-direction:row;gap:4px">Import (.json)<input type="file" accept=".json,application/json" onchange="fnImport(this)"></label></div>
     <div class="mut" style="font-size:11.5px">Not encrypted. Notes: ${FNstate.entries.length} · last saved ${FNstate.savedAt?new Date(FNstate.savedAt).toLocaleString():'—'}</div>`;return;}
-  document.getElementById('fnDrawer').innerHTML=head+`
+  document.getElementById('fnDrawer').innerHTML=head+neHtml()+`
   <div class="mut" style="font-size:11px">Stored only in this browser (and your linked file, if any), separate from patient records. Never in charts, patient lists or handoffs. Not encrypted.</div>
   <label class="row" style="flex-direction:row"><input type="checkbox" ${FNstate.deid?'checked':''} onchange="FNstate.deid=this.checked;fnSave();fnRender()"> De-identify on copy (replace patient names/MRN/PHN with e.g. “CHF admission”)</label>
   <label>Learner name<input id="fnName" list="fnNames" value="${esc(fnDraft.name)}" oninput="fnDraft.name=this.value" placeholder="e.g. Dr. A. Singh"><datalist id="fnNames">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist></label>
@@ -4056,6 +4058,67 @@ async function fnFileInit(){if(!FN_CAN)return;const h=await kv('fnfh');if(!h)ret
   if(perm==='granted'){fnFhOK=true;try{await fnFileSync();}catch(e){fnFhOK=false;}}fnRefresh();}
 // back in this window: pick up changes saved from another computer
 window.addEventListener('focus',async()=>{if(!fnFh||!fnFhOK||fnFBusy)return;try{const f=await fnFh.getFile();if(f.lastModified>fnFLast+1500){const d=await fnFileRead();if(d&&(d.savedAt||0)>(FNstate.savedAt||0))fnAdopt(d,'Updated field notes from '+fnFh.name+'.');fnFLast=Math.max(fnFLast,f.lastModified);}}catch(e){}});
+/* ---- Resident Note Evaluator (logic in ../../js/note-evaluator.js, window.NE) ----
+   Panel at the top of the Field Notes drawer. READ-ONLY on the patient: nePull copies what it needs (FHIR labs first, then pasted labs; notes; problems; RW vitals) and never calls save().
+   Mode A runs locally. Mode B only builds text and copies it to the clipboard (no network). Kept feedback is written ONLY to FNstate.entries (tk_preceptor_field_notes_v1).
+   Switch off: remove the note-evaluator.js <script> tag (neOK() turns false and the panel disappears). */
+const NEs={open:true,type:'admission',text:'',prior:'',pulled:'',res:null,ck:{},src:'',ctx:null,pid:'',msg:'',copied:null,prompt:'',busy:false};
+const neOK=()=>!!window.NE;
+const NE_TYPES=[['admission','Admission Note'],['daily','Daily Progress Note (B.V.S.H.B.)']];
+const neBadge=(role,cls)=>`<span class="nebadge ${cls}">${esc(NE.ROLE_LABEL[role]||role)}</span>`;
+function neBox(cls,title,items,coach){
+  return `<details class="nebox ${cls}" open><summary><b>${title}</b> <span class="mut">(${items.length})</span></summary>${items.length?`<ul>${items.map(x=>`<li>${coach?`<label class="nechk"><input type="checkbox" ${NEs.ck[x.id]?'checked':''} onchange="NEs.ck['${x.id}']=this.checked"><span>`:''}${neBadge(x.role,coach?'a':'g')}${x.safety?'<span class="nesafe" title="Patient-safety item">⚠ </span>':' '}${esc(x.text)}${coach?'</span></label>':''}</li>`).join('')}</ul>`:'<div class="mut" style="padding:2px 0">None found.</div>'}</details>`;}
+function neHtml(){if(!neOK())return '';const r=NEs.res,daily=NEs.type==='daily';
+  const warn=NEs.copied&&NEs.copied.warn&&NEs.copied.warn.length?`<div class="nebadge a" style="display:block">Check before pasting: the scrubbed text still has ${esc(NEs.copied.warn.join(', '))}. Edit it out of the note box and copy again.</div>`:'';
+  return `<details class="nepanel" ${NEs.open?'open':''} ontoggle="NEs.open=this.open"><summary><b>🩺 Note Quality &amp; CanMEDS-FM Review</b></summary>
+  <div class="mut" style="font-size:11px">Mode A runs in this browser only (no AI, no network). Mode B builds a de-identified prompt you paste yourself. Pulling a note only reads the chart; feedback is kept in the private field-note store, never in the patient record.</div>
+  <div class="row">${NE_TYPES.map(t=>`<button class="${NEs.type===t[0]?'pri':''}" onclick="neType('${t[0]}')">${t[1]}</button>`).join('')}</div>
+  <div class="row"><button onclick="nePull()" ${NEs.busy?'disabled':''} title="Reads the open patient's pasted note, prior daily note, active problems, labs (live Cerner first, then pasted) and vitals. Nothing in the chart is changed.">Pull Active Patient's Current Note &amp; Labs</button><button onclick="neClear()">Clear</button></div>
+  <label>Learner's draft note — paste or edit${NEs.src?` <span class="mut">(pulled: ${esc(NEs.src)})</span>`:''}<textarea id="neText" rows="8" oninput="NEs.text=this.value" placeholder="${daily?'Paste the learner\'s daily progress note (B.V.S.H.B.)…':'Paste the learner\'s admission note…'}">${esc(NEs.text)}</textarea></label>
+  ${daily?`<details class="nebox"><summary>Prior daily note (for the copy-forward check)${NEs.prior?'':' <span class="mut">— none</span>'}</summary><textarea id="nePrior" rows="4" oninput="NEs.prior=this.value" placeholder="Optional: yesterday's note">${esc(NEs.prior)}</textarea></details>`:''}
+  <label>Learner name (shared with the form below)<input list="fnNames" value="${esc(fnDraft.name)}" oninput="fnDraft.name=this.value" placeholder="e.g. Dr. A. Singh"></label>
+  <div class="row"><button class="pri" onclick="neRun()">Run Instant Rubric Check</button><button onclick="neCopyPrompt()">Copy De-Identified Coaching Prompt</button></div>
+  ${NEs.msg?`<div class="mut" style="font-size:12px">${esc(NEs.msg)}</div>`:''}
+  ${NEs.copied?`<div class="nebadge ok" style="display:block">✓ De-identified prompt copied — paste into Claude/OpenEvidence <span class="mut">(${NEs.copied.log.names} name, ${NEs.copied.log.ids} ID, ${NEs.copied.log.dates} date, ${NEs.copied.log.rooms+NEs.copied.log.contacts} room/contact replacements)</span></div>${warn}
+   <details class="nebox"><summary>Preview the scrubbed prompt (check it before you paste)</summary><textarea readonly rows="8" onclick="this.select()">${esc(NEs.prompt)}</textarea></details>`:''}
+  ${r&&!r.error?`${neBox('g','Validated Strengths (What You Did Well)',r.strengths,false)}${neBox('a','Targeted Coaching Suggestions (How to Level Up)',r.coaching,true)}
+   ${(r.notes||[]).length?`<div class="mut" style="font-size:11.5px">${r.notes.map(esc).join('<br>')}</div>`:''}
+   <div class="row"><button class="pri" onclick="neInsert()">Insert Selected Feedback into CanMEDS-FM Field Note</button></div>
+   <div class="mut" style="font-size:11px">Adds every strength plus the coaching bullets you left ticked to this learner's field notes (separate store). Rules are unverified teaching aids.</div>`:''}
+  </details><hr style="width:100%">`;}
+function neType(t){if(NEs.type===t)return;NEs.type=t;NEs.res=null;NEs.copied=null;
+  if(NEs.ctx&&NEs.pid===(curP()||{}).id&&NEs.text===NEs.pulled){nePull();return;}fnRender();}
+function neClear(){Object.assign(NEs,{text:'',prior:'',pulled:'',res:null,ck:{},src:'',ctx:null,pid:'',msg:'',copied:null,prompt:''});fnRender();}
+async function nePull(){const p=curP();if(!p){NEs.msg='Open a patient first.';fnRender();return;}
+  NEs.busy=true;NEs.msg='Reading the chart…';fnRender();
+  let fd=null;try{fd=await tplFhirData(p);}catch(e){}
+  const fl=[];try{safFhirLabs(fd).forEach(l=>{try{l.flag=labAutoFlag(l,p.sex)||'';}catch(e){l.flag='';}fl.push(l);});}catch(e){}
+  const seen={},labs=[],key=l=>String(l.name).toLowerCase()+'|'+(l.date||'')+'|'+(l.time||'');
+  fl.concat(JSON.parse(JSON.stringify(p.labs||[]))).forEach(l=>{if(!l||!l.name)return;const k=key(l);if(seen[k])return;seen[k]=1;labs.push(l);});   // live Cerner first, pasted labs fill the gaps
+  const clone=JSON.parse(JSON.stringify(p));let vit={};try{if(window.RW){const sn=RW.snapshot(clone,{now:todayStr()});vit=(sn&&sn.vitals)||{};}}catch(e){}
+  const col=NE.collect(clone,{type:NEs.type,labs,vitals:vit,today:todayStr()});
+  NEs.busy=false;NEs.ctx=col;NEs.pid=p.id;NEs.res=null;NEs.copied=null;NEs.src=col.source;
+  if(!col.text.trim()){NEs.text='';NEs.pulled='';NEs.prior=col.prior||'';NEs.msg=NEs.type==='admission'?'No pasted admission note for this patient (Admission tab). You can still paste a draft below.':'No daily note or draft for this patient. You can still paste a draft below.';}
+  else{NEs.text=col.text;NEs.pulled=col.text;NEs.prior=col.prior||'';NEs.msg='Pulled '+col.source+' · '+col.labs.length+' abnormal lab'+(col.labs.length===1?'':'s')+(fd&&fd.source==='cerner'?' (live Cerner + pasted)':' (pasted labs)')+(NEs.type==='daily'?(col.prior?' · prior note found':' · no prior note'):'')+'.';}
+  fnRender();}
+function neSync(){const a=document.getElementById('neText'),b=document.getElementById('nePrior');if(a)NEs.text=a.value;if(b)NEs.prior=b.value;}
+function neCtx(){const same=NEs.ctx&&NEs.pid===(curP()||{}).id;return same?NEs.ctx:{labs:[],vitals:{},admitDate:'',problems:[]};}
+function neRun(){neSync();const c=neCtx(),r=NE.evaluate(NEs.type,NEs.text,{labs:c.labs,vitals:c.vitals,prior:NEs.prior});
+  if(r.error){NEs.res=null;NEs.msg=r.error;fnRender();return;}
+  NEs.res=r;NEs.ck={};r.coaching.forEach(x=>{NEs.ck[x.id]=true;});NEs.msg='Rubric check done: '+r.strengths.length+' strengths, '+r.coaching.length+' coaching suggestions.';fnRender();}
+function neInsert(){const r=NEs.res,name=(fnDraft.name||'').trim();if(!r)return;
+  if(!name){NEs.msg='Enter the learner name first.';fnRender();return;}
+  const same=NEs.ctx&&NEs.pid===(curP()||{}).id,ctx=same?FN.caseContext(curP(),fnPatients()):'';
+  const ids=r.coaching.filter(x=>NEs.ck[x.id]).map(x=>x.id),ents=NE.toEntries(r,{learner:name,stage:FN.STAGES[fnStage],coachIds:ids,ctx,types:[FN.TYPES[0],FN.TYPES[1]]});
+  let n=0;ents.forEach(e=>{if(FNstate.entries.some(x=>x.learner===e.learner&&x.text===e.text))return;e.id=uid();e.ts=Date.now();FNstate.entries.push(e);n++;});
+  if(n)fnSave();NEs.msg=n?'Added '+n+' observation'+(n>1?'s':'')+' to '+name+"'s field notes (private store, not the patient chart).":'Those observations are already in '+name+"'s field notes.";fnRender();}
+async function neCopyPrompt(){neSync();if(!NEs.text.trim()){NEs.msg='Paste or pull a note first.';fnRender();return;}
+  const c=neCtx(),p=curP(),anchor=(NEs.ctx&&NEs.pid===(p||{}).id&&c.admitDate)||'',ids=fnPatients(),o={anchor,today:todayStr()};
+  const note=NE.deidentify(NEs.text,ids,o),labs=NE.deidentify(NE.labSummary(c.labs,c.vitals,anchor),ids,o);
+  const prompt=NE.buildPrompt(NEs.type,note.text,labs.text,{stage:FN.STAGES[fnStage]});
+  try{await navigator.clipboard.writeText(prompt);}catch(e){const ta=document.createElement('textarea');ta.value=prompt;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');}catch(_){}ta.remove();}
+  const log={};['names','ids','dates','rooms','contacts'].forEach(k=>log[k]=(note.log[k]||0)+(labs.log[k]||0));
+  NEs.prompt=prompt;NEs.copied={log,warn:NE.residualRisks(prompt)};NEs.msg='';fnRender();}
 fnUI();fnFileInit();
 </script>
 <style>.tplquiet{opacity:.6;font-size:11px}.tplquiet button{font-size:11px;padding:2px 7px}.tploe{border:1px solid #bfdfe4;border-radius:14px;background:#fff;color:var(--acc);font-size:12px;padding:3px 9px;cursor:pointer}.tploe:hover{background:#d4ebef}
