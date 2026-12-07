@@ -103,9 +103,115 @@
     var rules = sanitizeRules(a); if (!rules.length) return { ok: false, error: "No rules found in that file." };
     return { ok: true, rules: rules };
   }
+  /* ---- Serotonin syndrome (SS) / neuroleptic malignant syndrome (NMS): deterministic screens (not user-editable rules) ----
+     evaluateSerotoninSyndrome(parsedNote, parsedLabs) / evaluateNMS(parsedNote, parsedLabs) -> { id, triggered, title, culprits:[{drug,held}], findings:[string], why, suggestTests:[string], ck }
+     parsedNote = { text, meds (string | string[]), vitals:{Temp,HR,SBP,DBP} (chart values win; anything missing is read from the text, worst value) }
+     parsedLabs = { CK: number } | [{name,value,unit,date}] | null (CK missing = read "CK 4500" from the text). Terms inside a negation ("no clonus") are ignored. Unverified decision support: check local protocols. */
+  var SS_MEDS = ["sertraline", "citalopram", "escitalopram", "fluoxetine", "paroxetine", "fluvoxamine", "venlafaxine", "duloxetine", "desvenlafaxine", "trazodone", "mirtazapine", "amitriptyline", "nortriptyline", "clomipramine", "tramadol", "fentanyl", "ondansetron", "metoclopramide", "linezolid", "methylene blue", "dextromethorphan", "lithium", "buspirone"];
+  var NMS_ANTAGONISTS = ["haloperidol", "olanzapine", "quetiapine", "risperidone", "aripiprazole", "paliperidone", "ziprasidone", "clozapine", "chlorpromazine", "loxapine", "methotrimeprazine", "metoclopramide", "prochlorperazine"];
+  var NMS_DOPAMINERGIC = ["levodopa", "carbidopa", "sinemet", "pramipexole", "ropinirole", "rotigotine", "amantadine"];
+  var SSNMS_COMPARE = [
+    { k: "Onset", ss: "Hours (< 24 h)", nms: "Days (1–3+ days)" },
+    { k: "Neuromuscular exam", ss: "Lower-extremity hyperreflexia, inducible / spontaneous / ocular clonus, tremor", nms: "Diffuse “lead-pipe” rigidity, hyporeflexia / bradyreflexia" },
+    { k: "Labs", ss: "Usually normal CK / WBC", nms: "Markedly elevated CK (> 1,000 U/L), leukocytosis, metabolic acidosis, AKI" },
+    { k: "Immediate action", ss: "Stop all serotonergic agents ± cyproheptadine", nms: "Stop dopamine blockers (or restart held levodopa), aggressive IV hydration, cooling, ICU / telemetry consult" }
+  ];
+  var SSNMS_NEG = /\b(?:no|not|denies|denied|without|negative for|neg for|nil|absent|ruled out|rule out|r\/o|resolved|allerg\w*|intoleran\w*)\b[^.;,\n]{0,40}$/i;
+  var reEsc = function (s) { return String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); };
+  var nameRe = function (names, flags) { return new RegExp("(?<![A-Za-z0-9])(?:" + names.map(function (n) { return reEsc(n).replace(/\\? /g, "\\s+").replace(/ /g, "\\s+"); }).join("|") + ")(?![A-Za-z0-9])", flags || "gi"); };
+  /* first occurrence of re in text that is not negated and not on an "Allergies:" line; returns the matched text or null */
+  function findTerm(text, re) {
+    var t = String(text || ""), g = new RegExp(re.source, re.flags.indexOf("g") >= 0 ? re.flags : re.flags + "g"), m;
+    while ((m = g.exec(t))) {
+      var ls = t.lastIndexOf("\n", m.index - 1) + 1, before = t.slice(Math.max(ls, m.index - 60), m.index), cut = Math.max(before.lastIndexOf("."), before.lastIndexOf(";"));
+      var lineStart = t.slice(ls, m.index);
+      if (!SSNMS_NEG.test(before.slice(cut + 1)) && !/^\s*(?:drug\s+)?allerg\w*\s*[:\-]/i.test(lineStart)) return m[0];
+      if (m[0].length === 0) g.lastIndex++;
+    }
+    return null;
+  }
+  var HELD_RE = /\b(?:held|hold|holding|stopped|discontinued|d\/c'?d?|missed|omitted|withheld|not (?:given|taken|received))\b/i;
+  /* which of `names` are in the text (not negated); held = a held / stopped / missed word within ~40 characters on the same line */
+  function medsFound(text, names) {
+    var t = String(text || ""), out = [], seen = {};
+    names.forEach(function (n) {
+      var g = nameRe([n]), m;
+      while ((m = g.exec(t))) {
+        var ls = t.lastIndexOf("\n", m.index - 1) + 1, le = t.indexOf("\n", m.index); if (le < 0) le = t.length;
+        var before = t.slice(Math.max(ls, m.index - 60), m.index), cut = Math.max(before.lastIndexOf("."), before.lastIndexOf(";"));
+        if (SSNMS_NEG.test(before.slice(cut + 1)) || /^\s*(?:drug\s+)?allerg\w*\s*[:\-]/i.test(t.slice(ls, m.index))) continue;
+        var key = n.toLowerCase(), win = t.slice(Math.max(ls, m.index - 35), Math.min(le, m.index + n.length + 45)), held = HELD_RE.test(win);
+        if (!seen[key]) { seen[key] = { drug: n, held: held }; out.push(seen[key]); } else if (!held) seen[key].held = false;
+      }
+    });
+    return out;
+  }
+  /* dopaminergic agents noted as held / stopped / missed / "not taking" / "off" (negation words are the signal here, so they are not skipped) */
+  function dopaminergicHeld(text) {
+    var out = [], t = String(text || "");
+    NMS_DOPAMINERGIC.forEach(function (n) {
+      var nm = reEsc(n), a = new RegExp("\\b(?:held|hold|holding|stopped|discontinued|d\\/c'?d?|missed|omitted|withheld|ran out of|off|not\\s+(?:been\\s+)?(?:given|taking|taken|receiving|received))\\W+(?:\\w+\\W+){0,3}?" + nm + "(?![A-Za-z0-9])", "i"),
+        b = new RegExp("(?<![A-Za-z0-9])" + nm + "\\W+(?:[\\w.]+\\W+){0,6}?(?:held|stopped|discontinued|missed|omitted|withheld|not\\s+(?:been\\s+)?(?:given|taken|received))\\b", "i");
+      if ((a.test(t) || b.test(t)) && !out.some(function (x) { return x.drug === n; })) out.push({ drug: n, held: true });
+    });
+    return out;
+  }
+  var maxOf = function (t, re, lo, hi) { var g = new RegExp(re.source, "gi"), m, best = null; while ((m = g.exec(t))) { var v = parseFloat(m[1]); if (isFinite(v) && v >= lo && v <= hi && (best == null || v > best)) best = v; } return best; };
+  function ssnmsVitals(parsedNote, text) {
+    var v = (parsedNote && parsedNote.vitals) || {}, num = function (x) { var n = parseFloat(x); return isFinite(n) ? n : null; }, out = { Temp: num(v.Temp), HR: num(v.HR), SBP: num(v.SBP), DBP: num(v.DBP) }, m;
+    if (out.Temp == null) out.Temp = maxOf(text, /(?<![A-Za-z0-9])(?:Temp(?:erature)?|Tmax|T)\s*[:=]?\s*(3[3-9](?:\.\d)?|4[0-3](?:\.\d)?)(?!\d)(?!\s*(?:%|\/|mg|mmol|L\b))/, 33, 43);
+    if (out.HR == null) out.HR = maxOf(text, /(?<![A-Za-z0-9])(?:HR|heart rate|pulse)\s*[:=]?\s*(\d{2,3})(?!\d)/, 20, 250);
+    if (out.SBP == null || out.DBP == null) { var bp = /(?<![A-Za-z0-9])(?:BP|blood pressure)\s*[:=]?\s*(\d{2,3})\s*\/\s*(\d{2,3})(?!\d)/gi, sMax = null, dMax = null; while ((m = bp.exec(text))) { sMax = Math.max(sMax || 0, +m[1]); dMax = Math.max(dMax || 0, +m[2]); } if (out.SBP == null) out.SBP = sMax; if (out.DBP == null) out.DBP = dMax; }
+    return out;
+  }
+  function ssnmsCk(parsedLabs, text) {
+    var ck = null;
+    if (parsedLabs && typeof parsedLabs === "object" && !Array.isArray(parsedLabs) && parsedLabs.CK != null && isFinite(parseFloat(parsedLabs.CK))) ck = parseFloat(parsedLabs.CK);
+    else if (Array.isArray(parsedLabs)) {
+      var best = null; parsedLabs.forEach(function (l) { if (!l || !/^\s*(?:ck|cpk|creatine\s+(?:kinase|phosphokinase))\b(?!.*\bMB\b)/i.test(String(l.name || ""))) return; var v = parseFloat(String(l.value).replace(/[<>,]/g, "")); if (!isFinite(v)) return; var t = Date.parse(l.date || "") || 0; if (!best || t >= best.t) best = { t: t, v: v }; });
+      if (best) ck = best.v;
+    }
+    if (ck == null) { var g = /(?<![A-Za-z0-9])(?:CK|CPK|creatine\s+(?:kinase|phosphokinase))\s*(?:total\s*)?[:=]?\s*(?:>|<|~)?\s*(\d[\d,]*)(?!\d)/gi, m, b = null; while ((m = g.exec(String(text || "")))) { var n = parseFloat(m[1].replace(/,/g, "")); if (isFinite(n) && (b == null || n > b)) b = n; } ck = b; }
+    return ck;
+  }
+  var medsText = function (parsedNote) { var m = parsedNote && parsedNote.meds; return Array.isArray(m) ? m.map(String).join("\n") : String(m == null ? "" : m); };
+  var cap = function (s) { return s.charAt(0).toUpperCase() + s.slice(1); };
+  var drugLabel = function (x) { return cap(x.drug) + (x.held ? " (held)" : ""); };
+  function evaluateSerotoninSyndrome(parsedNote, parsedLabs) {
+    var text = String((parsedNote && (typeof parsedNote === "string" ? parsedNote : parsedNote.text)) || ""), pn = typeof parsedNote === "string" ? { text: parsedNote } : (parsedNote || {}), all = text + "\n" + medsText(pn),
+      meds = medsFound(all, SS_MEDS), v = ssnmsVitals(pn, text), f = [], hit = function (re, label) { var m = findTerm(text, re); if (m) f.push(label || m.toLowerCase()); return !!m; };
+    var neuro = [hit(/\bclonus\b/i, "clonus"), hit(/\bhyper-?reflex(?:ia|ic)\b/i, "hyperreflexia"), hit(/\bmyoclon(?:us|ic)\b/i, "myoclonus")].filter(Boolean).length > 0;
+    var tone = [hit(/\btremors?\b|\btremulous\b/i, "tremor"), hit(/\bhypertoni(?:a|c)\b/i, "hypertonia")].filter(Boolean).length > 0;
+    var fever = v.Temp != null && v.Temp > 38.0; if (fever) f.push("Temp " + v.Temp + " °C");
+    var auto = [];
+    if (v.HR != null && v.HR > 100) auto.push("HR " + v.HR);
+    if ((v.SBP != null && v.SBP > 140) || (v.DBP != null && v.DBP > 90)) auto.push("BP " + (v.SBP != null ? v.SBP : "?") + "/" + (v.DBP != null ? v.DBP : "?"));
+    if (findTerm(text, /\bagitat(?:ion|ed)\b/i)) auto.push("agitation"); if (findTerm(text, /\bdeliri(?:um|ous)\b/i)) auto.push("delirium"); if (findTerm(text, /\bdiaphore(?:sis|tic)\b/i)) auto.push("diaphoresis"); if (findTerm(text, /\bdiarrh(?:ea|oea)\b/i)) auto.push("diarrhea");
+    auto.forEach(function (a) { f.push(a); });
+    var A = meds.length >= 1 && neuro, B = (meds.length >= 2 || (meds.length >= 1 && tone)) && (fever || auto.length > 0), triggered = A || B;
+    var names = meds.map(drugLabel).join(" + ");
+    return { id: "ss", triggered: triggered, title: "Possible Serotonin Syndrome", culprits: meds, findings: f, pathway: A ? "med + neuromuscular sign" : B ? "serotonergic meds + fever / autonomic signs" : "",
+      why: triggered ? names + " (serotonergic) with " + f.join(", ") : "", suggestTests: [], ck: null };
+  }
+  function evaluateNMS(parsedNote, parsedLabs) {
+    var pn = typeof parsedNote === "string" ? { text: parsedNote } : (parsedNote || {}), text = String(pn.text || ""), all = text + "\n" + medsText(pn),
+      ant = medsFound(all, NMS_ANTAGONISTS), da = dopaminergicHeld(all), v = ssnmsVitals(pn, text), ck = ssnmsCk(parsedLabs, text), f = [];
+    var fever = v.Temp != null && v.Temp > 38.0, rig = findTerm(text, /\brigidity\b|\blead[- ]?pipe\b|\bcogwheel(?:ing)?\b|\bhypertoni(?:a|c)\b/i), ckHigh = ck != null && ck > 1000;
+    var mental = findTerm(text, /\bdeliri(?:um|ous)\b|\baltered\b|\blethargi(?:c|y)\b|\bsomnolen(?:t|ce)\b|\bmutism\b/i), tachy = v.HR != null && v.HR > 100, diaph = findTerm(text, /\bdiaphore(?:sis|tic)\b/i);
+    if (fever) f.push("Temp " + v.Temp + " °C"); if (rig) f.push(rig.toLowerCase()); if (ckHigh) f.push("CK " + ck + " U/L");
+    if (mental) f.push(mental.toLowerCase()); if (tachy) f.push("HR " + v.HR); if (diaph) f.push("diaphoresis");
+    var culprits = ant.concat(da), triggered = culprits.length > 0 && (fever || !!rig || ckHigh) && (!!mental || tachy || !!diaph);
+    var parts = []; if (ant.length) parts.push(ant.map(drugLabel).join(" + ") + " (dopamine antagonist)"); if (da.length) parts.push(da.map(drugLabel).join(" + ") + " (dopaminergic, withdrawal risk)");
+    return { id: "nms", triggered: triggered, title: "Possible Neuroleptic Malignant Syndrome", culprits: culprits, findings: f, pathway: triggered ? "dopamine blockade / dopaminergic withdrawal + fever / rigidity / CK + mental-status or autonomic change" : "",
+      why: triggered ? parts.join(" + ") + " with " + f.join(", ") : "", suggestTests: triggered && ck == null ? ["Serum CK (creatine kinase)"] : [], ck: ck };
+  }
+  var SSNMS_RULES = {
+    ss: { watchFor: "Rapid-onset clonus / hyperreflexia, hyperthermia, agitation, diaphoresis, diarrhea after a serotonergic start or dose rise", action: SSNMS_COMPARE[3].ss },
+    nms: { watchFor: "Evolving rigidity, hyperthermia, autonomic instability, rising CK, AKI, over days after a dopamine blocker start / dose rise or missed levodopa", action: SSNMS_COMPARE[3].nms }
+  };
   var api = { KEY: KEY, DEFAULT_DECLINE_RULES: DEFAULT_DECLINE_RULES, getDeclineRules: getDeclineRules, saveDeclineRules: saveDeclineRules, resetDeclineRules: resetDeclineRules,
-    sanitizeRules: sanitizeRules, sanitizeRule: sanitizeRule, isDefaultId: isDefaultId, exportJson: exportJson, parseImport: parseImport };
+    sanitizeRules: sanitizeRules, sanitizeRule: sanitizeRule, evaluateSerotoninSyndrome: evaluateSerotoninSyndrome, evaluateNMS: evaluateNMS, SS_MEDS: SS_MEDS, NMS_ANTAGONISTS: NMS_ANTAGONISTS, NMS_DOPAMINERGIC: NMS_DOPAMINERGIC, SSNMS_COMPARE: SSNMS_COMPARE, SSNMS_RULES: SSNMS_RULES, isDefaultId: isDefaultId, exportJson: exportJson, parseImport: parseImport };
   root.DeclineRules = api; root.DEFAULT_DECLINE_RULES = DEFAULT_DECLINE_RULES;
-  root.getDeclineRules = getDeclineRules; root.saveDeclineRules = saveDeclineRules; root.resetDeclineRules = resetDeclineRules;
+  root.evaluateSerotoninSyndrome = evaluateSerotoninSyndrome; root.evaluateNMS = evaluateNMS; root.getDeclineRules = getDeclineRules; root.saveDeclineRules = saveDeclineRules; root.resetDeclineRules = resetDeclineRules;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);
