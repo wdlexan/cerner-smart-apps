@@ -203,6 +203,7 @@ table.mt tr.mchg td{background:#fdecea}
 <script src="../../js/nursing-hx.js?v=20261203zk"></script>
 <script src="../../js/field-notes.js?v=20261203e"></script>
 <script src="../../js/note-evaluator.js?v=20261207b"></script>
+<script src="../../js/entrustment-mapper.js?v=20261207e"></script>
 <script src="../../js/cc-physicians.js?v=20261203j"></script>
 <script src="../../js/copd.js?v=20261203m"></script>
 <script src="../copd/actionplan.js?v=20261203q"></script>
@@ -3995,7 +3996,7 @@ function fnRender(){
     <hr style="width:100%"><b>Manual backup</b>
     <div class="row"><button onclick="fnExport()">Export (.json)</button><label class="row" style="flex-direction:row;gap:4px">Import (.json)<input type="file" accept=".json,application/json" onchange="fnImport(this)"></label></div>
     <div class="mut" style="font-size:11.5px">Not encrypted. Notes: ${FNstate.entries.length} · last saved ${FNstate.savedAt?new Date(FNstate.savedAt).toLocaleString():'—'}</div>`;return;}
-  document.getElementById('fnDrawer').innerHTML=head+neHtml()+`
+  document.getElementById('fnDrawer').innerHTML=head+neHtml()+emHtml()+`
   <div class="mut" style="font-size:11px">Stored only in this browser (and your linked file, if any), separate from patient records. Never in charts, patient lists or handoffs. Not encrypted.</div>
   <label class="row" style="flex-direction:row"><input type="checkbox" ${FNstate.deid?'checked':''} onchange="FNstate.deid=this.checked;fnSave();fnRender()"> De-identify on copy (replace patient names/MRN/PHN with e.g. “CHF admission”)</label>
   <label>Learner name<input id="fnName" list="fnNames" value="${esc(fnDraft.name)}" oninput="fnDraft.name=this.value" placeholder="e.g. Dr. A. Singh"><datalist id="fnNames">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist></label>
@@ -4119,6 +4120,69 @@ async function neCopyPrompt(){neSync();if(!NEs.text.trim()){NEs.msg='Paste or pu
   try{await navigator.clipboard.writeText(prompt);}catch(e){const ta=document.createElement('textarea');ta.value=prompt;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');}catch(_){}ta.remove();}
   const log={};['names','ids','dates','rooms','contacts'].forEach(k=>log[k]=(note.log[k]||0)+(labs.log[k]||0));
   NEs.prompt=prompt;NEs.copied={log,warn:NE.residualRisks(prompt)};NEs.msg='';fnRender();}
+/* ---- CanMEDS-FM Entrustment & EPA Mapper (logic in ../../js/entrustment-mapper.js, window.EM) ----
+   Panel under the Note Quality review in the Field Notes drawer. READ-ONLY on the patient: emGather copies what it needs (live Cerner FHIR first, then pasted labs / admission meds / notes) and never calls save().
+   Scan results live only in EMs (memory, cleared when you switch patient or close the page). Saved feedback goes ONLY to FNstate.entries (tk_preceptor_field_notes_v1) after FN.deid, so it never reaches
+   rounding-notebook-v1, the patient Export backup, the notebook's OneDrive file or chart-tab sync. Switch off: remove the entrustment-mapper.js <script> tag (emOK() turns false and the panel disappears). */
+const EMs={open:true,res:null,ck:{},msg:'',busy:false,src:'',pid:'',copied:''};
+const emOK=()=>!!window.EM;
+const emBadge=(r,cls)=>`<span class="nebadge ${cls}">${esc(EM.ROLE_LABEL[r]||r)}</span>`;
+function emHtml(){if(!emOK())return '';
+  if(EMs.pid&&EMs.pid!==(curP()||{}).id){EMs.res=null;EMs.ck={};EMs.pid='';EMs.src='';EMs.copied='';EMs.msg='Patient changed: scan again.';}
+  const r=EMs.res,fs=r&&!r.error?r.findings:[];
+  return `<details class="nepanel" ${EMs.open?'open':''} ontoggle="EMs.open=this.open"><summary><b>🎯 One-Click CanMEDS-FM Entrustment &amp; EPA Mapper</b></summary>
+  <div class="mut" style="font-size:11px">Runs in this browser only (no AI, no network). Reads the open patient's note, labs, vitals and active medications; changes nothing in the chart. Generated field notes contain lab names/values and drug classes only: no names, MRN, PHN, DOB or room. Saved only to the private field-note store.</div>
+  <div class="row"><button class="pri" onclick="emScan()" ${EMs.busy?'disabled':''}>Scan Note &amp; Map CanMEDS-FM</button></div>
+  <label>Learner name (shared with the form below)<input list="fnNames" value="${esc(fnDraft.name)}" oninput="fnDraft.name=this.value" placeholder="e.g. Dr. A. Singh"></label>
+  ${EMs.msg?`<div class="mut" style="font-size:12px">${esc(EMs.msg)}</div>`:''}
+  ${fs.length?`<details class="nebox a" open><summary><b>Documentation &amp; Safety Gaps</b> <span class="mut">(${fs.length})</span></summary><ul>${fs.map(f=>`<li><label class="nechk"><input type="checkbox" ${EMs.ck[f.id]?'checked':''} onchange="EMs.ck['${f.id}']=this.checked"><span>
+    ${f.roles.map((x,i)=>emBadge(x,i?'g':'a')).join('')}<span class="nesafe" title="Patient-safety item">⚠ </span>${f.provisional?'<span class="nebadge g" title="The request was cut off while describing this rule; thresholds are a provisional reading (EM.T in js/entrustment-mapper.js)">provisional rule</span> ':''}${esc(f.prompt)}
+    <br><span class="mut"><b>CFPC priority topic / EPA:</b> ${esc(f.topic)}</span>
+    <br><b>Next step:</b> ${esc(f.next)}
+    <br><span class="mut" style="font-size:11px">Why it fired: ${esc(f.trigger)}</span></span></label></li>`).join('')}</ul></details>
+   <div class="row"><button class="pri" onclick="emSave()">Save Selected to CanMEDS-FM Field Notes</button><button onclick="emCopy()">Copy De-Identified Summary</button></div>
+   <div class="mut" style="font-size:11px">Adds one Next Step / Coaching observation per ticked gap to this learner's private field notes. Rules are unverified teaching aids.</div>`:''}
+  ${r&&!r.error&&(r.notes||[]).length?`<div class="mut" style="font-size:11.5px">${r.notes.map(esc).join('<br>')}</div>`:''}
+  </details><hr style="width:100%">`;}
+async function emGather(p){
+  let fd=null;try{fd=await tplFhirData(p);}catch(e){}
+  const fl=[];try{safFhirLabs(fd).forEach(l=>{try{l.flag=labAutoFlag(l,p.sex)||'';}catch(e){l.flag='';}fl.push(l);});}catch(e){}
+  const seen={},labs=[],key=l=>String(l.name).toLowerCase()+'|'+(l.date||'')+'|'+(l.time||'');
+  fl.concat(JSON.parse(JSON.stringify(p.labs||[]))).forEach(l=>{if(!l||!l.name)return;const k=key(l);if(seen[k])return;seen[k]=1;labs.push(l);});   // live Cerner first, pasted labs fill the gaps
+  let vit={};try{if(window.RW){const clone=JSON.parse(JSON.stringify(p));const sn=RW.snapshot(clone,{now:todayStr()});vit=Object.assign({},(sn&&sn.vitals)||{});   // note text, then chart values win
+    const cv=fd&&fd.source==='cerner'?RW.vitalsFromObs(fd.observations,Date.now()):{};['tmax','hr','rr','sbp','dbp','spo2'].forEach(k=>{if(cv[k]!=null)vit[k]=cv[k];});}}catch(e){}
+  let text=((p.noteDraft&&p.noteDraft.text)||'').trim(),src="Today's draft note";
+  if(!text){const ln=(p.notes||[]).filter(n=>n&&String(n.text||'').trim()).sort((a,b)=>(a.date||'')<(b.date||'')?1:-1)[0];if(ln){text=ln.text;src='Latest saved note ('+(ln.date||'?')+')';}}
+  if(!text){text=(p.admission&&p.admission.raw)||'';src=text?'Admission note (no daily note found)':'';}
+  const a=p.admission||{},meds=[];
+  ((fd&&fd.meds)||[]).forEach(r=>{const n=EM.fhirMedName(r);if(n)meds.push(n);});                      // active / intended MedicationRequest + MedicationStatement
+  (a.meds||[]).filter(m=>m&&m.name&&!/stop|discontinu|hold|held/i.test((m.dc||'')+' '+(m.group||''))).forEach(m=>meds.push([m.name,m.dose,m.route,m.freq].filter(Boolean).join(' ')));
+  if(a.medsRaw)meds.push(a.medsRaw);                                                                    // un-reconciled pasted home meds are never missed
+  return {text,src,labs,vitals:vit,meds,live:!!(fd&&fd.source==='cerner')};}
+async function emScan(){const p=curP();if(!p){EMs.msg='Open a patient first.';fnRender();return;}
+  EMs.busy=true;EMs.msg='Reading the chart…';fnRender();
+  let g;try{g=await emGather(p);}catch(e){EMs.busy=false;EMs.msg='Could not read the chart: '+(e&&e.message||e);fnRender();return;}
+  const res=EM.scan({text:g.text,labs:g.labs,vitals:g.vitals,meds:g.meds});
+  EMs.busy=false;EMs.pid=p.id;EMs.copied='';EMs.src=g.src;
+  if(res.error){EMs.res=null;EMs.ck={};EMs.msg=res.error;fnRender();return;}
+  EMs.res=res;EMs.ck={};res.findings.forEach(f=>{EMs.ck[f.id]=true;});
+  EMs.msg='Scanned '+g.src+' · '+res.labsChecked+' abnormal lab'+(res.labsChecked===1?'':'s')+' · '+res.medsChecked+' high-risk med'+(res.medsChecked===1?'':'s')+(g.live?' (live Cerner + pasted)':' (pasted data)')+' → '+res.findings.length+' gap'+(res.findings.length===1?'':'s')+'.';
+  fnRender();}
+function emScrub(t){return FN.deid(t,fnPatients());}
+function emPicked(){return EMs.res?EMs.res.findings.filter(f=>EMs.ck[f.id]).map(f=>f.id):[];}
+function emSave(){const r=EMs.res,name=(fnDraft.name||'').trim();if(!r)return;
+  if(!name){EMs.msg='Enter the learner name first.';fnRender();return;}
+  const ids=emPicked();if(!ids.length){EMs.msg='Tick at least one gap to save.';fnRender();return;}
+  const same=EMs.pid===(curP()||{}).id,ctx=same?FN.caseContext(curP(),fnPatients()):'';
+  const ents=EM.toEntries(r.findings,{learner:name,stage:FN.STAGES[fnStage],ids,ctx,scrub:emScrub,types:[FN.TYPES[0],FN.TYPES[1]]});
+  const risk=window.NE?NE.residualRisks(ents.map(e=>e.text+' '+e.ctx).join('\n')):[];
+  if(risk.length){EMs.msg='Not saved: the text still has '+risk.join(', ')+'. Edit the learner/case context and try again.';fnRender();return;}
+  let n=0;ents.forEach(e=>{if(FNstate.entries.some(x=>x.learner===e.learner&&x.text===e.text))return;e.id=uid();e.ts=Date.now();FNstate.entries.push(e);n++;});
+  if(n)fnSave();EMs.msg=n?'Added '+n+' observation'+(n>1?'s':'')+' to '+name+"'s field notes (private store, de-identified, not the patient chart).":'Those observations are already in '+name+"'s field notes.";fnRender();}
+async function emCopy(){const r=EMs.res;if(!r)return;const ids=emPicked();if(!ids.length){EMs.msg='Tick at least one gap to copy.';fnRender();return;}
+  const t=EM.toEntries(r.findings,{learner:'',stage:'',ids,scrub:emScrub}).map(e=>'- ['+e.roles.map(x=>EM.ROLE_LABEL[x]||x).join(' / ')+'] '+e.text).join('\n');
+  try{await navigator.clipboard.writeText(t);}catch(e){const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');}catch(_){}ta.remove();}
+  EMs.msg='De-identified summary copied.';fnRender();}
 fnUI();fnFileInit();
 </script>
 <style>.tplquiet{opacity:.6;font-size:11px}.tplquiet button{font-size:11px;padding:2px 7px}.tploe{border:1px solid #bfdfe4;border-radius:14px;background:#fff;color:var(--acc);font-size:12px;padding:3px 9px;cursor:pointer}.tploe:hover{background:#d4ebef}
