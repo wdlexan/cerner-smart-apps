@@ -3800,7 +3800,7 @@ function tkView(p){const t=todayStr(),we=S.settings.weekEnd,hide=lsGet('tk_tests
   return `<details open><summary>Tests to review (${p.pending.filter(x=>x.status!=='Reviewed').length})</summary><div class="db">${bar}${!we?'<div class="mut" style="font-size:12px;margin:2px 0 4px">Set “My week” at the top to flag tests due after your week.</div>':''}${groups}${empty}`
    +(nf.length?`<div class="mut" style="margin-top:8px">Found in your daily notes — click to add:</div><div class="chips">${nf.map((x,i)=>`<button class="chip" title="${esc(x.clause)}" onclick="addTestFromNote(${i})">+ ${esc(x.name)} <span class="mut">(${fmt(x.date)}: ${esc(trunc(x.clause,50))})</span></button>`).join('')}</div>`:'')
    +`<div class="mut" style="margin-top:6px;font-size:12px">Click a test name to edit its dates, status and result. To order a new test, use the To-do tab — it moves here when you tick it as ordered.</div></div></details>`;}
-function tkTick(i,on){const p=curP(),x=p&&p.pending[i];if(!x)return;if(on){if(x.status!=='Reviewed')x.prevStatus=x.status;x.status='Reviewed';}else x.status=(x.prevStatus&&x.prevStatus!=='Reviewed')?x.prevStatus:'Pending';save();renderMain();}
+function tkTick(i,on){const p=curP(),x=p&&p.pending[i];if(!x)return;if(on){if(x.status!=='Reviewed')x.prevStatus=x.status;x.status='Reviewed';}else x.status=(x.prevStatus&&x.prevStatus!=='Reviewed')?x.prevStatus:'Pending';dnTestSync(p,'reviewed',x.test,on);save();renderMain();}
 function tkOpen(i){const d=document.getElementById('tkd'+i);if(d)d.hidden=!d.hidden;}
 function tkAdd(){const p=curP(),el=document.getElementById('tkNew');if(!p||!el)return;const v=el.value.trim();if(!v){el.focus();return;}const c=document.getElementById('tkCat').value;
   const it={test:v,ordered:todayStr(),expected:'',status:'Pending',result:''};if(c)it.cat=c;p.pending.push(it);save();renderMain();const n=document.getElementById('tkNew');if(n)n.focus();}
@@ -3832,16 +3832,34 @@ function tsPanel(p){let items=[];try{if(window.TS)items=TS.suggest(tsCtx(p));}ca
     return grp+`<label class="tsr" title="${esc(it.name+' — '+why)}"><input type="checkbox" ${m?'checked':''} onchange="tsTick(${i},this.checked)"><b class="tsn">${esc(it.name)}</b><span class="tsw tswp">${esc(why)}</span>${m?`<span class="tsok">${m.src==='tsug'?'✓ Added':'✓ In list'}</span>`:''}</label>`;}).join('');
   return `<details class="tsp" ${op?'open':''} ontoggle="MOPEN.ts=this.open"><summary>Suggested tests &amp; workup <span class="badge amb">${items.length}</span>${done?` <span class="badge grn">${done} added</span>`:''}<button type="button" class="tsall" onclick="event.preventDefault();event.stopPropagation();tsAll(${done===items.length?'false':'true'})">${done===items.length?'Clear all':'Select all ('+items.length+')'}</button></summary><div class="tsgrid">${rows}</div><div class="tsw" style="margin-top:4px">Rule-based decision support from the labs, vitals, meds, problems and this note — check local protocols. Ticking adds the test to Tests to review.</div></details>`;}
 function tsRefresh(){const w=document.getElementById('tsWrap'),p=curP();if(!w||!p)return;const open=w.querySelector('details');if(open)MOPEN.ts=open.open;w.innerHTML=tsPanel(p);tsInd();}
+/* ---- Daily-note echo of test check-offs. Ticking a Suggested test (tsTick / tsBulk) writes "- Test ordered: <name>"; ticking a row on Tests to review (tkTick) writes "- Test reviewed: <name>"
+   at the end of today's Daily note draft (p.noteDraft.text; the live editor box is updated too). The lines of one tick-session sit together with no blank lines between them.
+   No duplicates (exact line already in the draft = nothing added). Unticking removes that exact line only; if the user edited it, or the note was already saved, nothing is touched. save() = localStorage + cloud sync. ---- */
+function dnTestLine(kind,name){return '- Test '+kind+': '+String(name||'').replace(/\s+/g,' ').trim();}
+function dnTestSync(p,kind,name,on){
+  if(!p||!String(name||'').trim())return '';
+  p.noteDraft=p.noteDraft||{date:todayStr(),text:'',course:''};
+  const line=dnTestLine(kind,name),ta=document.querySelector('[data-b="noteDraft.text"]'),live=!!(ta&&ta.isConnected&&curP()===p);
+  const base=live?ta.value:(p.noteDraft.text||''),lines=base.split('\n'),idx=lines.findIndex(l=>l.trim()===line);let out=base;
+  if(on){if(idx>=0)return '';
+    const t=base.replace(/\s+$/,''),lastL=t.split('\n').pop();
+    out=t?t+(/^- Test (?:ordered|reviewed): /.test(lastL)?'\n':'\n\n')+line+'\n':line+'\n';}
+  else{if(idx<0)return '';
+    lines.splice(idx,1);if(idx>0&&lines[idx-1].trim()===''&&(idx>=lines.length||lines[idx].trim()===''))lines.splice(idx,1);   // do not leave a double gap behind
+    out=lines.join('\n');}
+  if(live){const st=ta.scrollTop;ta.value=out;ta.scrollTop=on?ta.scrollHeight:st;}
+  p.noteDraft.text=out;return on?'added':'removed';}
+/* ---- end Daily-note echo of test check-offs ---- */
 /* one item on/off; returns 'added' | 'removed' | 'kept' | '' (no change). 'kept' = it is in Tests to review but was entered by hand / already resulted, so it is left alone */
 function tsApply(p,it,on){p.pending=p.pending||[];const m=tsMatch(p,it);
   if(on){if(m)return '';p.pending.push({test:it.name,ordered:todayStr(),expected:'',status:'Pending',result:'',src:'tsug',tsKey:it.key,source:'From Daily Note suggestion'});return 'added';}
   if(!m)return '';if(m.src==='tsug'&&m.status==='Pending'){p.pending.splice(p.pending.indexOf(m),1);return 'removed';}return 'kept';}
 function tsCommit(p){save();try{pendTabLabel(p);}catch(e){}tsRefresh();}   // one save, one tab-badge update, one re-render
-function tsTick(i,on){const p=curP(),it=TS_CUR[i];if(!p||!it)return;const r=tsApply(p,it,on);
+function tsTick(i,on){const p=curP(),it=TS_CUR[i];if(!p||!it)return;const r=tsApply(p,it,on);if(r==='added'||r==='removed')dnTestSync(p,'ordered',it.name,r==='added');
   if(r==='added')toast('Added to Tests to review: '+it.name);else if(r==='removed')toast('Removed from Tests to review: '+it.name);
   else if(r==='kept'){const m=tsMatch(p,it);toast(m.src==='tsug'?'Already resulted/reviewed — change it on the Tests to review tab.':'Entered on the Tests to review tab by hand — remove it there.');}
   tsCommit(p);}
-function tsBulk(idx,on,label){const p=curP();if(!p)return;let a=0,r=0,k=0;idx.forEach(i=>{const it=TS_CUR[i];if(!it)return;const x=tsApply(p,it,on);if(x==='added')a++;else if(x==='removed')r++;else if(x==='kept')k++;});
+function tsBulk(idx,on,label){const p=curP();if(!p)return;let a=0,r=0,k=0;idx.forEach(i=>{const it=TS_CUR[i];if(!it)return;const x=tsApply(p,it,on);if(x==='added'||x==='removed')dnTestSync(p,'ordered',it.name,x==='added');if(x==='added')a++;else if(x==='removed')r++;else if(x==='kept')k++;});
   toast(on?(a?`Added ${a} to Tests to review${label?' ('+label+')':''}.`:'Already in Tests to review.'):(r?`Removed ${r} from Tests to review${k?`; ${k} kept (entered by hand or already resulted)`:''}.`:(k?`${k} kept — entered by hand or already resulted.`:'Nothing to remove.')));tsCommit(p);}
 function tsGroup(gi,on){const G=TS_GRP[gi];if(G)tsBulk(G.idx,on,G.name);}
 function tsAll(on){tsBulk(TS_CUR.map((_,i)=>i),on,'all suggestions');}
