@@ -14,10 +14,14 @@ var NAMES={
  hb:/^(?:hemoglobin|haemoglobin|hgb|hb)\b/i,lact:/^(?:lactate|lactic acid)\b/i,
  cl:/^chloride\b(?!.*\b(?:urine|random|csf)\b)/i,hco3:/^(?:bicarbonate|hco3|total co2|co2)\b/i,ag:/^anion gap\b/i,
  gluc:/^(?:glucose|poc glucose|point of care glucose|random glucose|glucose,? (?:random|poc|bedside))\b(?!.*\b(?:urine|csf|fluid)\b)/i,cort:/\bcortisol\b/i,
- trop:/troponin|\bhs-?tn[it]?\b|^tn[it]\b/i};
+ trop:/troponin|\bhs-?tn[it]?\b|^tn[it]\b/i,
+ alb:/^albumin\b(?!.*\b(?:urine|random|fluid|ratio|ascit\w*|pleural)\b)/i,
+ ph:/^(?:(?:venous|arterial|vbg|abg|blood)\s+)?ph\b(?!.*\burine\b)/i,
+ pco2:/\bp(?:a|v)?co2\b/i};
 /* time-ordered numeric series (oldest first) for one lab; units normalised: Cr umol/L, Hb g/L, lactate mmol/L */
 function series(labs,key){var out=[];(labs||[]).forEach(function(l){if(!l||!l.name||!NAMES[key].test(String(l.name).trim()))return;var v=num(l.value);if(v==null)return;var u=String(l.unit||'');
   if(key==='cr'&&/mg\s*\/\s*dl/i.test(u))v=Math.round(v*88.4);if(key==='hb'&&(/g\s*\/\s*dl/i.test(u)||v<30))v=Math.round(v*10);if(key==='lact'&&/mg\s*\/\s*dl/i.test(u))v=+(v*0.111).toFixed(1);
+  if(key==='alb'&&(/g\s*\/\s*dl/i.test(u)||v<10))v=Math.round(v*10);if(key==='pco2'&&(/kpa/i.test(u)||v<15))v=Math.round(v*7.5*10)/10;
   if(key==='gluc'&&(/mg\s*\/\s*dl/i.test(u)||(!u&&v>40)))v=+(v/18).toFixed(1);
   out.push({v:v,d:l.date||'',t:(l.date||'')+(l.time||''),flag:l.flag||''});});
   return out.sort(function(a,b){return a.t<b.t?-1:a.t>b.t?1:0;});}
@@ -25,6 +29,21 @@ function series(labs,key){var out=[];(labs||[]).forEach(function(l){if(!l||!l.na
 var GC=/\b(prednisone|prednisolone|methylprednisolone|hydrocortisone|dexamethasone|budesonide)\b/i;
 function gcHas(str){var ls=String(str||'').split('\n'),i,l;for(i=0;i<ls.length;i++){l=ls[i];if(!GC.test(l))continue;if(/\bbudesonide\b/i.test(l)&&!/\b(?:prednisone|prednisolone|methylprednisolone|hydrocortisone|dexamethasone)\b/i.test(l)&&(/\b(?:inhal\w*|turbuhaler|pulmicort|symbicort|nasal|rhinocort|nebul\w*)\b/i.test(l)||!/\b(?:oral|entocort|uceris|cortiment|capsule|po|ec)\b/i.test(l)))continue;if(has(l,GC))return true;}return false;}
 function last(s){return s.length?s[s.length-1]:null;}
+/* Acid-base from parsed labs (shared with js/treatment-suggest.js as TS.acidBase). Needs Na, Cl, HCO3 for the gap; pH / pCO2 / albumin are used when present.
+   AG = Na - (Cl + HCO3); albumin-corrected AG = AG + 0.25 x (40 - albumin) is used for the classification when albumin is known. deltaAG = AG - 12, deltaHCO3 = 24 - HCO3. */
+function acidBase(labs,text){
+  var NA=last(series(labs,'na')),CL=last(series(labs,'cl')),HC=last(series(labs,'hco3')),AL=last(series(labs,'alb')),PH=last(series(labs,'ph')),PC=last(series(labs,'pco2'));
+  var o={ph:PH?PH.v:null,pco2:PC?PC.v:null,hco3:HC?HC.v:null,ag:null,agRaw:null,corrected:false,dAG:null,dHCO3:null,hagma:false,mixed:false,nagma:false,severe:false,resp:false};
+  var r1=function(x){return Math.round(x*10)/10;};
+  if(NA&&CL&&HC){var raw=NA.v-(CL.v+HC.v),ag=raw;o.agRaw=r1(raw);if(AL){ag=raw+0.25*(40-AL.v);o.corrected=true;}
+    o.ag=r1(ag);o.dAG=r1(ag-12);o.dHCO3=r1(24-HC.v);
+    o.hagma=ag>=16;
+    var vomit=has(text,/\b(vomit\w*|emesis)\b/);
+    o.mixed=o.hagma&&((o.dAG-o.dHCO3)>=5||(CL.v<95&&vomit));
+    o.nagma=HC.v<20&&ag<16;}
+  o.severe=(PH&&PH.v<7.20)||(HC&&HC.v<12)||false;
+  o.resp=!!(PC&&PH&&PC.v>45&&PH.v<7.35);
+  return o;}
 /* Dementia / cognitive decline / delirium trigger (whole words; negation-aware via has()). Shared with js/treatment-suggest.js (TS.DEM_RE). */
 var DEM_RE=/\b(?:dementia|alzheimer(?:'?s)?|vascular dementia|lewy bod(?:y|ies)|cognitive decline|cognitive impairment|memory loss|delirium|confusion|encephalopathy)\b/;
 var DEM_ACUTE=/\b(?:delirium|confusion|encephalopathy|(?:acute|new|sudden|recent|worsening)\s+(?:\w+\s+){0,2}(?:cognitive|memory|mental status)\s*(?:change|decline|impairment|loss)?)\b/;
@@ -93,6 +112,12 @@ function suggest(ctx){
   var nr=ctx.nms;
   if(!nr&&root.DeclineRules&&root.DeclineRules.evaluateNMS){try{nr=root.DeclineRules.evaluateNMS({text:text,meds:meds,vitals:{Temp:num(vit.tmax!=null?vit.tmax:vit.temp),HR:hr,SBP:sbp}},labs);}catch(e){nr=null;}}
   if(nr&&nr.triggered&&(nr.suggestTests||[]).length)add('ck','NMS screen: '+nr.why,'Neuro & medication toxicity');
+  // --- Acid-base: HAGMA work-up (anion gap from parsed Na / Cl / HCO3, albumin-corrected when albumin is present). Same calculation drives js/treatment-suggest.js.
+  var AB=acidBase(labs,text);
+  if(AB.hagma){var agw='HAGMA: AG '+AB.ag;
+    function hasLab(re){return (labs||[]).some(function(l){return l&&l.name&&re.test(String(l.name));});}
+    if(!(hasLab(/hydroxybutyr|bhb|ketone/i)&&last(series(labs,'lact'))&&hasLab(/osmol/i)))add('abHagmaWork',agw,'Acid-base','Serum ketones / beta-hydroxybutyrate, lactate, osmolar gap & toxicology screen');
+    add('abRepeatVbg','Acid-base monitoring','Acid-base','Repeat VBG / electrolytes in 4–6h');}
   // --- Dementia / cognitive decline / delirium: reversible-cause workup, delirium screen, CT head only with a red flag. Skips anything already in the labs / imaging text.
   var demText=text+'\n'+String(ctx.pmhx||'');
   if(has(demText,DEM_RE)){
@@ -110,7 +135,7 @@ function suggest(ctx){
   }
   return items;
 }
-var TSX={DEM_RE:DEM_RE,suggest:suggest,series:series,has:has,gcHas:gcHas,DEFS:DEFS};
+var TSX={acidBase:acidBase,DEM_RE:DEM_RE,suggest:suggest,series:series,has:has,gcHas:gcHas,DEFS:DEFS};
 if(typeof module!=='undefined'&&module.exports)module.exports=TSX;
 root.TS=TSX;
 })(typeof window!=='undefined'?window:globalThis);
