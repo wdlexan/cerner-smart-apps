@@ -191,6 +191,7 @@ table.mt tr.mchg td{background:#fdecea}
 <script src="../../js/escalation-ui.js?v=20261204y"></script>
 <script src="../../js/decline-rules.js?v=20261204b"></script>
 <script src="../../js/decline-watch.js?v=20261204v"></script>
+<script src="../../js/lab-reference.js?v=20261206f"></script>
 <script src="../../js/bcx-stewardship.js?v=20261206c"></script>
 <script src="../../js/elos.js?v=20261204g"></script>
 <script src="../../js/acuity-matrix.js?v=20261204s"></script>
@@ -816,7 +817,7 @@ function slTail(rest){let range=null,flag='',unit='';rest=String(rest||'');const
   const u=rest.replace(/[()*]/g,' ').trim().split(/\s+/)[0]||'';if(u&&u.length<=16&&/^(?:x?10\^?\*?\d+\/L|[A-Za-zµ%][A-Za-z0-9µ%\/.*^]*)$/.test(u))unit=u;return {range,flag,unit};}
 function spacedLabs(text,nowIso,nowT){const out=[];let undated=0,stamp=null;const rest=[];
   const put=(name,value,unit,flag,range,st)=>{const d=st||stamp,def=!d;const dt=d||{iso:nowIso,t:nowT||''};if(def)undated++;
-    const v=slNum(value);out.push({name:slCanon(name),value:v,unit:unit||'',flag:flag||(range?slRangeFlag(v,range[0],range[1]):''),date:dt.iso,time:dt.t||''});};
+    const v=slNum(value);const l={name:slCanon(name),value:v,unit:unit||'',flag:flag||(range?slRangeFlag(v,range[0],range[1]):''),date:dt.iso,time:dt.t||''};if(range)l.rng=range;out.push(l);};
   String(text||'').split(/\r?\n/).forEach(raw=>{const line=raw.replace(/\s+$/,'');if(!line.trim())return;
     // 1. cells split on a tab or 2+ spaces: name, then date / value(+flag/unit) / unit / range / flag in any order
     const cells=line.trim().split(/\t+| {2,}/).map(c=>c.trim()).filter(Boolean);
@@ -838,7 +839,7 @@ function spacedLabs(text,nowIso,nowT){const out=[];let undated=0,stamp=null;cons
   // 4. inline shorthand "WBC 13.6, Hgb 108, Plt 210, Na 136" (2+ labs on a line)
   rest.forEach(l=>{const d=stamp||{iso:nowIso,t:nowT||''};freeLabs(l,d.iso).forEach(x=>{if(out.some(o=>o.name===x.name&&o.value===x.value))return;if(!stamp)undated++;x.time=d.t||'';delete x.src;out.push(x);});});
   out.undated=undated;return out;}
-function mergeLabs(p,list){let n=0;const added=[];list.forEach(l=>{if(!p.labs.some(x=>labSame(x,l))){p.labs.push(l);n++;added.push(l);}});try{rbcAlertCheck(p,added);}catch(e){}return n;}
+function mergeLabs(p,list){let n=0;const added=[];list.forEach(l=>{if(!p.labs.some(x=>labSame(x,l))){if(window.LabRef)LabRef.apply(l,{sex:p.sex});p.labs.push(l);n++;added.push(l);}});   /* no H/L in the paste: flag it from the Canadian SI reference ranges (js/lab-reference.js) */try{rbcAlertCheck(p,added);}catch(e){}return n;}
 /* ---- Clinical Safety Alerts: one stacked pop-up for every safety rule that fires (replaces the old Hb-only dialog) ----
    Rules (decision support, UNVERIFIED, written by Claude: check against local protocols):
      anemia  Hb < 70 g/L, or < 80 g/L with cardiac history (ACS / CAD / MI / HFrEF) in the note or problem list
@@ -2031,8 +2032,9 @@ meds(p){tidyMeds(p);const ms=p.admission.meds;
   +sec('Add medications (paste)',`<textarea data-b="admission.medsRaw" rows="5" placeholder="Paste home meds or inpatient meds (PowerChart Medications, med rec, BPMH, a typed list…) — choose which below">${esc(p.admission.medsRaw)}</textarea><div class="actions"><label class="mut" style="display:flex;align-items:center;gap:6px">These are <select onchange="curP().admission.medsAs=this.value;save()">${[['Home','Home meds'],['Inpatient','Inpatient meds'],['auto','Use the headings in the paste']].map(([v,t])=>`<option value="${v}" ${(p.admission.medsAs||'Home')===v?'selected':''}>${t}</option>`).join('')}</select></label><button class="pri" onclick="parseMedsBox()">Add medications</button><button onclick="document.getElementById('medShotFile').click()">📷 Read a screenshot</button><input type="file" id="medShotFile" accept="image/*" multiple style="display:none" onchange="medShotFiles(this.files);this.value=''"><span class="mut">Adds to the list above — nothing is deleted. Meds already on the list are skipped.</span></div>
      <div tabindex="0" title="Click here, then press Ctrl+V" class="mut" style="border:2px dashed var(--line);border-radius:8px;padding:12px;text-align:center;margin-top:8px" ondragover="event.preventDefault()" ondrop="event.preventDefault();medShotFiles(event.dataTransfer.files)">📷 Or press <b>Ctrl+V</b> on this tab to paste a medication screenshot (PowerChart Medications / MAR, med rec, BPMH or a note), or drop image files here. It's read in this browser and nothing is sent anywhere. The text goes into the box above — <b>check every drug name and dose against the screenshot</b> (lines the reader was unsure of are marked ⚠check) before pressing <b>Add medications</b>.</div>`,true);
 },
-labs(p){const gs=labGroups(p);const show=p.labsAbnOnly?gs.filter(x=>x.vals.some(isAbn)):gs;
-  const cell=l=>`<span class="${isAbn(l)?(/Critical/.test(l.flag)?'flag red':'flag amb'):''}">${esc(l.value)}${l.flag?' '+esc(/Critical/.test(l.flag)?l.flag:l.flag[0]):''}</span>`;
+labs(p){if(window.LabRef&&LabRef.applyAll(p.labs,{sex:p.sex}))save();   /* flag older unflagged labs too */
+  const gs=labGroups(p);const show=p.labsAbnOnly?gs.filter(x=>x.vals.some(isAbn)):gs;
+  const cell=l=>`<span class="${isAbn(l)?(/Critical/.test(l.flag)?'flag red':'flag amb'):''}"${l.autoFlag?' title="H/L worked out from the typical Canadian SI reference range (not flagged in the paste)"':''}>${esc(l.value)}${l.flag?' '+esc(/Critical/.test(l.flag)?l.flag:l.flag[0]):''}</span>`;
   const ix=l=>p.labs.indexOf(l);
   const eb=l=>l.edited?` <span class="badge amb" title="${esc('Edited by you'+(l.orig?' (was '+l.orig.value+(l.orig.flag?' '+l.orig.flag[0]:'')+')':'')+'. '+(l.flagNote?l.flagNote+', so the H/L flag was cleared.':'H/L re-checked against typical adult ranges.'))}">edited</span><button class="x" style="font-size:13px;padding:0 3px" title="Restore the original value" aria-label="Restore the original value" onclick="labReset(${ix(l)})">↺</button>`:'';
   const arrow=x=>{if(x.vals.length<2)return '';const a=parseFloat(x.vals[1].value),b=parseFloat(x.latest.value);if(isNaN(a)||isNaN(b)||a===b)return '→';return b>a?'↑':'↓';};
