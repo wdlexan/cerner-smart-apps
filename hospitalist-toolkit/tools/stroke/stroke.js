@@ -397,15 +397,21 @@
       return { key, label, hits, present, fromNotes: hits.length > 0 && ticked !== 'yes', ticked };
     });
     const present = feats.filter(f => f.present);
-    const strong = present.some(f => P.strong.includes(f.key));
+    const has = k => present.some(f => f.key === k);
+    const direct = has('direct');
+    // BPPV / peripheral vertigo stated (not negated): positional nystagmus, vertigo and vomiting are the expected peripheral picture, so they do not count on their own
+    const periph = !direct && findIn(ctx.notes, P.peripheral).length > 0;
+    const counted = periph ? present.filter(f => !['nystagmus', 'vertigo', 'vomiting'].includes(f.key)) : present;
+    const strong = counted.some(f => P.strong.includes(f.key));
+    const compound = has('vertigo') && counted.some(f => P.coSymptoms.includes(f.key));   // vertigo / dizziness + one brainstem-cerebellar co-symptom
     let hints = hintsResult(ans);
-    const suspect = ans.posterior === 'yes' || (ans.posterior !== 'no' && (strong || present.length >= P.minCount || hints.result === 'central'));
+    const suspect = ans.posterior === 'yes' || (ans.posterior !== 'no' && (strong || counted.length >= P.minCount || compound || hints.result === 'central'));
     const hasMri = !!A.lastMri;
     const onset = A.onset || ctx.arrival;
     const earlyMri = hasMri && onset && A.lastMri.time - onset < P.earlyMriH * HOUR;
     const needMri = suspect && !hasMri;
     const repeatMri = suspect && hasMri && A.mriResult === 'negative' && earlyMri;
-    return { feats, present, suspect, needMri, repeatMri, hasMri, earlyMri, hints, onlyCt: !hasMri && A.cts.length > 0 };
+    return { feats, present, suspect, compound, periph, direct, needMri, repeatMri, hasMri, earlyMri, hints, onlyCt: !hasMri && A.cts.length > 0 };
   }
   function hintsResult(ans) {
     const H = C.HINTS.central;
@@ -1055,5 +1061,5 @@ function nihssHtml(A, ans) {
     return { ctx, result: last };
   }
 
-  return { CONFIG, mount, loadResources, buildContext, evaluate, analyse, hintsResult, summaryText, kindOf, classesOf };
+  return { CONFIG, mount, loadResources, buildContext, evaluate, analyse, hintsResult, summaryText, kindOf, classesOf, posterior };
 });

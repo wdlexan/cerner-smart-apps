@@ -72,10 +72,20 @@
       ['crossed', 'Crossed face/body findings', /\bcrossed\b|\bipsilateral face\b[^.]{0,40}\bcontralateral\b|\bwallenberg\b|\blateral medullary\b/i],
       ['horner', 'Horner syndrome', /\bhorner\w*|\bptosis\b[^.]{0,20}\bmiosis\b/i],
       ['loc', 'Decreased consciousness', /\bdecreased (?:LOC|level of consciousness)\b|\bobtunded\b|\bdrowsy\b|\bGCS (?:[3-9]|1[0-3])\b/i],
-      ['vomiting', 'Vomiting with vertigo', /\bvomit\w*/i]
+      ['vomiting', 'Vomiting with vertigo', /\bvomit\w*/i],
+      ['dysphonia', 'Dysphonia / hoarse voice', /\bdysphoni\w*|\bhoarse\w*/i],
+      ['skew', 'Skew deviation', /\bskew deviation\b|\bskew (?:is )?present\b|\bpositive skew\b/i],
+      ['ptosis', 'Ptosis', /\bptosis\b/i],
+      ['miosis', 'Miosis', /\bmiosis\b/i],
+      // posterior-circulation diagnosis already named. "SCA" counts only next to infarct/stroke/territory/occlusion (it also means cardiac arrest, sickle cell, spinocerebellar ataxia).
+      ['direct', 'Posterior-circulation diagnosis named', /\bposterior (?:circulation|stroke|fossa (?:stroke|infarct\w*))\b|\bcerebellar (?:stroke|infarct\w*)\b|\bbrain ?stem\b|\bwallenberg\b|\b(?:PICA|AICA)\b|\bbasilar\b|\bvertebral(?: artery)? dissection\b|\bsuperior cerebellar artery\b|\bSCA\b(?=[^.\n]{0,25}\b(?:infarct\w*|stroke|territory|occlusion)\b)/i]
     ],
     // "suspect posterior" when at least this many features, or any one strong feature
-    strong: ['diplopia', 'ataxia', 'crossed', 'horner', 'nystagmus'],   // hemianopia alone isn't counted: MCA strokes cause it too
+    strong: ['diplopia', 'ataxia', 'crossed', 'horner', 'nystagmus', 'skew', 'direct'],   // hemianopia alone isn't counted: MCA strokes cause it too
+    // vertigo / dizziness PLUS any one of these brainstem / cerebellar co-symptoms is enough ("vertigo and diplopia"), before "stroke" is written
+    coSymptoms: ['diplopia', 'dysarthria', 'dysphagia', 'dysphonia', 'ataxia', 'nystagmus', 'skew', 'horner', 'ptosis', 'miosis', 'crossed'],
+    // BPPV / peripheral vertigo stated: nystagmus (positional), vertigo and vomiting alone do not count; a real central co-symptom still does
+    peripheral: /\bBPPV\b|\bbenign paroxysmal positional\b|\bperipheral vertigo\b/i,
     minCount: 2,
     earlyMriH: 48,
     text: 'Non-contrast CT misses most posterior fossa strokes, and a normal CTA does not exclude a small brainstem or cerebellar infarct.',

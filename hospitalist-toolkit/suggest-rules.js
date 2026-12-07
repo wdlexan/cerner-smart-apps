@@ -145,9 +145,42 @@
   const TABLE_ROW = /^\s*[A-Za-z][A-Za-z0-9 ().,%\/+&-]{1,45}?\s{2,}[<>≤≥]?\s*-?\d[\d.,]*(\s|$)/;
   const TABLE_HDR = /^\s*(test|component|analyte)s?\s{2,}(result|value)/i;
   const cleanText = (t) => String(t || "").split(/\r?\n/).filter((ln) => !TABLE_ROW.test(ln) && !TABLE_HDR.test(ln) && !/^\s*(collected|reported|received)\s*:/i.test(ln)).join("\n");
+  // ---- Posterior-circulation stroke: "vertigo and diplopia" (vertigo / dizziness + ONE brainstem-cerebellar co-symptom) or a direct term points to the Stroke tab even before "stroke" is written ----
+  // Negated words ("vertigo, no diplopia", "denies dysphagia") do not count. BPPV / peripheral vertigo (not negated): positional nystagmus alone does not count, a real central co-symptom still does.
+  // "SCA" is accepted only next to infarct / stroke / territory / occlusion (it also means cardiac arrest, sickle cell anemia, spinocerebellar ataxia).
+  const POST_VERT = /\b(?:vertig\w*|dizz\w*)/gi;
+  const POST_CO = [["diplopia", /\bdiplopi\w*|\bdouble vision\b/gi], ["dysarthria", /\bdysarthri\w*/gi], ["dysphagia", /\bdysphagi\w*/gi], ["dysphonia", /\bdysphoni\w*|\bhoarse\w*/gi],
+    ["ataxia", /\bataxi\w*/gi], ["dysmetria", /\bdysmetri\w*/gi], ["nystagmus", /\bnystagm\w*/gi], ["skew deviation", /\bskew deviation\b|\bskew (?:is )?present\b/gi], ["Horner", /\bhorner\w*/gi],
+    ["ptosis", /\bptosis\b/gi], ["miosis", /\bmiosis\b/gi], ["crossed sensory", /\bcrossed (?:sensory|findings|signs)\b|\bipsilateral face\b[^.\n]{0,40}\bcontralateral\b/gi]];
+  const POST_DIRECT = /\bposterior (?:circulation|stroke|fossa (?:stroke|infarct\w*))\b|\bcerebellar (?:stroke|infarct\w*)\b|\bbrain ?stem\b|\bwallenberg\b|\blateral medullary\b|\b(?:PICA|AICA)\b|\bbasilar\b|\bvertebral(?: artery)? dissection\b|\bsuperior cerebellar artery\b|\bSCA\b(?=[^.\n]{0,25}\b(?:infarct\w*|stroke|territory|occlusion)\b)/gi;
+  const POST_PERIPH = /\bBPPV\b|\bbenign paroxysmal positional\b|\bperipheral vertigo\b/gi;
+  function liveHit(s, re) { // first non-negated match of re in s, or null
+    const g = new RegExp(re.source, re.flags.includes("g") ? re.flags : re.flags + "g"); let m;
+    while ((m = g.exec(s))) {
+      const before = s.slice(Math.max(0, m.index - 40), m.index).split(/\b(?:but|however|although|except)\b/i).pop();
+      if (!NEG.test(before)) return m[0];
+      if (!m[0].length) g.lastIndex++;
+    }
+    return null;
+  }
+  function postHits(s) {
+    const out = [], d = liveHit(s, POST_DIRECT);
+    if (d) out.push(d.toLowerCase());
+    const v = liveHit(s, POST_VERT);
+    if (v) {
+      const periph = !!liveHit(s, POST_PERIPH);
+      for (const [name, rx] of POST_CO) {
+        if (periph && name === "nystagmus") continue; // positional nystagmus fits BPPV
+        const c = liveHit(s, rx);
+        if (c) { out.push(v.toLowerCase() + " + " + c.toLowerCase()); break; }
+      }
+    }
+    return out;
+  }
   function topicHits(text) {
     const s = cleanText(text), out = {};
     if (!s.trim()) return out;
+    const ph = postHits(s); if (ph.length) { out.stroke = new Set(ph); }
     RX.forEach((t) => t.rx.forEach((rx) => {
       rx.lastIndex = 0; let m;
       while ((m = rx.exec(s))) {
@@ -388,6 +421,6 @@
     return suggest({ labs, text, textLabel: "You typed" });
   }
 
-  const api = { suggest, ask, topicHits, labsFromObs, labsFromText, deriveAG, toSI, TOPICS, HINT, LAB };
+  const api = { suggest, ask, topicHits, postHits, labsFromObs, labsFromText, deriveAG, toSI, TOPICS, HINT, LAB };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.TKSuggestRules = api;
 })(typeof window !== "undefined" ? window : this);
