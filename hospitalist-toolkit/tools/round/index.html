@@ -191,6 +191,7 @@ table.mt tr.mchg td{background:#fdecea}
 <script src="../../js/escalation-ui.js?v=20261204y"></script>
 <script src="../../js/decline-rules.js?v=20261204b"></script>
 <script src="../../js/decline-watch.js?v=20261204v"></script>
+<script src="../../js/bcx-stewardship.js?v=20261206c"></script>
 <script src="../../js/elos.js?v=20261204g"></script>
 <script src="../../js/acuity-matrix.js?v=20261204s"></script>
 <script src="../../js/physio-tracker.js?v=20261202g"></script>
@@ -4104,6 +4105,15 @@ if(window.DW){DW.attach({patient:()=>{try{return curP();}catch(e){return null;}}
   document.addEventListener('input',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.b==='admission.raw')DW.refresh();});
   document.addEventListener('paste',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.b==='admission.raw')DW.refresh(400);});}
 /* ---- end 24h Decline Watch ---- */
+/* ---- BCx stewardship (rules + card js/bcx-stewardship.js, window.BCX) ----
+   Collapsible Blood Culture Stewardship card right under the 24h Decline Watch banner (Problems tab). Tier 1 = BCx Recommended (amber / red), Tier 2 = BCx Low-Yield (slate info), none = nothing shown.
+   Chart values (FHIR Observations via tplFhirData, else the notebook's pasted labs) win; p.vitals, then the pasted admission note / problem list, are the fallback. Nothing is stored on the patient. */
+if(window.BCX){BCX.attach({patient:()=>{try{return curP();}catch(e){return null;}},fhir:p=>tplFhirData(p).then(f=>f&&f.observations)});
+  const _acuB=acuBar;acuBar=function(p){setTimeout(()=>BCX.refresh(0),0);return _acuB(p)+BCX.html(p);};
+  const _selB=selectP;selectP=function(id){const r=_selB.apply(this,arguments);BCX.refresh();return r;};
+  document.addEventListener('input',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.b==='admission.raw')BCX.refresh();});
+  document.addEventListener('paste',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.b==='admission.raw')BCX.refresh(400);});}
+/* ---- end BCx stewardship ---- */
 /* ---- Latest Vitals strip (right above the Today's note editor) ----
    Source order (Data Priority Rule): the newer of the Physio-tab vitals (p.physio.vitals, typed on the Physio tab) and the chart (FHIR Observations via RW.vitalsFromObs, newest within 36 h) is the primary set;
    the other source then the notes (today's draft, latest note, admission note via RW.vitalsFromText) fill any missing value. Nothing is stored by the strip itself.
