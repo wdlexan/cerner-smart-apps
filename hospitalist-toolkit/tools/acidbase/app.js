@@ -74,7 +74,7 @@ function broadcastAcidBase(m, out) {
     const AB = window.AcidBase; if (!AB) return;
     const t = typed(), sample = $("testsel") && $("testsel").value;
     let payload = null;
-    if (!sample && MF.some((k) => t[k] != null)) {
+    if (!sample && MF.some((k) => t[k] != null && !(state.prefill && state.prefill[k] === t[k]))) {   // values only pre-filled from the chart are not a manual result
       const v = m.v;
       payload = AB.makePayload({ pH: v.pH, pCO2: v.pCO2, Na: v.Na, K: v.K, Cl: v.Cl, HCO3: v.HCO3 != null ? v.HCO3 : v.tCO2, Albumin: v.albumin, Glucose: v.glucose, Lactate: v.lactate, Cr: v.creatinine, Osm: v.osm, Urea: v.urea, Ethanol: v.ethanol, BHB: v.bhb }, { source: "typed" });
       AB.saveManual(payload);
@@ -298,4 +298,19 @@ async function fromChart() {
     load(raw, "Chart read (read-only). Nothing is sent anywhere.", errors);
   } catch (e) { $("pstatus").textContent = "Could not read the chart: " + (e && e.message ? e.message : e) + ". The made-up patients and the calculator still work."; }
 }
+/* Pre-fill from the toolkit's "Which tool?" card (js/suggest.js): values arrive on the address (?ph=&pco2=&hco3=&na=&cl=&k=&albumin=&lactate=&glucose=) when the tab loads, or in localStorage
+   tk_active_acid_base_inputs ({ts, values}) when it is already open (storage event). The boxes are filled and draw() runs the calculation. One-shot: the stored copy is removed once used. */
+const PREFILL = { ph: "pH", pco2: "pCO2", hco3: "HCO3", na: "Na", cl: "Cl", k: "K", albumin: "albumin", lactate: "lactate", glucose: "glucose" };
+function applyInputs(o) {
+  if (!o) return false;
+  state.prefill = {}; let any = false;
+  Object.keys(PREFILL).forEach((k) => { const v = parseFloat(o[k]); if (isFinite(v)) { $("m-" + PREFILL[k]).value = String(v); state.prefill[PREFILL[k]] = v; any = true; } });
+  if (any) draw();
+  return any;
+}
+function takeStoredInputs() {
+  try { const raw = localStorage.getItem("tk_active_acid_base_inputs"); if (!raw) return null; localStorage.removeItem("tk_active_acid_base_inputs"); const p = JSON.parse(raw); return p && p.ts && Date.now() - p.ts < 10 * 60e3 ? p.values : null; } catch (e) { return null; }
+}
+window.addEventListener("storage", (e) => { if (e.key === "tk_active_acid_base_inputs" && e.newValue) applyInputs(takeStoredInputs()); });
 load(null, "Open from Cerner to read the chart, or pick a made-up patient:"); fromChart();
+try { const q = new URLSearchParams(location.search), o = {}; Object.keys(PREFILL).forEach((k) => { if (q.has(k)) o[k] = q.get(k); }); const st = takeStoredInputs(); if (!applyInputs(Object.keys(o).length ? o : st)) { /* nothing to pre-fill */ } } catch (e) {}

@@ -96,8 +96,10 @@ const mk = (o) => { const L3 = {}; Object.keys(o).forEach((k) => (L3[k] = [{ v: 
 ok("pH 7.34 triggers", one(mk({ ph: 7.34 })) && one(mk({ ph: 7.46 })));
 ok("pH 7.40 does not", !one(mk({ ph: 7.40 })));
 ok("PaCO2 46 / 34 trigger, 40 does not", one(mk({ pco2: 46 })) && one(mk({ pco2: 34 })) && !one(mk({ pco2: 40 })));
-ok("HCO3 21 / 29 trigger, 24 does not", one(mk({ hco3: 21 })) && one(mk({ hco3: 29 })) && !one(mk({ hco3: 24 })));
-ok("AG 15 triggers, 14 does not", one(mk({ ag: 15 })) && !one(mk({ ag: 14 })));
+ok("HCO3 19 / 29 trigger, 20, 21 and 24 do not (HCO3 < 20 or > 28)", one(mk({ hco3: 19 })) && one(mk({ hco3: 29 })) && !one(mk({ hco3: 20 })) && !one(mk({ hco3: 28 })) && !one(mk({ hco3: 21 })) && !one(mk({ hco3: 24 })));
+ok("AG 16 triggers, 15 does not (AG >= 16)", one(mk({ ag: 16 })) && !one(mk({ ag: 15 })));
+ok("AG calculated from Na - (Cl + HCO3) = 16 triggers; hypercarbia in text triggers", one({ na: [{ v: 140, t: 0 }], cl: [{ v: 105, t: 0 }], hco3: [{ v: 19, t: 0 }] }) && R.suggest({ labs: {}, text: "Plan: hypercarbia, repeat gas" }).some((x) => x.key === "acidbase"));
+ok("acidBaseInputs: chart first, note fills gaps, nothing missing is invented", (() => { const o = R.acidBaseInputs({ labs: mk({ ph: 7.21, hco3: 12 }), text: "pCO2 28, Na 138, Cl 100, K 4.1, albumin 30, lactate 5.1, glucose 24" }); return o.ph === 7.21 && o.hco3 === 12 && o.pco2 === 28 && o.na === 138 && o.cl === 100 && o.k === 4.1 && o.albumin === 30 && o.lactate === 5.1 && o.glucose === 24; })() && Object.keys(R.acidBaseInputs({ labs: mk({ ph: 7.3 }) })).join() === "ph");
 ok("normal gas + lytes does not trigger", !noteSug("pH 7.40, pCO2 40, HCO3 24, Na 140, Cl 104, Albumin 40").some((x) => x.key === "acidbase"));
 ["acidosis", "alkalosis", "acid-base", "anion gap", "DKA", "ketoacidosis", "hypercapnia", "ABG", "VBG"].forEach((w) =>
   ok("text '" + w + "' triggers", noteSug("Plan: review " + w + " today").some((x) => x.key === "acidbase")));

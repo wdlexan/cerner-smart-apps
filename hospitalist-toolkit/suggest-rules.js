@@ -15,7 +15,7 @@
     { key: "aki", hint: "AKI: pre-renal / renal / post-renal, GN and AIN work-up, expected recovery, when to call nephrology",
       words: ["aki", "acute kidney", "creatinine", "renal failure", "kidney injury", "oliguri", "anuri", "low urine", "urine output", "hydronephro", "rhabdo", "glomerulonephritis", "interstitial nephritis", "ain\\b", "contrast nephro", "dialysis"] },
     { key: "acidbase", hint: "Acid-base: step-by-step ABG/VBG reading, anion gap, delta ratio, compensation, RTA type (urine AG, urine pH, K)",
-      words: ["acid.?base", "acidosis", "alkalosis", "acidemia", "alkalemia", "hypercapni", "anion gap", "abg", "vbg", "blood gas", "bicarb", "hco3", "low ph", "osmolar gap", "dka", "ketoacidosis", "kussmaul", "lactic acid", "rta\\b", "renal tubular", "tubular acidosis", "nagma", "normal anion gap", "non.?gap", "hyperchlor", "urine anion gap", "fanconi"] },
+      words: ["acid.?base", "acidosis", "alkalosis", "acidemia", "alkalemia", "hypercapni", "hypercarbi", "anion gap", "abg", "vbg", "blood gas", "bicarb", "hco3", "low ph", "osmolar gap", "dka", "ketoacidosis", "kussmaul", "lactic acid", "rta\\b", "renal tubular", "tubular acidosis", "nagma", "normal anion gap", "non.?gap", "hyperchlor", "urine anion gap", "fanconi"] },
     { key: "chf", hint: "Heart failure: NT-proBNP by age, diuretic plan, IV to PO switch, GDMT, amyloid clues, handout",
       words: ["chf", "heart failure", "hfref", "hfpef", "adhf", "fluid overload", "volume overload", "pulmonary edema", "pulmonary oedema", "bnp", "probnp", "diures", "furosemide", "lasix", "leg swelling", "edema", "oedema", "orthopnea", "pnd\\b", "gdmt", "entresto", "low ef", "reduced ef", "cardiomyopath", "amyloid"] },
     { key: "acs", hint: "NSTEMI: who needs DAPT and which, anticoagulation, cath vs medical, type 2 MI",
@@ -349,9 +349,9 @@
       return null;
     }],
     ["acidbase", (L) => { const x = first(L, "ph"); return x && (x.v < 7.35 ? ["pH " + x.v.toFixed(2) + " (acidemia)", x.v < 7.32 ? 3 : 2] : x.v > 7.45 ? ["pH " + x.v.toFixed(2) + " (alkalemia)", 2] : null); }],
-    ["acidbase", (L) => { const x = first(L, "hco3"); return x && (x.v < 22 ? [fmt("hco3", x.v) + " (low)", x.v < 18 ? 2 : 1.5] : x.v > 28 ? [fmt("hco3", x.v) + " (high)", x.v > 32 ? 1.5 : 1] : null); }],
-    ["acidbase", (L) => { const x = first(L, "ag"); return x && x.v > 14 ? [fmt("ag", x.v) + (x.derived ? " (calculated Na - Cl - HCO3; high anion gap)" : " (high anion gap)"), x.v > 16 ? 2 : 1.5] : null; }],
-    ["acidbase", (L) => { const x = first(L, "agc"), a = first(L, "ag"); return x && x.v > 14 && !(a && a.v > 14 && Math.abs(a.v - x.v) < 0.05) ? [fmt("agc", x.v) + " (high; corrected for albumin)", x.v > 16 ? 2 : 1.5] : null; }],
+    ["acidbase", (L) => { const x = first(L, "hco3"); return x && (x.v < 20 ? [fmt("hco3", x.v) + " (low)", x.v < 18 ? 2 : 1.5] : x.v > 28 ? [fmt("hco3", x.v) + " (high)", x.v > 32 ? 1.5 : 1] : null); }],
+    ["acidbase", (L) => { const x = first(L, "ag"); return x && x.v >= 16 ? [fmt("ag", x.v) + (x.derived ? " (calculated Na - Cl - HCO3; high anion gap)" : " (high anion gap)"), x.v > 20 ? 2 : 1.5] : null; }],
+    ["acidbase", (L) => { const x = first(L, "agc"), a = first(L, "ag"); return x && x.v >= 16 && !(a && a.v >= 16 && Math.abs(a.v - x.v) < 0.05) ? [fmt("agc", x.v) + " (high; corrected for albumin)", x.v > 16 ? 2 : 1.5] : null; }],
     ["acidbase", (L) => { const x = first(L, "bhb"); return x && x.v >= 3 ? [fmt("bhb", x.v) + " (ketoacidosis?)", 3] : null; }],
     ["dm", (L) => { const x = first(L, "bhb"); return x && x.v >= 1.5 ? [fmt("bhb", x.v) + (x.v >= 3 ? " (DKA range)" : " (ketosis)"), x.v >= 3 ? 3 : 2] : null; }],
     ["acidbase", (L) => { const x = first(L, "pco2"); return x && (x.v > 45 ? [fmt("pco2", x.v) + " (high: hypercapnia)", x.v > 50 ? 2 : 1.5] : x.v < 35 ? [fmt("pco2", x.v) + " (low: hypocapnia)", 1.5] : null); }],
@@ -415,6 +415,16 @@
     }
     return Object.values(by).sort((a, b) => b.score - a.score || a.key.localeCompare(b.key));
   }
+  /* Values to pre-fill the Acid-Base tab with (SI units, newest first): {ph,pco2,hco3,na,cl,k,albumin,lactate,glucose}; chart (FHIR) values first, numbers in the pasted note only fill gaps (same data priority as suggest()). */
+  function acidBaseInputs(facts) {
+    facts = facts || {};
+    const L = Object.assign({}, facts.labs || {});
+    if (facts.text) { const T = labsFromText(facts.text); ["ph", "pco2", "hco3", "na", "cl", "k", "alb", "lactate", "glucose"].forEach((k) => { if (!L[k] && T[k]) L[k] = T[k]; }); }
+    const val = (k) => { const x = first(L, k); return x && x.v != null && !isNaN(x.v) ? Math.round(x.v * 1000) / 1000 : null; };
+    const o = { ph: val("ph"), pco2: val("pco2"), hco3: val("hco3"), na: val("na"), cl: val("cl"), k: val("k"), albumin: val("alb"), lactate: val("lactate"), glucose: val("glucose") };
+    Object.keys(o).forEach((k) => { if (o[k] == null) delete o[k]; });
+    return o;
+  }
   const shorten = (s) => String(s).split(/\s+\d|\(|,/)[0].trim().slice(0, 40);
 
   /* Typed question or pasted note -> tools. Numbers in the text are read as lab values too. */
@@ -423,6 +433,6 @@
     return suggest({ labs, text, textLabel: "You typed" });
   }
 
-  const api = { suggest, ask, topicHits, postHits, labsFromObs, labsFromText, deriveAG, toSI, TOPICS, HINT, LAB };
+  const api = { acidBaseInputs, suggest, ask, topicHits, postHits, labsFromObs, labsFromText, deriveAG, toSI, TOPICS, HINT, LAB };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.TKSuggestRules = api;
 })(typeof window !== "undefined" ? window : this);

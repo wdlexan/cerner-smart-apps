@@ -99,7 +99,19 @@
     if (focusAsk || !state.chart || !state.chart.length) setTimeout(() => $("sgq").focus(), 30);
   }
   function close() { $("sgwrap").hidden = true; const b = $("sgbtn"); if (b) b.focus(); }
-  function go(key) { close(); if (typeof show === "function") show(key); } // show() is the toolkit's tab switcher (shell.js)
+  /* show() is the toolkit's tab switcher (shell.js). Acid-Base card: hand the patient's values (chart first, else the typed / pasted text) to the tool, both on the address (?ph=&pco2=&hco3=&na=&cl=&k=&albumin=&lactate=&glucose=,
+     read when the tab loads) and in localStorage tk_active_acid_base_inputs (read when the tab is already open: its storage listener); tools/acidbase/app.js fills the boxes and runs the calculation. */
+  function go(key, from) {
+    let jump = null;
+    if (key === "acidbase" && R.acidBaseInputs) {
+      try {
+        const inp = R.acidBaseInputs(from === "sgchartres" ? state.facts : { text: ($("sgq") || {}).value || "" });
+        if (Object.keys(inp).length) { localStorage.setItem("tk_active_acid_base_inputs", JSON.stringify({ ts: Date.now(), values: inp })); jump = { tool: key, params: inp }; }
+      } catch (e) { /* the tab still opens, just not pre-filled */ }
+    }
+    close();
+    if (jump && window.HTDeepLink) window.HTDeepLink.jump(jump, ""); else if (typeof show === "function") show(key);
+  }
 
   // Only list tabs this toolkit actually has (the phone version hides the chart-only tabs)
   const tools = () => (typeof TOOLS !== "undefined" ? TOOLS : []);
@@ -116,7 +128,7 @@
         <div class="hint">${esc(x.hint)}</div>
         <div class="why">${x.reasons.map((r) => `<span>${esc(r.text)}</span>`).join("")}</div><div class="jump" data-jk="${x.key}"></div></li>`;
     }).join("") + (limit && list.length > limit ? `<div class="muted">${list.length - limit} more: choose “all” above.</div>` : "");
-    el.querySelectorAll("a[data-k]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); go(a.dataset.k); }));
+    el.querySelectorAll("a[data-k]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); go(a.dataset.k, el.id); }));
     return list;
   }
 
@@ -267,7 +279,8 @@
     const pick = docs.filter((d) => d.status !== "entered-in-error").sort((a, b) => (isAdmit(b) - isAdmit(a)) || (when(b) - when(a))).slice(0, 3);
     let text = "", read = 0;
     for (const d of pick) { try { const t = await noteText(d); if (t) { text += "\n" + t; read++; } } catch (e) { /* skip that note */ } }
-    state.chart = R.suggest({ labs: R.labsFromObs(obs), conditions, meds: medNames, age, text, textLabel: "Recent note mentions" });
+    state.facts = { labs: R.labsFromObs(obs), conditions, meds: medNames, age, text, textLabel: "Recent note mentions" };
+    state.chart = R.suggest(state.facts);
     state.loading = false;
     state.chartStatus = `Read ${conditions.length} problems, ${obs.length} lab results${pdfOnly ? "" : " (7 days)"}, ${medNames.length} active meds, ${read} recent note${read === 1 ? "" : "s"}.` +
       (state.errors.length ? ` Could not read: ${state.errors.join("; ")}.` : "");
