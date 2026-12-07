@@ -223,6 +223,7 @@ table.mt tr.mchg td{background:#fdecea}
   <button id="fnBtn" class="hidden" onclick="fnOpen()" title="Private preceptor field notes (stored only in this browser)">Field Notes</button>
   <button id="tmBtn" onclick="fnToggleMode()" title="Teaching Mode (shows the private Field Notes button)">🎓</button>
   <button id="gdTopBtn" onclick="openGuideline((curP()||{}).reason||'')" title="Point-form clinical guidelines and flowcharts">📋 Guide</button>
+  <span id="tokWrap" style="position:relative;display:inline-block"><button id="tokPill" type="button" onclick="tokToggle(event)" title="Rough token / AI cost estimate for the admission note + today's note (about 4 characters per token). Nothing is sent anywhere." style="border-radius:999px;font-size:12px;padding:2px 10px">~0 tok · ~$0.000</button><div id="tokPop" class="hidden" style="position:absolute;z-index:30;right:0;top:100%;margin-top:4px;background:#fff;color:#222;border:1px solid #bbb;border-radius:8px;padding:10px 12px;width:330px;box-shadow:0 3px 12px rgba(0,0,0,.28);font-size:12.5px;line-height:1.45"></div></span>
   <button onclick="toggleData()">Settings / backup</button>
 </header>
 <div id="cloudBar" class="hidden" style="background:#fff4d6;color:#8a5a00;padding:8px 14px;border-bottom:1px solid #e8d9a8"></div>
@@ -4742,6 +4743,48 @@ window.HT_JUMP_HANDLERS=(function(){
     if(e.key==='Enter'){const t=e.target;if(t&&t.tagName==='TEXTAREA'&&t.dataset&&t.dataset.b==='noteDraft.text'){e.preventDefault();saveNoteShortcut('Ctrl+Enter');}}
   },true);
 })();
+</script>
+<script>
+/* ---- Token & AI Cost Estimator (client-side only) ----
+   Tokens = Math.ceil(chars / 4) of the admission note + today's note, read live from the textareas (else the saved patient). Nothing is sent anywhere and no note text is stored.
+   Only numbers are kept, in localStorage "tk_token_usage_v1": {date, runs, inTok, outTok} (resets when the date changes, or with the Reset button).
+   Prices are per million tokens (USD), UNVERIFIED - edit TOK_MODELS to match your contract. Pill = input-only cost on Sonnet; the popover adds ~600 output tokens. */
+const TOK_OUT=600,TOK_KEY='tk_token_usage_v1';
+const TOK_MODELS=[['Claude Sonnet 5.5',2,10],['Claude Opus 5.5',4,20],['Gemini Pro',2,12]];
+let tokMem=null;
+function tokToday(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function tokLoad(){let u=null;try{u=JSON.parse(localStorage.getItem(TOK_KEY)||'null');}catch(e){u=tokMem;}
+  if(!u||typeof u!=='object'||u.date!==tokToday())u={date:tokToday(),runs:0,inTok:0,outTok:0};
+  return {date:u.date,runs:+u.runs||0,inTok:+u.inTok||0,outTok:+u.outTok||0};}
+function tokSave(u){tokMem=u;try{localStorage.setItem(TOK_KEY,JSON.stringify(u));}catch(e){}}
+function tokCount(){let t='';const p=typeof curP==='function'?curP():null;
+  [['admission.raw',p&&p.admission&&p.admission.raw],['noteDraft.text',p&&p.noteDraft&&p.noteDraft.text]].forEach(([k,saved])=>{
+    const el=document.querySelector('[data-b="'+k+'"]');t+=(el&&el.value!=null?el.value:(saved||''))+'';});
+  return Math.ceil(t.length/4);}
+function tokCost(i,o,pi,po){return (i*pi+o*po)/1e6;}
+function tokFmt(c){return c>0&&c<0.001?'<$0.001':'$'+c.toFixed(c>=1?2:3);}
+function tokNum(n){return Math.round(n).toLocaleString('en-US');}
+function tokUpd(){const b=document.getElementById('tokPill');if(!b)return;const n=tokCount();
+  b.textContent='~'+tokNum(n)+' tok · ~'+tokFmt(tokCost(n,0,TOK_MODELS[0][1],0));
+  const pop=document.getElementById('tokPop');if(pop&&!pop.classList.contains('hidden'))tokPopHtml();}
+function tokPopHtml(){const pop=document.getElementById('tokPop');if(!pop)return;const n=tokCount(),u=tokLoad();
+  pop.innerHTML='<div><b>Current note input:</b> ~'+tokNum(n)+' tokens</div>'
+   +'<div style="margin:6px 0 2px"><b>Estimated AI scribe / summary cost</b> <span style="color:#666">(+ ~'+TOK_OUT+' output tokens)</span></div>'
+   +TOK_MODELS.map(m=>'<div style="display:flex;justify-content:space-between;gap:8px"><span>'+m[0]+' <span style="color:#777">($'+m[1]+' in / $'+m[2]+' out per MTok)</span></span><b>'+tokFmt(tokCost(n,TOK_OUT,m[1],m[2]))+'</b></div>').join('')
+   +'<hr style="border:0;border-top:1px solid #ddd;margin:8px 0">'
+   +'<div><b>Today ('+u.date+'):</b> ~'+tokNum(u.inTok+u.outTok)+' tokens · '+u.runs+' run'+(u.runs===1?'':'s')+'</div>'
+   +TOK_MODELS.map(m=>'<div style="display:flex;justify-content:space-between;gap:8px"><span>'+m[0]+'</span><b>'+tokFmt(tokCost(u.inTok,u.outTok,m[1],m[2]))+'</b></div>').join('')
+   +'<div style="display:flex;gap:6px;margin-top:8px"><button type="button" class="sm" onclick="tokLog()" title="Add the current note size (+ ~'+TOK_OUT+' output tokens) to today\'s total">+ Log this run</button><button type="button" class="sm" onclick="tokReset()">Reset</button></div>'
+   +'<div style="color:#777;margin-top:6px">Rough estimate (chars ÷ 4). Only counts are stored in this browser, never note text. Prices are editable assumptions.</div>';}
+function tokToggle(e){if(e)e.stopPropagation();const pop=document.getElementById('tokPop');if(!pop)return;pop.classList.toggle('hidden');if(!pop.classList.contains('hidden'))tokPopHtml();}
+function tokLog(){const u=tokLoad(),n=tokCount();u.runs++;u.inTok+=n;u.outTok+=TOK_OUT;tokSave(u);tokPopHtml();}
+function tokReset(){tokSave({date:tokToday(),runs:0,inTok:0,outTok:0});tokPopHtml();}
+let tokT=null;function tokSoon(){clearTimeout(tokT);tokT=setTimeout(tokUpd,250);}
+document.addEventListener('input',e=>{const k=e.target&&e.target.dataset&&e.target.dataset.b;if(k==='admission.raw'||k==='noteDraft.text')tokSoon();});
+document.addEventListener('click',e=>{const pop=document.getElementById('tokPop');if(pop&&!pop.classList.contains('hidden')&&!e.target.closest('#tokWrap'))pop.classList.add('hidden');});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){const pop=document.getElementById('tokPop');if(pop)pop.classList.add('hidden');}});
+['render','renderMain'].forEach(fn=>{try{const f=window[fn];if(typeof f==='function')window[fn]=function(){const r=f.apply(this,arguments);tokSoon();return r;};}catch(e){}});
+setTimeout(tokUpd,300);
 </script>
 <script>try{render();}catch(e){console.warn("render",e);}</script>
 <script src="./rounding-delights/rounding-delights.js?v=20261203zv"></script>

@@ -1,0 +1,23 @@
+/* node tests/test_round_tokens.js : Token & AI Cost Estimator in the Rounding notebook header (counts only, no note text stored). */
+const fs = require("fs"), path = require("path");
+const html = fs.readFileSync(path.join(__dirname, "../tools/round/index.html"), "utf8");
+const a = html.indexOf("const TOK_OUT="), b = html.indexOf("let tokT=null;");
+let fail = 0; const ok = (n, c, x) => { if (!c) fail++; console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? " | " + JSON.stringify(x).slice(0, 300) : "")); };
+const store = {}; const els = { "admission.raw": { value: "x".repeat(2000) }, "noteDraft.text": { value: "y".repeat(481) } };
+const pill = { textContent: "" }, pop = { innerHTML: "", classList: { _h: true, contains() { return this._h; }, toggle() { this._h = !this._h; } } };
+const document = { querySelector: (s) => { const m = s.match(/data-b="([^"]+)"/); return m ? els[m[1]] : null; }, getElementById: (i) => (i === "tokPill" ? pill : i === "tokPop" ? pop : null) };
+const localStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } };
+const curP = () => ({ admission: { raw: "saved" }, noteDraft: { text: "saved" } });
+const T = new Function("document", "localStorage", "curP", html.slice(a, b) + "; return {tokCount,tokUpd,tokLog,tokReset,tokLoad,tokFmt,tokCost,tokPopHtml,tokToggle};")(document, localStorage, curP);
+ok("tokens = ceil(chars/4) over both notes (2481/4)", T.tokCount() === 621, T.tokCount());
+T.tokUpd(); ok("pill text", pill.textContent === "~621 tok · ~$0.001", pill.textContent);
+ok("small cost shown as <$0.001", T.tokFmt(0.0004) === "<$0.001");
+ok("Sonnet 621 in + 600 out = $0.00724", Math.abs(T.tokCost(621, 600, 2, 10) - 0.007242) < 1e-9);
+T.tokToggle(); ok("popover opens with 3 models", /Sonnet 5\.5/.test(pop.innerHTML) && /Opus 5\.5/.test(pop.innerHTML) && /Gemini Pro/.test(pop.innerHTML) && /~621 tokens/.test(pop.innerHTML));
+T.tokLog(); T.tokLog(); const u = T.tokLoad();
+ok("cumulative counters", u.runs === 2 && u.inTok === 1242 && u.outTok === 1200, u);
+ok("only numbers + date stored (no note text)", /^\{"date":"\d{4}-\d{2}-\d{2}","runs":2,"inTok":1242,"outTok":1200\}$/.test(store.tk_token_usage_v1), store.tk_token_usage_v1);
+store.tk_token_usage_v1 = JSON.stringify({ date: "2020-01-01", runs: 9, inTok: 9, outTok: 9 }); ok("new day resets", T.tokLoad().runs === 0);
+T.tokLog(); T.tokReset(); ok("reset clears", T.tokLoad().runs === 0 && T.tokLoad().inTok === 0);
+els["admission.raw"] = null; els["noteDraft.text"] = null; ok("falls back to saved patient text when textareas absent", T.tokCount() === 3, T.tokCount());
+process.exit(fail ? 1 : 0);
