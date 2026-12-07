@@ -1,0 +1,23 @@
+/* node tests/test_round_labflag.js : "Paste lab results" and note-extracted labs share one H/L flag helper (labAutoFlag / labApplyFlag in tools/round/index.html). Made-up values. */
+const fs = require("fs"), path = require("path");
+global.LabRef = require("../js/lab-reference.js"); global.window = { LabRef };
+const html = fs.readFileSync(path.join(__dirname, "../tools/round/index.html"), "utf8");
+const cut = (s, e) => html.slice(html.indexOf(s), html.indexOf(e));
+global.rbcAlertCheck = () => {};
+const labReflagSrc = html.slice(html.indexOf("function labReflag("), html.indexOf("\n", html.indexOf("note:''};}", html.indexOf("function labReflag(")))+1);
+const labSameSrc = html.slice(html.indexOf("function labSame("), html.indexOf("\n", html.indexOf("function labSame(")) + 1);
+const api = new Function(cut("let LAB_SEX", "function mergeLabs(") + labReflagSrc + labSameSrc + cut("function mergeLabs(", "/* ---- Clinical Safety Alerts") + ";return {spacedLabs,freeLabs,mergeLabs};")();
+let fail = 0; const ok = (n, c, x) => { if (!c) fail++; console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? " | " + JSON.stringify(x).slice(0, 300) : "")); };
+const p = { sex: "", labs: [] };
+api.mergeLabs(p, api.spacedLabs("Hb: 108 g/L\nWBC: 18.6\nPlatelets: 112\nLactate: 3.4\nHCO3: 18\nCr: 182\nCRP: 164", "2026-12-06", "18:57"));
+const exp = { Hemoglobin: "Low", WBC: "High", "Platelet Count": "Low", Lactate: "High", "Carbon Dioxide Total": "Low", Creatinine: "High", "C Reactive Protein": "High" };
+ok("7 labs pasted", p.labs.length === 7, p.labs);
+Object.keys(exp).forEach((k) => { const l = p.labs.find((x) => x.name === k); ok(k + " " + exp[k], l && l.flag === exp[k], l); });
+const q = { sex: "", labs: [{ name: "WBC", value: "18.6", unit: "x10*9/L", flag: "", date: "2026-12-06", time: "18:57", src: "note" }] };
+api.mergeLabs(q, api.spacedLabs("WBC: 18.6", "2026-12-06", "18:57"));
+ok("paste over a note lab keeps/back-fills flag, no duplicate", q.labs.length === 1 && q.labs[0].flag === "High", q.labs);
+const n = api.freeLabs("Cr 182, Hb 108, WBC 18.6, lactate 3.4, HCO3 18, CRP 164, platelets 112, eGFR 24", "2026-12-05");
+ok("note path same flags", n.length === 8 && n.filter((l) => exp[l.name]).every((l) => l.flag === exp[l.name]) && n.find((l) => l.name === "eGFR").flag === "Low", n);
+const r = { sex: "", labs: [] }; api.mergeLabs(r, [{ name: "Hgb", value: "130", unit: "g/L", flag: "", date: "2026-12-06", time: "" }]);
+ok("normal stays unflagged, alias canonical", r.labs[0].name === "Hemoglobin" && !r.labs[0].flag, r.labs);
+console.log(fail ? fail + " FAILED" : "all passed"); process.exit(fail ? 1 : 0);

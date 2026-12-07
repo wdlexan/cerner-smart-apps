@@ -191,7 +191,7 @@ table.mt tr.mchg td{background:#fdecea}
 <script src="../../js/escalation-ui.js?v=20261204y"></script>
 <script src="../../js/decline-rules.js?v=20261204b"></script>
 <script src="../../js/decline-watch.js?v=20261204v"></script>
-<script src="../../js/lab-reference.js?v=20261206f"></script>
+<script src="../../js/lab-reference.js?v=20261206h"></script>
 <script src="../../js/bcx-stewardship.js?v=20261206c"></script>
 <script src="../../js/elos.js?v=20261204g"></script>
 <script src="../../js/acuity-matrix.js?v=20261204s"></script>
@@ -700,7 +700,7 @@ function parseMeds(text){const out=[];let group='';
     const o={name:name.trim(),dose:dose.trim(),route:route.trim(),freq:freq.trim(),prn:/\bPRN\b/i.test(eFull),group,cls:medClass(name),dc:'Continue'};if(note){o.note=note;if(flags.length)o.flags=flags;}out.push(o);}));
   return out;}
 /* ---- lab parser (Cerner "Event Name  Result  Date/Time" rows, and similar) ---- */
-let LAB_CTX=null;function labCtx(p){LAB_CTX=p&&p.admitDate?{lo:addDays(p.admitDate,-7),hi:addDays(todayStr(),1)}:null;}
+let LAB_SEX='';let LAB_CTX=null;function labCtx(p){LAB_SEX=(p&&p.sex)||'';LAB_CTX=p&&p.admitDate?{lo:addDays(p.admitDate,-7),hi:addDays(todayStr(),1)}:null;}
 function labDate(d,t){const m=d.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{2,4})$/);if(!m)return {iso:'',t:t||''};let [_,a,b,y]=m;if(y.length===2)y='20'+y;
   let day=+a,mon=+b;if(mon>12&&day<=12){const x=day;day=mon;mon=x;} // assumes dd/mm/yy unless impossible
   else if(day<=12&&mon<=12&&day!==mon&&LAB_CTX){ // both readings possible: use the one inside this admission (admit − 7 days … today)
@@ -774,10 +774,10 @@ function freeLabs(text,date){const out=[];if(!date)return out;
       let v=parseFloat(m[2].replace(/[<>]/,'')),val=m[2];
       /* Hemoglobin is kept in g/L: x10 only when the text says g/dL, or the number is clearly g/dL (< 30) and not labelled g/L */
       if(def[1]==='Hemoglobin'){const aft=line.slice(m.index+m[0].length);if(/^\s*g\s*\/\s*dl\b/i.test(aft)||(v<30&&!/^\s*g\s*\/\s*l\b/i.test(aft))){v=Math.round(v*100)/10;val=String(v);}}
-      const flag=def[3]!=null&&v<def[3]?'Low':def[4]!=null&&v>def[4]?'High':'';
+      const flag=labAutoFlag({name:def[1],value:val,unit:def[2]},LAB_SEX);   /* same helper as the paste path */
       found.push({name:def[1],value:val,unit:def[2],flag,date,time:'',src:'note'});}
     {const sh=line.match(/^\s*(?:h(?:a)?emoglobin|hgb|hb|hg)\s*[:=]?\s*(\d+(?:\.\d+)?)\s*(g\s*\/\s*d?l)?(?:\s*(?:[(\[]?\s*\d+(?:\.\d+)?\s*[-–]\s*\d+(?:\.\d+)?\s*[)\]]?|low|high|critical|[lh]))*\s*$/i); // shorthand "hb 60" / "hg: 60 g/L (120-170)"
-      if(sh){let v=parseFloat(sh[1]);if(/dl/i.test(sh[2]||'')||(v<30&&!sh[2]))v=Math.round(v*100)/10;out.push({name:'Hemoglobin',value:String(v),unit:'g/L',flag:v<120?'Low':v>170?'High':'',date,time:'',src:'note'});return;}}
+      if(sh){let v=parseFloat(sh[1]);if(/dl/i.test(sh[2]||'')||(v<30&&!sh[2]))v=Math.round(v*100)/10;out.push({name:'Hemoglobin',value:String(v),unit:'g/L',flag:labAutoFlag({name:'Hemoglobin',value:String(v),unit:'g/L'},LAB_SEX),date,time:'',src:'note'});return;}}
     if(found.length>=2||(found.length&&ua)||(found.length&&trend)){out.push(...found);if(ua)out.push({name:'Urinalysis',value:ua,unit:'',flag:/\d\+|positive|nitrite/i.test(ua)?'Abnormal':'',date,time:'',src:'note'});}});
   return out;}
 /* ---- eGFR from the admission note (single-digit and "eGFR 5" / "eGFR: 5" / "eGFR = 5" / "eGFR-5" / "(eGFR 5)" / "eGFR <15 mL/min" forms) ----
@@ -839,7 +839,14 @@ function spacedLabs(text,nowIso,nowT){const out=[];let undated=0,stamp=null;cons
   // 4. inline shorthand "WBC 13.6, Hgb 108, Plt 210, Na 136" (2+ labs on a line)
   rest.forEach(l=>{const d=stamp||{iso:nowIso,t:nowT||''};freeLabs(l,d.iso).forEach(x=>{if(out.some(o=>o.name===x.name&&o.value===x.value))return;if(!stamp)undated++;x.time=d.t||'';delete x.src;out.push(x);});});
   out.undated=undated;return out;}
-function mergeLabs(p,list){let n=0;const added=[];list.forEach(l=>{if(!p.labs.some(x=>labSame(x,l))){if(window.LabRef)LabRef.apply(l,{sex:p.sex});p.labs.push(l);n++;added.push(l);}});   /* no H/L in the paste: flag it from the Canadian SI reference ranges (js/lab-reference.js) */try{rbcAlertCheck(p,added);}catch(e){}return n;}
+/* ONE abnormal-flag helper for every lab path (admission-note labs, "Paste lab results", typed shorthand, Labs tab back-fill):
+   js/lab-reference.js (Canadian SI ranges + aliases, sex-aware Cr) when it knows the test, else the FREE_LABS table (CRP, eGFR, urea, LFTs ...) via labReflag. Returns 'High' | 'Low' | ''. */
+function labAutoFlag(l,sex){const nm=String(l&&l.name||'').trim();if(!nm)return '';if(window.LabRef&&LabRef.find(nm))return LabRef.flag(l,{sex});return labReflag(l).flag;}
+function labApplyFlag(l,sex){if(!l||l.edited||l.flag||l.rng)return false;   /* a lab that carries its own paste range was already judged against it */ const f=labAutoFlag(l,sex);if(!f)return false;l.flag=f;l.autoFlag=true;return true;}
+function mergeLabs(p,list){let n=0;const added=[];list.forEach(l=>{l.name=slCanon(l.name);   /* Hb / HCO3 / Platelets / CRP -> Hemoglobin / Carbon Dioxide Total / Platelet Count / C Reactive Protein */
+  labApplyFlag(l,p.sex);const ex=p.labs.find(x=>labSame(x,l));
+  if(ex){if(!ex.flag&&!ex.edited&&l.flag){ex.flag=l.flag;if(l.autoFlag)ex.autoFlag=true;}else labApplyFlag(ex,p.sex);return;}   /* a re-paste of a "date from note" lab keeps / back-fills its H/L flag */
+  p.labs.push(l);n++;added.push(l);});try{rbcAlertCheck(p,added);}catch(e){}return n;}
 /* ---- Clinical Safety Alerts: one stacked pop-up for every safety rule that fires (replaces the old Hb-only dialog) ----
    Rules (decision support, UNVERIFIED, written by Claude: check against local protocols):
      anemia  Hb < 70 g/L, or < 80 g/L with cardiac history (ACS / CAD / MI / HFrEF) in the note or problem list
@@ -2032,7 +2039,7 @@ meds(p){tidyMeds(p);const ms=p.admission.meds;
   +sec('Add medications (paste)',`<textarea data-b="admission.medsRaw" rows="5" placeholder="Paste home meds or inpatient meds (PowerChart Medications, med rec, BPMH, a typed list…) — choose which below">${esc(p.admission.medsRaw)}</textarea><div class="actions"><label class="mut" style="display:flex;align-items:center;gap:6px">These are <select onchange="curP().admission.medsAs=this.value;save()">${[['Home','Home meds'],['Inpatient','Inpatient meds'],['auto','Use the headings in the paste']].map(([v,t])=>`<option value="${v}" ${(p.admission.medsAs||'Home')===v?'selected':''}>${t}</option>`).join('')}</select></label><button class="pri" onclick="parseMedsBox()">Add medications</button><button onclick="document.getElementById('medShotFile').click()">📷 Read a screenshot</button><input type="file" id="medShotFile" accept="image/*" multiple style="display:none" onchange="medShotFiles(this.files);this.value=''"><span class="mut">Adds to the list above — nothing is deleted. Meds already on the list are skipped.</span></div>
      <div tabindex="0" title="Click here, then press Ctrl+V" class="mut" style="border:2px dashed var(--line);border-radius:8px;padding:12px;text-align:center;margin-top:8px" ondragover="event.preventDefault()" ondrop="event.preventDefault();medShotFiles(event.dataTransfer.files)">📷 Or press <b>Ctrl+V</b> on this tab to paste a medication screenshot (PowerChart Medications / MAR, med rec, BPMH or a note), or drop image files here. It's read in this browser and nothing is sent anywhere. The text goes into the box above — <b>check every drug name and dose against the screenshot</b> (lines the reader was unsure of are marked ⚠check) before pressing <b>Add medications</b>.</div>`,true);
 },
-labs(p){if(window.LabRef&&LabRef.applyAll(p.labs,{sex:p.sex}))save();   /* flag older unflagged labs too */
+labs(p){if(p.labs.reduce((c,l)=>c+(labApplyFlag(l,p.sex)?1:0),0))save();   /* flag older unflagged labs too (same helper as the paste path) */
   const gs=labGroups(p);const show=p.labsAbnOnly?gs.filter(x=>x.vals.some(isAbn)):gs;
   const cell=l=>`<span class="${isAbn(l)?(/Critical/.test(l.flag)?'flag red':'flag amb'):''}"${l.autoFlag?' title="H/L worked out from the typical Canadian SI reference range (not flagged in the paste)"':''}>${esc(l.value)}${l.flag?' '+esc(/Critical/.test(l.flag)?l.flag:l.flag[0]):''}</span>`;
   const ix=l=>p.labs.indexOf(l);
@@ -3834,23 +3841,36 @@ function tsPanel(p){let items=[];try{if(window.TS)items=TS.suggest(tsCtx(p));}ca
     return grp+`<label class="tsr" title="${esc(it.name+' — '+why)}"><input type="checkbox" ${m?'checked':''} onchange="tsTick(${i},this.checked)"><b class="tsn">${esc(it.name)}</b><span class="tsw tswp">${esc(why)}</span>${m?`<span class="tsok">${m.src==='tsug'?'✓ Added':'✓ In list'}</span>`:''}</label>`;}).join('');
   return `<details class="tsp" ${op?'open':''} ontoggle="MOPEN.ts=this.open"><summary>Suggested tests &amp; workup <span class="badge amb">${items.length}</span>${done?` <span class="badge grn">${done} added</span>`:''}<button type="button" class="tsall" onclick="event.preventDefault();event.stopPropagation();tsAll(${done===items.length?'false':'true'})">${done===items.length?'Clear all':'Select all ('+items.length+')'}</button></summary><div class="tsgrid">${rows}</div><div class="tsw" style="margin-top:4px">Rule-based decision support from the labs, vitals, meds, problems and this note — check local protocols. Ticking adds the test to Tests to review.</div></details>`;}
 function tsRefresh(){const w=document.getElementById('tsWrap'),p=curP();if(!w||!p)return;const open=w.querySelector('details');if(open)MOPEN.ts=open.open;w.innerHTML=tsPanel(p);tsInd();}
-/* ---- Daily-note echo of test check-offs. Ticking a Suggested test (tsTick / tsBulk) writes "- Test ordered: <name>"; ticking a row on Tests to review (tkTick) writes "- Test reviewed: <name>"
+/* ---- Daily-note echo of test check-offs. Ticking a Suggested test (tsTick / tsBulk) writes ONE merged "- Test ordered: a, b, c" line (names are appended / removed from that list); ticking a row on Tests to review (tkTick) writes "- Test reviewed: <name>"
    at the end of today's Daily note draft (p.noteDraft.text; the live editor box is updated too). The lines of one tick-session sit together with no blank lines between them.
    No duplicates (exact line already in the draft = nothing added). Unticking removes that exact line only; if the user edited it, or the note was already saved, nothing is touched. save() = localStorage + cloud sync. ---- */
 function dnTestLine(kind,name){return '- Test '+kind+': '+String(name||'').replace(/\s+/g,' ').trim();}
 function dnTestSync(p,kind,name,on){
   if(!p||!String(name||'').trim())return '';
   p.noteDraft=p.noteDraft||{date:todayStr(),text:'',course:''};
-  const line=dnTestLine(kind,name),ta=document.querySelector('[data-b="noteDraft.text"]'),live=!!(ta&&ta.isConnected&&curP()===p);
-  const base=live?ta.value:(p.noteDraft.text||''),lines=base.split('\n'),idx=lines.findIndex(l=>l.trim()===line);let out=base;
-  if(on){if(idx>=0)return '';
-    const t=base.replace(/\s+$/,''),lastL=t.split('\n').pop();
-    out=t?t+(/^- Test (?:ordered|reviewed): /.test(lastL)?'\n':'\n\n')+line+'\n':line+'\n';}
-  else{if(idx<0)return '';
-    lines.splice(idx,1);if(idx>0&&lines[idx-1].trim()===''&&(idx>=lines.length||lines[idx].trim()===''))lines.splice(idx,1);   // do not leave a double gap behind
-    out=lines.join('\n');}
+  const nm=String(name).replace(/\s+/g,' ').trim(),line=dnTestLine(kind,nm),ta=document.querySelector('[data-b="noteDraft.text"]'),live=!!(ta&&ta.isConnected&&curP()===p);   // Daily note = <textarea>: plain text, "\n" lines
+  const base=live?ta.value:(p.noteDraft.text||'');let out=base,res='';
+  if(kind==='ordered'){
+    /* ONE "- Test ordered: a, b, c" line. Any number of existing "- Test ordered:" lines are merged into it (at the first one's position); ticking appends ", name", unticking removes just that name (comma-safe: whole ", name, " match) and drops the line when empty. */
+    const RO=/^\s*-\s*Test ordered:\s*(.*?)\s*$/i,kept=[],items=[];let at=-1;
+    base.split('\n').forEach(l=>{const m=l.match(RO);if(!m){kept.push(l);return;}if(at<0){at=kept.length;kept.push(null);}if(m[1]&&items.indexOf(m[1])<0)items.push(m[1]);});
+    let list=items.join(', ');const has=(', '+list+', ').indexOf(', '+nm+', ')>=0;
+    if(on&&!has){list=list?list+', '+nm:nm;res='added';}
+    else if(!on&&has){list=(', '+list+', ').replace(', '+nm+', ',', ').slice(2,-2);res='removed';}
+    if(at>=0){if(list)kept[at]='- Test ordered: '+list;else{kept.splice(at,1);if(at>0&&kept[at-1].trim()===''&&(at>=kept.length||kept[at].trim()===''))kept.splice(at,1);}   // no double gap left behind
+      out=kept.join('\n');}
+    else if(res==='added'){const t=base.replace(/\s+$/,''),lastL=t.split('\n').pop();out=t?t+(/^- Test (?:ordered|reviewed): /.test(lastL)?'\n':'\n\n')+'- Test ordered: '+list+'\n':'- Test ordered: '+list+'\n';}
+  }else{
+    const lines=base.split('\n'),idx=lines.findIndex(l=>l.trim()===line);
+    if(on){if(idx>=0)return '';
+      const t=base.replace(/\s+$/,''),lastL=t.split('\n').pop();
+      out=t?t+(/^- Test (?:ordered|reviewed): /.test(lastL)?'\n':'\n\n')+line+'\n':line+'\n';res='added';}
+    else{if(idx<0)return '';
+      lines.splice(idx,1);if(idx>0&&lines[idx-1].trim()===''&&(idx>=lines.length||lines[idx].trim()===''))lines.splice(idx,1);   // do not leave a double gap behind
+      out=lines.join('\n');res='removed';}}
+  if(out===base)return res;
   if(live){const st=ta.scrollTop;ta.value=out;ta.scrollTop=on?ta.scrollHeight:st;}
-  p.noteDraft.text=out;return on?'added':'removed';}
+  p.noteDraft.text=out;return res;}
 /* ---- end Daily-note echo of test check-offs ---- */
 /* one item on/off; returns 'added' | 'removed' | 'kept' | '' (no change). 'kept' = it is in Tests to review but was entered by hand / already resulted, so it is left alone */
 function tsApply(p,it,on){p.pending=p.pending||[];const m=tsMatch(p,it);

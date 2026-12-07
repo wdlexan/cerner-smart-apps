@@ -1,8 +1,13 @@
 /* node tests/test_round_freelabs.js : undated, dictated-style lab lists in the Rounding notebook (freeLabs). Made-up values only. */
 const fs = require("fs"), path = require("path");
 const html = fs.readFileSync(path.join(__dirname, "../tools/round/index.html"), "utf8");
+// shared H/L helper (labAutoFlag / labApplyFlag / labReflag) lives outside the sliced region: prepend it
+global.LabRef = require("../js/lab-reference.js"); global.window = { LabRef };
+const _i = html.indexOf("function labReflag("), _fs = html.slice(_i, html.indexOf("\n", html.indexOf("note:''};}", _i)) + 1);
+const _j = html.indexOf("function labAutoFlag("), _hs = html.slice(_j, html.indexOf("function mergeLabs(")).split("\n").filter((l) => /^function lab(AutoFlag|ApplyFlag)/.test(l)).join("\n");
+const FLAGSRC = "let LAB_SEX='';" + _fs + "\n" + _hs + "\n";
 const a = html.indexOf("const FREE_LABS="), b = html.indexOf("function mergeLabs(");
-const { freeLabs } = new Function(html.slice(a, b) + "; return { freeLabs };")();
+const { freeLabs } = new Function(FLAGSRC + html.slice(a, b) + "; return { freeLabs };")();
 const X = require("../pdf-extract.js");
 let fail = 0; const ok = (n, c, x) => { if (!c) fail++; console.log((c ? "ok   " : "FAIL ") + n + (!c && x !== undefined ? " | " + JSON.stringify(x).slice(0, 400) : "")); };
 

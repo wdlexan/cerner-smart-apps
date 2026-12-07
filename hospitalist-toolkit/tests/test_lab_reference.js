@@ -6,8 +6,8 @@ const src = fs.readFileSync(__dirname + "/../tools/round/index.html", "utf8");
 let page;
 try {
   const a = src.indexOf("let LAB_CTX=null;"), b = src.indexOf("function mergeLabs(");
-  const mergeEnd = src.indexOf("\n", b);
-  const body = src.slice(a, mergeEnd) + "\nfunction labSame(x,l){return x.name.toLowerCase()===l.name.toLowerCase()&&x.date===l.date&&x.time===l.time&&x.value===l.value;}\nconst isAbn=l=>!!l.flag&&!/^normal$/i.test(l.flag);";
+  const mergeEnd = src.indexOf("/* ---- Clinical Safety Alerts", b);
+  const body = "let LAB_SEX='';" + src.slice(a, mergeEnd) + "\nfunction labSame(x,l){return x.name.toLowerCase()===l.name.toLowerCase()&&x.date===l.date&&x.time===l.time&&x.value===l.value;}\nconst isAbn=l=>!!l.flag&&!/^normal$/i.test(l.flag);";
   page = new Function("addDays", "todayStr", "rbcAlertCheck", "labReflag", "window", "LabRef", body + "; return {parseLabs,spacedLabs,mergeLabs,isAbn};")(() => "2026-11-29", () => "2026-12-06", () => {}, () => ({}), { LabRef: LR }, LR);
 } catch (e) { console.error("harness failed:", e.message); process.exit(1); }
 let n = 0; const t = (name, fn) => { fn(); n++; console.log("ok -", name); };

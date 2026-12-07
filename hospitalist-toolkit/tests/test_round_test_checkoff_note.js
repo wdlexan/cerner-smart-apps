@@ -20,7 +20,7 @@ t("tick appends under existing note; survives reload; no duplicate on re-tick / 
   assert.strictEqual(dnTestSync(p, "ordered", "TTE", true), "");
   assert.strictEqual(dnTestSync(p, "ordered", "Blood cultures x 2 sets", true), "added");
   const q = reload(p);
-  assert.strictEqual(q.noteDraft.text, "# Pneumonia: continue abx\nT 37.1, HR 80\n\n- Test ordered: TTE\n- Test ordered: Blood cultures x 2 sets\n");
+  assert.strictEqual(q.noteDraft.text, "# Pneumonia: continue abx\nT 37.1, HR 80\n\n- Test ordered: TTE, Blood cultures x 2 sets\n");
   assert.strictEqual(dnTestSync(q, "ordered", "TTE", true), ""); });
 t("empty draft", () => { const p = mk(""); dnTestSync(p, "ordered", "Repeat electrolytes q6h", true); assert.strictEqual(p.noteDraft.text, "- Test ordered: Repeat electrolytes q6h\n"); });
 t("rapid toggling ends clean (tick, untick, tick, untick)", () => {
@@ -46,4 +46,22 @@ t("live editor box is updated and wins over the stored draft", () => {
 t("blank or odd test names are ignored / whitespace collapsed", () => {
   const p = mk("a\n"); assert.strictEqual(dnTestSync(p, "ordered", "  ", true), ""); dnTestSync(p, "ordered", "Repeat   K+\n in 1–2 h", true);
   assert(p.noteDraft.text.endsWith("- Test ordered: Repeat K+ in 1–2 h\n")); });
+t("3 ticks -> ONE merged line; unticks remove just that name; empty line disappears; survives reload", () => {
+  const p = mk("Plan.\n"); ["Repeat Cr / K+", "Repeat lactate in 2 h", "Blood cultures ×2 (prior to abx)"].forEach(x => dnTestSync(p, "ordered", x, true));
+  const one = x => x.noteDraft.text.split("\n").filter(l => /Test ordered:/.test(l));
+  assert.deepStrictEqual(one(reload(p)), ["- Test ordered: Repeat Cr / K+, Repeat lactate in 2 h, Blood cultures ×2 (prior to abx)"]);
+  assert.strictEqual(dnTestSync(p, "ordered", "Repeat lactate in 2 h", false), "removed");
+  assert.deepStrictEqual(one(p), ["- Test ordered: Repeat Cr / K+, Blood cultures ×2 (prior to abx)"]);
+  dnTestSync(p, "ordered", "Repeat Cr / K+", false); dnTestSync(p, "ordered", "Blood cultures ×2 (prior to abx)", false);
+  assert.strictEqual(p.noteDraft.text, "Plan.\n"); });
+t("pre-existing separate lines are merged into one (position of the first), typed text kept", () => {
+  const p = mk("A\n\n- Test ordered: TTE\n- Test ordered: ECG\nTyped.\n- Test ordered: Repeat Cr / K+\n");
+  assert.strictEqual(dnTestSync(p, "ordered", "Blood cultures x 2", true), "added");
+  assert.strictEqual(p.noteDraft.text, "A\n\n- Test ordered: TTE, ECG, Repeat Cr / K+, Blood cultures x 2\nTyped.\n");
+  const q = mk("A\n- Test ordered: TTE\n- Test ordered: ECG\n"); assert.strictEqual(dnTestSync(q, "ordered", "TTE", true), "");
+  assert.strictEqual(q.noteDraft.text, "A\n- Test ordered: TTE, ECG\n"); });
+t("test names that contain commas are removed whole", () => {
+  const p = mk(""); dnTestSync(p, "ordered", "CT head, non-contrast", true); dnTestSync(p, "ordered", "ECG", true);
+  assert.strictEqual(p.noteDraft.text, "- Test ordered: CT head, non-contrast, ECG\n");
+  dnTestSync(p, "ordered", "CT head, non-contrast", false); assert.strictEqual(p.noteDraft.text, "- Test ordered: ECG\n"); });
 console.log(n + " groups passed");
