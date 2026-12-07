@@ -123,7 +123,8 @@ function planSync(text,line,on,planMade){
   if(planMade){var p2=findPlan(lines);if(p2&&/^\s*plan\s*:\s*$/i.test(lines[p2.i])){var body=false;for(var q=p2.i+1;q<p2.end;q++){if(lines[q].trim()){body=true;break;}}
     if(!body){lines.splice(p2.i,1);while(p2.i>0&&lines[p2.i-1].trim()===''&&(p2.i>=lines.length||lines[p2.i].trim()===''))lines.splice(--p2.i,1);planMade=false;while(lines.length&&!lines[lines.length-1].trim())lines.pop();}}}
   return {text:lines.join('\n'),res:'removed',planMade:!!planMade};}
-var TXX={suggest:suggest,noteLine:noteLine,whyText:whyText,planSync:planSync,GROUPS:GROUPS,ckdepi:ckdepi};
+function planLines(text){var lines=String(text||'').split('\n'),pl=findPlan(lines);return pl?lines.slice(pl.i+1,pl.end):[];}   // the lines inside the note's Plan section (used by js/learned-rules.js)
+var TXX={planLines:planLines,suggest:suggest,noteLine:noteLine,whyText:whyText,planSync:planSync,GROUPS:GROUPS,ckdepi:ckdepi};
 if(typeof module!=='undefined'&&module.exports)module.exports=TXX;
 root.TX=TXX;
 })(typeof window!=='undefined'?window:globalThis);

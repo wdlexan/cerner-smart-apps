@@ -258,12 +258,17 @@
     return writeRecords(recs.filter((r) => r.id !== id));
   }
   /* exportTemplatesJson(): the custom layer only (new templates, overrides, hidden flags) as a JSON string that importTemplatesJson() accepts. */
-  function exportTemplatesJson() { return JSON.stringify({ app: "diagnosis-templates", version: 1, exportedAt: new Date().toISOString(), records: readRecords() }, null, 2); }
+  function exportTemplatesJson() {
+    const o = { app: "diagnosis-templates", version: 1, exportedAt: new Date().toISOString(), records: readRecords() };
+    try { if (root.LR && root.LR.exportState) { const l = root.LR.exportState(); if ((l.rules && l.rules.length) || Object.keys(l.habits || {}).length) o.learned = l; } } catch (e) {}   // learned rules (js/learned-rules.js, localStorage tk_learned_rules_v1): labels + counters only, no patient data
+    return JSON.stringify(o, null, 2);
+  }
   /* importTemplatesJson(jsonStr): merges records by id (an imported record replaces the stored one). Bad records are skipped and reported, never thrown.
      Accepts the export format or a bare array. -> { ok, imported, skipped:[{id,error}] } */
   function importTemplatesJson(jsonStr) {
     let a; try { a = JSON.parse(String(jsonStr)); } catch (e) { return { ok: false, imported: 0, skipped: [], error: "Not valid JSON." }; }
-    if (a && !Array.isArray(a) && Array.isArray(a.records)) a = a.records;
+    let learnedIn = null; if (a && !Array.isArray(a) && typeof a === "object" && a.learned && typeof a.learned === "object") learnedIn = a.learned;   // learned rules ride along in the same file
+    if (a && !Array.isArray(a) && Array.isArray(a.records)) a = a.records; else if (a && !Array.isArray(a) && learnedIn && a.records === undefined) a = [];
     if (!Array.isArray(a)) return { ok: false, imported: 0, skipped: [], error: "Expected a list of templates." };
     if (a.length > 200) return { ok: false, imported: 0, skipped: [], error: "Too many templates (max 200)." };
     const recs = readRecords(), skipped = []; let n = 0;
@@ -275,7 +280,8 @@
       const i = recs.findIndex((x) => x.id === rec.id); if (i >= 0) recs.splice(i, 1); if (Object.keys(rec).length > 1 || rec.deleted) recs.push(rec); n++;
     });
     writeRecords(recs);
-    return Object.assign({ ok: true, imported: n, skipped }, saveInfo());
+    let learned; try { if (learnedIn && root.LR && root.LR.importState) learned = root.LR.importState(learnedIn); } catch (e) { learned = undefined; }
+    return Object.assign({ ok: true, imported: n, skipped }, learned ? { learned } : {}, saveInfo());
   }
 
   /* ---------- GDMT for the CHF template: which heart-failure drugs is the patient on? ---------- */
