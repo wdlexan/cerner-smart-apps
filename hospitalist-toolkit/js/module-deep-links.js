@@ -101,6 +101,66 @@
   var POST_NEG = /^[\s,)\]-]*(?:was |is |has been |were |now )?(?:ruled out|excluded|negative|neg\b|absent|not (?:seen|present|suspected|found|likely)|r\/o'?d)/i;
   var POST_RO = /\b(?:ruled out|excluded|negative|r\/o'?d)\b/i;
 
+  /* ---- UNIFIED TRIGGER REGISTRY (Jun 2027 note-bridge layer) ----
+     ONE place to add a module's keywords: TRIGGERS[<shell.js tab key>] = { label, kw[], urgent?, strict?, rx?, pill? }.
+     It powers BOTH the "🧭 Open: <label>" pills here (a "tool-<key>" link is generated for every entry, unless pill:false because the module already has a hand-written link above)
+     AND the "Which tool?" suggestions in suggest-rules.js (topicHits merges triggerHits(), same negation handling). Keywords follow the rules at the top of this file
+     (whole words, <= 3 capitals = exact case, negation / r/o aware). Modules not listed here and not in UTILITY_TABS fail tests/test_note_bridge.js. */
+  var UTILITY_TABS = ["today", "plist", "round", "notes", "ai", "forms", "labs", "crit", "exam", "calc"];   // tabs that do not follow one clinical topic (no pill, no "Insert Plan" bar)
+  var TRIGGERS = {
+    deprx: { label: "Deprescribing", kw: ["deprescribing", "polypharmacy", "STOPP", "anticholinergic burden"] },
+    meds: { label: "Meds review (Beers)", kw: ["Beers criteria", "potentially inappropriate medications"] },
+    ddi: { label: "Drug interactions", kw: ["QT prolongation", "QTc prolongation", "serotonin syndrome", "drug interaction", "drug interactions", "drug-drug interaction"] },
+    supp: { label: "Supplement interactions", kw: ["supplement", "supplements", "herbal", "natural health product", "St John's wort", "naturopath"] },
+    g6pd: { label: "G6PD check", kw: ["G6PD", "G6PD deficiency", "rasburicase", "primaquine", "dapsone"] },
+    risk: { label: "Risk screen", kw: ["pressure injury", "pressure ulcer", "fall risk", "high fall risk", "dysphagia", "malnutrition", "aspiration risk"] },
+    wound: { label: "Wound care", kw: ["wound", "wounds", "diabetic foot ulcer", "dehiscence", "NPWT", "skin tear", "decubitus"] },
+    opioid: { label: "Opioid safety", kw: ["opioid toxicity", "opioid-induced", "naloxone", "respiratory depression", "oversedation"] },
+    pain: { label: "Pain management", kw: ["chronic pain", "neuropathic pain", "pain management", "uncontrolled pain", "opioid conversion", "breakthrough pain"] },
+    abx: { label: "Antibiotic stewardship", kw: ["bacteremia", "bacteraemia", "IV to PO", "antibiotic duration"] },
+    abxmap: { label: "Antibiotic chooser", kw: ["which antibiotic", "empiric antibiotics", "cellulitis", "pyelonephritis", "cholangitis", "diverticulitis", "septic arthritis", "osteomyelitis", "urosepsis"] },
+    hahabx: { label: "HaH IV antibiotics", kw: ["OPAT", "elastomeric", "home IV antibiotics", "IV antibiotics at home"] },
+    fever: { label: "New fever in hospital", kw: ["new fever", "febrile", "nosocomial fever", "hospital-acquired fever"] },
+    fuo: { label: "Fever of unknown origin", kw: ["fever of unknown origin", "FUO", "unexplained fever", "prolonged fever"] },
+    rbc: { label: "Red cell transfusion", kw: ["transfusion", "transfuse", "PRBC", "packed red cells", "symptomatic anemia", "anemia", "anaemia"] },
+    covid: { label: "COVID-19", kw: ["COVID", "COVID-19", "SARS-CoV-2", "Paxlovid"] },
+    inf: { label: "Infections by site", kw: ["sepsis", "septic shock", "necrotizing fasciitis", "abscess", "source control"] },
+    cw: { label: "Choosing Wisely", kw: ["choosing wisely", "low-value test", "low-value imaging"] },
+    dx: { label: "Diagnosis check", kw: ["diagnostic error", "anchoring bias", "diagnostic uncertainty", "diagnosis check"] },
+    ed: { label: "ED screen", kw: ["ED screen", "emergency department screen"] },
+    hah: { label: "Hospital at Home", kw: ["hospital at home", "HaH", "virtual ward"] },
+    ild: { label: "ILD", kw: ["interstitial lung disease", "ILD", "pulmonary fibrosis", "IPF", "UIP", "hypersensitivity pneumonitis", "pneumonitis"] },
+    tox: { label: "Oncology toxicity", kw: ["chemotherapy toxicity", "chemo toxicity", "immunotherapy toxicity", "oncology toxicity", "CTCAE"] },
+    watch: { label: "Watch-ahead", kw: ["early warning", "clinical deterioration", "deteriorating", "NEWS score"] },
+    bsab: { label: "CRS / ICANS (bispecific)", urgent: true, kw: ["CRS", "ICANS", "cytokine release syndrome", "teclistamab", "elranatamab", "talquetamab", "epcoritamab", "glofitamab", "bispecific antibody", "CAR-T"] },
+    hip: { label: "Hip fracture", kw: ["hip fracture", "femoral neck fracture", "intertrochanteric fracture", "fractured hip", "NOF fracture"] },
+    consult: { label: "Consult summary", kw: ["consult summary", "consultation summary"] },
+    mobility: { label: "Mobility & discharge", kw: ["mobility", "PT/OT", "physiotherapy", "gait aid", "non-weight bearing", "weight bearing"] },
+    discharge: { label: "Discharge note", kw: ["discharge summary", "discharge planning", "ready for discharge", "medically ready for discharge"] },
+    dcclinic: { label: "Discharge Clinic", kw: ["discharge clinic", "SIDC", "rapid access follow-up"] },
+    pd: { label: "Parkinson disease", kw: ["Parkinson", "Parkinson's disease", "Parkinson disease", "levodopa", "carbidopa", "Sinemet"] },
+    as: { label: "Aortic stenosis", kw: ["aortic stenosis", "severe AS", "TAVI", "TAVR", "low-flow low-gradient"] },
+    echo: { label: "Echo compare", kw: ["echo", "echocardiogram", "TTE", "TEE", "LVEF", "ejection fraction"] },
+    pleural: { label: "Pleural effusion", kw: ["pleural effusion", "empyema", "chest tube", "thoracentesis", "pleurodesis", "hemothorax", "parapneumonic effusion"] },
+    ecg: { label: "ECG interpreter", kw: ["QTc", "long QT", "Brugada", "Wellens", "Sgarbossa", "torsades", "WPW"] },
+    acls: { label: "ACLS", urgent: true, kw: ["cardiac arrest", "code blue", "ACLS", "PEA", "asystole", "ROSC", "pulseless"] },
+    ktx: { label: "Kidney transplant", kw: ["kidney transplant", "renal transplant", "tacrolimus", "transplant rejection"] },
+    dm: { label: "Diabetes (inpatient)", kw: ["diabetes", "diabetes mellitus", "type 2 diabetes", "type 1 diabetes", "T2DM", "T1DM", "hyperglycemia", "hypoglycemia", "insulin"] },
+    neuro: { label: "Neuro (non-stroke)", kw: ["Guillain-Barre", "GBS", "myasthenia gravis", "cauda equina", "subdural hematoma", "myelopathy", "vertigo"] },
+    sero: { label: "Autoimmune serology", kw: ["ANA", "ANCA", "lupus", "SLE", "vasculitis", "rheumatoid arthritis", "anti-dsDNA", "antiphospholipid"] },
+    ae: { label: "Autoimmune encephalitis", kw: ["autoimmune encephalitis", "NMDA receptor encephalitis", "anti-NMDA", "limbic encephalitis", "LGI1", "CASPR2"] },
+    adrenal: { label: "Adrenal insufficiency", pill: false, kw: ["adrenal insufficiency", "adrenal crisis", "stress dose steroids", "stress-dose steroids", "Addison's disease", "cosyntropin"] }   // pill:false = link already hand-written above; the entry only feeds "Which tool?"
+  };
+  function triggerLink(key, t) { return { id: "tool-" + key, label: t.label, tool: key, tab: "", q: "", kw: t.kw, urgent: !!t.urgent, strict: !!t.strict, rx: t.rx || [] }; }
+  // addTrigger("newkey", { label, kw:[...] }): registers a module in the one registry (pill + "Which tool?"); safe to call twice (replaces)
+  function addTrigger(key, t) {
+    TRIGGERS[key] = t; var id = "tool-" + key;
+    if (t.pill === false) return;   // hand-written link stays; the entry only feeds "Which tool?"
+    for (var i = MODULE_DEEP_LINKS.length - 1; i >= 0; i--) if (MODULE_DEEP_LINKS[i].id === id) MODULE_DEEP_LINKS.splice(i, 1);
+    MODULE_DEEP_LINKS.push(triggerLink(key, t));
+  }
+  Object.keys(TRIGGERS).forEach(function (k) { addTrigger(k, TRIGGERS[k]); });
+
   function negated(text, start, end, strict) {
     var b = Math.max(text.lastIndexOf(".", start), text.lastIndexOf(";", start), text.lastIndexOf(":", start), text.lastIndexOf("\n", start), text.lastIndexOf("!", start), text.lastIndexOf("?", start));
     var pre = text.slice(b + 1, start), cut = /\b(?:but|however|although|except|though)\b/ig, m, last = -1; while ((m = cut.exec(pre))) last = m.index + m[0].length;
@@ -144,9 +204,15 @@
     out = out.filter(function (o) { return !(o.link.suppressIf || []).some(function (id) { return have[id]; }); });   // e.g. adrenal tab steps aside when the crisis card matched
     return out.sort(function (a, b) { return (b.link.urgent ? 1 : 0) - (a.link.urgent ? 1 : 0); });
   }
+  // triggerHits(text) -> { <tab key>: matched keyword } for every TRIGGERS entry with a non-negated hit (used by suggest-rules.js "Which tool?")
+  function triggerHits(text) {
+    text = String(text == null ? "" : text); var out = {}; if (!text.trim()) return out;
+    Object.keys(TRIGGERS).forEach(function (k) { var h = hit(text, { kw: TRIGGERS[k].kw, rx: TRIGGERS[k].rx, strict: TRIGGERS[k].strict }); if (h) out[k] = h; });
+    return out;
+  }
   var byId = function (id) { return MODULE_DEEP_LINKS.filter(function (l) { return l.id === id; })[0] || null; };
 
-  var api = { MODULE_DEEP_LINKS: MODULE_DEEP_LINKS, scan: scan, byId: byId, negated: negated };
+  var api = { MODULE_DEEP_LINKS: MODULE_DEEP_LINKS, TRIGGERS: TRIGGERS, UTILITY_TABS: UTILITY_TABS, addTrigger: addTrigger, triggerHits: triggerHits, scan: scan, byId: byId, negated: negated };
   root.MODULE_DEEP_LINKS = MODULE_DEEP_LINKS; root.HTModuleLinks = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

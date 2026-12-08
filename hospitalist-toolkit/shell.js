@@ -4,7 +4,7 @@
    A tab is only loaded the first time you open it, and stays loaded when you switch away. */
 
 // To add a tool: put its files in tools/<folder>/ and add a line here.
-const TOOL_V = "20261207n"; // bump this whenever a tool changes, so browsers do not show a stale cached tab
+const TOOL_V = "20261208a"; // bump this whenever a tool changes, so browsers do not show a stale cached tab
 const TOOLS = [
   { key: "today", label: "Today (what changed)", tags: "what changed daily trends vitals overnight summary", path: "tools/today/index.html" },
   { key: "plist", label: "Patient list (screenshot)", tags: "patient list screenshot excel spreadsheet rounding list census floor ward ocr", path: "tools/plist/index.html" },
@@ -248,6 +248,16 @@ function appendDailyNote(d) {
 }
 window.addEventListener("message", (e) => { if (e.origin === location.origin && e.data && e.data.type === "HT_APPEND_DAILY_NOTE") appendDailyNote(e.data); });
 
+// ---- Admission + Daily Note bridge (js/tk-note-bridge.js): every clinical tab frame gets window.TKNoteBridge (getContext / applyToDailyNote / "tk-context-ready")
+// and the "Insert Plan into Daily Note" bar, even a NEW module whose page has no <script> tag yet. Utility tabs (today, plist, notes, ai, forms ...) are skipped.
+function attachNoteBridge(f, key) {
+  try {
+    if (window.TKNoteBridge && window.TKNoteBridge.isUtilityKey(key)) return;
+    const d = f.contentDocument, w = f.contentWindow; if (!d || !d.head || !w || w.TKNoteBridge) return;
+    const s = d.createElement("script"); s.src = new URL("js/tk-note-bridge.js?v=" + TOOL_V, location.href).href; d.head.appendChild(s);
+  } catch (e) { /* cross-origin frame: leave it */ }
+}
+
 // ---- "🧭 Open: …" pills in the Rounding notebook (js/module-deep-links.js): { type: "HT_OPEN_MODULE_LINK", tool, tab, q, dk, action, arg, params }.
 // `tool` is a tab key, or any word of a tab label ("oncology"); the tab opens, and the page activates `tab`, opens the section for `q`, scrolls it to the middle and highlights it for 2 s.
 function openModuleLink(d) {
@@ -402,7 +412,7 @@ function show(key, jump) {
     f = document.createElement("iframe");
     f.dataset.k = key;
     f.title = tool.label;
-    f.onload = () => { if (!tool.keepHeader) tidy(f); if (POCKET) pocketFit(f); if (window.HTDeepLink) window.HTDeepLink.attach(f); }; // attach: put the deep-link receiver into the tool page
+    f.onload = () => { if (!tool.keepHeader) tidy(f); if (POCKET) pocketFit(f); if (window.HTDeepLink) window.HTDeepLink.attach(f); attachNoteBridge(f, tool.key); }; // attach: put the deep-link receiver into the tool page
     // "complete=1" tells the fhirclient library inside the tool that sign-in is already finished.
     // Without it, a tool running inside a frame waits for a pop-up/frame sign-in that never comes.
     f.src = tool.path + "?complete=1" + (POCKET ? "&pocket=1" : "") + "&v=" + TOOL_V + (jump && window.HTDeepLink ? window.HTDeepLink.query(jump) : ""); // v forces a fresh copy of each tool page after an update; the jump (tab, q, action, ...) rides on the address

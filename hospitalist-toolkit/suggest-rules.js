@@ -199,6 +199,9 @@
         if (rx.lastIndex === m.index) rx.lastIndex++;
       }
     }));
+    // Unified trigger registry (js/module-deep-links.js TRIGGERS): the same keywords that fire the "🧭 Open:" pills also feed "Which tool?", with the pills' negation / rule-out handling.
+    const ML = root.HTModuleLinks || (typeof require === "function" ? (() => { try { return require("./js/module-deep-links.js"); } catch (e) { return null; } })() : null);
+    if (ML && ML.triggerHits) { const th = ML.triggerHits(s); Object.keys(th).forEach((k) => { if (!out[k]) out[k] = new Set([String(th[k]).toLowerCase()]); }); }
     return out;
   }
   const cleanWord = (w, core) => (/\s/.test(core) ? core : w.split(/\s/)[0]).toLowerCase();
