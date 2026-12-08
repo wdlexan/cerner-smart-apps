@@ -169,6 +169,7 @@ table.mt tr.mchg td{background:#fdecea}
 <script src="../../shared/guidelines-data.js?v=20261203zd"></script>
 <script src="../../shared/guideline-drawer.js?v=20261203zt"></script>
 <script src="../../js/diagnosis-templates.js?v=20261207n"></script>
+<script src="../../js/nb-bridge.js?v=20261207a"></script>
 <script src="../../js/usage-learning.js?v=20261203zs"></script>
 <script src="../../js/oe-handoff.js?v=20261203zs"></script>
 <script src="../../js/module-deep-links.js?v=20261207n"></script>
@@ -3779,6 +3780,12 @@ function ccModalAdd(){const p=curP(),n=document.getElementById('ccMName'),r=docu
 window.copdApply=function(id,payload,inputs){const p=S.patients.find(x=>x.id===id);if(!p||!window.CopdRules)return false;CopdRules.applyToPatient(p,payload,todayStr(),inputs);save();if(!S.view)renderMain();
   toast('Synced COPD plan to Rounding Notebook');const t=document.getElementById('toast');if(t){t.style.background='#1d6b3a';t.style.color='#fff';clearTimeout(window.__copdT);window.__copdT=setTimeout(()=>{t.style.background='';t.style.color='';},2700);}return true;};
 window.copdPlanApply=function(id,one){const p=S.patients.find(x=>x.id===id);if(!p||!window.CopdPlan)return false;CopdPlan.applyLine(p,one);save();if(!S.view)renderMain();return true;};
+/* ---- Toolkit tabs -> today's Daily note (js/nb-bridge.js insertPlan; tabs call window.nbPlanApply through the notebook frame). Plain bullets under the matching "# Problem:" heading; lines already in the note are skipped. ---- */
+window.nbPlanApply=function(id,spec){const p=S.patients.find(x=>x.id===id);if(!p||!window.NBBridge)return {ok:false,added:[],skipped:[],reason:'Notebook patient not found.'};
+  p.noteDraft=p.noteDraft||{date:todayStr(),text:'',course:''};if(p.noteDraft.editId)return {ok:false,added:[],skipped:[],reason:'A saved note is open for editing in the notebook. Save or cancel it first.'};
+  const r=NBBridge.insertPlan(p.noteDraft.text||'',spec);if(r.added.length){if(!String(p.noteDraft.text||'').trim())p.noteDraft.date=todayStr();p.noteDraft.text=r.text;save();
+    const ta=document.querySelector('[data-b="noteDraft.text"]');if(ta&&ta.value!==r.text)ta.value=r.text;}
+  return {ok:true,added:r.added,skipped:r.skipped,mode:r.mode};};
 function copdSyncCard(p){if(!p||!p.copd||!p.copd.syncedAt||Date.now()-p.copd.syncedAt>10*60*1000)return '';
   return `<div class="card no-print" style="background:#e4f4ea;border-color:#1d6b3a"><b>🫁 Synced from the COPD tool</b> <span class="mut">(your own notes were kept)</span><ul style="margin:4px 0 0 18px">${(p.copd.added||[]).map(a=>`<li>${esc(a)}</li>`).join('')}</ul></div>`;}
 (function(){const w=(k,f)=>{const o=VIEWS[k];if(o)VIEWS[k]=function(p){return f(o,p);};};['problems','tasks','discharge','watch'].forEach(k=>w(k,(o,p)=>copdSyncCard(p)+o(p)));})();
