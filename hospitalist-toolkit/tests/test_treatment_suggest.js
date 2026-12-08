@@ -29,9 +29,9 @@ r = TX.suggest({ meds: ["Ramipril"], labs: [lab("Creatinine", 300, "2026-12-07",
 ok("eGFR calculated from Cr/age/sex when none reported", pills(find(r, "hold-acearb-ramipril")).some((p) => /^AKI: eGFR \d+ \(calc\)$/.test(p)), pills(find(r, "hold-acearb-ramipril")));
 
 // ---- fluids & electrolytes ----
-r = TX.suggest({ meds: [], labs: [lab("Potassium", 5.8)], vitals: { sbp: 92, dbp: 58 }, text: "" });
+r = TX.suggest({ meds: [], labs: [lab("Potassium", 6.2)], vitals: { sbp: 92, dbp: 58 }, text: "" });
 ok("bolus fires on SBP < 95", !!find(r, "fluid-bolus"));
-ok("hyperkalemia protocol fires at K >= 5.5", !!find(r, "hyperk") && /Ca gluconate/.test(find(r, "hyperk").action));
+ok("hyperkalemia (K 6.2) now comes from the lytes rules", r.some((x) => /^elec-hyperK-now/.test(x.key)) && !find(r, "hyperk"));
 r = TX.suggest({ meds: [], labs: [lab("Potassium", 5.4)], vitals: { sbp: 120 }, text: "" });
 ok("K 5.4 -> no protocol", !find(r, "hyperk"));
 r = TX.suggest({ meds: [], labs: [lab("Lactate", 2.0)], vitals: { sbp: 120 }, text: "CHF exacerbation" });
@@ -130,11 +130,11 @@ console.log(fail ? "\n" + fail + " FAILED" : "\nall passed");
 
 // ---- hypokalemia (shared with the Electrolytes tab generator) ----
 {
-  const hk = (l) => l.filter((x) => /^hypok-/.test(x.key));
+  const hk = (l) => l.filter((x) => /^elec-hypoK-/.test(x.key));
   let r = TX.suggest({ meds: [], labs: [lab("Potassium", 2.8)], vitals: {}, text: "Admission: hypokalemia, vomiting" });
   let h = hk(r);
-  ok("hypoK: lab K 2.8 + word -> NOW items present", h.some((x) => x.group === "HYPOKALEMIA (NOW)"), keys(r));
-  ok("hypoK: ALSO group present", h.some((x) => x.group === "HYPOKALEMIA (ALSO)"));
+  ok("hypoK: lab K 2.8 + word -> NOW items present", h.some((x) => x.group === "ELECTROLYTES (NOW)"), keys(r));
+  ok("hypoK: ALSO group present", h.some((x) => x.group === "ELECTROLYTES (ALSO)"));
   ok("hypoK: no duplicate action lines when lab AND word both fire", new Set(h.map((x) => x.action)).size === h.length);
   ok("hypoK: both pills on one item", h[0].why.length === 2 && pills(h[0]).includes("K+ 2.8"));
   ok("hypoK: no 'Treat:' and no parentheses in actions", h.every((x) => !/Treat:|[()]/.test(x.action)), h.map((x) => x.action));
@@ -146,5 +146,21 @@ console.log(fail ? "\n" + fail + " FAILED" : "\nall passed");
   ok("hypoK: word alone fires", hk(r).length > 0 && hk(r)[0].why.length === 1);
   r = TX.suggest({ meds: [], labs: [lab("Potassium", 4.1)], vitals: {}, text: "no hypokalemia" });
   ok("hypoK: normal K + negated word does not fire", hk(r).length === 0);
+}
+// ---- all electrolytes from the shared lytes rules ----
+{
+  const el = (l) => l.filter((x) => /^elec-/.test(x.key));
+  let r = TX.suggest({ meds: ["Ondansetron 4 mg IV"], labs: [lab("Potassium", 6.2), lab("Magnesium", 0.5), lab("Phosphate", 0.4), lab("Calcium", 1.8), lab("Albumin", 40, "", "g/L"), lab("Sodium", 152)], vitals: {}, text: "ondansetron 4 mg IV q8h, calcium 1000 mg daily" });
+  const e = el(r), has = (k) => e.some((x) => x.key.startsWith("elec-" + k + "-"));
+  ok("K high / Mg low / PO4 low / Ca low / Na high each produce items", ["hyperK", "hypoMg", "hypoPhos", "hypoCa", "hyperNa"].every(has), e.map((x) => x.key));
+  ok("no 'Treat:' and no parentheses on any electrolyte line", e.every((x) => !/Treat:|[()]/.test(x.action)));
+  ok("Mg line is not repeated under phosphate", e.filter((x) => /^Magnesium sulfate/i.test(x.action)).length === 1 && !e.some((x) => /^Magnesium 0\.5:/.test(x.action)), e.map((x) => x.action));
+  ok("amber pills carry the value", pills(e.find((x) => /^elec-hypoMg-now/.test(x.key))).includes("Mg 0.5"));
+  r = TX.suggest({ meds: [], labs: [lab("Sodium", 125)], vitals: {}, text: "" });
+  ok("hyponatremia (Na 125) produces sodium items", el(r).length > 0 && el(r).every((x) => x.why[0].t === "Na+ 125"));
+  r = TX.suggest({ meds: [], labs: [], vitals: {}, text: "K 4.0, Mg 4 mg PO, Na 4, ondansetron 4 mg" });
+  ok("doses / impossible numbers produce no electrolyte items", el(r).length === 0, el(r).map((x) => x.key));
+  r = TX.suggest({ meds: [], labs: [lab("Calcium", 2.3), lab("Potassium", 4.2), lab("Sodium", 140), lab("Magnesium", 0.85), lab("Phosphate", 1.0)], vitals: {}, text: "" });
+  ok("normal electrolytes: nothing", el(r).length === 0);
 }
 process.exit(fail ? 1 : 0);

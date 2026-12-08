@@ -324,6 +324,8 @@
         if (!/^magnesium$/i.test(w) && (w !== "Mg" && w !== "MG" && !/[:=]/.test(m[0]))) return;
         if (/\d(?:\.\d+)?\s*$/.test(pre) && !/^magnesium/i.test(w)) return;
         if (/^\s*(?:po|iv|sc|sq|im|bid|tid|qid|prn|daily|od|qd|q\s*\d+\s*h|once|stat|tabs?|caps?)\b/i.test(post) || v > 3.0) return; }
+      if (["na", "k", "ca", "po4"].includes(k)) { const post = s.slice(m.index + m[0].length), R = { na: [100, 190], k: [1, 10], ca: [0.8, 20], po4: [0.1, 12] }[k];   // same dose / range guard as Mg
+        if (/^\s*(?:(?:mg|mcg|g|mmol|meq)\b(?!\s*\/)|po|iv|sc|sq|im|bid|tid|qid|prn|daily|od|qd|q\s*\d+\s*h|once|stat|tabs?|caps?)(?![\w\/])/i.test(post) || v < R[0] || v > R[1]) return; }
       if (k === "trop" && v < 5) v *= 1000;              // ng/mL written as 0.08
       if (k === "creat" && v < 20) v *= 88.4;            // mg/dL written as 2.1
       if (k === "glucose" && v > 40) v /= 18;            // mg/dL

@@ -7,11 +7,13 @@
 (function(root){
 'use strict';
 if(!root.TS&&typeof require==='function'){try{require('./test-suggest.js');}catch(e){}}
-if(!root.LytesRules&&typeof require==='function'){try{root.LytesRules=require('../tools/lytes/rules.js');}catch(e){}}
+if(!root.LytesRules&&typeof require==='function'){try{root.LytesRules=require('../js/lytes-rules.js');}catch(e){}}
+if(!root.HyperRules&&typeof require==='function'){try{root.HyperRules=require('../tools/hypona/hyper.js');}catch(e){}}
+if(!root.HypoRules&&typeof require==='function'){try{root.HypoRules=require('../tools/hypona/rules.js');}catch(e){}}
 if(!root.AcidBase&&typeof require==='function'){try{require('./acid-base-engine.js');}catch(e){}}
 var TS=root.TS;
-var G={endo:'Endocrine & steroids',meds:'Medication holds & renal adjustments',fluids:'Fluids, sepsis & electrolytes',resp:'Respiratory & antimicrobials',card:'Cardiac & VTE prophylaxis',dem:'Dementia / delirium',acid:'ACID-BASE & ELECTROLYTES',hk:'HYPOKALEMIA (NOW)',hkAlso:'HYPOKALEMIA (ALSO)'};
-var GROUPS=[G.meds,G.fluids,G.resp,G.card,G.endo,G.dem,G.acid,G.hk,G.hkAlso];
+var G={endo:'Endocrine & steroids',meds:'Medication holds & renal adjustments',fluids:'Fluids, sepsis & electrolytes',resp:'Respiratory & antimicrobials',card:'Cardiac & VTE prophylaxis',dem:'Dementia / delirium',acid:'ACID-BASE & ELECTROLYTES',el:'ELECTROLYTES (NOW)',elAlso:'ELECTROLYTES (ALSO)'};
+var GROUPS=[G.meds,G.fluids,G.resp,G.card,G.endo,G.dem,G.acid,G.el,G.elAlso];
 function num(v){var x=parseFloat(String(v==null?'':v).replace(/^[<>]=?/,''));return isNaN(x)?null:x;}
 function has(t,re){return TS?TS.has(t,re):re.test(String(t||''));}
 function last(s){return s&&s.length?s[s.length-1]:null;}
@@ -59,7 +61,6 @@ function suggest(ctx){
   // ---- Fluids, sepsis & electrolytes
   if(hypot||lacHigh2){var wf=[];if(hypot)wf.push(pill(bpTxt,true));if(lacHigh2)wf.push(pill('Lactate '+LAC.v,true));if(hf)wf.push(pill('HF: watch volume',false));
     add('fluid-bolus',G.fluids,'Balanced crystalloid bolus 500 mL, then repeat lactate + BP reassessment',wf);}
-  if(kHigh55)add('hyperk',G.fluids,'Hyperkalemia protocol: ECG, Ca gluconate if ECG changes, IV regular insulin + D50W, K+ binder, repeat STAT K+',[pill('K+ '+K.v,true)]);
   // ---- Respiratory & antimicrobials
   var copdDx=has(text+'\n'+pm,/\b(COPD|emphysema|chronic bronchitis)\b/),exac=has(text,/\bAECOPD\b|\bCOPD\b[^.\n]{0,25}\bexacerbat\w*|\bexacerbat\w*[^.\n]{0,25}\bCOPD\b/),wheeze=has(text,/\bwheez\w*\b/),
       hypox=(spo2!=null&&spo2<90)||has(text,/\bhypox\w*\b/);
@@ -97,23 +98,35 @@ function suggest(ctx){
   // ---- Acid-base: js/acid-base-engine.js (window.AcidBase): labs + a fresh manual result from the Acid-Base tab (ctx.abManual); clean action text, group "ACID-BASE & ELECTROLYTES"
   try{var ABE=root.AcidBase;if(ABE){var abr=ABE.analyzeFromLabList(labs,{text:text,manual:ctx.abManual,aki:!!(renalLow||crRise)});
     abr.suggestedTreatments.forEach(function(t){add(t.key,G.acid,t.action,t.why.map(function(w){return pill(w.t,w.amb);}));});}}catch(e){}
-  // ---- Hypokalemia: K < 3.5 mmol/L (labs) or "hypokalemia" in the notes. One set of items however many triggers fire; the lines come from the Electrolytes tab generator (tools/lytes/rules.js treatment()).
-  // NOW items = the tab's "now" tier; ALSO items = its "also" tier (deficit estimate, diuretic, hidden-loss pearls). Note text has no "Treat:" prefix and no parentheses.
-  try{var LR2=root.LytesRules,KL=last(TS.series(labs,'k')),kLow=KL&&KL.v<3.5,kTxt=has(text+'\n'+pm,/\bhypokal(?:a)?emi[ac]\b/);
-    if(LR2&&(kLow||kTxt)){
-      var wk=[];if(kLow)wk.push(pill('K+ '+KL.v,true));if(kTxt)wk.push(pill('Hypokalemia (notes)',false));
-      var mgL=last((labs||[]).filter(function(l){return l&&/^magnesium\b/i.test(String(l.name||'').trim())&&num(l.value)!=null;}).map(function(l){return {v:num(l.value)};})),
-          sx={npo:has(text,/\b(NPO|nil per os|unable to (?:take|swallow)[^.\n]{0,15}(?:PO|oral|pills))\b/),dialysis:has(text+'\n'+pm,/\b(dialysis|hemodialysis|haemodialysis)\b/)},
-          kv={K:kLow?KL.v:null,Mg:mgL?mgL.v:null,eGFR:egfr,creatinine:CR?CR.v:null,age:num(ctx.age),sex:/^F/i.test(ctx.sex||'')?'female':/^M/i.test(ctx.sex||'')?'male':null},
-          kg=kLow?LR2.gradeK(KL.v,sx):{sev:1,key:'hypoK'},
-          lm=LR2.classifyMeds(meds),lp=LR2.classifyProblems([text,pm]);
-      if(sx.dialysis&&!lp.dialysis.length)lp.dialysis.push('dialysis');
-      var seen={};
-      LR2.treatment('hypoK',kg.sev,kv,sx,lm,lp).forEach(function(t,i){
-        if(t.tier==='next')return;
-        var a=String(t.text).replace(/^\s*Treat:\s*/i,'').replace(/\s*\([^()]*\)/g,'').replace(/\s+([.,;:])/g,'$1').replace(/\s+/g,' ').trim();
-        if(!a||seen[a])return;seen[a]=1;
-        add('hypok-'+t.tier+'-'+i,t.tier==='now'?G.hk:G.hkAlso,a,wk);});}}catch(e){}
+  // ---- Electrolytes (K, Na, PO4, Mg, Ca; high or low): the NOW / ALSO lines of the Electrolytes tab (js/lytes-rules.js suggestLines) and the Sodium tab (tools/hypona), cleaned (no "Treat:", no parentheses).
+  // Trigger = a lab value outside the range, or the word ("hypokalemia", "hyponatremia" ...) in the notes. One set per electrolyte however many triggers fire: this replaces the old generic K >= 5.5 rule.
+  try{var LR2=root.LytesRules;
+    if(LR2){
+      var sx={npo:has(text,/\b(NPO|nil per os|unable to (?:take|swallow)[^.\n]{0,15}(?:PO|oral|pills))\b/),dialysis:has(text+'\n'+pm,/\b(dialysis|hemodialysis|haemodialysis)\b/)};
+      var labv=function(re){return last((labs||[]).filter(function(l){return l&&re.test(String(l.name||'').trim())&&num(l.value)!=null;}).map(function(l){return {v:num(l.value)};}));};
+      var mgL=labv(/^magnesium\b/i),poL=labv(/^phosph(?:ate|orus)\b/i),caL=labv(/^calcium\b(?!.*ioni)/i),icaL=labv(/ioni[sz]ed calcium|calcium.*ioni/i),albL=last(TS.series(labs,'alb'));
+      var kv={K:K?K.v:null,Mg:mgL?mgL.v:null,phos:poL?poL.v:null,Ca:caL?caL.v:null,iCa:icaL?icaL.v:null,albumin:albL?albL.v:null,eGFR:egfr,creatinine:CR?CR.v:null,age:num(ctx.age),sex:/^F/i.test(ctx.sex||'')?'female':/^M/i.test(ctx.sex||'')?'male':null};
+      var wkeys=LR2.wordKeysIn(text+'\n'+pm,function(t,re){return has(t,re);});
+      var kPill={K:function(){return K&&(K.v<3.5||K.v>5.0)?pill('K+ '+K.v,true):null;},Mg:function(){return kv.Mg!=null&&(kv.Mg<0.7||kv.Mg>1.0)?pill('Mg '+kv.Mg,true):null;},
+        phos:function(){return kv.phos!=null&&(kv.phos<0.8||kv.phos>1.45)?pill('PO4 '+kv.phos,true):null;},Ca:function(){var c=kv.iCa!=null?pill('iCa '+kv.iCa,true):kv.Ca!=null?pill('Ca '+kv.Ca,true):null;return c;}};
+      var WL={hypoK:'Hypokalemia',hyperK:'Hyperkalemia',hypoMg:'Hypomagnesemia',hyperMg:'Hypermagnesemia',hypoPhos:'Hypophosphatemia',hyperPhos:'Hyperphosphatemia',hypoCa:'Hypocalcemia',hyperCa:'Hypercalcemia'};
+      LR2.suggestLines(kv,sx,meds,[text,pm],wkeys).forEach(function(t,i){
+        var w=[],lp=kPill[t.el]&&t.lab?kPill[t.el]():null;if(lp)w.push(lp);
+        if(wkeys.indexOf(t.key)>-1)w.push(pill(WL[t.key]+' (notes)',false));if(!w.length)w.push(pill(WL[t.key],false));
+        add('elec-'+t.key+'-'+t.tier+'-'+i,t.tier==='now'?G.el:G.elAlso,t.text,w);});
+    }
+    // Sodium: > 145 -> HyperRules.treatment (Sodium tab, high), < 135 -> HypoRules.plan blocks; the word alone counts too
+    var NAv=last(TS.series(labs,'na')),hiNa=NAv&&NAv.v>145,loNa=NAv&&NAv.v<135,wHi=has(text+'\n'+pm,/\bhypernat(?:r)?(?:a)?emi[ac]\b/i),wLo=has(text+'\n'+pm,/\bhyponat(?:r)?(?:a)?emi[ac]\b/i);
+    var naW=[];if(NAv&&(hiNa||loNa))naW.push(pill('Na+ '+NAv.v,true));
+    var wt=num(ctx.weight);
+    if((hiNa||(wHi&&!loNa))&&root.HyperRules){var HR=root.HyperRules,nav=NAv&&hiNa?NAv.v:null,hw=[].concat(naW);if(wHi)hw.push(pill('Hypernatremia (notes)',false));
+      if(nav!=null){var water=HR.tbw?HR.tbw(wt,num(ctx.age),/^F/i.test(ctx.sex||'')?'female':'male'):null;
+        HR.treatment({na:nav,symptoms:'none',water:water,acute:false,volume:'',meds:HR.meds?HR.meds(meds):undefined}).forEach(function(t,i){if(t.tier==='next')return;
+          var a=LR2.cleanLine(t.text);if(a&&!/deficit needs weight/.test(a))add('elec-hyperNa-'+t.tier+'-'+i,t.tier==='now'?G.el:G.elAlso,a,hw);});}}
+    if((loNa||(wLo&&!hiNa))&&root.HypoRules){var HY=root.HypoRules,lw=[].concat(naW);if(wLo)lw.push(pill('Hyponatremia (notes)',false));
+      if(NAv&&loNa)(HY.plan({lim:HY.limits(false),st:null,wt:wt,na:NAv.v,symptoms:'none',acute:false,highRisk:false,meds:{},causeLabel:'incomplete',volume:''})||[]).forEach(function(b,bi){
+        if(b.level==='info')return;b.items.forEach(function(it,ii){var a=LR2.cleanLine(it);if(a)add('elec-hypoNa-'+bi+'-'+ii,G.el,a,lw);});});}
+  }catch(e){}
   // ---- Dementia / cognitive decline / delirium (same trigger as the workup rules in js/test-suggest.js); action text only, no prefix or rationale in the note line
   if(TS.DEM_RE&&has(text+'\n'+pm,TS.DEM_RE)){
     add('dem-hold-deliriogenic',G.dem,'Review & hold deliriogenic meds (anticholinergics, benzodiazepines, sedatives)',[pill('Dementia / delirium',false)]);

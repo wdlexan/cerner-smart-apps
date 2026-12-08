@@ -189,8 +189,10 @@ table.mt tr.mchg td{background:#fdecea}
 <script src="../../js/med-classes.js?v=20261205j"></script>
 <script src="../../js/acid-base-engine.js?v=20261207k"></script>
 <script src="../../js/test-suggest.js?v=20261207n"></script>
-<script src="../../tools/lytes/rules.js?v=20261208e"></script>
-<script src="../../js/treatment-suggest.js?v=20261208e"></script>
+<script src="../../js/lytes-rules.js?v=20261208g"></script>
+<script src="../../tools/hypona/rules.js?v=20261208g"></script>
+<script src="../../tools/hypona/hyper.js?v=20261208g"></script>
+<script src="../../js/treatment-suggest.js?v=20261208g"></script>
 <script src="../../js/learned-rules.js?v=20261207i"></script>
 <script src="../../js/test-groups.js?v=20261205j"></script>
 <script src="../../js/test-abbrev.js?v=20261205j"></script>
@@ -775,6 +777,10 @@ const FREE_LABS=[ // [pattern, name, unit, low, high]
   [/a1c|hba1c/i,'Hemoglobin A1c','%',null,6]];
 /* Magnesium in free text needs lab context: the word "magnesium", a capitalised "Mg" or a ":" / "=" separator; never "4 mg" (a number before) or "mg 4 PO / BID / q4h" (route / frequency after);
    a bare number above 3.0 is not a serum Mg (mmol/L) unless it carries mmol/L. */
+/* Na / K / Ca / PO4 guard (same rules as Mg): a route or frequency right after the number ("K 20 PO BID", "Ca 500 daily") is an order, and a value outside a plausible range is not a result. */
+function elecOk(name,num,after){const v=parseFloat(String(num).replace(/[<>]/,'')),R={Sodium:[100,190],Potassium:[1,10],Calcium:[0.8,20],Phosphate:[0.1,12]}[name];
+  if(/^\s*(?:po|iv|sc|sq|im|pr|sl|bid|tid|qid|qhs|prn|daily|od|qd|q\s*\d+\s*h|once|stat|tabs?|caps?)\b/i.test(after))return false;
+  return !(R&&(v<R[0]||v>R[1]));}
 function magLabOk(line,i,nm,num,end){const full=/^magnesium$/i.test(nm.trim()),after=line.slice(end),before=line.slice(0,i);
   const sep=/^\s*(?::|=)/.test(line.slice(i+nm.length)),unit=/^\s*mmol\s*\/\s*l\b/i.test(after);
   if(!full&&!sep&&!unit&&nm.trim()!=='Mg'&&nm.trim()!=='MG')return false;
@@ -795,6 +801,7 @@ function freeLabs(text,date){const out=[];if(!date)return out;
     let m;while((m=RE.exec(line))){const nm=m[1],def=FREE_LABS.find(x=>new RegExp('^(?:'+x[0].source+')$','i').test(nm.trim()));if(!def)continue;
       if(/chloride|replacement|supplement|\bkcl\b|sulfate|gluconate|carbonate|phosphate\s+\d+\s*mmol/i.test(line.slice(Math.max(0,m.index-18),m.index+nm.length+2))&&def[1]!=='Chloride'&&!/^chloride$/i.test(nm.trim()))continue;
       if(found.some(f=>f.name===def[1]))continue;
+      if(/^(?:Sodium|Potassium|Calcium|Phosphate)$/.test(def[1])&&!elecOk(def[1],m[2],line.slice(m.index+m[0].length)))continue;   // doses / frequencies / impossible values
       if(def[1]==='Magnesium'&&!magLabOk(line,m.index+m[0].indexOf(nm),nm,m[2],m.index+m[0].length))continue;   // "ondansetron 4 mg" / "mg 4 PO" are doses, not serum Mg
       let v=parseFloat(m[2].replace(/[<>]/,'')),val=m[2];
       /* Hemoglobin is kept in g/L: x10 only when the text says g/dL, or the number is clearly g/dL (< 30) and not labelled g/L */
@@ -3981,8 +3988,9 @@ function txPanel(p){let items=[],cx=null;try{if(window.TX){cx=txCtx(p);items=TX.
   const done=items.filter(it=>txFind(p,it)).length;let g='';const op=MOPEN.tx!==false;
   TX_GRP=[];items.forEach((it,i)=>{let G=TX_GRP[TX_GRP.length-1];if(!G||G.name!==it.group){G={name:it.group,idx:[]};TX_GRP.push(G);}G.idx.push(i);});
   const gHead=G=>{const gi=TX_GRP.indexOf(G),n=G.idx.filter(i=>txFind(p,items[i])).length,st=n===G.idx.length?'all':n?'some':'none';
-    return `<div class="tsg"><label class="tsgl" title="${st==='all'?'Remove this whole group from today’s Plan':'Add every treatment in this group to today’s Plan'}"><input type="checkbox" data-txg="${gi}" data-st="${st}" ${st==='all'?'checked':''} aria-label="Select all: ${esc(G.name)}" onchange="txGroup(${gi},this.checked)"> ${esc(G.name)} <span class="tsgn">(${n}/${G.idx.length})</span></label></div>`;};
+    return `<div class="tsg"><label class="tsgl" title="${st==='all'?'Remove this whole group from today’s Plan':'Add every treatment in this group to today’s Plan'}"><input type="checkbox" data-txg="${gi}" data-st="${st}" ${st==='all'?'checked':''} aria-label="Select all: ${esc(G.name)}" onchange="txGroup(${gi},this.checked)"> ${esc(G.name)} <span class="tsgn">(${n}/${G.idx.length})</span></label>${/\(ALSO\)$/.test(G.name)?`<button type="button" class="tsall" onclick="MOPEN.txAlso=!MOPEN.txAlso;txRefresh()">${MOPEN.txAlso?'Hide':'Show'}</button>`:''}</div>`;};
   const rows=items.map((it,i)=>{const m=txFind(p,it);const grp=it.group!==g?(g=it.group,gHead(TX_GRP.find(x=>x.name===it.group))):'';const why=TX.whyText(it);
+    if(/\(ALSO\)$/.test(it.group)&&!MOPEN.txAlso)return grp;   /* the ALSO group (deficit maths, duration, work-up pearls) is collapsed until Show */
     return grp+`<label class="tsr txr" title="${esc(it.action+' — '+why)}"><input type="checkbox" ${m?'checked':''} onchange="txTick(${i},this.checked)"><b class="tsn">${esc(it.name)}</b><span class="txws">${it.why.map(w=>`<span class="txw${w.amb?' amb':''}">${esc(w.t)}</span>`).join('')}</span>${it.learned?lrPill(it):''}${m?'<span class="tsok">✓ In Plan</span>':''}</label>`;}).join('');
   return `<details class="tsp txp" ${op?'open':''} ontoggle="MOPEN.tx=this.open"><summary>Suggested treatments &amp; orders <span class="badge amb">${items.length}</span>${done?` <span class="badge grn">${done} in Plan</span>`:''}<button type="button" class="tsall" onclick="event.preventDefault();event.stopPropagation();txAll(${done===items.length?'false':'true'})">${done===items.length?'Clear all':'Select all ('+items.length+')'}</button>${lrBtn()}</summary><div class="tsgrid">${rows}</div><div class="tsw" style="margin-top:4px">Rule-based decision support from the labs, vitals, meds, allergies and this note — check local protocols and doses. Ticking adds the treatment as a line in today’s Plan; it does not place an order.</div></details>`;}
 /* Live sync from the Acid-Base tab: it writes localStorage tk_active_acid_base_result and posts {type:'tk_acid_base_result',payload}; either one re-renders both suggestion panels (the engine reads the stored result in tsCtx). */

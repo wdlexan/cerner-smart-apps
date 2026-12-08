@@ -4,7 +4,7 @@ const assert = require("assert"), fs = require("fs"), path = require("path");
 let n = 0; const ok = (c, m) => { assert(c, m); n++; };
 const root = path.join(__dirname, "..");
 const store = {}; globalThis.localStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } };
-const LH = require("../js/lab-handoff.js"), AB = require("../tools/acidbase/rules.js"), LY = require("../tools/lytes/rules.js"), B = require("../js/tk-note-bridge.js");
+const LH = require("../js/lab-handoff.js"), AB = require("../tools/acidbase/rules.js"), LY = require("../js/lytes-rules.js"), B = require("../js/tk-note-bridge.js");
 const read = (f) => fs.readFileSync(path.join(root, f), "utf8");
 
 // ---- 1. the test VBG, inline units, straight through to the acid-base engine ----

@@ -591,6 +591,36 @@
     return { v, g, plans, flags: flags(v, x, m, p, g), meds: m, prob: p, doseNote: DOSE_NOTE };
   }
 
-  const api = { RANGES, SEV, SOURCES, recheck, kEstimate, caInfusion, CA_BAG, correctedCa, egfr, gradeK, gradePhos, gradeCa, gradeMg, classifyMeds, classifyProblems, causesFor, treatment, flags, assess, MEDS, PROB };
+
+  /* ---- shared with the Rounding notebook (js/treatment-suggest.js): clean NOW / ALSO lines for K, PO4, Ca and Mg, high or low ----
+     cleanLine strips a "Treat:" prefix and every parenthetical; suggestLines(v, x, medNames, probTexts, wordKeys) grades each electrolyte from its value and, when the notes only
+     name the problem ("hypokalemia"), falls back to the mild grade for that key. One set of lines per electrolyte, however many triggers fire. "next" lines are left out. */
+  const WORDS = [[/\bhypokal(?:a)?emi[ac]\b/i, "hypoK"], [/\bhyperkal(?:a)?emi[ac]\b/i, "hyperK"], [/\bhypomagn(?:es)?(?:a)?emi[ac]\b/i, "hypoMg"], [/\bhypermagn(?:es)?(?:a)?emi[ac]\b/i, "hyperMg"],
+    [/\bhypophosph(?:at)?(?:a)?emi[ac]\b/i, "hypoPhos"], [/\bhyperphosph(?:at)?(?:a)?emi[ac]\b/i, "hyperPhos"], [/\bhypocalc(?:a)?emi[ac]\b/i, "hypoCa"], [/\bhypercalc(?:a)?emi[ac]\b/i, "hyperCa"]];
+  const KEYEL = { hypoK: "K", hyperK: "K", hypoMg: "Mg", hyperMg: "Mg", hypoPhos: "phos", hyperPhos: "phos", hypoCa: "Ca", hyperCa: "Ca" };
+  function cleanLine(t) { return String(t || "").replace(/^\s*Treat:\s*/i, "").replace(/\s*\([^()]*\)/g, "").replace(/\s+([.,;:])/g, "$1").replace(/\s+/g, " ").trim(); }
+  function suggestLines(v, x, medNames, probTexts, wordKeys) {
+    v = Object.assign({}, v); x = x || {}; wordKeys = wordKeys || [];
+    const m = classifyMeds(medNames || []), p = classifyProblems(probTexts || []);
+    if (x.dialysis && !p.dialysis.length) p.dialysis.push("dialysis (ticked)");
+    v.corrCa = correctedCa(v.Ca, v.albumin);
+    if (v.eGFR == null) v.eGFR = egfr(v.creatinine, v.age, v.sex);
+    const g = { K: gradeK(v.K, x), phos: gradePhos(v.phos, x), Ca: gradeCa(v, x), Mg: gradeMg(v.Mg, x) }, out = [], seen = {};
+    ["K", "phos", "Ca", "Mg"].forEach((e) => {
+      let gr = g[e] && g[e].key ? g[e] : null, lab = !!gr;
+      if (!gr) { const wk = wordKeys.find((k) => KEYEL[k] === e); if (wk) gr = { key: wk, sev: 1 }; }
+      if (!gr) return;
+      treatment(gr.key, gr.sev, v, x, m, p).forEach((t, i) => {
+        if (t.tier === "next") return;
+        const text = cleanLine(t.text), id = e + "|" + text; if (!text || seen[id]) return; seen[id] = 1;
+        if (e !== "Mg" && /^Magnesium\b/.test(text) && ((g.Mg && g.Mg.key) || wordKeys.some((k) => KEYEL[k] === "Mg"))) return;   // the Mg set already carries it
+        out.push({ el: e, key: gr.key, sev: gr.sev, tier: t.tier, text, lab, idx: i });
+      });
+    });
+    return out;
+  }
+  function wordKeysIn(text, hasFn) { return WORDS.filter((w) => (hasFn ? hasFn(text, w[0]) : w[0].test(text))).map((w) => w[1]); }
+
+  const api = { cleanLine, suggestLines, wordKeysIn, WORDS, RANGES, SEV, SOURCES, recheck, kEstimate, caInfusion, CA_BAG, correctedCa, egfr, gradeK, gradePhos, gradeCa, gradeMg, classifyMeds, classifyProblems, causesFor, treatment, flags, assess, MEDS, PROB };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else window.LytesRules = api;
 })();

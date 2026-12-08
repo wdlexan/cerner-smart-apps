@@ -1,5 +1,5 @@
 /* node tests/test_lytes.js  - hand-worked checks of the Electrolytes (K, PO4, Ca) rules and the made-up patients */
-const R = require("../tools/lytes/rules.js"), C = require("../tools/lytes/chart.js"), S = require("../tools/lytes/samples.js"), REF = require("../tools/lytes/reference.js");
+const R = require("../js/lytes-rules.js"), C = require("../tools/lytes/chart.js"), S = require("../tools/lytes/samples.js"), REF = require("../tools/lytes/reference.js");
 let fail = 0;
 const ok = (n, c, info) => { if (!c) fail++; console.log((c ? "ok   " : "FAIL ") + n + (c || info === undefined ? "" : ": " + JSON.stringify(info))); };
 const eq = (n, g, w) => ok(n + ": got " + g + ", want " + w, g === w);

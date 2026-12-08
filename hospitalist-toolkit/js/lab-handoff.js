@@ -10,7 +10,7 @@
   "use strict";
   var UNIT = "mmHg|kPa|mmol\\/L|mEq\\/L|mg\\/dL|g\\/L|g\\/dL|[uµμ]mol\\/L|mL\\/min(?:\\/1\\.73\\s*m[2²])?";
   var TAIL = new RegExp("^\\s*(?:[:=]|\\b(?:of|is|was|at|now)\\b)?\\s*[~≈]?\\s*(\\d+(?:\\.\\d+)?)\\s*(" + UNIT + ")?", "i");
-  var AFTER_DOSE = /^\s*(?:g\b|gm\b|mg\b|mmol\b(?!\/)|meq\b(?!\/)|units?\b|ml\b|iv\b|po\b)/i;     // "Mg 2 g IV", "K 40 mmol PO": an order, not a result
+  var AFTER_DOSE = /^\s*(?:g\b|gm\b|mg\b|mmol\b(?!\/)|meq\b(?!\/)|units?\b|ml\b|iv\b|po\b|sc\b|sq\b|im\b|bid\b|tid\b|qid\b|prn\b|daily\b|qd\b|q\s*\d+\s*h\b)/i;     // "Mg 2 g IV", "K 40 mmol PO": an order, not a result
   var ORDER_PRE = /\b(?:give|giving|replace|replete|repleting|order|ordered|start|add|bolus|infuse|infusing|dose|supplement)\s*$/i;
   var URINE_PRE = /(?:urine|urinary|\bu|\bur)\s*$/i;
 
