@@ -105,3 +105,14 @@ console.log("test_lab_handoff: " + n + " checks passed");
   ok(ids("K 2.9, Mg 0.45, PO4 0.38").some((i) => /lytes/.test(i)), "pill: low K / Mg / PO4");
   ok(!ids("K 4.1, Mg 0.85, PO4 1.1").some((i) => /lytes/.test(i)), "pill: normal electrolytes do not fire");
   console.log("test_lab_handoff (pills): ok"); }
+
+/* Mg false positive: "ondansetron 4 mg" is a dose, not serum magnesium (lab-handoff.js and suggest-rules.js) */
+{ const H = require("../js/lab-handoff.js"), S = require("../suggest-rules.js"), a = require("assert");
+  const note = "K 2.9, Cr 211, ondansetron 4 mg IV q8h PRN, hydromorphone mg 4 PO q4h";
+  const h = H.fromText(note), t = S.labsFromText(note);
+  a.strictEqual(h.k, 2.9); a.strictEqual(h.cr, 211); a.strictEqual(h.mg, undefined, "handoff: no Mg");
+  a.strictEqual(t.k[0].v, 2.9); a.strictEqual(t.creat[0].v, 211); a.strictEqual(t.mg, undefined, "suggest-rules: no Mg");
+  a.strictEqual(H.fromText("K 3.1, Mg 4").mg, undefined); a.strictEqual(S.labsFromText("K 3.1, Mg 4").mg, undefined);
+  a.strictEqual(H.fromText("K 3.1, Mg 0.45").mg, 0.45); a.strictEqual(S.labsFromText("K 3.1, magnesium 0.45").mg[0].v, 0.45);
+  a.strictEqual(S.labsFromText("Mg 0.5").mg[0].v, 0.5);
+  console.log("test_lab_handoff (Mg dose false positive): ok"); }

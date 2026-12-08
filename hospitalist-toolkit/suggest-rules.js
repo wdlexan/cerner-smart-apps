@@ -320,6 +320,10 @@
     TYPED.forEach(([k, rx]) => {
       const m = rx.exec(s); if (!m) return;
       let v = parseFloat(m[1]); if (isNaN(v)) return;
+      if (k === "mg") { const w = m[0].match(/^(?:mg|magnesium)/i)[0], pre = s.slice(0, m.index), post = s.slice(m.index + m[0].length);   // dose guard: "4 mg", "mg 0.5 PO"
+        if (!/^magnesium$/i.test(w) && (w !== "Mg" && w !== "MG" && !/[:=]/.test(m[0]))) return;
+        if (/\d(?:\.\d+)?\s*$/.test(pre) && !/^magnesium/i.test(w)) return;
+        if (/^\s*(?:po|iv|sc|sq|im|bid|tid|qid|prn|daily|od|qd|q\s*\d+\s*h|once|stat|tabs?|caps?)\b/i.test(post) || v > 3.0) return; }
       if (k === "trop" && v < 5) v *= 1000;              // ng/mL written as 0.08
       if (k === "creat" && v < 20) v *= 88.4;            // mg/dL written as 2.1
       if (k === "glucose" && v > 40) v /= 18;            // mg/dL

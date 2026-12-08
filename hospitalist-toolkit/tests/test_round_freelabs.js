@@ -49,4 +49,12 @@ L.filter((x) => x.name !== "Urinalysis").forEach((l) => {
   ok("Hb 9.5 g/dL = 95, Low", hb("Hb 9.5 g/dL, WBC 6.1") === "95|g/L|Low");
   const o = freeLabs("Albumin 36 g/L, CRP 25 mg/L, K 4.1 mEq/L, Na 140", "2026-12-06"), g = (n) => (o.find((x) => x.name === n) || {}).value;
   ok("same-line g/L, mg/L, mEq/L values are not cut short", g("Albumin") === "36" && g("C Reactive Protein") === "25" && g("Potassium") === "4.1", o); }
+// Mg false positive: medication doses are not serum magnesium
+{ const f = (t) => freeLabs(t, "2026-12-08"), g = (L, n) => (L.find((x) => x.name === n) || {}).value;
+  let L = f("K 2.9, Cr 211, ondansetron 4 mg IV q8h PRN, hydromorphone 4 mg PO q4h");
+  ok("dose 'N mg' is not Mg; K 2.9 and Cr 211 still parse; Mg absent", g(L, "Potassium") === "2.9" && g(L, "Creatinine") === "211" && !L.some((x) => x.name === "Magnesium"), L);
+  ok("'mg 4 PO' is a dose, not Mg", !f("K 2.9, mg 4 PO").some((x) => x.name === "Magnesium"));
+  ok("bare Mg 4 (> 3.0, no unit) rejected", !f("K 2.9, Mg 4").some((x) => x.name === "Magnesium"));
+  ok("Mg 0.45 and 'magnesium 0.8' and 'Mg: 0.62' still parse", g(f("K 3.1, Mg 0.45"), "Magnesium") === "0.45" && g(f("K 3.1, magnesium 0.8"), "Magnesium") === "0.8" && g(f("K 3.1, Mg: 0.62"), "Magnesium") === "0.62");
+  ok("Mg 0.7 mmol/L parses", g(f("K 3.1, Mg 0.7 mmol/L"), "Magnesium") === "0.7"); }
 console.log(fail ? fail + " FAILED" : "all passed"); process.exit(fail ? 1 : 0);

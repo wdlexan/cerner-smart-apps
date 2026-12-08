@@ -43,12 +43,20 @@
     { k: "alb", re: /\b(?:albumin|alb)\b/gi, lo: 5, hi: 60 },
     { k: "lactate", re: /\b(?:lactate|lactic acid|lact)\b/gi, lo: 0.2, hi: 35 },
     { k: "glucose", re: /\b(?:glucose|gluc|bg|cbg|blood sugar)\b/gi, lo: 1, hi: 80, urine: true },
-    { k: "mg", re: /\b(?:[Mm]agnesium|[Mm]ag|Mg|MG)\b/g, lo: 0.1, hi: 4 },                  // case-sensitive: lower-case "mg" is a unit
+    { k: "mg", re: /\b(?:[Mm]agnesium|[Mm]ag|Mg|MG)\b/g, lo: 0.1, hi: 4, mg: true },       // case-sensitive: lower-case "mg" is a unit; see magOk
     { k: "po4", re: /\b(?:po4|po₄|phos(?:phate|phorus)?)\b/gi, lo: 0.1, hi: 6 },
     { k: "ca", re: /\b(?:ca|calcium)\b/gi, lo: 0.8, hi: 4.5, corrSkip: true },
     { k: "cr", re: /\b(?:creatinine|creat|cr)\b/gi, lo: 15, hi: 2800, urine: true },
     { k: "egfr", re: /\be?gfr\b/gi, lo: 1, hi: 160 }
   ];
+  /* Mg needs lab context: not "4 mg" (number before), not "Mg 4 PO / BID / q4h" (route / frequency after), and no bare number above 3.0 (mmol/L) without an explicit unit. */
+  function magOk(s, start, word, t, raw) {
+    var before = s.slice(0, start), after = s.slice(start + word.length + t[0].length), full = /^magnesium$/i.test(word), sep = /^\s*[:=]/.test(s.slice(start + word.length));
+    if (!full && !sep && /\d(?:\.\d+)?\s*$/.test(before)) return false;
+    if (/^\s*(?:po|iv|sc|sq|im|pr|sl|bid|tid|qid|qhs|prn|daily|od|qd|q\s*\d+\s*h|once|stat|tabs?|caps?)\b/i.test(after)) return false;
+    if (!t[2] && raw > 3.0) return false;
+    return true;
+  }
   /* Every plausible reading in the text with its position: { k: [{v, pos}] } (in text order). */
   function scan(text) {
     var s = String(text == null ? "" : text), mask = s, found = {};
@@ -62,6 +70,7 @@
         if (d.urine && URINE_PRE.test(pre.slice(-9))) continue;
         if (d.corrSkip && /corr(?:ected|\.)?\s*$/i.test(pre)) continue;
         var raw = parseFloat(t[1]); if (isNaN(raw)) continue;
+        if (d.mg && !magOk(mask, start, m[0], t, raw)) continue;
         if (!t[2] && AFTER_DOSE.test(mask.slice(end + t[0].length))) continue;
         var v = conv(d.k, raw, t[2]); if (!(v >= d.lo && v <= d.hi)) continue;
         (found[d.k] = found[d.k] || []).push({ v: rnd(d.k, v), pos: start });

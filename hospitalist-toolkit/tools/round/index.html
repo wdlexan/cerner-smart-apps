@@ -773,6 +773,15 @@ const FREE_LABS=[ // [pattern, name, unit, low, high]
   [/\bck\b|creatine kinase/i,'Creatine Kinase','U/L',null,200],
   [/\bldh\b/i,'LDH','U/L',null,250],
   [/a1c|hba1c/i,'Hemoglobin A1c','%',null,6]];
+/* Magnesium in free text needs lab context: the word "magnesium", a capitalised "Mg" or a ":" / "=" separator; never "4 mg" (a number before) or "mg 4 PO / BID / q4h" (route / frequency after);
+   a bare number above 3.0 is not a serum Mg (mmol/L) unless it carries mmol/L. */
+function magLabOk(line,i,nm,num,end){const full=/^magnesium$/i.test(nm.trim()),after=line.slice(end),before=line.slice(0,i);
+  const sep=/^\s*(?::|=)/.test(line.slice(i+nm.length)),unit=/^\s*mmol\s*\/\s*l\b/i.test(after);
+  if(!full&&!sep&&!unit&&nm.trim()!=='Mg'&&nm.trim()!=='MG')return false;
+  if(/\d(?:\.\d+)?\s*$/.test(before)&&!full&&!sep)return false;
+  if(/^\s*(?:po|iv|sc|sq|im|pr|sl|bid|tid|qid|qhs|prn|daily|od|q\s*\d+\s*h|qd|once|stat|x\s*\d|tabs?|caps?)\b/i.test(after))return false;
+  if(!unit&&parseFloat(String(num).replace(/[<>]/,''))>3.0)return false;
+  return true;}
 function freeLabs(text,date){const out=[];if(!date)return out;
   const NAME='(?:'+FREE_LABS.map(x=>x[0].source).join('|')+')';
   String(text||'').split(/\r?\n|;/).forEach(line=>{
@@ -786,6 +795,7 @@ function freeLabs(text,date){const out=[];if(!date)return out;
     let m;while((m=RE.exec(line))){const nm=m[1],def=FREE_LABS.find(x=>new RegExp('^(?:'+x[0].source+')$','i').test(nm.trim()));if(!def)continue;
       if(/chloride|replacement|supplement|\bkcl\b|sulfate|gluconate|carbonate|phosphate\s+\d+\s*mmol/i.test(line.slice(Math.max(0,m.index-18),m.index+nm.length+2))&&def[1]!=='Chloride'&&!/^chloride$/i.test(nm.trim()))continue;
       if(found.some(f=>f.name===def[1]))continue;
+      if(def[1]==='Magnesium'&&!magLabOk(line,m.index+m[0].indexOf(nm),nm,m[2],m.index+m[0].length))continue;   // "ondansetron 4 mg" / "mg 4 PO" are doses, not serum Mg
       let v=parseFloat(m[2].replace(/[<>]/,'')),val=m[2];
       /* Hemoglobin is kept in g/L: x10 only when the text says g/dL, or the number is clearly g/dL (< 30) and not labelled g/L */
       if(def[1]==='Hemoglobin'){const aft=line.slice(m.index+m[0].length);if(/^\s*g\s*\/\s*dl\b/i.test(aft)||(v<30&&!/^\s*g\s*\/\s*l\b/i.test(aft))){v=Math.round(v*100)/10;val=String(v);}}
