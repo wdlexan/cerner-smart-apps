@@ -197,6 +197,7 @@ table.mt tr.mchg td{background:#fdecea}
 <script src="../../js/escalation-ui.js?v=20261204y"></script>
 <script src="../../js/decline-rules.js?v=20261207a"></script>
 <script src="../../js/decline-watch.js?v=20261207a"></script>
+<script src="../../js/mrp-agreements.js?v=20261207m"></script>
 <script src="../../js/lab-reference.js?v=20261206h"></script>
 <script src="../../js/bcx-stewardship.js?v=20261206c"></script>
 <script src="../../js/elos.js?v=20261204g"></script>
@@ -223,6 +224,8 @@ table.mt tr.mchg td{background:#fdecea}
   <button id="cloudBtn" onclick="cloudClick()" title="Save the notebook to a file in your OneDrive folder">☁ Link OneDrive file</button>
   <button id="fnBtn" class="hidden" onclick="fnOpen()" title="Private preceptor field notes (stored only in this browser)">Field Notes</button>
   <button id="tmBtn" onclick="fnToggleMode()" title="Teaching Mode (shows the private Field Notes button)">🎓</button>
+  <span class="mrp-site" id="mrpSiteTg" title="Hospital site used by the MRP &amp; Consult guidance"><button id="mrpSiteVGH" type="button" onclick="mrpSetSite('VGH')">VGH</button><button id="mrpSiteRJH" type="button" onclick="mrpSetSite('RJH')">RJH</button></span>
+  <button id="mrpBtn" type="button" onclick="mrpOpen()" title="Island Health (VGH &amp; RJH) specialist MRP &amp; consultation agreements: searchable quick reference">MRP Rules</button>
   <button id="gdTopBtn" onclick="openGuideline((curP()||{}).reason||'')" title="Point-form clinical guidelines and flowcharts">📋 Guide</button>
   <span id="tokWrap" style="position:relative;display:inline-block"><button id="tokPill" type="button" onclick="tokToggle(event)" title="Rough token / AI cost estimate for the admission note + today's note (about 4 characters per token). Nothing is sent anywhere." style="border-radius:999px;font-size:12px;padding:2px 10px">~0 tok · ~$0.000</button><div id="tokPop" class="hidden" style="position:absolute;z-index:30;right:0;top:100%;margin-top:4px;background:#fff;color:#222;border:1px solid #bbb;border-radius:8px;padding:10px 12px;width:330px;box-shadow:0 3px 12px rgba(0,0,0,.28);font-size:12.5px;line-height:1.45"></div></span>
   <button onclick="toggleData()">Settings / backup</button>
@@ -4411,6 +4414,52 @@ if(window.DW){DW.attach({patient:()=>{try{return curP();}catch(e){return null;}}
   document.addEventListener('input',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.b==='admission.raw')DW.refresh();});
   document.addEventListener('paste',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.b==='admission.raw')DW.refresh(400);});}
 /* ---- end 24h Decline Watch ---- */
+/* ---- MRP & Consult Guidance (rules + matching + string renderers: js/mrp-agreements.js, window.MRP; zero PHI) ----
+   Site toggle (VGH | RJH) in the header (localStorage 'tk_mrp_site_v1'), a compact collapsible banner at the top of the Admission tab and under the Stability dropdown (Problems tab),
+   and the "MRP Rules" drawer (search + specialty + site pull-downs). The banner is re-evaluated (debounced) on every render, when the admission note is typed or pasted, and when the site changes;
+   it only repaints the .mrp-host divs, so typing in the note never loses focus. Data priority: chart observations (FHIR via the shell, else the notebook's pasted labs) from the last 7 days win,
+   the admission note is the fallback. Nothing patient-specific is stored. "+ Insert Transfer/Consult Questions" writes the checklist into today's note draft (at the cursor if it was in the editor, else at the end). */
+if(window.MRP){(function(){
+  const SKEY='tk_mrp_site_v1';let site='VGH',cache=null,timer=null,bnOpen=true;
+  try{site=localStorage.getItem(SKEY)==='RJH'?'RJH':'VGH';}catch(e){}
+  const st=document.createElement('style');st.textContent=MRP.CSS;document.head.appendChild(st);
+  function paintToggle(){['VGH','RJH'].forEach(s=>{const b=document.getElementById('mrpSite'+s);if(b)b.classList.toggle('on',site===s);});}
+  async function chartLabs(p){try{const fd=await tplFhirData(p),cut=Date.now()-7*864e5;
+    return ((fd&&fd.observations)||[]).map(o=>{const nm=(o.code&&(o.code.text||(o.code.coding&&o.code.coding[0]&&o.code.coding[0].display)))||'',v=o.valueQuantity&&o.valueQuantity.value,t=Date.parse(o.effectiveDateTime||'');
+      if(!nm||v==null||(isFinite(t)&&t<cut))return null;return {name:nm,value:v};}).filter(Boolean);}catch(e){return [];}}
+  async function compute(){const p=curP();if(!p)return null;const a=p.admission||{},text=[p.reason,a.raw,a.oneLiner].filter(Boolean).join('\n');
+    return {id:p.id,site,has:!!text.trim(),res:MRP.evaluate({text,labs:await chartLabs(p)},site,new Date())};}
+  function bannerNow(){const p=curP();if(!cache||!p||cache.id!==p.id||cache.site!==site)return '';let h=MRP.bannerHtml(cache.res,cache.has);if(!bnOpen)h=h.replace('class="mrp-bn" open','class="mrp-bn"');return h;}
+  function paint(){const h=bannerNow();document.querySelectorAll('.mrp-host').forEach(e=>{e.innerHTML=h;});}
+  function refresh(delay){clearTimeout(timer);timer=setTimeout(async()=>{try{cache=await compute();paint();}catch(e){console.error(e);}},delay==null?300:delay);}
+  window.mrpHost=function(){setTimeout(()=>refresh(0),0);return '<div class="mrp-host">'+bannerNow()+'</div>';};
+  const _adm=VIEWS.admission;VIEWS.admission=function(p){return window.mrpHost()+_adm.apply(this,arguments);};
+  const _acu2=acuBar;acuBar=function(p){return _acu2.apply(this,arguments)+window.mrpHost();};
+  document.addEventListener('toggle',e=>{const t=e.target;if(t&&t.classList&&t.classList.contains('mrp-bn'))bnOpen=t.open;},true);
+  document.addEventListener('input',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.b==='admission.raw')refresh(500);});
+  document.addEventListener('paste',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.b==='admission.raw')refresh(600);});
+  window.mrpSetSite=function(s){site=s==='RJH'?'RJH':'VGH';try{localStorage.setItem(SKEY,site);}catch(e){}paintToggle();const d=document.getElementById('mrpDSite');if(d)d.value=site;refresh(0);const dr=document.getElementById('mrpDrawer');if(dr&&!dr.classList.contains('hidden'))window.mrpDrawRender();};
+  function drawer(){let d=document.getElementById('mrpDrawer');if(d)return d;d=document.createElement('div');d.id='mrpDrawer';d.className='hidden';
+    d.innerHTML='<div class="mrp-dh">MRP Rules: Island Health (VGH &amp; RJH)<button type="button" onclick="mrpClose()" title="Close (Esc)">&times;</button></div>'
+      +'<div class="mrp-dc"><input id="mrpQ" type="search" placeholder="Search rules, phone / pager / fax, keywords..." oninput="mrpDrawRender()">'
+      +'<select id="mrpSpec" onchange="mrpDrawRender()" title="Specialty"><option value="">All specialties</option>'+MRP.AGREEMENTS.map(a=>'<option value="'+a.id+'">'+MRP.esc(a.name)+'</option>').join('')+'</select>'
+      +'<select id="mrpDSite" onchange="mrpDrawRender()" title="Site"><option value="VGH">VGH</option><option value="RJH">RJH</option><option value="Both">Both sites</option></select></div>'
+      +'<div class="mrp-dl" id="mrpList"></div>';document.body.appendChild(d);return d;}
+  window.mrpDrawRender=function(){const l=document.getElementById('mrpList');if(!l)return;l.innerHTML=MRP.drawerListHtml(document.getElementById('mrpQ').value,document.getElementById('mrpSpec').value,document.getElementById('mrpDSite').value);};
+  window.mrpOpen=function(id){const d=drawer();d.classList.remove('hidden');document.getElementById('mrpDSite').value=site;document.getElementById('mrpSpec').value=id&&MRP.byId(id)?id:'';if(id===undefined||id===null||id==='')document.getElementById('mrpQ').value='';window.mrpDrawRender();document.getElementById('mrpQ').focus();};
+  window.mrpClose=function(){const d=document.getElementById('mrpDrawer');if(d)d.classList.add('hidden');};
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'){const d=document.getElementById('mrpDrawer');if(d&&!d.classList.contains('hidden'))window.mrpClose();}});
+  window.mrpInsert=function(id,generic){const p=curP();if(!p)return;const m=!generic&&cache&&cache.res?cache.res.matches.find(x=>x.id===id)||null:null,txt=MRP.insertText(id,m,site)+'\n';
+    const ta=document.querySelector('[data-b="noteDraft.text"]');
+    if(ta){const v=ta.value,at=window.__tplCursor&&typeof ta.selectionStart==='number'?ta.selectionStart:v.length;ta.focus();ta.setSelectionRange(at,at);
+      const lead=at>0&&v.charAt(at-1)!=='\n'?'\n':'';let ok=false;try{ok=document.execCommand('insertText',false,lead+txt);}catch(e){}
+      if(!ok||ta.value===v){ta.value=v.slice(0,at)+lead+txt+v.slice(at);ta.dispatchEvent(new Event('input',{bubbles:true}));}
+      toast('Inserted into today’s note.');return;}
+    p.noteDraft=p.noteDraft||{date:todayStr(),text:'',course:''};const t0=(p.noteDraft.text||'').replace(/\s+$/,'');p.noteDraft.text=(t0?t0+'\n\n':'')+txt;save();
+    toast('Added to today’s note draft (open Daily notes to see it).');};
+  paintToggle();
+})();}
+/* ---- end MRP & Consult Guidance ---- */
 /* ---- BCx stewardship (rules + card js/bcx-stewardship.js, window.BCX) ----
    Collapsible Blood Culture Stewardship card right under the 24h Decline Watch banner (Problems tab). Tier 1 = BCx Recommended (amber / red), Tier 2 = BCx Low-Yield (slate info), none = nothing shown.
    Chart values (FHIR Observations via tplFhirData, else the notebook's pasted labs) win; p.vitals, then the pasted admission note / problem list, are the fallback. Nothing is stored on the patient. */
