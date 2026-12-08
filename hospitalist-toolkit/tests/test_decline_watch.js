@@ -2,8 +2,8 @@
 const assert = require("assert"), fs = require("fs"), path = require("path");
 const store = {}; globalThis.localStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } };
 const R = require("../js/decline-rules.js"), D = require("../js/decline-watch.js");
-assert.strictEqual(R.DEFAULT_DECLINE_RULES.length, 11); assert.strictEqual(R.getDeclineRules().length, 11);
-assert.deepStrictEqual(R.DEFAULT_DECLINE_RULES.map((r) => r.severity), ["high", "high", "high", "high", "watch", "watch", "watch", "high", "high", "high", "watch"]);
+assert.strictEqual(R.DEFAULT_DECLINE_RULES.length, 19); assert.strictEqual(R.getDeclineRules().length, 19);
+assert.deepStrictEqual(R.DEFAULT_DECLINE_RULES.map((r) => r.severity), ["high", "high", "high", "high", "watch", "watch", "watch"].concat(["high", "high", "high", "high", "high", "high", "watch", "high"], ["high", "high", "high", "watch"]));
 const t = (n, rules) => D.evaluate(rules || R.DEFAULT_DECLINE_RULES, { text: n }).map((x) => x.rule.id);
 // thresholds from text
 assert.deepStrictEqual(t("BP 94/58"), ["hemodynamics"]); assert(t("SBP: 92").includes("hemodynamics")); assert(!t("BP 114/68").includes("hemodynamics"));
@@ -23,10 +23,10 @@ assert.deepStrictEqual(D.parseThreshold("RR >= 22"), { v: "RR", op: ">=", n: 22,
 assert.strictEqual(D.evaluate([{ id: "x", title: "x", enabled: false, severity: "high", keywords: ["melena"], thresholds: [] }], { text: "melena" }).length, 0);
 // storage round-trip, custom rule, import / export, reset
 const custom = R.sanitizeRule({ title: "Custom", keywords: "foo, bar", thresholds: "K > 6.0", severity: "watch" });
-assert.deepStrictEqual(custom.keywords, ["foo", "bar"]); assert(R.saveDeclineRules(R.getDeclineRules().concat(custom)).ok); assert.strictEqual(R.getDeclineRules().length, 12);
+assert.deepStrictEqual(custom.keywords, ["foo", "bar"]); assert(R.saveDeclineRules(R.getDeclineRules().concat(custom)).ok); assert.strictEqual(R.getDeclineRules().length, 20);
 assert(t("K 6.4", R.getDeclineRules()).includes(custom.id));
-const exp = R.exportJson(R.getDeclineRules()); assert.strictEqual(R.parseImport(exp).rules.length, 12); assert(!R.parseImport("nope").ok && !R.parseImport('{"a":1}').ok);
-assert.strictEqual(R.resetDeclineRules().length, 11); assert.strictEqual(R.getDeclineRules().length, 11);
+const exp = R.exportJson(R.getDeclineRules()); assert.strictEqual(R.parseImport(exp).rules.length, 20); assert(!R.parseImport("nope").ok && !R.parseImport('{"a":1}').ok);
+assert.strictEqual(R.resetDeclineRules().length, 19); assert.strictEqual(R.getDeclineRules().length, 19);
 assert(/^24h watch-outs/.test(D.ifThenText(D.evaluate(R.DEFAULT_DECLINE_RULES, { text: "melena" }))));
 // CIHI Harm Prevention
 const ev = (ctx, rules) => D.evaluate(rules || R.DEFAULT_DECLINE_RULES, ctx).map((x) => x.rule.id);
@@ -43,7 +43,7 @@ assert(ev({ text: "warfarin", deltas: { Hb: -20 } }).includes("cihi-anticoag") &
 assert(ev({ text: "82 yo on zopiclone" }).includes("cihi-sedative") && ev({ text: "delirium. quetiapine" }).includes("cihi-sedative") && !ev({ text: "no delirium. quetiapine" }).includes("cihi-sedative") && !ev({ text: "60 yo lorazepam" }).includes("cihi-sedative"));
 assert(/\[CIHI Harm\]/.test(D.ifThenText(D.evaluate(R.DEFAULT_DECLINE_RULES, { text: "NPO on glyburide" }))));
 // user overrides in localStorage win; saved lists from before CIHI existed get the new built-ins added
-R.saveDeclineRules(R.DEFAULT_DECLINE_RULES.slice(0, 7)); assert.strictEqual(R.getDeclineRules().length, 11);
+R.saveDeclineRules(R.DEFAULT_DECLINE_RULES.slice(0, 7)); assert.strictEqual(R.getDeclineRules().length, 19);
 const mod = R.getDeclineRules().map((r) => r.id === "cihi-anticoag" ? Object.assign({}, r, { gatedThresholds: ["Plt < 150"] }) : r); R.saveDeclineRules(mod);
 assert(ev({ text: "apixaban. Plt 120" }, R.getDeclineRules()).includes("cihi-anticoag") && R.getDeclineRules().find((r) => r.id === "cihi-anticoag").category === "cihi_harm");
 R.resetDeclineRules();

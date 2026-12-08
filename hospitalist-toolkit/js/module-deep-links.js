@@ -135,7 +135,11 @@
     hah: { label: "Hospital at Home", kw: ["hospital at home", "HaH", "virtual ward"] },
     ild: { label: "ILD", kw: ["interstitial lung disease", "ILD", "pulmonary fibrosis", "IPF", "UIP", "hypersensitivity pneumonitis", "pneumonitis"] },
     tox: { label: "Oncology toxicity", kw: ["chemotherapy toxicity", "chemo toxicity", "immunotherapy toxicity", "oncology toxicity", "CTCAE"] },
-    watch: { label: "Watch-ahead", kw: ["early warning", "clinical deterioration", "deteriorating", "NEWS score"] },
+    watch: { label: "Watch-ahead \u203a Pre-Code Rapid Response", urgent: true, kw: ["early warning", "clinical deterioration", "deteriorating", "NEWS score",
+      // high-risk pre-code phrases (negation / rule-out aware like every trigger): they open the Pre-Code Rapid Response bedside guide
+      "myasthenic crisis", "Guillain-Barre", "Guillain-Barr\u00e9", "serotonin syndrome", "neuroleptic malignant", "neuroleptic malignant syndrome", "thyroid storm", "thyrotoxic storm", "myxedema", "myxoedema", "myxedema coma",
+      "angioedema", "angio-oedema", "autonomic dysreflexia", "leukostasis", "hyperviscosity", "compartment syndrome", "Ogilvie", "Ogilvie's", "Ogilvie syndrome", "toxic megacolon", "necrotizing fasciitis", "necrotising fasciitis",
+      "cholangitis", "tamponade", "cardiac tamponade", "pericardial tamponade"] },
     bsab: { label: "CRS / ICANS (bispecific)", urgent: true, kw: ["CRS", "ICANS", "cytokine release syndrome", "teclistamab", "elranatamab", "talquetamab", "epcoritamab", "glofitamab", "bispecific antibody", "CAR-T"] },
     hip: { label: "Hip fracture", kw: ["hip fracture", "femoral neck fracture", "intertrochanteric fracture", "fractured hip", "NOF fracture"] },
     consult: { label: "Consult summary", kw: ["consult summary", "consultation summary"] },

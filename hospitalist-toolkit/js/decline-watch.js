@@ -27,23 +27,28 @@
     Mg: { alias: ["Mg", "Mg2+", "magnesium"], r: [0.1, 5], loinc: ["19123-9", "2601-3"], name: /magnesium/i },
     INR: { alias: ["INR"], r: [0.5, 20], loinc: ["6301-6", "34714-6"], name: /\binr\b/i },
     CK: { alias: ["CK", "CPK", "creatine kinase"], r: [5, 500000], loinc: ["2157-6"], name: /creatine (?:kinase|phosphokinase)\b(?!.*\b(?:MB|isoenzyme)\b)|^\s*(?:ck|cpk)\b(?!.*\bMB\b)/i },
+    eGFR: { alias: ["eGFR", "GFR"], r: [1, 200], loinc: ["33914-3", "48642-3", "62238-1", "77147-7"], name: /egfr|glomerular filtration/i },
+    PO4: { alias: ["PO4", "phosphate", "phosphorus", "phos"], r: [0.05, 5], loinc: ["2777-1", "14879-1"], name: /phosph/i },
+    NIF: { alias: ["NIF", "NIP", "MIP", "negative inspiratory force"], r: [-150, -1], loinc: [], name: /(?!)/, neg: true },   // written as -20 (or 20): always stored negative, so "NIF > -30" = weaker than -30
+    FVC: { alias: ["FVC", "forced vital capacity", "vital capacity"], r: [3, 100], loinc: [], name: /(?!)/ },
+    NPO: { alias: [], r: [0, 60], loinc: [], name: /(?!)/ },   // days NPO: read by the special pattern in extractValues ("NPO x 3 days", "NPO for 4 days")
     Age: { alias: ["Age"], r: [0, 120], loinc: [], name: /(?!)/ }
   };
   var ALIAS = {}; Object.keys(VARS).forEach(function (k) { ALIAS[k.toLowerCase()] = k; VARS[k].alias.forEach(function (a) { ALIAS[a.toLowerCase()] = k; }); });
-  ALIAS["bp"] = "SBP"; ALIAS["pco2"] = "pCO2";
+  ALIAS["bp"] = "SBP"; ALIAS["pco2"] = "pCO2"; ALIAS["npo"] = "NPO"; ALIAS["npo days"] = "NPO";
   var OPS = { "<": function (a, b) { return a < b; }, "<=": function (a, b) { return a <= b; }, ">": function (a, b) { return a > b; }, ">=": function (a, b) { return a >= b; } };
   var OPN = { "≤": "<=", "≥": ">=" };
 
   /* "SBP < 100" -> { v:'SBP', op:'<', n:100, raw } or null */
   function parseThreshold(s) {
-    var m = String(s || "").match(/^\s*([A-Za-z][A-Za-z0-9 ]*?)\s*(<=|>=|≤|≥|<|>)\s*(\d+(?:\.\d+)?)\s*$/);
+    var m = String(s || "").match(/^\s*([A-Za-z][A-Za-z0-9 ]*?)\s*(<=|>=|≤|≥|<|>)\s*(-?\d+(?:\.\d+)?)\s*$/);
     if (!m) return null; var v = ALIAS[m[1].trim().toLowerCase().replace(/\s+/g, " ")]; if (!v) return null;
     return { v: v, op: OPN[m[2]] || m[2], n: parseFloat(m[3]), raw: String(s).trim() };
   }
   /* "Na shift >= 6" (either direction), "Cr rise >= 26.5", "Hb drop >= 20" -> { v, mode:'shift'|'rise'|'drop', op, n, raw } or null; the change is latest minus the earliest value in the last ~24h */
-  var DMODE = { shift: "shift", change: "shift", delta: "shift", rise: "rise", drop: "drop", fall: "drop" };
+  var DMODE = { shift: "shift", change: "shift", delta: "shift", rise: "rise", drop: "drop", fall: "drop", ratio: "ratio" };
   function parseDelta(s) {
-    var m = String(s || "").match(/^\s*([A-Za-z][A-Za-z0-9 ]*?)\s+(shift|change|delta|rise|drop|fall)\s*(<=|>=|≤|≥|<|>)\s*(\d+(?:\.\d+)?)\s*$/i);
+    var m = String(s || "").match(/^\s*([A-Za-z][A-Za-z0-9 ]*?)\s+(shift|change|delta|rise|drop|fall|ratio)\s*(<=|>=|≤|≥|<|>)\s*(\d+(?:\.\d+)?)\s*$/i);
     if (!m) return null; var v = ALIAS[m[1].trim().toLowerCase().replace(/\s+/g, " ")]; if (!v) return null;
     return { v: v, mode: DMODE[m[2].toLowerCase()], op: OPN[m[3]] || m[3], n: parseFloat(m[4]), raw: String(s).trim() };
   }
@@ -52,9 +57,11 @@
     var t = String(text || ""), out = {}, add = function (k, n) { var r = VARS[k].r; if (isFinite(n) && n >= r[0] && n <= r[1]) (out[k] = out[k] || []).push(n); };
     var m, bp = /(?<![A-Za-z0-9])(?:BP|blood pressure)\s*[:=]?\s*(\d{2,3})\s*\/\s*(\d{2,3})(?!\d)/gi; while ((m = bp.exec(t))) add("SBP", +m[1]);
     Object.keys(VARS).forEach(function (k) {
-      var names = VARS[k].alias.map(rx).join("|"), re = new RegExp("(?<![A-Za-z0-9])(?:" + names + ")\\+?(?![A-Za-z0-9])\\s*(?:[:=]|\\bis\\b|\\bwas\\b|\\bof\\b|\\bat\\b)?\\s*(?:<|>|≤|≥|~|approx\\.?)?\\s*(\\d+(?:\\.\\d+)?)(?!\\s*\\/\\s*\\d)", "gi");
-      while ((m = re.exec(t))) { if (k === "Mg" && /\d\s*$/.test(t.slice(Math.max(0, m.index - 3), m.index))) continue; add(k, parseFloat(m[1])); }   // "40 mg 2 tabs" is a dose, not magnesium
+      var names = VARS[k].alias.map(rx).join("|"), re = new RegExp("(?<![A-Za-z0-9])(?:" + names + ")\\+?(?![A-Za-z0-9])\\s*(?:[:=]|\\bis\\b|\\bwas\\b|\\bof\\b|\\bat\\b)?\\s*(?:<|>|≤|≥|~|approx\\.?)?\\s*(" + (VARS[k].neg ? "[-−–]?" : "") + "\\d+(?:\\.\\d+)?)(?!\\s*\\/\\s*\\d)", "gi");
+      if (!names) return;
+      while ((m = re.exec(t))) { if (k === "Mg" && /\d\s*$/.test(t.slice(Math.max(0, m.index - 3), m.index))) continue; var n = parseFloat(m[1].replace(/[−–]/g, "-")); if (VARS[k].neg && n > 0) n = -n; add(k, n); }   // "40 mg 2 tabs" is a dose, not magnesium
     });
+    var np = /(?<![A-Za-z0-9])NPO\s*(?:x|×|for|since|~)?\s*(\d{1,2})\s*(?:d\b|days?\b)/gi; while ((m = np.exec(t))) add("NPO", +m[1]);
     var ag = /(?<![A-Za-z0-9.])(\d{2,3})\s*(?:y\/?o\b|yo\b|y\.o\.|[- ]?(?:year|yr)s?[- ]?old)/gi; while ((m = ag.exec(t))) add("Age", +m[1]);
     return out;
   }
@@ -62,9 +69,27 @@
   function extractShifts(text) {
     var t = String(text || ""), out = {}, m;
     Object.keys(VARS).forEach(function (k) {
-      if (k === "Age") return; var names = VARS[k].alias.map(rx).join("|"), r = VARS[k].r,
+      if (k === "Age" || k === "NPO" || VARS[k].neg) return; var names = VARS[k].alias.map(rx).join("|"), r = VARS[k].r,
         re = new RegExp("(?<![A-Za-z0-9])(?:" + names + ")\\+?(?![A-Za-z0-9])\\s*(?:[:=])?\\s*(?:from\\s+)?(\\d+(?:\\.\\d+)?)\\s*(?:->|=>|→|➔|to)\\s*(\\d+(?:\\.\\d+)?)", "gi");
       while ((m = re.exec(t))) { var a = parseFloat(m[1]), b = parseFloat(m[2]); if (a >= r[0] && a <= r[1] && b >= r[0] && b <= r[1]) (out[k] = out[k] || []).push(b - a); }
+    });
+    return out;
+  }
+  /* ratio vs baseline written in the note: "Cr 80 -> 130" (130/80), or "baseline Cr 80" with a higher current Cr in the note => { Cr:[1.63] } */
+  function extractRatios(text) {
+    var t = String(text || ""), out = {}, m, sh = extractShiftPairs(t);
+    Object.keys(sh).forEach(function (k) { sh[k].forEach(function (ab) { if (ab[0] > 0) (out[k] = out[k] || []).push(ab[1] / ab[0]); }); });
+    var base = /(?:baseline|usual|previous|prior)\s+(?:Cr|creatinine)\s*(?:of|is|was|:|=)?\s*~?(\d+(?:\.\d+)?)/gi, cur = extractValues(t).Cr || [];
+    while ((m = base.exec(t))) { var b = parseFloat(m[1]); if (b > 0) cur.forEach(function (c) { if (c !== b) (out.Cr = out.Cr || []).push(c / b); }); }
+    var b2 = /(?:Cr|creatinine)\s*(?:of\s*)?(\d+(?:\.\d+)?)\s*\(?\s*(?:baseline|usual)\b/gi; while ((m = b2.exec(t))) { var bb = parseFloat(m[1]); if (bb > 0) cur.forEach(function (c) { if (c !== bb) (out.Cr = out.Cr || []).push(c / bb); }); }
+    return out;
+  }
+  function extractShiftPairs(text) {   // like extractShifts but returns [from, to] pairs
+    var t = String(text || ""), out = {}, m;
+    Object.keys(VARS).forEach(function (k) {
+      if (k === "Age" || k === "NPO" || VARS[k].neg) return; var names = VARS[k].alias.map(rx).join("|"), r = VARS[k].r,
+        re = new RegExp("(?<![A-Za-z0-9])(?:" + names + ")\\+?(?![A-Za-z0-9])\\s*(?:[:=])?\\s*(?:from\\s+)?(\\d+(?:\\.\\d+)?)\\s*(?:->|=>|→|➔|to)\\s*(\\d+(?:\\.\\d+)?)", "gi");
+      while ((m = re.exec(t))) { var a = parseFloat(m[1]), b = parseFloat(m[2]); if (a >= r[0] && a <= r[1] && b >= r[0] && b <= r[1]) (out[k] = out[k] || []).push([a, b]); }
     });
     return out;
   }
@@ -152,6 +177,16 @@
     });
     return out;
   }
+  /* latest / earliest value in the series (same 24h window as deltas) -> { Cr: 1.6 } */
+  function ratiosFromSeries(series) {
+    var out = {};
+    Object.keys(series || {}).forEach(function (k) {
+      var a = series[k].slice().sort(function (x, y) { return x.t - y.t; }), last = a[a.length - 1], first = null;
+      for (var i = 0; i < a.length - 1; i++) if (last.t - a[i].t <= DELTA_MS && last.t > a[i].t) { first = a[i]; break; }
+      if (first && first.v > 0) out[k] = last.v / first.v;
+    });
+    return out;
+  }
   var fmtN = function (n) { return String(+(+n).toFixed(2)); };
     function deltaLabel(d, x, chart) {
     var note = d.v === "Na" ? (x > 0 ? " – overcorrection/ODS risk" : " – acute hyponatremia") : "";
@@ -160,6 +195,11 @@
   /* test one threshold string ("K < 3.5" or "Na shift >= 6") against the context; returns a match label or null */
   function testThreshold(s, c) {
     var d = parseDelta(s);
+    if (d && d.mode === "ratio") {
+      var rc = c.rt && c.rt[d.v] != null, rs = rc ? [c.rt[d.v]] : (c.trt && c.trt[d.v]) || [];
+      for (var q = 0; q < rs.length; q++) if (OPS[d.op](rs[q], d.n)) return d.v + " " + fmtN(rs[q]) + "x baseline" + (rc ? " (chart)" : "");
+      return null;
+    }
     if (d) {
       var fc = c.dl[d.v] != null, xs = fc ? [c.dl[d.v]] : (c.tdl[d.v] || []);
       for (var j = 0; j < xs.length; j++) { var val = d.mode === "rise" ? xs[j] : d.mode === "drop" ? -xs[j] : Math.abs(xs[j]); if (OPS[d.op](val, d.n)) return deltaLabel(d, xs[j], fc); }
@@ -172,12 +212,21 @@
   /* "NPO | fasting + insulin | gliclazide" -> [["NPO","fasting"],["insulin","gliclazide"]] */
   function parseCombo(s) { return String(s || "").split("+").map(function (g) { return g.split("|").map(function (x) { return x.trim(); }).filter(Boolean); }).filter(function (g) { return g.length; }); }
   var looksNumeric = /<=|>=|≤|≥|<|>/;
+  /* one alternative: a keyword, a threshold, or "x & y" (every part must hit, e.g. "SpO2 > 94 & on oxygen") */
+  function altHit(alt, c) {
+    var parts = alt.split("&").map(function (x) { return x.trim(); }).filter(Boolean), hs = [];
+    for (var i = 0; i < parts.length; i++) {
+      var h = looksNumeric.test(parts[i]) ? testThreshold(parts[i], c) : (function (m) { return m ? "“" + m + "”" : null; })(matchKeyword(c.all, parts[i]));
+      if (!h) return null; hs.push(h);
+    }
+    return hs.length ? hs.join(" & ") : null;
+  }
   function testCombo(s, c) {   // every group needs one alternative (keyword in the note / meds, or a threshold); returns "a + b" or null
     var groups = parseCombo(s), hits = []; if (groups.length < 1) return null;
     for (var g = 0; g < groups.length; g++) {
       var hit = null;
       for (var a = 0; a < groups[g].length && !hit; a++) {
-        var alt = groups[g][a]; hit = looksNumeric.test(alt) ? testThreshold(alt, c) : (function (m) { return m ? "“" + m + "”" : null; })(matchKeyword(c.all, alt));
+        var alt = groups[g][a]; hit = altHit(alt, c);
       }
       if (!hit) return null; hits.push(hit);
     }
@@ -187,7 +236,7 @@
      meds = extra medication text (chart MedicationRequest / MedicationStatement names, pasted med list); it counts for gate keywords and combos, not for plain keywords. */
   function evaluate(rules, ctx) {
     ctx = ctx || {}; var text = String(ctx.text || ""), st = ctx.structured || {}, out = [],
-      c = { st: st, tv: extractValues(text), dl: ctx.deltas || {}, tdl: extractShifts(text), all: text + (ctx.meds ? "\n" + ctx.meds : "") };
+      c = { st: st, tv: extractValues(text), dl: ctx.deltas || {}, tdl: extractShifts(text), rt: ctx.ratios || {}, trt: extractRatios(text), all: text + (ctx.meds ? "\n" + ctx.meds : "") };
     (rules || []).forEach(function (r, idx) {
       if (!r || r.enabled === false) return; var ms = [];
       (r.keywords || []).forEach(function (kw) { var m = matchKeyword(text, kw); if (m) ms.push({ kind: "keyword", label: "“" + m.toLowerCase() + "”" }); });
@@ -205,22 +254,23 @@
   function ifThenText(res) {
     if (!res.length) return "";
     return "24h watch-outs (If/Then):\n" + res.map(function (x) {
-      var r = x.rule; return "- " + (r.severity === "high" ? "[HIGH] " : "") + r.title + (r.category === "cihi_harm" ? " [CIHI Harm]" : "") + " (" + x.matches.map(function (m) { return m.label; }).join(", ") + "): if " + (lc1(r.watchFor) || "worsening") + " → " + (r.action || "reassess") + ".";
+      var r = x.rule; return "- " + (r.category === "precode" ? (r.severity === "high" ? "[RED PRE-CODE] " : "[AMBER PRE-CODE] ") : r.severity === "high" ? "[HIGH] " : "") + r.title + (r.category === "cihi_harm" ? " [CIHI Harm]" : "") + " (" + x.matches.map(function (m) { return m.label; }).join(", ") + "): if " + (lc1(r.watchFor) || "worsening") + " → " + (r.action || "reassess") + ".";
     }).join("\n");
   }
   var invalidThresholds = function (r) {
     var bad = function (s) { return !parseThreshold(s) && !parseDelta(s); }, out = (r.thresholds || []).concat(r.gatedThresholds || []).filter(bad);
-    (r.combos || []).forEach(function (c) { parseCombo(c).forEach(function (g) { g.forEach(function (a) { if (looksNumeric.test(a) && bad(a)) out.push(a); }); }); });
+    (r.combos || []).forEach(function (c) { parseCombo(c).forEach(function (g) { g.forEach(function (a) { a.split("&").forEach(function (x) { x = x.trim(); if (looksNumeric.test(x) && bad(x)) out.push(x); }); }); }); });
     return out;
   };
 
-  var api = { VARS: VARS, parseThreshold: parseThreshold, parseDelta: parseDelta, parseCombo: parseCombo, extractValues: extractValues, extractShifts: extractShifts, seriesFromObs: seriesFromObs, seriesFromLabs: seriesFromLabs, deltasFromSeries: deltasFromSeries, matchKeyword: matchKeyword, valuesFromObs: valuesFromObs, valuesFromLabs: valuesFromLabs, evaluate: evaluate, ifThenText: ifThenText, invalidThresholds: invalidThresholds };
+  var api = { VARS: VARS, parseThreshold: parseThreshold, parseDelta: parseDelta, parseCombo: parseCombo, extractValues: extractValues, extractShifts: extractShifts, seriesFromObs: seriesFromObs, ratiosFromSeries: ratiosFromSeries, extractRatios: extractRatios, seriesFromLabs: seriesFromLabs, deltasFromSeries: deltasFromSeries, matchKeyword: matchKeyword, valuesFromObs: valuesFromObs, valuesFromLabs: valuesFromLabs, evaluate: evaluate, ifThenText: ifThenText, invalidThresholds: invalidThresholds };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (typeof document === "undefined") return;
 
   /* ---------------- banner + editor (browser only) ---------------- */
   var CSS = ".dwb{margin:0 0 8px}.dwb summary{cursor:pointer;display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-weight:600}.dwb summary .sp{flex:1}" +
     ".dwcard{border:1px solid;border-left-width:5px;border-radius:8px;padding:6px 10px;margin:5px 0;font-size:13px}.dwcard.high{background:#fef2f2;border-color:#fecaca;border-left-color:#dc2626}.dwcard.watch{background:#fffbeb;border-color:#fde68a;border-left-color:#d97706}" +
+    ".dwcard.pc .dwnow{font-weight:600;margin:3px 0 2px}.dwcard.pc.high .dwnow{color:#991b1b}.dwcard.pc.watch .dwnow{color:#92400e}.dwcard.pc .dwwf{font-size:12px;color:#475569}" +
     ".dwbadge{display:inline-block;border-radius:10px;padding:0 7px;font-size:11px;font-weight:700;margin-left:6px}.high .dwbadge{background:#dc2626;color:#fff}.watch .dwbadge{background:#d97706;color:#fff}" +
     ".dwcihi{display:inline-block;border:1px solid #cbd5e1;background:#f8fafc;color:#64748b;border-radius:10px;padding:0 6px;font-size:10px;font-weight:600;margin-left:6px;vertical-align:1px}.dwcat{font-size:12px;font-weight:700;color:#475569;margin:12px 0 0;border-top:1px solid #e5e7eb;padding-top:6px}" +
     ".dwss{margin:3px 0}.dwss .dwdrug{display:inline-block;border:1px solid #fca5a5;background:#fff;border-radius:10px;padding:0 7px;font-size:12px;font-weight:600;margin:2px 4px 0 0}.dwss .dwheld{border-style:dashed;color:#92400e}" +
@@ -245,14 +295,15 @@
   }
   function compute(p) {
     if (!p) return { pid: "", text: "", results: [] };
-    var text = (p.admission && p.admission.raw) || "", chart = valuesFromLabs(p.labs), c = cache[p.id], deltas = deltasFromSeries(seriesFromLabs(p.labs)), meds = medText(p);
+    var text = (p.admission && p.admission.raw) || "", chart = valuesFromLabs(p.labs), c = cache[p.id], deltas = deltasFromSeries(seriesFromLabs(p.labs)), ratios = ratiosFromSeries(seriesFromLabs(p.labs)), meds = medText(p);
     if (c) {   // FHIR Observations / medications win over pasted labs; the pasted admission note is the fallback
       var o = c.vals; Object.keys(o).forEach(function (k) { chart[k] = o[k]; });
       Object.keys(c.dl || {}).forEach(function (k) { deltas[k] = c.dl[k]; });
+      Object.keys(c.rt || {}).forEach(function (k) { ratios[k] = c.rt[k]; });
       if (c.meds) meds = c.meds + "\n" + meds;
     }
     var age = parseFloat(p.age); if (isFinite(age) && age >= 0 && age <= 120) chart.Age = age;
-    var results = evaluate(rules(), { text: text, meds: meds, structured: chart, deltas: deltas }), sw = swResult(p, chart);
+    var results = evaluate(rules(), { text: text, meds: meds, structured: chart, deltas: deltas, ratios: ratios }), sw = swResult(p, chart);
     if (sw) results.unshift(sw);
     ssnmsResults(p, chart, meds).reverse().forEach(function (x) { results.unshift(x); });
     return { pid: p.id, text: text, results: results };
@@ -287,8 +338,25 @@
       return cc.text || ((cc.coding || [])[0] || {}).display || mr.display || x.name || "";
     }).join("\n");
   }
+  var GUIDE_TAB = { 1: "Hypoxia / dyspnea", 2: "Hypotension / shock", 3: "Fever / agitation / autonomic", 4: "Airway, neuro & drug crises" };
+  /* pre-code rule (category "precode"): RED / AMBER badge, one-line bedside action and a link to the bedside checklist (Watch-ahead tab) */
+  function precodeCard(x) {
+    var r = x.rule, red = r.severity === "high", g = /^([1-4]):([a-z0-9-]+)$/.exec(r.guide || "");
+    return '<div class="dwcard pc ' + (red ? "high" : "watch") + '"><b>' + esc(r.title) + '</b><span class="dwbadge">' + (red ? "RED" : "AMBER") + ' · PRE-CODE</span>' +
+      (g ? '<button class="sm no-print" style="margin-left:6px" onclick="event.stopPropagation();DW.openGuide(\'' + esc(r.guide) + '\')" title="Open the bedside stabilization checklist: ' + esc(GUIDE_TAB[g[1]]) + '">Bedside checklist</button>' : "") +
+      (red && root.ESCUI ? '<button class="sm no-print" style="margin-left:6px" onclick="event.stopPropagation();ESCUI.open(\'ward\')">Ward escalation check</button>' : "") +
+      '<div class="dwnow"><b>Now:</b> ' + esc(r.action) + "</div><div>" + x.matches.map(function (m) { return '<span class="dwchip">Matched: ' + esc(m.label) + "</span>"; }).join("") + "</div>" +
+      (r.watchFor ? '<div class="dwwf"><b>Watch:</b> ' + esc(r.watchFor) + "</div>" : "") + "</div>";
+  }
+  /* open the Watch-ahead tab at a guide card (the tab reads localStorage 'tk_watch_guide' on load and on change) */
+  function openGuide(g) {
+    try { localStorage.setItem("tk_watch_guide", String(g) + "|" + Date.now()); } catch (e) {}
+    try { if (typeof root.openTool === "function") { root.openTool("watch"); return; } } catch (e) {}
+    try { var P = root.parent; if (P && P !== root && typeof P.TKOpenForNotebook === "function") { var m = P.TKOpenForNotebook(host.patient(), "watch"); if (m) host.toast(m); return; } } catch (e) {}
+    host.toast("Open the Watch-ahead tab, then Pre-Code Rapid Response.");
+  }
   function cardHtml(x) {
-    var r = x.rule;
+    var r = x.rule; if (r.category === "precode") return precodeCard(x);
     var cp = root.CIHI ? root.CIHI.rulePill(r) : "", sn = x.ssnms;
     return '<div class="dwcard ' + (r.severity === "high" ? "high" : "watch") + '"><b>' + esc(r.title) + '</b><span class="dwbadge">' + (r.severity === "high" ? "HIGH" : "WATCH") + "</span>" + (cp || (r.category === "cihi_harm" ? '<span class="dwcihi" title="CIHI Harm Prevention">CIHI Harm</span>' : "")) + (r.severity === "high" && root.ESCUI ? '<button class="sm no-print" style="margin-left:6px" onclick="event.stopPropagation();ESCUI.open(\'ward\')" title="Open the Ward Escalation / Transfer Check">Ward escalation check</button>' : "") + "<div>" +
       x.matches.map(function (m) { return '<span class="dwchip">Matched: ' + esc(m.label) + "</span>"; }).join("") + "</div>" +
@@ -317,7 +385,7 @@
     var p = host.patient(); last = compute(p); paint(); if (!p || !host.fhir) return;
     var c = cache[p.id]; if (c && Date.now() - c.at < 60000) return;
     Promise.all([Promise.resolve(host.fhir(p)), host.meds ? Promise.resolve(host.meds(p)).catch(function () { return null; }) : null]).then(function (res) {
-      var obs = res[0], ml = res[1]; if (!obs && !ml) return; cache[p.id] = { at: Date.now(), fv: root.RW && root.RW.vitalsFromObs ? root.RW.vitalsFromObs(obs, Date.now()) : null, vals: valuesFromObs(obs), dl: deltasFromSeries(seriesFromObs(obs)), meds: fhirMedText(ml) }; if (host.patient() === p) { last = compute(p); paint(); if (host.changed) host.changed(); } }).catch(function () {});
+      var obs = res[0], ml = res[1]; if (!obs && !ml) return; cache[p.id] = { at: Date.now(), fv: root.RW && root.RW.vitalsFromObs ? root.RW.vitalsFromObs(obs, Date.now()) : null, vals: valuesFromObs(obs), dl: deltasFromSeries(seriesFromObs(obs)), rt: ratiosFromSeries(seriesFromObs(obs)), meds: fhirMedText(ml) }; if (host.patient() === p) { last = compute(p); paint(); if (host.changed) host.changed(); } }).catch(function () {});
   }
   function refresh(delay) { clearTimeout(T); T = setTimeout(run, delay == null ? 300 : delay); }
   function copy() {
@@ -383,6 +451,6 @@
     });
   }
   function attach(h) { host = Object.assign(host, h || {}); if (!document.getElementById("dwCss")) { var st = document.createElement("style"); st.id = "dwCss"; st.textContent = CSS; document.head.appendChild(st); } }
-  Object.assign(api, { results: function (p) { return compute(p).results; }, ssnms: function (p) { return compute(p).results.filter(function (x) { return x.ssnms; }).map(function (x) { return x.ssnms; }); }, setCmp: function (v) { cmpOpen = !!v; }, attach: attach, html: html, refresh: refresh, copy: copy, openEditor: openEditor, setCollapsed: setCollapsed, closeEditor: closeEditor });
+  Object.assign(api, { results: function (p) { return compute(p).results; }, ssnms: function (p) { return compute(p).results.filter(function (x) { return x.ssnms; }).map(function (x) { return x.ssnms; }); }, setCmp: function (v) { cmpOpen = !!v; }, attach: attach, html: html, refresh: refresh, copy: copy, openEditor: openEditor, setCollapsed: setCollapsed, openGuide: openGuide, closeEditor: closeEditor });
   root.DW = api;
 })(typeof window !== "undefined" ? window : globalThis);

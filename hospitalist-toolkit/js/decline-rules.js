@@ -30,6 +30,48 @@
     { id: "sepsis", title: "Sepsis / Fragile Infection", enabled: true, severity: "watch",
       keywords: ["sepsis", "bacteremia", "febrile neutropenia", "urosepsis", "cholangitis", "qsofa"], thresholds: ["HR > 115"],
       watchFor: "Delayed hypotension, new confusion, rigors on antibiotics", action: "Confirm blood cultures drawn + first antibiotic given; monitor BP/temp q4h" },
+    /* ---- Pre-code surveillance (category "precode"): compound rules for inpatient emergencies that look like "just SpO2 / just a low BP" until too late.
+       severity high = RED, watch = AMBER; action = the ONE-LINE immediate bedside action; guide "<tab>:<card>" = bedside checklist in the Watch-ahead tab (tools/watch, "Pre-Code Rapid Response") ---- */
+    { id: "pc-neuromuscular", title: "Silent Neuromuscular Respiratory Failure", enabled: true, severity: "high", category: "precode", guide: "1:neuromuscular",
+      keywords: [], thresholds: [],
+      combos: ["myasthenia | myasthenia gravis | myasthenic crisis | Guillain-Barre | Guillain-Barré | GBS + weak cough | orthopnea | dysphagia | staccato speech | NIF > -30 | FVC < 20"],
+      watchFor: "Hypercapnic failure with a normal SpO2 until late: weak cough, orthopnea, trouble swallowing, breathless mid-sentence, falling FVC / NIF",
+      action: "Order bedside NIF/FVC immediately; do not rely on SpO2." },
+    { id: "pc-co2-narcosis", title: "CO2 Narcosis Risk", enabled: true, severity: "high", category: "precode", guide: "1:co2",
+      keywords: [], thresholds: [],
+      combos: ["COPD | OSA | obstructive sleep apnea | emphysema + opioid | opioids | morphine | hydromorphone | oxycodone | fentanyl | benzodiazepine | benzodiazepines | lorazepam | diazepam | clonazepam | SpO2 > 94 & on oxygen | SpO2 > 94 & on O2 + somnolence | somnolent | lethargy | lethargic | pCO2 > 50"],
+      watchFor: "Rising PaCO2 with drowsiness in a retainer on sedatives or too much oxygen",
+      action: "Titrate O2 to 88-92%, check VBG/ABG, hold sedatives." },
+    { id: "pc-ss-nms", title: "Serotonin Syndrome / NMS Alert", enabled: true, severity: "high", category: "precode", guide: "3:serotonin",
+      keywords: [], thresholds: [],
+      combos: ["SSRI | SNRI | sertraline | citalopram | escitalopram | fluoxetine | paroxetine | venlafaxine | duloxetine + linezolid | fentanyl | tramadol | ondansetron | methylene blue + fever | febrile | rigidity | clonus | CK > 1000",
+        "antipsychotic | antipsychotics | haloperidol | olanzapine | quetiapine | risperidone | aripiprazole | chlorpromazine | metoclopramide + fever | febrile | rigidity | clonus | CK > 1000"],
+      watchFor: "Fever, rigidity, clonus or rising CK after a serotonergic overlap or a dopamine blocker",
+      action: "Check ankle clonus/rigidity, stop offending agents, check CK/VBG." },
+    { id: "pc-mala-renal", title: "MALA & Renal Drug Accumulation", enabled: true, severity: "high", category: "precode", guide: "4:mala",
+      keywords: [], thresholds: [],
+      combos: ["metformin | digoxin | lithium | morphine + AKI | acute kidney injury | Cr rise >= 26.5 | Cr ratio >= 1.5 | eGFR < 30"],
+      watchFor: "Metformin lactic acidosis, digoxin / lithium toxicity or morphine-6-glucuronide narcosis as the kidney fails",
+      action: "Hold drug immediately; check VBG/lactate if on metformin." },
+    { id: "pc-leukostasis", title: "Leukostasis Transfusion Trap", enabled: true, severity: "high", category: "precode", guide: "1:leukostasis",
+      keywords: ["blasts", "circulating blasts", "leukostasis", "hyperleukocytosis"], thresholds: ["WBC > 100"],
+      watchFor: "Hypoxia, confusion or stroke-like signs with a very high WBC / circulating blasts",
+      action: "Urgent hematology consult; avoid PRBC transfusion until cytoreduction to prevent hyperviscosity arrest." },
+    { id: "pc-rv-spiral", title: "RV Death Spiral Guardrail", enabled: true, severity: "high", category: "precode", guide: "2:rv",
+      keywords: [], thresholds: [],
+      combos: ["pulmonary hypertension | pulmonary HTN | cor pulmonale | massive PE + hypotension | hypotensive | SBP < 90 | MAP < 65"],
+      watchFor: "A failing RV that dilates with each fluid bolus, drops LV filling and spirals into arrest",
+      action: "Avoid aggressive IV fluid boluses; prioritize early vasopressor support and oxygenation." },
+    { id: "pc-refeeding", title: "Refeeding & Wernicke Guardrail", enabled: true, severity: "watch", category: "precode", guide: "4:refeeding",
+      keywords: [], thresholds: [],
+      combos: ["malnutrition | anorexia | anorexia nervosa | alcohol withdrawal | NPO >= 3 + PO4 < 0.65 | K < 3.5 | Mg < 0.70 | dextrose | D5W | D10"],
+      watchFor: "Falling PO4 / K / Mg, confusion or ophthalmoplegia once carbohydrate (dextrose) restarts in a depleted patient",
+      action: "Give IV thiamine 200-500 mg before dextrose and replete PO4/K/Mg." },
+    { id: "pc-procedure", title: "Catheter / Post-Procedure Red Flags", enabled: true, severity: "high", category: "precode", guide: "1:procedure",
+      keywords: [], thresholds: [],
+      combos: ["central line | CVC | thoracentesis | ERCP | tracheostomy | PEG + sudden hypoxia | sudden desaturation | hypotension | hypotensive | sentinel bleed | subcutaneous emphysema | peritoneal pain"],
+      watchFor: "New hypoxia, shock, bleeding, crepitus or abdominal pain hours after a line / tube / endoscopic procedure",
+      action: "Rule out tension pneumothorax, air embolism, perforation, or fistula immediately." },
     /* ---- CIHI Harm Prevention (category "cihi_harm") ---- */
     { id: "cihi-electrolyte", cihi_harm: "A09", title: "Electrolyte & Fluid Drift", enabled: true, severity: "high", category: "cihi_harm",
       keywords: [], thresholds: ["Na shift >= 6"],
@@ -69,6 +111,7 @@
     var id = String(r.id || "").trim() || "custom-" + Date.now().toString(36) + "-" + (i || 0);
     var o = { id: id, title: title || "Untitled rule", enabled: r.enabled !== false, severity: r.severity === "watch" ? "watch" : "high",
       keywords: list(r.keywords), thresholds: list(r.thresholds), watchFor: String(r.watchFor || "").trim(), action: String(r.action || "").trim(), cihi_harm: /^(?:A0[1579]|B13|C21|POA1)$/.test(String(r.cihi_harm || "")) ? String(r.cihi_harm) : "" };
+    if (/^[1-4]:[a-z0-9-]+$/.test(String(r.guide || ""))) o.guide = String(r.guide);   // bedside checklist in the Watch-ahead tab
     var cat = String(r.category || "").trim().toLowerCase().replace(/[^a-z0-9_]/g, ""), gate = list(r.gate), gt = list(r.gatedThresholds), cb = lines(r.combos);
     if (cat) o.category = cat; if (gate.length) o.gate = gate; if (gt.length) o.gatedThresholds = gt; if (cb.length) o.combos = cb;
     return o;
@@ -78,9 +121,9 @@
     (Array.isArray(arr) ? arr : []).forEach(function (r, i) { var s = sanitizeRule(r, i); if (!s) return; while (seen[s.id]) s.id += "-x"; seen[s.id] = 1; out.push(s); });
     return out;
   }
-  /* rules saved before a built-in category existed would never see it: add any missing CIHI Harm defaults (the user's own edits to an existing id are kept) */
+  /* rules saved before a built-in category existed would never see it: add any missing CIHI Harm / pre-code defaults (the user's own edits to an existing id are kept) */
   function withNewDefaults(a) {
-    DEFAULT_DECLINE_RULES.forEach(function (d) { if (d.category === "cihi_harm" && !a.some(function (r) { return r.id === d.id; })) a.push(sanitizeRule(clone(d))); });
+    DEFAULT_DECLINE_RULES.forEach(function (d) { if ((d.category === "cihi_harm" || d.category === "precode") && !a.some(function (r) { return r.id === d.id; })) a.push(sanitizeRule(clone(d))); });
     return a;
   }
   function getDeclineRules() {

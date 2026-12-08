@@ -55,6 +55,12 @@
   <main>
     <div class="banner"><b>Reference aid. Not a clinical decision.</b> It reads the chart and applies fixed rules. It cannot see the bedside, the notes or what you know about the patient. Thresholds, drug lists and course statements are an unreviewed draft: check them against your sources. Prognosis is a qualitative course, not a statistic. No doses are given. Use made-up or sandbox patients only until Island Health approves real data.</div>
 
+    <div class="panel" id="precodePanel">
+      <h2>Pre-Code Rapid Response</h2>
+      <div class="muted">Bedside guide for the unexplained deterioration that comes before a code. It reads this patient's admission note and today's note and highlights the risks that match.</div>
+      <div id="precodeBox"></div>
+    </div>
+
     <div class="panel" id="rolepanel">
       <h2>Your role for this patient</h2>
       <div class="muted">Changes the bias prompts, the checklist and the communication scripts below.</div>
@@ -114,6 +120,10 @@
   <script src="sl-ui.js?v=20261108a"></script>
   <script src="app.js?v=20261108a"></script>
 <script src="../../js/return-pill.js?v=20261204a"></script>
+<script src="../../js/module-deep-links.js?v=20261208d"></script>
+<script src="../../js/decline-rules.js?v=20261208d"></script>
+<script src="../../js/decline-watch.js?v=20261208d"></script>
 <script src="../../js/tk-note-bridge.js?v=20261208a"></script>
+<script src="precode.js?v=20261208d"></script>
 </body>
 </html>
