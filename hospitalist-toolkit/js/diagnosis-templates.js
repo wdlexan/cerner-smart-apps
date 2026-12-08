@@ -160,7 +160,26 @@
         "- Home meds: [__]",
         "- Inpatient regimen: [basal-bolus / correction scale], target BG 6\u201310 mmol/L; hold metformin / SGLT2i while acutely ill or NPO",
         "- Monitor: POC glucose QID (AC + HS), watch for hypoglycemia if PO intake reduced",
-        "- Plan: resume home regimen once stable and eating; outpatient follow-up [__]"].join("\n") }
+        "- Plan: resume home regimen once stable and eating; outpatient follow-up [__]"].join("\n") },
+    { id: "peritoneal_carcinomatosis", title: "Peritoneal Carcinomatosis", label: "Peritoneal Carcinomatosis", category: "Oncology / Palliative",
+      keywords: ["peritoneal carcinomatosis", "peritoneal metastases", "omental caking", "malignant ascites"],
+      negationAware: true,   // "rule out ...", "no ..." do not match (templateMentioned below); used by tplMatches in tools/round/index.html and by js/test-suggest.js
+      planOnly: true,        // a finished plan, no [__] blanks to fill
+      suggestedTests: [      // shown under "Suggested tests & workup" (js/test-suggest.js) when the template matches; ticking one appends it to the daily note
+        { key: "pcParacentesis", name: "Diagnostic and therapeutic paracentesis: cell count/diff, albumin, total protein, cytology, Gram stain/culture" },
+        { key: "pcSaag", name: "Serum-ascites albumin gradient calculation" },
+        { key: "pcCtAbdPelvis", name: "CT Abdomen/Pelvis with contrast to evaluate disease burden and rule out malignant bowel obstruction" },
+        { key: "pcBloodwork", name: "CBC, electrolytes, extended lytes, renal function, liver panel, albumin, INR/PTT" },
+        { key: "pcTumourMarkers", name: "Tumor markers if clinically indicated by primary malignancy" }],
+      body: [
+        "- Perform diagnostic and therapeutic paracentesis; infuse IV albumin 6-8 g per liter removed if greater than 5 L drained",
+        "- Monitor renal function, electrolytes, and hemodynamic stability post-paracentesis",
+        "- Assess for malignant bowel obstruction prior to initiating prokinetic antiemetics",
+        "- Symptom control: scheduled antiemetics, dexamethasone for malignant nausea/anorexia, and bowel regimen to prevent impaction",
+        "- Hold oral targeted/cytotoxic systemic therapies on admission and review with Medical Oncology",
+        "- Consider indwelling tunneled peritoneal catheter placement if ascites reaccumulates rapidly",
+        "- Prescribe VTE prophylaxis unless contraindicated",
+        "- Review MOST status and involve Palliative Care early for symptom and goals-of-care support"].join("\n") }
   ];
 
   /* ---------- custom templates layered on the defaults (localStorage "tk_custom_diagnosis_templates") ----------
@@ -222,6 +241,17 @@
   }
   function writeRecords(recs) { return writeRaw(recs.length ? JSON.stringify(recs) : null); }
   let cacheRaw, cacheVal = null;
+  /* templateMentioned(t, text): whole-word / whole-phrase keyword match that skips negated mentions ("no peritoneal carcinomatosis", "rule out ...", "r/o ...", "without ...", "?...").
+     Only the words before the keyword in the same clause count (a . ; , or new line ends the clause), so "denies pain, has omental caking" still matches. */
+  const TPL_NEG = /(?:\b(?:no|not|nil|without|denies|denied|negative|r\/o|rule[sd]?[- ]?out|ruled[- ]out|exclude[sd]?|excluding|absence|unlikely|resolved)\b|\?)[:\s-]*(?:[\w\/-]+\s+){0,3}$/i;
+  function templateMentioned(t, text) {
+    text = String(text || ""); if (!t || !t.keywords) return false;
+    return t.keywords.some((k) => {
+      const re = new RegExp("\\b" + String(k).trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b", "gi"); let m;
+      while ((m = re.exec(text))) { const pre = text.slice(Math.max(0, m.index - 80), m.index).split(/[.;,\n]/).pop(); if (!TPL_NEG.test(pre)) return true; }
+      return false;
+    });
+  }
   function getAllTemplates() {
     const raw = readRaw(); if (cacheVal && raw === cacheRaw) return cacheVal;
     const recs = readRecords(), by = {}; recs.forEach((r) => (by[r.id] = r));
@@ -864,7 +894,8 @@
   try { Object.defineProperty(root, "DIAGNOSIS_TEMPLATES", { get: getAllTemplates, set() {}, configurable: true, enumerable: true }); } catch (e) { root.DIAGNOSIS_TEMPLATES = DIAGNOSIS_TEMPLATES; }
   root.getAllTemplates = getAllTemplates; root.saveCustomTemplate = saveCustomTemplate; root.deleteCustomTemplate = deleteCustomTemplate;
   root.resetTemplateToDefault = resetTemplateToDefault; root.exportTemplatesJson = exportTemplatesJson; root.importTemplatesJson = importTemplatesJson;
+  root.templateMentioned = templateMentioned;
   root.TEMPLATE_TOOLS = { copd: { tool: "copd", label: "Open COPD Tool" } };   // template id -> toolkit tab the notebook's pill bar can open for the active patient
   root.DIABETES_MEDS = DIABETES_MEDS; root.extractPatientContext = extractPatientContext; root.GDMT_CLASSES = GDMT_CLASSES; root.extractGdmtFromMeds = extractGdmtFromMeds; root.applyGdmtToBody = applyGdmtToBody;
-  if (typeof module !== "undefined" && module.exports) module.exports = { TEMPLATE_TOOLS: root.TEMPLATE_TOOLS, DIAGNOSIS_TEMPLATES, getAllTemplates, saveCustomTemplate, deleteCustomTemplate, resetTemplateToDefault, exportTemplatesJson, importTemplatesJson, TEMPLATES_KEY, DIABETES_MEDS, extractPatientContext, GDMT_CLASSES, extractGdmtFromMeds, applyGdmtToBody, populateTemplate, applyGeneralFill, countTemplateBlanks: countBlanks, CHF_SLOTS, PE_SLOTS, peContext, FN_GUIDE, masccAuto, masccScore, fnContext, MASCC_ITEMS, MASCC_BURDEN };
+  if (typeof module !== "undefined" && module.exports) module.exports = { templateMentioned, TEMPLATE_TOOLS: root.TEMPLATE_TOOLS, DIAGNOSIS_TEMPLATES, getAllTemplates, saveCustomTemplate, deleteCustomTemplate, resetTemplateToDefault, exportTemplatesJson, importTemplatesJson, TEMPLATES_KEY, DIABETES_MEDS, extractPatientContext, GDMT_CLASSES, extractGdmtFromMeds, applyGdmtToBody, populateTemplate, applyGeneralFill, countTemplateBlanks: countBlanks, CHF_SLOTS, PE_SLOTS, peContext, FN_GUIDE, masccAuto, masccScore, fnContext, MASCC_ITEMS, MASCC_BURDEN };
 })(typeof window !== "undefined" ? window : globalThis);

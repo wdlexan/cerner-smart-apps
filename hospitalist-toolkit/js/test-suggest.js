@@ -5,6 +5,7 @@
 (function(root){
 'use strict';
 if(!root.AcidBase&&typeof require==='function'){try{require('./acid-base-engine.js');}catch(e){}}
+if(!root.DIAGNOSIS_TEMPLATES&&typeof require==='function'){try{var DTm=require('./diagnosis-templates.js');root.DIAGNOSIS_TEMPLATES=DTm.DIAGNOSIS_TEMPLATES;root.templateMentioned=DTm.templateMentioned;}catch(e){}}
 var NEG=/\b(no|not|denies|denied|without|negative for|neg for|nil|r\/o|rule out|ruled out|unlikely|resolved)\b[^.\n;]{0,25}$/i;
 function has(text,re){var t=String(text||''),g=new RegExp(re.source,'gi'),m;while((m=g.exec(t))){var pre=t.slice(Math.max(0,m.index-40),m.index);var cl=pre.split(/[.\n;]/).pop();if(!NEG.test(cl))return true;if(m[0].length===0)g.lastIndex++;}return false;}
 function num(v){var x=parseFloat(String(v==null?'':v).replace(/^[<>]=?/,''));return isNaN(x)?null:x;}
@@ -101,6 +102,10 @@ function suggest(ctx){
   // --- Acid-base: js/acid-base-engine.js (window.AcidBase) reads Na / Cl / HCO3 / pH / pCO2 / albumin from the labs, plus a fresh manual result from the Acid-Base tab (ctx.abManual); group "ACID-BASE & ELECTROLYTES"
   try{var ABE=root.AcidBase;if(ABE){var abr=ABE.analyzeFromLabList(labs,{text:text,manual:ctx.abManual});
     abr.suggestedWorkup.forEach(function(w){w.why.forEach(function(y){add(w.key,y,w.group,w.name);});});}}catch(e){}
+  // --- Templates with their own suggestedTests (e.g. peritoneal_carcinomatosis in js/diagnosis-templates.js): shown when the template's keywords are mentioned (negation-aware) in the note / problems / PMHx
+  try{var TPLS=root.DIAGNOSIS_TEMPLATES||[],tmText=text+'\n'+String(ctx.pmhx||'');
+    TPLS.forEach(function(t){if(!t.suggestedTests||!t.suggestedTests.length||!root.templateMentioned||!root.templateMentioned(t,tmText))return;
+      t.suggestedTests.forEach(function(x){add(x.key,t.label||t.title,t.title,x.name);});});}catch(e){}
   // --- Dementia / cognitive decline / delirium: reversible-cause workup, delirium screen, CT head only with a red flag. Skips anything already in the labs / imaging text.
   var demText=text+'\n'+String(ctx.pmhx||'');
   if(has(demText,DEM_RE)){

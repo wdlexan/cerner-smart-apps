@@ -168,7 +168,7 @@ table.mt tr.mchg td{background:#fdecea}
 </style>
 <script src="../../shared/guidelines-data.js?v=20261203zd"></script>
 <script src="../../shared/guideline-drawer.js?v=20261203zt"></script>
-<script src="../../js/diagnosis-templates.js?v=20261207i"></script>
+<script src="../../js/diagnosis-templates.js?v=20261207m"></script>
 <script src="../../js/usage-learning.js?v=20261203zs"></script>
 <script src="../../js/oe-handoff.js?v=20261203zs"></script>
 <script src="../../js/module-deep-links.js?v=20261203zu"></script>
@@ -187,7 +187,7 @@ table.mt tr.mchg td{background:#fdecea}
 <script src="../../js/cmg-proxy.js?v=20261204g"></script>
 <script src="../../js/med-classes.js?v=20261205j"></script>
 <script src="../../js/acid-base-engine.js?v=20261207k"></script>
-<script src="../../js/test-suggest.js?v=20261207k"></script>
+<script src="../../js/test-suggest.js?v=20261207m"></script>
 <script src="../../js/treatment-suggest.js?v=20261207k"></script>
 <script src="../../js/learned-rules.js?v=20261207i"></script>
 <script src="../../js/test-groups.js?v=20261205j"></script>
@@ -1641,7 +1641,7 @@ const tplRes=t=>t.keywords.map(k=>new RegExp('\\b'+String(k).trim().replace(/[.*
 /* whole-word keyword match (\bkeyword\b) in the active problems first, then admission / daily note text */
 function tplMatches(p){const prob=(p.admission.problems||[]).filter(x=>x.text&&x.status!=='Resolved').map(x=>x.text+' '+(x.plan||'')).join('\n');
   const other=[p.reason,p.admission.oneLiner,p.admission.summary,p.admission.raw,pmhxList(p).join('\n'),...(p.notes||[]).map(n=>n.text)].filter(Boolean).join('\n');
-  const out=[];tplAll().forEach(t=>{const re=tplRes(t),inP=re.some(r=>r.test(prob));if(inP||re.some(r=>r.test(other)))out.push({t,src:inP?'problem list':'notes'});});
+  const out=[];tplAll().forEach(t=>{const re=tplRes(t),hit=x=>t.negationAware&&window.templateMentioned?window.templateMentioned(t,x):re.some(r=>r.test(x)),inP=hit(prob);if(inP||hit(other))out.push({t,src:inP?'problem list':'notes'});});
   out.sort((a,b)=>(a.src==='problem list'?0:1)-(b.src==='problem list'?0:1));
   const sw=window.swEval?swEval(p):null;if(sw&&sw.flag){const st=tplAll().find(t=>t.id==='sepsis'),i=out.findIndex(o=>o.t.id==='sepsis');if(i>=0){const[x]=out.splice(i,1);x.src='low BP + sepsis criteria';out.unshift(x);}else if(st)out.unshift({t:st,src:'low BP + sepsis criteria'});}
   return out;}
