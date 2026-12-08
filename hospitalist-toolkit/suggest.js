@@ -99,14 +99,15 @@
     if (focusAsk || !state.chart || !state.chart.length) setTimeout(() => $("sgq").focus(), 30);
   }
   function close() { $("sgwrap").hidden = true; const b = $("sgbtn"); if (b) b.focus(); }
-  /* show() is the toolkit's tab switcher (shell.js). Acid-Base card: hand the patient's values (chart first, else the typed / pasted text) to the tool, both on the address (?ph=&pco2=&hco3=&na=&cl=&k=&albumin=&lactate=&glucose=,
+  /* show() is the toolkit's tab switcher (shell.js). Acid-Base card: hand the patient's values (chart first, else the typed / pasted text) to the tool, both on the address (?ph=&pco2=&hco3=&na=&cl=&k=&albumin=&lactate=&glucose= for acidbase, ?k=&mg=&po4=&ca=&ica=&albumin=&cr=&glucose= for lytes,
      read when the tab loads) and in localStorage tk_active_acid_base_inputs (read when the tab is already open: its storage listener); tools/acidbase/app.js fills the boxes and runs the calculation. */
   function go(key, from) {
     let jump = null;
-    if (key === "acidbase" && R.acidBaseInputs) {
+    const fn = key === "acidbase" ? R.acidBaseInputs : key === "lytes" ? R.lytesInputs : null, store = key === "acidbase" ? "tk_active_acid_base_inputs" : "tk_active_lytes_inputs";
+    if (fn) {
       try {
-        const inp = R.acidBaseInputs(from === "sgchartres" ? state.facts : { text: ($("sgq") || {}).value || "" });
-        if (Object.keys(inp).length) { localStorage.setItem("tk_active_acid_base_inputs", JSON.stringify({ ts: Date.now(), values: inp })); jump = { tool: key, params: inp }; }
+        const inp = fn(from === "sgchartres" ? state.facts : { text: ($("sgq") || {}).value || "" });
+        if (Object.keys(inp).length) { localStorage.setItem(store, JSON.stringify({ ts: Date.now(), values: inp })); jump = { tool: key, params: inp }; }
       } catch (e) { /* the tab still opens, just not pre-filled */ }
     }
     close();

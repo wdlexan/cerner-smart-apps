@@ -305,6 +305,7 @@ function applyInputs(o) {
   if (!o) return false;
   state.prefill = {}; let any = false;
   Object.keys(PREFILL).forEach((k) => { const v = parseFloat(o[k]); if (isFinite(v)) { $("m-" + PREFILL[k]).value = String(v); state.prefill[PREFILL[k]] = v; any = true; } });
+  if (any && /^(venous|arterial|capillary)$/.test(String(o.specimen || ""))) $("m-specimen").value = o.specimen;   // "VBG" / "ABG" written in the note
   if (any) draw();
   return any;
 }
@@ -312,5 +313,24 @@ function takeStoredInputs() {
   try { const raw = localStorage.getItem("tk_active_acid_base_inputs"); if (!raw) return null; localStorage.removeItem("tk_active_acid_base_inputs"); const p = JSON.parse(raw); return p && p.ts && Date.now() - p.ts < 10 * 60e3 ? p.values : null; } catch (e) { return null; }
 }
 window.addEventListener("storage", (e) => { if (e.key === "tk_active_acid_base_inputs" && e.newValue) applyInputs(takeStoredInputs()); });
+/* postMessage hand-off: the shell's jump (js/deeplink.js HT_JUMP_TO, params = the parsed lab / blood-gas values from js/lab-handoff.js) reaches an already open tab here */
+window.addEventListener("message", (e) => { if (e.origin !== location.origin) return; const d = e.data; if (d && d.type === "HT_JUMP_TO" && d.params && Object.keys(PREFILL).some((k) => d.params[k] != null)) applyInputs(d.params); });
 load(null, "Open from Cerner to read the chart, or pick a made-up patient:"); fromChart();
 try { const q = new URLSearchParams(location.search), o = {}; Object.keys(PREFILL).forEach((k) => { if (q.has(k)) o[k] = q.get(k); }); const st = takeStoredInputs(); if (!applyInputs(Object.keys(o).length ? o : st)) { /* nothing to pre-fill */ } } catch (e) {}
+
+/* ---- "Insert Electrolyte / Acid-Base Plan into B.V.S.H.B." (plain bullets: no "Treat:" prefix, no parentheses; js/lab-handoff.js insertPlan -> TKNoteBridge.applyToDailyNote) ---- */
+function planBullets() {
+  const L = state.last; if (!L) return [];
+  const { m, out } = L, v = m.v, d = out.derived || {}, b = [];
+  const dis = out.disorders.filter((x) => !/^No /.test(x));
+  if (dis.length) b.push((v.specimen ? v.specimen[0].toUpperCase() + v.specimen.slice(1) + " gas: " : "Gas: ") + dis.join("; "));
+  const gas = [v.pH != null ? "pH " + fmt("pH", v.pH) : "", v.pCO2 != null ? "pCO2 " + fmt("pCO2", v.pCO2) + " mmHg" : "", (d.HCO3 != null ? d.HCO3 : v.HCO3) != null ? "HCO3 " + (d.HCO3 != null ? d.HCO3 : v.HCO3) + " mmol/L" : ""].filter(Boolean);
+  if (gas.length) b.push(gas.join(", "));
+  if (d.AG != null) b.push("Anion gap " + d.AG + (d.AGcorr != null ? ", albumin corrected " + d.AGcorr : "") + (d.deltaRatio != null ? ", delta ratio " + d.deltaRatio : ""));
+  if (d.expectedPCO2 && v.pCO2 != null) b.push("Expected pCO2 " + d.expectedPCO2[0] + " to " + d.expectedPCO2[1] + " mmHg, measured " + fmt("pCO2", v.pCO2));
+  if (v.lactate != null && v.lactate >= 2) b.push("Lactate " + fmt("lactate", v.lactate) + " mmol/L, repeat to confirm clearance");
+  out.flags.filter((x) => x.level === "high").forEach((x) => b.push(x.text));
+  (out.causesToShow || []).slice(0, 2).forEach((k) => { const r = REF[k]; if (r) r.steps.slice(0, 2).forEach((x) => b.push(x)); });
+  return b;
+}
+$("bvshbBtn").onclick = () => { const r = window.TKLabHandoff ? TKLabHandoff.insertPlan({ problem: "Acid-base disorder", bullets: planBullets() }) : { text: "Hand-off script not loaded." }; $("bvshbMsg").textContent = r.text; $("bvshbMsg").className = r.ok ? "ok" : "muted"; };

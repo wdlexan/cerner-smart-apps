@@ -144,7 +144,7 @@
     </details>
 
     <div class="tiles" id="tiles"></div>
-    <details class="card" open><summary><span>Red flags</span><span class="muted" id="alertsum"></span></summary><div class="body" id="alerts"></div></details>
+    <details class="card" open><summary><span>Red flags</span><span class="muted" id="alertsum"></span></summary><div class="body" id="alerts"></div><div class="row noprint" style="margin:6px 12px 10px"><button id="bvshbBtn" type="button">Insert Electrolyte / Acid-Base Plan into B.V.S.H.B.</button><span id="bvshbMsg" class="muted"></span></div></details>
 
     <details class="card" open>
       <summary><span>Interpretation, step by step</span><span class="muted" id="intsum"></span></summary>
@@ -184,13 +184,14 @@
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@2.5.2/build/fhir-client.js"></script>
   <script src="../../pdf-overlay.js?v=20261129a"></script>
   <script src="../../js/acid-base-engine.js?v=20261207k"></script>
+  <script src="../../js/lab-handoff.js?v=20261208b"></script>
   <script src="rules.js?v=20261117b"></script>
   <script src="rta.js?v=20261126a"></script>
   <script src="chart.js?v=20261126a"></script>
   <script src="samples.js?v=20261126a"></script>
   <script src="reference.js?v=20261117b"></script>
   <script src="../../notedraft.js?v=20261113a"></script>
-  <script src="app.js?v=20261207l"></script>
+  <script src="app.js?v=20261208b"></script>
   <script src="../../subtabs.js?v=20261121f"></script>
   <script>SubTabs.mount({ store: "acidbase", top: ["#tiles", "Red flags"], tabs: [
       {"key": "interp", "label": "Gas & interpretation", "match": ["Patient and blood gas", "#sec-manual", "Interpretation, step by step"]},

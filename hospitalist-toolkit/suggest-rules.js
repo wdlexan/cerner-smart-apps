@@ -432,6 +432,16 @@
     Object.keys(o).forEach((k) => { if (o[k] == null) delete o[k]; });
     return o;
   }
+  /* Values to pre-fill the Electrolytes tab with (SI units): {k,mg,po4,ca,ica,albumin,cr,glucose}; chart (FHIR) values first, numbers in the pasted / typed text only fill gaps. */
+  function lytesInputs(facts) {
+    facts = facts || {};
+    const L = Object.assign({}, facts.labs || {});
+    if (facts.text) { const T = labsFromText(facts.text); ["k", "mg", "po4", "ca", "ica", "alb", "creat", "glucose"].forEach((k) => { if (!L[k] && T[k]) L[k] = T[k]; }); }
+    const val = (k) => { const x = first(L, k); return x && x.v != null && !isNaN(x.v) ? Math.round(x.v * 1000) / 1000 : null; };
+    const o = { k: val("k"), mg: val("mg"), po4: val("po4"), ca: val("ca"), ica: val("ica"), albumin: val("alb"), cr: val("creat"), glucose: val("glucose") };
+    Object.keys(o).forEach((k) => { if (o[k] == null) delete o[k]; });
+    return o;
+  }
   const shorten = (s) => String(s).split(/\s+\d|\(|,/)[0].trim().slice(0, 40);
 
   /* Typed question or pasted note -> tools. Numbers in the text are read as lab values too. */
@@ -440,6 +450,6 @@
     return suggest({ labs, text, textLabel: "You typed" });
   }
 
-  const api = { acidBaseInputs, suggest, ask, topicHits, postHits, labsFromObs, labsFromText, deriveAG, toSI, TOPICS, HINT, LAB };
+  const api = { acidBaseInputs, lytesInputs, suggest, ask, topicHits, postHits, labsFromObs, labsFromText, deriveAG, toSI, TOPICS, HINT, LAB };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.TKSuggestRules = api;
 })(typeof window !== "undefined" ? window : this);

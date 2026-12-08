@@ -91,9 +91,11 @@
     if (!X()) return "The toolkit has not finished loading — try again in a moment.";
     if (!TOOLS.some((t) => t.key === key)) return "Unknown tool.";
     const { id } = build(p);
+    const lab = stageLabs(key, p);   // acidbase / lytes: parsed lab + blood-gas values from the notebook (js/lab-handoff.js), also staged in localStorage so they survive the reload below
     if (window.TK && window.TK.patientId === id) { // already on this patient: refresh the chart tabs so they pick up new labs, then open the tool
       document.querySelectorAll("#frames iframe").forEach((f) => { if (!OWN_PATIENTS.includes(f.dataset.k)) try { f.contentWindow.location.reload(); } catch (e) {} });
-      show(key); return "";
+      if (lab && window.HTDeepLink) window.HTDeepLink.jump({ tool: key, params: lab }, ""); else show(key);
+      return "";
     }
     if (!window.TK || !window.TK.switchPatient) return "Open the toolkit from PowerChart or the test launch first.";
     try { localStorage.setItem(TAB_KEY, key); } catch (e) {}
@@ -108,6 +110,23 @@
     try { localStorage.setItem("forms-handoff-v1", JSON.stringify({ form: formId, nb: nbId, vals: vals || {}, auto: !!(opts && opts.auto), at: Date.now() })); } catch (e) { return "Could not hand the chart data to the Forms tab: " + e.message; }
     show("forms"); return "";
   };
+  /* Lab / blood-gas hand-off (js/lab-handoff.js): values for the Acid-base and Electrolytes tabs from the notebook patient's Labs list and admission / daily-note text.
+     stageLabs(key, p) is synchronous (notebook labs + note text; the notebook patient's own FHIR copy is built from those same labs) and leaves {ts, values} in localStorage
+     (tk_active_acid_base_inputs / tk_active_lytes_inputs; the tab reads it once on load or from its storage event). TKLabParams(key, extraText) is the async version for the
+     "🧭 Open:" pills: live cached FHIR Observations first (TKFhirData: only the notebook patient's own chart), then the notebook, then the live note text typed in the notebook. */
+  function stageLabs(key, p) {
+    const LH = window.TKLabHandoff; if (!LH || !LH.TOOLS[key] || !p) return null;
+    let prm = null; try { prm = LH.paramsFor(key, p, {}); } catch (e) { return null; }
+    if (!prm || !Object.keys(prm).length) return null;
+    LH.stage(key, prm); return prm;
+  }
+  window.TKLabParams = async function (key, extraText) {
+    const LH = window.TKLabHandoff; if (!LH || !LH.TOOLS[key]) return null;
+    const p = nbOpen(); if (!p) return null;
+    let fhir = null; try { if (window.TKFhirData) fhir = await window.TKFhirData({ id: p.id, mrn: p.mrn, phn: p.phn }); } catch (e) {}
+    let prm = null; try { prm = LH.paramsFor(key, p, { fhir, extraText }); } catch (e) { return null; }
+    return prm && Object.keys(prm).length ? prm : null;
+  };
   /* Called by shell.js every time a tab is shown. Keeps the chart tabs (Electrolytes, AKI, Sodium…) on the patient open in the
      Rounding notebook, so labs, meds and notes typed or pasted there fill the tabs' lab fields.
      - Test mode, pocket mode, or already on a notebook patient: follow the notebook automatically (the sandbox/blank patient is only a placeholder).
@@ -119,6 +138,8 @@
     const p = nbOpen(); if (!p) return;
     const id = "pdfpt-nb-" + p.id;
     if (window.TK.patientId === id) {
+      const fr = document.querySelector(`#frames iframe[data-k="${key}"]`);   // first load of an acidbase / lytes tab: hand it the notebook's lab values (once, so typed values are never overwritten)
+      if (fr && !fr.__labStaged) { fr.__labStaged = true; stageLabs(key, p); }
       if (sessionStorage.getItem(SIG_KEY) !== id + "|" + sig(p)) { build(p); reloadChartTabs(); }
       return;
     }
@@ -129,7 +150,7 @@
     let g = null; try { g = JSON.parse(sessionStorage.getItem(GUARD_KEY) || "null"); } catch (e) {}
     if (g && g.id === id && Date.now() - g.at < 8000) return;
     sessionStorage.setItem(GUARD_KEY, JSON.stringify({ id, at: Date.now() }));
-    build(p);
+    build(p); stageLabs(key, p);
     try { localStorage.setItem(TAB_KEY, key); } catch (e) {}
     window.TK.switchPatient(id);
   };

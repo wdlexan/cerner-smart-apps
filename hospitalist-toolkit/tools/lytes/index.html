@@ -127,7 +127,7 @@
     </details>
 
     <div class="tiles" id="tiles"></div>
-    <details class="card" open><summary><span>Red flags</span><span class="muted" id="alertsum"></span></summary><div class="body" id="alerts"></div></details>
+    <details class="card" open><summary><span>Red flags</span><span class="muted" id="alertsum"></span></summary><div class="body" id="alerts"></div><div class="row noprint" style="margin:6px 12px 10px"><button id="bvshbBtn" type="button">Insert Electrolyte / Acid-Base Plan into B.V.S.H.B.</button><span id="bvshbMsg" class="muted"></span></div></details>
 
     <details class="card plan" open id="plan-K"><summary><span>Potassium</span><span id="sum-K"></span></summary><div class="body" id="body-K"></div></details>
     <details class="card plan" open id="plan-phos"><summary><span>Phosphate</span><span id="sum-phos"></span></summary><div class="body" id="body-phos"></div></details>
@@ -156,12 +156,13 @@
   </main>
 
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@2.5.2/build/fhir-client.js"></script><script src="../../pdf-overlay.js?v=20261129a"></script>
+  <script src="../../js/lab-handoff.js?v=20261208b"></script>
   <script src="rules.js?v=20261118g"></script>
   <script src="chart.js?v=20261118e"></script>
   <script src="samples.js?v=20261118e"></script>
   <script src="reference.js?v=20261118g"></script>
   <script src="../../notedraft.js?v=20261113a"></script>
-  <script src="app.js?v=20261118g"></script>
+  <script src="app.js?v=20261208b"></script>
   <script src="../../subtabs.js?v=20261121f"></script>
   <script>SubTabs.mount({ store: "lytes", top: ["#tiles", "#alertsum"], tabs: [
       {"key": "values", "label": "Patient & values", "match": ["#sec-manual", "^Patient", "Trend (14 days)", "Relevant medications"]},

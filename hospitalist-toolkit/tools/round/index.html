@@ -172,7 +172,7 @@ table.mt tr.mchg td{background:#fdecea}
 <script src="../../js/nb-bridge.js?v=20261207a"></script>
 <script src="../../js/usage-learning.js?v=20261203zs"></script>
 <script src="../../js/oe-handoff.js?v=20261203zs"></script>
-<script src="../../js/module-deep-links.js?v=20261208a"></script>
+<script src="../../js/module-deep-links.js?v=20261208b"></script>
 <script src="../../js/tests-lines.js?v=20261203zx"></script>
 <script src="../../js/paste-router.js?v=20261203zy"></script>
 <script src="../../js/hah-pathways.js?v=20261207l"></script>
@@ -4743,7 +4743,8 @@ function mdlOpen(id){const l=window.HTModuleLinks&&HTModuleLinks.byId(id);if(!l)
   if(l.tpl&&typeof mdlLoadTemplate==='function'){try{mdlLoadTemplate(l.tpl);}catch(e){console.error(e);}}
   if(l.action==='guideline'&&typeof openGuideline==='function'){openGuideline(l.arg);return;}   // the guideline drawer lives in this page
   if(window.parent===window){toast('Open the Hospitalist Toolkit to follow this link.');return;}
-  window.parent.postMessage({type:'HT_OPEN_MODULE_LINK',tool:l.tool,tab:l.tab||'',q:l.q||'',dk:l.dk||'',action:l.action||'',arg:l.arg||'',params:l.params||null},window.location.origin);}
+  const lt=(l.tool==='acidbase'||l.tool==='lytes')?mdlText(curP()||{}):'';   // live note text: the shell parses labs / blood gas from it (js/lab-handoff.js)
+  window.parent.postMessage({type:'HT_OPEN_MODULE_LINK',tool:l.tool,tab:l.tab||'',q:l.q||'',dk:l.dk||'',action:l.action||'',arg:l.arg||'',params:l.params||null,labText:lt},window.location.origin);}
 ['problems','pmhx','admission'].forEach(k=>{const o=VIEWS[k];if(o)VIEWS[k]=function(p){return mdlBarHtml(p)+o.apply(this,arguments);};});
 document.addEventListener('input',e=>{if(!(e.target&&e.target.closest&&e.target.closest('#main')))return;clearTimeout(MDL_T);MDL_T=setTimeout(mdlRefresh,450);});   // typing or pasting
 </script>

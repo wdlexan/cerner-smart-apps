@@ -4,7 +4,7 @@
    A tab is only loaded the first time you open it, and stays loaded when you switch away. */
 
 // To add a tool: put its files in tools/<folder>/ and add a line here.
-const TOOL_V = "20261208a"; // bump this whenever a tool changes, so browsers do not show a stale cached tab
+const TOOL_V = "20261208b"; // bump this whenever a tool changes, so browsers do not show a stale cached tab
 const TOOLS = [
   { key: "today", label: "Today (what changed)", tags: "what changed daily trends vitals overnight summary", path: "tools/today/index.html" },
   { key: "plist", label: "Patient list (screenshot)", tags: "patient list screenshot excel spreadsheet rounding list census floor ward ocr", path: "tools/plist/index.html" },
@@ -267,7 +267,16 @@ function openModuleLink(d) {
   if (!t) { shellToast("No toolkit tab matches \u201c" + String(d.tool || "") + "\u201d"); return; }
   const entry = { tool: t.key, tab: d.tab || "", anchor: d.q || "", dk: d.dk || "", action: d.action || "", arg: d.arg || "", params: d.params || null };
   if (window.HTUsage) window.HTUsage.logSearchPick("mdl:" + t.key + (d.tab ? "/" + d.tab : ""));
-  if (window.HTDeepLink) window.HTDeepLink.jump(entry, d.q || ""); else show(t.key);
+  const go = () => { if (window.HTDeepLink) window.HTDeepLink.jump(entry, d.q || ""); else show(t.key); };
+  // Acid-base / Electrolytes: parse the notebook patient's labs, blood gas and note text (js/lab-handoff.js; FHIR first) and send them with the jump (URL query + postMessage + localStorage)
+  if ((t.key === "acidbase" || t.key === "lytes") && window.TKLabParams) {
+    Promise.resolve().then(() => window.TKLabParams(t.key, d.labText)).catch(() => null).then((pr) => {
+      if (pr) { entry.params = Object.assign({}, entry.params || {}, pr); try { window.TKLabHandoff.stage(t.key, pr); } catch (e) {} }
+      go();
+    });
+    return;
+  }
+  go();
 }
 window.addEventListener("message", (e) => { if (e.origin === location.origin && e.data && e.data.type === "HT_OPEN_MODULE_LINK") openModuleLink(e.data); });
 // "← Rounding Notebook" pill / Alt+B / Esc inside a tool (js/return-pill.js): switch to the Rounding tab and tell it to restore its patient + scroll

@@ -25,7 +25,7 @@ function stock(e) {
   return `<details class="stock"><summary>${e === "Ca" ? "Calcium products and the PowerChart infusion order" : "What we stock (local replacement sheet, Dec 2014)"}</summary><table>${rows.map((r) => `<tr><td><b>${esc(r[0])}</b></td><td>${esc(r[1])}</td></tr>`).join("")}</table>
     <div class="why">${e === "Ca" ? "Confirm rates with the Island Health IV manual / pharmacy." : esc(PROD.all) + " Confirm with pharmacy: the sheet is from 2014."}</div></details>`;
 }
-const state = { f: null, x: {} };
+const state = { f: null, x: {}, hint: {} };
 
 /* ---- values ---- */
 function chartVals() {
@@ -67,7 +67,7 @@ function draw() {
   });
   const nt = MF.filter((k) => t[k] != null).length;
   $("m-clear").hidden = !nt; $("msum").textContent = nt ? nt + " typed" : "";
-  $("m-src").textContent = a.v.eGFR != null ? "eGFR (CKD-EPI 2021) " + a.v.eGFR + " mL/min/1.73m²" : state.f ? "eGFR needs creatinine, age and sex" : "";
+  $("m-src").textContent = a.v.eGFR != null ? "eGFR (CKD-EPI 2021) " + a.v.eGFR + " mL/min/1.73m²" : state.hint.egfr != null ? "eGFR " + state.hint.egfr + " mL/min/1.73m² (reported in the note or labs)" : state.f ? "eGFR needs creatinine, age and sex" : "";
 
   // tiles
   const g = a.g, ca = g.Ca;
@@ -79,7 +79,8 @@ function draw() {
     tile("eGFR", a.v.eGFR, (v.creatinine != null ? "creatinine " + fmt("creatinine", v.creatinine) : "") + (v.crRise ? " · <b>rising</b>" : "") + (x.dialysis ? " · dialysis" : ""), a.v.eGFR == null ? "" : a.v.eGFR < 15 ? "t3" : a.v.eGFR < 30 ? "t2" : a.v.eGFR < 60 ? "t1" : "t0");
 
   // flags
-  const order = { urgent: 0, action: 1, info: 2 }, fl = a.flags.slice().sort((p, q) => order[p.lvl] - order[q.lvl]);
+  const rf = refeedRisk(v, a); state.refeed = rf;
+  const order = { urgent: 0, action: 1, info: 2 }, fl = a.flags.concat(rf ? [{ lvl: rf.lvl, text: rf.text }] : []).slice().sort((p, q) => order[p.lvl] - order[q.lvl]);
   $("alerts").innerHTML = fl.length ? fl.map((f) => `<div class="alert ${f.lvl}">${esc(f.text)}</div>`).join("") : `<div class="muted">${state.f || nt ? "None found." : "Load a patient or type values."}</div>`;
   $("alertsum").textContent = fl.length ? fl.filter((f) => f.lvl === "urgent").length + " urgent, " + fl.length + " total" : "";
 
@@ -87,6 +88,20 @@ function draw() {
   drawMeds(a); drawRef(a); NOTE.update();
 }
 
+/* Refeeding risk: two or more of low K (< 3.5), Mg (< 0.7), PO4 (< 0.8 mmol/L), or one low value together with an eating disorder / malnutrition / alcohol trigger (problem list, or the note text handed over by
+   js/lab-handoff.js as ?refeed=). Triggers alone, with no low value yet, give a lower-level reminder to check the three. Unverified decision support. */
+function refeedRisk(v, a) {
+  const low = [];
+  if (v.K != null && v.K < 3.5) low.push("K " + fmt("K", v.K));
+  if (v.Mg != null && v.Mg < 0.7) low.push("Mg " + fmt("Mg", v.Mg));
+  if (v.phos != null && v.phos < 0.8) low.push("PO4 " + fmt("phos", v.phos));
+  const trig = [];
+  ((a.prob && a.prob.malnutrition) || []).concat((a.prob && a.prob.alcohol) || []).forEach((t) => { if (trig.indexOf(t) < 0) trig.push(t); });
+  (state.hint.refeed || []).forEach((t) => { if (!trig.some((x) => x.toLowerCase() === t.toLowerCase())) trig.push(t); });
+  if (low.length >= 2 || (low.length && trig.length)) return { lvl: "urgent", low, trig, text: "Refeeding risk: " + low.join(", ") + (low.length >= 2 ? " all low" : " low") + (trig.length ? ", with " + trig.slice(0, 3).join(", ") : "") + ". Thiamine 100 mg before feeding, start feeds slowly, replace K, Mg and PO4, and check them daily for 3 to 5 days." };
+  if (trig.length) return { lvl: "action", low, trig, text: "Refeeding risk factors present: " + trig.slice(0, 3).join(", ") + ". Check K, Mg and PO4 before starting feeds." };
+  return null;
+}
 function drawPlan(e, a, m) {
   const gr = a.g[e], p = a.plans[e], body = $("body-" + e), sum = $("sum-" + e);
   if (!gr) { sum.innerHTML = '<span class="muted">no value</span>'; body.innerHTML = `<div class="muted">No ${NAMES[e].toLowerCase()} in the chart (3 days). Type a value above, or open the reference: ${refLinks(e)}</div>${pdfRow(e)}`; return; }
@@ -231,3 +246,30 @@ async function fromChart() {
   } catch (e) { $("pstatus").textContent = "Could not read the chart: " + (e && e.message ? e.message : e) + ". The made-up patients and the calculator still work."; }
 }
 load(null, "Open from Cerner to read the chart, or pick a made-up patient:"); fromChart();
+
+/* ---- hand-off from the Rounding notebook (js/lab-handoff.js): ?k=&mg=&po4=&ca=&ica=&albumin=&cr=&egfr=&glucose=&refeed= on the address, an HT_JUMP_TO postMessage (params), or localStorage tk_active_lytes_inputs ({ts, values}, read once) ---- */
+const PREFILL = { k: "K", mg: "Mg", po4: "phos", ca: "Ca", ica: "iCa", albumin: "albumin", cr: "creatinine", glucose: "glucose" };
+function applyInputs(o) {
+  if (!o) return false;
+  let any = false;
+  Object.keys(PREFILL).forEach((k) => { const v = parseFloat(o[k]); if (isFinite(v)) { $("m-" + PREFILL[k]).value = String(v); any = true; } });
+  const eg = parseFloat(o.egfr); state.hint.egfr = isFinite(eg) ? eg : null;
+  state.hint.refeed = String(o.refeed || "").split(",").map((x) => x.trim()).filter(Boolean);
+  if (any || state.hint.refeed.length || state.hint.egfr != null) { draw(); if (any) $("sec-manual").open = true; }
+  return any;
+}
+function takeStoredInputs() {
+  try { const raw = localStorage.getItem("tk_active_lytes_inputs"); if (!raw) return null; localStorage.removeItem("tk_active_lytes_inputs"); const p = JSON.parse(raw); return p && p.ts && Date.now() - p.ts < 10 * 60e3 ? p.values : null; } catch (e) { return null; }
+}
+window.addEventListener("storage", (e) => { if (e.key === "tk_active_lytes_inputs" && e.newValue) applyInputs(takeStoredInputs()); });
+window.addEventListener("message", (e) => { if (e.origin !== location.origin) return; const d = e.data; if (d && d.type === "HT_JUMP_TO" && d.params && Object.keys(PREFILL).concat(["refeed", "egfr"]).some((k) => d.params[k] != null)) applyInputs(d.params); });
+try { const q = new URLSearchParams(location.search), o = {}; Object.keys(PREFILL).concat(["refeed", "egfr"]).forEach((k) => { if (q.has(k)) o[k] = q.get(k); }); const st = takeStoredInputs(); applyInputs(Object.keys(o).length ? o : st); } catch (e) {}
+
+/* ---- "Insert Electrolyte / Acid-Base Plan into B.V.S.H.B." (plain bullets, no "Treat:", no parentheses) ---- */
+function planBullets() {
+  const n = lytesNote(true); if (!n) return state.refeed ? [state.refeed.text] : [];
+  const s = n.sections, b = [].concat(s.assess, s.data, s.plan);
+  if (state.refeed) b.push(state.refeed.text);
+  return b;
+}
+$("bvshbBtn").onclick = () => { const r = window.TKLabHandoff ? TKLabHandoff.insertPlan({ problem: "Electrolytes", bullets: planBullets() }) : { text: "Hand-off script not loaded." }; $("bvshbMsg").textContent = r.text; $("bvshbMsg").className = r.ok ? "ok" : "muted"; };
