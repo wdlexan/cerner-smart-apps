@@ -75,7 +75,9 @@
     };
     /* new patient: clear the decision and any edits */
     function reset() { dec.value = ""; st.dirty = false; msg.textContent = ""; update(true); }
-    return { update: () => update(false), reset, text: () => txt.value };
+    /* plan bullets for the notebook bridge (js/nb-bridge.js): the typed decision, then the plan lines the tool builds; never the placeholder */
+    function planLines() { const d = cfg.build(st.full); const own = dec.value.trim() ? [dec.value.trim()] : []; return own.concat(d && d.sections && d.sections.plan ? d.sections.plan.filter(Boolean) : []); }
+    return { update: () => update(false), reset, text: () => txt.value, planLines };
   }
   window.NoteDraft = { mount };
 })();

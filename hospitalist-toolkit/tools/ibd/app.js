@@ -189,6 +189,7 @@ function noteText() {
 }
 $("copy").onclick = () => navigator.clipboard.writeText(noteText()).then(() => { $("copied").textContent = "Copied."; setTimeout(() => ($("copied").textContent = ""), 1500); }, () => { $("copied").textContent = "Could not copy."; });
 window.__noteText = noteText;
+window.__ibdAlerts = function () { const a = R.alerts(S(), nowT()); return a.map((x) => x.text); };
 
 /* ---------- choosing a medication ---------- */
 state.pf = {};

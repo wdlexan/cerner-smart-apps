@@ -119,9 +119,18 @@
   }
   $("chips").addEventListener("click", function (e) { var b = e.target.closest("button[data-id]"); if (!b) return; cur = b.getAttribute("data-id"); draw(); });
   $("addReg").addEventListener("click", function () { send(this); });
+  var touched = false; $("chips").addEventListener("click", function () { touched = true; });
+  /* notebook bridge: plan bullets for today's note, and a stress scenario picked from the notebook note (until you pick one yourself) */
+  window.__nbAdrenal = {
+    plan: function () { var r = get(); return ["Stress-dose steroids, " + r.label.toLowerCase(), "Bolus: " + r.bolus, "Maintenance: " + r.maint, "Taper: " + r.taper, "Mineralocorticoid: " + r.mineral]; },
+    preselect: function (text) { if (touched || !text) return; var id = { "adrenal crisis / shock": "crisis", "major stress / sepsis": "major", "moderate stress": "moderate", "minor stress": "minor" }[text]; if (id && id !== cur) { cur = id; draw(); } }
+  };
   draw();
 })();
 </script>
+<script src="../../js/nb-bridge.js?v=20261207a"></script>
+<script src="../../js/nb-modules.js?v=20261207a"></script>
+<script src="../../js/nb-wire.js?v=20261207a" data-nb="adrenal"></script>
 <script src="../../js/return-pill.js?v=20261204a"></script>
 <script src="../../js/tk-note-bridge.js?v=20261208a"></script>
 </body>

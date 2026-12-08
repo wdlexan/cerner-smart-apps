@@ -30,8 +30,8 @@
   function cleanBullet(s) {
     s = sq(s).replace(/^[-•*–·]+\s*/, "");
     s = s.replace(/^treat(?:ment)?s?\s*[:\-–]\s*/i, "");                    // "Treat: x" / "Treatment - x"
-    var prev; do { prev = s; s = s.replace(/\s*\([^()]*\)/g, ""); } while (s !== prev);   // inline parenthetical glosses, nested too
-    s = s.replace(/[()]/g, "").replace(/\s+([,.;:])/g, "$1").replace(/\s{2,}/g, " ").trim();
+    for (var i = 0; i < 6 && /\([^()]*\)/.test(s); i++) s = s.replace(/\s*\(([^()]*)\)/g, function (m, inner) { inner = sq(inner); return inner && /\d/.test(inner) ? ", " + inner : ""; });   // glosses go; "(5 days)" -> ", 5 days" so doses survive (same rule as js/nb-bridge.js)
+    s = s.replace(/[()]/g, "").replace(/\s+([,.;:])/g, "$1").replace(/,(\s*,)+/g, ",").replace(/^[\s,;:]+/, "").replace(/\s{2,}/g, " ").trim();
     return s;
   }
   function dedupe(list) { var seen = {}, out = []; list.forEach(function (b) { var k = norm(b); if (k && !seen[k]) { seen[k] = 1; out.push(b); } }); return out; }
@@ -156,6 +156,12 @@
     var bullets = dedupe((o.bullets || []).map(cleanBullet).filter(Boolean));
     if (!bullets.length) return { ok: false, reason: "empty", added: [], skipped: [] };
     if (!p) { try { root.navigator.clipboard.writeText(bullets.map(function (b) { return "- " + b; }).join("\n")); } catch (e) {} return { ok: false, reason: "no-patient", added: [], skipped: [], copied: true }; }
+    var NB = root.NBBridge, rxs = sq(String(o.problem || o.section || "Plan")).replace(/\([^)]*\)/g, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+");
+    if (NB && typeof NB.apply === "function") {   // preferred: js/nb-bridge.js sends it to the open notebook frame (window.nbPlanApply) so its screen and saved list stay in step
+      var nr = NB.apply({ heading: sq(o.problem || o.section || "Plan").replace(/\([^)]*\)/g, "").trim() || "Plan", rx: new RegExp(rxs, "i"), bullets: bullets });
+      if (nr && nr.ok) { broadcast("note-updated"); return { ok: true, reason: nr.added.length ? "added" : "duplicate", added: nr.added, skipped: nr.skipped, pid: p.id }; }
+      if (nr && nr.reason && !/No Rounding Notebook patient/.test(nr.reason)) return { ok: false, reason: nr.reason, added: [], skipped: [] };
+    }
     var d = p.noteDraft = p.noteDraft || { date: today(), text: "", course: "" };
     if (!d.editId && !String(d.text || "").trim()) d.date = today();
     var r = applyToText(d.text, { section: o.section, problem: o.problem, bullets: bullets });
@@ -227,7 +233,7 @@
   function css() {
     if (!doc || doc.getElementById("tkNoteBarCss")) return;
     var s = doc.createElement("style"); s.id = "tkNoteBarCss";
-    s.textContent = "#tkNoteBar{position:sticky;bottom:0;z-index:40;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin:14px 0 0;padding:6px 10px;background:#f3f8fe;border-top:1px solid #9cc3ec;font:12.5px/1.4 system-ui,sans-serif;color:#243b53}" +
+    s.textContent = "#tkNoteBar[hidden]{display:none}#tkNoteBar{position:sticky;bottom:0;z-index:40;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin:14px 0 0;padding:6px 10px;background:#f3f8fe;border-top:1px solid #9cc3ec;font:12.5px/1.4 system-ui,sans-serif;color:#243b53}" +
       "#tkNoteBar button{font:600 12.5px system-ui,sans-serif;color:#fff;background:#0b6bcb;border:0;border-radius:6px;padding:5px 12px;cursor:pointer}#tkNoteBar button:hover{background:#0958a8}" +
       "#tkNoteBar .tkctx{color:#52667a}#tkNoteBar .tkfind{flex-basis:100%;color:#334e68}#tkNoteBar .tkmsg{font-weight:600;color:#1a7f37}#tkNoteBar .tkmsg.warn{color:#b45309}@media print{#tkNoteBar{display:none!important}}";
     (doc.head || doc.documentElement).appendChild(s);
@@ -235,6 +241,7 @@
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function render(ctx) {
     if (!bar) return; ctx = ctx || getContext();
+    var own = !!doc.querySelector(".nb-ins"); bar.hidden = own; if (own) return;   // tab already has its own "Insert Plan" button (js/nb-wire.js, smear): no second bar
     var st = bar.querySelector(".tkctx"), fd = bar.querySelector(".tkfind");
     st.textContent = ctx.hasPatient ? "Notebook: " + (ctx.patient.name || "patient") + " · admission note " + (ctx.admissionText.trim() ? "✓" : BLANK) + " · today's note " + (ctx.dailyNoteText.trim() ? "✓" : BLANK) + (ctx.fhir ? " · chart data ✓" : "")
       : "No patient open in the Rounding notebook (plan will be copied)";
@@ -259,12 +266,14 @@
     doc.body.appendChild(bar); bar.querySelector("#tkNoteIns").addEventListener("click", insertClick); render();
   }
   function loadLinks() {
-    if (links() || !doc || !SELF_SRC) return;
-    var s = doc.createElement("script"); s.src = SELF_SRC.replace(/tk-note-bridge\.js.*$/, "module-deep-links.js"); s.onload = function () { render(); }; (doc.head || doc.documentElement).appendChild(s);
+    if (!doc || !SELF_SRC) return;
+    var add = function (f, cb) { var s = doc.createElement("script"); s.src = SELF_SRC.replace(/tk-note-bridge\.js.*$/, f); if (cb) s.onload = cb; (doc.head || doc.documentElement).appendChild(s); };
+    if (!links()) add("module-deep-links.js", function () { render(); });
+    if (!root.NBBridge) add("nb-bridge.js");   // the notebook-frame write path (nbPlanApply); without it the bridge writes localStorage itself
   }
   function init() {
     var pi = pathInfo(); if (UTILITY_DIRS.indexOf(pi.dir) >= 0) return;
-    loadLinks(); mount(); broadcast("load"); loadFhir();
+    loadLinks(); mount(); broadcast("load"); loadFhir(); setTimeout(function () { render(); }, 1200);
   }
   function isUtilityKey(key) { var dir = Object.keys(DIR_KEY).filter(function (d) { return DIR_KEY[d] === key; })[0] || key; return UTILITY_DIRS.indexOf(dir) >= 0; }
 

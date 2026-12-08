@@ -19,7 +19,7 @@ seed();
 const B = require("../js/tk-note-bridge.js"), ML = require("../js/module-deep-links.js"), R = require("../suggest-rules.js");
 
 // ---- 1. bullets: plain text only ----
-ok(B.cleanBullet("- Treat: start prednisone 40 mg (5 days)") === "start prednisone 40 mg", "Treat: prefix + parenthetical");
+ok(B.cleanBullet("- Treat: start prednisone 40 mg (5 days) (GOLD gloss)") === "start prednisone 40 mg, 5 days", "Treat: prefix, gloss dropped, numeric parenthetical kept as plain text");
 ok(B.cleanBullet("Treatment - nebulized salbutamol (SABA, short-acting) q4h") === "nebulized salbutamol q4h", "Treatment - prefix, gloss mid-sentence");
 ok(B.cleanBullet("* Repeat BMP (nested (really) gloss) tomorrow") === "Repeat BMP tomorrow", "nested parentheses");
 ok(B.cleanBullet("Repeat BMP (") === "Repeat BMP", "stray paren");
@@ -65,7 +65,7 @@ ok(m.meds.includes("Apixaban 5 mg BID") && m.meds.filter((x) => /furosemide/i.te
 ok(c.vitals.hr === "88", "merge does not mutate the input");
 
 // ---- 5. applyToDailyNote end to end (writes localStorage = what the notebook reads) ----
-const res = B.applyToDailyNote({ problem: "COPD exacerbation", bullets: ["Treat: continue prednisone x 5 days (day 2)", "- check VBG"] });
+const res = B.applyToDailyNote({ problem: "COPD exacerbation", bullets: ["Treat: continue prednisone x 5 days (GOLD gloss)", "- check VBG"] });
 ok(res.ok && res.added.length === 2 && res.pid === "p1", "applied");
 const S1 = JSON.parse(store[KEY]), t1 = S1.patients[0].noteDraft.text;
 ok(t1.includes("    - continue prednisone x 5 days\n    - check VBG") && !/treat:|\(/i.test(t1.split("# AKI")[0].split("P: prednisone")[1]), "plain bullets under the problem, no Treat: / parentheses");
@@ -134,8 +134,19 @@ ok(B.planFromNote(rbcNote).join("|") === "- Transfuse 1 unit PRBC (restrictive t
 ok(B.planFromNote("Assessment: x\n- one thing\n- [__]\n- two things").join("|") === "- one thing|- two things", "note without a Plan heading: bullets only");
 ok(B.planFromNote("Plan: start x\n").join() === "start x" && B.planFromNote("").length === 0, "inline Plan: and empty");
 r9 = B.applyToText("# Anemia:\n- Hb 68", { problem: "Anemia", bullets: B.planFromNote(rbcNote) });
-ok(r9.text === "# Anemia:\n- Hb 68\n- Transfuse 1 unit PRBC\n- Recheck Hb post-transfusion", "rbc: plan lines become plain bullets");
+ok(r9.text === "# Anemia:\n- Hb 68\n- Transfuse 1 unit PRBC, restrictive threshold 70\n- Recheck Hb post-transfusion", "rbc: plan lines become plain bullets");
 ok(/TKNoteBridge\.setPlan/.test(fs.readFileSync(path.join(root, "tools", "copd", "app.js"), "utf8")), "copd app.js registers its plan provider");
 ok(ML.scan("Hb 68, symptomatic anemia, transfuse 1 unit").some((x) => x.link.id === "tool-rbc") && ML.scan("acute decompensated heart failure").some((x) => x.link.tool === "round" || x.link.tool === "chf"), "pills for rbc and chf fire on a realistic admission line");
+
+
+// ---- 10. with js/nb-bridge.js loaded (the notebook-frame write path) the bridge delegates and gets the same result ----
+seed(); globalThis.NBBridge = require("../js/nb-bridge.js");
+const viaNB = B.applyToDailyNote({ problem: "COPD exacerbation", bullets: ["Treat: add ipratropium nebs (SAMA) q6h", "check VBG"] });
+ok(viaNB.ok && viaNB.reason === "added" && viaNB.added.length === 2, "delegates to NBBridge.apply");
+const tNB = JSON.parse(store[KEY]).patients[0].noteDraft.text;
+ok(/# COPD exacerbation: day 2\n- add ipratropium nebs q6h\n- check VBG\n  S: better/.test(tNB) && !/Treat:|\(SAMA\)/.test(tNB), "NBBridge places plain bullets under the existing heading: " + JSON.stringify(tNB.slice(0, 90)));
+ok(B.applyToDailyNote({ problem: "COPD exacerbation", bullets: ["check VBG"] }).reason === "duplicate", "NBBridge path dedupes too");
+delete globalThis.NBBridge; seed();
+const sm = ML.scan("peripheral smear shows schistocytes").map((x) => x.link.id); ok(sm.includes("tool-smear") && sm.includes("tool-smear-tma"), "smear pills (hand-written links on main) still fire: " + sm);
 
 console.log("test_note_bridge.js: " + n + " checks passed");

@@ -92,6 +92,8 @@
       words: ["interaction", "ddi", "qtc?\\b", "torsade", "serotonin", "serotonergic", "seizure threshold", "linezolid", "maoi"] },
     { key: "supp", hint: "Supplement interactions: vitamins, minerals and herbal products checked against the current meds (bleeding, transplant levels, chelation spacing, biotin lab interference)",
       words: ["supplements?", "herbal", "natural (health )?products?", "naturopath", "st\\.? john'?s wort", "ginkgo", "turmeric", "red yeast rice", "kava", "ashwagandha", "biotin", "cbd oil", "kratom"] },
+    { key: "smear", hint: "Peripheral smear: tick the findings (schistocytes, blasts, spherocytes, Howell-Jolly...) for a ranked differential, PLASMIC score and next-step work-up; urgent flags for TMA and blasts",
+      words: ["peripheral smear", "blood smear", "blood film", "smear shows", "schistocyt", "fragmented (red )?(blood )?cells", "microangiopathic", "\\bmaha\\b", "spherocyt", "bite cell", "blister cell", "howell.?jolly", "teardrop", "tear.?drop", "dacrocyt", "rouleaux", "circulating blast", "blasts? on", "\\bblasts?\\b", "smudge cell", "platelet clump", "clumped platelet", "leuko.?erythroblast", "toxic granulation", "dohle", "hypersegment", "plasmic score", "adamts13"] },
     { key: "g6pd", hint: "G6PD: check current meds against CPIC risk, signs of hemolysis",
       words: ["g6pd", "hemolys", "haemolys", "rasburicase", "primaquine", "dapsone"] },
     { key: "risk", hint: "Risk screen: pressure injury, nutrition, sleep, dysphagia and falls from the notes",

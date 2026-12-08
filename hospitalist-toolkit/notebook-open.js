@@ -42,6 +42,7 @@
       address: p.address ? [{ use: "home", text: p.address }] : undefined, telecom: p.phone ? [{ system: "phone", use: "home", value: p.phone }] : undefined };
   }
 
+  const SMEAR_RX = /schistocyt|fragmented\s+(?:red\s+)?(?:blood\s+)?(?:cells?|rbcs?)|helmet\s+cells?|spherocyt|bite\s+cells?|blister\s+cells?|howell[-\s]?jolly|target\s+cells?|tear[-\s]?drop|dacrocyt|rouleaux|polychromasi|nucleated\s+(?:red|rbc)|basophilic\s+stippl|(?<![a-z])blasts?(?![a-z])|toxic\s+granulation|d[o\u00f6]hle|hypersegment|smudge\s+cells?|atypical\s+lymph|platelet\s+clump|clumped\s+platelets?|giant\s+platelets?|leuko-?erythroblast/i;
   function build(p) {
     const id = "pdfpt-nb-" + p.id, ctx = { patientId: id, now: Date.now(), fileName: "Rounding notebook" }, items = [];
     const push = (r) => { if (r && !items.some((x) => x.id === r.id)) items.push(r); };
@@ -61,6 +62,11 @@
       ((r && r.items) || []).filter((i) => i.kind === "condition" || i.kind === "vital").forEach((i) => { if (!i.t) i.t = t; push(X().toResource(i, ctx)); }); };
     const admT = p.admitDate ? new Date(p.admitDate + "T12:00:00").getTime() : Date.now();
     if (adm.trim()) fromNote(adm, admT);
+    // smear findings typed in the notebook (lab comments, admission note) go to the chart tabs as one "Peripheral smear comment" lab, which the Peripheral smear tab reads
+    const smearTxt = [];
+    (p.labs || []).forEach((l) => { const t = [l.value, l.comment, l.note, l.text].filter((x) => x && isNaN(+String(x).trim())).join(" "); if (t && SMEAR_RX.test(t)) smearTxt.push(t); });
+    adm.split(/(?<=[.;\n])/).forEach((s) => { if (SMEAR_RX.test(s)) smearTxt.push(s.trim()); });
+    if (smearTxt.length) push(X().toResource({ kind: "lab", key: "smear", label: "Peripheral smear comment", text: smearTxt.join(" ").slice(0, 1500), t: admT }, ctx));
     ((p.admission && p.admission.problems) || []).filter((x) => x && x.text && !/resolved/i.test(x.status || "")).forEach((x) => push(X().toResource({ kind: "condition", key: "dx", label: String(x.text).split(/\n/)[0].slice(0, 120), icd: "", t: admT }, ctx)));
     (p.notes || []).forEach((n) => { if ((n.text || "").trim()) fromNote(n.text, n.date ? new Date(n.date + "T12:00:00").getTime() : Date.now()); });
     if (adm.trim()) push(X().docResource(adm, Object.assign({}, ctx, { fileName: "Admission note" }), p.admitDate ? new Date(p.admitDate + "T12:00:00").getTime() : null));
