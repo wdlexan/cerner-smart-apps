@@ -46,11 +46,13 @@
     .plan ul { margin:4px 0 8px 18px; padding:0; } .plan li { margin:3px 0; }
     .rank { font-variant-numeric:tabular-nums; color:var(--muted); width:28px; }
     pre.out { white-space:pre-wrap; background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:8px 10px; font:12.5px/1.5 ui-monospace,Menlo,Consolas,monospace; }
+    a.refbtn { background:var(--accent); color:#fff; text-decoration:none; font-weight:700; font-size:13px; padding:7px 14px; border-radius:8px; white-space:nowrap; }
+    a.refsub { font-size:12px; color:var(--muted); }
     .src { font-size:12px; color:var(--muted); margin-top:8px; }
   </style>
 </head>
 <body>
-  <header><h1>Peripheral smear</h1><div class="sub" id="pstatus">Reading the Rounding notebook and the chart…</div></header>
+  <header style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><h1>Peripheral smear</h1><div class="sub" id="pstatus">Reading the Rounding notebook and the chart…</div></div><a class="refbtn" href="../../../docs/peripheral-smear-reference.pdf" target="_blank" rel="noopener">📄 Morphology Causes Reference (PDF)</a></header>
   <main>
     <div class="banner">Decision support written by Claude, <b>unverified</b>: it reads the notebook note, problem list, labs and chart comments for smear findings, and suggests a differential and next steps. Confirm every finding against the actual film and local protocols.</div>
     <div id="alerts"></div>
@@ -71,7 +73,7 @@
 
     <details class="card" open><summary><span>Links to other tabs</span></summary><div class="body"><div class="pills" id="pills"></div><div class="muted" id="pillnote"></div></div></details>
 
-    <details class="card" open><summary><span>Prioritized differential</span></summary><div class="body" id="ddx"></div></details>
+    <details class="card" open><summary><span>Prioritized differential</span></summary><div class="body"><div style="text-align:right;margin:4px 0"><a class="refsub" href="../../../docs/peripheral-smear-reference.pdf" target="_blank" rel="noopener">Reference PDF</a></div><div id="ddx"></div></div></details>
     <details class="card" open><summary><span>PLASMIC score</span><span class="muted" id="plsum"></span></summary><div class="body" id="plasmic"></div></details>
     <details class="card" open><summary><span>Next-step work-up</span></summary><div class="body plan" id="work"></div></details>
     <details class="card" open><summary><span>Plan lines for today's note</span></summary><div class="body"><pre class="out" id="plan"></pre><div class="row" id="insertRow"></div></div></details>
@@ -82,7 +84,7 @@
   <script src="rules.js?v=20261208a"></script>
   <script src="chart.js?v=20261208a"></script>
   <script src="../../js/nb-bridge.js?v=20261207a"></script>
-  <script src="app.js?v=20261208a"></script>
+  <script src="app.js?v=20261208b"></script>
   <script src="../../js/return-pill.js?v=20261204a"></script>
 <script src="../../js/tk-note-bridge.js?v=20261208a"></script>
 </body>
