@@ -44,8 +44,47 @@
   /* insertPlan(text, { heading, rx, bullets }) -> { text, added[], skipped[], mode }
      Existing "# heading" line matching rx: new bullets go at the end of that heading's block (before its S:/O:/A:/P: lines). No such heading: "# Heading:" + bullets at the end.
      A bullet whose words already appear as a line anywhere in the note is skipped. */
+  /* Plan section of a note (same rules as js/treatment-suggest.js): "# Plan" / "Plan:" / A&P. Plain "Plan" ends at the next non-bullet heading; an A&P runs to the end. */
+  var PLAN_H = /^\s*(?:#{1,3}\s*)?\**(?:plan|a\s*&\s*p|a\/p|assessment\s*(?:and|&|\/)\s*plan|impression\s*(?:and|&|\/)\s*plan)\**\s*:?\s*$/i, PLAN_WHOLE = /a\s*&\s*p|a\/p|assessment|impression/i,
+    PLAN_END = /^\s*(?:#{1,3}\s+\S.*|[A-Z][A-Za-z0-9 &\/()'-]{1,40}:)\s*$/;
+  function findPlan(lines) {
+    var whole = -1, plain = -1, i;
+    for (i = 0; i < lines.length; i++) { if (!PLAN_H.test(lines[i])) continue; if (PLAN_WHOLE.test(lines[i])) { if (whole < 0) whole = i; } else plain = i; }
+    var i0 = whole >= 0 ? whole : plain; if (i0 < 0) return null; var end = lines.length;
+    if (whole < 0) for (var j = i0 + 1; j < lines.length; j++) if (!/^\s*[-*\u2022]/.test(lines[j]) && PLAN_END.test(lines[j])) { end = j; break; }
+    return { i: i0, end: end };
+  }
+  /* spec.plan = true: the lines go into the note's Plan section (created as "# Plan:" at the end when there is none; a matching problem heading is used only when it exists and there is no Plan).
+     spec.prev = bullets this module put in earlier (spec.key names the module): they are replaced, never duplicated, and keep their place. spec.legacy = regex of an older "# heading" block of this module that is folded in. */
+  function insertPlanSection(text, spec, rx, bl) {
+    var lines = text.split("\n"), own = {}, drop = {}, k, i;
+    (spec.prev || []).forEach(function (b) { own[norm(b)] = 1; });
+    if (spec.legacy instanceof RegExp) for (i = 0; i < lines.length; i++) if (/^\s*#/.test(lines[i]) && spec.legacy.test(lines[i].replace(/^\s*#+\s*/, ""))) {
+      drop[i] = 1; for (k = i + 1; k < lines.length && lines[k].trim() && !/^\s*#/.test(lines[k]) && !SOAPLINE.test(lines[k]); k++) { drop[k] = 1; own[norm(lines[k])] = 1; }
+    }
+    for (i = 0; i < lines.length; i++) if (!drop[i] && own[norm(lines[i])] && /^\s*[-*\u2022]/.test(lines[i])) drop[i] = 1;
+    var first = -1, kept = [], gone = {}; for (i = 0; i < lines.length; i++) { if (drop[i]) { if (first < 0) first = kept.length; if (/^\s*[-*\u2022]/.test(lines[i])) gone[norm(lines[i])] = 1; } else kept.push(lines[i]); }
+    var have = {}; kept.forEach(function (l) { var n = norm(l); if (n) have[n] = 1; });
+    var ins = [], skipped = [], seen = {}; bl.forEach(function (b) { var n = norm(b); if (have[n] || seen[n]) skipped.push(b); else { seen[n] = 1; ins.push(b); } });
+    var added = ins.filter(function (b) { return !gone[norm(b)]; }), removed = Object.keys(gone).filter(function (n) { return !seen[n]; }), add = ins.map(function (b) { return "- " + b; });
+    var pl = findPlan(kept), mode = "plan", out;
+    if (!ins.length) { out = kept.join("\n"); }
+    else if (pl) {
+      var at = pl.i + 1; for (k = pl.end - 1; k > pl.i; k--) if (kept[k].trim()) { at = k + 1; break; }
+      if (first > pl.i && first <= at) at = first;
+      kept.splice.apply(kept, [at, 0].concat(add)); out = kept.join("\n");
+    } else {
+      var ph = -1; for (i = 0; i < kept.length; i++) if (/^\s*#/.test(kept[i]) && rx && rx.test(kept[i].replace(/^\s*#+\s*/, ""))) { ph = i; break; }
+      if (ph >= 0) { var j = ph + 1; while (j < kept.length && kept[j].trim() && !/^\s*#/.test(kept[j]) && !SOAPLINE.test(kept[j])) j++; kept.splice.apply(kept, [j, 0].concat(add)); out = kept.join("\n"); mode = "existing"; }
+      else { var base = kept.join("\n").replace(/\s+$/, ""); out = (base ? base + "\n\n" : "") + "# Plan:\n" + add.join("\n") + "\n"; mode = "plan-new"; }
+    }
+    out = out.replace(/\n{3,}/g, "\n\n"); if (/\n$/.test(text) && !/\n$/.test(out)) out += "\n";
+    var changed = out !== text;
+    return { text: out, added: added, skipped: skipped, removed: removed, own: ins, changed: changed, mode: changed ? mode : "none" };
+  }
   function insertPlan(text, spec) {
     text = String(text == null ? "" : text); spec = spec || {};
+    if (spec.plan) { var prx = spec.rx instanceof RegExp ? spec.rx : spec.rx ? new RegExp(spec.rx, "i") : null; return insertPlanSection(text, spec, prx, bullets(spec.bullets)); }
     var rx = spec.rx instanceof RegExp ? spec.rx : spec.rx ? new RegExp(spec.rx, "i") : null, heading = sq(spec.heading || "Plan");
     var have = {}; text.split(/\r?\n/).forEach(function (l) { var k = norm(l); if (k) have[k] = 1; });
     var added = [], skipped = [], seen = {};
@@ -123,14 +162,19 @@
     if (res) return res;
     var S = tg.store, p = tg.p; p.noteDraft = p.noteDraft || { date: today(), text: "", course: "" };
     if (p.noteDraft.editId) return { ok: false, added: [], skipped: [], reason: "A saved note is open for editing in the notebook. Save or cancel it first." };
-    var r = insertPlan(p.noteDraft.text || "", spec);
-    if (r.added.length) { if (!String(p.noteDraft.text || "").trim()) p.noteDraft.date = today(); p.noteDraft.text = r.text; S.savedAt = Date.now(); try { win.localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { return { ok: false, added: [], skipped: [], reason: "Could not save: " + e.message }; } }
-    return { ok: true, added: r.added, skipped: r.skipped, mode: r.mode };
+    var r = insertPlan(p.noteDraft.text || "", ownSpec(p, spec));
+    if (r.added.length || r.changed) { if (!String(p.noteDraft.text || "").trim()) p.noteDraft.date = today(); p.noteDraft.text = r.text; remember(p, spec, r); S.savedAt = Date.now(); try { win.localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { return { ok: false, added: [], skipped: [], reason: "Could not save: " + e.message }; } }
+    return { ok: true, added: r.added, skipped: r.skipped, removed: r.removed || [], mode: r.mode };
   }
+  /* plan-mode modules (spec.key): remember which bullets they put in, so the next insert replaces them */
+  function ownSpec(p, spec) { if (!spec || !spec.plan || !spec.key) return spec; var o = Object.assign({}, spec); o.prev = ((p.noteDraft || {}).planOwn || {})[spec.key] || []; return o; }
+  function remember(p, spec, r) { if (spec && spec.plan && spec.key && r.own) { p.noteDraft.planOwn = p.noteDraft.planOwn || {}; p.noteDraft.planOwn[spec.key] = r.own; } }
   function today() { var d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
   function say(res, heading) {
     if (!res.ok) return res.reason || "Could not write to the notebook.";
-    if (!res.added.length) return res.skipped.length ? "Already in today's note: nothing added." : "No plan lines to add.";
+    var pm = /^plan/.test(res.mode || "") || (res.removed && res.removed.length);
+    if (pm && (res.added.length || res.mode !== "none")) return (res.added.length ? "Added " + res.added.length + " line" + (res.added.length === 1 ? "" : "s") : "Updated the lines") + (res.mode === "plan-new" ? " under a new # Plan" : " in the Plan section") + (res.removed && res.removed.length ? "; replaced " + res.removed.length + " earlier line" + (res.removed.length === 1 ? "" : "s") : "") + ".";
+    if (!res.added.length) return res.skipped.length || pm ? "Already in today's note: nothing added." : "No plan lines to add.";
     return "Added " + res.added.length + " line" + (res.added.length === 1 ? "" : "s") + (res.mode === "new" ? " under a new heading " : " under ") + "# " + heading + (res.skipped.length ? "; " + res.skipped.length + " already there." : ".");
   }
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
@@ -142,8 +186,8 @@
     b.onclick = function () {
       var bl = bullets(typeof opts.getBullets === "function" ? opts.getBullets() : opts.getBullets);
       if (!bl.length) { m.textContent = "No plan lines to add yet."; return; }
-      var res = apply({ heading: opts.heading, rx: opts.rx, bullets: bl }); m.textContent = say(res, opts.heading);
-      if (res.ok && res.added.length) { b.textContent = "\u2713 Inserted"; setTimeout(function () { b.textContent = opts.label || "Insert Plan into Daily Note"; }, 1800); }
+      var res = apply({ heading: opts.heading, rx: opts.rx, bullets: bl, plan: !!opts.plan, key: opts.key, legacy: opts.legacy }); m.textContent = say(res, opts.heading);
+      if (res.ok && (res.added.length || res.mode !== "none")) { b.textContent = "\u2713 Inserted"; setTimeout(function () { b.textContent = opts.label || "Insert Plan into Daily Note"; }, 1800); }
     };
     return wrap;
   }
@@ -177,7 +221,7 @@
     return { el: el, update: render, get found() { return found; } };
   }
 
-  var api = { KEY: KEY, clean: clean, norm: norm, bullets: bullets, insertPlan: insertPlan, contextOf: contextOf, find: find, lab: lab, negatedAt: negatedAt, current: current, readStore: readStore, apply: apply, say: say, button: button, card: card };
+  var api = { KEY: KEY, clean: clean, norm: norm, bullets: bullets, insertPlan: insertPlan, findPlan: findPlan, ownSpec: ownSpec, remember: remember, contextOf: contextOf, find: find, lab: lab, negatedAt: negatedAt, current: current, readStore: readStore, apply: apply, say: say, button: button, card: card };
   root.NBBridge = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

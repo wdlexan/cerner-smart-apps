@@ -39,9 +39,17 @@ ok(R.analyse({}, labs, {}).any === false, 'nothing ticked = nothing shown');
 const b = R.bullets(res, labs); ok(b.length >= 5, 'bullets: ' + b.length);
 b.forEach((l) => { ok(!/\btreat(?:ment)?\s*\d*\s*:/i.test(l) && !/[()]/.test(l) && !/\*/.test(l), 'clean bullet: ' + l); });
 ok(NB.bullets(b).length === b.length, 'bridge keeps every bullet');
-const ins = NB.insertPlan('# AKI: Cr 245\n- hold ramipril\n', { heading: 'Peripheral smear', rx: /smear|schistocyt|\bTMA\b|\bTTP\b/i, bullets: b });
-ok(/\n# Peripheral smear:\n- Peripheral smear: schistocytes/.test(ins.text) && ins.mode === 'new', 'new heading in the daily note');
-ok(NB.insertPlan(ins.text, { heading: 'Peripheral smear', rx: /smear/i, bullets: b }).added.length === 0, 'second insert adds nothing');
+const SP = { heading: 'Plan', key: 'smear', plan: true, legacy: /^peripheral smear/i, rx: /smear|schistocyt|\bTMA\b|\bTTP\b/i, bullets: b };
+const ins = NB.insertPlan('# AKI: Cr 245\n- hold ramipril\n', SP);
+ok(/\n# Plan:\n- Peripheral smear: schistocytes/.test(ins.text) && ins.mode === 'plan-new' && !/# Peripheral smear/.test(ins.text), 'no Plan section: "# Plan:" created, no separate smear heading');
+ok(NB.insertPlan(ins.text, Object.assign({ prev: ins.own }, SP)).added.length === 0 && NB.insertPlan(ins.text, Object.assign({ prev: ins.own }, SP)).text === ins.text, 'second insert changes nothing');
+const pn = '# AKI: Cr 245\n- hold ramipril\n\nPlan:\n- continue hydration\n- daily CBC\n\n# Dispo:\n- home soon\n';
+const i1 = NB.insertPlan(pn, SP); const pl = i1.text.split('\n');
+ok(i1.mode === 'plan' && pl.indexOf('- daily CBC') < pl.indexOf('- Peripheral smear: schistocytes, polychromasia, platelets 22, Hb 74') && pl.indexOf('- Peripheral smear: schistocytes, polychromasia, platelets 22, Hb 74') < pl.indexOf('# Dispo:'), 'smear lines go directly under the existing Plan section');
+const i2 = NB.insertPlan(i1.text, Object.assign({ prev: i1.own, bullets: b.slice(0, 3).concat(['New extra line']) }, { heading: 'Plan', key: 'smear', plan: true, rx: /smear/i }));
+ok(i2.removed.length > 0 && i2.text.indexOf('ADAMTS13') < 0 && /- New extra line/.test(i2.text) && (i2.text.match(/Peripheral smear: schistocytes/g) || []).length === 1, 'changed smear state replaces the earlier lines instead of duplicating');
+const lg = NB.insertPlan('Plan:\n- x\n\n# Peripheral smear:\n- Peripheral smear: schistocytes, polychromasia, platelets 22, Hb 74\n- Urgent hematology consult today\n', SP);
+ok(!/# Peripheral smear/.test(lg.text) && /Plan:\n- x\n- Peripheral smear/.test(lg.text) && (lg.text.match(/Urgent hematology/g) || []).length === 1, 'an older "# Peripheral smear:" block is folded into Plan');
 /* end to end on a fake localStorage: notebook patient with schistocytes + thrombocytopenia + AKI -> auto-select -> bullets -> write into today's note (NBBridge.apply, same path as the button) */
 {
   const mem = {}, win = { localStorage: { getItem: (k) => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); } }, parent: {} };
@@ -55,12 +63,15 @@ ok(NB.insertPlan(ins.text, { heading: 'Peripheral smear', rx: /smear/i, bullets:
   const L = { plt: NB.lab(c, R.LABS.plt).v, hb: NB.lab(c, R.LABS.hb).v, cr: NB.lab(c, R.LABS.cr).v, mcv: NB.lab(c, R.LABS.mcv, /\bMCV\s*[:=]?\s*(\d{2,3})/i).v };
   const a = R.analyse(sel, Object.assign({ ldh: 1450, hapto: 0.05, tbili: 58, dbili: 8, inr: 1.1, retic: 6.2, reticPct: true }, L), { cancer: false, transplant: false });
   ok(a.alerts[0].id === 'tma', 'red TMA banner for the notebook patient');
-  const w = NB.apply({ heading: 'Peripheral smear', rx: /smear|schistocyt|\bTMA\b|\bTTP\b/i, bullets: R.bullets(a, L) }, win);
-  ok(w.ok && w.added.length >= 5 && w.mode === 'new', 'written to today\'s note: ' + JSON.stringify([w.ok, w.added.length, w.mode]));
+  const SPEC = { heading: 'Plan', key: 'smear', plan: true, rx: /smear|schistocyt|\bTMA\b|\bTTP\b/i, bullets: R.bullets(a, L) };
+  const w = NB.apply(SPEC, win);
+  ok(w.ok && w.added.length >= 5 && w.mode === 'plan-new', 'written to today\'s note: ' + JSON.stringify([w.ok, w.added.length, w.mode]));
   const text = JSON.parse(mem['rounding-notebook-v1']).patients[0].noteDraft.text;
-  ok(/^# AKI: Cr 245\n- hold ramipril/.test(text) && /\n# Peripheral smear:\n- Peripheral smear: schistocytes, polychromasia, platelets 22, Hb 74\n/.test(text), 'existing note kept, new heading added');
-  ok(!/Treat|[()]/.test(text.split('# Peripheral smear:')[1]), 'no Treat: prefixes or parentheses in the inserted block');
-  ok(NB.apply({ heading: 'Peripheral smear', rx: /smear/i, bullets: R.bullets(a, L) }, win).added.length === 0, 'second insert adds nothing');
+  ok(/^# AKI: Cr 245\n- hold ramipril/.test(text) && /\n# Plan:\n- Peripheral smear: schistocytes, polychromasia, platelets 22, Hb 74\n/.test(text), 'existing note kept, # Plan added');
+  ok(!/Treat|[()]/.test(text.split('# Plan:')[1]), 'no Treat: prefixes or parentheses in the inserted block');
+  ok(NB.apply(SPEC, win).added.length === 0 && JSON.parse(mem['rounding-notebook-v1']).patients[0].noteDraft.text === text, 'second insert adds nothing and leaves the note identical');
+  const fn = R.fromNotebook(NB, JSON.parse(mem['rounding-notebook-v1']).patients[0], {}); ok(fn.any && fn.bullets.length === R.bullets(a, L).length && fn.bullets.every((x) => !/Treat|[()]/.test(x)), 'notebook-side suggestion panel lines: ' + fn.bullets.length);
+  ok(!R.fromNotebook(NB, { id: 'x', admission: { raw: 'Admitted with pneumonia.', problems: [] } }, {}).any, 'no smear findings: nothing suggested');
   console.log('--- today\'s note after insert ---\n' + text);
 }
 /* wiring */

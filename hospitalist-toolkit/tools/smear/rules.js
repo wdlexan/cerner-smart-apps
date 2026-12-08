@@ -231,7 +231,28 @@
     return out.map(function (s) { return s.replace(/^\s*treat(?:ment)?\s*:\s*/i, ""); });
   }
 
-  var api = { FINDINGS: FINDINGS, GROUPS: GROUPS, BY: BY, LABS: LABS, detect: detect, negated: negated, norm: norm, derive: derive, plasmic: plasmic, analyse: analyse, bullets: bullets, TXT: TXT };
+  /* Notebook side (no smear tab open): the same auto-selection and plan lines the tab builds from the notebook patient.
+     NB = js/nb-bridge.js, p = notebook patient, choice = the tab's saved ticks ({id:"on"|"off"}, localStorage "smear-sel-v1:nb-<id>").
+     -> { any, bullets[] }; any = a smear finding is in the problem list / admission note / PMHx / lab comments, or ticked in the tab. Same wording as the tab (bullets()). */
+  var ADM = { hb: /\b(?:Hgb|Hb|hemoglobin)\s*[:=]?\s*(\d{1,3}(?:\.\d)?)/i, mcv: /\bMCV\s*[:=]?\s*(\d{2,3}(?:\.\d)?)/i, rdw: /\bRDW\s*[:=]?\s*(\d{1,2}(?:\.\d)?)/i, wbc: /\bWBC\s*[:=]?\s*(\d{1,3}(?:\.\d)?)/i,
+    plt: /\b(?:Plt|platelets?)\s*[:=]?\s*(\d{1,3})\b/i, ldh: /\bLDH\s*[:=]?\s*(\d{2,4})/i, hapto: /\bhaptoglobin\s*[:=]?\s*(<?\d+(?:\.\d+)?)/i, tbili: /\b(?:total )?bili(?:rubin)?\s*[:=]?\s*(\d{1,3}(?:\.\d)?)/i,
+    dbili: /\bdirect bili(?:rubin)?\s*[:=]?\s*(\d{1,3}(?:\.\d)?)/i, retic: /\bretic\w*\s*[:=]?\s*(\d{1,3}(?:\.\d+)?)/i, cr: /\b(?:Cr|creatinine)\s*[:=]?\s*(\d{1,4}(?:\.\d+)?)/i, inr: /\bINR\s*[:=]?\s*(\d(?:\.\d+)?)/i };
+  function fromNotebook(NB, p, choice) {
+    choice = choice || {}; var ctx = NB.contextOf(p), c = ctx.sec;
+    var lt = ctx.labs.map(function (l) { return [l.name, l.value, l.comment, l.note, l.text, l.flag].filter(Boolean).join(" "); }).join("\n");
+    var auto = detect([{ name: "lab comment (notebook)", text: lt }, { name: "problem list", text: c.probs }, { name: "admission note", text: c.adm }, { name: "PMHx", text: c.pmhx }]);
+    var sel = {}, any = false; FINDINGS.forEach(function (f) { var ch = choice[f.id], on = ch === "on" || (ch !== "off" && !!auto[f.id]); sel[f.id] = on; if (on) any = true; });
+    if (!any) return { any: false, bullets: [] };
+    var labs = {}; Object.keys(LABS).forEach(function (k) {
+      var r = NB.lab(ctx, LABS[k], ADM[k] || null); if (!r) return;
+      var x = norm(k, r.v, r.unit); if (k === "hapto" && /^</.test(String((ADM.hapto.exec(c.adm) || [])[1] || ""))) x = 0.05; labs[k] = Math.round(x * 100) / 100; if (k === "retic") labs.reticPct = /%/.test(r.unit) || r.v < 15;
+    });
+    var tx = c.probs + "\n" + c.pmhx, has = function (rx) { var m = new RegExp(rx, "i").exec(tx); return !!m && !negated(tx, m.index, m.index + m[0].length); };
+    var res = analyse(sel, labs, { cancer: has("\\b(?:cancer|carcinoma|malignan\\w*|lymphoma|leuk[a]?emia|myeloma|metasta\\w*|adenocarcinoma|sarcoma)\\b"), transplant: has("\\b(?:transplant\\w*)\\b") });
+    return { any: !!res.any, bullets: NB.bullets(bullets(res, labs)) };
+  }
+
+  var api = { fromNotebook: fromNotebook, FINDINGS: FINDINGS, GROUPS: GROUPS, BY: BY, LABS: LABS, detect: detect, negated: negated, norm: norm, derive: derive, plasmic: plasmic, analyse: analyse, bullets: bullets, TXT: TXT };
   root.SmearRules = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

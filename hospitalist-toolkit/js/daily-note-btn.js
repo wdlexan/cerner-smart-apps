@@ -37,6 +37,23 @@
     return b;
   }
 
+  /* a tool that registers window.HTDnPlan[key] = { heading, key, plan, rx, legacy, getBullets } gets a "+ Daily Note" button that goes through js/nb-bridge.js (Plan section, de-duplicated, replaces its earlier lines) */
+  function mkPlanBtn(pk, d) {
+    var b = doc.createElement("button"); b.type = "button"; b.className = CLS; b.textContent = "+ Daily Note"; b.title = "Put these lines in the Plan section of today's Daily Note (earlier lines from this tool are replaced)";
+    b.addEventListener("click", function (e) {
+      e.preventDefault(); e.stopPropagation();
+      var cfg = root.HTDnPlan && root.HTDnPlan[pk], NB = root.NBBridge, o = b.textContent, msg = "";
+      if (!cfg || !NB) { msg = "Not available"; }
+      else {
+        var bl = NB.bullets(typeof cfg.getBullets === "function" ? cfg.getBullets() : cfg.getBullets);
+        if (!bl.length) msg = "No plan lines yet";
+        else { var res = NB.apply({ heading: cfg.heading, rx: cfg.rx, bullets: bl, plan: !!cfg.plan, key: cfg.key, legacy: cfg.legacy }); msg = !res.ok ? "Not added" : res.added.length || res.mode !== "none" ? "\u2713 Updated Plan" : "Already in Plan"; b.title = NB.say(res, cfg.heading); }
+      }
+      b.textContent = msg; b.classList.add("done"); setTimeout(function () { b.classList.remove("done"); b.textContent = o; }, 1800);
+    });
+    return b;
+  }
+
   /* ---- guideline / emergency sections ---- */
   function sectionTitle(sm) { return cut(textOf(sm).replace(/\(\d+\)\s*$/, ""), 90); }
   function sectionText(d, title) {
@@ -52,6 +69,8 @@
   function addSections() {
     Array.prototype.forEach.call(doc.querySelectorAll("details > summary"), function (sm) {
       var d = sm.parentElement; if (sm.querySelector("." + CLS) || d.getAttribute("data-ht-dn") === "off") return;
+      var pk = d.getAttribute("data-ht-dn-plan");
+      if (pk) { sm.appendChild(mkPlanBtn(pk, d)); return; }   // plan lines of a tool: into the note's Plan section (replacing its earlier lines), not appended at the bottom
       var title = sectionTitle(sm);
       if (!title || SKIP_TITLE.test(title) || d.querySelector("textarea")) return;
       if (d.querySelectorAll("li, tr").length < 2 && textOf(d).length < 140) return;   // nothing worth sending

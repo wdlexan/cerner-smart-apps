@@ -169,7 +169,8 @@ table.mt tr.mchg td{background:#fdecea}
 <script src="../../shared/guidelines-data.js?v=20261203zd"></script>
 <script src="../../shared/guideline-drawer.js?v=20261203zt"></script>
 <script src="../../js/diagnosis-templates.js?v=20261207n"></script>
-<script src="../../js/nb-bridge.js?v=20261207a"></script>
+<script src="../../js/nb-bridge.js?v=20261209a"></script>
+<script src="../smear/rules.js?v=20261209a"></script>
 <script src="../../js/usage-learning.js?v=20261203zs"></script>
 <script src="../../js/oe-handoff.js?v=20261203zs"></script>
 <script src="../../js/module-deep-links.js?v=20261208d"></script>
@@ -3801,9 +3802,9 @@ window.copdPlanApply=function(id,one){const p=S.patients.find(x=>x.id===id);if(!
 /* ---- Toolkit tabs -> today's Daily note (js/nb-bridge.js insertPlan; tabs call window.nbPlanApply through the notebook frame). Plain bullets under the matching "# Problem:" heading; lines already in the note are skipped. ---- */
 window.nbPlanApply=function(id,spec){const p=S.patients.find(x=>x.id===id);if(!p||!window.NBBridge)return {ok:false,added:[],skipped:[],reason:'Notebook patient not found.'};
   p.noteDraft=p.noteDraft||{date:todayStr(),text:'',course:''};if(p.noteDraft.editId)return {ok:false,added:[],skipped:[],reason:'A saved note is open for editing in the notebook. Save or cancel it first.'};
-  const r=NBBridge.insertPlan(p.noteDraft.text||'',spec);if(r.added.length){if(!String(p.noteDraft.text||'').trim())p.noteDraft.date=todayStr();p.noteDraft.text=r.text;save();
+  const r=NBBridge.insertPlan(p.noteDraft.text||'',NBBridge.ownSpec(p,spec));if(r.added.length||r.changed){if(!String(p.noteDraft.text||'').trim())p.noteDraft.date=todayStr();p.noteDraft.text=r.text;NBBridge.remember(p,spec,r);save();
     const ta=document.querySelector('[data-b="noteDraft.text"]');if(ta&&ta.value!==r.text)ta.value=r.text;}
-  return {ok:true,added:r.added,skipped:r.skipped,mode:r.mode};};
+  if(r.added.length||r.changed){try{if(window.txRefresh)txRefresh();}catch(e){}}return {ok:true,added:r.added,skipped:r.skipped,removed:r.removed||[],mode:r.mode};};
 function copdSyncCard(p){if(!p||!p.copd||!p.copd.syncedAt||Date.now()-p.copd.syncedAt>10*60*1000)return '';
   return `<div class="card no-print" style="background:#e4f4ea;border-color:#1d6b3a"><b>🫁 Synced from the COPD tool</b> <span class="mut">(your own notes were kept)</span><ul style="margin:4px 0 0 18px">${(p.copd.added||[]).map(a=>`<li>${esc(a)}</li>`).join('')}</ul></div>`;}
 (function(){const w=(k,f)=>{const o=VIEWS[k];if(o)VIEWS[k]=function(p){return f(o,p);};};['problems','tasks','discharge','watch'].forEach(k=>w(k,(o,p)=>copdSyncCard(p)+o(p)));})();
@@ -3982,7 +3983,7 @@ function txCtx(p){const c=tsCtx(p),a=p.admission||{},fe=TSFD[p.id],fd=fe&&fe.fd,
   const held=[];txNote(p).split('\n').forEach(l=>{const m=l.match(/^\s*-\s*(?:Treat:\s*)?Review (\w+) dose \/ hold/);if(m)held.push('hold-doac-'+m[1].toLowerCase());});
   return Object.assign(c,{text:c.text+'\n'+(a.raw||'')+'\n'+(a.summary||'')+'\n'+imp+'\n'+((fd&&fd.conditions)||[]).map(nm).join('\n'),allergies:al,age:p.age,sex:p.sex,vte:(p.basics&&p.basics.vte)||'',held});}
 function txPanel(p){let items=[],cx=null;try{if(window.TX){cx=txCtx(p);items=TX.suggest(cx);}}catch(e){items=[];}
-  try{if(window.LR&&cx)items=LR.mergeGroups(items.concat(LR.surface('treatments',cx.text,items),LR.habitItems(lrDx(p),items)));}catch(e){}TX_CUR=items;
+  try{if(window.LR&&cx)items=LR.mergeGroups(items.concat(LR.surface('treatments',cx.text,items),LR.habitItems(lrDx(p),items)));}catch(e){}try{items=items.concat(smearTxItems(p));}catch(e){}TX_CUR=items;
   setTimeout(txInd,0);
   if(!items.length)return '<div class="tsempty">Suggested treatments &amp; orders (0) — no rules triggered by the labs, vitals, meds, allergies or note. '+lrBtn()+'</div>';
   const done=items.filter(it=>txFind(p,it)).length;let g='';const op=MOPEN.tx!==false;
@@ -3997,6 +3998,11 @@ function txPanel(p){let items=[],cx=null;try{if(window.TX){cx=txCtx(p);items=TX.
 (function(){const K=window.AcidBase&&AcidBase.STORE_KEY;if(!K)return;let t=null;const go=()=>{clearTimeout(t);t=setTimeout(()=>{try{tsRefresh();}catch(e){}try{txRefresh();}catch(e){}},150);};
 window.addEventListener('storage',e=>{if(e.key===K||e.key===null)go();});
 window.addEventListener('message',e=>{if(e.origin!==location.origin||!e.data||e.data.type!=='tk_acid_base_result')return;try{if(e.data.payload)AcidBase.saveManual(e.data.payload);else AcidBase.clearManual();}catch(_){}go();});})();
+/* Peripheral smear plan lines in the treatments panel (rules: ../smear/rules.js fromNotebook, the same lines as the Peripheral smear tab's "Plan lines for today's note"). Shown whenever a smear finding is in the problem list, admission note, PMHx, lab comments or ticked in the smear tab.
+   One row per line (clean "- " bullet: no Treat: prefix, no parentheses); ticking puts it in the note's Plan section like any other row here. */
+function smearTxItems(p){if(!window.SmearRules||!window.NBBridge||!p)return [];let ch={};try{ch=JSON.parse(localStorage.getItem('smear-sel-v1:nb-'+p.id)||'{}')||{};}catch(e){}
+  const r=SmearRules.fromNotebook(NBBridge,p,ch);if(!r.any||!r.bullets.length)return [];
+  return r.bullets.map((b,i)=>({key:'smear-'+i,group:'PERIPHERAL SMEAR WORKUP',name:b,action:b,why:[{t:'peripheral smear findings',amb:!i}]}));}
 function txRefresh(){const w=document.getElementById('txWrap'),p=curP();if(!w||!p||!window.TX)return;const open=w.querySelector('details');if(open)MOPEN.tx=open.open;w.innerHTML=txPanel(p);txInd();}
 function txInd(){document.querySelectorAll('#txWrap input[data-txg]').forEach(c=>{c.indeterminate=c.dataset.st==='some';});}
 /* one item on/off; returns 'added' | 'removed' | '' (already as asked) */

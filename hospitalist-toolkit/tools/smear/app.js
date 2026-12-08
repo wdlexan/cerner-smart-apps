@@ -46,7 +46,9 @@
     $("finds").innerHTML = R.GROUPS.map((g) => `<div class="grp">${esc(g.label)}</div><div class="finds">` + R.FINDINGS.filter((f) => f.group === g.id).map((f) =>
       `<label id="lb-${f.id}" class="${f.urgent ? "urg" : ""}"><input type="checkbox" id="sm-${f.id}"><span>${esc(f.label)}<span class="auto" id="au-${f.id}" hidden></span></span></label>`).join("") + "</div>").join("");
     $("overrides").innerHTML = '<span class="muted">Type a value to override:</span>' + LABROWS.map(([k, n, u]) => `<label class="inl">${esc(n)} <input type="number" step="any" id="ov-${k}" title="${esc(u)}"></label>`).join("");
-    $("insertRow").appendChild(NB.button({ heading: "Peripheral smear", rx: /smear|blood film|schistocyt|\bTMA\b|\bTTP\b|thrombotic microangiopathy/i, label: "Insert Smear Workup into Daily Note", getBullets: () => (state.res ? R.bullets(state.res, state.labs) : []) }));
+    const PLAN = { heading: "Plan", key: "smear", plan: true, legacy: /^peripheral smear/i, rx: /smear|blood film|schistocyt|\bTMA\b|\bTTP\b|thrombotic microangiopathy/i, getBullets: () => (state.res ? R.bullets(state.res, state.labs) : []) };
+    window.HTDnPlan = { smear: PLAN };   // js/daily-note-btn.js: the "+ Daily Note" button on the plan card uses the same Plan-section insert
+    $("insertRow").appendChild(NB.button(Object.assign({ label: "Insert Smear Workup into Daily Note" }, PLAN)));
     document.addEventListener("change", (e) => {
       const t = e.target;
       if (t.id && t.id.indexOf("sm-") === 0) { const id = t.id.slice(3); state.choice[id] = t.checked ? "on" : "off"; saveChoice(); }
