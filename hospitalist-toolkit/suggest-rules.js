@@ -30,6 +30,8 @@
       words: ["pleural", "effusion", "thoracent", "chest tube", "chest drain", "pigtail", "empyema", "hemothorax", "pleurx", "pleurodesis", "light.?s criteria", "suction", "water seal", "air leak", "pneumothorax", "subcutaneous emphysema", "bubbl", "bronchopleural", "bpf\\b"] },
     { key: "ild", hint: "ILD: pattern, acute exacerbation work-up and treatment, drug causes, home oxygen",
       words: ["ild\\b", "interstitial", "pulmonary fibrosis", "ipf\\b", "fibrosis", "honeycomb", "ground glass", "pneumonitis", "nintedanib", "pirfenidone"] },
+    { key: "copd", hint: "COPD: GOLD grade and ABE group, exacerbation bundle, inhaler regimen, VBG / NIV, BC home oxygen assessment",
+      words: ["copd", "emphysema", "aecopd", "chronic bronchitis", "home oxygen", "home o2", "hypercapnic respiratory failure", "hypercapnic resp failure"] },
     { key: "acls", hint: "ACLS: code timer, rhythm algorithms, Hs and Ts, peri-arrest, post-ROSC",
       words: ["code blue", "cardiac arrest", "arrest", "acls", "cpr", "rosc", "pea\\b", "asystole", "vf\\b", "vt\\b", "ventricular tachy", "bradycard", "unstable tachy"] },
     { key: "ecg", hint: "ECG interpreter: rate, axis, live QTc (Bazett / Fridericia / Framingham), killer patterns (Brugada, Wellens, Sgarbossa, WPW)",

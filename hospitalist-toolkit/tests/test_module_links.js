@@ -23,7 +23,7 @@ ok(ids("adrenal crisis").includes("onc-adrenal"), "adrenal crisis");
 ok(ids("r/o PE").includes("gl-pe"), "r/o alone still suggests the work-up");
 ok(ids("no cough but new PE on CT").includes("gl-pe"), "'but' starts a new clause");
 ok(ids("Denies chest pain. PE confirmed on CTPA").includes("gl-pe"), "negation stops at the sentence");
-ok(ids("known DKA; no TLS").join() === "gl-dka", "only the non-negated one");
+ok(ids("known DKA; no TLS").includes("gl-dka") && !ids("known DKA; no TLS").includes("onc-tls"), "only the non-negated one (DKA also opens Acid-base)");
 // whole word / case
 ok(!ids("hope pending").length && !ids("the pe was reviewed").includes("gl-pe") && !ids("PEEP 8 and TLSX").length, "whole word, short acronyms exact case");
 ok(ids("Pulmonary Embolism").includes("gl-pe"), "long keyword ignores case");

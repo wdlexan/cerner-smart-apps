@@ -9,6 +9,8 @@
      params  extra address parameters for the tool page (Cryoneurolysis: problem=spas|kneeoa|hipfx)
      tpl     optional diagnosis-template id (js/diagnosis-templates.js): the notebook also loads that template into today's note when the pill is clicked (once)
      strict  optional: "rule out X", "r/o X" and "? X" count as negated for this link (default: only ruled-out-later wording is)
+   rx      optional: extra RegExp[] (global, own word boundaries) for words that need context, e.g. SBP not followed by a number, ascites not preceded by "malignant"; same negation filter
+   suppressIf  optional: link ids; the link is dropped when any of them also matched (adrenal tab yields to the Oncology adrenal-crisis card)
    Keywords of 3 capital letters or fewer (PE, TLS, AKI, DKA, SVC ...) match in that exact case only; longer ones ignore case.
    Negation: "no X", "not X", "without X", "denies X", "negative for X", "absence of X", "X ruled out / excluded / negative / absent", and "r/o X" when X is later ruled out.
    Navigation aid only; keywords are not diagnostic criteria. */
@@ -64,7 +66,26 @@
     // Peritoneal carcinomatosis: opens the pc tab and loads the peritoneal_carcinomatosis template (same keywords as that template; "rule out" / "r/o" / "?" mentions do not count)
     { id: "tool-pc", label: "Peritoneal Carcinomatosis", tool: "pc", tab: "", q: "", tpl: "peritoneal_carcinomatosis", strict: true, urgent: false, kw: ["peritoneal carcinomatosis", "peritoneal metastases", "omental caking", "malignant ascites"] },
     T("af", "AF (acute illness)", ["atrial fibrillation", "AFib", "rapid AF", "atrial flutter"], false),
-    T("calc", "Calculators \u203a CHA\u2082DS\u2082-VASc", ["CHA2DS2-VASc", "CHADS-VASc", "HAS-BLED"], false, { suffix: "-chads", q: "CHA2DS2-VASc" })
+    T("calc", "Calculators \u203a CHA\u2082DS\u2082-VASc", ["CHA2DS2-VASc", "CHADS-VASc", "HAS-BLED"], false, { suffix: "-chads", q: "CHA2DS2-VASc" }),
+
+    // ---- High-acuity inpatient modules (same scan: problems, PMHx, admission note, today's live note; same negation filter) ----
+    // Whole words only, so plurals / alternate spellings are listed. `rx` = extra regexes for words that need context (SBP also means systolic BP; "malignant ascites" belongs to the pc link).
+    T("asplenia", "Asplenia (no spleen)", ["asplenia", "asplenic", "hyposplenism", "hyposplenia", "splenectomy", "splenectomized", "splenectomised", "post-splenectomy", "no spleen", "absent spleen", "without a spleen", "OPSI", "Howell-Jolly", "Howell-Jolly bodies", "sickle cell", "HbSS", "Z90.81", "D73.0"], false),
+    T("acidbase", "Acid-base", ["metabolic acidosis", "respiratory acidosis", "metabolic alkalosis", "respiratory alkalosis", "DKA", "high anion gap", "HAGMA", "NAGMA", "ABG", "VBG"], false),
+    T("lytes", "Electrolytes (K, PO4, Ca, Mg)", ["hypokalemia", "hypokalaemia", "hyperkalemia", "hyperkalaemia", "hypomagnesemia", "hypomagnesaemia", "hypermagnesemia", "hypophosphatemia", "hypophosphataemia", "hyperphosphatemia", "refeeding", "hypercalcemia", "hypercalcaemia", "hypocalcemia", "hypocalcaemia"], false),
+    T("edr", "Eating disorder (ED)", ["eating disorder", "eating disorders", "anorexia nervosa", "bulimia", "bulimia nervosa", "ARFID", "refeeding syndrome"], false),
+    T("dementia", "Dementia workup", ["dementia", "Alzheimer", "cognitive impairment", "delirium", "acute confusion"], false),
+    // adrenal crisis wording stays on the Oncology > Emergencies card (onc-adrenal, urgent); without crisis wording the adrenal tab opens (suppressIf)
+    T("adrenal", "Adrenal insufficiency / stress-dose steroids", ["adrenal insufficiency", "Addison", "Addison's disease", "hypocortisolism", "chronic steroid", "chronic steroids", "chronic steroid use", "stress-dose steroid", "stress-dose steroids", "stress dose hydrocortisone"], false, { suppressIf: ["onc-adrenal"] }),
+    T("liver", "Liver (cirrhosis)", ["cirrhosis", "cirrhotic", "decompensated liver", "spontaneous bacterial peritonitis", "hepatic encephalopathy", "esophageal varices", "oesophageal varices", "gastric varices", "variceal bleed", "variceal bleeding"], false, {
+      rx: [/(?<![A-Za-z0-9])(?<!malignant\s+)ascites(?![A-Za-z0-9])/gi,
+        /(?<![A-Za-z0-9])SBP(?![A-Za-z0-9])(?!\s*(?:[:=<>\u2264\u2265~\u2193\u2191(\d]|of\b|was\b|is\b|up\b|down\b|drop|low\b|high\b|goal\b|target\b|mmhg))/g] }),
+    T("acs", "NSTEMI (ACS)", ["NSTEMI", "STEMI", "acute coronary syndrome", "unstable angina", "troponin elevation", "elevated troponin", "raised troponin"], true),
+    T("chf", "Heart failure (CHF)", ["heart failure", "CHF", "HFrEF", "HFpEF", "decompensated heart failure", "acute pulmonary edema", "acute pulmonary oedema", "flash pulmonary edema"], false),
+    T("seizure", "Seizure", ["seizure", "seizures", "epilepsy", "epileptic", "convulsion", "convulsions"], false),
+    T("seizure", "Seizure \u203a Status epilepticus", ["status epilepticus"], true, { suffix: "-status" }),
+    T("sbo", "Small bowel obstruction (SBO)", ["small bowel obstruction", "small-bowel obstruction", "SBO", "ileus", "volvulus"], false),
+    T("ibd", "IBD flowsheet (Crohn/UC)", ["Crohn", "ulcerative colitis", "IBD flare"], false)
   ];
 
   var esc = function (s) { return String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); };
@@ -103,6 +124,14 @@
         if (m[0].length === 0) re.lastIndex++;
       }
     }
+    var xs = link.rx || [];   // extra regexes (own boundaries, whole match = the word); same negation filter
+    for (var j = 0; j < xs.length; j++) {
+      var rx = xs[j], r; rx.lastIndex = 0;
+      while ((r = rx.exec(text))) {
+        if (!negated(text, r.index, r.index + r[0].length, link.strict)) { rx.lastIndex = 0; return r[0]; }
+        if (r[0].length === 0) rx.lastIndex++;
+      }
+    }
     return "";
   }
 
@@ -111,6 +140,8 @@
     text = String(text == null ? "" : text); if (!text.trim()) return [];
     var out = [];
     (links || MODULE_DEEP_LINKS).forEach(function (l) { var k = hit(text, l); if (k) out.push({ link: l, kw: k }); });
+    var have = {}; out.forEach(function (o) { have[o.link.id] = 1; });
+    out = out.filter(function (o) { return !(o.link.suppressIf || []).some(function (id) { return have[id]; }); });   // e.g. adrenal tab steps aside when the crisis card matched
     return out.sort(function (a, b) { return (b.link.urgent ? 1 : 0) - (a.link.urgent ? 1 : 0); });
   }
   var byId = function (id) { return MODULE_DEEP_LINKS.filter(function (l) { return l.id === id; })[0] || null; };
