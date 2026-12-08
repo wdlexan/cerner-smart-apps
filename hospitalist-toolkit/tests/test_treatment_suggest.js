@@ -127,4 +127,24 @@ r = ai({ text: "No adrenal insufficiency." });
 ok("negated mention -> nothing", !r.some((x) => /^ai-/.test(x.key)));
 ok("note line is the bare label (no prefix, no pills)", TX.noteLine(find(ai({ gcHist: "Prednisone", vitals: { sbp: 88 } }), "ai-iv-hydrocortisone")) === "- " + IV);
 console.log(fail ? "\n" + fail + " FAILED" : "\nall passed");
+
+// ---- hypokalemia (shared with the Electrolytes tab generator) ----
+{
+  const hk = (l) => l.filter((x) => /^hypok-/.test(x.key));
+  let r = TX.suggest({ meds: [], labs: [lab("Potassium", 2.8)], vitals: {}, text: "Admission: hypokalemia, vomiting" });
+  let h = hk(r);
+  ok("hypoK: lab K 2.8 + word -> NOW items present", h.some((x) => x.group === "HYPOKALEMIA (NOW)"), keys(r));
+  ok("hypoK: ALSO group present", h.some((x) => x.group === "HYPOKALEMIA (ALSO)"));
+  ok("hypoK: no duplicate action lines when lab AND word both fire", new Set(h.map((x) => x.action)).size === h.length);
+  ok("hypoK: both pills on one item", h[0].why.length === 2 && pills(h[0]).includes("K+ 2.8"));
+  ok("hypoK: no 'Treat:' and no parentheses in actions", h.every((x) => !/Treat:|[()]/.test(x.action)), h.map((x) => x.action));
+  ok("hypoK: note line is plain bullet", TX.noteLine(h[0]) === "- " + h[0].action);
+  ok("hypoK: K-Dur / KCl dosing present", h.some((x) => /K-Dur|KCl/.test(x.action)));
+  r = TX.suggest({ meds: [], labs: [lab("Potassium", 3.2)], vitals: {}, text: "" });
+  ok("hypoK: lab alone (K 3.2) fires", hk(r).length > 0);
+  r = TX.suggest({ meds: [], labs: [], vitals: {}, text: "Hypokalemia on admission" });
+  ok("hypoK: word alone fires", hk(r).length > 0 && hk(r)[0].why.length === 1);
+  r = TX.suggest({ meds: [], labs: [lab("Potassium", 4.1)], vitals: {}, text: "no hypokalemia" });
+  ok("hypoK: normal K + negated word does not fire", hk(r).length === 0);
+}
 process.exit(fail ? 1 : 0);

@@ -7,10 +7,11 @@
 (function(root){
 'use strict';
 if(!root.TS&&typeof require==='function'){try{require('./test-suggest.js');}catch(e){}}
+if(!root.LytesRules&&typeof require==='function'){try{root.LytesRules=require('../tools/lytes/rules.js');}catch(e){}}
 if(!root.AcidBase&&typeof require==='function'){try{require('./acid-base-engine.js');}catch(e){}}
 var TS=root.TS;
-var G={endo:'Endocrine & steroids',meds:'Medication holds & renal adjustments',fluids:'Fluids, sepsis & electrolytes',resp:'Respiratory & antimicrobials',card:'Cardiac & VTE prophylaxis',dem:'Dementia / delirium',acid:'ACID-BASE & ELECTROLYTES'};
-var GROUPS=[G.meds,G.fluids,G.resp,G.card,G.endo,G.dem,G.acid];
+var G={endo:'Endocrine & steroids',meds:'Medication holds & renal adjustments',fluids:'Fluids, sepsis & electrolytes',resp:'Respiratory & antimicrobials',card:'Cardiac & VTE prophylaxis',dem:'Dementia / delirium',acid:'ACID-BASE & ELECTROLYTES',hk:'HYPOKALEMIA (NOW)',hkAlso:'HYPOKALEMIA (ALSO)'};
+var GROUPS=[G.meds,G.fluids,G.resp,G.card,G.endo,G.dem,G.acid,G.hk,G.hkAlso];
 function num(v){var x=parseFloat(String(v==null?'':v).replace(/^[<>]=?/,''));return isNaN(x)?null:x;}
 function has(t,re){return TS?TS.has(t,re):re.test(String(t||''));}
 function last(s){return s&&s.length?s[s.length-1]:null;}
@@ -96,6 +97,23 @@ function suggest(ctx){
   // ---- Acid-base: js/acid-base-engine.js (window.AcidBase): labs + a fresh manual result from the Acid-Base tab (ctx.abManual); clean action text, group "ACID-BASE & ELECTROLYTES"
   try{var ABE=root.AcidBase;if(ABE){var abr=ABE.analyzeFromLabList(labs,{text:text,manual:ctx.abManual,aki:!!(renalLow||crRise)});
     abr.suggestedTreatments.forEach(function(t){add(t.key,G.acid,t.action,t.why.map(function(w){return pill(w.t,w.amb);}));});}}catch(e){}
+  // ---- Hypokalemia: K < 3.5 mmol/L (labs) or "hypokalemia" in the notes. One set of items however many triggers fire; the lines come from the Electrolytes tab generator (tools/lytes/rules.js treatment()).
+  // NOW items = the tab's "now" tier; ALSO items = its "also" tier (deficit estimate, diuretic, hidden-loss pearls). Note text has no "Treat:" prefix and no parentheses.
+  try{var LR2=root.LytesRules,KL=last(TS.series(labs,'k')),kLow=KL&&KL.v<3.5,kTxt=has(text+'\n'+pm,/\bhypokal(?:a)?emi[ac]\b/);
+    if(LR2&&(kLow||kTxt)){
+      var wk=[];if(kLow)wk.push(pill('K+ '+KL.v,true));if(kTxt)wk.push(pill('Hypokalemia (notes)',false));
+      var mgL=last((labs||[]).filter(function(l){return l&&/^magnesium\b/i.test(String(l.name||'').trim())&&num(l.value)!=null;}).map(function(l){return {v:num(l.value)};})),
+          sx={npo:has(text,/\b(NPO|nil per os|unable to (?:take|swallow)[^.\n]{0,15}(?:PO|oral|pills))\b/),dialysis:has(text+'\n'+pm,/\b(dialysis|hemodialysis|haemodialysis)\b/)},
+          kv={K:kLow?KL.v:null,Mg:mgL?mgL.v:null,eGFR:egfr,creatinine:CR?CR.v:null,age:num(ctx.age),sex:/^F/i.test(ctx.sex||'')?'female':/^M/i.test(ctx.sex||'')?'male':null},
+          kg=kLow?LR2.gradeK(KL.v,sx):{sev:1,key:'hypoK'},
+          lm=LR2.classifyMeds(meds),lp=LR2.classifyProblems([text,pm]);
+      if(sx.dialysis&&!lp.dialysis.length)lp.dialysis.push('dialysis');
+      var seen={};
+      LR2.treatment('hypoK',kg.sev,kv,sx,lm,lp).forEach(function(t,i){
+        if(t.tier==='next')return;
+        var a=String(t.text).replace(/^\s*Treat:\s*/i,'').replace(/\s*\([^()]*\)/g,'').replace(/\s+([.,;:])/g,'$1').replace(/\s+/g,' ').trim();
+        if(!a||seen[a])return;seen[a]=1;
+        add('hypok-'+t.tier+'-'+i,t.tier==='now'?G.hk:G.hkAlso,a,wk);});}}catch(e){}
   // ---- Dementia / cognitive decline / delirium (same trigger as the workup rules in js/test-suggest.js); action text only, no prefix or rationale in the note line
   if(TS.DEM_RE&&has(text+'\n'+pm,TS.DEM_RE)){
     add('dem-hold-deliriogenic',G.dem,'Review & hold deliriogenic meds (anticholinergics, benzodiazepines, sedatives)',[pill('Dementia / delirium',false)]);
