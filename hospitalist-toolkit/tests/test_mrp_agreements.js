@@ -99,5 +99,30 @@ eq("insert ed includes gates", M.insertText("ed", ed, "VGH").includes("[X] K < 2
 eq("banner escapes + button", M.bannerHtml(M.evaluate({ text: "anorexia K 2.4" }, "VGH"), true).includes("mrpInsert('ed')"), true);
 eq("empty banner", M.bannerHtml({ site: "VGH", matches: [] }, false).includes("Paste an admission note"), true);
 eq("no PHI fields in output keys", Object.keys(ed).sort(), ["alerts", "badge", "badgeInfo", "consult", "contacts", "gates", "id", "lists", "mrp", "name", "reasons"]);
+// OB / Gyne false-positive audit
+{
+  const ob = (t, o) => { const r = M.evaluate(Object.assign({ text: t }, o || {}), "VGH", MON).matches.find(m => m.id === "ob"); return r || null; };
+  eq("obstruction / obese / obtain / rapid / lipid / blood gas / GA anesthesia: no OB", ["small bowel obstruction, obese, obtain labs, rapid AF, lipid panel, blood gas, GA", "obstructive sleep apnea, rapid response, lipids, general anesthesia GA"].map(t => ob(t)), [null, null]);
+  eq("ectopic beats / gynecomastia / ROM: no OB", ob("frequent ectopic beats, gynecomastia, full ROM of the knee, from the ED"), null);
+  eq("PVC contractions with pregnancy word absent: no OB", ob("premature ventricular contractions"), null);
+  eq("no vaginal bleeding", ob("55 F, abdominal pain, no vaginal bleeding"), null);
+  eq("denies vaginal bleeding", ob("denies vaginal bleeding or discharge"), null);
+  eq("pregnancy test negative", ob("urine pregnancy test negative, abdominal pain"), null);
+  eq("negative pregnancy test", ob("negative pregnancy test, cramping"), null);
+  eq("b-hCG negative", ob("b-hCG negative"), null);
+  eq("not pregnant", ob("she is not pregnant"), null);
+  eq("remote hysterectomy", ob("remote hysterectomy, now UTI"), null);
+  eq("TAH-BSO years ago", ob("s/p TAH-BSO 10 years ago for fibroids; gynecologic history otherwise nil"), null);
+  eq("history of pregnancies", ob("history of 3 pregnancies, pneumonia"), null);
+  eq("male patient: no OB / Gyne", [ob("68 y/o male, vaginal bleeding? gynecology consult"), ob("pregnant 28 weeks", { sex: "M" })], [null, null]);
+  eq("age > 55 without an active phrase: no pregnancy trigger", ob("62 y/o female, G2P2, history of pregnancy complications"), null);
+  eq("age > 55 with explicit active pregnancy still fires", !!ob("58 y/o female, currently pregnant at 12 weeks", {}), true);
+  eq("postmenopausal bleeding (> 55) still reaches Gyne", ob("70 y/o female with vaginal bleeding").badge, "conditional");
+  eq("true pregnancy still fires with GA", ob("G2P1 pregnant 28 weeks with vaginal bleeding").badge, "redirect");
+  eq("GA must be pregnancy-linked: GA 28 w/o pregnancy words", ob("GA 28"), null);
+  const w = ob("32 y/o female, pregnant 28 weeks with vaginal bleeding, ROM unknown").reasons.join(" | ");
+  eq("reasons print the matched snippet", /Matched "pregnant" in note: ".*pregnant 28 weeks/.test(w), true);
+  eq("Why panel shows the snippet", M.bannerHtml(M.evaluate({ text: "pregnant 28 weeks with vaginal bleeding" }, "VGH"), true).includes("Matched &quot;pregnant&quot;") || M.bannerHtml(M.evaluate({ text: "pregnant 28 weeks with vaginal bleeding" }, "VGH"), true).includes("Matched \"pregnant\""), true);
+}
 console.log(fail ? fail + " FAILED" : "all passed");
 process.exit(fail ? 1 : 0);

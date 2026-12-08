@@ -201,7 +201,7 @@ table.mt tr.mchg td{background:#fdecea}
 <script src="../../js/escalation-ui.js?v=20261204y"></script>
 <script src="../../js/decline-rules.js?v=20261208d"></script>
 <script src="../../js/decline-watch.js?v=20261208d"></script>
-<script src="../../js/mrp-agreements.js?v=20261207m"></script>
+<script src="../../js/mrp-agreements.js?v=20261208h"></script>
 <script src="../../js/lab-reference.js?v=20261206h"></script>
 <script src="../../js/bcx-stewardship.js?v=20261206c"></script>
 <script src="../../js/elos.js?v=20261204g"></script>
@@ -4454,7 +4454,7 @@ if(window.MRP){(function(){
     return ((fd&&fd.observations)||[]).map(o=>{const nm=(o.code&&(o.code.text||(o.code.coding&&o.code.coding[0]&&o.code.coding[0].display)))||'',v=o.valueQuantity&&o.valueQuantity.value,t=Date.parse(o.effectiveDateTime||'');
       if(!nm||v==null||(isFinite(t)&&t<cut))return null;return {name:nm,value:v};}).filter(Boolean);}catch(e){return [];}}
   async function compute(){const p=curP();if(!p)return null;const a=p.admission||{},text=[p.reason,a.raw,a.oneLiner].filter(Boolean).join('\n');
-    return {id:p.id,site,has:!!text.trim(),res:MRP.evaluate({text,labs:await chartLabs(p)},site,new Date())};}
+    return {id:p.id,site,has:!!text.trim(),res:MRP.evaluate({text,labs:await chartLabs(p),sex:p.sex,age:p.age},site,new Date())};}
   function bannerNow(){const p=curP();if(!cache||!p||cache.id!==p.id||cache.site!==site)return '';let h=MRP.bannerHtml(cache.res,cache.has);if(!bnOpen)h=h.replace('class="mrp-bn" open','class="mrp-bn"');return h;}
   function paint(){const h=bannerNow();document.querySelectorAll('.mrp-host').forEach(e=>{e.innerHTML=h;});}
   function refresh(delay){clearTimeout(timer);timer=setTimeout(async()=>{try{cache=await compute();paint();}catch(e){console.error(e);}},delay==null?300:delay);}

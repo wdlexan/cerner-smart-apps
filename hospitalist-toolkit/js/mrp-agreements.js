@@ -230,18 +230,52 @@
         if (!out.length) out = textVals(text, key);   /* chart first; note text only as fallback */
         return (cache[key] = { v: out, min: out.length ? Math.min.apply(null, out) : null, max: out.length ? Math.max.apply(null, out) : null });
       },
+      /* patient sex: input.sex first, then the note ("45 y/o female", "52M", "Sex: F"); null = unknown */
+      sex: function () {
+        var sx = String((input && input.sex) || "").trim();
+        if (/^(?:m|male|man)$/i.test(sx)) return "M"; if (/^(?:f|female|woman)$/i.test(sx)) return "F";
+        var m = /\b(?:sex|gender)\s*[:=]\s*(male|female|M|F)\b/i.exec(text) || /\b\d{1,3}\s*(?:-?\s*year[- ]old|y\.?o\.?|yr[- ]old|y\/o)\s*,?\s*(male|female|man|woman)\b/i.exec(text) || /\b\d{2,3}\s?(M|F)\b(?!\w)/.exec(text);
+        if (!m) return null; return /^(?:m|male|man)$/i.test(m[1]) ? "M" : "F";
+      },
+      /* OB / Gyne matcher: whole-word match (give case-sensitive abbreviations their own non-/i regex), skipped when negated before or after ("no vaginal bleeding", "pregnancy test negative",
+         "hCG neg", "not pregnant"), or historical (remote / prior / s/p / "years ago" with a surgery or birth word). Returns { text, snippet } for the first live match, else null. */
+      obFind: function (res) {
+        var list = res instanceof RegExp ? [res] : res;
+        for (var i = 0; i < list.length; i++) {
+          var re = list[i], g = new RegExp(re.source, re.flags.indexOf("g") < 0 ? re.flags + "g" : re.flags), m;
+          while ((m = g.exec(text))) {
+            var a = m.index, b = a + m[0].length;
+            var ss = Math.max(text.lastIndexOf(".", a - 1), text.lastIndexOf("\n", a - 1), text.lastIndexOf(";", a - 1)) + 1, se = text.slice(b).search(/[.;\n]/); se = se < 0 ? text.length : b + se;
+            var sent = text.slice(ss, se), pre = text.slice(Math.max(ss, a - 45), a), post = text.slice(b, Math.min(se, b + 45));
+            var neg = /\b(no|denies|denied|without|negative for|negative|neg|nil|not|never|ruled out|r\/o|resolved|excluded)\b[^,]*$/i.test(pre) && !/\bbut\b/i.test(pre)
+              || /^\s*[:=\-]?\s*(?:\(?\s*)(?:neg(?:ative)?|none|nil|absent|resolved|not (?:detected|present)|no\b)/i.test(post)
+              || /\b(?:pregnancy|hcg|b-?hcg|β-?hcg|urine hcg)\b[^.;\n]{0,20}\b(?:neg(?:ative)?|not detected|-ve)\b/i.test(sent)
+              || /\bnot\s+(?:currently\s+)?pregnant\b|\bnon-?pregnant\b|\bno\s+(?:known\s+)?pregnancy\b/i.test(sent);
+            var hist = /\b(remote|prior|previous|previously|past|history of|hx of|h\/o|s\/p|status post|years? ago|yrs? ago|decades? ago|in (?:19|20)\d\d)\b/i.test(sent)
+              && /\b(hysterectomy|TAH|BSO|TAH-?BSO|oophorectomy|salpingectomy|cesarean|caesarean|c-?section|D&C|tubal ligation|pregnan\w*|deliver\w*|postpartum|ectopic|gyn\w*|vaginal bleeding|PID)\b/i.test(sent)
+              && !/\b(currently|now|today|presents? with|admitted with|active)\b/i.test(sent);
+            if (/^\s*(?:history|hx)\b/i.test(post)) hist = true;   /* "gynecologic history ..." / "pregnancy history" is background, not an active problem */
+            if (!neg && !hist) { var from = Math.max(0, a - 30), to = Math.min(text.length, b + 30);
+              return { text: m[0], snippet: (from > 0 ? "..." : "") + text.slice(from, to).replace(/\s+/g, " ").trim() + (to < text.length ? "..." : "") }; }
+            if (m[0].length === 0) g.lastIndex++;
+          }
+        }
+        return null;
+      },
       age: function () {
+        var ia = input && parseFloat(input.age); if (isFinite(ia) && ia >= 0 && ia <= 120) return Math.floor(ia);
         var m = /\b(\d{1,3})\s*(?:-?\s*year[- ]old|y\.?o\.?\b|yr[- ]old|y\/o)/i.exec(text) || /\bage[\s:]+(\d{1,3})\b/i.exec(text) || /\b(\d{2})\s?(?:M|F)\b(?!\w)/.exec(text);
         var n = m ? parseInt(m[1], 10) : null;
         return n != null && n >= 0 && n <= 120 ? n : null;
       },
-      ga: function () {
-        var re = /(?:\bGA\b[\s:]*|gestation(?:al age)?[\s:]*(?:of)?\s*)?\b(\d{1,2})(?:\s*\+\s*\d)?\s*(?:wks?|weeks?)\b/gi, m, best = null;
-        var ctxOk = /\b(pregnan\w*|gravida|G\d+\s*P\d+|gestation\w*|\bGA\b|antepartum|obstetric\w*|MFM|\bOB\b)/i.test(text);
-        if (!ctxOk) return null;
-        while ((m = re.exec(text))) { var n = parseInt(m[1], 10); if (n >= 4 && n <= 44) { best = n; break; } }
-        if (best == null) { var g = /\bGA\b[\s:]*(\d{1,2})\b/i.exec(text); if (g) best = parseInt(g[1], 10); }
-        return best;
+      ga: function () { var g = ctx.gaInfo(); return g ? g.n : null; },
+      /* gestational age, only with a live pregnancy phrase in the note; "GA" must be upper case and followed by a number ("GA 28 wks", "GA: 28+3"), so "GA" = general anesthesia / blood gas never counts */
+      gaInfo: function () {
+        if (!ctx.obFind(/\b(?:pregnan\w*|gestation\w*|antepartum|obstetric\w*|intrauterine pregnancy)\b/i) && !ctx.obFind(/\b(?:MFM|IUP)\b/)) return null;
+        var forms = [/\b(?:gestation(?:al age)?|pregnant)\b[^.\n]{0,25}?\b(\d{1,2})(?:\s*\+\s*\d)?\s*(?:wks?|weeks?)\b/i, /\b(\d{1,2})(?:\s*\+\s*\d)?\s*(?:wks?|weeks?)\s*(?:pregnant|gestation(?:al)?|GA)\b/i, /\bGA\b[\s:]*(?:of\s*)?(\d{1,2})(?:\s*\+\s*\d)?\b/, /\b(\d{1,2})(?:\s*\+\s*\d)?\s*(?:wks?|weeks?)\b/i];
+        for (var i = 0; i < forms.length; i++) { var m = forms[i].exec(text); if (m) { var n = parseInt(m[1], 10); if (n >= 4 && n <= 44) { var f = Math.max(0, m.index - 20), t = Math.min(text.length, m.index + m[0].length + 20); return { n: n, snippet: "..." + text.slice(f, t).replace(/\s+/g, " ").trim() + "..." }; } }
+        }
+        return null;
       }
     };
     return ctx;
@@ -299,13 +333,21 @@
   };
 
   EVAL.ob = function (c) {
-    var ga = c.ga();
-    var preg = ga != null || c.has(/\b(pregnan\w*|gravida|G\d+\s*P\d+|gestation\w*|antepartum|postpartum|obstetric\w*|MFM|PPROM)\b/i);
-    var gyne = c.has(/\b(gyn[ae]\w*|vaginal bleeding|ectopic|ovarian torsion|pelvic inflammatory)\b/i);
+    /* gates first: no OB / Gyne rule on a male patient; active pregnancy / OB triggers need an explicit active-pregnancy phrase when older than 55 */
+    if (c.sex() === "M") return null;
+    var age = c.age(), ACTIVE = /\b(?:currently pregnant|is pregnant|\d{1,2}\s*(?:wks?|weeks?)\s*(?:pregnant|gestation\w*)|gestational age|intrauterine pregnancy|positive (?:urine )?(?:pregnancy test|b-?hCG|hCG))\b|\bEDD\b|\bIUP\b|\bGA\b[\s:]*\d/;
+    var gi = c.gaInfo(), ga = gi ? gi.n : null;
+    var pregHit = c.obFind([/\b(?:pregnan\w*|gestation\w*|antepartum|postpartum|obstetric\w*|intrauterine pregnancy|ectopic pregnancy)\b/i, /\b(?:MFM|PPROM|IUP)\b/]);
+    if (!pregHit && gi) pregHit = { text: "GA " + gi.n + " wks", snippet: gi.snippet };
+    if (pregHit && age != null && age > 55 && !ACTIVE.test(c.text)) pregHit = null;   /* > 55 y: only an explicit active pregnancy / gestation phrase */
+    var preg = !!pregHit;
+    var gyneHit = c.obFind([/\b(?:gyn[ae]c(?:ology|ologic(?:al)?|ologist)|gyne|gyn|vaginal bleeding|ovarian torsion|pelvic inflammatory(?: disease)?)\b/i, /\bPID\b/]);
+    var gyne = !!gyneHit;
     if (!preg && !gyne) return null;
+    var snip = (preg ? pregHit : gyneHit), why = 'Matched "' + snip.text + '" in note: "' + snip.snippet + '"';
     var m;
     if (preg) {
-      var prob = c.has(/\b(labou?r|contractions|vaginal bleeding|bleeding PV|per vaginam|fluid leak\w*|leaking (?:of )?fluid|PPROM|SROM|rupture of membranes|gush of fluid|ROM\b)/i);
+      var prob = !!(c.obFind(/\b(?:labou?r|(?<!ventricular |atrial |premature |muscle )contractions|vaginal bleeding|bleeding PV|per vaginam|fluid leak\w*|leaking (?:of )?fluid|rupture of membranes|gush of fluid)\b/i) || c.obFind(/\b(?:PPROM|SROM|PROM)\b/));
       var thr = c.site === "RJH" ? 22 : 20;
       if (ga != null && ga > thr && prob) {
         m = mk("ob", "redirect", "Redirect to VGH LDR", "OB / MFM");
@@ -325,6 +367,8 @@
       m = mk("ob", "conditional", "Gynecology consult", "Gyne (pager 236-896-0508)");
       m.reasons.push("Gynecology problem: Gyne pager 236-896-0508 (RJH / VGH / San Pen).");
     }
+    m.reasons.push(why);   /* the exact note text that triggered this match */
+    if (preg && gyne && gyneHit !== snip) m.reasons.push('Also matched "' + gyneHit.text + '" in note: "' + gyneHit.snippet + '"');
     if (c.has(/\b(outpatient|non-?urgent|clinic referral)\b/i)) m.alerts.push("Non-urgent outpatient OB: fax CFAU 250-727-4441.");
     return m;
   };
