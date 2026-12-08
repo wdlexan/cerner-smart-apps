@@ -7,6 +7,8 @@
      dk      data-k of a <details> to open (Oncology emergency cards)
      action/arg  extra step inside the tool (guideline -> opens that guideline in the drawer)
      params  extra address parameters for the tool page (Cryoneurolysis: problem=spas|kneeoa|hipfx)
+     tpl     optional diagnosis-template id (js/diagnosis-templates.js): the notebook also loads that template into today's note when the pill is clicked (once)
+     strict  optional: "rule out X", "r/o X" and "? X" count as negated for this link (default: only ruled-out-later wording is)
    Keywords of 3 capital letters or fewer (PE, TLS, AKI, DKA, SVC ...) match in that exact case only; longer ones ignore case.
    Negation: "no X", "not X", "without X", "denies X", "negative for X", "absence of X", "X ruled out / excluded / negative / absent", and "r/o X" when X is later ruled out.
    Navigation aid only; keywords are not diagnostic criteria. */
@@ -59,6 +61,8 @@
     T("withdrawal", "Withdrawal (alcohol, opioids\u2026)", ["CIWA", "alcohol withdrawal", "withdrawal seizure", "delirium tremens", "opioid withdrawal"], true),
     T("stroke", "Stroke follow-up", ["stroke", "CVA", "cerebral infarct", "ischemic stroke", "ischaemic stroke", "TIA"], false),
     T("aki", "AKI tool", ["AKI", "acute kidney injury"], false, { suffix: "-tool" }),
+    // Peritoneal carcinomatosis: opens the pc tab and loads the peritoneal_carcinomatosis template (same keywords as that template; "rule out" / "r/o" / "?" mentions do not count)
+    { id: "tool-pc", label: "Peritoneal Carcinomatosis", tool: "pc", tab: "", q: "", tpl: "peritoneal_carcinomatosis", strict: true, urgent: false, kw: ["peritoneal carcinomatosis", "peritoneal metastases", "omental caking", "malignant ascites"] },
     T("af", "AF (acute illness)", ["atrial fibrillation", "AFib", "rapid AF", "atrial flutter"], false),
     T("calc", "Calculators \u203a CHA\u2082DS\u2082-VASc", ["CHA2DS2-VASc", "CHADS-VASc", "HAS-BLED"], false, { suffix: "-chads", q: "CHA2DS2-VASc" })
   ];
@@ -76,7 +80,7 @@
   var POST_NEG = /^[\s,)\]-]*(?:was |is |has been |were |now )?(?:ruled out|excluded|negative|neg\b|absent|not (?:seen|present|suspected|found|likely)|r\/o'?d)/i;
   var POST_RO = /\b(?:ruled out|excluded|negative|r\/o'?d)\b/i;
 
-  function negated(text, start, end) {
+  function negated(text, start, end, strict) {
     var b = Math.max(text.lastIndexOf(".", start), text.lastIndexOf(";", start), text.lastIndexOf(":", start), text.lastIndexOf("\n", start), text.lastIndexOf("!", start), text.lastIndexOf("?", start));
     var pre = text.slice(b + 1, start), cut = /\b(?:but|however|although|except|though)\b/ig, m, last = -1; while ((m = cut.exec(pre))) last = m.index + m[0].length;
     if (last >= 0) pre = pre.slice(last);   // a new clause after "but"
@@ -85,6 +89,7 @@
     if (PRE_NEG.test(pre)) return true;
     if (POST_NEG.test(after)) return true;
     if (PRE_RO.test(pre) && POST_RO.test(after)) return true;
+    if (strict && (PRE_RO.test(pre) || /\?\s*$/.test(text.slice(Math.max(0, start - 6), start)))) return true;   // strict links: "rule out X" / "r/o X" / "? X"
     return false;
   }
 
@@ -94,7 +99,7 @@
       re.lastIndex = 0;
       while ((m = re.exec(text))) {
         var s = m.index + m[1].length, e = s + m[2].length;
-        if (!negated(text, s, e)) return link.kw[i];
+        if (!negated(text, s, e, link.strict)) return link.kw[i];
         if (m[0].length === 0) re.lastIndex++;
       }
     }

@@ -28,5 +28,11 @@ ok(ids("known DKA; no TLS").join() === "gl-dka", "only the non-negated one");
 ok(!ids("hope pending").length && !ids("the pe was reviewed").includes("gl-pe") && !ids("PEEP 8 and TLSX").length, "whole word, short acronyms exact case");
 ok(ids("Pulmonary Embolism").includes("gl-pe"), "long keyword ignores case");
 ok(ML.scan("DKA and febrile neutropenia")[0].link.urgent, "urgent first");
+// Peritoneal carcinomatosis -> pc tab + template
+["peritoneal carcinomatosis", "peritoneal metastases", "omental caking", "malignant ascites"].forEach((k) => ok(ids("CT: " + k + " with ascites").includes("tool-pc"), "pc keyword " + k));
+const pcl = ML.byId("tool-pc"); ok(pcl && pcl.tool === "pc" && pcl.tpl === "peritoneal_carcinomatosis" && !pcl.urgent, "pc link target + template");
+["No peritoneal carcinomatosis on CT", "rule out peritoneal carcinomatosis", "r/o omental caking", "? malignant ascites", "without peritoneal metastases", "peritoneal carcinomatosis was ruled out", "Plan: rule out peritoneal carcinomatosis."].forEach((t) => ok(!ids(t).includes("tool-pc"), "pc negated: " + t));
+ok(ids("PMHx: no peritoneal carcinomatosis.\nA&P: 1. Peritoneal carcinomatosis, for paracentesis").includes("tool-pc"), "negated in one section, confirmed in another");
+ok(ids("r/o PE").includes("gl-pe"), "strict negation is per link: r/o PE still suggests PE");
 ok(ML.MODULE_DEEP_LINKS.every((l) => l.id && l.label && l.tool && l.kw.length), "registry shape");
 console.log("test_module_links.js: " + n + " checks passed (" + ML.MODULE_DEEP_LINKS.length + " links)");

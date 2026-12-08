@@ -171,7 +171,7 @@ table.mt tr.mchg td{background:#fdecea}
 <script src="../../js/diagnosis-templates.js?v=20261207n"></script>
 <script src="../../js/usage-learning.js?v=20261203zs"></script>
 <script src="../../js/oe-handoff.js?v=20261203zs"></script>
-<script src="../../js/module-deep-links.js?v=20261203zu"></script>
+<script src="../../js/module-deep-links.js?v=20261207n"></script>
 <script src="../../js/tests-lines.js?v=20261203zx"></script>
 <script src="../../js/paste-router.js?v=20261203zy"></script>
 <script src="../../js/hah-pathways.js?v=20261207l"></script>
@@ -1700,7 +1700,7 @@ function tplDdKey(e){const d=document.getElementById('tplSearchDropdown');if(e.k
   if(e.key==='Enter'){e.preventDefault();const on=it.find(x=>x.classList.contains('on'))||it[0];if(on)tplDdPick(on.dataset.id);else toast('No template named that — pick one from the list.');}}
 if(!window.__tplDdBound){window.__tplDdBound=true;document.addEventListener('mousedown',e=>{if(!e.target.closest||!e.target.closest('#tplSearchWrap'))tplDdClose();});}
 /* quick-launch button on a template pill (window.TEMPLATE_TOOLS in js/diagnosis-templates.js maps template id -> toolkit tab) */
-const tplToolBtn=t=>{const x=window.TEMPLATE_TOOLS&&window.TEMPLATE_TOOLS[t.id];return x?`<button type="button" class="tplcp no-print" title="Opens the ${esc(x.tool)} tab on this patient (chart labs, meds and the admission note are passed in)" onclick="tplOpenTool('${t.id}')">🫁 ${esc(x.label)}</button>`:'';};
+const tplToolBtn=t=>{const x=window.TEMPLATE_TOOLS&&window.TEMPLATE_TOOLS[t.id];return x?`<button type="button" class="tplcp no-print" title="Opens the ${esc(x.tool)} tab on this patient (chart labs, meds and the admission note are passed in)" onclick="tplOpenTool('${t.id}')">${x.icon||'🫁'} ${esc(x.label)}</button>`:'';};
 function tplOpenTool(id){const x=window.TEMPLATE_TOOLS&&window.TEMPLATE_TOOLS[id],p=curP();if(!x||!p)return;
   {const ae=document.activeElement;if(ae&&ae.dataset&&ae.dataset.b==='admission.raw')setP(p,'admission.raw',ae.value);}   // flush a half-typed admission note, then save so the tool reads the latest text from localStorage
   save();let r='Open the notebook inside the toolkit to use this tool.';
@@ -4716,7 +4716,7 @@ window.addEventListener('message',e=>{if(e.origin!==location.origin)return;const
    shows "🧭 Open: …" pills (urgent ones first, with a badge) in #tplbar and above Problems / PMHx / Admission. A click tells the shell (HT_OPEN_MODULE_LINK) to open the tab, section and highlight it. ---- */
 let MDL_MEMO={t:null,r:[]},MDL_T=null;
 function mdlText(p){const a=p.admission||{},ta=document.querySelector('[data-b="noteDraft.text"]');
-  return [(a.problems||[]).filter(x=>x.text&&x.status!=='Resolved').map(x=>x.text+'. '+(x.plan||'')).join('\n'),pmhxList(p).join('\n'),a.raw||'',ta&&ta.isConnected?ta.value:((p.noteDraft||{}).text||'')].join('\n\n');}
+  return [p.reason||'',a.oneLiner||'',a.summary||'',(a.problems||[]).filter(x=>x.text&&x.status!=='Resolved').map(x=>x.text+'. '+(x.plan||'')).join('\n'),pmhxList(p).join('\n'),a.raw||'',ta&&ta.isConnected?ta.value:((p.noteDraft||{}).text||'')].join('\n\n');}
 function mdlLinks(p){if(!window.HTModuleLinks)return [];const t=mdlText(p);if(MDL_MEMO.t!==t)MDL_MEMO={t,r:HTModuleLinks.scan(t)};return MDL_MEMO.r;}
 function mdlPills(p){const r=mdlLinks(p).slice(0,10),one=x=>{const l=x.link;return `<span class="mdlpill${l.urgent?' mdlurg':''}" title="${esc('Matched “'+x.kw+'” — opens the matching section')}"><button type="button" onclick="mdlOpen('${l.id}')">${l.urgent?'<b class="mdlbadge">URGENT</b>':''}🧭 Open: ${esc(l.label)}</button></span>`;};
   return {u:r.filter(x=>x.link.urgent).map(one).join(''),n:r.filter(x=>!x.link.urgent).map(one).join('')};}
@@ -4725,7 +4725,15 @@ function mdlRefresh(){const p=curP();if(!p||!window.HTModuleLinks)return;const m
   const hd=document.querySelector('#tplbar .tplhd');if(hd){const u0=tplUrgN(p),old=hd.querySelector('.tplurg');if(u0&&old)old.textContent=u0+' URGENT';else if(u0!==(old?1:0)||(!u0&&old))hd.outerHTML=tplHdHtml(p,(document.querySelectorAll('#tplbar .tplpill').length));}
   const u=document.getElementById('mdlUrgent'),n=document.getElementById('mdlPills');if(u&&u.innerHTML!==m.u)u.innerHTML=m.u;if(n&&n.innerHTML!==m.n)n.innerHTML=m.n;
   document.querySelectorAll('.mdlbar').forEach(b=>{const h=m.u+m.n;if(b.innerHTML!==h)b.innerHTML=h;});}
+/* a link with .tpl (e.g. Peritoneal Carcinomatosis) also loads that diagnosis template into today's note, once (skipped when its first line is already there) */
+async function mdlLoadTemplate(id){const t=tplAll().find(x=>x.id===id),p=curP();if(!t||!p)return;
+  const ta=document.querySelector('[data-b="noteDraft.text"]'),cur=ta&&ta.isConnected?ta.value:((p.noteDraft||{}).text||''),first=String(t.body||'').split('\n')[0].trim();
+  if(first&&cur.indexOf(first)>=0)return;
+  if(ta&&ta.isConnected){await tplInsert(id);return;}
+  const b=await tplBodyFor(t,p);p.noteDraft=p.noteDraft||{date:todayStr(),text:'',course:''};const t0=(p.noteDraft.text||'').replace(/\s+$/,'');
+  p.noteDraft.text=(t0?t0+'\n\n':'')+'# '+tplLabel(t)+':\n'+b.body;save();toast('Added the '+tplLabel(t)+' template to today\u2019s note draft; its suggested workup is in Suggested tests & workup.');}
 function mdlOpen(id){const l=window.HTModuleLinks&&HTModuleLinks.byId(id);if(!l)return;if(window.HTUsage)HTUsage.logSearchPick('mdl:'+id);
+  if(l.tpl&&typeof mdlLoadTemplate==='function'){try{mdlLoadTemplate(l.tpl);}catch(e){console.error(e);}}
   if(l.action==='guideline'&&typeof openGuideline==='function'){openGuideline(l.arg);return;}   // the guideline drawer lives in this page
   if(window.parent===window){toast('Open the Hospitalist Toolkit to follow this link.');return;}
   window.parent.postMessage({type:'HT_OPEN_MODULE_LINK',tool:l.tool,tab:l.tab||'',q:l.q||'',dk:l.dk||'',action:l.action||'',arg:l.arg||'',params:l.params||null},window.location.origin);}

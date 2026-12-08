@@ -895,7 +895,7 @@
   root.getAllTemplates = getAllTemplates; root.saveCustomTemplate = saveCustomTemplate; root.deleteCustomTemplate = deleteCustomTemplate;
   root.resetTemplateToDefault = resetTemplateToDefault; root.exportTemplatesJson = exportTemplatesJson; root.importTemplatesJson = importTemplatesJson;
   root.templateMentioned = templateMentioned;
-  root.TEMPLATE_TOOLS = { copd: { tool: "copd", label: "Open COPD Tool" } };   // template id -> toolkit tab the notebook's pill bar can open for the active patient
+  root.TEMPLATE_TOOLS = { copd: { tool: "copd", label: "Open COPD Tool" }, peritoneal_carcinomatosis: { tool: "pc", label: "Open Peritoneal Carcinomatosis App", icon: "\uD83E\uDDED" } };   // template id -> toolkit tab the notebook's pill bar can open for the active patient
   root.DIABETES_MEDS = DIABETES_MEDS; root.extractPatientContext = extractPatientContext; root.GDMT_CLASSES = GDMT_CLASSES; root.extractGdmtFromMeds = extractGdmtFromMeds; root.applyGdmtToBody = applyGdmtToBody;
   if (typeof module !== "undefined" && module.exports) module.exports = { templateMentioned, TEMPLATE_TOOLS: root.TEMPLATE_TOOLS, DIAGNOSIS_TEMPLATES, getAllTemplates, saveCustomTemplate, deleteCustomTemplate, resetTemplateToDefault, exportTemplatesJson, importTemplatesJson, TEMPLATES_KEY, DIABETES_MEDS, extractPatientContext, GDMT_CLASSES, extractGdmtFromMeds, applyGdmtToBody, populateTemplate, applyGeneralFill, countTemplateBlanks: countBlanks, CHF_SLOTS, PE_SLOTS, peContext, FN_GUIDE, masccAuto, masccScore, fnContext, MASCC_ITEMS, MASCC_BURDEN };
 })(typeof window !== "undefined" ? window : globalThis);
