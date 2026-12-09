@@ -24,7 +24,7 @@
   const echoReports = (p) => (p.imaging || []).filter((x) => x && (x.text || x.impression) && /\becho|\btte\b|\btee\b/i.test((x.exam || "") + " " + (x.mod || "")));
   /* Fingerprint of everything build() copies, so a tab can tell when labs/meds/notes were added in the notebook since the last copy */
   function sig(p) {
-    const a = p.admission || {}, s = JSON.stringify([p.id, p.name, p.age, p.sex, p.dob, p.phn, p.mrn, p.labs || [], a.meds || [], a.raw || "", (a.problems || []).map((x) => x && x.text), p.admitDate || "", (p.baseline && p.baseline.summary) || "", (p.ccDoctors || []).filter((d) => d && d.selected).map((d) => [d.name, d.role]), Array.isArray(p.pmhxList) ? p.pmhxList : null, (p.notes || []).map((n) => [n.date, n.text]), echoReports(p).map((x) => [x.date, x.exam, x.text])]);
+    const a = p.admission || {}, s = JSON.stringify([p.id, p.name, p.age, p.sex, p.dob, p.phn, p.mrn, p.labs || [], a.meds || [], a.raw || "", (a.problems || []).map((x) => x && x.text), p.admitDate || "", (p.baseline && p.baseline.summary) || "", (p.basics && p.basics.o2) || null, (p.rt && p.rt.on ? p.rt.note || "on" : ""), (p.ccDoctors || []).filter((d) => d && d.selected).map((d) => [d.name, d.role]), Array.isArray(p.pmhxList) ? p.pmhxList : null, (p.notes || []).map((n) => [n.date, n.text]), echoReports(p).map((x) => [x.date, x.exam, x.text])]);
     let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
     return (h >>> 0).toString(36) + "." + s.length;
   }
@@ -73,6 +73,8 @@
     if (Array.isArray(p.pmhxList) && p.pmhxList.length) push(X().docResource("Past Medical History:\n" + p.pmhxList.map((x) => "- " + x).join("\n"), Object.assign({}, ctx, { fileName: "Past Medical History (notebook)" }), Date.now()));   // PMHx tab of the notebook
     const bsum = (p.baseline && p.baseline.summary) || "";   // "Baseline & Social:" line from the notebook's Basics card (js/baseline-sdoh.js)
     if (bsum.trim()) push(X().docResource(bsum, Object.assign({}, ctx, { fileName: "Baseline & Social (notebook)" }), Date.now()));
+    const o2t = window.WardO2 ? [WardO2.line(p.basics && p.basics.o2), WardO2.rtLine(p.rt)].filter(Boolean).join("\n") : "";   // Oxygen + RT line (js/ward-o2.js), shared with the COPD tool
+    if (o2t) push(X().docResource(o2t, Object.assign({}, ctx, { fileName: "Oxygen and respiratory support (notebook)" }), Date.now()));
     const ccl = (p.ccDoctors || []).filter((d) => d && d.selected && d.name).map((d) => "Dr. " + String(d.name).replace(/^dr\.?\s*/i, "") + (d.role ? " (" + d.role + ")" : ""));   // Discharge CC tracker (js/cc-physicians.js)
     if (ccl.length) push(X().docResource("CC: " + ccl.join(", "), Object.assign({}, ctx, { fileName: "CC on discharge (notebook)" }), Date.now()));
     (p.notes || []).forEach((n, i) => { if ((n.text || "").trim()) push(X().docResource(n.text, Object.assign({}, ctx, { fileName: "Daily note " + (n.date || i + 1) }), n.date ? new Date(n.date + "T12:00:00").getTime() : null)); });

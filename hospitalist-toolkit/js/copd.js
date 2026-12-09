@@ -70,7 +70,8 @@
     return { ph: g(/\bpH\b[^\d\n]{0,12}(7\.\d{1,3})/i), pco2: g(/\b(?:pv?co2|pco2|co2)\b[^\d\n]{0,12}(\d{2,3}(?:\.\d)?)/i), hco3: g(/\b(?:hco3|bicarb(?:onate)?)\b[^\d\n]{0,12}(\d{1,2}(?:\.\d)?)/i),
       lactate: g(/\blactate\b[^\d\n]{0,12}(\d{1,2}(?:\.\d)?)/i), spo2: g(/\b(?:spo2|sat|o2 sat)\b[^\d\n]{0,12}(\d{2,3})/i) };
   }
-  function vbg(i) {
+  function vbg(i, tg) {
+    tg = tg || "88–92%"; const tgHi = parseFloat(String(tg).split("–")[1]) || 92;
     const ph = num(i.ph), pco2 = num(i.pco2), hco3 = num(i.hco3), lac = num(i.lactate), sp = num(i.spo2);
     const o = { flags: [], type: "", comp: "", acidosis: false, niv: false, lines: [] };
     if (ph == null && pco2 == null && hco3 == null) return o;
@@ -85,8 +86,8 @@
     o.acidosis = ph != null && ph < 7.35 && hyper; o.niv = o.acidosis;
     if (ph != null && ph < 7.35 && !hyper) o.flags.push("acidemia without hypercapnia: look for a metabolic cause" + (lac != null && lac > 2 ? " (lactate " + lac + ")" : ""));
     if (lac != null && lac > 2) o.flags.push("lactate " + lac);
-    if (o.acidosis) o.lines.push("pH < 7.35 with hypercapnia (acute hypercapnic acidosis): consider BiPAP / NIV, repeat gas in 1–2 h, target SpO2 88–92%.");
-    if (sp != null && sp > 92) o.lines.push("SpO2 " + sp + "% is above target: titrate oxygen down to 88–92% (avoid hyperoxia).");
+    if (o.acidosis) o.lines.push("pH < 7.35 with hypercapnia (acute hypercapnic acidosis): consider BiPAP / NIV, repeat gas in 1–2 h, target SpO2 " + tg + ".");
+    if (sp != null && sp > tgHi) o.lines.push("SpO2 " + sp + "% is above target: titrate oxygen down to " + tg + " (avoid hyperoxia).");
     o.lines.push("A venous gas cannot qualify a patient for BC home oxygen: an arterial gas (ABG) on room air is required.");
     return o;
   }
@@ -141,11 +142,11 @@
     if (!b.vax || (s.missingVax && s.missingVax.length)) pend.push("Vaccines due: " + ((s.missingVax && s.missingVax.length ? s.missingVax : VACCINES).join(", ")));
     if (!b.quit && s.smoker !== false) pend.push("QuitNow BC / NRT cessation support");
     const vbgTxt = v.ph != null || v.pco2 != null ? `VBG: pH ${f(v.ph)}, PvCO2 ${f(v.pco2)}, HCO3 ${f(v.hco3)} (${v.short || "[__]"})` : "VBG: [__]";
-    return { problemEntry: { title, status, summary, todos },
+    return { target: s.target || "88–92%", problemEntry: { title, status, summary, todos },
       dischargeChecklist: { medChanges: `${(s.reg && s.reg.regimen) || "[Recommended GOLD 2026 inhaler regimen]"} + Written COPD Action Plan (Prednisone 40 mg x 5d +/- sputum-guided antibiotic)`,
         homeOxygen: o2.label || "Home O2 not assessed", pendingLoops: pend,
         warningSigns: "Return to ED if worsening shortness of breath unrelieved by rescue inhaler, inability to speak full sentences, confusion/drowsiness (CO2 retention), fever, or chest pain." },
-      handoffNote: `COPD ${g.replace("GOLD ", "GOLD ")}${s.grp || "[_]"} | ${vbgTxt} | Keep SpO2 88–92% (avoid hyperoxia).` };
+      handoffNote: `COPD ${g.replace("GOLD ", "GOLD ")}${s.grp || "[_]"} | ${vbgTxt} | Keep SpO2 ${s.target || "88–92%"} (avoid hyperoxia).` };
   }
 
   /* ---------- write the notebook payload straight into a notebook patient (p.*), no message bridge ----------
@@ -176,8 +177,10 @@
     if (o2) o2.text = o2t; else d.custom.push({ text: o2t, done: false, src: "copd" }); added.push("Discharge: " + o2t);
     dc.pendingLoops.forEach((t) => { if (!d.custom.some((x) => x && key(x.text) === key(t))) { d.custom.push({ text: t, done: false, src: "copd" }); added.push("Discharge to-do: " + t); } });
     if (!d.ptWatch.some((x) => x && x.src === "copd")) { d.ptWatch.push({ text: dc.warningSigns, src: "copd" }); added.push("Discharge: warning signs"); }
-    const w = p.watch.find((x) => x && x.src === "copd"), wNew = { level: pe.status === "red" ? "High" : "Medium", item: payload.handoffNote, plan: "Keep SpO2 88–92%; if drowsy / confused or SpO2 target missed → VBG, consider BiPAP", src: "copd" };
+    const w = p.watch.find((x) => x && x.src === "copd"), wNew = { level: pe.status === "red" ? "High" : "Medium", item: payload.handoffNote, plan: "Keep SpO2 " + (payload.target || "88–92%") + "; if drowsy / confused or SpO2 target missed → VBG, consider BiPAP", src: "copd" };
     if (w) Object.assign(w, wNew); else p.watch.push(wNew); added.push("Handoff (Watch for / sign-out)");
+    { const o = (p.basics = p.basics || {}).o2 = Object.assign({ mode: "", lpm: "", venturi: "", flow: "", fio2: "", ipap: "", epap: "", bfio2: "", bmode: "Continuous", trach: "", target: "", targetSet: false }, p.basics.o2 || {});
+      if (!o.targetSet && !o.target) { o.target = "88-92"; added.push("Ward oxygen: target SpO2 88–92%"); } }
     p.copd = { syncedAt: Date.now(), added, inputs: inputs || (p.copd && p.copd.inputs) || null };
     return added;
   }

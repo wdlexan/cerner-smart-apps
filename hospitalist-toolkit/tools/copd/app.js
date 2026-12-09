@@ -24,14 +24,14 @@ function compute() {
   const grade = R.goldGrade(fev) || (num("goldN") != null ? num("goldN") : null), grp = R.group({ exac, mmrc: mm, cat }), obs = R.obstruction(ratio);
   const reg = R.regimen({ group: grp, eos, exacOnTriple: chk("exacOnTriple"), chronicBronchitis: chk("chronicBronchitis"), formerSmoker: chk("formerSmoker"), fev1pct: fev });
   reg.short = grp === "E" && eos != null && eos >= 300 ? "triple inhaler (LABA + LAMA + ICS)" : "LABA + LAMA inhaler";
-  const vin = { ph: num("ph"), pco2: num("pco2"), hco3: num("hco3"), lactate: num("lactate"), spo2: num("spo2") }, vb = Object.assign({}, vin, R.vbg(vin));
+  const vin = { ph: num("ph"), pco2: num("pco2"), hco3: num("hco3"), lactate: num("lactate"), spo2: num("spo2") }, vb = Object.assign({}, vin, R.vbg(vin, nbTargetText()));
   const bo = R.bode({ bmi: num("bmi"), fev1pct: fev, mmrc: mm, sixmwd: num("sixmwd") });
   const o2 = R.homeO2({ pao2: num("pao2"), chfPH: chk("chfph"), spo2Rest6: chk("spo2rest6"), ambDrop: chk("ambdrop"), ambMinutes: num("ambmin"), noctPct: num("noctpct"), noctHours: num("nocthrs"), osaCleared: chk("osa"), smokerUnsafe: chk("unsafe"), raWithin72h: chk("ra72") });
   const sp = vin.spo2, borderline = (sp != null && sp <= 92) || (num("pao2") != null && num("pao2") <= 65) || o2.qualifies || chk("ambdrop");
   const bundle = {}; R.BUNDLE.forEach(([k]) => { bundle[k] = chk("b-" + k); });
   const missingVax = R.VACCINES.filter((v, i) => !chk("v-" + i));
   const an = R.anthonisen({ dyspnea: chk("dysp"), sputumVol: chk("spvol"), purulence: chk("purul"), ventilated: chk("vent") });
-  const s = { today: today(), gradeN: grade, grp, fev1pct: fev, ratio, eos, bode: bo, vbg: vb, reg, o2, exacerbating: chk("exacerbating"), saNeeded: reg.sa, o2Borderline: borderline, bundle, missingVax, smoker: chk("smokerNow") ? true : undefined };
+  const s = { target: nbTargetText(), today: today(), gradeN: grade, grp, fev1pct: fev, ratio, eos, bode: bo, vbg: vb, reg, o2, exacerbating: chk("exacerbating"), saNeeded: reg.sa, o2Borderline: borderline, bundle, missingVax, smoker: chk("smokerNow") ? true : undefined };
   return { s, grade, grp, obs, reg, vb, bo, o2, an, payload: R.notebook(s), mm, fev };
 }
 
@@ -121,6 +121,29 @@ $("grrate").onchange = drawGraphs;
 const ageOf = (dob) => { const d = new Date(String(dob).slice(0, 10) + "T12:00:00"); if (isNaN(d)) return null; const n = new Date(); let a = n.getFullYear() - d.getFullYear(); if (n < new Date(n.getFullYear(), d.getMonth(), d.getDate())) a--; return a >= 1 && a <= 110 ? a : null; };
 
 /* ---------- notebook target ---------- */
+/* ---------- ward oxygen + target SpO2: shared with the notebook (p.basics.o2, js/ward-o2.js). Both pages write the same record in rounding-notebook-v1; the storage event refreshes the other side ---------- */
+const WO = window.WardO2;
+function nbO2() { const tg = nbTarget(); return Object.assign(WO ? WO.blank() : {}, (tg && tg.p.basics && tg.p.basics.o2) || {}); }
+function nbTargetText() { const t = nbO2().target; return (WO && WO.TARGETS[t]) || "88–92%"; }
+function o2Write(fn) {
+  const S = nbStore(), tg = nbTarget(); if (!S || !tg) { toast("No Rounding Notebook patient is open."); return false; }
+  const p = S.patients.find((x) => x.id === tg.id); if (!p) return false; p.basics = p.basics || {};
+  const o = (p.basics.o2 = Object.assign(WO.blank(), p.basics.o2 || {})); fn(o); S.savedAt = Date.now();
+  try { localStorage.setItem(NB_KEY, JSON.stringify(S)); return true; } catch (e) { toast("Could not save: " + e.message); return false; }
+}
+function wo2Preview() { const el = $("wo2prev"); if (el) el.textContent = WO.line(nbO2()) || "Choose a device above."; }
+function o2Set(k, v) { if (o2Write((o) => { o[k] = v; if (k === "target") o.targetSet = true; })) { wo2Preview(); draw(); } }
+function o2Mode(m) { if (o2Write((o) => { o.mode = o.mode === m ? "" : m; })) wo2Render(); }
+function o2Target(t) { if (o2Write((o) => { o.target = o.target === t ? "" : t; o.targetSet = !!o.target; })) { wo2Render(); draw(); } }
+function wo2Render() {
+  const box = $("wo2"); if (!box || !WO) return; const tg = nbTarget();
+  if (!tg) { box.innerHTML = '<div class="muted">No notebook patient open. Open one in the Rounding notebook to set oxygen and target SpO2.</div>'; return; }
+  const o = nbO2();
+  box.innerHTML = `<div class="o2row">${WO.modesHtml(o)}</div><div class="o2row" style="margin-top:8px">${WO.fields(o)}</div>
+    <div class="o2row" style="margin-top:8px"><b>Target SpO2</b>${WO.targetHtml(o)}<span class="muted">88–92% for CO2 retainers</span></div>
+    <div id="wo2prev" style="margin-top:8px;font-weight:600">${esc(WO.line(o)) || "Choose a device above."}</div>
+    <div class="muted" style="margin-top:4px">Shared with the Rounding notebook Basics tab, Daily note, Admission note and the End of Week Handover. Syncing the COPD plan sets 88–92% unless you picked a target.</div>`;
+}
 function nbStore() { try { return JSON.parse(localStorage.getItem(NB_KEY) || "null"); } catch (e) { return null; } }
 function nbTarget() {
   let id = ""; try { id = (window.parent && window.parent.TKCurrentNotebookPt && window.parent.TKCurrentNotebookPt()) || ""; } catch (e) {}
@@ -168,7 +191,7 @@ $("sync").onclick = sync;
 (function init() {
   const tg = nbTarget(); $("target").textContent = tg ? `Notebook patient: ${tg.p.name || tg.p.room || "unnamed"}. Adds to Problems, To-do, Discharge and Watch for / sign-out; your own text is kept.` : "No notebook patient open.";
   if (tg && tg.p.copd && tg.p.copd.inputs) writeInputs(tg.p.copd.inputs);
-  draw();
+  wo2Render(); draw();
   fromChart().then(() => readAdmission(false));        // chart first (FHIR), then the pasted admission note fills whatever is still empty
 })();
 
@@ -191,4 +214,4 @@ function readAdmission(force) {
 }
 /* the notebook patient or admission text changed while this tab stayed open: a different patient reloads the tab, new admission text is re-read */
 function checkNb() { const tg = nbTarget(), sig = admSig(tg); if (state.adm == null || sig === state.adm) return; if (!tg || (state.adm || "").split("|")[0] !== tg.id) { location.reload(); return; } readAdmission(false); }
-window.addEventListener("focus", checkNb); window.addEventListener("storage", (e) => { if (e.key === NB_KEY) checkNb(); }); document.addEventListener("visibilitychange", () => { if (!document.hidden) checkNb(); });
+window.addEventListener("focus", () => { checkNb(); if (!document.activeElement || !document.activeElement.closest || !document.activeElement.closest("#wo2")) wo2Render(); }); window.addEventListener("storage", (e) => { if (e.key === NB_KEY) { checkNb(); const a = document.activeElement; if (!(a && a.closest && a.closest("#wo2"))) { wo2Render(); draw(); } } }); document.addEventListener("visibilitychange", () => { if (!document.hidden) checkNb(); });

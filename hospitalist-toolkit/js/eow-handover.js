@@ -97,8 +97,8 @@
     var hold = (f.interruptions || []).map(clean).filter(Boolean);
     P("- Anticoagulation/VTE prophylaxis: " + (ac.length ? ac.join("; ") : BLANK) + (hold.length ? "; planned interruptions: " + hold.join("; ") : "; no planned interruptions"));
     var ld = (f.lines || []).map(function (l) { return clean(l.type) + ", inserted " + or(l.inserted) + ", removal plan " + (s(l.plan) ? clean(l.plan) : BLANK); });
-    if (s(f.o2)) ld.push("O2: " + clean(f.o2));
-    P("- Lines/drains/devices/O2: " + (ld.length ? ld.join("; ") : "None"));
+    if (s(f.o2)) ld.push("Oxygen: " + clean(f.o2));
+    P("- Lines, drains, devices & oxygen: " + (ld.length ? ld.join("; ") : "None"));
     P("- Diet / activity / fall risk / isolation: " + [or(f.diet), or(f.activity), or(f.fall), s(f.isolation) || "no isolation"].join(" / "));
     P("");
     P("Consultants");
