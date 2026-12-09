@@ -206,7 +206,8 @@ table.mt tr.mchg td{background:#fdecea}
 <script src="../../js/escalation-ui.js?v=20261204y"></script>
 <script src="../../js/decline-rules.js?v=20261208d"></script>
 <script src="../../js/decline-watch.js?v=20261208d"></script>
-<script src="../../js/ward-o2.js?v=20261209f"></script>
+<script src="../../js/lab-handoff.js?v=20261209g"></script>
+<script src="../../js/ward-o2.js?v=20261209g"></script>
 <script src="../../js/eow-handover.js?v=20261209f"></script>
 <script src="../../js/mrp-agreements.js?v=20261208h"></script>
 <script src="../../js/lab-reference.js?v=20261206h"></script>
@@ -1433,6 +1434,8 @@ function parseNote(text,opts){
   const meds=parseMeds((sec.meds||[]).join('\n'));let labs=parseLabs((sec.inv||[]).join('\n'));if(!labs.length)labs=parseLabs(all);if(!labs.length){const cp=typeof curP==='function'?curP():null;labs=freeLabs((sec.inv||[]).length?(sec.inv||[]).join('\n'):all,(cp&&cp.admitDate)||todayStr());}
   {const cp=typeof curP==='function'?curP():null,dt=(cp&&cp.admitDate)||todayStr(),src=(sec.inv||[]).length?(sec.inv||[]).join('\n'):all;   /* bulleted / colon / full-name, one lab per line: add tests not already read */
     let ex=lineLabs(src,dt);if(!ex.length&&(sec.inv||[]).length)ex=lineLabs(all,dt);ex.forEach(l=>{if(!labs.some(o=>slCanon(o.name)===l.name))labs.push(l);});}
+  {const cp=typeof curP==='function'?curP():null,dt=(cp&&cp.admitDate)||todayStr(),gr=cp?gasRowsFor(cp,all,dt,'',false):(window.TKLabHandoff?TKLabHandoff.gasLabRows(all,dt,''):[]);
+    if(gr.length&&!labs.some(l=>GAS_NAME.test(String(l.name))))gr.forEach(r=>labs.push(r));}   /* VBG / ABG pH, pCO2, HCO3 from the admission note */
   {const g=admGfr(all,(sec.inv||[]).join('\n'));if(g&&!labs.some(l=>/gfr/i.test(l.name)))labs.push({name:'eGFR',value:g.value,unit:'mL/min/1.73m2',flag:g.num<60?'Low':'',date:((typeof curP==='function'&&curP())||{}).admitDate||todayStr(),time:'',src:'note'});}
   const summary=[
     j('cc')&&('Reason for admission: '+trunc(j('cc'),200)),
@@ -1531,9 +1534,16 @@ function parseMedsBox(){const p=curP();const as=p.admission.medsAs||'Home';
   const ab=abxFromOrders(p);applyVTE(p,'');save();renderMain();renderSide();
   const where=as==='auto'?'':` to ${as==='Home'?'home':'inpatient'} meds`;
   toast(`${add.length} medication${add.length===1?'':'s'} added${where}`+(m.length>add.length?`; ${m.length-add.length} already on the list, skipped`:'')+'.'+(ab.length?' Antibiotics recorded: '+ab.join(', ')+'.':''));}
+/* ---- Blood gas (VBG / ABG) into the structured Labs list: pH, pCO2, HCO3 read from the Labs box, the admission note and daily notes by TKLabHandoff.gasLabRows (js/lab-handoff.js).
+   Inline, comma, slash or colon formats with or without units ("VBG: pH 7.42, pCO2 38, HCO3 24", "ABG 7.29 / 64 / 30", "pH: 7.14, pCO2: 24 mmHg, HCO3: 9 mmol/L"). The Labs box wins:
+   note-derived gas rows are skipped when the Labs list already has a gas for that date. ---- */
+const GAS_NAME=/^(?:[vap]\s*)?pH\b/i;
+function nowHM(){const n=new Date();return String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0');}
+function gasRowsFor(p,text,date,time,box){if(!window.TKLabHandoff||!text)return [];if(!box&&(p.labs||[]).some(l=>l&&GAS_NAME.test(String(l.name))&&l.date===date))return [];return TKLabHandoff.gasLabRows(text,date,time||'');}
+function noteGasToLabs(p,text,date){const rows=gasRowsFor(p,text,date||todayStr(),'',false);if(!rows.length)return 0;const n=mergeLabs(p,rows);if(n)save();return n;}
 function readLabsBox(){const p=curP();labCtx(p);let l=parseLabs(p.labsRaw);const fl=flowsheetLabs(p.labsRaw);if(fl.length>l.length)l=fl;let undated=false;{const nw=new Date(),sp=spacedLabs(p.labsRaw,todayStr(),String(nw.getHours()).padStart(2,'0')+':'+String(nw.getMinutes()).padStart(2,'0'));
     if(sp.length&&(sp.length>l.length||l.every(x=>x.date<'2015-01-01'))){l=sp;undated=sp.undated>0;}}   // space-aligned / colon / shorthand pastes (Cerner parsers win ties)
-  if(!l.length){l=freeLabs(p.labsRaw,todayStr());undated=l.length>0;}if(!l.length){toast('No lab results found — paste rows like "Sodium 128 mmol/L Low 23/11/26 04:25".');return;}const n=mergeLabs(p,l);p.labsRaw='';save();renderMain();toast(`${l.length} results read, ${n} new.`+(undated?' No dates in the paste: dated today, check them.':''));}
+  if(!l.length){l=freeLabs(p.labsRaw,todayStr());undated=l.length>0;}{const gr=gasRowsFor(p,p.labsRaw,todayStr(),nowHM(),true).filter(r=>!l.some(x=>GAS_NAME.test(String(x.name))&&x.date===r.date));if(gr.length){if(!l.length)undated=true;l=l.concat(gr);}}if(!l.length){toast('No lab results found — paste rows like "Sodium 128 mmol/L Low 23/11/26 04:25".');return;}const n=mergeLabs(p,l);p.labsRaw='';save();renderMain();toast(`${l.length} results read, ${n} new.`+(undated?' No dates in the paste: dated today, check them.':''));}
 function clearDcMeds(){const p=curP();if(!confirmArm('dcmeds'))return;p.discharge.medChanges=[];save();renderMain();}
 /* The toolkit's Consult button asks the open tab for its patient: give it the Rounding notebook's current patient, not the Cerner one */
 /* labs -> Observation-like rows for the Consult message drawer, oldest->newest per test with strictly increasing times so "latest" and "prev" can never swap
@@ -1772,7 +1782,7 @@ function addSuggestion(kind,ci,ii){const c=COND.find(x=>x.id===ci);if(!c)return;
   if(kind==='pt'){addItem('discharge.ptWatch',{text:c.pt[ii]});}
   if(kind==='fu'){const f=c.fu[ii];addItem('discharge.followup',{type:f[0],what:f[1],when:f[2]});}
   toast('Added.');}
-function addNote(){const p=curP();const d=p.noteDraft;if(window.SOAP)d.text=SOAP.prune(d.text);if(!d.text.trim()){toast('Write the note first.');return;}clearTimeout(ntT);const ntN=syncPrefixTests(p,d.text,'note'),ntNames=syncPrefixTests.last.slice();if(ntN)setTimeout(()=>toast('Added to Tests to review: '+ntNames.join(', ')),400);clearTimeout(cxT);try{cxCheck(p.id+'|draft',d.text,true);}catch(e){}delete cxSeen[p.id+'|draft'];
+function addNote(){const p=curP();const d=p.noteDraft;if(window.SOAP)d.text=SOAP.prune(d.text);if(!d.text.trim()){toast('Write the note first.');return;}try{noteGasToLabs(p,d.text,d.date||todayStr());}catch(e){}clearTimeout(ntT);const ntN=syncPrefixTests(p,d.text,'note'),ntNames=syncPrefixTests.last.slice();if(ntN)setTimeout(()=>toast('Added to Tests to review: '+ntNames.join(', ')),400);clearTimeout(cxT);try{cxCheck(p.id+'|draft',d.text,true);}catch(e){}delete cxSeen[p.id+'|draft'];
   const ei=d.editId?p.notes.findIndex(n=>n.id===d.editId):-1;
   if(ei>=0)Object.assign(p.notes[ei],{date:d.date||p.notes[ei].date,text:d.text,course:d.course,edited:Date.now()});else p.notes.push({id:uid(),date:d.date||todayStr(),text:d.text,course:d.course});
   const mm=[applyMOST(p,d.text),applyVTE(p,d.text)].filter(Boolean).join('; ');p.noteDraft={date:todayStr(),text:'',course:''};const lc=scanLines(p);const sp=p.autoProb!==false?syncProblemsFromNotes(p):null;save();renderMain();try{safetyCheck(p);}catch(e){}const f=testsInNotes(p).length;toast((ei>=0?'Note updated':'Note saved')+(sp&&sp.changed?' — Problems: '+probSyncText(sp):'')+(mm?' — '+mm:'')+(lc.length?' — Lines: '+lc.join(', '):'')+(()=>{const cs=consultSuggestions(p).filter(x=>!x.have);return cs.length?' — Suggested consult: '+cs.map(x=>x.svc).join(', ')+' (see top of this tab)':'';})()+(f?' — '+f+' ordered test'+(f>1?'s':'')+' found: add them on Tests to review.':'.'));}
@@ -3246,7 +3256,7 @@ function o2Of(p){p.basics=p.basics||{};if(!p.basics.o2||typeof p.basics.o2!=='ob
 function rtOf(p){if(!p.rt||typeof p.rt!=='object')p.rt={on:false,note:''};return p.rt;}
 function o2Lines(p){if(!window.WardO2||!p)return '';return [WardO2.line((p.basics||{}).o2),WardO2.rtLine(p.rt)].filter(Boolean).join('\n');}
 function o2Seed(p){const t=o2Lines(p);if(!t)return '';o2Of(p).noteLine=t;return t+'\n';}
-function o2Ctx(p){const gas=WardO2.gasFromLabs(p.labs||[]);return {gas:gas,text:[(p.admission&&p.admission.raw)||'',...(p.notes||[]).slice(-3).map(n=>(n.text||'')+'\n'+(n.course||'')),(p.noteDraft&&p.noteDraft.text)||''].join('\n')};}
+function o2Ctx(p){let gas=null;try{const g=window.TKLabHandoff?TKLabHandoff.fromPatient(p):null;if(g&&g.ph!=null&&g.pco2!=null)gas={ph:g.ph,pco2:g.pco2};}catch(e){}if(!gas)gas=WardO2.gasFromLabs(p.labs||[]);return {gas:gas,text:[(p.admission&&p.admission.raw)||'',...(p.notes||[]).slice(-3).map(n=>(n.text||'')+'\n'+(n.course||'')),(p.noteDraft&&p.noteDraft.text)||''].join('\n')};}
 function o2Cds(p){if(!window.WardO2)return '';const rt=rtOf(p),L=WardO2.triggers(p,o2Ctx(p));if(!L.length)return '';
   const acts=WardO2.triggerBullets(L).filter(a=>!(rt.on&&a==='Consult Respiratory Therapy'));
   return `<div class="o2cds"><b>${rt.on?'RT following. Ward oxygenation actions':'Consider: Consult Respiratory Therapy'}</b><div class="mut" style="font-size:12px">${L.map(t=>esc(t.why)+` <a href="#" onclick="o2Dismiss('${t.id}');return false" title="Hide this suggestion for this patient">dismiss</a>`).join(' · ')}</div>
@@ -4950,7 +4960,8 @@ window.addEventListener('message',e=>{if(e.origin!==location.origin)return;const
    shows "🧭 Open: …" pills (urgent ones first, with a badge) in #tplbar and above Problems / PMHx / Admission. A click tells the shell (HT_OPEN_MODULE_LINK) to open the tab, section and highlight it. ---- */
 let MDL_MEMO={t:null,r:[]},MDL_T=null;
 function mdlText(p){const a=p.admission||{},ta=document.querySelector('[data-b="noteDraft.text"]');
-  return [p.reason||'',a.oneLiner||'',a.summary||'',(a.problems||[]).filter(x=>x.text&&x.status!=='Resolved').map(x=>x.text+'. '+(x.plan||'')).join('\n'),pmhxList(p).join('\n'),a.raw||'',ta&&ta.isConnected?ta.value:((p.noteDraft||{}).text||'')].join('\n\n');}
+  return [p.reason||'',a.oneLiner||'',a.summary||'',(a.problems||[]).filter(x=>x.text&&x.status!=='Resolved').map(x=>x.text+'. '+(x.plan||'')).join('\n'),pmhxList(p).join('\n'),a.raw||'',ta&&ta.isConnected?ta.value:((p.noteDraft||{}).text||''),mdlGasLine(p)].join('\n\n');}
+function mdlGasLine(p){try{const g=window.TKLabHandoff?TKLabHandoff.fromPatient(p):null;if(!g||g.ph==null)return '';return 'Blood gas: pH '+g.ph+(g.pco2!=null?', pCO2 '+g.pco2:'')+(g.hco3!=null?', HCO3 '+g.hco3:'')+'.';}catch(e){return '';}}   // labs box + Labs list + notes: an abnormal pH opens the Acid-base pill
 function mdlLinks(p){if(!window.HTModuleLinks)return [];const t=mdlText(p);if(MDL_MEMO.t!==t)MDL_MEMO={t,r:HTModuleLinks.scan(t)};return MDL_MEMO.r;}
 function mdlPills(p){const r=mdlLinks(p).slice(0,10),one=x=>{const l=x.link;return `<span class="mdlpill${l.urgent?' mdlurg':''}" title="${esc('Matched “'+x.kw+'” — opens the matching section')}"><button type="button" onclick="mdlOpen('${l.id}')">${l.urgent?'<b class="mdlbadge">URGENT</b>':''}🧭 Open: ${esc(l.label)}</button></span>`;};
   return {u:r.filter(x=>x.link.urgent).map(one).join(''),n:r.filter(x=>!x.link.urgent).map(one).join('')};}

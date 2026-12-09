@@ -75,10 +75,13 @@
   var RE_HOMEO2 = /\bhome\s+(?:O2|oxygen)\s+(?:assess\w*|test\w*|qualif\w*|eligib\w*|set\s*up|evaluat\w*)|\b(?:assess\w*|test\w*|qualif\w*|evaluat\w*)\s+(?:for\s+)?home\s+(?:O2|oxygen)|\bambulatory\s+(?:sats?|saturation\w*|oximetry)\b/;
   function reRT(re) { return new RegExp(re.source, "i"); }
 
-  /* pH / pCO2 from a text block: pairs a pH with a pCO2 in the same gas */
+  /* pH / pCO2 from a text block: named values (pH 7.29, pCO2 64) or a labelled positional gas (ABG 7.29 / 64 / 30). pH 6.80-7.80, pCO2 10-150 */
   function gasFromText(text) {
-    var t = String(text || ""), best = null, re = /\bp?H\b[^\d\n]{0,10}(7\.\d{1,3})/ig, m;
-    while ((m = re.exec(t))) { var seg = t.slice(m.index, m.index + 160), c = seg.match(/\b(?:[pP][vaV]?\s?CO2|pCO2|PvCO2|PaCO2|CO2)\b[^\d\n]{0,12}(\d{2,3}(?:\.\d)?)/); if (c) best = { ph: parseFloat(m[1]), pco2: parseFloat(c[1]) }; }
+    var t = String(text || ""), best = null, m;
+    var re = /\bp?H\b[^\d\n]{0,10}([67]\.\d{1,3})/ig;
+    while ((m = re.exec(t))) { var ph = parseFloat(m[1]); if (ph < 6.8 || ph > 7.8) continue; var seg = t.slice(m.index, m.index + 160), c = seg.match(/\b(?:[pP][vaV]?\s?CO2|pCO2|PvCO2|PaCO2|CO2)\b[^\d\n]{0,12}(\d{2,3}(?:\.\d)?)/); if (c && +c[1] >= 10 && +c[1] <= 150) best = { ph: ph, pco2: parseFloat(c[1]) }; }
+    var pos = /\b(?:vbg|abg|cbg|blood\s*gas|venous\s*gas|arterial\s*gas|gas|ph)\b\s*[:=\-–]?\s*([67]\.\d{1,3})\s*(?:\/|,|;|\s)\s*(\d{2,3}(?:\.\d)?)\s*(?:mmHg)?(?![\d.]*\s*(?:%|mg\b|mcg\b))/ig;
+    while ((m = pos.exec(t))) { var p1 = parseFloat(m[1]), p2 = parseFloat(m[2]); if (p1 >= 6.8 && p1 <= 7.8 && p2 >= 10 && p2 <= 150) best = { ph: p1, pco2: p2 }; }
     return best;
   }
   /* newest pH + pCO2 from notebook labs [{name,value,date,time}] */

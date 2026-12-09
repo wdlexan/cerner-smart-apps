@@ -34,9 +34,9 @@
   /* name pattern, plausible range after conversion (rejects ordering text, tumour markers, urine values that slip through) */
   var DEFS = [
     { k: "ica", re: /\b(?:ioni[sz]ed|ion\.?)\s*(?:ca|calcium)\b|\bi\s?ca\b|\bcalcium,?\s*(?:ionised|ionized)\b|\bca\s*\(?\s*(?:ionised|ionized|ion)\b\)?/gi, lo: 0.4, hi: 2.2 },     // first: its name is masked so the total-Ca pattern cannot reuse it
-    { k: "ph", re: /\bph\b/gi, lo: 6.5, hi: 8, urine: true },
-    { k: "pco2", re: /\bp[av]?\s?co(?:2|₂)\b/gi, lo: 8, hi: 160 },
-    { k: "hco3", re: /\b(?:hco3|hco₃|bicarb(?:onate)?)\b-?/gi, lo: 1, hi: 60 },
+    { k: "ph", re: /\bph\b/gi, lo: 6.8, hi: 7.8, urine: true },
+    { k: "pco2", re: /\bp[av]?\s?co(?:2|₂)\b/gi, lo: 10, hi: 150 },
+    { k: "hco3", re: /\b(?:hco3|hco₃|bicarb(?:onate)?)\b-?/gi, lo: 3, hi: 60 },
     { k: "na", re: /\b(?:na|sodium)\b\+?/gi, lo: 100, hi: 190, urine: true },
     { k: "cl", re: /\b(?:cl|chloride)\b-?/gi, lo: 60, hi: 140, urine: true },
     { k: "k", re: /\b(?:k|potassium)\b\+?/gi, lo: 1.2, hi: 9.5, urine: true },
@@ -58,8 +58,29 @@
     return true;
   }
   /* Every plausible reading in the text with its position: { k: [{v, pos}] } (in text order). */
+  /* Positional gas strings, pH / pCO2 / HCO3 in that order after a gas label: "ABG 7.29 / 64 / 30", "VBG: 7.42, 38, 24", "pH 7.14 24 9", "VBG 7.3/55" (slash pair).
+     The label (VBG, ABG, CBG, blood gas, venous / arterial gas, gas, pH) is required so a bare "7.5/12/20" in a note is never read as a gas. Ranges: pH 6.80-7.80, pCO2 10-150 (kPa converted), HCO3 3-60. */
+  var GAS_LABEL = "(?:\\b(?:vbg|abg|cbg|vgas|agas|blood\\s*gas(?:es)?|venous\\s*gas|arterial\\s*gas|capillary\\s*gas|gas|ph)\\b)\\s*[:=\\-–]?\\s*";
+  var GAS_TRIPLE = new RegExp(GAS_LABEL + "(?:\\(?\\s*ph\\s*[\\/,]\\s*p?co2\\s*[\\/,]\\s*hco3\\s*\\)?\\s*[:=]?\\s*)?([67]\\.\\d{1,3})\\s*(?:\\/|,|;|\\s)\\s*(\\d{1,3}(?:\\.\\d)?)\\s*(mmHg|kPa)?\\s*(?:\\/|,|;|\\s)\\s*(\\d{1,2}(?:\\.\\d)?)(?![\\d.]*\\s*(?:%|mg\\b|mcg\\b|g\\b|mL\\b|L\\b))", "gi");
+  var GAS_PAIR = new RegExp(GAS_LABEL + "([67]\\.\\d{1,3})\\s*\\/\\s*(\\d{2,3}(?:\\.\\d)?)\\s*(mmHg|kPa)?(?![\\d\\/.])", "gi");
+  function positionalGas(s, mask, found) {
+    [GAS_TRIPLE, GAS_PAIR].forEach(function (rx) {
+      var re = new RegExp(rx.source, "gi"), m;
+      while ((m = re.exec(mask))) {
+        var ph = parseFloat(m[1]), pc = conv("pco2", parseFloat(m[2]), m[3]), hc = m[4] != null ? parseFloat(m[4]) : null;
+        if (!(ph >= 6.8 && ph <= 7.8) || !(pc >= 10 && pc <= 150) || (hc != null && !(hc >= 3 && hc <= 60))) { if (m.index === re.lastIndex) re.lastIndex++; continue; }
+        (found.ph = found.ph || []).push({ v: rnd("ph", ph), pos: m.index });
+        (found.pco2 = found.pco2 || []).push({ v: rnd("pco2", pc), pos: m.index });
+        if (hc != null) (found.hco3 = found.hco3 || []).push({ v: rnd("hco3", hc), pos: m.index });
+        mask = mask.slice(0, m.index) + new Array(m[0].length + 1).join(" ") + mask.slice(m.index + m[0].length);
+        re.lastIndex = m.index + m[0].length;
+      }
+    });
+    return mask;
+  }
   function scan(text) {
     var s = String(text == null ? "" : text), mask = s, found = {};
+    mask = positionalGas(s, mask, found);
     DEFS.forEach(function (d) {
       var re = new RegExp(d.re.source, d.re.flags), m;
       while ((m = re.exec(mask))) {
@@ -180,7 +201,7 @@
   }
   function fromPatient(p, extraText) {
     if (!p) return merge([fromText(extraText || "")]);
-    var texts = noteTexts(p, extraText), parts = [fromLabs(p.labs)].concat(texts.map(fromText));
+    var texts = noteTexts(p, extraText), parts = [fromLabs(p.labs)].concat(p.labsRaw ? [fromText(p.labsRaw)] : [], texts.map(fromText));
     var probs = ((p.admission && p.admission.problems) || []).filter(function (x) { return x && x.text && x.status !== "Resolved"; }).map(function (x) { return x.text; }).concat(Array.isArray(p.pmhxList) ? p.pmhxList : []);
     var rf = refeedTriggers(probs.join("\n"));
     var m = merge(parts); rf.forEach(function (w) { if (m.refeed.indexOf(w) < 0) m.refeed.push(w); });
@@ -228,7 +249,17 @@
     r.bullets = bullets; return r;
   }
 
-  var api = { scan: scan, fromText: fromText, fromLabs: fromLabs, fromObs: fromObs, merge: merge, fromPatient: fromPatient, forTool: forTool, paramsFor: paramsFor, stage: stage, refeedTriggers: refeedTriggers, clean: clean, insertPlan: insertPlan, TOOLS: TOOLS, conv: conv };
+  /* gasLabRows(text, date, time) -> notebook Labs rows [{name, value, unit, flag, date, time, src:'note'}] for the pH / pCO2 / HCO3 found in the text (empty when no gas).
+     Names carry the specimen when known ("pH (venous)") and never collide with the serum "Carbon Dioxide Total" row. */
+  var REFR = { venous: { ph: [7.31, 7.41], pco2: [41, 51], hco3: [22, 29] }, arterial: { ph: [7.35, 7.45], pco2: [35, 45], hco3: [22, 29] } };
+  function gasLabRows(text, date, time) {
+    var g = fromText(text), out = []; if (g.ph == null && g.pco2 == null) return out;
+    var sp = g.specimen || "", R = REFR[sp] || REFR.arterial, suf = sp ? " (" + sp + ")" : "";
+    function row(key, name, unit, v) { if (v == null) return; var r = R[key], fl = v < r[0] ? "Low" : v > r[1] ? "High" : ""; out.push({ name: name, value: String(v), unit: unit, flag: fl, date: date || "", time: time || "", src: "note" }); }
+    row("ph", "pH" + suf, "", g.ph); row("pco2", "pCO2" + suf, "mmHg", g.pco2); row("hco3", sp ? "HCO3" + suf : "HCO3 (gas)", "mmol/L", g.hco3);
+    return out;
+  }
+  var api = { gasLabRows: gasLabRows, scan: scan, fromText: fromText, fromLabs: fromLabs, fromObs: fromObs, merge: merge, fromPatient: fromPatient, forTool: forTool, paramsFor: paramsFor, stage: stage, refeedTriggers: refeedTriggers, clean: clean, insertPlan: insertPlan, TOOLS: TOOLS, conv: conv };
   root.TKLabHandoff = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);
