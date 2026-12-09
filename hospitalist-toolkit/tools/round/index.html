@@ -144,6 +144,7 @@ table.mt tr.mchg td{background:#fdecea}
 .tpldd-i{padding:6px 10px;cursor:pointer;font-size:13px;white-space:nowrap}.tpldd-i.on,.tpldd-i:hover{background:#e6f4f6}.tplbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:2px 0 6px}.tplpill{display:inline-flex;border:1px solid #bfdfe4;border-radius:14px;overflow:hidden;background:var(--acc2)}.tplpill button{border:0;background:transparent;color:var(--acc);font-size:12px;padding:3px 9px;cursor:pointer}.tplpill .tplcp{border-left:1px solid #bfdfe4;padding:3px 7px}.tplpill button:hover{background:#d4ebef}
 .probcard.act{background:#fefce8;border:1px solid #fde68a;border-radius:8px;padding:10px 12px;margin-bottom:10px}.probcard.act input,.probcard.act textarea,.probcard.act select{background:#fff}
 .nudge{background:#fffbeb;border:1px solid #fde68a;border-left:5px solid #d97706;border-radius:8px;padding:8px 12px;margin-bottom:8px}.rdybar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px}.rdy{border:1px solid;border-radius:14px;padding:3px 10px;font:inherit;font-size:12px;cursor:pointer;background:#fff;text-align:left}.rdy small{display:block;font-size:10.5px;opacity:.85}.rdy.ok{background:#dcfce7;border-color:#16a34a;color:#14532d}.rdy.warn{background:#fef3c7;border-color:#d97706;color:#78350f}.rdy.bad{background:#fee2e2;border-color:#dc2626;color:#7f1d1d}.rdy.todo{background:#f1f5f9;border-color:#cbd5e1;color:#475569}.scrow{display:flex;gap:8px;align-items:center;margin:2px 0}
+.lstat{margin-top:2px;line-height:1.5}.lpill{display:inline-block;border-radius:10px;padding:0 6px;font-size:11px;font-weight:700;margin:0 3px 2px 0;white-space:nowrap}.lpill.blue{background:#dbeafe;color:#1e40af}.lpill.amb{background:#fef3c7;color:#92400e}.lpill.red{background:#fee2e2;color:#b91c1c}
 .rtb{background:#e0f2fe;color:#075985;border-radius:10px;padding:0 6px;font-size:11px;font-weight:700}.rtb.ra{background:#f1f5f9;color:#64748b}.rtdot{color:#dc2626;font-size:12px}
 .ppills{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}.ppill{border:2px solid var(--c);color:var(--c);background:#fff;border-radius:16px;padding:4px 16px;font:inherit;font-weight:600;cursor:pointer}.ppill.on{background:var(--c);color:#fff}.ppill small{font-weight:400;opacity:.85}.psum{background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin-bottom:8px;display:flex;flex-direction:column;gap:4px}.pbadge{display:inline-block;border:1px solid;border-radius:12px;padding:0 8px;font-size:12px;font-weight:600;cursor:pointer;margin:0 4px 2px 0;white-space:nowrap}
 .vsstrip{display:flex;align-items:center;gap:6px;min-height:28px;margin:6px 0 4px;padding:2px 6px;border:1px solid var(--line,#dde3ea);border-radius:6px;background:var(--card,#fff);font-size:12.5px;white-space:nowrap;overflow:hidden}.vsstrip .vsi{flex:1;display:flex;gap:5px;align-items:center;overflow-x:auto;scrollbar-width:none}.vsstrip .vsi::-webkit-scrollbar{display:none}.vsb{border-radius:9px;padding:0 7px;line-height:19px;background:#f1f5f9;color:#334155;font-weight:600}.vsb.am{background:#fef3c7;color:#92400e;border:1px solid #d97706}.vsb.rd{background:#fee2e2;color:#991b1b;border:1px solid #dc2626}.vsts{color:#64748b;font-size:11.5px}.vsstrip.empty{color:#64748b;cursor:pointer}.vsstrip.empty:hover{background:#f8fafc}.vsph{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.vsph input{width:64px}
@@ -181,8 +182,8 @@ table.mt tr.mchg td{background:#fdecea}
 <script src="../../js/tests-lines.js?v=20261203zx"></script>
 <script src="../../js/paste-router.js?v=20261203zy"></script>
 <script src="../../js/hah-pathways.js?v=20261207l"></script>
-<script src="../../js/round-workflow.js?v=20261209i"></script>
-<script src="../../js/sepsis-watch.js?v=20261209i"></script>
+<script src="../../js/round-workflow.js?v=20261209j"></script>
+<script src="../../js/sepsis-watch.js?v=20261209j"></script>
 <script src="../../js/consult-threads.js?v=20261204y"></script>
 <script src="../../js/consult-request.js?v=20261205c"></script>
 <script src="../../js/soap-scaffold.js?v=20261204p"></script>
@@ -206,9 +207,9 @@ table.mt tr.mchg td{background:#fdecea}
 <script src="../../js/escalation-rules.js?v=20261204a"></script>
 <script src="../../js/escalation-ui.js?v=20261204y"></script>
 <script src="../../js/decline-rules.js?v=20261208d"></script>
-<script src="../../js/decline-watch.js?v=20261209i"></script>
+<script src="../../js/decline-watch.js?v=20261209j"></script>
 <script src="../../js/lab-handoff.js?v=20261209g"></script>
-<script src="../../js/ward-o2.js?v=20261209i"></script>
+<script src="../../js/ward-o2.js?v=20261209j"></script>
 <script src="../../js/eow-handover.js?v=20261209f"></script>
 <script src="../../js/mrp-agreements.js?v=20261208h"></script>
 <script src="../../js/lab-reference.js?v=20261206h"></script>
@@ -3067,7 +3068,7 @@ function listView(){famSyncAll();const t=todayStr(),we=S.settings.weekEnd;S.pati
       <td class="liss lpmh">${pm.length?esc(pm.map(x=>trunc(x,40)).join(' · ')):'<span class="mut">—</span>'}</td>
       <td class="lmed">${km.map(m=>`<div><span class="badge ${m.red?'red':''}" style="margin:0 3px 2px 0">${esc(m.cls)}</span>${esc(m.txt)}</div>`).join('')||'<span class="mut">—</span>'}</td>
       <td class="liv pcol">${(()=>{const ln=lineCell(/PIV|PICC|central|midline|IV\b|CVC/i);const fl=(p.admission.meds||[]).filter(m=>isIVF(m)&&!/^Stopped|^Held/.test(m.dc||''));
-        return (ln||'')+(fl.length?`<div style="margin-top:2px">${fl.map(m=>`<div title="${esc(ivfLine(m))}">💧 ${esc(trunc(abbrIVF(ivfLine(m)),34))}</div>`).join('')}</div>`:'')||'<span class="mut">—</span>';})()}</td>
+        return (ln||'')+(fl.length?`<div style="margin-top:2px">${fl.map(m=>`<div title="${esc(ivfLine(m))}">💧 ${esc(trunc(abbrIVF(ivfLine(m)),34))}</div>`).join('')}</div>`:'')+listStatPills(p)||'<span class="mut">—</span>';})()}</td>
       <td class="pcol">${lineCell(/foley|catheter/i)||'<span class="mut">—</span>'}</td>
       ${hide.includes('t')?'':`<td class="ltodo pcol">${physioBadge(p,true)}${taskHtml}</td>`}
       ${hide.includes('r')?'':`<td class="ltodo pcol">${testHtml}</td>`}</tr>${plRow}</tbody>`;}).join('');
@@ -3326,6 +3327,28 @@ function rtNote(v){const p=curP();if(!p)return;const rt=rtOf(p);rt.note=v;if(Str
 document.addEventListener('paste',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.b==='rt.raw')setTimeout(()=>rtRead(true),0);});
 document.addEventListener('focusout',e=>{const t=e.target,p=curP();if(t&&t.dataset&&t.dataset.b==='rt.raw'&&p&&(rtOf(p).raw||'')!==(rtOf(p).readRaw||''))rtRead(true);});
 /* ---- end RT tab ---- */
+
+/* ---- Patient list O2 / VS pills (beside the IV cell): O2 only on supplemental oxygen (blue 1-5 L NP, amber at or above the RT trigger, red HFNC / BiPAP / NRB); VS pills only for abnormal readings; hover shows the full latest vitals ---- */
+function listO2Pill(p){if(!window.WardO2||!p)return '';let o=(p.basics&&p.basics.o2)||{};let L=null;
+  if(!o.mode){try{L=vsLatest(p);}catch(e){}const d=L&&L.v&&L.v.o2&&L.v.o2.detail;o=d?(WardO2.fromDetail(d)||{}):{};
+    if(!o.mode&&L&&L.v&&L.v.o2&&L.v.o2.on&&L.v.o2.flow!=null)o={mode:'np',lpm:String(L.v.o2.flow)};}
+  const m=o.mode;if(!m||m==='ra')return '';
+  let t=WardO2.badge(o).replace('Venturi','Vent'),cls='blue';
+  if(m==='hfnc')t='HFNC';
+  if(m==='hfnc'||m==='bipap'||m==='nrb')cls='red';else if(WardO2.escalated(o)||m==='venturi'||m==='simple')cls='amb';
+  return `<span class="lpill ${cls}" title="${esc(WardO2.line(o)||t)}">${esc(t)}</span>`;}
+function listVsPills(p){let L=null;try{L=vsLatest(p);}catch(e){}if(!L||!L.v)return {html:'',tip:''};const v=L.v,o=(p.basics&&p.basics.o2)||{},out=[];
+  const add=(t,red)=>out.push(`<span class="lpill ${red?'red':'amb'}">${esc(t)}</span>`);
+  if(v.tmax!=null&&(v.tmax>=38||v.tmax<36))add('T '+v.tmax,v.tmax>=39||v.tmax<35);
+  if(v.hr!=null&&(v.hr>100||v.hr<50))add('HR '+v.hr,v.hr>130||v.hr<40);
+  if(v.sbp!=null&&(v.sbp<95||v.sbp>180))add('SBP '+v.sbp,v.sbp<90||v.sbp>200);
+  if(v.rr!=null&&v.rr>22)add('RR '+v.rr,v.rr>=30);
+  if(v.spo2!=null){const lo=o.target==='92-96'?92:o.target==='88-92'?88:90;if(v.spo2<lo||v.spo2<90)add('SpO2 '+v.spo2+'%',v.spo2<Math.min(lo,90)-2||v.spo2<85);}
+  const tip='Latest vitals: '+vsItems(v).map(x=>x[0]).join(', ')+(L.label?' ('+L.label+')':'');
+  return {html:out.join(''),tip};}
+function listStatPills(p){if(!p||p.status==='discharged')return '';const o2=listO2Pill(p),vs=listVsPills(p);if(!o2&&!vs.html)return '';
+  return `<div class="lstat" title="${esc(vs.tip||'')}">${o2}${vs.html}</div>`;}
+/* ---- end Patient list O2 / VS pills ---- */
 
 /* ---- End of Week Handover Note (header button; text builder in ../../js/eow-handover.js, window.EOW) ----
    Facts come from the notebook record; chart weight from cached Cerner FHIR (tplFhirData) first, the pasted admission note as fallback.
