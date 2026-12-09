@@ -204,6 +204,7 @@ table.mt tr.mchg td{background:#fdecea}
 <script src="../../js/escalation-ui.js?v=20261204y"></script>
 <script src="../../js/decline-rules.js?v=20261208d"></script>
 <script src="../../js/decline-watch.js?v=20261208d"></script>
+<script src="../../js/eow-handover.js?v=20261209c"></script>
 <script src="../../js/mrp-agreements.js?v=20261208h"></script>
 <script src="../../js/lab-reference.js?v=20261206h"></script>
 <script src="../../js/bcx-stewardship.js?v=20261206c"></script>
@@ -226,7 +227,7 @@ table.mt tr.mchg td{background:#fdecea}
 <header>
   <div class="brand">Rounding Notebook <span class="vtabs"><button id="vtNote" class="on" onclick="closeList()" title="One patient at a time">📝 Notebook</button><button id="vtList" onclick="openList()" title="All patients on one page with their to-dos and tests to review">📋 Patient list</button><button id="vtMatrix" onclick="openMatrix()" title="Acuity × discharge readiness matrix: click a card to open the chart, drag it to override its tier">⊞ Matrix</button><span id="amCount" class="mut" style="font-size:12px;font-weight:600"></span><button id="vtNurse" onclick="S.view='nurses';save();render()" title="Drop a screenshot of the nurse assignments">👩‍⚕️ Nurses</button><button id="vtOvn" onclick="S.view='ovn';save();render()" title="Sign-out text for unstable patients to send to the on-call hospitalist">🌙 Overnight handover</button></span></div>
   <span>My week <input type="date" id="wkStart"> to <input type="date" id="wkEnd"></span>
-  <button onclick="handoverAll()">Handover — all patients</button>
+  <button onclick="eowOpen()" title="End of Week Handover Note: current patient or all patients (batch), copy as plain text for PowerChart">End of Week Handover</button>
   <details id="revMenu" style="position:relative"><summary id="revSum" title="Patients reviewed today (resets each day)" style="cursor:pointer;font-weight:600;padding:2px 8px;border:1px solid rgba(255,255,255,.4);border-radius:5px;list-style:none">Reviewed: 0 / 0</summary><div style="position:absolute;z-index:20;right:0;top:100%;background:#fff;color:#222;border:1px solid #bbb;border-radius:6px;padding:4px;min-width:150px;box-shadow:0 3px 10px rgba(0,0,0,.25)"><button type="button" class="sm" style="display:block;width:100%;color:#222;background:#fff;border-color:#bbb" onclick="revReplay()">🎉 Replay</button><button type="button" class="sm" style="display:block;width:100%;margin-top:3px;color:#222;background:#fff;border-color:#bbb" onclick="revReset()">Reset checks</button></div></details>
   <button id="cloudBtn" onclick="cloudClick()" title="Save the notebook to a file in your OneDrive folder">☁ Link OneDrive file</button>
   <button id="fnBtn" class="hidden" onclick="fnOpen()" title="Private preceptor field notes (stored only in this browser)">Field Notes</button>
@@ -3222,6 +3223,101 @@ function handoverAll(){const act=S.patients.filter(p=>p.status==='active').sort(
 function showDischarge(copy){const p=curP();if(p.autoProb!==false&&syncProblemsFromNotes(p).changed)save();if(ccRefresh(p))save();openModal('Discharge summary — '+(p.name||p.room||'patient'),dischargeText(p),AI_DC);ccModalRender(p);ccFhirLoad(p);if(copy===true)copyOut(false);}
 function aiAdmission(){const p=curP();if(!p.admission.raw.trim()){toast('Paste the admission note first.');return;}
   openModal('Admission note — AI prompt',p.admission.raw,'Summarize this hospital admission note for a hospitalist: one-line summary, PMHx, home meds, allergies, code status, and a numbered problem list with the plan for each. Also list antibiotics with start dates, pending tests, and things to watch for. Do not add facts not in the note.');}
+
+/* ---- End of Week Handover Note (header button; text builder in ../../js/eow-handover.js, window.EOW) ----
+   Facts come from the notebook record; chart weight from cached Cerner FHIR (tplFhirData) first, the pasted admission note as fallback.
+   Settings kept in S.settings (eowIncoming, eowTransfer, eowOutgoing, eowMode); per-patient severity override in p.eow.sev. */
+const EOW_FH={};
+const EOW_AC=/\b(apixaban|eliquis|rivaroxaban|xarelto|dabigatran|pradaxa|edoxaban|lixiana|warfarin|coumadin|heparin|enoxaparin|lovenox|dalteparin|fragmin|tinzaparin|innohep|fondaparinux)\b/i;
+const EOW_PROC=/\b(scope|endoscop\w*|EGD|gastroscop\w*|colonoscop\w*|ERCP|bronchoscop\w*|biopsy|paracentesis|thoracentesis|lumbar puncture|LP|drain|PICC|line insertion|surgery|OR|TEE|echo\w*|CT|MRI|ultrasound|US|IR|angio\w*|cath\w*|NPO|procedure)\b/;
+const EOW_MED=/\b(restart|resume|start|stop|titrate|wean|hold|taper|switch|increase|decrease|IV\s*(?:to|→|->)\s*PO)\b/i;
+function eowO2(t){t=String(t||'');let m=t.match(/(\d+(?:\.\d+)?)\s*L(?:\/min|pm)?\s*(?:NP|NC|nasal|via|O2|oxygen)/i);if(m)return {l:+m[1],txt:m[1]+' L NP'};
+  m=t.match(/\b(HFNC|high[- ]flow|BiPAP|CPAP|NIV)\b[^.\n]{0,30}/i);if(m)return {l:99,txt:m[0].trim()};if(/\b(room air|on RA|off O2)\b/i.test(t))return {l:0,txt:''};return null;}
+function eowWeight(p){const o=EOW_FH[p.id]||[];let best=null;o.forEach(x=>{const c=x.code||{},cs=(c.coding||[]).map(k=>k.code).join(' ')+' '+(c.text||'')+' '+(c.coding||[]).map(k=>k.display||'').join(' ');if(!/29463-7|3141-9|body weight|\bweight\b/i.test(cs))return;const q=x.valueQuantity||{};let v=+q.value;if(!isFinite(v))return;if(/lb|\[lb_av\]/i.test(q.unit||q.code||''))v=v/2.20462;const d=x.effectiveDateTime||x.issued||'';if(!best||d>best.d)best={v,d};});
+  if(best)return Math.round(best.v*10)/10;
+  if(window.TKWeight&&TKWeight.parse){const w=TKWeight.parse(p.admission.raw||'');if(w)return w;}
+  const m=String(p.admission.raw||'').match(/(?<![A-Za-z])(?:weight|wt)\b\s*[:=\-]?\s*(\d{2,3}(?:\.\d)?)\s*(kgs?|lbs?|pounds?)?/i);if(!m)return null;return /lb|pound/i.test(m[2]||'')?Math.round(+m[1]/2.20462*10)/10:+m[1];}
+function eowFacts(p,hdr){const b=p.basics||{},d=p.discharge||{},t=todayStr(),tr=String(hdr.transfer||'').slice(0,10);
+  const hd=p.admitDate?diff(p.admitDate,t)+1:null;
+  const notes=[...(p.notes||[])].sort((a,c)=>a.date<c.date?-1:1);const last=notes[notes.length-1];
+  const o2s=notes.map(n=>eowO2(n.text)).filter(Boolean);const o2Now=eowO2((p.noteDraft&&p.noteDraft.text)||'')||o2s[o2s.length-1]||eowO2(p.admission.raw);
+  const o2Rising=o2s.length>=2&&o2s[o2s.length-1].l>o2s[o2s.length-2].l;
+  let dw=[];try{dw=window.DW?DW.results(p):[];}catch(e){}
+  const manual=!!(p.eow&&p.eow.sev);const sev=EOW.severity({state:manual?p.eow.sev:acuState(p),manual,signals:acuSignals(p),dw:dw.map(r=>r.rule&&r.rule.title).filter(Boolean),hospDay:hd,o2Rising});
+  const traj=last&&last.course?trunc(last.course,140):({Stable:'clinically stable and improving',Watcher:'stable but being watched closely',Unstable:'clinically unstable'})[sev.state];
+  const meds=(p.admission.meds||[]);
+  const ac=meds.filter(m=>EOW_AC.test(m.name||'')).map(m=>medShort(m)+(m.dc&&m.dc!=='Continue'?', '+m.dc.toLowerCase()+(m.why?' — '+m.why:''):''));
+  const holdTxt=[...p.tasks.filter(x=>!x.done).map(x=>x.text),...p.watch.map(x=>x.item+' '+(x.plan||'')),...(p.admission.problems||[]).map(x=>x.plan||'')];
+  const inter=holdTxt.filter(x=>/\bhold\b|\bheld\b|bridg/i.test(x)&&(EOW_AC.test(x)||/anticoag|DOAC|LMWH/i.test(x))).map(x=>trunc(x,120));
+  const chronic=meds.filter(m=>m.dc&&m.dc!=='Continue'&&!EOW_AC.test(m.name||'')).map(m=>({med:medShort(m),change:m.dc,why:m.why||''}));
+  const abx=(p.abx||[]).map(a=>({a,i:abxInfo(a)})).filter(x=>!x.i||x.i.left>=0).map(({a,i})=>({drug:a.drug,route:a.route,indication:a.indication,day:i?i.day:null,total:a.days||'',stop:i?i.last:''}));
+  const cult=(p.pending||[]).filter(x=>/cult|\bcx\b|sensitiv/i.test(x.test||'')).map(x=>x.test+(x.result?': '+trunc(x.result,100):x.status!=='Reviewed'?' pending':''));
+  const consults=(p.consults||[]).filter(c=>c&&c.service).map(c=>{const aw=window.CT?CT.awaiting(c):c.status==='Requested';const recs=(c.recs||[]).filter(r=>!r.done).map(r=>trunc(r.text,140).replace(/[.;]\s*$/,''));
+    return {service:c.service+(c.consultant?' — '+c.consultant:''),following:aw?'requested, not yet seen':c.status==='Signed off'?'signed off':'yes',recs:recs.join('; '),pending:aw?'initial consult'+(c.request&&c.request.text?': '+trunc(c.request.text,100):''):(c.followup||'')};});
+  if(!consults.length&&b.consultants)String(b.consultants).split(/\n/).map(x=>x.trim()).filter(Boolean).forEach(x=>consults.push({service:x,following:'',recs:'',pending:''}));
+  const open=p.tasks.filter(x=>!x.done),procedures=[],medTodo=[],outgoingTodo=[];
+  open.forEach(x=>{const it={text:(x.cat&&x.cat!=='Other'&&x.cat!=='Med change'?x.cat+': ':'')+x.text,due:x.due||''};
+    if(x.cat!=='Med change'&&EOW_PROC.test(x.text||''))procedures.push(it);
+    else if(x.cat==='Med change'||EOW_MED.test(x.text||''))medTodo.push({text:x.text,due:x.due||''});
+    else if(!tr||!x.due||x.due<tr)outgoingTodo.push(it);else procedures.push(it);});
+  const pending=(p.pending||[]).filter(x=>x.test&&x.status!=='Reviewed').map(x=>({test:x.test,expected:x.expected||'',result:x.result||''}));
+  const cont=[...p.watch].sort((a,c)=>'HML'.indexOf((a.level||'L')[0])-'HML'.indexOf((c.level||'L')[0])).map(x=>({if:x.item,then:x.plan||''}));
+  dw.forEach(r=>{const q=r.rule||{};if(q.watchFor&&!cont.some(c=>c.if===q.watchFor))cont.push({if:q.watchFor,then:q.action||''});});
+  const code=b.code||'';const icu=/\bC[0-2]\b/i.test(code)?'ICU consult per MOST '+code.match(/\bC[0-2]\b/i)[0].toUpperCase():/\bM1\b/i.test(code)?'comfort-focused care per MOST M1 and update the health care proxy':/\bM[23]\b/i.test(code)?'escalate within MOST '+code.match(/\bM[23]\b/i)[0].toUpperCase()+', no ICU; GOC discussion with the health care proxy':'confirm MOST level, then ICU consult or GOC discussion';
+  const esc=[{if:'acute deterioration: SBP < 90, SpO2 < 90% despite O2, RR > 28, or new confusion',then:'call rapid response and assess at the bedside; '+icu}];
+  let barriers=[];try{barriers=window.DB?DB.parse(barrierEff(p).text).all:String(d.barriers||'').split(/\n|;/).map(x=>x.trim()).filter(Boolean);}catch(e){}
+  const contacts=String(b.contacts||'').split(/\n/).map(x=>x.trim()).filter(Boolean);
+  const cm=contacts.filter(x=>/case manag|social work|\bSW\b|\bCM\b|transition|discharge plann|\bLHA\b|home care/i.test(x)).join('; ');
+  const fu=[];const addF=x=>{x=String(x||'').trim();if(x&&!fu.some(y=>y.toLowerCase()===x.toLowerCase()))fu.push(x);};
+  if(b.fp)addF('PCP: '+b.fp);(d.followup||[]).forEach(f=>addF(`${f.type}: ${f.what||''}${f.when?' — '+f.when:''}`));try{if(window.FU)FU.lines(fuEff(p).text).forEach(addF);}catch(e){}
+  if(pending.length)addF('Results pending at discharge: '+pending.map(x=>x.test).join(', '));
+  const log=String(b.familyLog||'').split(/\n/).map(x=>x.trim()).filter(x=>x&&!/^\w{3} \d{1,2}:\s*$/.test(x));
+  const goc=log.filter(x=>/goals? of care|\bGOC\b|\bMOST\b|code status|family meeting|\bDNR\b|comfort|palliat|resuscitat/i.test(x));
+  const hcp=b.sdmName?b.sdmName+(b.sdmPhone?', '+b.sdmPhone:''):(contacts.find(x=>/\bSDM\b|proxy|\bPOA\b|representative|\bTSDM\b|power of attorney/i.test(x))||'');
+  const fam=[b.sdmName?'update '+b.sdmName.replace(/\s*\(.*?\)/,'')+(b.sdmPhone?' at '+b.sdmPhone:''):'',log.length?'last contact '+trunc(log[log.length-1],140):''].filter(Boolean).join('; ');
+  const pri=log.concat(String((p.baseline&&p.baseline.raw)||'').split(/\n/)).filter(x=>/priorit|wish(es)?\b|wants to|goal is|important to (?:him|her|them)/i.test(x)).map(x=>trunc(x,140)).join('; ');
+  let act='';try{const pv=window.PT?PT.view(p.physio||{}):null;act=pv&&pv.short?pv.short:'';}catch(e){}if(!act)act=[b.mobility,b.mobilityNote].filter(Boolean).join(', ');
+  let fall='';try{if(window.PT)fall=PT.fallRisk(p).on?'high fall risk':'standard fall precautions';}catch(e){}
+  return {name:p.name,mrn:p.mrn,age:p.age,sex:p.sex,room:p.room,admitDate:p.admitDate,hospDay:hd,code,hcp,allergies:b.allergies,weightKg:eowWeight(p),sev,
+    comorbid:pmhxList(p).slice(0,4),reason:p.reason||(d.diagnosis||''),trajectory:traj,
+    problems:(p.admission.problems||[]).filter(x=>x.text&&x.status!=='Resolved').map(x=>({text:x.text,course:x.course||'',plan:x.plan||''})),
+    chronic,abx,cultures:cult,vte:b.vte,anticoag:ac,interruptions:inter,lines:(b.lines||[]).map(l=>({type:l.type,inserted:l.inserted,plan:l.plan})),o2:o2Now&&o2Now.txt?o2Now.txt+(o2Rising?', rising':''):'',
+    diet:b.diet,activity:act,fall,isolation:b.isolation,consults,pending,procedures,medTodo,outgoingTodo,contingencies:cont,escalation:esc,
+    edd:d.edd,dispo:d.dispo,barriers,cm,followup:fu,goc,family:fam,priorities:pri};}
+function eowPatients(){const set=S.settings;if(set.eowMode==='one'){const p=curP();return p?[p]:[];}
+  return S.patients.filter(p=>p.status==='active').sort((a,c)=>(a.room||'~').localeCompare(c.room||'~',undefined,{numeric:true}));}
+function eowHdr(){const s=S.settings;return {outgoing:s.eowOutgoing||EOW.DEFAULT_OUTGOING,incoming:s.eowIncoming||'',transfer:s.eowTransfer||''};}
+function eowOpen(){if(!window.EOW){toast('End of Week Handover script is not loaded.');return;}
+  const s=S.settings;if(!s.eowMode)s.eowMode=curP()?'one':'all';if(!s.eowTransfer&&s.weekEnd)s.eowTransfer=s.weekEnd+'T08:00';
+  let m=document.getElementById('eowModal');if(!m){m=document.createElement('div');m.id='eowModal';document.body.appendChild(m);
+    m.addEventListener('click',e=>{if(e.target===m)eowClose();});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!m.classList.contains('hidden'))eowClose();});}
+  m.className='';m.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:90;display:flex;align-items:center;justify-content:center;padding:14px';
+  eowRender();eowFhir();}
+function eowClose(){const m=document.getElementById('eowModal');if(m){m.className='hidden';m.style.display='none';}}
+function eowFhir(){eowPatients().forEach(p=>{if(EOW_FH[p.id])return;try{tplFhirData(p).then(f=>{const o=(f&&f.observations)||[];if(o.length){EOW_FH[p.id]=o;eowPreview();}}).catch(()=>{});}catch(e){}});}
+function eowText(){const h=eowHdr();return EOW.batch(eowPatients().map(p=>eowFacts(p,h)),h);}
+function eowPreview(){const ta=document.getElementById('eowText');if(ta&&!ta.dataset.edited)ta.value=eowText();}
+function eowSet(k,v){S.settings[k]=v;save();if(k==='eowMode')eowRender();else eowPreview();}
+function eowSev(id,v){const p=S.patients.find(x=>x.id===id);if(!p)return;p.eow=p.eow||{};if(v==='auto'||p.eow.sev===v)delete p.eow.sev;else p.eow.sev=v;save();eowRender();}
+function eowRender(){const m=document.getElementById('eowModal');if(!m)return;const s=S.settings,h=eowHdr(),ps=eowPatients();
+  const tg=(k,l)=>`<button type="button" class="sm" onclick="eowSet('eowMode','${k}')" style="${s.eowMode===k?'background:var(--acc,#0f766e);color:#fff;border-color:var(--acc,#0f766e)':''}">${l}</button>`;
+  const sevRow=p=>{const cur=p.eow&&p.eow.sev,auto=acuState(p),col={Stable:'#15803d',Watcher:'#b45309',Unstable:'#b91c1c'};
+    return `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:2px 0"><span style="min-width:150px;font-weight:600">${esc((p.room?p.room+' · ':'')+(p.name||'patient'))}</span>${EOW.SEVS.map(v=>{const on=(cur||auto)===v;return `<button type="button" class="sm" title="${cur===v?'Click again to return to the automatic level':'Set '+v}" onclick="eowSev('${p.id}','${v}')" style="${on?'background:'+col[v]+';color:#fff;border-color:'+col[v]:''}${on&&!cur?';opacity:.75':''}">${v}</button>`;}).join('')}<span class="mut" style="font-size:12px">${cur?'set by you':'auto: '+auto}</span></div>`;};
+  m.innerHTML=`<div style="background:#fff;color:#222;border-radius:10px;padding:14px 16px;width:min(980px,100%);max-height:94vh;display:flex;flex-direction:column;gap:8px;box-shadow:0 6px 24px rgba(0,0,0,.3)">
+   <div style="display:flex;align-items:center;gap:8px"><b style="font-size:16px;margin-right:auto">End of Week Handover Note</b><button type="button" class="sm" onclick="eowClose()" aria-label="Close">✕</button></div>
+   <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">${tg('one','Current Patient')}${tg('all','All Patients (Batch)')}<span class="mut" style="font-size:12px">${ps.length} patient${ps.length===1?'':'s'}${s.eowMode==='all'?' · notes separated by ---':''}</span></div>
+   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:6px 10px">
+    <label class="f" style="font-size:12px">Outgoing attending<input type="text" value="${esc(h.outgoing)}" oninput="eowSet('eowOutgoing',this.value)" style="width:100%"></label>
+    <label class="f" style="font-size:12px">Incoming attending<input type="text" value="${esc(h.incoming)}" placeholder="Dr. …" oninput="eowSet('eowIncoming',this.value)" style="width:100%"></label>
+    <label class="f" style="font-size:12px">Ownership transfers<input type="datetime-local" value="${esc(h.transfer)}" onchange="eowSet('eowTransfer',this.value)" style="width:100%"></label></div>
+   <details ${ps.length<=10?'open':''}><summary style="padding:2px 0">Illness severity (I) per patient</summary><div style="max-height:180px;overflow:auto;padding:2px 0">${ps.length?ps.map(sevRow).join(''):'<span class="mut">No patients.</span>'}</div></details>
+   <textarea id="eowText" spellcheck="false" style="flex:1;min-height:300px;width:100%;font:12.5px/1.4 Consolas,Menlo,monospace;border:1px solid #ccc;border-radius:6px;padding:8px" oninput="this.dataset.edited='1';document.getElementById('eowRegen').style.display=''"></textarea>
+   <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button type="button" class="pri" onclick="eowCopy()">📋 Copy to Clipboard</button><button type="button" id="eowRegen" class="sm" style="display:none" onclick="const t=document.getElementById('eowText');delete t.dataset.edited;this.style.display='none';eowPreview()" title="Discard your edits in the box and rebuild from the chart">↺ Rebuild</button><span id="eowMsg" class="mut" style="font-size:12px">Plain text for PowerChart / sign-out. Edits in the box are copied as typed. [__] = not found in chart or notes.</span></div></div>`;
+  eowPreview();}
+async function eowCopy(){const t=(document.getElementById('eowText')||{}).value||'';const msg=document.getElementById('eowMsg');
+  try{await navigator.clipboard.writeText(t);}catch(e){const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');}catch(_){}ta.remove();}
+  if(msg)msg.textContent='Copied — paste into PowerChart.';toast('End of Week Handover copied.');}
+/* ---- end End of Week Handover Note ---- */
 
 /* ============ settings, backup, demo ============ */
 function toggleData(){const ci=document.getElementById('setCihi');if(ci&&window.CIHI)ci.checked=CIHI.enabled();document.getElementById('datapanel').classList.toggle('hidden');const d=document.getElementById('usageIns');if(d&&d.open&&window.usageInsightsRender)usageInsightsRender();}
