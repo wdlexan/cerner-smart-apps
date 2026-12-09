@@ -13,7 +13,7 @@ header .brand{font-weight:700;font-size:16px;margin-right:auto;display:flex;alig
 .vtabs{display:inline-flex;gap:4px}.vtabs button{font-size:13px;font-weight:600;border-radius:6px 6px 0 0;padding:4px 12px;background:rgba(255,255,255,.12)}.vtabs button.on{background:#fff;color:var(--acc);border-color:#fff}
 table.plist{border-collapse:collapse;width:100%;font-size:12.5px}table.plist th{text-align:left;background:var(--acc2);position:sticky;top:0;padding:5px 6px;border-bottom:2px solid var(--line);white-space:nowrap}
 table.plist td{padding:6px;border-bottom:1px solid var(--line);vertical-align:top}table.plist:not(.plgrp) tbody tr:nth-child(even) td,table.plist.plgrp tbody:nth-of-type(even) td{background:#fff8d6}table.plist.compact tbody:nth-of-type(even) .cc.more::after{background:linear-gradient(90deg,transparent,#fff8d6 45%)}table.plist tr:hover td{background:#fafcfc}
-table.plist .liss{min-width:120px;width:13.5%}table.plist .lpmh{min-width:144px;width:14.4%}table.plist .lrsn{min-width:73px;width:7.3%}table.plist .liv{min-width:70px;max-width:130px;font-size:12px}table.plist .lcon{min-width:105px;max-width:140px;font-size:12px}
+table.plist .liss{min-width:120px;width:13.5%}table.plist .lpmh{min-width:144px;width:14.4%}table.plist .lrsn{min-width:73px;width:7.3%}table.plist .liv{min-width:96px;max-width:150px;font-size:12px}table.plist th.liv-h{white-space:nowrap;min-width:96px}table.plist .lcon{min-width:105px;max-width:140px;font-size:12px}
 table.plist .lsm{width:1%;padding-left:3px;padding-right:3px;font-size:11.5px}table.plist th.lsm{font-size:11px}table.plist td.lvte{max-width:58px;overflow-wrap:anywhere}
 table.plist .lrn{min-width:28px;max-width:40px}table.plist .lmed{min-width:180px;max-width:270px;font-size:12px}table.plist td:nth-child(1),table.plist td.ladm{white-space:nowrap}table.plist .liss ul{margin:3px 0 0;padding-left:16px}table.plist .ltodo{min-width:130px;max-width:190px}
 .lseen{display:flex;gap:3px;align-items:center;font-size:10.5px;color:var(--mut);cursor:pointer;margin-bottom:2px}.lseen input{margin:0}
@@ -182,8 +182,8 @@ table.mt tr.mchg td{background:#fdecea}
 <script src="../../js/tests-lines.js?v=20261203zx"></script>
 <script src="../../js/paste-router.js?v=20261203zy"></script>
 <script src="../../js/hah-pathways.js?v=20261207l"></script>
-<script src="../../js/round-workflow.js?v=20261209k"></script>
-<script src="../../js/sepsis-watch.js?v=20261209k"></script>
+<script src="../../js/round-workflow.js?v=20261209l"></script>
+<script src="../../js/sepsis-watch.js?v=20261209l"></script>
 <script src="../../js/consult-threads.js?v=20261204y"></script>
 <script src="../../js/consult-request.js?v=20261205c"></script>
 <script src="../../js/soap-scaffold.js?v=20261204p"></script>
@@ -207,9 +207,9 @@ table.mt tr.mchg td{background:#fdecea}
 <script src="../../js/escalation-rules.js?v=20261204a"></script>
 <script src="../../js/escalation-ui.js?v=20261204y"></script>
 <script src="../../js/decline-rules.js?v=20261208d"></script>
-<script src="../../js/decline-watch.js?v=20261209k"></script>
+<script src="../../js/decline-watch.js?v=20261209l"></script>
 <script src="../../js/lab-handoff.js?v=20261209g"></script>
-<script src="../../js/ward-o2.js?v=20261209k"></script>
+<script src="../../js/ward-o2.js?v=20261209l"></script>
 <script src="../../js/eow-handover.js?v=20261209f"></script>
 <script src="../../js/mrp-agreements.js?v=20261208h"></script>
 <script src="../../js/lab-reference.js?v=20261206h"></script>
@@ -3094,7 +3094,7 @@ function listView(){famSyncAll();const t=todayStr(),we=S.settings.weekEnd;S.pati
      <div class="mut" style="margin:4px 0 8px">${nT} open to-do${nT===1?'':'s'} · ${nR} test${nR===1?'':'s'} to review. Tick a box when it's done and it disappears (it stays in the patient's chart as done / reviewed). Click a name to open the patient.</div>
      ${wdBar()}
      <div class="acubar"><b style="font-size:12px">Acuity:</b>${[['','All'],['Unstable','Unstable'],['Watcher','Watchers'],['D/C Ready','D/C Ready']].map(([v,l])=>`<button type="button" class="acuf${acuF===v?' on':''}" onclick="S.acuF='${v}';save();renderMain()">${l}</button>`).join('')}<button type="button" class="acuf${S.acuSort?' on':''}" title="Unstable → Watcher → Stable → D/C Ready (click again for room order)" onclick="S.acuSort=!S.acuSort;save();renderMain()">Sort by Acuity</button><button type="button" class="acuf${S.elosSort?' on':''}" title="Patients closest to or past their estimated length of stay first (day / ELOS)" onclick="S.elosSort=!S.elosSort;save();renderMain()">Sort by ELOS %</button></div>
-     ${act.length?`<div class="plkey"><b>Acuity:</b> S = Stable · W = Watcher · U = Unstable · D = D/C Ready</div><div class="plwrap" style="overflow-x:auto"><table class="plist plgrp ${S.listDense==='full'?'':'compact'}"><thead><tr><th>Room</th><th>Age</th><th>Patient</th><th>Acuity</th><th>RN</th><th class="no-print">Contact</th><th class="no-print">Admit</th><th class="lsm">MOST</th><th class="lsm">Allergy</th><th class="lsm">GFR</th><th class="lsm">VTEp</th><th>FP</th><th class="no-print">Admission reason</th><th>Active problems</th><th class="lsm">Isolation</th><th>PMHx</th><th>Key meds</th><th class="pcol">IV</th><th class="pcol">Foley</th>${hide.includes('t')?'':'<th class="pcol">To do</th>'}${hide.includes('r')?'':'<th class="pcol">Tests to review</th>'}</tr></thead>${rows}</table></div>`:'<div class="mut">No patients on My list yet.</div>'}</div>`;}
+     ${act.length?`<div class="plkey"><b>Acuity:</b> S = Stable · W = Watcher · U = Unstable · D = D/C Ready</div><div class="plwrap" style="overflow-x:auto"><table class="plist plgrp ${S.listDense==='full'?'':'compact'}"><thead><tr><th>Room</th><th>Age</th><th>Patient</th><th>Acuity</th><th>RN</th><th class="no-print">Contact</th><th class="no-print">Admit</th><th class="lsm">MOST</th><th class="lsm">Allergy</th><th class="lsm">GFR</th><th class="lsm">VTEp</th><th>FP</th><th class="no-print">Admission reason</th><th>Active problems</th><th class="lsm">Isolation</th><th>PMHx</th><th>Key meds</th><th class="pcol liv-h">IV / O2</th><th class="pcol">Foley</th>${hide.includes('t')?'':'<th class="pcol">To do</th>'}${hide.includes('r')?'':'<th class="pcol">Tests to review</th>'}</tr></thead>${rows}</table></div>`:'<div class="mut">No patients on My list yet.</div>'}</div>`;}
 
 /* ---- Nurse assignments: drop a screenshot of the assignment list, match each row to a patient by room (or last name) ---- */
 const normRoom=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
