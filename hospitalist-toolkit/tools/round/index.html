@@ -180,8 +180,8 @@ table.mt tr.mchg td{background:#fdecea}
 <script src="../../js/tests-lines.js?v=20261203zx"></script>
 <script src="../../js/paste-router.js?v=20261203zy"></script>
 <script src="../../js/hah-pathways.js?v=20261207l"></script>
-<script src="../../js/round-workflow.js?v=20261204v"></script>
-<script src="../../js/sepsis-watch.js?v=20261204v"></script>
+<script src="../../js/round-workflow.js?v=20261209h"></script>
+<script src="../../js/sepsis-watch.js?v=20261209h"></script>
 <script src="../../js/consult-threads.js?v=20261204y"></script>
 <script src="../../js/consult-request.js?v=20261205c"></script>
 <script src="../../js/soap-scaffold.js?v=20261204p"></script>
@@ -205,7 +205,7 @@ table.mt tr.mchg td{background:#fdecea}
 <script src="../../js/escalation-rules.js?v=20261204a"></script>
 <script src="../../js/escalation-ui.js?v=20261204y"></script>
 <script src="../../js/decline-rules.js?v=20261208d"></script>
-<script src="../../js/decline-watch.js?v=20261208d"></script>
+<script src="../../js/decline-watch.js?v=20261209h"></script>
 <script src="../../js/lab-handoff.js?v=20261209g"></script>
 <script src="../../js/ward-o2.js?v=20261209g"></script>
 <script src="../../js/eow-handover.js?v=20261209f"></script>
@@ -3266,15 +3266,15 @@ function o2Card(p){if(!window.WardO2)return '';const o=o2Of(p),rt=rtOf(p);
   return sec('Oxygen &amp; respiratory support',`<div class="o2box"><div class="chips" id="o2Modes" style="align-items:center">${WardO2.modesHtml(o)}</div>
    <div class="row" id="o2Fields" style="margin-top:8px;align-items:center;gap:10px">${WardO2.fields(o)}</div>
    <div class="chips" style="margin-top:8px;align-items:center"><b style="font-size:13px">Target SpO2</b>${WardO2.targetHtml(o)}<span class="mut">88–92% for CO2 retainers such as COPD</span></div>
-   <div id="o2Prev" class="mut" style="margin-top:8px;font-weight:600">${esc(WardO2.line(o))||'Choose a device above.'}</div>
+   <div id="o2Prev" class="mut" style="margin-top:8px;font-weight:600">${esc(WardO2.line(o))||'Choose a device above.'}</div>${o.src==='auto'?'<div class="mut" style="font-size:11.5px">Filled from the vitals in the notes. Click a device to take over.</div>':''}
    <div class="actions"><button class="sm pri" onclick="o2ToDaily()">→ Daily note</button><button class="sm pri" onclick="o2ToAdmission()">→ Admission note</button><button class="sm" onclick="o2Copy()">Copy</button><button class="sm" onclick="o2Clear()">Clear</button><span class="mut">Also goes to the End of Week Handover under Lines, drains, devices &amp; oxygen, and stays in step with the COPD tool.</span></div>
    <div class="chips" style="margin-top:6px;align-items:center"><button type="button" class="chip o2p ${rt.on?'on':''}" onclick="rtToggle()">RT</button><span class="mut">${rt.on?'Respiratory therapy following. Status note is on the Consults tab and goes into the handover.':'Add Respiratory Therapy'}</span></div>
    <div id="o2Cds">${o2Cds(p)}</div></div>`);}
 function o2Refresh(){const p=curP();if(!p)return;const pv=document.getElementById('o2Prev');if(pv)pv.textContent=WardO2.line(o2Of(p))||'Choose a device above.';const c=document.getElementById('o2Cds');if(c)c.innerHTML=o2Cds(p);}
-function o2Set(k,v){const p=curP();if(!p)return;const o=o2Of(p);o[k]=v;if(k==='target')o.targetSet=true;save();o2Refresh();}
-function o2Mode(m){const p=curP();if(!p)return;const o=o2Of(p);o.mode=o.mode===m?'':m;save();renderMain();}
+function o2Set(k,v){const p=curP();if(!p)return;const o=o2Of(p);o[k]=v;if(k==='target')o.targetSet=true;else o.src='manual';save();o2Refresh();}
+function o2Mode(m){const p=curP();if(!p)return;const o=o2Of(p);o.mode=o.mode===m?'':m;o.src='manual';save();renderMain();}
 function o2Target(t){const p=curP();if(!p)return;const o=o2Of(p);o.target=o.target===t?'':t;o.targetSet=!!o.target;save();renderMain();}
-function o2Clear(){const p=curP();if(!p)return;const t=o2Of(p).target,ts=o2Of(p).targetSet;p.basics.o2=Object.assign(WardO2.blank(),{target:t,targetSet:ts});save();renderMain();}
+function o2Clear(){const p=curP();if(!p)return;const t=o2Of(p).target,ts=o2Of(p).targetSet;p.basics.o2=Object.assign(WardO2.blank(),{target:t,targetSet:ts,src:'manual'});save();renderMain();}
 function o2Dismiss(id){const p=curP();if(!p)return;p.rtOff=p.rtOff||{};p.rtOff[id]=true;save();o2Refresh();const h=document.getElementById('rtSug');if(h)h.innerHTML=rtSuggest(p);}
 function rtToggle(on){const p=curP();if(!p)return;const rt=rtOf(p);rt.on=on==null?!rt.on:!!on;save();renderMain();}
 function rtSuggest(p){return window.WardO2&&!rtOf(p).on?o2Cds(p):'';}
@@ -4749,7 +4749,8 @@ function vsLine(L){const v=L.v,parts=[];if(v.tmax!=null)parts.push('T '+v.tmax+'
   return 'Vitals ('+fmt(L.date||todayStr())+'): '+parts.join(', ');}
 function vsStrip(p,inner){try{swSyncRecord(p);}catch(e){}if(!inner)setTimeout(()=>{try{vsKick(p);}catch(e){}},0);const L=vsLatest(p);
   if(!L)return `<div id="vsStrip" class="vsstrip empty no-print" onclick="setTab('physio')" title="Open the Physio tab">No vitals recorded yet — click to enter in Physio</div>`;
-  return `<div id="vsStrip" class="vsstrip no-print"><span class="vsi"><b style="font-size:11.5px;color:#475569">Latest vitals</b>${vsItems(L.v).map(([t,c])=>`<span class="vsb ${c}">${esc(t)}</span>`).join('')}${L.label?`<span class="vsts">${esc(L.label)}</span>`:''}</span><button type="button" class="sm" onclick="vsInsert()" title="Insert this vitals line under O: (or at the cursor / top of the note)">+ Insert Vitals</button></div>`;}
+  return `<div id="vsStrip" class="vsstrip no-print"><span class="vsi"><b style="font-size:11.5px;color:#475569">Latest vitals</b>${vsItems(L.v).map(([t,c])=>`<span class="vsb ${c}">${esc(t)}</span>`).join('')}${vsAlertChips(L.v)}${L.label?`<span class="vsts">${esc(L.label)}</span>`:''}</span><button type="button" class="sm" onclick="vsInsert()" title="Insert this vitals line under O: (or at the cursor / top of the note)">+ Insert Vitals</button></div>`;}
+function vsAlertChips(v){if(!window.RW||!RW.vitalAlerts)return '';return RW.vitalAlerts(v).map(a=>`<span class="vsb ${a.sev==='red'?'rd':'am'}" title="${esc(a.why)}">⚑ ${esc(a.label)}</span>`).join('');}
 function vsInsert(){const p=curP(),ta=document.querySelector('[data-b="noteDraft.text"]');if(!p||!ta)return;const L=vsLatest(p);if(!L)return;const line=vsLine(L),val=ta.value;
   if(val.includes(line)){toast('That vitals line is already in the note.');return;}
   let pos,text;const m=/^([ \t]*)(?:O|Objective)[ \t]*:[^\n]*(\n|$)/im.exec(val);
@@ -4919,7 +4920,14 @@ function swEval(p){if(!window.SW||!p||p.status==='discharged')return {flag:null,
   let fv=null;try{fv=window.RW&&RW.vitalsFromObs?RW.vitalsFromObs(ACU_FHIR[p.id]||[],Date.now()):null;}catch(e){}
   try{return SW.evaluate(p,{fhirVitals:fv});}catch(e){return {flag:null,shock:false,vitals:{}};}}
 /* keep p.vitals in step with the notes: admission note, then the last saved note, then today's draft (the newest mention of each reading wins) */
-function swSyncRecord(p){if(!window.SW||!p)return false;const a=(p.admission&&p.admission.raw)||'',ns=p.notes||[],l=ns.length?ns[ns.length-1].text||'':'',d=(p.noteDraft&&p.noteDraft.text)||'',sig=a.length+'|'+l.length+'|'+d.length;
+/* Oxygen device from the vitals text -> p.basics.o2 (Ward oxygenation selector). Order: Physio O2 box, today's note, last note, admission note. A manual pick (src 'manual', or any device chosen before this existed) is never overwritten. */
+function o2AutoSync(p){if(!window.RW||!window.WardO2||!p||p.status==='discharged')return false;const o=o2Of(p);if(o.src==='manual'||(o.mode&&o.src!=='auto'))return false;
+  const ns=[...(p.notes||[])].sort((x,y)=>(x.date||'')<(y.date||'')?1:-1),ph=String((p.physio&&p.physio.vitals&&p.physio.vitals.o2)||'').trim(),srcs=[ph?'SpO2 94% on '+ph:'',(p.noteDraft&&p.noteDraft.text)||'',ns[0]&&ns[0].text||'',(p.admission&&p.admission.raw)||''];
+  let d=null;for(const t of srcs){if(!t)continue;d=RW.o2Detail(t);if(d)break;}
+  if(!d)return false;const sig=JSON.stringify(d);if(o.autoSig===sig&&o.src==='auto')return false;
+  const tg=o.target,ts=o.targetSet;p.basics.o2=Object.assign(WardO2.blank(),{target:tg,targetSet:ts},d,{src:'auto',autoSig:sig});return true;}
+function swSyncRecord(p){if(!window.SW||!p)return false;let o2c=false;try{o2c=o2AutoSync(p);}catch(e){}return swSyncRecord0(p)||o2c;}
+function swSyncRecord0(p){if(!window.SW||!p)return false;const a=(p.admission&&p.admission.raw)||'',ns=p.notes||[],l=ns.length?ns[ns.length-1].text||'':'',d=(p.noteDraft&&p.noteDraft.text)||'',sig=a.length+'|'+l.length+'|'+d.length;
   window.__swSig=window.__swSig||{};if(window.__swSig[p.id]===sig)return false;window.__swSig[p.id]=sig;let ch=false;[a,l,d].forEach((t,i)=>{if(t&&SW.record(p,t,i===0?'admission note':i===1?'daily note':'today’s note'))ch=true;});return ch;}
 function swChip(p){const e=swEval(p);if(!e.flag||!window.tplAll||!tplAll().some(t=>t.id==='sepsis'))return '';
   if(e.shock){const sbp=e.vitals.sbp!=null&&e.vitals.sbp<90;return `<span class="tplpill swshock" id="swChip" title="${esc(e.reasons.join('; '))}"><button type="button" onclick="tplInsert('sepsis')">🚨 Possible Septic Shock (${sbp?'SBP < 90':'MAP < 65'}) — + Sepsis Template</button></span>`;}
@@ -4928,7 +4936,7 @@ function swChip(p){const e=swEval(p);if(!e.flag||!window.tplAll||!tplAll().some(
 /* live update while typing / pasting: store the readings, then repaint the strip, the chip bar, the HaH banner and the 24h watch only when the outcome changed */
 {let T=null,last={};document.addEventListener('input',e=>{const t=e.target,b=t&&t.dataset&&t.dataset.b;if(b!=='noteDraft.text'&&b!=='admission.raw')return;clearTimeout(T);T=setTimeout(()=>{const p=curP();if(!p||!window.SW)return;
   const ch=swSyncRecord(p),ev=swEval(p),sig=JSON.stringify([ev.flag,ev.vitals&&ev.vitals.sbp,ev.vitals&&ev.vitals.map,ev.vitals&&ev.vitals.hr,ev.vitals&&ev.vitals.rr,ev.vitals&&ev.vitals.t,ev.vitals&&ev.vitals.spo2]);
-  if(ch)save();if(last[p.id]===sig)return;last[p.id]=sig;
+  if(ch)save();try{o2Refresh();}catch(e){}if(last[p.id]===sig)return;last[p.id]=sig;
   const s=document.getElementById('vsStrip');if(s)s.outerHTML=vsStrip(p,true);const bar=document.getElementById('tplbar');if(bar)bar.outerHTML=tplBar(p);
   const hb=document.getElementById('hpBanner');if(hb)hb.innerHTML=hpBanner(p);if(window.DW&&DW.refresh)DW.refresh(0);},450);},true);}
 /* ---- Diagnosis check strip (logic js/dx-notebook.js, window.DXNB + tools/dx/dx.js, window.DX) ----

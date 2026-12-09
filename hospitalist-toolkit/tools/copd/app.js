@@ -132,8 +132,8 @@ function o2Write(fn) {
   try { localStorage.setItem(NB_KEY, JSON.stringify(S)); return true; } catch (e) { toast("Could not save: " + e.message); return false; }
 }
 function wo2Preview() { const el = $("wo2prev"); if (el) el.textContent = WO.line(nbO2()) || "Choose a device above."; }
-function o2Set(k, v) { if (o2Write((o) => { o[k] = v; if (k === "target") o.targetSet = true; })) { wo2Preview(); draw(); } }
-function o2Mode(m) { if (o2Write((o) => { o.mode = o.mode === m ? "" : m; })) wo2Render(); }
+function o2Set(k, v) { if (o2Write((o) => { o[k] = v; if (k === "target") o.targetSet = true; else o.src = "manual"; })) { wo2Preview(); draw(); } }
+function o2Mode(m) { if (o2Write((o) => { o.mode = o.mode === m ? "" : m; o.src = "manual"; })) wo2Render(); }
 function o2Target(t) { if (o2Write((o) => { o.target = o.target === t ? "" : t; o.targetSet = !!o.target; })) { wo2Render(); draw(); } }
 function wo2Render() {
   const box = $("wo2"); if (!box || !WO) return; const tg = nbTarget();

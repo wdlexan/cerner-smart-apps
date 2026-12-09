@@ -13,7 +13,7 @@
     MAP: { alias: ["MAP", "mean arterial pressure"], r: [30, 200], loinc: ["8478-0"], name: /mean (?:arterial|blood) pressure|\bMAP\b/i },
     HR: { alias: ["HR", "heart rate", "pulse"], r: [20, 250], loinc: ["8867-4"], name: /heart rate|pulse rate/i },
     RR: { alias: ["RR", "resp rate", "respiratory rate"], r: [4, 70], loinc: ["9279-1"], name: /respiratory rate|resp rate/i },
-    SpO2: { alias: ["SpO2", "O2 sat", "O2 saturation", "oxygen saturation", "sats"], r: [50, 100], loinc: ["59408-5", "2708-6"], name: /spo2|oxygen saturation|o2 sat/i },
+    SpO2: { alias: ["SpO2", "O2 sat", "O2 saturation", "oxygen saturation", "sats", "sat"], r: [50, 100], loinc: ["59408-5", "2708-6"], name: /spo2|oxygen saturation|o2 sat/i },
     Na: { alias: ["Na", "sodium"], r: [90, 190], loinc: ["2951-2", "2947-0"], name: /^\s*(?:sodium|na)\b/i },
     K: { alias: ["K", "potassium"], r: [1.5, 10], loinc: ["2823-3", "6298-4"], name: /^\s*(?:potassium|k)\b/i },
     Cr: { alias: ["Cr", "creatinine"], r: [20, 2000], loinc: ["2160-0", "38483-4"], name: /^\s*(?:creatinine|cr)\b(?!.*(?:clearance|ratio|urine))/i },
@@ -61,6 +61,8 @@
       if (!names) return;
       while ((m = re.exec(t))) { if (k === "Mg" && /\d\s*$/.test(t.slice(Math.max(0, m.index - 3), m.index))) continue; var n = parseFloat(m[1].replace(/[−–]/g, "-")); if (VARS[k].neg && n > 0) n = -n; add(k, n); }   // "40 mg 2 tabs" is a dose, not magnesium
     });
+    var pp = /(?<![A-Za-z0-9])P\s*[:=]?\s*(\d{2,3})\b(?![.\d]*\s*(?:%|mg|mmol|mmHg|\/(?!\s*min)))/g; if (!out.HR) while ((m = pp.exec(t))) add("HR", +m[1]);   // "T 38.8, P 108": capital P only, never a dose or a percentage
+    var tt = /(?<![A-Za-z0-9])T\s*[:=]?\s*(3[3-9](?:\.\d)?|4[0-3](?:\.\d)?)(?![\d%]|\s*(?:%|L\b|mg|kg|mmol))/g; if (!out.Temp) while ((m = tt.exec(t))) add("Temp", +m[1]);   // "T 38.8" (capital T only)
     var np = /(?<![A-Za-z0-9])NPO\s*(?:x|×|for|since|~)?\s*(\d{1,2})\s*(?:d\b|days?\b)/gi; while ((m = np.exec(t))) add("NPO", +m[1]);
     var ag = /(?<![A-Za-z0-9.])(\d{2,3})\s*(?:y\/?o\b|yo\b|y\.o\.|[- ]?(?:year|yr)s?[- ]?old)/gi; while ((m = ag.exec(t))) add("Age", +m[1]);
     return out;

@@ -63,17 +63,65 @@
     RW.O2_ROOM_AIR.forEach((re) => { const g = new RegExp(re.source, "ig"); let m; while ((m = g.exec(t))) { if (/\b(?:no|not|without|denies|nil|w\/o)\b[^.\n;,]{0,14}$/i.test(t.slice(Math.max(0, m.index - 24), m.index))) continue; if (m.index > best) best = m.index; if (!m[0].length) g.lastIndex++; } });
     return best;
   };
+  /* Structured oxygen delivery from free text (the latest mention wins): {mode:'ra'|'np'|'venturi'|'simple'|'nrb'|'hfnc'|'bipap', lpm, venturi, flow, fio2, ipap, epap, bmode} or null.
+     "SpO2 93% on 6 L/min nasal prongs" gives np 6; "on 28% Venturi mask" gives venturi 28; "HFNC 40 L/min FiO2 60%"; "BiPAP 14/6 FiO2 40% overnight". Weaned off, no, or a plan to escalate is skipped. */
+  const O2_NEG = /\b(?:no|not|off|without|w\/o|weaned off|d\/c'?d?|discontinued|stopped|trial of|consider\w*|may need|might need|if (?:needs?|requires?)|possible|will need|plan(?:ned)? for|escalat\w+ to)\b[^.\n;,]{0,22}$/i;
+  RW.VENTURI_SET = [24, 28, 31, 35, 40, 60];
+  RW.o2Detail = function (text) {
+    const t = String(text || ""); if (!t.trim()) return null; const c = [];
+    const near = (idx, len, re, before) => { const w = t.slice(Math.max(0, idx - (before || 0)), idx + len + 70).split(/[.\n;]/)[0]; return w.match(re); };
+    const push = (idx, len, o) => { if (!O2_NEG.test(t.slice(Math.max(0, idx - 32), idx))) c.push(Object.assign({ idx: idx, end: idx + len }, o)); };
+    const vset = (v) => (RW.VENTURI_SET.indexOf(v) >= 0 ? String(v) : "");
+    let m, g;
+    g = /(?:(\d{2})\s*%\s*(?:venturi|venti(?:mask)?|air entrainment mask)|(?:venturi|venti(?:mask)?)(?:\s*mask)?\s*(?:at|@|of|set (?:at|to)|:)?\s*(\d{2})\s*%)/gi;
+    while ((m = g.exec(t))) push(m.index, m[0].length, { mode: "venturi", venturi: vset(+(m[1] || m[2])) });
+    g = /\b(?:venturi|venti)(?:\s*mask)?\b/gi;
+    while ((m = g.exec(t))) { if (c.some((x) => x.mode === "venturi" && x.idx <= m.index && x.end >= m.index)) continue; const w = t.slice(m.index, m.index + 40).match(/(\d{2})\s*%/); push(m.index, m[0].length, { mode: "venturi", venturi: w ? vset(+w[1]) : "" }); }
+    g = /\b(?:NRB|non[- ]?rebreather(?:\s*mask)?|NRM)\b/gi;
+    while ((m = g.exec(t))) { const f = near(m.index, m[0].length, /(\d{1,2})\s*(?:L|lpm|litres?|liters?)\b/i, 16); push(m.index, m[0].length, { mode: "nrb", lpm: f ? String(+f[1]) : "" }); }
+    g = /\b(?:HFNC|HFO|high[- ]?flow(?:\s*(?:nasal\s*cannula|nasal\s*prongs|oxygen|O2))?|optiflow|airvo)\b/gi;
+    while ((m = g.exec(t))) { const fl = near(m.index, m[0].length, /(\d{2,3})\s*(?:L|lpm|litres?|liters?)\b/i), fi = near(m.index, m[0].length, /FiO2\s*[:=]?\s*(\d{2,3})\s*%?|(\d{2,3})\s*%/i); push(m.index, m[0].length, { mode: "hfnc", flow: fl ? String(+fl[1]) : "", fio2: fi ? String(+(fi[1] || fi[2])) : "" }); }
+    g = /\b(?:BiPAP|bi-?level|CPAP|NIV)\b/gi;
+    while ((m = g.exec(t))) { const w = t.slice(m.index, m.index + 90).split(/[.\n;]/)[0], ip = w.match(/IPAP\s*[:=]?\s*(\d{1,2})/i), ep = w.match(/EPAP\s*[:=]?\s*(\d{1,2})/i), sl = w.match(/\b(\d{1,2})\s*\/\s*(\d{1,2})\b(?!\s*\d)/), cp = w.match(/(\d{1,2})\s*(?:cm\s*H2O|cmH2O|cm)\b/i), fi = w.match(/FiO2\s*[:=]?\s*(\d{2,3})\s*%?|(\d{2,3})\s*%/i);
+      const o = { mode: "bipap", ipap: "", epap: "", fio2: fi ? String(+(fi[1] || fi[2])) : "", bmode: /\b(?:nocturnal|overnight|at night|nightly|qhs)\b/i.test(t.slice(Math.max(0, m.index - 30), m.index + 120)) ? "Nocturnal" : "Continuous" };
+      if (ip) o.ipap = String(+ip[1]); if (ep) o.epap = String(+ep[1]);
+      if (!ip && !ep && sl && +sl[1] > +sl[2] && +sl[1] <= 40) { o.ipap = String(+sl[1]); o.epap = String(+sl[2]); }
+      if (!o.epap && !o.ipap && cp && /cpap/i.test(m[0])) o.epap = String(+cp[1]);
+      push(m.index, m[0].length, o); }
+    g = /\b(?:simple\s*(?:face\s*)?mask|face\s*mask|facemask|oxygen mask|O2 mask)\b/gi;
+    while ((m = g.exec(t))) { if (/(?:venturi|venti|rebreather|NRB)\s*$/i.test(t.slice(Math.max(0, m.index - 16), m.index)) || c.some((x) => x.mode === "venturi" && x.idx <= m.index && x.end >= m.index - 4)) continue; const f = near(m.index, m[0].length, /(\d{1,2})\s*(?:L|lpm|litres?|liters?)\b/i, 16); push(m.index, m[0].length, { mode: "simple", lpm: f ? String(+f[1]) : "" }); }
+    g = /\b(\d+(?:\.\d+)?)\s*(?:L|lpm|litres?|liters?)(?:\s*\/\s*min)?\s*(?:via\s+|by\s+|of\s+|on\s+)?(?:NP|NC|nasal\s*prongs?|nasal\s*cannula|prongs)\b/gi;
+    while ((m = g.exec(t))) { if (/high[- ]?flow\s*$/i.test(t.slice(Math.max(0, m.index - 14), m.index))) continue; push(m.index, m[0].length, { mode: "np", lpm: String(+m[1]) }); }
+    g = /\b(?:NP|NC|nasal\s*prongs?|nasal\s*cannula)\s*(?:at|@|of|:|=)?\s*(\d+(?:\.\d+)?)\s*(?:L|lpm|litres?|liters?)?\b/gi;
+    while ((m = g.exec(t))) { if (/high[- ]?flow\s*$/i.test(t.slice(Math.max(0, m.index - 14), m.index)) || +m[1] > 15) continue; if (!c.some((x) => x.mode === "np" && x.idx <= m.index && x.end >= m.index)) push(m.index, m[0].length, { mode: "np", lpm: String(+m[1]) }); }
+    g = /\b(\d+(?:\.\d+)?)\s*(?:L|lpm|litres?|liters?)(?:\s*\/\s*min)?\s*(?:of\s+)?(?:O2|oxygen)\b/gi;
+    while ((m = g.exec(t))) { if (c.some((x) => x.idx <= m.index && x.end + 40 >= m.index)) continue; const v = +m[1]; if (v >= 1 && v <= 6) push(m.index, m[0].length, { mode: "np", lpm: String(v) }); }
+    const best = c.sort((a, b) => b.idx - a.idx)[0]; let raAt = RW.roomAirAt(t); if (raAt >= 0 && /^weaned\s+off\s+(?:the\s+)?(?:HFNC|high[- ]?flow|BiPAP|CPAP|NIV|NRB|non[- ]?rebreather|venturi|simple|face\s*mask)/i.test(t.slice(raAt, raAt + 40))) raAt = -1;   // weaned off a device is not room air
+    if (raAt >= 0 && (!best || raAt > best.idx)) return { mode: "ra" };
+    if (!best) return null; const o = Object.assign({}, best); delete o.idx; delete o.end; return o;
+  };
+  /* deterministic vital-sign alerts (decision support, unverified): [{id,label,sev:'amb'|'red',why}] from {tmax,hr,sbp,map,rr,spo2} */
+  RW.vitalAlerts = function (v) {
+    v = v || {}; const a = [], add = (id, label, sev, why) => a.push({ id: id, label: label, sev: sev, why: why });
+    if (v.tmax != null) { if (v.tmax >= 38) add("fever", "Fever", v.tmax >= 39 ? "red" : "amb", "T " + v.tmax + " C"); else if (v.tmax < 36) add("hypothermia", "Hypothermia", "amb", "T " + v.tmax + " C"); }
+    if (v.hr != null) { if (v.hr > 100) add("tachycardia", "Tachycardia", v.hr > 130 ? "red" : "amb", "HR " + v.hr); else if (v.hr < 50) add("bradycardia", "Bradycardia", v.hr < 40 ? "red" : "amb", "HR " + v.hr); }
+    if (v.sbp != null && (v.sbp < 95 || (v.map != null && v.map < 65))) add("hypotension", "Hypotension", v.sbp < 90 || (v.map != null && v.map < 65) ? "red" : "amb", "SBP " + v.sbp + (v.map != null ? ", MAP " + v.map : ""));
+    if (v.rr != null && v.rr >= 22) add("tachypnea", "Tachypnea", v.rr >= 30 ? "red" : "amb", "RR " + v.rr);
+    if (v.spo2 != null && v.spo2 < 92) add("hypoxia", "Hypoxia", v.spo2 < 90 ? "red" : "amb", "SpO2 " + v.spo2 + "%");
+    return a;
+  };
   RW.vitalsFromText = function (text) {
     const t = String(text || ""), o = {};
-    const temps = [...t.matchAll(/\b(?:tmax|t\s*max|temp(?:erature)?|T)\s*[:=]?\s*(3[4-9](?:\.\d)?|4[0-2](?:\.\d)?)\s*(?:°\s*C|C\b|°)?(?!\d|\s*(?:%|L\b|mg|kg|mmol))/gi)].map((x) => parseFloat(x[1]))
+    const temps = [...t.matchAll(/\b(?:tmax|t\s*max|temp(?:erature)?|T)\s*[:=]?(?:\s*(?:of|is|was|at|~|approx\.?))?\s*(3[4-9](?:\.\d)?|4[0-2](?:\.\d)?)\s*(?:°\s*C|C\b|°)?(?!\d|\s*(?:%|L\b|mg|kg|mmol))/gi)].map((x) => parseFloat(x[1]))
       .concat([...t.matchAll(/\b(?:febrile|fever(?:ed)?)(?:\s+(?:to|of|up to))?\s*(3[89](?:\.\d)?|4[0-2](?:\.\d)?)/gi)].map((x) => parseFloat(x[1])));
     if (temps.length) o.tmax = Math.max.apply(null, temps);
-    let m = t.match(/\b(?:HR|heart rate|pulse)\s*[:=]?\s*(\d{2,3})\b/i); if (m) o.hr = +m[1];
-    m = t.match(/\bBP\s*[:=]?\s*(\d{2,3})\s*\/\s*(\d{2,3})/i); if (m) { o.sbp = +m[1]; o.dbp = +m[2]; }
+    let m = t.match(/\b(?:HR|heart rate|pulse(?: rate)?)\s*[:=]?(?:\s*(?:of|is|was|at|~|approx\.?))?\s*(\d{2,3})\b/i); if (m) o.hr = +m[1];
+    if (o.hr == null) { m = t.match(/(?<![A-Za-z0-9])P\s*[:=]?\s*(\d{2,3})\b(?![.\d]*\s*(?:%|mg|mmol|mmHg|\/(?!\s*min)))/); if (m && +m[1] >= 20 && +m[1] <= 250) o.hr = +m[1]; }
+    m = t.match(/\b(?:BP|blood pressure)\s*[:=]?(?:\s*(?:of|is|was|at|~|approx\.?))?\s*(\d{2,3})\s*\/\s*(\d{2,3})/i); if (m) { o.sbp = +m[1]; o.dbp = +m[2]; }
     if (o.sbp == null) { m = t.match(/\bSBP\s*[:=]?\s*(?:<|≤|~|of|to)?\s*(\d{2,3})\b(?!\s*\/)/i); if (m) o.sbp = +m[1]; }
     m = t.match(/\bMAP\s*[:=]?\s*(?:<|≤|~|of|to)?\s*(\d{2,3})\b/i); if (m) o.map = +m[1];
-    m = t.match(/\b(?:RR|resp(?:iratory)? rate)\s*[:=]?\s*(\d{1,2})\b/i); if (m) o.rr = +m[1];
-    m = t.match(/\b(?:SpO2|SaO2|O2 sats?|sats?|oxygen saturation)\s*[:=]?\s*(\d{2,3})\s*%?(?:\s*(?:on|@|with)\s*(\d+(?:\.\d+)?\s*L(?:\/min)?(?:\s*(?:NP|NC|nasal prongs?|nasal cannula|O2))?|room air|RA\b|(?:high[- ]flow|HFNC|BiPAP|CPAP|NRB|non-rebreather|venturi|face ?mask)[^.\n;,]*))?/i);
+    m = t.match(/\b(?:RR|resp(?:iratory)? rate)\s*[:=]?(?:\s*(?:of|is|was|at|~|approx\.?))?\s*(\d{1,2})\b/i); if (m) o.rr = +m[1];
+    m = t.match(/\b(?:SpO2|SaO2|O2 sats?|sats?|oxygen saturation)\s*[:=]?\s*(\d{2,3})\s*%?(?:\s*(?:on|@|with)\s*(\d+(?:\.\d+)?\s*L(?:\/min)?(?:\s*(?:NP|NC|nasal prongs?|nasal cannula|O2))?|room air|RA\b|\d{2}\s*%\s*(?:venturi|venti\w*|face ?mask)[^.\n;,]*|(?:high[- ]flow|HFNC|BiPAP|CPAP|NRB|non-rebreather|venturi|face ?mask)[^.\n;,]*))?/i);
     let flow = null, device = "", room = false;
     if (m) { o.spo2 = +m[1]; if (m[2]) { if (/room air|^RA$/i.test(m[2].trim())) room = true; else { const f = m[2].match(/(\d+(?:\.\d+)?)\s*L/i); if (f) flow = +f[1]; device = m[2].replace(/^\d+(?:\.\d+)?\s*L(?:\/min)?\s*/i, "").trim() || (f ? "" : m[2].trim()); } } }
     if (flow == null) { const f = t.match(/\b(\d+(?:\.\d+)?)\s*L(?:\/min)?\s*(NP|NC|nasal prongs?|nasal cannula|O2|oxygen)\b/i); if (f) { flow = +f[1]; device = device || f[2]; } }
@@ -81,6 +129,7 @@
     const raAt = RW.roomAirAt(t);   // same room-air patterns as Discharge criteria "Oxygenation" (page DR_CRIT.o2.pos); the later mention wins
     const o2At = Math.max.apply(null, [...t.matchAll(/\b\d+(?:\.\d+)?\s*L(?:\/min)?\s*(?:NP|NC|nasal|O2|oxygen)|\b(?:HFNC|high[- ]flow|BiPAP|CPAP|NRB|non-rebreather|venturi|nasal prongs?|nasal cannula)\b/gi)].map((x) => x.index).concat([-1]));
     if ((flow != null || device) && !(raAt > o2At)) o.o2 = { on: true, flow, device }; else if (room || raAt >= 0) o.o2 = { on: false, flow: null, device: "" };
+    { const dd = RW.o2Detail(t); if (o.o2 && o.o2.on && dd && dd.mode && dd.mode !== "ra") { o.o2.detail = dd; if (dd.mode === "venturi") o.o2.device = dd.venturi ? "Venturi " + dd.venturi + "%" : (o.o2.device || "Venturi"); if (o.o2.flow == null) { const fl = dd.lpm ? +dd.lpm : dd.flow ? +dd.flow : null; if (fl != null && isFinite(fl)) o.o2.flow = fl; } } else if (!o.o2 && dd && dd.mode && dd.mode !== "ra") o.o2 = { on: true, flow: dd.lpm ? +dd.lpm : dd.flow ? +dd.flow : null, device: dd.mode, detail: dd }; }
     // "afebrile" written after (or without) a temperature means the fever is over: no Tmax, so an old T 38.4 stops raising "Unstable vitals"
     const afAt = Math.max.apply(null, [...t.matchAll(/\b(?:afebrile|no\s+fevers?|fever\s+resolved|defervesced)\b/gi)].map((x) => x.index).concat([-1]));
     if (afAt >= 0) { const tAt = Math.max.apply(null, [...t.matchAll(/\b(?:tmax|t\s*max|temp(?:erature)?|T|febrile|fever(?:ed)?)\s*(?:to|of|up to|[:=])?\s*(?:3[4-9]|4[0-2])(?:\.\d)?/gi)].map((x) => x.index).concat([-1])); if (afAt > tAt) { delete o.tmax; o.afebrile = true; } }

@@ -18,14 +18,15 @@
 
   function parseVitals(text) {
     var t = String(text || ""), o = {}, m;
-    m = lastMatch(t, /(?:\bT(?:emp(?:erature)?|max)?|\bT\s*max)\s*[:=]?\s*(3[4-9](?:\.\d)?|4[0-2](?:\.\d)?)\s*(?:°\s*C|C\b|°)?(?!\d|\s*(?:%|L\b|mg|kg|mmol))/i); if (m) o.t = num(m[1]);
-    m = lastMatch(t, /\b(?:HR|heart rate|pulse)\s*[:=]?\s*(\d{2,3})\b/i); if (m) o.hr = num(m[1]);
-    m = lastMatch(t, /\b(?:BP|blood pressure)\s*[:=]?\s*(\d{2,3})\s*\/\s*(\d{2,3})/i); if (m) { o.sbp = num(m[1]); o.dbp = num(m[2]); }
+    m = lastMatch(t, /(?:\bT(?:emp(?:erature)?|max)?|\bT\s*max)\s*[:=]?(?:\s*(?:of|is|was|at|~))?\s*(3[4-9](?:\.\d)?|4[0-2](?:\.\d)?)\s*(?:°\s*C|C\b|°)?(?!\d|\s*(?:%|L\b|mg|kg|mmol))/i); if (m) o.t = num(m[1]);
+    m = lastMatch(t, /\b(?:HR|heart rate|pulse(?: rate)?)\s*[:=]?(?:\s*(?:of|is|was|at|~))?\s*(\d{2,3})\b/i); if (m) o.hr = num(m[1]);
+    else { m = lastMatch(t, /(?<![A-Za-z0-9])P\s*[:=]?\s*(\d{2,3})\b(?![.\d]*\s*(?:%|mg|mmol|mmHg|\/(?!\s*min)))/); if (m && num(m[1]) >= 20 && num(m[1]) <= 250) o.hr = num(m[1]); }
+    m = lastMatch(t, /\b(?:BP|blood pressure)\s*[:=]?(?:\s*(?:of|is|was|at|~))?\s*(\d{2,3})\s*\/\s*(\d{2,3})/i); if (m) { o.sbp = num(m[1]); o.dbp = num(m[2]); }
     var s = lastMatch(t, /\bSBP\s*[:=]?\s*(?:<|≤|~|of|to)?\s*(\d{2,3})\b(?!\s*\/)/i); if (s && (!m || s.index > m.index)) { o.sbp = num(s[1]); delete o.dbp; }
     m = lastMatch(t, /\bMAP\s*[:=]?\s*(?:<|≤|~|of|to)?\s*(\d{2,3})\b/i); if (m) o.map = num(m[1]);
     else if (o.sbp != null && o.dbp != null) o.map = Math.round((o.sbp + 2 * o.dbp) / 3);
-    m = lastMatch(t, /\b(?:RR|resp(?:iratory)? rate)\s*[:=]?\s*(\d{1,2})\b/i); if (m) o.rr = num(m[1]);
-    m = lastMatch(t, /\b(?:SpO2|SaO2|O2 sats?|sats?|oxygen saturation)\s*[:=]?\s*(\d{2,3})\s*%?(?:\s*(?:on|@|with)\s*(\d+(?:\.\d+)?\s*L(?:\/min)?(?:\s*(?:NP|NC|nasal prongs?|nasal cannula|O2))?|room air|RA\b|(?:high[- ]flow|HFNC|BiPAP|CPAP|NRB|non-rebreather|venturi|face ?mask)[^.\n;,]*))?/i);
+    m = lastMatch(t, /\b(?:RR|resp(?:iratory)? rate)\s*[:=]?(?:\s*(?:of|is|was|at|~))?\s*(\d{1,2})\b/i); if (m) o.rr = num(m[1]);
+    m = lastMatch(t, /\b(?:SpO2|SaO2|O2 sats?|sats?|oxygen saturation)\s*[:=]?\s*(\d{2,3})\s*%?(?:\s*(?:on|@|with)\s*(\d+(?:\.\d+)?\s*L(?:\/min)?(?:\s*(?:NP|NC|nasal prongs?|nasal cannula|O2))?|room air|RA\b|\d{2}\s*%\s*(?:venturi|venti\w*|face ?mask)[^.\n;,]*|(?:high[- ]flow|HFNC|BiPAP|CPAP|NRB|non-rebreather|venturi|face ?mask)[^.\n;,]*))?/i);
     if (m) { o.spo2 = num(m[1]); if (m[2]) { if (/^(?:room air|RA)$/i.test(m[2].trim())) o.o2 = { on: false, flow: null, device: "" }; else { var f = m[2].match(/(\d+(?:\.\d+)?)\s*L/i); o.o2 = { on: true, flow: f ? +f[1] : null, device: m[2].replace(/^\d+(?:\.\d+)?\s*L(?:\/min)?\s*/i, "").trim() }; } } }
     return o;
   }

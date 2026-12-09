@@ -78,12 +78,12 @@
   function lastMatch(re, s) { var g = new RegExp(re.source, re.flags.indexOf("g") >= 0 ? re.flags : re.flags + "g"), m, last = null; while ((m = g.exec(s))) { last = m; if (!m[0]) g.lastIndex++; } return last; }
   function vitalsFromText(text) {
     var t = String(text || ""), v = { temp: BLANK, hr: BLANK, sbp: BLANK, dbp: BLANK, rr: BLANK, spo2: BLANK, o2: BLANK }, m;
-    if ((m = lastMatch(/\bT(?:max|emp(?:erature)?)?\s*[:=]?\s*((?:3[4-9]|4[0-2])(?:\.\d)?)\b/, t))) v.temp = m[1];
-    if ((m = lastMatch(/\b(?:HR|heart rate|pulse)\s*[:=]?\s*(\d{2,3})\b/i, t))) v.hr = m[1];
-    if ((m = lastMatch(/\bBP\s*[:=]?\s*(\d{2,3})\s*\/\s*(\d{2,3})\b/i, t))) { v.sbp = m[1]; v.dbp = m[2]; }
-    if ((m = lastMatch(/\bRR\s*[:=]?\s*(\d{1,2})\b/, t))) v.rr = m[1];
+    if ((m = lastMatch(/\b(?:T(?:max|emp(?:erature)?)?|temp(?:erature)?)\s*[:=]?(?:\s*(?:of|is|was|at|~))?\s*((?:3[4-9]|4[0-2])(?:\.\d)?)\b/, t))) v.temp = m[1];
+    if ((m = lastMatch(/\b(?:HR|heart rate|pulse(?: rate)?)\s*[:=]?(?:\s*(?:of|is|was|at|~))?\s*(\d{2,3})\b/i, t) || lastMatch(/(?<![A-Za-z0-9])P\s*[:=]?\s*(\d{2,3})\b(?![.\d]*\s*(?:%|mg|mmol|mmHg|\/(?!\s*min)))/, t))) v.hr = m[1];
+    if ((m = lastMatch(/\b(?:BP|blood pressure)\s*[:=]?(?:\s*(?:of|is|was|at|~))?\s*(\d{2,3})\s*\/\s*(\d{2,3})\b/i, t))) { v.sbp = m[1]; v.dbp = m[2]; }
+    if ((m = lastMatch(/\b(?:RR|resp(?:iratory)? rate)\s*[:=]?(?:\s*(?:of|is|was|at|~))?\s*(\d{1,2})\b/i, t))) v.rr = m[1];
     if ((m = lastMatch(/\b(?:SpO2|O2 sats?|sats?)\s*[:=]?\s*(\d{2,3})\s*%?/i, t))) v.spo2 = m[1];
-    if ((m = lastMatch(/\bon\s+(RA|room air|\d+(?:\.\d+)?\s*L(?:\/min)?(?:\s*(?:NP|nasal prongs|HFNC|mask))?)/i, t))) v.o2 = sq(m[1]);
+    if ((m = lastMatch(/\bon\s+(RA|room air|\d{2}\s*%\s*(?:venturi|venti\w*)(?:\s*mask)?|(?:HFNC|high[- ]flow|BiPAP|CPAP|NRB|non-rebreather|venturi)[^.\n;,]{0,30}|\d+(?:\.\d+)?\s*L(?:\/min)?(?:\s*(?:NP|nasal prongs|nasal cannula|HFNC|mask))?)/i, t))) v.o2 = sq(m[1]);
     return v;
   }
   function buildContext(S, fhir) {
