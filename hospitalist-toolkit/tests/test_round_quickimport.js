@@ -1,0 +1,22 @@
+/* node tests/test_round_quickimport.js - Rounding notebook: Quick-Import Cerner Patient (banner split + field reading) */
+const fs = require("fs");
+const s = fs.readFileSync(__dirname + "/../tools/round/index.html", "utf8");
+const cut = (a, b) => { const i = s.indexOf(a), j = s.indexOf(b, i); if (i < 0 || j < 0) throw new Error("marker not found: " + a + " / " + b); return s.slice(i, j); };
+const src = cut("function ageFrom(", "function summarizeAdmission") + cut("function findMOST", "/* Fill MOST from text") + cut("/* qi-pure-begin */", "/* qi-pure-end */");
+const P = new Function(src + "; return {qiSplit,qiFields,qiDate,qiInitials};")();
+let fail = 0;
+const eq = (n, g, w) => { const o = JSON.stringify(g) === JSON.stringify(w); if (!o) fail++; console.log((o ? "ok   " : "FAIL ") + n + ": got " + JSON.stringify(g) + (o ? "" : ", want " + JSON.stringify(w))); };
+const note = "HPI: 76 year old woman with 3 days of cough and fever.\nPMHx: COPD, HTN\nAllergies: penicillin (rash)\nVitals: T 38.4, HR 104, BP 98/54, RR 24, SpO2 89% on 4 L NP\nAssessment and Plan:\n1. CAP - ceftriaxone";
+const b1 = "ZZTEST, PATIENT   Age:76 years   DOB:1950-Mar-04   MRN:700012345\nGender:Female   Location:VGH 7B; 712; A   Code Status:Full Resus\nAdmit Date: 2026-Dec-05 08:15\n\n";
+const f = P.qiFields(b1 + note);
+eq("name", f.name, "Patient Zztest"); eq("age", f.age, "76"); eq("sex", f.sex, "F"); eq("mrn", f.mrn, "700012345"); eq("dob", f.dob, "1950-03-04");
+eq("room", f.room, "7B 712 A"); eq("admit", f.admitDate, "2026-12-05"); eq("code", f.code, "Full code (MOST not documented)");
+eq("body keeps the note, not the banner", f.body.startsWith("HPI:") && !/MRN/.test(f.body), true);
+const g = P.qiFields("DOE, Jane A\n76 years Female\nMRN: 800123456  Loc: 5A-12\n\nHPI: chest pain");
+eq("name-only first line", g.name, "Jane A Doe"); eq("room 5A-12", g.room, "5A-12"); eq("sex from '76 years Female'", g.sex, "F"); eq("age from '76 years'", g.age, "76");
+const h = P.qiFields("HPI: 80M with SOB.\nLabs: Na 128");
+eq("no banner: body is everything", h.body, "HPI: 80M with SOB.\nLabs: Na 128"); eq("no banner: blanks stay empty", [h.name, h.mrn, h.room, h.admitDate], ["", "", "", ""]);
+eq("allergies from banner", P.qiFields("DOE, JOHN  Allergies: sulfa  MRN: 700000111\n\nHPI: x").allergies, "sulfa");
+eq("date dd/mm/yyyy", P.qiDate("25/12/2026"), "2026-12-25"); eq("date Dec 5, 2026", P.qiDate("Dec 5, 2026"), "2026-12-05"); eq("date garbage", P.qiDate("soon"), "");
+eq("initials", P.qiInitials("Jane A Doe"), "J.A.D."); eq("initials already", P.qiInitials("JD"), "JD");
+console.log(fail ? fail + " FAILED" : "all passed"); process.exit(fail ? 1 : 0);

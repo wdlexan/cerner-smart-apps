@@ -1946,7 +1946,7 @@ function renderSide(){
     <div>${dtoSide(p)}${c.openTasks?`<span class="badge ${c.overdueTasks?'red':''}">${c.openTasks} to-do</span>`:''}${vteRenalWarn(p)?`<span class="badge red" title="${esc(vteRenalWarn(p))}">LMWH + eGFR &lt;30</span>`:''}${c.pend-c.toReview>0?`<span class="badge" title="Tests ordered, result not back yet">${c.pend-c.toReview} test${c.pend-c.toReview>1?'s':''} pending</span>`:''}${c.toReview?`<span class="badge red">${c.toReview} result to review</span>`:''}${c.pendAfter?`<span class="badge amb">${c.pendAfter} test due after week</span>`:''}${c.abxA.map(o=>`<span class="badge ${o.i.left<=0?'grn':''}">${esc(o.a.drug||'abx')} d${o.i.day}/${o.a.days}</span>`).join('')}${p.discharge.edd?`<span class="badge">EDD ${fmt(p.discharge.edd)}</span>`:''}</div></div>`;};
   sideApply();
   document.getElementById('side').innerHTML=`<div class="sidehd"><span class="mut">Patients</span><button type="button" id="sideTg" class="sm" onclick="sideToggle()" title="Collapse / expand the patient panel" aria-label="Collapse or expand the patient panel">${SIDE_C?'»':'«'}</button></div><div class="addp"><b>Add patient</b>
-    <input id="np_room" placeholder="Room (e.g. 7B-12)"><input id="np_name" placeholder="Name or initials"><label class="mut">Admit date <input id="np_admit" type="date" value="${todayStr()}"></label><button class="pri" onclick="addPatient()">Add patient</button></div>
+    <input id="np_room" placeholder="Room (e.g. 7B-12)"><input id="np_name" placeholder="Name or initials"><label class="mut">Admit date <input id="np_admit" type="date" value="${todayStr()}"></label><button class="pri" onclick="addPatient()">Add patient</button><button type="button" class="sm" onclick="qiOpen()" title="Paste the banner and admission note from PowerChart, check the preview, create the patient">⚡ Quick-Import Cerner Patient</button></div>
     <details class="ddm" style="margin:0 0 10px"><summary>+ Import / Demo ▾</summary><div class="ddp"><button class="sm" onclick="openListReader()" title="Read a PowerChart patient-list screenshot, then press Send to Rounding notebook">📷 Add patients from a list screenshot</button><button class="sm" onclick="loadDemo()">Load made-up demo patient</button></div></details>
     <div class="mut" style="margin-bottom:4px">My patients (${act.length})</div>${act.map(item).join('')||'<div class="mut">No patients yet.</div>'}
     ${dc.length?`<details style="margin-top:10px"><summary>Discharged (${dc.length})</summary><div class="db">${dc.map(item).join('')}</div></details>`:''}
@@ -3131,7 +3131,7 @@ function listView(){famSyncAll();const t=todayStr(),we=S.settings.weekEnd;S.pati
       ${hide.includes('r')?'':`<td class="ltodo pcol">${testHtml}</td>`}</tr>${plRow}</tbody>`;}).join('');
   const nT=act.reduce((a,p)=>a+p.tasks.filter(x=>!x.done).length,0),nR=act.reduce((a,p)=>a+p.pending.filter(x=>x.status!=='Reviewed').length,0);
   return `<div class="card"><div class="phead" style="justify-content:space-between"><h2 style="margin:0">My patient list (${act.length})</h2>
-     <div class="actions plist-actions" style="margin:0"><button type="button" class="acuf${S.todoOnly?' on':''}" title="Only patients with an open to-do" onclick="S.todoOnly=!S.todoOnly;save();renderMain()">Show to-dos only</button><select title="Row size" onchange="S.listDense=this.value;save();renderMain()">${opt([['','Compact rows (~4 cm)'],['full','Full rows']],S.listDense||'')}</select><select onchange="S.listHide=this.value;save();renderMain()">${opt([['','Show to-dos and tests'],['r','Show to-dos only'],['t','Show tests only'],['tr','Hide both']],hide)}</select>
+     <div class="actions plist-actions" style="margin:0"><button type="button" class="pri" onclick="qiOpen()" title="Paste the banner and admission note from PowerChart, check the preview, create the patient">⚡ Quick-Import Cerner Patient</button><button type="button" class="acuf${S.todoOnly?' on':''}" title="Only patients with an open to-do" onclick="S.todoOnly=!S.todoOnly;save();renderMain()">Show to-dos only</button><select title="Row size" onchange="S.listDense=this.value;save();renderMain()">${opt([['','Compact rows (~4 cm)'],['full','Full rows']],S.listDense||'')}</select><select onchange="S.listHide=this.value;save();renderMain()">${opt([['','Show to-dos and tests'],['r','Show to-dos only'],['t','Show tests only'],['tr','Hide both']],hide)}</select>
      ${LIST_UNDO?'<button onclick="listUndo()">↶ Undo last tick</button>':''}<button onclick="window.print()">🖨 Print</button><button onclick="exportList()" title="Download as an Excel file in your VGH list format">📄 Excel</button><button class="pri" onclick="closeList()">Close list</button></div></div>
      <div class="mut" style="margin:4px 0 8px">${nT} open to-do${nT===1?'':'s'} · ${nR} test${nR===1?'':'s'} to review. Tick a box when it's done and it disappears (it stays in the patient's chart as done / reviewed). Click a name to open the patient.</div>
      ${wdBar()}
@@ -5242,6 +5242,122 @@ document.addEventListener('click',e=>{const pop=document.getElementById('tokPop'
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){const pop=document.getElementById('tokPop');if(pop)pop.classList.add('hidden');}});
 ['render','renderMain'].forEach(fn=>{try{const f=window[fn];if(typeof f==='function')window[fn]=function(){const r=f.apply(this,arguments);tokSoon();return r;};}catch(e){}});
 setTimeout(tokUpd,300);
+</script>
+<script>
+/* ---- Quick-Import Cerner Patient: button beside "Add patient" (side panel) and on the Patient list. Paste PowerChart text (patient banner + admission note / labs / vitals), check the preview, press Create Patient.
+   Reuses the notebook's own parsers: parseDemo + findMOST (banner), parseNote via summarizeAdmission (meds, labs, PMHx, problems, imaging, VTE, abx), RW.vitalsFromText / RW.o2Detail via swSyncRecord (vitals + oxygen).
+   The banner lines are split off and read here (name, bed, admit date, code status, allergies); the rest is stored as the admission note. Create saves to rounding-notebook-v1 (TKSyncNotebook / notebook-open.js read that
+   store, so the chart tabs follow the new patient), opens the patient, then runs the checks the tabs use (safetyEval, critEval, ward O2 / RT triggers, acid-base, duplicate meds, sepsis, Dx check) and lists what fired.
+   Values the paste does not give stay [__] in the preview and blank on the patient. Tests: tests/test_round_quickimport.js. ---- */
+/* qi-pure-begin */
+const QI_MON={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
+const QI_KEY=/\b(?:DOB|D\.O\.B\.?|Date of Birth|MRN|FIN|PHN|Age|Sex|Gender|Loc(?:ation)?|Code Status|Attending|Enc(?:ounter)?(?: Type)?|Admit(?:ted)?(?: Date)?|Admission Date|Room|Bed|Unit)\s*[:#]/ig;
+const QI_STOP='(?=\\s{2,}|\\s+(?:Age|DOB|MRN|FIN|PHN|Sex|Gender|Code|Loc|Location|Attending|Allerg\\w*|Enc|Encounter|Admit|Isolation)\\b|\\n|$)';
+function qiTC(s){return String(s||'').toLowerCase().replace(/(^|[\s'’-])([a-z])/g,(m,a,b)=>a+b.toUpperCase()).trim();}
+function qiDate(v){v=String(v||'').trim();const pad=n=>String(n).padStart(2,'0');let y,m,d,x;
+  if(x=v.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))[y,m,d]=[x[1],x[2],x[3]];
+  else if(x=v.match(/^(\d{4})[-\/ ]([A-Za-z]{3,9})[-\/ ](\d{1,2})/))[y,m,d]=[x[1],QI_MON[x[2].slice(0,3).toLowerCase()],x[3]];
+  else if(x=v.match(/^(\d{1,2})[-\/ .]([A-Za-z]{3,9})[-\/ .,]+(\d{4})/))[d,m,y]=[x[1],QI_MON[x[2].slice(0,3).toLowerCase()],x[3]];
+  else if(x=v.match(/^([A-Za-z]{3,9})\.? (\d{1,2}),? (\d{4})/))[m,d,y]=[QI_MON[x[1].slice(0,3).toLowerCase()],x[2],x[3]];
+  else if(x=v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/)){let a=+x[1],b=+x[2];if(b>12&&a<=12)[a,b]=[b,a];[d,m,y]=[a,b,x[3].length===2?'20'+x[3]:x[3]];}   // dd/mm/yyyy unless impossible (same rule as parseDemo)
+  return(y&&m&&d&&+m>=1&&+m<=12&&+d>=1&&+d<=31)?`${y}-${pad(m)}-${pad(d)}`:'';}
+/* leading lines that are the PowerChart banner (a "LAST, First" line and/or lines with DOB: / MRN: / Age: / Loc: ... labels) -> {banner, body} */
+function qiSplit(text){const lines=String(text||'').replace(/\r/g,'').split('\n'),ban=[];let i=0;
+  for(;i<lines.length&&i<12;i++){const L=lines[i];if(!L.trim()){if(ban.length)break;continue;}
+    const k=(L.match(QI_KEY)||[]).length,nm=!ban.length&&L.length<120&&/^[A-Za-z][A-Za-z'’ .-]{1,40},\s*[A-Za-z][A-Za-z'’ .-]{0,40}(?:\s{2,}.*)?$/.test(L);
+    if(k||nm||(L.length<80&&/^\d{1,3}\s*(?:years?|yrs?)\b/i.test(L.trim())))ban.push(L);else break;}
+  return {banner:ban.join('\n'),body:lines.slice(i).join('\n').trim()};}
+function qiFields(text){const sp=qiSplit(text),ban=sp.banner,all=String(text||'');let dm={};try{dm=parseDemo(all)||{};}catch(e){}
+  const o={name:dm.name||'',age:dm.age||'',sex:dm.sex||'',mrn:dm.mrn||'',phn:dm.phn||'',dob:dm.dob||'',room:'',admitDate:'',code:'',allergies:'',body:sp.body,banner:ban};
+  if(!o.name){const l=(ban.split('\n')[0]||'').trim(),m=l.match(new RegExp("^([A-Za-z][A-Za-z'’ .-]{1,40}?),\\s*([A-Za-z][A-Za-z'’ .-]{0,40}?)"+QI_STOP,'i'));if(m)o.name=m[2]+' '+m[1];}
+  if(!o.dob){const m=ban.match(new RegExp('\\b(?:DOB|D\\.O\\.B\\.?|Date of Birth)\\s*[:#]?\\s*([^\\n]{6,14}?)'+QI_STOP,'i'));if(m)o.dob=qiDate(m[1]);}   // 1950-Mar-04 (parseDemo does not read this form)
+  if(/,/.test(o.name)){const a=o.name.split(',');o.name=a[1]+' '+a[0];}
+  o.name=o.name?qiTC(o.name.replace(/\s+/g,' ')):'';
+  if(!o.sex){const m=ban.match(/\b(?:Sex|Gender)\s*[:#]?\s*(Male|Female|M|F)\b/i)||ban.match(/\b\d{1,3}\s*(?:years?|yrs?|y\.?o\.?)[\s,\/]*(Male|Female)\b/i);if(m)o.sex=/^m/i.test(m[1])?'M':'F';}
+  if(!o.age){const m=ban.match(/\b(\d{1,3})\s*(?:years?|yrs?)\b/i);if(m&&+m[1]<125)o.age=m[1];}
+  if(!o.age&&o.dob&&typeof ageFrom==='function')o.age=ageFrom(o.dob);
+  {const m=ban.match(new RegExp('\\b(?:Loc(?:ation)?|Room(?:\\s*\\/\\s*Bed)?|Bed)\\s*[:#]\\s*([^\\n]+?)'+QI_STOP,'i'));
+   if(m)o.room=m[1].replace(/\s*;\s*/g,' ').replace(/^[A-Z]{2,5}\s+(?=\S*\d)/,'').replace(/\s+/g,' ').trim();}   // "VGH 7B; 712; A" -> "7B 712 A"
+  {const m=ban.match(new RegExp('\\b(?:Admit(?:ted)?(?:\\s*Date(?:\\/Time)?)?|Admission\\s*Date|Adm(?:it)?\\s*Dt)\\s*[:#-]?\\s*([^\\n]{6,24}?)'+QI_STOP,'i'))||all.match(/\b(?:Admit(?:ted)?\s*Date|Admission\s*Date)\s*[:#-]?\s*([^\n]{6,24})/i);
+   if(m)o.admitDate=qiDate(m[1]);}
+  {let c='';try{const mo=findMOST(all);if(mo&&mo.level)c=mo.level;}catch(e){}
+   if(!c){const m=ban.match(new RegExp('\\bCode Status\\s*[:#-]?\\s*([^\\n]+?)'+QI_STOP,'i'));
+     if(m){const v=m[1].trim();c=/\bfull\b/i.test(v)?'Full code (MOST not documented)':/\bDNR\b|no cpr|do not resus/i.test(v)?'DNR (confirm MOST level)':v;}}
+   if(!c){if(/full code|full resus/i.test(all))c='Full code (MOST not documented)';else if(/\bDNR\b|do not resuscitate/i.test(all))c='DNR (confirm MOST level)';}
+   o.code=c;}
+  {const m=ban.match(/\bAllerg(?:ies|y)\s*[:#]\s*([^\n]+)/i);if(m)o.allergies=m[1].replace(/\s{2,}.*$/,'').trim();}
+  return o;}
+function qiInitials(n){n=String(n||'').trim();if(!n)return '';if(/^[A-Z.]{1,5}$/.test(n))return n;return n.split(/[\s,]+/).filter(Boolean).map(w=>w[0].toUpperCase()+'.').join('');}
+/* qi-pure-end */
+const QI={edits:{},dupOK:false,t:null};
+const qiEl=id=>document.getElementById(id);
+(function(){const st=document.createElement('style');st.textContent='#qiOv{position:fixed;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;z-index:11;padding:12px}.qibox{background:#fff;border-radius:10px;width:min(920px,100%);max-height:94vh;overflow:auto;padding:12px 14px;display:flex;flex-direction:column;gap:8px}#qiTxt{width:100%;min-height:150px;font-family:ui-monospace,Consolas,monospace;font-size:12.5px;box-sizing:border-box}.qigrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}.qigrid label{display:flex;flex-direction:column;font-size:11.5px;color:#5b6b76;gap:2px}.qigrid input,.qigrid select{font-size:13px}.qimiss{color:#b45309;font-weight:600}.qirow{display:flex;gap:8px;font-size:13px;padding:2px 0;border-bottom:1px dotted #e2e8ec}.qirow b{min-width:120px;color:#34495a}#qiDone{position:fixed;left:16px;bottom:16px;max-width:440px;background:#fff;border:1px solid #bfdfe4;border-left:4px solid #0b6bcb;border-radius:8px;padding:10px 12px;z-index:12;box-shadow:0 4px 18px rgba(0,0,0,.2);font-size:13px}#qiDone ul{margin:4px 0 0 18px;padding:0}#qiWarn{background:#fffbeb;border-left:3px solid #f59e0b;padding:5px 10px;font-size:13px}';document.head.appendChild(st);})();
+function qiOpen(){if(qiEl('qiOv'))return;QI.edits={};QI.dupOK=false;const d=document.createElement('div');d.id='qiOv';
+  d.innerHTML=`<div class="qibox" role="dialog" aria-label="Quick-Import Cerner Patient"><div class="mhead"><b>⚡ Quick-Import Cerner Patient</b><button type="button" onclick="qiClose()" aria-label="Close">✕</button></div>
+  <div class="mut">Copy the patient banner and the admission note (labs, vitals, meds can be in it, or paste them after it) from PowerChart, then paste here. Everything stays in this browser.</div>
+  <textarea id="qiTxt" placeholder="Paste from PowerChart: banner (name, DOB, MRN, location, code status) + admission note / labs / vitals" oninput="qiSoon()" onpaste="qiSoon()"></textarea>
+  <div class="actions" style="margin:0"><button type="button" class="sm" onclick="qiClip()">📋 Paste from clipboard</button><button type="button" class="sm" onclick="qiClear()">Clear</button><label class="mut" style="display:flex;align-items:center;gap:4px"><input type="checkbox" id="qiIni" checked onchange="qiRender()"> Store initials only (not the full name)</label></div>
+  <div id="qiWarn" class="hidden"></div><div id="qiPrev"></div>
+  <div class="mbtns"><button type="button" class="pri" onclick="qiCreate()">Create Patient</button><button type="button" onclick="qiClose()">Cancel</button><span class="mut">Adds the patient to the list, runs the checks and opens the notebook.</span></div></div>`;
+  d.addEventListener('mousedown',e=>{if(e.target===d)qiClose();});document.body.appendChild(d);document.addEventListener('keydown',qiKey);qiRender();qiEl('qiTxt').focus();}
+function qiKey(e){if(e.key==='Escape')qiClose();}
+function qiClose(){const d=qiEl('qiOv');if(d)d.remove();document.removeEventListener('keydown',qiKey);}
+function qiSoon(){clearTimeout(QI.t);QI.dupOK=false;const w=qiEl('qiWarn');if(w)w.classList.add('hidden');QI.t=setTimeout(qiRender,250);}
+function qiClear(){QI.edits={};QI.dupOK=false;const t=qiEl('qiTxt');if(t){t.value='';t.focus();}qiRender();}
+async function qiClip(){try{const t=await navigator.clipboard.readText();if(t){qiEl('qiTxt').value=t;qiSoon();return;}}catch(e){}toast('The browser blocked clipboard access. Click in the box and press Ctrl+V.');}
+function qiEdit(el){QI.edits[el.dataset.qi]=el.value;}
+/* what the notebook's parsers find in the pasted text: run on a throw-away patient so the real list is never touched */
+function qiScan(f){const out={r:null,pmhx:[],vit:{},o2:''},tmp=template(),keep=S.cur;tmp.admitDate=f.admitDate||todayStr();tmp.admission.raw=f.body;S.patients.push(tmp);S.cur=tmp.id;
+  try{try{out.r=parseNote(f.body,{fullFallback:true});}catch(e){}try{out.pmhx=pmhxFromNote(f.body)||[];}catch(e){}try{out.vit=(window.RW&&RW.vitalsFromText?RW.vitalsFromText(f.body):{})||{};}catch(e){}
+    try{const d=window.RW&&RW.o2Detail?RW.o2Detail(f.body):null,o=d&&window.WardO2?WardO2.fromDetail(d):null;out.o2=o?(WardO2.line(o)||''):'';}catch(e){}}
+  finally{const i=S.patients.indexOf(tmp);if(i>=0)S.patients.splice(i,1);S.cur=keep;}
+  return out;}
+function qiVal(f,k){const e=QI.edits;return (e[k]!=null?e[k]:f[k])||'';}
+function qiRender(){const ta=qiEl('qiTxt'),pv=qiEl('qiPrev');if(!ta||!pv)return;const text=ta.value;
+  if(!text.trim()){pv.innerHTML='<div class="mut">Nothing pasted yet.</div>';return;}
+  const f=qiFields(text),sc=qiScan(f),r=sc.r||{},miss='<span class="qimiss">[__]</span>',row=(l,v)=>`<div class="qirow"><b>${l}</b><span>${v||miss}</span></div>`;
+  const inp=(l,k,ph)=>`<label>${l}<input data-qi="${k}" value="${esc(qiVal(f,k))}" placeholder="${ph||'[__]'}" oninput="qiEdit(this)"></label>`;
+  const sexV=qiVal(f,'sex'),ad=qiVal(f,'admitDate')||todayStr();
+  const ms=r.meds||[],home=ms.filter(m=>isHomeG(m.group)),inpt=ms.filter(m=>isInptG(m.group)),unl=ms.length-home.length-inpt.length,nm=a=>a.slice(0,6).map(m=>esc(m.name)).join(', ')+(a.length>6?' …':'');
+  const labs=r.labs||[];let abn=[];try{abn=labGroups({labs}).filter(x=>isAbn(x.latest)).map(x=>labLine(x));}catch(e){}
+  const v=sc.vit||{},vs=[v.tmax!=null&&'T '+v.tmax,v.hr!=null&&'HR '+v.hr,v.sbp!=null&&('BP '+v.sbp+(v.dbp!=null?'/'+v.dbp:'')),v.rr!=null&&'RR '+v.rr,v.spo2!=null&&'SpO2 '+v.spo2+'%'].filter(Boolean).join(' · ');
+  const pm=(sc.pmhx||[]).map(x=>typeof x==='string'?x:(x&&(x.text||x.name))||'').filter(Boolean);
+  pv.innerHTML=`<details open><summary><b>Patient banner</b> <span class="mut">(edit anything that is wrong)</span></summary><div class="db"><div class="qigrid">${inp('Name','name')}${inp('Age','age')}
+    <label>Sex<select data-qi="sex" onchange="qiEdit(this)"><option value="" ${sexV?'':'selected'}>[__]</option><option value="M" ${sexV==='M'?'selected':''}>M</option><option value="F" ${sexV==='F'?'selected':''}>F</option></select></label>
+    ${inp('MRN','mrn')}${inp('Bed / unit','room')}<label>Admit date<input type="date" data-qi="admitDate" value="${esc(ad)}" oninput="qiEdit(this)"></label>${inp('Code status','code')}${inp('Allergies','allergies')}</div>
+    ${f.admitDate?'':'<div class="mut" style="margin-top:4px">No admit date in the paste: today is used.</div>'}</div></details>
+  <details open><summary><b>Found in the note</b></summary><div class="db">${row('Vitals',vs)}${row('Oxygen',esc(sc.o2||''))}${row('Labs',labs.length?`${labs.length} results`+(abn.length?' — abnormal: '+esc(abn.slice(0,8).join('; '))+(abn.length>8?' …':''):' — none flagged'):'')}
+    ${row('PMHx',esc(pm.slice(0,8).join('; ')+(pm.length>8?' …':'')))}${row('Home meds',home.length?home.length+': '+nm(home):'')}${row('Inpatient meds',inpt.length?inpt.length+': '+nm(inpt):'')}${unl?row('Meds, no heading',unl+': '+nm(ms.filter(m=>!isHomeG(m.group)&&!isInptG(m.group)))):''}
+    ${row('Problems',esc((r.problems||[]).slice(0,5).map(x=>x.text).join('; ')))}${row('Antibiotics',esc((r.abx||[]).join(', ')))}</div></details>`;}
+function qiRead(text){const f=qiFields(text),V=k=>qiVal(f,k).trim(),full=V('name'),ini=qiEl('qiIni')&&qiEl('qiIni').checked;
+  return {name:ini?qiInitials(full):full,age:V('age'),sex:V('sex'),mrn:V('mrn'),phn:f.phn,dob:f.dob,room:V('room'),admitDate:V('admitDate')||todayStr(),code:V('code'),allergies:V('allergies'),body:f.body};}
+function qiCreate(){const ta=qiEl('qiTxt');if(!ta||!ta.value.trim()){toast('Paste text copied from PowerChart first.');return;}
+  const f=qiRead(ta.value),dup=f.mrn&&S.patients.find(x=>x.mrn&&x.mrn===f.mrn);
+  if(dup&&!QI.dupOK){QI.dupOK=true;const w=qiEl('qiWarn');w.innerHTML=`MRN ${esc(f.mrn)} is already on the list (${esc(dup.room||'—')} · ${esc(dup.name||'Unnamed')}). Press <b>Create Patient</b> again to add a second row, or Cancel.`;w.classList.remove('hidden');return;}
+  const p=template();p.name=f.name;p.room=f.room;p.mrn=f.mrn;p.phn=f.phn;p.dob=f.dob;p.age=f.age||(f.dob&&typeof ageFrom==='function'?ageFrom(f.dob):'');p.sex=f.sex;p.admitDate=f.admitDate;
+  p.basics.code=f.code;p.basics.allergies=f.allergies;p.admission.raw=f.body;
+  S.patients.push(p);S.cur=p.id;S.view='';S.tab='admission';save();qiClose();
+  if(p.admission.raw.trim()){try{summarizeAdmission();}catch(e){console.error(e);toast('Patient created, but the note could not be fully read. Check the Admission tab.');}}   // meds, labs, PMHx, problems, imaging, VTE, abx (saves + renders)
+  try{swSyncRecord(p);}catch(e){}   // vitals + oxygen device from the note
+  try{cmgTick(p);}catch(e){}
+  save();render();
+  try{safetyCheck(p,0);}catch(e){}
+  try{acuRefresh(true);}catch(e){}
+  try{if(window.DW&&DW.refresh)DW.refresh(0);}catch(e){}
+  try{o2Refresh();}catch(e){}
+  setTimeout(()=>qiReport(p),400);}
+function qiReport(p){if(curP()!==p)return;const L=[],add=(t,a)=>{(a||[]).forEach(x=>{if(x)L.push(t+': '+esc(x));});};
+  let al=[];try{al=safetyEval(p,p.labs||[],[]);}catch(e){}add('CDS alert',al.map(a=>a.title));
+  let cr=[];try{cr=critEval(p,p.labs||[]);}catch(e){}add('Critical lab',cr.map(c=>c.name+' '+c.value+' '+c.unit+' ('+c.why+')'));
+  let o2=[];try{o2=WardO2.triggers(p,o2Ctx(p));}catch(e){}add('Oxygen / RT',o2.map(t=>t.why));
+  let ab=[];try{const i=interpInputs(p);if(i)ab=AcidBaseRules.interpret(i).disorders.filter(x=>!/^No /.test(x));}catch(e){}add('Acid-base',ab);
+  let dp=[];try{dp=MC.dupDetect(p.admission.meds||[],{isInpt:isInptG}).groups.map(x=>x.title);}catch(e){}add('Duplicate meds',dp);
+  try{const s=swEval(p);if(s&&s.flag)add('Sepsis',[(s.reasons||[]).join('; ')||s.flag]);}catch(e){}
+  try{const d=dxSum(p);if(d&&d.n)add('Diagnosis check',[d.n+' prompt'+(d.n>1?'s':'')]);}catch(e){}
+  const old=qiEl('qiDone');if(old)old.remove();const d=document.createElement('div');d.id='qiDone';
+  d.innerHTML=`<div class="mhead"><b>⚡ ${esc(p.room||'—')} · ${esc(p.name||'Unnamed')} imported</b><button type="button" class="sm" onclick="this.closest('#qiDone').remove()" aria-label="Close">✕</button></div>
+   <div class="mut">Checks run: CDS, critical labs, oxygen / RT, acid-base, duplicate meds, sepsis, Dx check.</div>${L.length?'<ul>'+L.map(x=>'<li>'+x+'</li>').join('')+'</ul>':'<div style="margin-top:4px">Nothing fired.</div>'}`;
+  document.body.appendChild(d);setTimeout(()=>{if(d.isConnected)d.remove();},30000);}
 </script>
 <script>try{render();}catch(e){console.warn("render",e);}</script>
 <script src="./rounding-delights/rounding-delights.js?v=20261203zv"></script>
