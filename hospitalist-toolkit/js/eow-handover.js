@@ -95,7 +95,9 @@
     }).join("; ") + ", culture data " + ((f.cultures || []).length ? f.cultures.map(clean).join("; ") : BLANK) : "None"));
     var ac = [s(f.vte) ? "VTE prophylaxis: " + clean(f.vte) : ""].concat((f.anticoag || []).map(clean)).filter(Boolean);
     var hold = (f.interruptions || []).map(clean).filter(Boolean);
+    var km = (f.keyMeds || []).map(clean).filter(Boolean);   // pinned on the Medications tab (Key Med checkbox)
     P("- Anticoagulation/VTE prophylaxis: " + (ac.length ? ac.join("; ") : BLANK) + (hold.length ? "; planned interruptions: " + hold.join("; ") : "; no planned interruptions"));
+    if (km.length) P("- Key meds pinned: " + km.join("; "));
     var ld = (f.lines || []).map(function (l) { return clean(l.type) + ", inserted " + or(l.inserted) + ", removal plan " + (s(l.plan) ? clean(l.plan) : BLANK); });
     if (s(f.o2)) ld.push("Oxygen: " + clean(f.o2));
     P("- Lines, drains, devices & oxygen: " + (ld.length ? ld.join("; ") : "None"));
