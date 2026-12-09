@@ -91,7 +91,7 @@ label.f input,label.f select,label.f textarea{font-size:14px}
 .iso{display:inline-block;font-size:11px;font-weight:700;padding:1px 8px;border-radius:9px;margin:0 3px 2px 0;white-space:nowrap}
 .iso.con{background:#fff3c4;color:#8a5a00;border:1px solid #f0c75e}.iso.drp{background:#dbeafe;color:#1d4ed8;border:1px solid #93c5fd}.iso.air{background:#fde2e8;color:#b4123a;border:1px solid #f4a3b8}.iso.neu{background:#ede4fb;color:#6b3fb5;border:1px solid #c7b0ee}.iso.oth{background:#eef1f3;color:var(--mut);border:1px solid var(--line)}
 @media print{.iso{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
-/* Patient List print: landscape; IV / Foley / To-Do / Tests print as a labelled second row under each patient (the 4 wide columns are hidden in print); nothing clipped; a patient's rows stay on one page */
+/* Patient List print: landscape; IV / O2, Foley, To-Do and Tests print as a labelled second row under each patient (the 4 wide columns are hidden in print); nothing clipped; a patient's rows stay on one page */
 @page{size:landscape;margin:7mm}
 .plprint,.plkey{display:none}
 @media print{.plprint{display:table-row!important}.plkey{display:block!important;font-size:10px;margin:0 0 4px}.pcol{display:none!important}.plwrap{overflow:visible!important}
@@ -182,8 +182,8 @@ table.mt tr.mchg td{background:#fdecea}
 <script src="../../js/tests-lines.js?v=20261203zx"></script>
 <script src="../../js/paste-router.js?v=20261203zy"></script>
 <script src="../../js/hah-pathways.js?v=20261207l"></script>
-<script src="../../js/round-workflow.js?v=20261209l"></script>
-<script src="../../js/sepsis-watch.js?v=20261209l"></script>
+<script src="../../js/round-workflow.js?v=20261209m"></script>
+<script src="../../js/sepsis-watch.js?v=20261209m"></script>
 <script src="../../js/consult-threads.js?v=20261204y"></script>
 <script src="../../js/consult-request.js?v=20261205c"></script>
 <script src="../../js/soap-scaffold.js?v=20261204p"></script>
@@ -207,9 +207,9 @@ table.mt tr.mchg td{background:#fdecea}
 <script src="../../js/escalation-rules.js?v=20261204a"></script>
 <script src="../../js/escalation-ui.js?v=20261204y"></script>
 <script src="../../js/decline-rules.js?v=20261208d"></script>
-<script src="../../js/decline-watch.js?v=20261209l"></script>
+<script src="../../js/decline-watch.js?v=20261209m"></script>
 <script src="../../js/lab-handoff.js?v=20261209g"></script>
-<script src="../../js/ward-o2.js?v=20261209l"></script>
+<script src="../../js/ward-o2.js?v=20261209m"></script>
 <script src="../../js/eow-handover.js?v=20261209f"></script>
 <script src="../../js/mrp-agreements.js?v=20261208h"></script>
 <script src="../../js/lab-reference.js?v=20261206h"></script>
@@ -3063,7 +3063,7 @@ function listView(){famSyncAll();const t=todayStr(),we=S.settings.weekEnd;S.pati
     const plTodo=(physioBadge(p,true)||'')+tasks.map(({x})=>'☐ '+(x.cat&&x.cat!=='Other'?'<b>'+esc(x.cat)+':</b> ':'')+esc(x.text||'')+(x.due&&x.due!==t?' <i>('+(x.due<t?'overdue ':'')+esc(fmt(x.due))+')</i>':'')).join('<br>');
     const plTests=tests.map(({x})=>{const f=x.status==='Resulted – needs review'?'RESULT BACK':(x.status==='Pending'&&we&&x.expected&&x.expected>we)?'after your week':(x.status==='Pending'&&x.expected&&x.expected<t)?'overdue':'';
       return '☐ '+esc(x.test)+(x.expected?' <i>('+esc(fmt(x.expected))+')</i>':'')+(f?' <b>'+f+'</b>':'')+(x.result?' — '+esc(trunc(x.result,80)):'');}).join('<br>');
-    const plRow=`<tr class="plprint"><td colspan="14"><div class="plx"><div><b>IV:</b> ${plIV}</div><div><b>Foley:</b> ${plFoley}</div><div><b>To-Do:</b> ${plTodo||'—'}</div><div><b>Tests:</b> ${plTests||'—'}</div></div></td></tr>`;
+    const plRow=`<tr class="plprint"><td colspan="14"><div class="plx"><div><b>IV / O2:</b> ${(()=>{let o='';try{o=listO2Pill(p).replace(/<[^>]+>/g,'').trim();}catch(e){}return o?(plIV==='—'?'':plIV+' · ')+'O2 '+esc(o):plIV;})()}</div><div><b>Foley:</b> ${plFoley}</div><div><b>To-Do:</b> ${plTodo||'—'}</div><div><b>Tests:</b> ${plTests||'—'}</div></div></td></tr>`;
     return `<tbody><tr>
       <td><b>${esc(r.location||'—')}</b></td>
       <td>${esc(r.age)}${r.sex?' '+esc(r.sex):''}</td>
