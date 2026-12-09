@@ -145,7 +145,53 @@
   function modesHtml(o) { return MODES.map(function (m) { return '<button type="button" class="chip o2p' + ((o || {}).mode === m.key ? " on" : "") + '" onclick="o2Mode(\'' + m.key + '\')">' + m.label + "</button>"; }).join(""); }
   function targetHtml(o) { return Object.keys(TARGETS).map(function (k) { return '<button type="button" class="chip o2p' + ((o || {}).target === k ? " on" : "") + '" onclick="o2Target(\'' + k + '\')">' + TARGETS[k] + "</button>"; }).join(""); }
 
-  var api = { MODES: MODES, VENTURI: VENTURI, TARGETS: TARGETS, BLANK: BLANK, RT_ESCALATE_NP: RT_ESCALATE_NP, blank: blank, device: device, format: format, line: line, rtLine: rtLine, modeLabel: modeLabel,
+
+  /* ---------- structured detail (RW.o2Detail in js/round-workflow.js) -> the p.basics.o2 record ---------- */
+  function fromDetail(d) {
+    if (!d || !d.mode) return null; var o = blank();
+    Object.keys(d).forEach(function (k) { if (k in o && k !== "target" && k !== "targetSet") o[k] = d[k]; });
+    if (d.mode === "bipap") { o.bfio2 = d.fio2 || d.bfio2 || ""; o.fio2 = ""; } else o.bfio2 = "";
+    return o;
+  }
+  /* compact tab badge: "6L NP", "28% Venturi", "HFNC 40L", "BiPAP", "RA" ("" when nothing is chosen) */
+  function badge(o) {
+    o = o || {}; var m = o.mode, n = function (v) { return num(v); };
+    if (m === "ra") return "RA";
+    if (m === "np") return n(o.lpm) != null ? n(o.lpm) + "L NP" : "NP";
+    if (m === "venturi") return n(o.venturi) != null ? n(o.venturi) + "% Venturi" : "Venturi";
+    if (m === "simple") return n(o.lpm) != null ? "Mask " + n(o.lpm) + "L" : "Mask";
+    if (m === "nrb") return "NRB";
+    if (m === "hfnc") return n(o.flow) != null ? "HFNC " + n(o.flow) + "L" : "HFNC";
+    if (m === "bipap") { var ip = n(o.ipap), ep = n(o.epap); return (ip != null && ep != null && ip !== ep) || (ip == null && ep == null) ? "BiPAP" : "CPAP"; }
+    if (m === "trach") return "Trach";
+    return "";
+  }
+  /* ---------- pasted Cerner RT note -> {o2, target, wean[], home[], status} (null when nothing useful) ----------
+     Device and flow come from RW.o2Detail. Target SpO2 only when written as a range (88-92 or 92-96). Weaning and home O2 sentences are kept as short plain lines. */
+  function detailFn() {
+    if (root.RW && root.RW.o2Detail) return root.RW.o2Detail;
+    try { var m = require("./round-workflow.js"); return (m.RW || m).o2Detail || null; } catch (e) { return null; }
+  }
+  var RE_WEAN = /\b(?:wean\w*|titrat\w+|trial (?:off|of)|decreas\w+|down to|turn(?:ed)? down|step(?:ped)? down|try(?:ing)? (?:RA|room air|off)|come off|taper\w*)\b/i;
+  var RE_HOME = /\bhome (?:O2|oxygen)\b|\bambulatory (?:sat\w*|oximetry)|\bexertional (?:desat\w*|sat\w*)|\bwalk(?:ing)? (?:test|sat\w*)|\b6\s*MWT\b|\bqualif\w+ for (?:home )?(?:O2|oxygen)\b|\bO2 (?:assessment|testing)\b/i;
+  function rtParse(text) {
+    var t = String(text == null ? "" : text); if (!t.trim()) return null;
+    var f = detailFn(), det = f ? f(t) : null, o2 = fromDetail(det), target = "";
+    var m = /\b(?:target|goal|keep|maintain|aim)\b[^.\n]{0,28}?\b(88|92)\s*(?:-|–|—|to|and)\s*(92|96)\s*%?/i.exec(t) || /\bsats?\s*(?:range\s*)?(88|92)\s*(?:-|–|—)\s*(92|96)\b/i.exec(t);
+    if (m && TARGETS[m[1] + "-" + m[2]]) target = m[1] + "-" + m[2];
+    var sents = t.split(/(?<=[.!?])\s+|\n+/), wean = [], home = [], seen = {};
+    sents.forEach(function (x) {
+      var c = clean(x).replace(/^[-*•\s]+/, "").replace(/[.;\s]+$/, ""); if (!c || c.length < 6 || seen[c]) return; seen[c] = 1;
+      if (c.length > 160) c = c.slice(0, 157).replace(/\s+\S*$/, "");
+      if (RE_HOME.test(c)) home.push(c); else if (RE_WEAN.test(c)) wean.push(c);
+    });
+    wean = wean.slice(0, 2); home = home.slice(0, 2);
+    var status = wean.concat(home).join("; ");
+    if (!o2 && !target && !status) return null;
+    return { o2: o2, detail: det, target: target, wean: wean, home: home, status: status };
+  }
+
+  var api = { MODES: MODES, VENTURI: VENTURI, TARGETS: TARGETS, BLANK: BLANK, RT_ESCALATE_NP: RT_ESCALATE_NP, blank: blank, device: device, format: format, line: line, rtLine: rtLine, fromDetail: fromDetail, badge: badge, rtParse: rtParse, modeLabel: modeLabel,
     targetText: targetText, targetUpper: targetUpper, escalated: escalated, triggers: triggers, rtSuggested: rtSuggested, triggerBullets: triggerBullets, gasFromText: gasFromText,
     gasFromLabs: gasFromLabs, fields: fields, modesHtml: modesHtml, targetHtml: targetHtml, esc: esc, hypercapnic: hypercapnic, mentioned: mentioned, setTargetAuto: setTargetAuto, clean: clean };
   root.WardO2 = api;

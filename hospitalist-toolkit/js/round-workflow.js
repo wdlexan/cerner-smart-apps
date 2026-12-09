@@ -65,7 +65,7 @@
   };
   /* Structured oxygen delivery from free text (the latest mention wins): {mode:'ra'|'np'|'venturi'|'simple'|'nrb'|'hfnc'|'bipap', lpm, venturi, flow, fio2, ipap, epap, bmode} or null.
      "SpO2 93% on 6 L/min nasal prongs" gives np 6; "on 28% Venturi mask" gives venturi 28; "HFNC 40 L/min FiO2 60%"; "BiPAP 14/6 FiO2 40% overnight". Weaned off, no, or a plan to escalate is skipped. */
-  const O2_NEG = /\b(?:no|not|off|without|w\/o|weaned off|d\/c'?d?|discontinued|stopped|trial of|consider\w*|may need|might need|if (?:needs?|requires?)|possible|will need|plan(?:ned)? for|escalat\w+ to)\b[^.\n;,]{0,22}$/i;
+  const O2_NEG = /\b(?:no|not|off|without|w\/o|weaned off|d\/c'?d?|discontinued|stopped|trial of|consider\w*|may need|might need|if (?:needs?|requires?)|possible|will need|plan(?:ned)? (?:for|to)|wean\w* (?:to|towards?)|goal of|escalat\w+ to)\b[^.\n;,]{0,22}$/i;
   RW.VENTURI_SET = [24, 28, 31, 35, 40, 60];
   RW.o2Detail = function (text) {
     const t = String(text || ""); if (!t.trim()) return null; const c = [];

@@ -27,7 +27,7 @@ ok("seed is the target alone when no device", ctx.o2Seed(P) === "Oxygen: Target 
 ok("handoverText uses o2Lines", /o2Lines\(p\)\.split/.test(html));
 ok("EOW uses structured oxygen + RT row", /WardO2\.format\(b\.o2\)/.test(html) && /service:'Respiratory Therapy'/.test(html));
 ok("consults view has RT strip", /return bar\+rtStrip\(p\)\+sec\(/.test(html));
-ok("basics view has oxygen card", /\+o2Card\(p\)\s*\n\s*\+sec\('Lines, tubes and catheters'/.test(html));
+ok("oxygen card moved from Basics to the RT tab", !/\+o2Card\(p\)\s*\n\s*\+sec\('Lines, tubes and catheters'/.test(html) && /\+o2Card\(p\)\s*\n\s*\+sec\('RT status/.test(html));
 ok("daily template seeds oxygen", /o2Seed\(p\)\+p\.admission\.problems/.test(html));
 // COPD sync
 const R = require("../js/copd.js"), q = { basics: {}, admission: {}, discharge: {} };
