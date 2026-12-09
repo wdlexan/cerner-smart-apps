@@ -111,8 +111,10 @@
 
     // PMHx: chronic / past medical history list
     const pm = section(t, /\n\s*(?:Past Medical History(?:\/Chronic Problems)?|PMHx?|Chronic Problems)\s*:?\s*\n/i,
-      [/\n\s*(?:Historical|Assessment|Plan|Medications|Social|Family|Allergies|Hospital Course|Surgical History|Review of Systems)\b/i]);
-    const pmh = lines(pm).map((l) => squash(l).replace(/^[-•*]\s*/, "")).filter((l) => l && !/^(ongoing|active|none|no problems recorded)$/i.test(l) && l.length < 70);
+      [/\n\s*(?:Historical|Assessment|Impression|Plan|(?:Home |Admission |Current )?Medications?|Meds|Social|Family|Allergies|Hospital Course|Surgical History|Review of Systems|Labs?|Laboratory|Investigations|Vitals?|Physical Exam(?:ination)?|HPI)\b/i,
+       /\n[ \t]*\n[ \t]*[A-Z][A-Z\s\/&-]{5,}:?[ \t]*(?:\n|$)/]);
+    const pmh = lines(pm).map((l) => squash(l).replace(/^[-•*]\s*/, "")).filter((l) => l && !/^(ongoing|active|none|no problems recorded)$/i.test(l) && l.length < 70
+      && !/\b(?:mg|mcg|g|mL|units|PO|SC|inhaled|BID|TID|QID|PRN|daily|weekly)\b/i.test(l) && !/(?<!\b(?:gold|stage|grade|class|group|type|nyha|ckd|level) )\bIV\b/i.test(l) && !/\b(?:WBC|Hgb|Plt|Na|K|Cl|HCO3|Cr|Urea|Lactate|VBG|ABG|pH|pCO2|BNP|Troponin)\b/i.test(l) && !/^\d+[.)]\s+\D|\[\s*POA/i.test(l));   // dosing, lab and A&P lines are never history
     if (pmh.length) note("pmhx", pmh.join(", "), pmh.join(", "));
 
     return { fields: out, found };

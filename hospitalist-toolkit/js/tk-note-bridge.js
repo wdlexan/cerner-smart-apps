@@ -71,9 +71,41 @@
   function activePatient(S) { return (S && S.cur && (S.patients || []).filter(function (x) { return x.id === S.cur; })[0]) || null; }
   var STOPPED = /stop|discontinu|hold/i;
   function medLine(m) { return sq([m.name, m.dose, m.route, m.freq].filter(Boolean).join(" ")); }
+  /* Strict PMHx extractor (same rules as the Rounding notebook's pmhxFromNote): starts only at a PMHx / PMH / Past Medical History heading line (a list on the same line is allowed after a colon),
+     stops at the next section heading (known name, ALL-CAPS heading with a colon, or a heading right after a blank line), then drops dosing, lab-analyte and numbered A&P / [POA lines. */
+  var PM_STOP = /^(?:(?:home |admission |current |outpatient |pre-?admission )?(?:medications?|meds)(?:\s*(?:on|at|prior to|before)\s*(?:admission|presentation|arrival))?(?:\s*(?:&|and|\/)\s*allergies)?|allerg(?:y|ies)|(?:admission |initial )?(?:labs?|laboratory(?: data| results)?|investigations?|diagnostics?|imaging|microbiology|results)(?:\s*(?:on|at)\s*(?:admission|presentation|arrival))?|(?:vitals?|vital signs|exam(?:ination)?|physical exam(?:ination)?)(?:\s*(?:on|at)\s*(?:admission|presentation|arrival))?|assessment(?:\s*(?:and|&|\/)\s*(?:plan|impression))?|impression(?:\s*(?:and|&)\s*plan)?|a\/p|a&p|plan|social(?: history| hx)?|shx|sh|family(?: history| hx)?|fhx|fh|hpi|ros|review of systems|surgical history|past surgical history|psh|pshx|code status|goals of care|functional status)$/i;
+  var PM_CAT = /^(?:cardiac|cardiovascular|cv|oncology|onc|cancer|respiratory|pulmonary|resp|neuro(?:logic(?:al)?)?|psych(?:iatric)?|gi|gastrointestinal|gu|renal|endocrine|heme(?:atology)?|id|infectious|msk|musculoskeletal|rheum(?:atology)?|vascular|other|medical)$/i;
+  var PM_MED = /\b(?:mg|mcg|g|mL|units|PO|SC|inhaled|BID|TID|QID|PRN|daily|weekly)\b/i, PM_IV = /(?<!\b(?:gold|stage|grade|class|group|type|nyha|ckd|level) )\bIV\b/i;
+  var PM_LAB = /\b(?:WBC|Hgb|Plt|Na|K|Cl|HCO3|Cr|Urea|Lactate|VBG|ABG|pH|pCO2|BNP|Troponin)\b/i;
+  function pmIsHdr(t, afterBlank) {
+    var h = String(t || "").replace(/^[*_\s]+/, "").replace(/[*_\s]*[:\-–—]*\s*$/, "").replace(/\s*\([^)]*\)\s*$/, "");
+    if (PM_STOP.test(h)) return true;
+    if (/^[A-Z][A-Z\s\/&-]{2,}:\s*$/.test(t) && !PM_CAT.test(h)) return true;
+    if (afterBlank && /^[A-Z][A-Z\s\/&-]{5,}:?\s*$/.test(t) && /\s/.test(h) && !PM_CAT.test(h)) return true;
+    return !!(afterBlank && /^[A-Z][A-Za-z\s\/&-]{2,40}:\s*$/.test(t) && !PM_CAT.test(h));
+  }
+  function pmOk(x) { return !(PM_MED.test(x) || PM_IV.test(x) || PM_LAB.test(x) || /^\s*\d+[.)]\s+\D/.test(x) || /\[\s*POA/i.test(x)); }
   function pmhxFromText(raw) {
-    var m = /(?:^|\n|[.;]\s)\s*(?:PMHx?|PMH|past medical history)\s*[:\-]?\s*([\s\S]*?)(?=\n\s*\n|\n\s*(?:meds?|medications?|allerg\w*|social|family|fhx|shx|hpi|exam|ros)\b|$)/i.exec(String(raw || ""));
-    return m ? m[1].split(/\n|;|,|\d+\.\s/).map(sq).filter(function (x) { return x && x.length > 1; }) : [];
+    var ls = String(raw || "").split(/\r?\n/), hre = /^\s*(?:#{1,6}\s*)?(?:\*\*|__)?\s*(?:problem list\s*\/\s*)?(?:past medical history|pmhx?|pmh)\s*(?:\*\*|__)?\s*([:\-–—])?\s*(?:\*\*|__)?\s*(.*)$/i;
+    for (var k = 0; k < ls.length; k++) {
+      var m = hre.exec(ls[k]); if (!m || (m[2] && !m[1])) continue;
+      var parts = []; if (m[2] && m[2].trim()) parts.push(m[2].trim());
+      for (var j = k + 1; j < ls.length; j++) {
+        var t = ls[j].trim();
+        if (!t) { var n = j + 1; while (n < ls.length && !ls[n].trim()) n++; if (n < ls.length && pmIsHdr(ls[n].trim(), true)) break; continue; }
+        if (/^#{1,6}\s/.test(t) || pmIsHdr(t, j > k + 1 && !ls[j - 1].trim())) break;
+        var hm = /^[*_\s]*([A-Za-z][A-Za-z \/&]{1,40}?)[*_\s]*(?::|\s[-–—]\s)\s*(.*)$/.exec(t);
+        if (hm) { if (PM_STOP.test(hm[1].trim())) break; if (PM_CAT.test(hm[1].trim()) || !hm[2]) { if (hm[2]) parts.push(hm[2]); continue; } }
+        parts.push(t);
+      }
+      var items = [];
+      parts.forEach(function (x) {
+        if (/^\s*\d+[.)]\s+.*(?:\[\s*POA|\b(?:continue|start|hold|monitor|consider|recheck|restart|titrate|repeat|trend|wean|consult|follow[- ]?up|exacerbation)\b)/i.test(x)) return;
+        x.split(/;|,(?![^()]*\))/).forEach(function (y) { y = sq(y.replace(/^(?:\s|[-•*·▪#]|\d{1,2}[.)](?!\d)\s*)+/, "")).replace(/[\s.;,:]+$/, ""); if (y.length > 1 && !PM_STOP.test(y) && pmOk(y)) items.push(y); });
+      });
+      if (items.length) return items;
+    }
+    return [];
   }
   function lastMatch(re, s) { var g = new RegExp(re.source, re.flags.indexOf("g") >= 0 ? re.flags : re.flags + "g"), m, last = null; while ((m = g.exec(s))) { last = m; if (!m[0]) g.lastIndex++; } return last; }
   function vitalsFromText(text) {
@@ -277,7 +309,7 @@
   }
   function isUtilityKey(key) { var dir = Object.keys(DIR_KEY).filter(function (d) { return DIR_KEY[d] === key; })[0] || key; return UTILITY_DIRS.indexOf(dir) >= 0; }
 
-  var api = { __v: VERSION, KEY: KEY, BLANK: BLANK, UTILITY_DIRS: UTILITY_DIRS, DIR_KEY: DIR_KEY, getContext: getContext, getContextAsync: getContextAsync, applyToDailyNote: applyToDailyNote, onContext: onContext, setPlan: setPlan,
+  var api = { __v: VERSION, pmhxFromText: pmhxFromText, KEY: KEY, BLANK: BLANK, UTILITY_DIRS: UTILITY_DIRS, DIR_KEY: DIR_KEY, getContext: getContext, getContextAsync: getContextAsync, applyToDailyNote: applyToDailyNote, onContext: onContext, setPlan: setPlan,
     findings: findings, cleanBullet: cleanBullet, applyToText: applyToText, buildContext: buildContext, mergeFhir: mergeFhir, vitalsFromText: vitalsFromText, isUtilityKey: isUtilityKey, collectPlan: collectPlan, planFromNote: planFromNote };
   root.TKNoteBridge = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

@@ -36,13 +36,13 @@ const strip = (h) => h.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 let h = render("");
 const plp = h.match(/<tr class="plprint">[\s\S]*?<\/tr>/g) || [];
 eq("one <tbody> and one print row per patient", [(h.match(/<tbody>/g) || []).length, plp.length], [2, 2]);
-eq("print row labels", ["IV:", "Foley:", "To-Do:", "Tests:"].every(l => plp[0].includes("<b>" + l + "</b>")), true);
+eq("print row labels", ["IV / O2:", "Foley:", "To-Do:", "Tests:"].every(l => plp[0].includes("<b>" + l + "</b>")), true);
 const t0 = strip(plp[0]);
-eq("IV and Foley text", [/IV: PIV L forearm d\d+/.test(t0), /Foley: Foley d\d+/.test(t0)], [true, true]);
+eq("IV and Foley text", [/IV \/ O2: PIV L forearm d\d+/.test(t0), /Foley: Foley d\d+/.test(t0)], [true, true]);
 eq("open to-dos only (done one left out)", [t0.includes("Repeat K at 1800"), t0.includes("Call daughter"), t0.includes("Already done")], [true, true, false]);
 eq("unreviewed tests only, result-back flagged", [t0.includes("CT head"), t0.includes("Troponin") && t0.includes("RESULT BACK") && t0.includes("12 ng/L"), t0.includes("Old lab")], [true, true, false]);
-eq("empty patient shows a dash for each", strip(plp[1]), "IV: — Foley: — To-Do: — Tests: —");
-eq("the 4 wide columns are hidden in print (header and cells)", [(h.match(/<th class="pcol">/g) || []).length, (h.match(/class="(?:liv|ltodo)? ?pcol"|<td class="pcol">/g) || []).length >= 4 * 2 - 2], [4, true]);
+eq("empty patient shows a dash for each", strip(plp[1]), "IV / O2: — Foley: — To-Do: — Tests: —");
+eq("the 4 wide columns are hidden in print (header and cells)", [(h.match(/<th class="pcol(?: liv-h)?">/g) || []).length, (h.match(/class="(?:liv|ltodo)? ?pcol"|<td class="pcol">/g) || []).length >= 4 * 2 - 2], [4, true]);
 const hide = render("tr");   // "Hide both" on screen must not remove them from the printout
 eq("print row still has To-Do and Tests when hidden on screen", [(hide.match(/<tr class="plprint">/g) || []).length, strip((hide.match(/<tr class="plprint">[\s\S]*?<\/tr>/) || [""])[0]).includes("Repeat K at 1800"), /<th class="pcol">To do/.test(hide)], [2, true, false]);
 // colspan = number of columns that print (not no-print, not pcol)

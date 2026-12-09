@@ -10,7 +10,7 @@ const KEY = "rounding-notebook-v1";
 const today = (() => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); })();
 const seed = () => store[KEY] = JSON.stringify({ cur: "p1", patients: [
   { id: "p1", name: "Test, Pat", age: 78, mrn: "123", admitDate: today, reason: "SOB",
-    admission: { raw: "78M with COPD, no pneumonia. PMHx: HTN, COPD, T2DM\n\nMeds: ramipril\nT 37.2 HR 88 BP 128/70 RR 20 SpO2 91% on 2 L NP", meds: [{ name: "Furosemide", dose: "40 mg", route: "PO", freq: "daily" }, { name: "Old drug", dc: "stopped" }], medsRaw: "Metformin 500 mg BID",
+    admission: { raw: "78M with COPD, no pneumonia.\nPMHx: HTN, COPD, T2DM\n\nMeds: ramipril\nT 37.2 HR 88 BP 128/70 RR 20 SpO2 91% on 2 L NP", meds: [{ name: "Furosemide", dose: "40 mg", route: "PO", freq: "daily" }, { name: "Old drug", dc: "stopped" }], medsRaw: "Metformin 500 mg BID",
       problems: [{ text: "COPD exacerbation (AECOPD)", status: "Active", plan: "" }, { text: "AKI", status: "Resolved" }] },
     labs: [{ name: "Creatinine", value: "140", unit: "umol/L", date: today }], noteDraft: { date: today, text: "# COPD exacerbation: day 2\n  S: better\n  P: prednisone\n\n# AKI:\n- hold ramipril", course: "" }, notes: [] },
   { id: "p2", name: "Other", admission: { raw: "", problems: [] }, noteDraft: { date: today, text: "", course: "" }, notes: [] }] });

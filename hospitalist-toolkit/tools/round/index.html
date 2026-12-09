@@ -182,8 +182,8 @@ table.mt tr.mchg td{background:#fdecea}
 <script src="../../js/tests-lines.js?v=20261203zx"></script>
 <script src="../../js/paste-router.js?v=20261203zy"></script>
 <script src="../../js/hah-pathways.js?v=20261207l"></script>
-<script src="../../js/round-workflow.js?v=20261209m"></script>
-<script src="../../js/sepsis-watch.js?v=20261209m"></script>
+<script src="../../js/round-workflow.js?v=20261209n"></script>
+<script src="../../js/sepsis-watch.js?v=20261209n"></script>
 <script src="../../js/consult-threads.js?v=20261204y"></script>
 <script src="../../js/consult-request.js?v=20261205c"></script>
 <script src="../../js/soap-scaffold.js?v=20261204p"></script>
@@ -207,9 +207,9 @@ table.mt tr.mchg td{background:#fdecea}
 <script src="../../js/escalation-rules.js?v=20261204a"></script>
 <script src="../../js/escalation-ui.js?v=20261204y"></script>
 <script src="../../js/decline-rules.js?v=20261208d"></script>
-<script src="../../js/decline-watch.js?v=20261209m"></script>
+<script src="../../js/decline-watch.js?v=20261209n"></script>
 <script src="../../js/lab-handoff.js?v=20261209g"></script>
-<script src="../../js/ward-o2.js?v=20261209m"></script>
+<script src="../../js/ward-o2.js?v=20261209n"></script>
 <script src="../../js/eow-handover.js?v=20261209f"></script>
 <script src="../../js/mrp-agreements.js?v=20261208h"></script>
 <script src="../../js/lab-reference.js?v=20261206h"></script>
@@ -2842,7 +2842,9 @@ const PMHX_RX_ROUTE=/\b(?:PO|SC|SQ|SL|PR|inhaled?|daily|BID|TID|QID|QHS|QAM|QPM|
 const PMHX_LAB='WBC|Hgb|Hb|Plt|Na|K|Cl|HCO3|Cr|Urea|BUN|Lactate|VBG|ABG|pH|pCO2|pO2|BNP|NT-?proBNP|Troponin|INR|Glucose|Mg|PO4|Ca|ALT|AST|ALP|CRP|TSH|eGFR|Albumin';
 const PMHX_RX_LABVAL=new RegExp('\\b(?:'+PMHX_LAB+')\\b\\s*[:=]?\\s*[<>≤≥~]?\\s*\\d','i'),PMHX_RX_LABHEAD=new RegExp('^\\s*(?:'+PMHX_LAB+')\\b','i'),PMHX_RX_LABSTRONG=/\b(?:VBG|ABG|pH|pCO2|pO2|lactate|troponin|BNP|NT-?proBNP)\b/i;
 const PMHX_RX_NUMAP=/^\s*\d{1,2}[.)]\s+/,PMHX_RX_APVERB=/\[\s*POA|\bPOA\b|\b(?:continue|start|hold|monitor|consider|recheck|restart|titrate|repeat|trend|wean|consult|follow[- ]?up|exacerbation)\b/i;
+const PMHX_RX_MEDW=/\b(?:mg|mcg|g|mL|units|PO|SC|inhaled|BID|TID|QID|PRN|daily|weekly)\b/i,PMHX_RX_LABW=/\b(?:WBC|Hgb|Plt|Na|K|Cl|HCO3|Cr|Urea|Lactate|VBG|ABG|pH|pCO2|BNP|Troponin)\b/i;
 function pmhxGuard(t){t=String(t||'');
+  if(PMHX_RX_MEDW.test(t)||PMHX_RX_LABW.test(t)||/^\s*\d+[.)]\s+\D/.test(t)||/\[\s*POA/i.test(t))return false;   // post-filter: doses / routes / frequencies, lab analytes, numbered A&P lines, POA tags (IV is covered below so "GOLD IV" survives)
   if(PMHX_RX_NUMAP.test(t)&&PMHX_RX_APVERB.test(t))return false;   // "1. COPD exacerbation [POA]" is an A&P header; a plain "1. HTN" list item is kept
   if(/\[\s*POA/i.test(t))return false;
   if(PMHX_RX_DOSE.test(t)||PMHX_RX_ROUTE.test(t))return false;
@@ -2853,7 +2855,7 @@ function pmhxGuard(t){t=String(t||'');
 const pmhxKey=t=>String(t||'').toLowerCase().replace(/[^a-z0-9]+/g,'');
 const PMHX_BUL=/^(?:\s|[-•*·▪#]|\d{1,2}[.)](?!\d)\s*|\(\d{1,2}\)\s*)+/;   // bullet / "1." / "2)" / "(3)" prefixes (not "3rd degree" or "2.5 cm")
 const PMHX_CAT=/^(?:cardiac|cardiovascular|cv|oncology|onc|cancer|respiratory|pulmonary|resp|neuro(?:logic(?:al)?)?|psych(?:iatric)?|gi|gastrointestinal|gu|renal|endocrine|heme(?:atology)?|id|infectious|msk|musculoskeletal|rheum(?:atology)?|vascular|other|medical)$/i;
-const PMHX_QUAL=/^(?:\d{4}\b|in \d{4}\b|\d+\s*(?:y|yrs?|years?|mos?|months?)\b|(?:stage|grade|type|class|nyha|group|ef|lvef)\s*[\w\/]+|s\/p\b|on\b|with\b|since\b|c\/b\b|2\/2\b|secondary to\b|(?:last|prior|previous)\b|baseline\b)/i;   // a fragment after a comma that qualifies the previous item ("Colon cancer, stage III")
+const PMHX_QUAL=/^(?:\d{4}\b|in \d{4}\b|\d+\s*(?:y|yrs?|years?|mos?|months?)\b|(?:stage|grade|type|class|nyha|group|ef|lvef)\s*[\w\/]+|s\/p\b|on\b|with\b|since\b|c\/b\b|2\/2\b|secondary to\b|(?:last|prior|previous)\b)/i;   // a fragment after a comma that qualifies the previous item ("Colon cancer, stage III")
 /* one line (or inline list) -> items: split on ; and on commas that are outside (), keep qualifiers like ", stage III" / ", 2015" with the item before */
 function pmhxSplitLine(s){const toks=[];let d=0,cur='',sep='';for(const c of String(s||'')){if(c==='('||c==='[')d++;else if(c===')'||c===']')d=Math.max(0,d-1);
     if(d===0&&(c===';'||c===','||c==='\n')){toks.push({t:cur,sep});cur='';sep=c;}else cur+=c;}toks.push({t:cur,sep});
@@ -2863,11 +2865,17 @@ function pmhxClean(list,raw){const seen={},out=[];(list||[]).forEach(x=>{let t=S
   if(t.length<2||PMHX_STOP.test(t)||PMHX_NOISE.test(t)||/^(none|nil|n\/a|unremarkable|see above)$/i.test(t)||(/\bmedications?\b/i.test(t)&&/\b(?:&|and)\s*allerg/i.test(t)))return;const k=pmhxKey(t);if(!k||seen[k])return;seen[k]=1;out.push(t);});return out;}
 /* the Past Medical History section of an admission note. Start headers: PMHx / PMH / Past Medical History / Past Medical/Surgical History / Problem List/Past Medical History / Medical History / Relevant History (optional : - – — or trailing spaces; list may start on the same line).
    Stops ONLY at a known next-section heading (PMHX_STOP: PSHx, Surgical History, Medications, Home Meds, Allergies, Social/SHx, Family/FHx, HPI, ROS, Physical Exam, Impression, Plan, ...) or a markdown # heading; blank lines and sub-labels such as "Cardiac:" / "Oncology:" do not end it. */
+/* a line that closes the PMHx section: a known next-section heading, an ALL-CAPS heading with a colon, or (right after a blank line) an ALL-CAPS multi-word heading or a "Title:" line that is not a PMHx sub-label like Cardiac:. A lone all-caps abbreviation (COPD, HTN, GERD) is an item, not a heading. */
+function pmhxIsHdr(t,afterBlank){const h=String(t||'').replace(/^[*_\s]+/,'').replace(/[*_\s]*[:\-–—]*\s*$/,'').replace(/\s*\([^)]*\)\s*$/,'');if(PMHX_STOP.test(h))return true;
+  if(/^[A-Z][A-Z\s\/&-]{2,}:\s*$/.test(t)&&!PMHX_CAT.test(h))return true;
+  if(afterBlank&&/^[A-Z][A-Z\s\/&-]{5,}:?\s*$/.test(t)&&/\s/.test(h)&&!PMHX_CAT.test(h))return true;
+  if(afterBlank&&/^[A-Z][A-Za-z\s\/&-]{2,40}:\s*$/.test(t)&&!PMHX_CAT.test(h))return true;return false;}
 function pmhxFromNote(raw){const ls=String(raw||'').split(/\r?\n/),hre=/^\s*(?:#{1,6}\s*)?(?:\*\*|__)?\s*(problem list\s*\/\s*past medical history|past medical\s*\/\s*surgical history|past medical and surgical history|pmhx?\s*\/\s*pshx?|past medical history|relevant (?:medical )?history|medical history|past history|pmhx|pmh)\s*(?:\*\*|__)?\s*([:\-–—])?\s*(?:\*\*|__)?\s*(.*)$/i;
   for(let k=0;k<ls.length;k++){const m=ls[k].match(hre);if(!m||(m[3]&&!m[2]))continue;
     const parts=[];if(m[3]&&m[3].trim())parts.push(m[3].trim());
-    for(let j=k+1;j<ls.length;j++){const t=ls[j].trim();if(!t)continue;if(/^#{1,6}\s/.test(t))break;
-      const h=t.replace(/^[*_\s]+/,'').replace(/[*_\s]*[:\-–—]*\s*$/,'').replace(/\s*\([^)]*\)\s*$/,'');if(PMHX_STOP.test(h))break;
+    for(let j=k+1;j<ls.length;j++){const t=ls[j].trim();if(!t){let n=j+1;while(n<ls.length&&!ls[n].trim())n++;if(n<ls.length&&pmhxIsHdr(ls[n].trim(),true))break;continue;}   // blank line followed by a heading ends the section
+      if(/^#{1,6}\s/.test(t))break;
+      if(pmhxIsHdr(t,j>k+1&&!ls[j-1].trim()))break;
       const hm=t.match(/^[*_\s]*([A-Za-z][A-Za-z \/&]{1,40}?)[*_\s]*(?::|\s[-–—]\s)\s*(.*)$/);
       if(hm){const lab=hm[1].trim();if(PMHX_STOP.test(lab))break;if(PMHX_CAT.test(lab)||!hm[2]){if(hm[2])parts.push(hm[2]);continue;}}   // "Cardiac: HTN, AF" -> "HTN, AF"; bare "Oncology:" -> skipped
       parts.push(t);}
@@ -2876,9 +2884,9 @@ function pmhxFromNote(raw){const ls=String(raw||'').split(/\r?\n/),hre=/^\s*(?:#
 function pmhxFromAdmission(p){let it=pmhxFromNote(p.admission.raw);if(!it.length){const sp=String(p.admission.summary||'').split('\n').find(l=>/^PMHx:/i.test(l));if(sp)it=pmhxClean(pmhxSplitLine(sp.replace(/^PMHx:\s*/i,''))).filter(pmhxGuard);}return it;}
 async function pmhxFhir(p){let fd=null;try{const w=window.parent;if(w&&w!==window&&typeof w.TKFhirData==='function')fd=await w.TKFhirData({id:p.id,mrn:p.mrn,phn:p.phn});}catch(e){}return pmhxClean(((fd&&fd.conditions)||[]).map(c=>c&&c.text));}
 function pmhxMerge(){const out=[],seen={};[].slice.call(arguments).forEach(l=>(l||[]).forEach(x=>{const k=pmhxKey(x);if(k&&!seen[k]){seen[k]=1;out.push(x);}}));return out;}
-const pmhxList=p=>Array.isArray(p.pmhxList)?p.pmhxList.filter(x=>!PMHX_NOISE.test(String(x).trim())):pmhxFromAdmission(p);
+const pmhxList=p=>Array.isArray(p.pmhxList)?p.pmhxList.filter(x=>!PMHX_NOISE.test(String(x).trim())&&(p.pmhxAuto!==true||pmhxGuard(x))):pmhxFromAdmission(p);   // an auto-filled list is re-filtered on every read, so medication / lab lines saved by an older parser disappear; a list you typed is left alone
 const pmhxHas=(p,t)=>{const k=pmhxKey(abbr(headOnly(t))),k2=pmhxKey(t);return pmhxList(p).some(x=>{const y=pmhxKey(x);return y===k||y===k2;});};
-function pmhxSet(p,items,auto,raw){p.pmhxList=pmhxClean(items,raw);p.pmhxAuto=!!auto;
+function pmhxSet(p,items,auto,raw){p.pmhxList=pmhxClean(items,raw);if(auto)p.pmhxList=p.pmhxList.filter(pmhxGuard);p.pmhxAuto=!!auto;
   if(p.admission&&/^PMHx:/im.test(p.admission.summary||''))p.admission.summary=p.admission.summary.replace(/^PMHx:.*$/im,'PMHx: '+(p.pmhxList.length?trunc(p.pmhxList.join('; '),500):'—'));}   // Patient List and discharge read the new list at their next render
 /* after the admission note is summarized: fill the list while it is still unedited */
 function pmhxAutoFill(p){if(Array.isArray(p.pmhxList)&&p.pmhxAuto!==true)return;const it=pmhxFromAdmission(p);if(it.length||Array.isArray(p.pmhxList))pmhxSet(p,it,true);pmhxRefresh(p,true);}
@@ -2917,7 +2925,7 @@ function pmhxAdd(v){const p=curP();if(!p)return;const n=pmhxClean(String(v||'').
 function pmhxPromote(i){const p=curP();if(!p)return;const x=(p.admission.problems||[])[i];if(!x||!x.text)return;const t=abbr(headOnly(x.text));if(pmhxHas(p,x.text)){toast('Already in PMHx.');return;}
   pmhxSet(p,pmhxMerge(pmhxList(p),[t]),false,true);save();renderMain();toast('Added “'+t+'” to PMHx.');}
 function pmhxCopy(){const p=curP();if(!p)return;const it=pmhxList(p);if(!it.length){toast('PMHx is empty.');return;}const t='Past medical history:\n'+it.map(x=>'- '+x).join('\n');try{navigator.clipboard.writeText(t).catch(()=>{});}catch(e){}toast('PMHx copied.');}
-function pmhxItems(p,r){if(Array.isArray(p.pmhxList))return p.pmhxList.slice();const a=pmhxFromAdmission(p);return a.length?a:pmhxClean(pmhxSplitLine((r&&r.pmhx)||''));}
+function pmhxItems(p,r){if(Array.isArray(p.pmhxList))return pmhxList(p).slice();const a=pmhxFromAdmission(p);return a.length?a:pmhxClean(pmhxSplitLine((r&&r.pmhx)||''));}
 /* ---- end PMHx tab ---- */
 /* contacts for the list: Basics → contacts, else NOK / SDM / emergency-contact lines in the admission note */
 const PHONE_RE=/(?:\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}(?:\s*(?:x|ext\.?)\s*\d{1,5})?/i;
