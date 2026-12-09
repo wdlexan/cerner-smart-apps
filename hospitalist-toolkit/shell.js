@@ -4,7 +4,7 @@
    A tab is only loaded the first time you open it, and stays loaded when you switch away. */
 
 // To add a tool: put its files in tools/<folder>/ and add a line here.
-const TOOL_V = "20261209o"; // bump this whenever a tool changes, so browsers do not show a stale cached tab
+const TOOL_V = "20261209p"; // bump this whenever a tool changes, so browsers do not show a stale cached tab
 const TOOLS = [
   { key: "today", label: "Today (what changed)", tags: "what changed daily trends vitals overnight summary", path: "tools/today/index.html" },
   { key: "plist", label: "Patient list (screenshot)", tags: "patient list screenshot excel spreadsheet rounding list census floor ward ocr", path: "tools/plist/index.html" },
@@ -240,11 +240,12 @@ function appendDailyNote(d) {
   if (!p) { copyText(text).then(() => shellToast("No patient open in the Rounding notebook \u2014 copied to clipboard"), () => shellToast("No patient open in the Rounding notebook")); return; }
   p.noteDraft = p.noteDraft || { date: new Date().toISOString().slice(0, 10), text: "", course: "" };
   if (String(p.noteDraft.text || "").includes(text)) { shellToast("Already in Daily Note"); return; }
-  p.noteDraft.text = joinNote(p.noteDraft.text, text);
+  const rp = d.replacePrefix ? String(d.replacePrefix).slice(0, 80) : "", lines = String(p.noteDraft.text || "").split("\n"), at = rp ? lines.findIndex((l) => l.trim().startsWith(rp)) : -1;   // a newer line from the same tool replaces its earlier one
+  if (at >= 0) { lines[at] = text; p.noteDraft.text = lines.join("\n"); } else p.noteDraft.text = joinNote(p.noteDraft.text, text);
   try { localStorage.setItem(NB_KEY, JSON.stringify(S)); }
   catch (e) { copyText(text); shellToast("Could not save \u2014 copied to clipboard"); return; }
   const f = document.querySelector('#frames iframe[data-k="round"]');   // live notebook: add to its note box (and its in-memory copy)
-  if (f && f.contentWindow) { try { f.contentWindow.postMessage({ type: "HT_DAILY_NOTE_APPENDED", pid: p.id, text }, location.origin); } catch (e) {} }
+  if (f && f.contentWindow) { try { f.contentWindow.postMessage({ type: "HT_DAILY_NOTE_APPENDED", pid: p.id, text, replacePrefix: d.replacePrefix ? String(d.replacePrefix).slice(0, 80) : "" }, location.origin); } catch (e) {} }
   shellToast("Added to Daily Note");
 }
 window.addEventListener("message", (e) => { if (e.origin === location.origin && e.data && e.data.type === "HT_APPEND_DAILY_NOTE") appendDailyNote(e.data); });

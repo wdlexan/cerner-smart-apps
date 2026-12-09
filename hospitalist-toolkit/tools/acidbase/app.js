@@ -333,4 +333,15 @@ function planBullets() {
   (out.causesToShow || []).slice(0, 2).forEach((k) => { const r = REF[k]; if (r) r.steps.slice(0, 2).forEach((x) => b.push(x)); });
   return b;
 }
+/* "+ Daily Note" on the Interpretation card: ONE plain line (AcidBaseRules.summaryLine: no "Treat:" prefix, no parentheses) goes to the open Rounding Notebook patient's Daily Note through the shell
+   (HT_APPEND_DAILY_NOTE; a newer gas line replaces the earlier "Blood gas interpretation:" line). Opened on its own it copies the line instead. */
+$("intDnBtn").onclick = (e) => {
+  e.preventDefault(); e.stopPropagation();
+  const b = $("intDnBtn"), L = state.last, R = window.AcidBaseRules;
+  const line = L && R && R.summaryLine ? R.summaryLine(L.m.v, L.out) : "";
+  const say = (t) => { const o = "+ Daily Note"; b.textContent = t; setTimeout(() => { b.textContent = o; }, 1800); };
+  if (!line) { say("Enter a blood gas first"); return; }
+  if (window.parent && window.parent !== window) { window.parent.postMessage({ type: "HT_APPEND_DAILY_NOTE", text: line, source: "acidbase", replacePrefix: "Blood gas interpretation:" }, location.origin); say("✓ Sent"); }
+  else { try { navigator.clipboard.writeText(line); } catch (x) {} say("Copied"); }
+};
 $("bvshbBtn").onclick = () => { const r = window.TKLabHandoff ? TKLabHandoff.insertPlan({ problem: "Acid-base disorder", bullets: planBullets() }) : { text: "Hand-off script not loaded." }; $("bvshbMsg").textContent = r.text; $("bvshbMsg").className = r.ok ? "ok" : "muted"; };

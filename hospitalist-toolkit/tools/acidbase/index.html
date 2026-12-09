@@ -146,8 +146,8 @@
     <div class="tiles" id="tiles"></div>
     <details class="card" open><summary><span>Red flags</span><span class="muted" id="alertsum"></span></summary><div class="body" id="alerts"></div><div class="row noprint" style="margin:6px 12px 10px"><button id="bvshbBtn" type="button">Insert Electrolyte / Acid-Base Plan into B.V.S.H.B.</button><span id="bvshbMsg" class="muted"></span></div></details>
 
-    <details class="card" open>
-      <summary><span>Interpretation, step by step</span><span class="muted" id="intsum"></span></summary>
+    <details class="card" open data-ht-dn="off">
+      <summary><span>Interpretation, step by step</span><span class="muted" id="intsum"></span><button type="button" id="intDnBtn" class="noprint" style="margin-left:auto" title="Add this interpretation to the open patient's Daily Note (Rounding Notebook)">+ Daily Note</button></summary>
       <div class="body"><div class="row noprint"><a class="pdfbtn" href="infosheet.pdf?v=20261117c" target="_blank" rel="noopener">Infosheet (PDF): the steps with ✓/✗ rules, GOLDMARK, red flags</a> <a class="pdfbtn" href="rta-infosheet.pdf?v=20261126a" target="_blank" rel="noopener">RTA infosheet (PDF)</a></div><div class="dis" id="dis"></div><ol class="steps" id="steps"></ol>
         <div class="src">Winter's formula; Boston compensation rules (acute/chronic respiratory 1 &amp; 3.5–4 per 10 mmHg up, 2 &amp; 4–5 per 10 down; metabolic alkalosis 0.7 × HCO3 + 20); albumin-corrected anion gap (+0.25 per g/L below 40, Figge); delta ratio; osmolar gap in SI units. Unverified draft.</div></div>
     </details>
@@ -201,6 +201,6 @@
       {"key": "note", "label": "Note draft", "match": ["#sec-note"]}] });
     if (/^#rta\b/.test(location.hash) && SubTabs.show) SubTabs.show("rta");</script>
 <script src="../../js/return-pill.js?v=20261204a"></script>
-<script src="../../js/tk-note-bridge.js?v=20261209o"></script>
+<script src="../../js/tk-note-bridge.js?v=20261209p"></script>
 </body>
 </html>

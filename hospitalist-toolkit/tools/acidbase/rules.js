@@ -75,6 +75,7 @@
         else if (lowH || highH || lowC || highC) { txt = 'Normal pH with only one abnormal value (pCO2 or HCO3) — a mixed disorder whose effects cancel out is likely. Check the anion gap.'; primary = 'normal-pH-abn'; }
         else { txt = 'pH, pCO2 and HCO3 all normal. A hidden mixed disorder is still possible — check the anion gap below.'; primary = 'normal'; }
       }
+      d.primary = primary;
       step('1. Primary disorder', primary && primary !== 'normal' ? false : true, txt,
         'pH < 7.35 = acidaemia, > 7.45 = alkalaemia. The variable that moved in the same direction as the pH change is the primary process (HCO3 for metabolic, pCO2 inverse for respiratory).');
     }
@@ -85,6 +86,7 @@
         var exp = 1.5 * HCO3 + 8; d.expectedPCO2 = [r(exp - 2, 0), r(exp + 2, 0)];
         var ok = pCO2 >= exp - 2 && pCO2 <= exp + 2;
         var t = 'Winter\'s formula: expected pCO2 = 1.5 × ' + r(HCO3, 1) + ' + 8 ± 2 = ' + d.expectedPCO2[0] + '–' + d.expectedPCO2[1] + ' mmHg. Measured ' + pCO2 + '. ';
+        d.comp = ok ? 'appropriate respiratory compensation' : pCO2 > exp + 2 ? 'inadequate respiratory compensation with concurrent respiratory acidosis' : 'excess respiratory compensation with concurrent respiratory alkalosis';
         if (ok) t += 'Appropriate respiratory compensation.';
         else if (pCO2 > exp + 2) { t += 'pCO2 higher than expected → concurrent respiratory acidosis (tiring, sedation, neuromuscular weakness). Consider ICU/airway review.'; addDisorder('Respiratory acidosis', 'respacid'); if (pH !== null && pH < 7.25) flag('high', 'Metabolic acidosis without adequate respiratory compensation — risk of decompensation; assess airway/fatigue now.'); }
         else { t += 'pCO2 lower than expected → concurrent respiratory alkalosis (sepsis, salicylate, liver failure, PE, pain/anxiety).'; addDisorder('Respiratory alkalosis', 'respalk'); }
@@ -93,6 +95,7 @@
         var e2 = 0.7 * HCO3 + 20; d.expectedPCO2 = [r(e2 - 5, 0), r(e2 + 5, 0)];
         var ok2 = pCO2 >= e2 - 5 && pCO2 <= e2 + 5;
         var t2 = 'Expected pCO2 = 0.7 × ' + r(HCO3, 1) + ' + 20 ± 5 = ' + d.expectedPCO2[0] + '–' + d.expectedPCO2[1] + ' mmHg. Measured ' + pCO2 + '. ';
+        d.comp = ok2 ? 'appropriate respiratory compensation' : pCO2 > e2 + 5 ? 'inadequate compensation with concurrent respiratory acidosis' : 'excess compensation with concurrent respiratory alkalosis';
         if (ok2) t2 += 'Appropriate respiratory compensation.';
         else if (pCO2 > e2 + 5) { t2 += 'pCO2 higher than expected → concurrent respiratory acidosis.'; addDisorder('Respiratory acidosis', 'respacid'); }
         else { t2 += 'pCO2 lower than expected → concurrent respiratory alkalosis.'; addDisorder('Respiratory alkalosis', 'respalk'); }
@@ -103,6 +106,7 @@
         d.expectedHCO3acute = r(acute, 1); d.expectedHCO3chronic = [r(chrLo, 1), r(chrHi, 1)];
         var t3 = 'pCO2 up ' + r(dC, 0) + ' mmHg. Expected HCO3: acute ≈ ' + d.expectedHCO3acute + ' (1 per 10), chronic ≈ ' + d.expectedHCO3chronic[0] + '–' + d.expectedHCO3chronic[1] + ' (3.5–4 per 10). Measured ' + r(HCO3, 1) + '. ';
         var ok3 = true;
+        d.comp = HCO3 < acute - 2 ? 'concurrent metabolic acidosis' : HCO3 <= acute + 2 ? 'acute compensation' : HCO3 < chrLo - 2 ? 'acute-on-chronic compensation' : HCO3 <= chrHi + 2 ? 'chronic compensation' : 'concurrent metabolic alkalosis';
         if (HCO3 < acute - 2) { t3 += 'HCO3 lower than even acute compensation → concurrent metabolic acidosis.'; addDisorder('Metabolic acidosis', 'metacid'); ok3 = false; }
         else if (HCO3 <= acute + 2) t3 += 'Fits ACUTE respiratory acidosis.';
         else if (HCO3 < chrLo - 2) t3 += 'Between acute and chronic → acute-on-chronic or evolving (hours–days) respiratory acidosis.';
@@ -115,6 +119,7 @@
         d.expectedHCO3acute = r(a2, 1); d.expectedHCO3chronic = [r(cLo, 1), r(cHi, 1)];
         var t4 = 'pCO2 down ' + r(dC2, 0) + ' mmHg. Expected HCO3: acute ≈ ' + d.expectedHCO3acute + ' (2 per 10), chronic ≈ ' + d.expectedHCO3chronic[0] + '–' + d.expectedHCO3chronic[1] + ' (4–5 per 10). Measured ' + r(HCO3, 1) + '. ';
         var ok4 = true;
+        d.comp = HCO3 > a2 + 2 ? 'concurrent metabolic alkalosis' : HCO3 >= a2 - 2 ? 'acute compensation' : HCO3 > cHi + 2 ? 'evolving compensation' : HCO3 >= cLo - 2 ? 'chronic compensation' : 'concurrent metabolic acidosis';
         if (HCO3 > a2 + 2) { t4 += 'HCO3 higher than acute compensation → concurrent metabolic alkalosis.'; addDisorder('Metabolic alkalosis', 'metalk'); ok4 = false; }
         else if (HCO3 >= a2 - 2) t4 += 'Fits ACUTE respiratory alkalosis.';
         else if (HCO3 > cHi + 2) t4 += 'Between acute and chronic → evolving respiratory alkalosis.';
@@ -261,7 +266,26 @@
     return out;
   }
 
-  var api = { FIELDS: FIELDS, interpret: interpret, classifyMeds: classifyMeds, calcHCO3: calcHCO3, NORMAL: NORMAL };
+  /* One plain line for the Daily Note: no "Treat:" prefix, no parentheses.
+     "Blood gas interpretation: Primary respiratory acidosis, acute-on-chronic compensation, pH 7.29, pCO2 64, HCO3 30, anion gap 12."
+     input = the same object given to interpret(); out = its result. Returns '' when there is no pH / pCO2 / HCO3 or gap to report. */
+  var PRIMARY = { respacid: 'respiratory acidosis', respalk: 'respiratory alkalosis', metacid: 'metabolic acidosis', metalk: 'metabolic alkalosis',
+    'mixed-acidosis': 'mixed metabolic and respiratory acidosis', 'mixed-alkalosis': 'mixed metabolic and respiratory alkalosis' };
+  function summaryLine(input, out) {
+    out = out || interpret(input); var d = out.derived || {}, v = input || {}, bits = [], hasGas = num(v.pH) !== null && num(v.pCO2) !== null;
+    var fx = function (k, n) { var x = num(v[k]); return x === null ? null : String(r(x, n)); };
+    if (d.primary && PRIMARY[d.primary]) bits.push('Primary ' + PRIMARY[d.primary]);
+    else if (d.primary === 'normal') bits.push('No primary acid-base disorder');
+    else if (d.primary === 'normal-pH-abn') bits.push('Normal pH with a mixed disorder likely');
+    else if (hasGas) bits.push('Primary disorder unclear');
+    if (d.comp) bits.push(d.comp.replace(/^appropriate respiratory compensation$/, 'appropriate respiratory compensation'));
+    if (hasGas) { bits.push('pH ' + num(v.pH).toFixed(2)); bits.push('pCO2 ' + fx('pCO2', 0)); if (d.HCO3 != null) bits.push('HCO3 ' + r(d.HCO3, 0)); }
+    if (d.AG != null) { var ag = d.AGcorr != null ? d.AGcorr : d.AG; bits.push((d.highAG ? 'high ' : '') + 'anion gap ' + r(ag, 0) + (d.AGcorr != null ? ' albumin corrected' : '')); if (d.deltaRatio != null) bits.push('delta ratio ' + d.deltaRatio); }
+    if (!bits.length) return '';
+    return ('Blood gas interpretation: ' + bits.join(', ') + '.').replace(/[()]/g, '').replace(/\s+/g, ' ');
+  }
+
+  var api = { summaryLine: summaryLine, FIELDS: FIELDS, interpret: interpret, classifyMeds: classifyMeds, calcHCO3: calcHCO3, NORMAL: NORMAL };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.AcidBaseRules = api;
 })(typeof window !== 'undefined' ? window : this);
