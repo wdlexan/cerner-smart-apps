@@ -110,7 +110,22 @@ function importState(o){var res={rules:0,habits:0,skipped:0};if(!o||typeof o!=='
     if(cur)cur.useCount=Math.max(cur.useCount||0,c);else if(Object.keys(s.habits).length<MAX_HABITS)s.habits[key]={dx:h.dx,label:String(h.label||h.dx).slice(0,60),action:act,useCount:c,seen:[]};res.habits++;});
   (Array.isArray(o.dismissed)?o.dismissed:[]).slice(0,200).forEach(function(k){k=String(k).slice(0,200);if(s.dismissed.indexOf(k)<0)s.dismissed.push(k);});
   save(s);return res;}
-var LRX={KEY:KEY,CATS:CATS,GROUP_TESTS:GROUP_TESTS,GROUP_TREAT:GROUP_TREAT,clean:clean,planItems:planItems,matchRules:matchRules,surface:surface,mergeGroups:mergeGroups,saveRule:saveRule,recordHabits:recordHabits,habitItems:habitItems,forget:forget,
+/* merge a tk_learned_rules.json file (a bare rules array, or exportState() output) into the saved rules: same id = replaced (updated); same keyword set = tests/treatments unioned; otherwise appended. Habits are left alone. */
+function mergeRules(o){var res={added:0,updated:0,skipped:0},list=Array.isArray(o)?o:(o&&Array.isArray(o.rules)?o.rules:null);if(!list)return {ok:false,error:'No rules array found in that file.'};
+  var s=load(),sigOf=function(k){return k.map(norm).sort().join('|');};
+  list.slice(0,MAX_RULES).forEach(function(r){if(!r||typeof r!=='object'){res.skipped++;return;}
+    var kws=uniq((Array.isArray(r.keywords)?r.keywords:[]).map(function(k){return cleanKw(k);}).filter(Boolean),norm).slice(0,MAX_KW),t=cleanList(r.tests),x=cleanList(r.treatments),g=CATS.indexOf(r.group||r.category)>=0?(r.group||r.category):'OTHER';
+    if(!kws.length||(!t.length&&!x.length)){res.skipped++;return;}
+    var id=/^[a-z0-9][a-z0-9_-]{0,47}$/.test(String(r.id||''))?r.id:('learned-'+hash(kws.join('|'))),sig=sigOf(kws),i=s.rules.findIndex(function(q){return q.id===id;});
+    if(i>=0){var old=s.rules[i],rec={id:id,title:String(r.title||kws[0]).slice(0,60),category:g,group:g,keywords:kws,tests:t,treatments:x,created:old.created||(/^\d{4}-\d{2}-\d{2}$/.test(r.created||'')?r.created:''),source:old.source||'import'};rec.body=body(rec);
+      if(JSON.stringify([old.keywords,old.tests,old.treatments,old.group])===JSON.stringify([rec.keywords,rec.tests,rec.treatments,rec.group]))res.skipped++;else{s.rules[i]=rec;res.updated++;}return;}
+    i=s.rules.findIndex(function(q){return sigOf(q.keywords||[])===sig;});
+    if(i>=0){var ex=s.rules[i],nt=uniq((ex.tests||[]).concat(t),norm).slice(0,MAX_ITEMS*2),nx=uniq((ex.treatments||[]).concat(x),norm).slice(0,MAX_ITEMS*2);
+      if(nt.length===(ex.tests||[]).length&&nx.length===(ex.treatments||[]).length){res.skipped++;return;}ex.tests=nt;ex.treatments=nx;ex.body=body(ex);res.updated++;return;}
+    if(s.rules.length>=MAX_RULES){res.skipped++;return;}
+    var rec2={id:id,title:String(r.title||kws[0]).slice(0,60),category:g,group:g,keywords:kws,tests:t,treatments:x,created:/^\d{4}-\d{2}-\d{2}$/.test(r.created||'')?r.created:'',source:'import'};rec2.body=body(rec2);s.rules.push(rec2);res.added++;});
+  if(res.added||res.updated)save(s);res.ok=true;return res;}
+var LRX={KEY:KEY,mergeRules:mergeRules,CATS:CATS,GROUP_TESTS:GROUP_TESTS,GROUP_TREAT:GROUP_TREAT,clean:clean,planItems:planItems,matchRules:matchRules,surface:surface,mergeGroups:mergeGroups,saveRule:saveRule,recordHabits:recordHabits,habitItems:habitItems,forget:forget,
   rules:function(){return load().rules;},state:load,exportState:exportState,exportJson:exportJson,importState:importState,_reset:reset};
 if(typeof module!=='undefined'&&module.exports)module.exports=LRX;
 root.LR=LRX;
