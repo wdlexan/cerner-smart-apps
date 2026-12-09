@@ -46,7 +46,7 @@ P.rt.on = false; ctx.rtNote('BiPAP titration'); eq([P.rt.on, P.rt.note], [true, 
 ctx.o2Clear(); eq(ctx.rtTabLabel(P), 'RT'); ctx.rtClearNote(); eq([P.rt.raw, P.rt.parsed], ['', null]);
 
 // 4. page wiring
-ok(/const PT_TAB_ORDER=\['admission','basics','rt','physio'/.test(html), 'tab order: Basics, RT, Physio');
+ok(/const PT_TAB_ORDER=\['admission','basics','notes','problems','pmhx','labs','imaging','meds','abx','rt','physio','consults'/.test(html) && /const TAB_ROW2=\['rt','physio','consults'/.test(html), 'tab order: row 1 clinical & notes, row 2 starts RT, Physio, Consults');
 ok(/\['rt',rtTabLabel\(p\)\],\['physio',physioTabLabel\(p\)\]/.test(html), 'tab list');
 ok(/VIEWS\.rt=function/.test(html) && /Paste Cerner RT Note/.test(html) && /RT status \/ weaning plan/.test(html));
 ok(/WardO2\.format\(b\.o2\)/.test(html) && /service:'Respiratory Therapy'/.test(html), 'handover oxygen + consultants');

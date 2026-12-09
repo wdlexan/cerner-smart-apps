@@ -114,6 +114,11 @@ label.f input,label.f select,label.f textarea{font-size:14px}
 .warn{font-size:12px;color:var(--amb);margin:6px 0 0}
 #datapanel{background:#fff;border-bottom:1px solid var(--line);padding:10px 14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 #toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#1d2a33;color:#fff;padding:8px 14px;border-radius:6px;z-index:10}
+details.ddm{position:relative;display:inline-block}details.ddm>summary{list-style:none;cursor:pointer;display:inline-block;padding:3px 9px;border:1px solid #bbb;border-radius:5px;background:var(--card);font-size:13px;white-space:nowrap}details.ddm>summary::-webkit-details-marker{display:none}details.ddm[open]>summary{background:#eef3ff;border-color:#9cc3ec}
+.ddp{position:absolute;z-index:40;top:calc(100% + 3px);left:0;min-width:210px;background:#fff;color:#222;border:1px solid #bbb;border-radius:6px;padding:5px;box-shadow:0 4px 14px rgba(0,0,0,.22);display:flex;flex-direction:column;gap:4px;align-items:stretch}.ddp>button{text-align:left;margin:0}
+header details.ddm>summary{background:rgba(255,255,255,.15);color:#fff;border-color:rgba(255,255,255,.4)}header .ddp{left:auto;right:0;min-width:230px}header .ddp button{background:#fff;color:#222;border-color:#bbb}header .ddp #tokPill{width:100%}
+.dnone{display:none!important}.sidehd{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}.wrap.sidec aside#side{width:38px;padding:6px 3px;overflow:hidden}.wrap.sidec aside#side>*:not(.sidehd){display:none}.wrap.sidec .sidehd{flex-direction:column;gap:4px}.wrap.sidec .sidehd .mut{display:none}
+.tabs.tabs2{display:block}.tabs2 .trow{display:flex;flex-wrap:wrap;gap:3px;align-items:flex-end}.tabs2 .trow+.trow{border-top:1px dashed var(--line);margin-top:2px;padding-top:2px}.tabs2 .tlab{font-size:10px;text-transform:uppercase;letter-spacing:.4px;color:var(--mut);padding:0 8px 4px 2px;align-self:center;width:84px;line-height:1.15}
 @media(max-width:760px){.wrap{flex-direction:column}aside{width:auto;border-right:0;border-bottom:1px solid var(--line);max-height:45vh}}
 .tsp{border:1px solid var(--line);border-radius:6px;padding:4px 8px 6px;margin:8px 0;background:var(--card)}.tsp>summary{cursor:pointer;font-weight:700;font-size:14px}.tsp .tsg{font-size:11.5px;color:var(--mut);font-weight:600;margin:6px 0 1px;text-transform:uppercase;letter-spacing:.03em}.tsgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px;margin-top:2px}.tsgrid .tsg{grid-column:1/-1;margin:2px 0 -4px}.tsgl{display:inline-flex;gap:6px;align-items:center;cursor:pointer}.tsgl input{margin:0}.tsgn{font-weight:500;text-transform:none;letter-spacing:0}.tsall{float:right;font-size:11.5px;font-weight:600;padding:0 9px;border:1px solid var(--line);border-radius:10px;background:#fff;cursor:pointer;color:var(--ink)}.tsp label.tsr{display:flex;gap:7px;align-items:center;min-width:0;padding:3px 6px;border:1px solid var(--line);border-radius:6px;font-size:13px;cursor:pointer;background:#fafcfd}.tsr .tsn{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tsr .tswp{flex:1 1 0;min-width:0;max-width:max-content;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:#eef1f3;border-radius:9px;padding:0 7px;font-size:11px}.tsr .tsok{flex:none}@media(max-width:639px){.tsgrid{grid-template-columns:1fr}}.tsp .tsw{color:var(--mut);font-size:12px}.tsp .tsok{white-space:nowrap;color:var(--grn);background:var(--grnbg);border-radius:9px;font-size:11px;padding:0 7px;white-space:nowrap}.tsempty{font-size:12.5px;color:var(--mut);margin:6px 0}
 .ipc{margin:8px 0 0;border:1px solid #f0d28a;border-left:4px solid #d9a21b;border-radius:6px;background:var(--card)}.ipc>summary{display:flex;flex-wrap:wrap;align-items:center;gap:7px;padding:6px 10px;font-weight:700;font-size:14px;cursor:pointer;background:var(--ambbg);border-radius:5px}.ipc .ipadd{margin-left:auto;font:600 11.5px/1.4 inherit;color:#0b6bcb;background:#fff;border:1px solid #9cc3ec;border-radius:10px;padding:1px 9px;cursor:pointer}.ipc .ipadd:hover{background:#e3effb}.ipc .ipb{padding:6px 12px 10px}.ips{margin:0;padding-left:0;list-style:none;display:grid;gap:7px;font-size:13px}.ips li{border-bottom:1px dashed var(--line);padding-bottom:6px}.ips li>div{margin-top:2px}.ipk{display:inline-block;width:18px;text-align:center;font-weight:700;margin-right:4px}.ipk.ok{color:var(--grn)}.ipk.no{color:var(--red)}.ipk.na{color:var(--mut)}.sugbar{display:flex;gap:6px;margin:6px 0 0}.sugsw{display:inline-flex;align-items:center;gap:6px;font:600 11.5px/1 inherit;color:var(--mut);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:3px 9px 3px 4px;cursor:pointer}.sugsw i{width:22px;height:12px;border-radius:999px;background:#6b7280;position:relative;flex:none;transition:background .15s}.sugsw i::after{content:"";position:absolute;top:2px;left:2px;width:8px;height:8px;border-radius:50%;background:#fff;transition:left .15s}.sugsw.on{color:var(--fg,inherit);border-color:var(--acc)}.sugsw.on i{background:var(--acc,#2e8b57)}.sugsw.on i::after{left:12px}.sugsw:focus-visible{outline:2px solid var(--acc);outline-offset:1px}.txp .tsg{color:#9a3412}.txp label.tsr{background:rgba(249,115,22,.12);border-color:#fdba74;box-shadow:inset 3px 0 0 #f97316}.txp .tsn{white-space:normal;overflow:visible;text-overflow:clip;flex:1 1 150px}.txws{display:flex;flex-wrap:wrap;gap:3px;justify-content:flex-end;flex:0 1 auto;min-width:0}.txp .txw{font-size:11px;line-height:16px;padding:0 7px;border-radius:9px;background:#eef1f3;color:#475467;white-space:nowrap}.txp .txw.amb{background:#fef3c7;color:#92400e}.txp .tsok{color:#9a3412;background:#ffedd5;border:1px solid #f97316}.txp>summary .badge.amb{background:#ffedd5;color:#9a3412}.txp .tsall{border-color:#f97316;color:#9a3412;background:#fff7ed}.lrbtn{margin-right:6px}.lrn{display:inline-flex;align-items:center;gap:2px;flex:none;font-size:11px;line-height:16px;padding:0 7px;border-radius:9px;background:#ede9fe;color:#5b21b6;white-space:nowrap}.lrx{display:none;border:0;background:none;color:#5b21b6;font-size:13px;line-height:1;padding:0 0 0 2px;cursor:pointer}.tsr:hover .lrx,.lrn:focus-within .lrx{display:inline}@media(hover:none){.lrx{display:inline}}
@@ -182,8 +187,8 @@ table.mt tr.mchg td{background:#fdecea}
 <script src="../../js/tests-lines.js?v=20261203zx"></script>
 <script src="../../js/paste-router.js?v=20261203zy"></script>
 <script src="../../js/hah-pathways.js?v=20261207l"></script>
-<script src="../../js/round-workflow.js?v=20261209q"></script>
-<script src="../../js/sepsis-watch.js?v=20261209q"></script>
+<script src="../../js/round-workflow.js?v=20261209r"></script>
+<script src="../../js/sepsis-watch.js?v=20261209r"></script>
 <script src="../../js/consult-threads.js?v=20261204y"></script>
 <script src="../../js/consult-request.js?v=20261205c"></script>
 <script src="../../js/soap-scaffold.js?v=20261204p"></script>
@@ -193,7 +198,7 @@ table.mt tr.mchg td{background:#fdecea}
 <script src="../../js/dx-notebook.js?v=20261204n"></script>
 <script src="../../js/cmg-proxy.js?v=20261204g"></script>
 <script src="../../js/med-classes.js?v=20261205j"></script>
-<script src="../acidbase/rules.js?v=20261209q"></script>
+<script src="../acidbase/rules.js?v=20261209r"></script>
 <script src="../../js/acid-base-engine.js?v=20261207k"></script>
 <script src="../../js/test-suggest.js?v=20261207n"></script>
 <script src="../../js/lytes-rules.js?v=20261208g"></script>
@@ -208,9 +213,9 @@ table.mt tr.mchg td{background:#fdecea}
 <script src="../../js/escalation-rules.js?v=20261204a"></script>
 <script src="../../js/escalation-ui.js?v=20261204y"></script>
 <script src="../../js/decline-rules.js?v=20261208d"></script>
-<script src="../../js/decline-watch.js?v=20261209q"></script>
+<script src="../../js/decline-watch.js?v=20261209r"></script>
 <script src="../../js/lab-handoff.js?v=20261209g"></script>
-<script src="../../js/ward-o2.js?v=20261209q"></script>
+<script src="../../js/ward-o2.js?v=20261209r"></script>
 <script src="../../js/eow-handover.js?v=20261209f"></script>
 <script src="../../js/mrp-agreements.js?v=20261208h"></script>
 <script src="../../js/lab-reference.js?v=20261206h"></script>
@@ -233,10 +238,11 @@ table.mt tr.mchg td{background:#fdecea}
 <body>
 <header>
   <div class="brand">Rounding Notebook <span class="vtabs"><button id="vtNote" class="on" onclick="closeList()" title="One patient at a time">📝 Notebook</button><button id="vtList" onclick="openList()" title="All patients on one page with their to-dos and tests to review">📋 Patient list</button><button id="vtMatrix" onclick="openMatrix()" title="Acuity × discharge readiness matrix: click a card to open the chart, drag it to override its tier">⊞ Matrix</button><span id="amCount" class="mut" style="font-size:12px;font-weight:600"></span><button id="vtNurse" onclick="S.view='nurses';save();render()" title="Drop a screenshot of the nurse assignments">👩‍⚕️ Nurses</button><button id="vtOvn" onclick="S.view='ovn';save();render()" title="Sign-out text for unstable patients to send to the on-call hospitalist">🌙 Overnight handover</button></span></div>
-  <span>My week <input type="date" id="wkStart"> to <input type="date" id="wkEnd"></span>
+  <span id="wkWrap" style="display:inline-flex;align-items:center;gap:6px"><button type="button" id="wkPill" onclick="wkToggle()" title="Your working week (pending tests and antibiotic stop dates after it are flagged for handover). Click to change." style="border-radius:999px;font-size:12px;padding:2px 10px">📅 My week</button><span id="wkInputs" class="dnone"><input type="date" id="wkStart" aria-label="Week start"> to <input type="date" id="wkEnd" aria-label="Week end"></span></span>
   <button onclick="eowOpen()" title="End of Week Handover Note: current patient or all patients (batch), copy as plain text for PowerChart">End of Week Handover</button>
   <details id="revMenu" style="position:relative"><summary id="revSum" title="Patients reviewed today (resets each day)" style="cursor:pointer;font-weight:600;padding:2px 8px;border:1px solid rgba(255,255,255,.4);border-radius:5px;list-style:none">Reviewed: 0 / 0</summary><div style="position:absolute;z-index:20;right:0;top:100%;background:#fff;color:#222;border:1px solid #bbb;border-radius:6px;padding:4px;min-width:150px;box-shadow:0 3px 10px rgba(0,0,0,.25)"><button type="button" class="sm" style="display:block;width:100%;color:#222;background:#fff;border-color:#bbb" onclick="revReplay()">🎉 Replay</button><button type="button" class="sm" style="display:block;width:100%;margin-top:3px;color:#222;background:#fff;border-color:#bbb" onclick="revReset()">Reset checks</button></div></details>
   <button id="cloudBtn" onclick="cloudClick()" title="Save the notebook to a file in your OneDrive folder">☁ Link OneDrive file</button>
+  <details id="adminMenu" class="ddm hdm" style="margin-left:auto"><summary title="MRP Rules, Guide, token / cost counter, Settings / backup, Field Notes">⚙ Admin &amp; Rules ▾</summary><div class="ddp">
   <button id="fnBtn" class="hidden" onclick="fnOpen()" title="Private preceptor field notes (stored only in this browser)">Field Notes</button>
   <button id="tmBtn" onclick="fnToggleMode()" title="Teaching Mode (shows the private Field Notes button)">🎓</button>
   <span class="mrp-site" id="mrpSiteTg" title="Hospital site used by the MRP &amp; Consult guidance"><button id="mrpSiteVGH" type="button" onclick="mrpSetSite('VGH')">VGH</button><button id="mrpSiteRJH" type="button" onclick="mrpSetSite('RJH')">RJH</button></span>
@@ -244,6 +250,7 @@ table.mt tr.mchg td{background:#fdecea}
   <button id="gdTopBtn" onclick="openGuideline((curP()||{}).reason||'')" title="Point-form clinical guidelines and flowcharts">📋 Guide</button>
   <span id="tokWrap" style="position:relative;display:inline-block"><button id="tokPill" type="button" onclick="tokToggle(event)" title="Rough token / AI cost estimate for the admission note + today's note (about 4 characters per token). Nothing is sent anywhere." style="border-radius:999px;font-size:12px;padding:2px 10px">~0 tok · ~$0.000</button><div id="tokPop" class="hidden" style="position:absolute;z-index:30;right:0;top:100%;margin-top:4px;background:#fff;color:#222;border:1px solid #bbb;border-radius:8px;padding:10px 12px;width:330px;box-shadow:0 3px 12px rgba(0,0,0,.28);font-size:12.5px;line-height:1.45"></div></span>
   <button onclick="toggleData()">Settings / backup</button>
+  </div></details>
 </header>
 <div id="cloudBar" class="hidden" style="background:#fff4d6;color:#8a5a00;padding:8px 14px;border-bottom:1px solid #e8d9a8"></div>
 <div id="datapanel" class="hidden">
@@ -1374,8 +1381,7 @@ function admNoteBtn(){return `<a class="pri" href="https://copilot.cloud.microso
 function toolBar(p){const list=tkTools();if(!list.length)return admNoteBtn();const pins=(p.tools||[]).map(k=>list.find(t=>t.key===k)).filter(Boolean);
   return `<span class="ptools" style="display:inline-flex;flex-wrap:wrap;gap:5px;align-items:center;margin-left:10px;position:relative">
     ${pins.map(t=>`<span class="chip" style="display:inline-flex;align-items:center;gap:4px;cursor:pointer" title="Open ${esc(t.label)} with this patient's labs, meds and notes"><span onclick="openTool('${t.key}')">🔧 ${esc(t.label.replace(/\s*\(.*?\)\s*/g,' ').trim())}</span><span onclick="unpinTool('${t.key}')" title="Remove from this patient" style="opacity:.6">✕</span></span>`).join('')}
-    <input id="ptoolq" type="search" placeholder="🔍 Find a tool for this patient" autocomplete="off" style="width:220px" oninput="toolMatches()" onkeydown="if(event.key==='Enter'){const b=document.querySelector('#ptoolres button');if(b)b.click();}else if(event.key==='Escape'){this.value='';toolMatches();}" onblur="setTimeout(()=>{const r=document.getElementById('ptoolres');if(r)r.hidden=true;},200)">${admNoteBtn()}
-    <div id="ptoolres" hidden style="position:absolute;top:100%;right:0;z-index:30;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.15);min-width:280px;max-height:320px;overflow:auto"></div></span>`;}
+    ${admNoteBtn()}</span>`;}
 function toolMatches(){const q=document.getElementById('ptoolq'),res=document.getElementById('ptoolres');if(!q||!res)return;
   const norm=x=>String(x||'').toLowerCase().replace(/[^a-z0-9]+/g,' ');const words=norm(q.value).split(' ').filter(Boolean);
   if(!words.length){res.hidden=true;return;}
@@ -1938,14 +1944,13 @@ function renderSide(){
   const item=p=>{const c=counts(p);return `<div class="pitem ${p.id===S.cur?'on':''}" onclick="selectP('${p.id}')">
     <div class="nm" title="${esc((p.room||'—')+' · '+(p.name||'Unnamed'))}">${esc(p.room||'—')} · ${esc(p.name||'Unnamed')}</div>
     <div>${dtoSide(p)}${c.openTasks?`<span class="badge ${c.overdueTasks?'red':''}">${c.openTasks} to-do</span>`:''}${vteRenalWarn(p)?`<span class="badge red" title="${esc(vteRenalWarn(p))}">LMWH + eGFR &lt;30</span>`:''}${c.pend-c.toReview>0?`<span class="badge" title="Tests ordered, result not back yet">${c.pend-c.toReview} test${c.pend-c.toReview>1?'s':''} pending</span>`:''}${c.toReview?`<span class="badge red">${c.toReview} result to review</span>`:''}${c.pendAfter?`<span class="badge amb">${c.pendAfter} test due after week</span>`:''}${c.abxA.map(o=>`<span class="badge ${o.i.left<=0?'grn':''}">${esc(o.a.drug||'abx')} d${o.i.day}/${o.a.days}</span>`).join('')}${p.discharge.edd?`<span class="badge">EDD ${fmt(p.discharge.edd)}</span>`:''}</div></div>`;};
-  document.getElementById('side').innerHTML=`<div class="addp"><b>Add patient</b>
+  sideApply();
+  document.getElementById('side').innerHTML=`<div class="sidehd"><span class="mut">Patients</span><button type="button" id="sideTg" class="sm" onclick="sideToggle()" title="Collapse / expand the patient panel" aria-label="Collapse or expand the patient panel">${SIDE_C?'»':'«'}</button></div><div class="addp"><b>Add patient</b>
     <input id="np_room" placeholder="Room (e.g. 7B-12)"><input id="np_name" placeholder="Name or initials"><label class="mut">Admit date <input id="np_admit" type="date" value="${todayStr()}"></label><button class="pri" onclick="addPatient()">Add patient</button></div>
-    <button class="sm" id="cloudSide" style="margin-bottom:6px;display:block" onclick="cloudClick()">☁ OneDrive file</button>
-    <button class="sm" style="margin-bottom:10px" onclick="openListReader()" title="Read a PowerChart patient-list screenshot, then press Send to Rounding notebook">📷 Add patients from a list screenshot</button>
-    <button class="sm" style="margin-bottom:10px" onclick="openList()" title="All patients on one page in your VGH list format, with to-dos and tests to review as tick boxes (Excel download is on that page)">📋 Patient list with to-dos</button>
+    <details class="ddm" style="margin:0 0 10px"><summary>+ Import / Demo ▾</summary><div class="ddp"><button class="sm" onclick="openListReader()" title="Read a PowerChart patient-list screenshot, then press Send to Rounding notebook">📷 Add patients from a list screenshot</button><button class="sm" onclick="loadDemo()">Load made-up demo patient</button></div></details>
     <div class="mut" style="margin-bottom:4px">My patients (${act.length})</div>${act.map(item).join('')||'<div class="mut">No patients yet.</div>'}
     ${dc.length?`<details style="margin-top:10px"><summary>Discharged (${dc.length})</summary><div class="db">${dc.map(item).join('')}</div></details>`:''}
-    <div style="margin-top:12px"><button class="sm" onclick="loadDemo()">Load made-up demo patient</button></div>`;
+`;
 }
 
 /* Fill empty address / phone / DOB / PHN / MOST from the pasted admission note when a patient is opened,
@@ -1965,18 +1970,33 @@ function renderMain(){
      ${B('room',p.room,'Room','text','','size="7" data-side="1"')} ${B('name',p.name,'Name','text','','size="18" data-side="1"')}
      ${B('mrn',p.mrn,'MRN','text','','size="10"')} ${B('age',p.age,'Age','text','','size="3"')}
      <select data-b="sex">${opt([['','Sex'],'M','F','X'],p.sex)}</select>
-     <label class="mut">Admitted ${B('admitDate',p.admitDate,'','date','','data-side="1"')}</label>
-     ${hd!=null?`<span class="flag grn">Hospital day ${hd}</span>`:''}<span id="dtoHdr">${dtoBadge(p)}</span><span id="physioHdr">${physioHdrHtml(p)}</span><span id="tetherBar">${tetherBar(p)}</span><span id="escBar">${window.ESCUI?ESCUI.pill(p):''}</span>${revPill(p)}${drHdr(p)}${p.nurse&&p.nurse.name?`<span class="flag ${nurseStale(p.nurse)?'amb':''}" title="${esc('Nurse from '+fmt(p.nurse.date)+' '+p.nurse.shift+' shift — edit on the Nurses tab')}" style="cursor:pointer" onclick="S.view='nurses';save();render()">RN: ${esc(p.nurse.name)}${p.nurse.phone?' ☎ '+esc(p.nurse.phone):''}</span>`:''}</div><div class="phead" style="margin-top:6px">
+     <label class="mut">Admitted ${B('admitDate',p.admitDate,'','date','','data-side="1"')}</label><button type="button" id="demoBtn" class="sm" onclick="demoToggle()" title="DOB, PHN, address, home phone and cell">Demographics ${DEMO_OPEN?'▾':'▸'}</button>
+     ${hd!=null?`<span class="flag grn">Hospital day ${hd}</span>`:''}${loPop(p)}${p.status!=='active'?'<span class="flag amb">Discharged</span>':''}<span id="dtoHdr">${dtoBadge(p)}</span><span id="physioHdr">${physioHdrHtml(p)}</span><span id="escBar">${window.ESCUI?ESCUI.pill(p):''}</span>${revPill(p)}${drHdr(p)}${p.nurse&&p.nurse.name?`<span class="flag ${nurseStale(p.nurse)?'amb':''}" title="${esc('Nurse from '+fmt(p.nurse.date)+' '+p.nurse.shift+' shift — edit on the Nurses tab')}" style="cursor:pointer" onclick="S.view='nurses';save();render()">RN: ${esc(p.nurse.name)}${p.nurse.phone?' ☎ '+esc(p.nurse.phone):''}</span>`:''}</div><div class="phead${DEMO_OPEN?'':' dnone'}" id="demoRow" style="margin-top:6px">
      <label class="mut">DOB ${B('dob',p.dob,'','date','','data-r="1"')}</label> ${B('phn',p.phn,'PHN (10 digits)','text','','size="13" inputmode="numeric"')}
-     ${B('address',p.address,'Address: street, city, BC postal code','text','grow','style="flex:1;min-width:280px"')} ${B('phone',p.phone,'Home phone','text','','size="13" inputmode="tel"')} ${B('cell',p.cell,'Cell','text','','size="13" inputmode="tel"')}${p.phn&&!/^9\d{9}$/.test(String(p.phn).replace(/\D/g,''))?'<span class="flag amb">PHN should be 10 digits starting with 9</span>':''}${p.status!=='active'?'<span class="flag amb">Discharged</span>':''}
+     ${B('address',p.address,'Address: street, city, BC postal code','text','grow','style="flex:1;min-width:280px"')} ${B('phone',p.phone,'Home phone','text','','size="13" inputmode="tel"')} ${B('cell',p.cell,'Cell','text','','size="13" inputmode="tel"')}${p.phn&&!/^9\d{9}$/.test(String(p.phn).replace(/\D/g,''))?'<span class="flag amb">PHN should be 10 digits starting with 9</span>':''}
    </div>
    <div style="margin-top:6px">${B('reason',p.reason,'Reason for admission / working diagnosis','text','','style="width:100%"')}</div>
-   <div class="actions"><button class="pri" onclick="showHandover()">Handover summary</button><button class="pri" onclick="tmOpen()" title="Save a de-identified copy of this case to your teaching / M&amp;M archive">🎓 Save for Teaching / M&amp;M</button><button class="pri" onclick="showDischarge()">Discharge summary</button>
-     <button onclick="toggleDischarged()">${p.status==='active'?'Mark discharged':'Move back to my list'}</button><button onclick="delPatient()">Delete</button>${famBox(p)}<button class="pri" onclick="hpOpen()" title="Diagnosis-driven Hospital at Home screen: investigations, 4-point check, referral text">🏠 HaH Screen</button>${toolBar(p)}${frmMenu(p)}</div></div>
-   <div class="tabs">${tabs.map(t=>`<button class="tab ${S.tab===t[0]?'on':''}" onclick="setTab('${t[0]}')">${t[1]}</button>`).join('')}</div>
+   <div class="actions"><button class="pri" onclick="showHandover()">Handover summary</button><button class="pri" onclick="showDischarge()">Discharge summary</button>${toolBar(p)}${famBox(p)}${frmMenu(p)}<details class="ddm actmenu no-print"><summary>Actions ▾</summary><div class="ddp"><button class="pri" onclick="tmOpen()" title="Save a de-identified copy of this case to your teaching / M&amp;M archive">🎓 Save for Teaching / M&amp;M</button><button class="pri" onclick="hpOpen()" title="Diagnosis-driven Hospital at Home screen: investigations, 4-point check, referral text">🏠 HaH Screen</button><button onclick="toggleDischarged()">${p.status==='active'?'Mark discharged':'Move back to my list'}</button><button onclick="delPatient()">Delete</button></div></details></div></div>
+   <div class="tabs tabs2">${[['Clinical &amp; notes',tabs.filter(t=>!TAB_ROW2.includes(t[0]))],['Allied, tasks &amp; discharge',tabs.filter(t=>TAB_ROW2.includes(t[0]))]].map(r=>`<div class="trow"><span class="tlab">${r[0]}</span>${r[1].map(t=>`<button class="tab ${S.tab===t[0]?'on':''}" onclick="setTab('${t[0]}')">${t[1]}</button>`).join('')}</div>`).join('')}</div>
    <div id="tabbody">${(VIEWS[S.tab]||VIEWS.admission)(p)}</div>`;
 }
 
+
+/* ---- Declutter helpers: dropdown menus (details.ddm), My week pill, collapsible patient panel, Demographics drawer ---- */
+let DEMO_OPEN=false,WK_OPEN=false,SIDE_C=false;try{SIDE_C=localStorage.getItem('tk_side_collapsed')==='1';}catch(e){}
+document.addEventListener('click',e=>{document.querySelectorAll('details.ddm[open]').forEach(d=>{if(!d.contains(e.target)){d.open=false;return;}
+  if(!d.classList.contains('keep')&&e.target.closest('.ddp button')&&!e.target.closest('#tokWrap'))d.open=false;});});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('details.ddm[open]').forEach(d=>d.open=false);});
+function wkPillText(){const a=S.settings&&S.settings.weekStart,b=S.settings&&S.settings.weekEnd;return '📅 My week: '+(a||b?(a?fmt(a):'__')+' – '+(b?fmt(b):'__'):'set dates');}
+function wkPillUpdate(){const b=document.getElementById('wkPill');if(b)b.textContent=wkPillText()+(WK_OPEN?' ▾':' ▸');}
+function wkToggle(){WK_OPEN=!WK_OPEN;const w=document.getElementById('wkInputs');if(w)w.classList.toggle('dnone',!WK_OPEN);wkPillUpdate();}
+function sideApply(){const w=document.querySelector('.wrap');if(w)w.classList.toggle('sidec',SIDE_C);}
+function sideToggle(){SIDE_C=!SIDE_C;try{localStorage.setItem('tk_side_collapsed',SIDE_C?'1':'0');}catch(e){}sideApply();const b=document.getElementById('sideTg');if(b)b.textContent=SIDE_C?'»':'«';}
+function demoShow(on){DEMO_OPEN=!!on;const r=document.getElementById('demoRow'),b=document.getElementById('demoBtn');if(r)r.classList.toggle('dnone',!DEMO_OPEN);if(b)b.textContent='Demographics '+(DEMO_OPEN?'▾':'▸');}
+function demoToggle(){demoShow(!DEMO_OPEN);}
+function demoMissing(p){return !!p&&(!p.dob||!p.phn||!p.address||(!p.phone&&!p.cell));}
+/* Forms and the HaH Screen read these boxes: open the drawer when any is blank */
+(function(){const wrap=n=>{const f0=window[n];if(typeof f0!=='function')return;window[n]=function(){try{if(demoMissing(curP()))demoShow(true);}catch(e){}return f0.apply(this,arguments);};};wrap('frmOpen');wrap('hpOpen');})();
 function watchLine(x){return `- [${x.level}] ${x.item}${x.plan?' → '+x.plan:''}`;}
 function watchInNote(p,x){return !!x.item&&String(p.noteDraft.text||'').includes(watchLine(x));}
 function watchNoteToggle(i,on){const p=curP();const x=p.watch[i];if(!x)return;if(on){watchToNote(i);return;}
@@ -2470,7 +2490,8 @@ document.addEventListener('toggle',e=>{const d=e.target;if(d&&d.dataset&&d.datas
 (function(){const w=(k,f)=>{const o=VIEWS[k];VIEWS[k]=function(p){return f(o,p);};};
   w('watch',(o,p)=>fnCard(p)+fallCard(p)+bsWatchCard(p)+nudgeCards(p)+o(p));w('pending',(o,p)=>loopChips(p)+o(p));w('basics',(o,p)=>readinessBar(p)+fallRow(p)+bsCard(p)+o(p)+gocSection(p));w('problems',(o,p)=>o(p)+scoresSection(p));})();
 /* ---- Physio / Mobility tab (logic: ../../js/physio-tracker.js, window.PT; state on p.physio, saved with the patient and in the JSON export) ---- */
-const PT_TAB_ORDER=['admission','basics','rt','physio','labs','imaging','consults','notes','problems','pmhx','watch','tasks','pending','meds','abx','discharge'];
+const PT_TAB_ORDER=['admission','basics','notes','problems','pmhx','labs','imaging','meds','abx','rt','physio','consults','watch','tasks','pending','discharge'];
+const TAB_ROW2=['rt','physio','consults','watch','tasks','pending','discharge'];   /* row 1 = clinical & notes, row 2 = allied, tasks & discharge; same tab keys and setTab() routing */
 function physioTabLabel(p){const v=window.PT?PT.view(p.physio):null;return v?`Physio <span style="color:${v.hex}" aria-hidden="true">●</span> ${esc(v.name)}`:'Physio';}
 /* colour badge + short label ("Yellow: 1PA w/ 4WW"); inList: clicking opens that patient on the Physio tab */
 function physioBadge(p,inList){const v=window.PT?PT.view(p.physio):null;if(!v)return '';const go=inList?`S.tab='physio';listOpenP('${p.id}')`:`setTab('physio')`;
@@ -2508,7 +2529,9 @@ function tetherBar(p){const T=p.tether||{};
   return `<span class="tbar" title="Tether & Harm Audit">${TETHERS.map(([k,l])=>{const t=T[k]||{},over=tetherOver(t),h=Math.floor(tetherHrs(t));
     const tip=over?TETHER_TIP:(t.on?l+' on for '+(h<1?'<1':h)+'h — click to turn off':'Click to mark '+l+' active (starts the dwell clock)');
     return `<button type="button" class="tpill ${over?'amb':t.on?'on':''}" title="${esc(tip)}" onclick="tetherToggle('${k}')">${l}${t.on?`<i title="${esc(t.manual48?'Marked >48h manually; click to clear':'Mark as >48h manually')}" onclick="event.stopPropagation();tetherManual('${k}')">${over?'>48h':'48h?'}</i>`:''}</button>`;}).join('')}</span>`;}
-function tetherRefresh(p){const e=document.getElementById('tetherBar');if(e)e.innerHTML=tetherBar(p);}
+function tetherSum(p){const T=p.tether||{},on=TETHERS.filter(([k])=>T[k]&&T[k].on).length,over=TETHERS.some(([k])=>tetherOver(T[k]));return 'Lines &amp; Orders ▾'+(on?` <span class="badge ${over?'amb':''}">${on}</span>`:'');}
+function loPop(p){return `<details class="ddm keep lopop" id="loPop"><summary id="tetherSum" title="Routine lines and orders: IV fluids, Foley, telemetry, FRIDs / sedatives (Tether &amp; Harm Audit)">${tetherSum(p)}</summary><div class="ddp" style="flex-direction:row;flex-wrap:wrap;min-width:280px"><span id="tetherBar">${tetherBar(p)}</span></div></details>`;}
+function tetherRefresh(p){const e=document.getElementById('tetherBar');if(e)e.innerHTML=tetherBar(p);const t=document.getElementById('tetherSum');if(t)t.innerHTML=tetherSum(p);}
 function tetherToggle(k){const p=curP();if(!p)return;p.tether=p.tether||{};const t=p.tether[k]=p.tether[k]||{};
   if(t.on){t.on=false;t.stoppedAt=Date.now();t.manual48=false;
     if(k==='foley'){p.discharge=p.discharge||{};p.discharge.checklist=p.discharge.checklist||{};if(p.discharge.checklist.lines!==true){p.discharge.checklist.lines=true;toast('Foley removed — Discharge checklist "Lines and catheters removed" ticked.');}}}
@@ -3060,7 +3083,7 @@ function wdSet(k){S.wdF=S.wdF===k?'':k;save();renderMain();}
 function listView(){famSyncAll();const t=todayStr(),we=S.settings.weekEnd;S.patients.filter(p=>p.status==='active').forEach(p=>scanLines(p));
   setTimeout(()=>{try{acuRefresh();}catch(e){}},0);
   const acuF=S.acuF||'',acuRank=s=>ACU_SORT.indexOf(s);
-  const act=S.patients.filter(p=>p.status==='active').filter(p=>!acuF||acuState(p)===acuF).filter(p=>!S.wdF||(S.wdF==='notes'?!wdHas('notes',p):wdHas(S.wdF,p))).sort((a,b)=>(S.acuSort?acuRank(acuState(a))-acuRank(acuState(b)):0)||(S.elosSort?elosRatio(b)-elosRatio(a):0)||(a.room||'~').localeCompare(b.room||'~',undefined,{numeric:true}));
+  const act=S.patients.filter(p=>p.status==='active').filter(p=>!acuF||acuState(p)===acuF).filter(p=>!S.wdF||(S.wdF==='notes'?!wdHas('notes',p):wdHas(S.wdF,p))).filter(p=>!S.todoOnly||p.tasks.some(x=>!x.done)).sort((a,b)=>(S.acuSort?acuRank(acuState(a))-acuRank(acuState(b)):0)||(S.elosSort?elosRatio(b)-elosRatio(a):0)||(a.room||'~').localeCompare(b.room||'~',undefined,{numeric:true}));
   const hide=S.listHide||'';
   const rows=act.map(p=>{const r=listRow(p),b=p.basics||{};const hd=p.admitDate?diff(p.admitDate,t)+1:null;
     const tasks=p.tasks.map((x,i)=>({x,i})).filter(o=>!o.x.done).sort((a,b)=>(a.x.due||'9').localeCompare(b.x.due||'9'));
@@ -3108,7 +3131,7 @@ function listView(){famSyncAll();const t=todayStr(),we=S.settings.weekEnd;S.pati
       ${hide.includes('r')?'':`<td class="ltodo pcol">${testHtml}</td>`}</tr>${plRow}</tbody>`;}).join('');
   const nT=act.reduce((a,p)=>a+p.tasks.filter(x=>!x.done).length,0),nR=act.reduce((a,p)=>a+p.pending.filter(x=>x.status!=='Reviewed').length,0);
   return `<div class="card"><div class="phead" style="justify-content:space-between"><h2 style="margin:0">My patient list (${act.length})</h2>
-     <div class="actions plist-actions" style="margin:0"><select title="Row size" onchange="S.listDense=this.value;save();renderMain()">${opt([['','Compact rows (~4 cm)'],['full','Full rows']],S.listDense||'')}</select><select onchange="S.listHide=this.value;save();renderMain()">${opt([['','Show to-dos and tests'],['r','Show to-dos only'],['t','Show tests only'],['tr','Hide both']],hide)}</select>
+     <div class="actions plist-actions" style="margin:0"><button type="button" class="acuf${S.todoOnly?' on':''}" title="Only patients with an open to-do" onclick="S.todoOnly=!S.todoOnly;save();renderMain()">Show to-dos only</button><select title="Row size" onchange="S.listDense=this.value;save();renderMain()">${opt([['','Compact rows (~4 cm)'],['full','Full rows']],S.listDense||'')}</select><select onchange="S.listHide=this.value;save();renderMain()">${opt([['','Show to-dos and tests'],['r','Show to-dos only'],['t','Show tests only'],['tr','Hide both']],hide)}</select>
      ${LIST_UNDO?'<button onclick="listUndo()">↶ Undo last tick</button>':''}<button onclick="window.print()">🖨 Print</button><button onclick="exportList()" title="Download as an Excel file in your VGH list format">📄 Excel</button><button class="pri" onclick="closeList()">Close list</button></div></div>
      <div class="mut" style="margin:4px 0 8px">${nT} open to-do${nT===1?'':'s'} · ${nR} test${nR===1?'':'s'} to review. Tick a box when it's done and it disappears (it stays in the patient's chart as done / reviewed). Click a name to open the patient.</div>
      ${wdBar()}
@@ -3663,7 +3686,7 @@ async function tmLink(create){if(!(window.showOpenFilePicker&&window.showSaveFil
       try{const j=JSON.parse(await (await TM.fh.getFile()).text()),inc=Array.isArray(j)?j:(j.cases||[]),cur=tmLoad(),ids=new Set(cur.map(c=>c.id));let add=0;inc.forEach(c=>{if(c&&c.id&&c.text&&!ids.has(c.id)){cur.push(c);add++;}});if(add)tmStore(cur);tmMsg('Linked; merged '+add+' case(s) from the file.');}catch(e){tmMsg('Linked (file was empty or not case JSON).');}}
     TM.fname=TM.fh.name;await tmWriteFile();tmRender();}catch(e){if(e&&e.name!=='AbortError')tmMsg('Could not link the file: '+(e.message||e));}}
 /* ---- end Teaching / M&M ---- */
-function render(){renderSide();renderMain();revUpdate();const vn=document.getElementById('vtNote'),vl=document.getElementById('vtList');if(vn&&vl){vn.classList.toggle('on',!S.view);vl.classList.toggle('on',S.view==='list');const vr=document.getElementById('vtNurse');if(vr)vr.classList.toggle('on',S.view==='nurses');const vo=document.getElementById('vtOvn');if(vo)vo.classList.toggle('on',S.view==='ovn');const vm=document.getElementById('vtMatrix');if(vm)vm.classList.toggle('on',S.view==='matrix');document.body.classList.toggle('listmode',S.view==='list'||S.view==='nurses'||S.view==='ovn'||S.view==='matrix');try{amCount();}catch(e){}}if(typeof cloudUI==='function')try{const sd=document.getElementById('cloudSide');if(sd)sd.textContent=document.getElementById('cloudBtn').textContent;}catch(e){}}
+function render(){renderSide();renderMain();revUpdate();wkPillUpdate();const vn=document.getElementById('vtNote'),vl=document.getElementById('vtList');if(vn&&vl){vn.classList.toggle('on',!S.view);vl.classList.toggle('on',S.view==='list');const vr=document.getElementById('vtNurse');if(vr)vr.classList.toggle('on',S.view==='nurses');const vo=document.getElementById('vtOvn');if(vo)vo.classList.toggle('on',S.view==='ovn');const vm=document.getElementById('vtMatrix');if(vm)vm.classList.toggle('on',S.view==='matrix');document.body.classList.toggle('listmode',S.view==='list'||S.view==='nurses'||S.view==='ovn'||S.view==='matrix');try{amCount();}catch(e){}}if(typeof cloudUI==='function')try{const sd=document.getElementById('cloudSide');if(sd)sd.textContent=document.getElementById('cloudBtn').textContent;}catch(e){}}
 let stoT=null;window.addEventListener('storage',e=>{if(e.key!==KEY||e.newValue===e.oldValue)return;clearTimeout(stoT);stoT=setTimeout(()=>{load();syncSettings();render();cloudInit();toast('Patient list updated.');},400);});
 function openHfHandout(){try{if(window.parent!==window&&typeof window.parent.showAt==='function'){window.parent.showAt('chf','handout-card','dc');return;}}catch(e){}
   window.open((location.pathname.includes('/tools/round/')?'../chf/index.html':'../hospitalist-toolkit/tools/chf/index.html')+'#handout','_blank','noopener');}

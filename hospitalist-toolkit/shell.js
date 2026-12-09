@@ -4,7 +4,7 @@
    A tab is only loaded the first time you open it, and stays loaded when you switch away. */
 
 // To add a tool: put its files in tools/<folder>/ and add a line here.
-const TOOL_V = "20261209q"; // bump this whenever a tool changes, so browsers do not show a stale cached tab
+const TOOL_V = "20261209r"; // bump this whenever a tool changes, so browsers do not show a stale cached tab
 const TOOLS = [
   { key: "today", label: "Today (what changed)", tags: "what changed daily trends vitals overnight summary", path: "tools/today/index.html" },
   { key: "plist", label: "Patient list (screenshot)", tags: "patient list screenshot excel spreadsheet rounding list census floor ward ocr", path: "tools/plist/index.html" },
@@ -291,6 +291,16 @@ window.addEventListener("message", (e) => {
 
 // ---- Find a tool: type to filter the tabs. Matches the tab name and clinical words (e.g. "sodium" finds Hyponatremia).
 // Enter opens the first match, Esc clears. Press "/" anywhere in the header to jump to the box.
+/* Context-aware search: while the Rounding notebook is the visible tab and a patient is open there (not the list view), picking a tool in the search / palette opens it WITH that
+   patient's labs, meds and notes (TKOpenForNotebook, the same hand-off as the notebook's old "Find a tool for this patient" box); anywhere else the search works as before. */
+function nbContextOpen(entry) {
+  if (window.__tkTab !== "round" || !entry || !entry.tool || OWN_PATIENTS.includes(entry.tool) || typeof window.TKOpenForNotebook !== "function") return false;
+  let S = null; try { S = JSON.parse(localStorage.getItem("rounding-notebook-v1") || "null"); } catch (e) {}
+  const p = S && !S.view && (S.patients || []).find((x) => x.id === S.cur); if (!p) return false;
+  let msg = ""; try { msg = window.TKOpenForNotebook(JSON.parse(JSON.stringify(p)), entry.tool); } catch (e) { msg = e.message; }
+  if (msg) shellToast(msg);
+  return !msg;
+}
 function setupSearch() {
   const box = $("toolsearch"), none = $("nomatch");
   box.hidden = false;
@@ -358,6 +368,7 @@ function setupSearch() {
     const typed = box.value.trim(); box.value = ""; filter(); close(); box.blur();
     if (r.oe) { if (window.HTUsage && !res.some((x) => !x.oe)) window.HTUsage.logZero(typed, $("patient").textContent); askOpenEvidence(typed); return; }
     if (window.HTUsage) window.HTUsage.logSearchPick(r.entry.id);
+    nbContextOpen(r.entry);
     if (window.HTDeepLink) window.HTDeepLink.jump(r.entry, typed); else show(r.entry.tool);
   };
   dd.onmousedown = (e) => { const row = e.target.closest(".htrow"); if (row) { e.preventDefault(); choose(+row.dataset.i); } };
@@ -381,7 +392,7 @@ function setupSearch() {
   if (window.HTPalette) window.HTPalette.init({   // Ctrl+K / Cmd+K palette and Alt+1..9 views (js/palette.js); keys inside tool frames arrive by postMessage (js/keys-relay.js)
     getIndex: index,
     search: (ix, q, n) => (window.HTSearchIndex ? window.HTSearchIndex.search(ix, q, n, window.HTUsage ? window.HTUsage.boostEntry : null) : []),
-    jump: (entry, typed) => { if (window.HTUsage && entry.id && !/^key:/.test(entry.id)) window.HTUsage.logSearchPick(entry.id); if (window.HTDeepLink) window.HTDeepLink.jump(entry, typed); else show(entry.tool); },
+    jump: (entry, typed) => { if (window.HTUsage && entry.id && !/^key:/.test(entry.id)) window.HTUsage.logSearchPick(entry.id); nbContextOpen(entry); if (window.HTDeepLink) window.HTDeepLink.jump(entry, typed); else show(entry.tool); },
     openEvidence: (q) => askOpenEvidence(q)
   });
   document.addEventListener("keydown", (e) => {
