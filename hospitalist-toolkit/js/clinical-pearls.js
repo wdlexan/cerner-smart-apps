@@ -30,7 +30,91 @@
         ['aki', 'acute kidney injury', 'creatinine', 'egfr', 'ct with contrast', 'iv contrast', 'angiogram', 'sepsis', 'hypoxia']],
       excludeTerms: ['metformin held', 'metformin stopped', 'metformin discontinued', 'hold metformin', 'no aki', 'aki ruled out'],
       pearl: 'Metformin + AKI, severe tissue hypoxia, or IV iodinated contrast -> risk of metformin-associated lactic acidosis (MALA).',
-      action: 'Hold metformin; recheck renal function (eGFR/Cr) 48h post-contrast or once hemodynamics/renal function stabilize.' }
+      action: 'Hold metformin; recheck renal function (eGFR/Cr) 48h post-contrast or once hemodynamics/renal function stabilize.' },
+    { id: "tacrolimus_neuro_pres", title: "Calcineurin Neurotoxicity / PRES",
+      allGroups: [
+        ["tacrolimus", "cyclosporine", "sirolimus", "transplant"],
+        ["tremor", "headache", "confusion", "seizure", "vision", "visual", "hypertension", "posterior reversible"]],
+      excludeTerms: ["no headache", "denies headache", "denies tremor"],
+      pearl: "Calcineurin inhibitor or transplant history with new tremor, headache, visual change, or encephalopathy can reflect neurotoxicity or PRES even when trough levels are therapeutic.",
+      action: "Check drug level, blood pressure, electrolytes including magnesium, and obtain urgent brain MRI if focal or visual symptoms are present." },
+    { id: "linezolid_cytopenia_serotonin", title: "Linezolid Myelosuppression or Serotonin Risk",
+      allGroups: [
+        ["linezolid"],
+        ["platelets", "thrombocytopenia", "anemia", "hemoglobin", "ssri", "snri", "sertraline", "citalopram", "escitalopram", "fluoxetine", "venlafaxine", "duloxetine", "agitation", "clonus", "fever"]],
+      excludeTerms: ["discontinued linezolid", "linezolid stopped"],
+      pearl: "Linezolid used past 10 to 14 days or combined with serotonergic agents can trigger thrombocytopenia or serotonin toxicity.",
+      action: "Trend CBC with platelets and review active serotonergic medications for interaction or washout needs." },
+    { id: "amiodarone_pulmonary_thyroid", title: "Amiodarone Pulmonary or Thyroid Toxicity",
+      allGroups: [
+        ["amiodarone"],
+        ["dyspnea", "shortness of breath", "cough", "hypoxia", "interstitial", "tsh", "t4", "hyperthyroid", "hypothyroid", "tachycardia", "weight loss"]],
+      excludeTerms: ["no dyspnea", "denies shortness of breath"],
+      pearl: "Amiodarone exposure with subacute dyspnea, cough, or new thyroid or rhythm shifts warrants evaluation for pneumonitis or amiodarone-induced thyroid dysfunction.",
+      action: "Check TSH, free T3, free T4, chest imaging, and oxygen saturation; hold amiodarone pending pulmonary or endocrine review if suspected." },
+    { id: "lithium_toxicity_renal_nsaid", title: "Lithium Toxicity Risk with AKI or Diuretics/NSAIDs",
+      allGroups: [
+        ["lithium"],
+        ["aki", "acute kidney injury", "creatinine", "egfr", "tremor", "ataxia", "confusion", "diarrhea", "vomiting", "furosemide", "thiazide", "hydrochlorothiazide", "nsaid", "ibuprofen", "naproxen"]],
+      excludeTerms: ["lithium held", "off lithium"],
+      pearl: "Reduced GFR, volume depletion, or interacting diuretics or NSAIDs can push lithium into toxic range quickly.",
+      action: "Order stat serum lithium level, electrolytes, and renal function; hold lithium and offending interacting agents." },
+    { id: "checkpoint_inhibitor_irae", title: "Immune Checkpoint Inhibitor Toxicity",
+      allGroups: [
+        ["pembrolizumab", "nivolumab", "atezolizumab", "durvalumab", "ipilimumab", "checkpoint inhibitor", "immunotherapy"],
+        ["diarrhea", "colitis", "dyspnea", "pneumonitis", "alt", "ast", "bilirubin", "hepatitis", "troponin", "myocarditis", "fatigue", "rash"]],
+      excludeTerms: ["no diarrhea", "denies dyspnea"],
+      pearl: "Patients on immune checkpoint inhibitors presenting with colitis, pneumonitis, hepatitis, or myocarditis require early immune-related adverse event evaluation.",
+      action: "Hold immunotherapy and obtain targeted workup such as troponin, ECG, LFTs, stool studies, or chest CT with early oncology input." },
+    { id: "anticoagulant_bleed_renal", title: "DOAC / Anticoagulant Accumulation or Bleed",
+      allGroups: [
+        ["apixaban", "rivaroxaban", "dabigatran", "edoxaban", "warfarin", "enoxaparin", "dalteparin", "heparin"],
+        ["bleeding", "bleed", "melena", "hematochezia", "hematuria", "hemoglobin", "aki", "acute kidney injury", "creatinine", "egfr", "inr"]],
+      excludeTerms: ["no bleeding", "denies bleeding"],
+      pearl: "Anticoagulated patients with new bleeding or acute renal decline need immediate dosing, renal clearance, and reversal readiness review.",
+      action: "Check CBC, renal function, and INR or anti-Xa as indicated; hold anticoagulation and assess need for targeted reversal or transfusion." },
+    { id: "chronic_steroid_adrenal_stress", title: "Adrenal Crisis / HPA Suppression Risk",
+      allGroups: [
+        ["prednisone", "dexamethasone", "hydrocortisone", "methylprednisolone", "chronic steroid", "steroid taper"],
+        ["hypotension", "hyponatremia", "hyperkalemia", "vomiting", "abdominal pain", "fatigue", "confusion", "sepsis", "shock"]],
+      excludeTerms: ["no hypotension"],
+      pearl: "Patients on chronic or recently tapered steroids presenting with refractory hypotension, hyponatremia, or acute illness may have secondary adrenal insufficiency.",
+      action: "Draw baseline cortisol and ACTH if clinically appropriate without delaying care, and administer stress-dose IV hydrocortisone if suspected." },
+    { id: "acei_arb_angioedema_hyperkalemia", title: "ACEi / ARB Angioedema or Hyperkalemia",
+      allGroups: [
+        ["ramipril", "lisinopril", "perindopril", "enalapril", "losartan", "valsartan", "irbesartan", "candesartan", "telmisartan"],
+        ["lip swelling", "tongue swelling", "angioedema", "hoarseness", "stridor", "potassium", "hyperkalemia", "aki", "acute kidney injury"]],
+      excludeTerms: ["no swelling"],
+      pearl: "ACE inhibitors or ARBs with lip, tongue, or airway swelling indicate bradykinin angioedema, and with rising creatinine or potassium signal renal or electrolyte risk.",
+      action: "Stop the ACEi or ARB immediately, monitor airway closely for angioedema, and repeat potassium and creatinine." },
+    { id: "opioid_gabapentin_sedation", title: "Opioid + Gabapentinoid / Benzodiazepine Sedation",
+      allGroups: [
+        ["hydromorphone", "morphine", "oxycodone", "fentanyl", "codeine", "methadone", "opioid"],
+        ["gabapentin", "pregabalin", "lorazepam", "diazepam", "clonazepam", "alprazolam", "somnolence", "drowsy", "delirium", "respiratory rate", "hypoxia"]],
+      excludeTerms: ["alert and oriented"],
+      pearl: "Combining opioids with gabapentinoids or benzodiazepines markedly increases respiratory depression and inpatient delirium, especially with renal impairment.",
+      action: "Assess respiratory status, level of sedation, and eGFR; reduce or hold sedating agents and have naloxone available if indicated." },
+    { id: "cirrhosis_ascites_sbp", title: "Cirrhosis / Ascites with Fever, Pain, or Delirium",
+      allGroups: [
+        ["cirrhosis", "ascites", "portal hypertension", "decompensated liver"],
+        ["fever", "abdominal pain", "tenderness", "confusion", "encephalopathy", "aki", "acute kidney injury", "creatinine", "hypotension"]],
+      excludeTerms: ["no abdominal pain", "no fever"],
+      pearl: "Decompensated cirrhosis or ascites with new abdominal pain, fever, encephalopathy, or AKI warrants evaluation for spontaneous bacterial peritonitis.",
+      action: "Perform diagnostic paracentesis with cell count and differential, cultures, and albumin calculation; start empiric antibiotics early if SBP is suspected." },
+    { id: "neutropenia_fever_infection", title: "Neutropenic Fever / Sepsis Screen",
+      allGroups: [
+        ["chemotherapy", "neutropenia", "neutropenic", "anc", "stem cell transplant", "leukopenia"],
+        ["fever", "febrile", "chills", "rigors", "hypotension", "tachycardia", "mucositis"]],
+      excludeTerms: ["afebrile"],
+      pearl: "Neutropenia with fever or hemodynamic instability is an inpatient infectious emergency even before localizing signs appear.",
+      action: "Obtain blood cultures and site-appropriate cultures promptly and administer empiric antipseudomonal beta-lactam therapy without delay." },
+    { id: "insulin_sulfonylurea_hypoglycemia", title: "Insulin / Sulfonylurea Hypoglycemia Risk",
+      allGroups: [
+        ["insulin", "glargine", "lantus", "tresiba", "aspart", "lispro", "glyburide", "gliclazide", "glimepiride", "sulfonylurea"],
+        ["hypoglycemia", "glucose", "npo", "poor intake", "anorexia", "aki", "acute kidney injury", "creatinine", "confusion", "sweating"]],
+      excludeTerms: ["no hypoglycemia"],
+      pearl: "Insulin or long-acting sulfonylureas combined with reduced oral intake, NPO status, or worsening renal clearance can precipitate severe hypoglycemia.",
+      action: "Check point-of-care glucose frequently, hold or adjust basal/bolus insulin or sulfonylureas, and review renal dosing." }
   ];
 
   /* ---- storage ---- */
