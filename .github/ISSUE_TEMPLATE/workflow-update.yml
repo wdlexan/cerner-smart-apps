@@ -1,0 +1,44 @@
+name: "Workflow Update / Bug Report"
+description: "Structured workflow change or regression report submitted from the Hospitalist Toolkit"
+title: "[WORKFLOW-UPDATE] "
+labels: ["workflow-update"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **De-identified workflow details only. Never enter patient names, PHN/MRN, or clinical PHI.**
+  - type: input
+    id: submitted_at
+    attributes:
+      label: "Submitted Timestamp (YYYY-MM-DD HH:MM)"
+    validations:
+      required: true
+  - type: input
+    id: target_module
+    attributes:
+      label: "Target File / Tool Path (e.g., hospitalist-toolkit/tools/round/index.html)"
+    validations:
+      required: true
+  - type: dropdown
+    id: update_type
+    attributes:
+      label: "Update Type"
+      options:
+        - "Bug / Regression"
+        - "Workflow Rule"
+        - "Clinical Pearl / Watch-Out"
+        - "UI / Layout"
+    validations:
+      required: true
+  - type: textarea
+    id: change_request
+    attributes:
+      label: "Requested Behavior / Change Specification (DO NOT include patient names, MRNs, or PHI)"
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance_check
+    attributes:
+      label: "Verification / Acceptance Check"
+    validations:
+      required: true

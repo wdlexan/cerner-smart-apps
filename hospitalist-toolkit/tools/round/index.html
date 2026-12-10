@@ -263,6 +263,7 @@ body.al-1 #mdlUrgent,body.al-1 #umacPill{display:none!important}
   <details id="revMenu" style="position:relative"><summary id="revSum" title="Patients reviewed today (resets each day)" style="cursor:pointer;font-weight:600;padding:2px 8px;border:1px solid rgba(255,255,255,.4);border-radius:5px;list-style:none">Reviewed: 0 / 0</summary><div style="position:absolute;z-index:20;right:0;top:100%;background:#fff;color:#222;border:1px solid #bbb;border-radius:6px;padding:4px;min-width:150px;box-shadow:0 3px 10px rgba(0,0,0,.25)"><button type="button" class="sm" style="display:block;width:100%;color:#222;background:#fff;border-color:#bbb" onclick="revReplay()">🎉 Replay</button><button type="button" class="sm" style="display:block;width:100%;margin-top:3px;color:#222;background:#fff;border-color:#bbb" onclick="revReset()">Reset checks</button></div></details>
   <span id="alWrap" class="no-print" title="Assistant level: Off = no automatic pearls or template suggestions; Safety = critical and warning pearls only; Full = everything. Manual tools stay available."><span class="mut" style="font-size:12px">Assistant</span><span class="alseg"><button type="button" data-al="1" onclick="alSet(1)">Off</button><button type="button" data-al="2" onclick="alSet(2)">Safety</button><button type="button" data-al="3" onclick="alSet(3)">Full</button></span><span id="alCount" class="mut" style="font-size:11px;opacity:.75"></span></span>
   <button id="pearlBtn" type="button" onclick="pearlOpen()" title="Quick-capture a clinical pearl: compound keyword trigger + pearl + action (stored only in this browser, synced in the OneDrive notebook file)">+ Pearl</button>
+  <button id="wfuBtn" type="button" data-wfu style="flex-shrink:0;white-space:nowrap;padding:2px 10px;font-size:12px" title="Report a workflow change or regression as a structured GitHub issue (de-identified only)">Workflow Update</button>
   <button id="cloudBtn" onclick="cloudClick()" title="Save the notebook to a file in your OneDrive folder">☁ Link OneDrive file</button>
   <details id="adminMenu" class="ddm hdm" style="margin-left:auto"><summary title="MRP Rules, Guide, token / cost counter, Settings / backup, Field Notes">⚙ Admin &amp; Rules ▾</summary><div class="ddp">
   <button id="fnBtn" class="hidden" onclick="fnOpen()" title="Private preceptor field notes (stored only in this browser)">Field Notes</button>
@@ -5599,6 +5600,7 @@ function qiReport(p){if(curP()!==p)return;const L=[],add=(t,a)=>{(a||[]).forEach
   document.body.appendChild(d);setTimeout(()=>{if(d.isConnected)d.remove();},30000);}
 </script>
 <script>try{render();}catch(e){console.warn("render",e);}</script>
+<script src="../../js/workflow-update.js?v=20261210p"></script>
 <script src="./rounding-delights/rounding-delights.js?v=20261203zv"></script>
 </body>
 </html>
