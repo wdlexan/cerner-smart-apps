@@ -33,6 +33,7 @@
   .qt{width:100%;border-collapse:collapse;margin-top:8px;font-size:13px}.qt th,.qt td{padding:4px 8px;border-bottom:1px dashed var(--line);text-align:left}
   .qt td.v{font-weight:700;font-variant-numeric:tabular-nums}.qt td.hi{color:var(--ab);background:var(--abbg)}
   .alert{margin-top:8px;padding:8px 10px;border-radius:8px;background:var(--abbg);color:var(--ab);border:1px solid #f0b5ae;font-size:13px}
+  .qdx{margin-top:10px;border:1px solid var(--line);border-radius:8px;padding:6px 10px}.qdx summary{cursor:pointer;font-weight:700;font-size:13px}.qdx h4{margin:10px 0 3px;font-size:11.5px;text-transform:uppercase;letter-spacing:.03em;color:var(--acc)}.qdx ul{margin:0;padding-left:18px}.qdx .hl{background:var(--ambbg);border:1px solid #f0d28a;color:var(--amb);border-radius:6px;padding:6px 8px;margin-top:8px;font-size:13px}.qdx .hi{background:var(--abbg);border:1px solid #f0b5ae;color:var(--ab);border-radius:6px;padding:6px 8px;margin-top:8px;font-size:13px}.qdx .dg mark{background:#ffe08a;font-weight:700;padding:0 2px}
   .note{margin-top:6px;font-size:12px;color:var(--muted)}
   .checks{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:4px 12px}.checks label{display:flex;gap:6px;align-items:center;cursor:pointer;font-size:13px}
   aside{position:sticky;top:8px}
@@ -78,7 +79,9 @@
     <div class="card"><h2>3 · Intervals &amp; live QTc</h2><div class="body">
       <div class="grid"><div><label for="pr">PR (ms)</label><input id="pr" type="number" inputmode="numeric"></div><div><label for="qrs">QRS (ms)</label><input id="qrs" type="number" inputmode="numeric"></div><div><label for="qt">QT (ms)</label><input id="qt" type="number" inputmode="numeric"></div></div>
       <label style="display:flex;gap:6px;align-items:center;margin-top:8px;font-size:13px"><input type="checkbox" id="wide" checked> Apply wide-QRS correction when QRS ≥ 120 ms (Bogossian-type)</label>
+      <div class="grid" style="max-width:180px;margin-top:8px"><div><label for="qtb">Baseline QTc (ms, optional)</label><input id="qtb" type="number" inputmode="numeric"></div></div>
       <div id="qtout"></div>
+      <div id="qtdx"></div>
     </div></div>
     <div class="card"><h2>4 · Conduction, hypertrophy, R-wave progression</h2><div class="body"><div class="checks" id="flags"></div></div></div>
     <div class="card"><h2>5 · ST-T changes by territory</h2><div class="body" id="terr"></div></div>
@@ -96,10 +99,10 @@
   <div class="refwrap"><nav class="toc" id="toc"></nav><div id="pats"></div></div>
 </div>
 <div class="toast" id="toast"></div>
-<script src="../../js/exam-bridge.js?v=20261204l"></script>
-<script src="rules.js?v=20261204l"></script>
-<script src="patterns.js?v=20261204l"></script>
-<script src="app.js?v=20261204l"></script>
+<script src="../../js/exam-bridge.js?v=20261210i"></script>
+<script src="rules.js?v=20261210i"></script>
+<script src="patterns.js?v=20261210i"></script>
+<script src="app.js?v=20261210i"></script>
 <script src="../../js/return-pill.js?v=20261204a"></script>
 <script src="../../js/tk-note-bridge.js?v=20261209r"></script>
 </body>

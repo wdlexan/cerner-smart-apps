@@ -60,7 +60,30 @@
     if (!L.length) return "";
     return ["ECG INTERPRETATION" + (stamp ? " (" + stamp + ")" : "")].concat(L).join("\n");
   }
-  var api = { qtc: qtc, axis: axis, note: note, num: num, QT_LIMIT: QT_LIMIT, WIDE_QRS: WIDE_QRS, TERR: TERR };
+  /* QT-prolongation differential (unverified decision support). Drug names are matched as whole words, case-insensitive. */
+  var QT_PANEL = 470, QT_DELTA = 60;
+  var QT_DRUGS = [
+    ["Antiarrhythmics", ["amiodarone", "sotalol", "dofetilide", "procainamide", "flecainide"]],
+    ["Antimicrobials", ["levofloxacin", "moxifloxacin", "ciprofloxacin", "azithromycin", "clarithromycin", "fluconazole", "voriconazole"]],
+    ["Psychotropics & antiemetics", ["haloperidol", "droperidol", "quetiapine", "olanzapine", "risperidone", "ziprasidone", "citalopram", "escitalopram", "amitriptyline", "ondansetron", "metoclopramide"]],
+    ["Analgesics / other", ["methadone", "tacrolimus"]]];
+  var QT_OTHER = [
+    ["Electrolytes", ["Hypokalemia", "Hypomagnesemia", "Hypocalcemia", "Diuretic wasting (loop / thiazide K, Mg loss)"]],
+    ["Medical / cardiac causes", ["Bradycardia / AV block", "Acute ischemia", "Decompensated heart failure", "CNS catastrophe (SAH / ICH / stroke)", "Hypothyroidism", "Hypothermia", "Congenital long QT syndrome"]]];
+  /* tier(q, baseline) -> {level:'none'|'elevated'|'high', max, delta, why[]}; q = qtc() result, baseline = prior QTc ms */
+  function tier(q, baseline) {
+    if (!q) return { level: "none", max: null, delta: null, why: [] };
+    var b = num(baseline), d = b ? q.max - b : null, why = [];
+    if (q.max > 500) why.push("QTc " + q.max + " ms > 500"); if (d != null && d >= QT_DELTA) why.push("rise of " + d + " ms from baseline " + b + " (≥ " + QT_DELTA + ")");
+    return { level: why.length ? "high" : q.max > QT_PANEL ? "elevated" : "none", max: q.max, delta: d, why: why };
+  }
+  /* scanMeds(text) -> [{cls, drug}] for QT drugs named in pasted note / medication text (not negation-aware: verify each is active) */
+  function scanMeds(text) {
+    var t = String(text || ""), out = [];
+    QT_DRUGS.forEach(function (c) { c[1].forEach(function (d) { if (new RegExp("(^|[^a-z0-9])" + d + "([^a-z0-9]|$)", "i").test(t)) out.push({ cls: c[0], drug: d }); }); });
+    return out;
+  }
+  var api = { QT_PANEL: QT_PANEL, QT_DELTA: QT_DELTA, QT_DRUGS: QT_DRUGS, QT_OTHER: QT_OTHER, tier: tier, scanMeds: scanMeds, qtc: qtc, axis: axis, note: note, num: num, QT_LIMIT: QT_LIMIT, WIDE_QRS: WIDE_QRS, TERR: TERR };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   root.EcgRules = api;
 })(typeof window !== "undefined" ? window : globalThis);

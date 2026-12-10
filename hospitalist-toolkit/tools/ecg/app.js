@@ -7,7 +7,7 @@
   var TERRS = [["ant", "Anterior V1–V4"], ["lat", "Lateral I, aVL, V5–V6"], ["inf", "Inferior II, III, aVF"], ["post", "Posterior V1–V3"], ["avr", "aVR"], ["dif", "Diffuse"]];
   var KINDS = [["ste", "ST elevation"], ["std", "ST depression"], ["twi", "T-wave inversion"]];
   var HINTS = { "VT / Wide-complex": [["Wide-complex tachycardia: treat as VT until proven otherwise; ACLS tab. Pre-excited AF: see WPW.", "wpw"]], "Atrial fibrillation": [["AF with a very fast irregular wide rhythm? Check WPW before AV-nodal blockers.", "wpw"]], "Sinus tachycardia": [["Persistent sinus tachycardia with TWI V1–V4 + inferior? Think PE.", "pe"]], "Paced": [["Paced: use the modified Sgarbossa criteria for ischemia.", "sgarbossa"]] };
-  var S = { hr: "", rhythm: "", I: "", aVF: "", pr: "", qrs: "", qt: "", wide: true, flags: {}, ste: {}, std: {}, twi: {}, other: "", edited: false, out: "" };
+  var S = { hr: "", rhythm: "", I: "", aVF: "", pr: "", qrs: "", qt: "", qtb: "", wide: true, flags: {}, ste: {}, std: {}, twi: {}, other: "", edited: false, out: "" };
   var KEY = "tk_ecg_state_v1:";
   function toast(m) { var t = $("#toast"); t.textContent = m; t.classList.add("show"); setTimeout(function () { t.classList.remove("show"); }, 1700); }
   function bridgePid() {
@@ -55,7 +55,27 @@
       (q.flag ? "<div class='alert'><b>QTc ≥ 500 ms</b> (" + q.flagWhich.join(", ") + "): Torsades risk. Stop or avoid QT-prolonging drugs (macrolides, fluoroquinolones, ondansetron, haloperidol, methadone, citalopram…), keep K ≥ 4.5 and Mg ≥ 2 (Mg 2 g IV if long QT with ectopy), treat bradycardia, telemetry. See the Drug interactions tab. <a data-go='kcl' style='cursor:pointer;text-decoration:underline'>Open pattern</a></div>" : "");
     o.querySelectorAll("[data-go]").forEach(function (a) { a.onclick = function () { setView("ref", a.dataset.go); }; });
   }
-  function update() { renderQt(); if (!S.edited) { S.out = noteText(); $("#out").value = S.out; } $("#edited").style.display = S.edited ? "block" : "none"; persist(); }
+  /* QT Prolongation Differential panel: opens by itself above 470 ms (or a rise >= 60 ms from the baseline); the toggle is always available. */
+  function qtMedText() {
+    var t = S.other || "";
+    try { var c = window.TKNoteBridge && TKNoteBridge.getContext && TKNoteBridge.getContext(); if (c && c.hasPatient !== false) t += "\n" + [c.meds, c.admissionText, c.dailyNoteText].map(function (x) { return typeof x === "string" ? x : x ? JSON.stringify(x) : ""; }).join("\n"); } catch (e) {}
+    return t;
+  }
+  function renderQtDx() {
+    var q = R.qtc(S.qt, S.hr, S.qrs, S.wide), t = R.tier(q, S.qtb), hits = R.scanMeds(qtMedText()), esc = function (s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;"); };
+    var hot = {}; hits.forEach(function (h) { hot[h.drug] = 1; });
+    var h = "";
+    if (t.level === "high") h += "<div class='hi'><b>HIGH Torsades de Pointes risk</b> (" + esc(t.why.join("; ")) + "). Now: hold non-essential QT-prolonging drugs; telemetry; replete K+ to &gt; 4.0 mmol/L and Mg2+ to &gt; 1.0 mmol/L; treat bradycardia; check Ca.</div>";
+    else if (t.level === "elevated") h += "<div class='hl'><b>QTc prolonged (&gt; " + R.QT_PANEL + " ms)</b>, below the high-risk tier. Review QT drugs, check K / Mg / Ca, repeat the ECG.</div>";
+    if (q && (S.hr > 100 || S.hr < 60) && S.hr !== "") h += "<div class='note'>Heart rate " + esc(S.hr) + " bpm: Bazett is unreliable outside 60–100 bpm; use Fridericia (" + q.fridericia + " ms) or Framingham (" + q.framingham + " ms) rather than Bazett (" + q.bazett + " ms).</div>";
+    if (hits.length) h += "<div class='hl'><b>QT-prolonging drugs found in the notes / medications:</b> " + hits.map(function (x) { return esc(x.drug) + " <span style='opacity:.7'>(" + esc(x.cls) + ")</span>"; }).join(", ") + ". Confirm each is active.</div>";
+    h += "<div class='dg'><h4>Medications</h4><ul>" + R.QT_DRUGS.map(function (c) { return "<li><b>" + c[0] + ":</b> " + c[1].map(function (d) { return hot[d] ? "<mark>" + d + "</mark>" : d; }).join(", ") + "</li>"; }).join("") + "</ul>" +
+      R.QT_OTHER.map(function (c) { return "<h4>" + c[0] + "</h4><ul>" + c[1].map(function (d) { return "<li>" + d + "</li>"; }).join("") + "</ul>"; }).join("") + "</div><div class='note'>Unverified decision support; confirm with your protocols and pharmacy.</div>";
+    var d = $("#qtdx"), was = d.querySelector("details"), open = t.level !== "none" || (was && was.open && !S.qtAuto);
+    S.qtAuto = t.level !== "none";
+    d.innerHTML = "<details class='qdx'" + (open ? " open" : "") + "><summary>QTc Prolongation Causes &amp; Bedside Action (QT Prolongation Differential)</summary>" + h + "</details>";
+  }
+  function update() { renderQt(); renderQtDx(); if (!S.edited) { S.out = noteText(); $("#out").value = S.out; } $("#edited").style.display = S.edited ? "block" : "none"; persist(); }
 
   function setView(v, id) {
     $("#interp").style.display = v === "int" ? "" : "none"; $("#ref").style.display = v === "ref" ? "block" : "none";
@@ -74,14 +94,14 @@
   }
   function init() {
     restore();
-    $("#hr").value = S.hr; $("#pr").value = S.pr; $("#qrs").value = S.qrs; $("#qt").value = S.qt; $("#other").value = S.other; $("#wide").checked = S.wide !== false;
-    [["#hr", "hr"], ["#pr", "pr"], ["#qrs", "qrs"], ["#qt", "qt"]].forEach(function (x) { $(x[0]).oninput = function () { S[x[1]] = this.value; update(); }; });
+    $("#hr").value = S.hr; $("#pr").value = S.pr; $("#qrs").value = S.qrs; $("#qt").value = S.qt; $("#qtb").value = S.qtb || ""; $("#other").value = S.other; $("#wide").checked = S.wide !== false;
+    [["#hr", "hr"], ["#pr", "pr"], ["#qrs", "qrs"], ["#qt", "qt"], ["#qtb", "qtb"]].forEach(function (x) { $(x[0]).oninput = function () { S[x[1]] = this.value; update(); }; });
     $("#other").oninput = function () { S.other = this.value; update(); };
     $("#wide").onchange = function () { S.wide = this.checked; update(); };
     $("#vInt").onclick = function () { setView("int"); }; $("#vRef").onclick = function () { setView("ref"); };
     $("#out").oninput = function () { S.edited = true; S.out = this.value; $("#edited").style.display = "block"; persist(); };
     $("#rebuild").onclick = function (e) { e.preventDefault(); S.edited = false; update(); };
-    $("#clear").onclick = function () { S = { hr: "", rhythm: "", I: "", aVF: "", pr: "", qrs: "", qt: "", wide: true, flags: {}, ste: {}, std: {}, twi: {}, other: "", edited: false, out: "" }; ["#hr", "#pr", "#qrs", "#qt", "#other"].forEach(function (s) { $(s).value = ""; }); $("#wide").checked = true; renderChips(); update(); };
+    $("#clear").onclick = function () { S = { hr: "", rhythm: "", I: "", aVF: "", pr: "", qrs: "", qt: "", qtb: "", wide: true, flags: {}, ste: {}, std: {}, twi: {}, other: "", edited: false, out: "" }; ["#hr", "#pr", "#qrs", "#qt", "#qtb", "#other"].forEach(function (s) { $(s).value = ""; }); $("#wide").checked = true; renderChips(); update(); };
     $("#copy").onclick = function () { var t = $("#out").value; if (!t.trim()) { toast("Nothing to copy yet"); return; } (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).catch(function () { var a = document.createElement("textarea"); a.value = t; document.body.appendChild(a); a.select(); document.execCommand("copy"); a.remove(); }).then(function () { toast("Copied — paste into your PowerChart note"); }, function () {}); };
     var pid = bridgePid(); $("#ins").style.display = pid ? "" : "none";
     $("#ins").onclick = function () {
@@ -91,6 +111,7 @@
       if (window.HTReturn && HTReturn.go) HTReturn.go(); else { try { window.parent.postMessage({ type: "HT_GO_NOTEBOOK" }, location.origin); } catch (e) {} }
     };
     $("#pt").textContent = pid ? "Linked to the Rounding notebook patient" : "Not linked to a notebook patient (copy only)";
+    window.addEventListener("tk-context-ready", renderQtDx);
     renderChips(); update(); setView("int");
   }
   document.addEventListener("DOMContentLoaded", init);
