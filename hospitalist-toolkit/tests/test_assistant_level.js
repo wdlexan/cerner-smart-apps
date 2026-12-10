@@ -5,4 +5,7 @@ assert.ok(/data-al="1"[^>]*>Off<[\s\S]*data-al="2"[^>]*>Safety<[\s\S]*data-al="3
 assert.ok(/l===1\?\[\]:l===3\?a:a\.filter\(x=>pearlSev\(x\)!=='info'\)/.test(s), "pearl gating");
 assert.ok(/m=alLevel\(\)===3\?mAll:\[\]/.test(s), "template pills only in Full");
 assert.ok(/p\.pearlsOff\[id\]=dx\?pearlSig\(dx\):true/.test(s), "dismissal keeps trigger signature");
+assert.ok(/function tsPanel\(p\)\{if\(alLevel\(\)<3\)\{TS_CUR=\[\];TS_GRP=\[\];return pearlStrip\(p\);\}/.test(s), "tests panel / pills / interpretation only in Full");
+assert.ok(/function txPanel\(p\)\{if\(alLevel\(\)<3\|\|/.test(s), "treatment panel only in Full");
+assert.ok(/if\(alLevel\(\)<3\)return h\.replace\('<div class="tplbar" id="tplbar">'/.test(s), "no Templates (n) header below Full");
 console.log("test_assistant_level: all passed");
