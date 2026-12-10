@@ -1,0 +1,56 @@
+/* node tests/test_pearl_linezolid.js  (from hospitalist-toolkit/) - compound schema, negation filtering, severity escalation, custom allOf/anyOf pearls, JSON round trip */
+const CP = require("../js/clinical-pearls.js");
+let fail = 0;
+const ok = (n, c, x) => { if (!c) fail++; console.log((c ? "ok   " : "FAIL ") + n + (c || !x ? "" : "  -> " + x)); };
+CP._reset();
+const L = t => CP.evaluateText(t).find(x => x.id === "linezolid_serotonin_stacking");
+const sev = t => { const r = L(t); return r ? r.severity.label : null; };
+const MOD = "MODERATE / MONITOR", HIGH = "HIGH PRIORITY — SEROTONERGIC STACKING";
+ok("1 agent -> MODERATE", sev("Started linezolid 600 mg PO q12h. Home meds: escitalopram 10 mg daily") === MOD);
+ok("2 agents -> HIGH", sev("linezolid 600 mg q12h, escitalopram 10 mg, tramadol 50 mg PRN") === HIGH);
+ok("1 agent + clonus -> HIGH", sev("linezolid and sertraline; exam: ankle clonus") === HIGH);
+ok("cue alone with linezolid -> HIGH", sev("on linezolid, tremor and diaphoresis overnight") === HIGH);
+ok("linezolid alone does not fire", sev("linezolid 600 mg q12h for VRE") === null);
+ok("agents without linezolid do not fire", sev("escitalopram and tramadol") === null);
+ok("negated: no linezolid", sev("no linezolid. on escitalopram") === null);
+ok("negated: allergy to linezolid", sev("Allergy to linezolid; takes sertraline") === null);
+ok("stopped: linezolid discontinued", sev("linezolid discontinued yesterday; sertraline") === null);
+ok("negated agent is not counted", sev("linezolid + sertraline, no tramadol") === MOD);
+ok("negated cues do not escalate", sev("linezolid + sertraline. denies agitation, tremor, or clonus") === MOD);
+ok("positive wording after a negation still escalates", sev("linezolid + sertraline. no fever, clonus present") === HIGH);
+ok("whole word: escitalopram is not citalopram", L("linezolid, escitalopram").matched.includes("escitalopram") && !L("linezolid, escitalopram").matched.includes("citalopram"));
+ok("methylene blue is a phrase", sev("linezolid given with methylene blue") === MOD);
+ok("detail lists what was found", /escitalopram, tramadol/.test(L("linezolid escitalopram tramadol").detail));
+ok("compoundText (admission note) is searched only by compound pearls", !CP.evaluateText("hello", { compoundText: "linezolid escitalopram" }).some(x => x.id === "sglt2_euglycemic_dka") && CP.evaluateText("hello", { compoundText: "linezolid escitalopram" }).some(x => x.id === "linezolid_serotonin_stacking"));
+ok("old linezolid pearl still fires", CP.evaluateText("linezolid with thrombocytopenia").some(x => x.id === "linezolid_cytopenia_serotonin"));
+const b = CP.noteBullet(L("linezolid escitalopram tramadol"));
+ok("note bullet has severity, no parentheses", /HIGH PRIORITY \u2014 SEROTONERGIC STACKING/.test(b) && !/[()]|->/.test(b), b);
+// synthetic admission note (VRE patient started on linezolid while on escitalopram + tramadol)
+const note = require("fs").readFileSync(__dirname + "/fixtures/linezolid_ddi_admission.txt", "utf8");
+const nr = L(note);
+ok("fixture note -> HIGH, 3 agents + cues", nr && nr.severity.label === HIGH && ["escitalopram", "tramadol", "ondansetron"].every(a => nr.groups.agents.includes(a)) && nr.groups.cues.includes("clonus") && nr.groups.cues.includes("agitated"), nr && nr.detail);
+const noClonus = note.replace(/Mildly agitated\. Bilateral ankle clonus on exam, 3\+ reflexes, diaphoretic\./, "No agitation, no clonus, no tremor.").replace(/- ondansetron.*\n/, "").replace(/- tramadol.*\n/g, "");
+ok("fixture without cues / extra agents -> MODERATE", sev(noClonus) === MOD, sev(noClonus));
+// custom pearls: same schema
+const r = CP.savePearl({ title: "Custom stack", allOf: ["warfarin"], anyOf: [{ key: "x", label: "interacting", terms: ["ciprofloxacin", "metronidazole"] }], severity: { base: "WATCH INR", high: "HIGH INR RISK", highAt: { x: 2 } }, pearl: "p", source: "user" });
+ok("custom compound saved, source user", r.ok && r.pearl.source === "user" && r.pearl.compound.allOf[0] === "warfarin");
+ok("custom compound fires + escalates", (t => { const x = CP.evaluateText(t).find(y => y.id === r.pearl.id); return x && x.severity.label; })("warfarin with ciprofloxacin") === "WATCH INR" && CP.evaluateText("warfarin cipro ciprofloxacin metronidazole").find(y => y.id === r.pearl.id).severity.label === "HIGH INR RISK");
+ok("custom compound is negation aware", !CP.evaluateText("no warfarin; ciprofloxacin").some(y => y.id === r.pearl.id));
+const d = CP.savePearl({ title: "DDI pair", triggers: "linezolid + escitalopram", compound: { allOf: ["linezolid", "escitalopram"] }, pearl: "FDA text", source: "user", origin: "ddi-live" });
+ok("ddi pearl: two allOf groups, origin kept", d.ok && d.pearl.triggerGroups.length === 2 && d.pearl.origin === "ddi-live");
+ok("ddi pearl negation aware", CP.evaluateText("on linezolid and escitalopram").some(y => y.id === d.pearl.id) && !CP.evaluateText("linezolid; allergy to escitalopram").some(y => y.id === d.pearl.id));
+const edited = CP.savePearl({ id: d.pearl.id, title: "DDI pair 2", triggers: "linezolid + escitalopram", pearl: "FDA text 2" });
+ok("editing without touching triggers keeps schema + source", edited.pearl.compound && edited.pearl.source === "user" && edited.pearl.origin === "ddi-live");
+const edited2 = CP.savePearl({ id: d.pearl.id, title: "DDI pair 3", triggers: "linezolid + sertraline", pearl: "x" });
+ok("changing triggers drops stale compound", !edited2.pearl.compound);
+// export / import round trip
+CP.savePearl({ id: d.pearl.id, title: "DDI pair", triggers: "linezolid + escitalopram", compound: { allOf: ["linezolid", "escitalopram"] }, pearl: "FDA text", source: "user", origin: "ddi-live" });
+const exp = CP.exportJSON(), count = CP.getCustom().length; CP._reset();
+const imp = CP.importJSON(exp);
+ok("round trip keeps compound + source", imp.added === count && CP.getCustom().some(x => x.compound && x.source === "user" && x.origin === "ddi-live" && x.compound.anyOf) );
+const st = CP.getSyncState(); ok("sync state carries them (OneDrive / Export backup)", JSON.stringify(st.custom).includes('"compound"'));
+CP._reset();
+const bi = CP.BUILT_IN_PEARLS.find(x => x.id === "linezolid_serotonin_stacking");
+ok("built-in terms per spec", bi.compound.anyOf[0].terms.length === 19 && bi.compound.anyOf[1].terms.length === 11 && bi.compound.anyOf[1].terms.slice(0, 7).join() === 'clonus,hyperreflexia,ocular clonus,diaphoresis,agitation,tremor,hyperthermia' && bi.pearl.length <= 400 && bi.action.length <= 400, bi.pearl.length + "/" + bi.action.length);
+ok("built-in edit keeps schema until triggers change", (() => { CP.savePearl({ id: bi.id, title: "T", triggers: CP.groupsText(bi.triggerGroups), pearl: "p" }); const a = CP.getAllPearls().find(x => x.id === bi.id).compound; CP.savePearl({ id: bi.id, title: "T", triggers: "linezolid + zzz", pearl: "p" }); const c = CP.getAllPearls().find(x => x.id === bi.id).compound; CP.resetPearl(bi.id); return !!a && !c; })());
+console.log(fail ? fail + " FAILED" : "all passed"); process.exit(fail ? 1 : 0);

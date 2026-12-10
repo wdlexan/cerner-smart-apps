@@ -1,7 +1,7 @@
 /* Clinical Pearls (classic script, no DOM): window.TKClinicalPearls + module.exports.
    Compound-trigger pearls: a pearl fires only when EVERY trigger group (triggerGroups, alias allGroups) has at least one term present in the text
    (AND across groups, OR within a group; case-insensitive, whole word / whole phrase, so "aki" never fires inside "taking") and none of its excludeTerms is present.
-   25 BUILTIN_PEARLS (15 original + 10 newer, newer ones carry category + alert). Browser-only storage, never patient data:
+   26 BUILTIN_PEARLS (15 original + 10 newer + the compound-schema linezolid stacking rule; see `compound` below). Browser-only storage, never patient data:
    tk_clinical_pearls_custom_v1 = custom pearls [{id,category,title,triggerGroups,excludeTerms,pearl,action,createdAt}] (reads the older tk_clinical_pearls_v1 if the new key is empty),
    tk_clinical_pearls_overrides_v1 = {builtinId: edited fields}, tk_clinical_pearls_hidden_v1 = [hidden built-in ids].
    Form text for triggers: "a, b + c, d" (commas = OR, + = AND). exportJSON() is the old plain array when there are no overrides / hidden pearls, else a v2 object
@@ -166,11 +166,26 @@
       triggerGroups: [
         ['starvation', 'poor po', 'malnourished', 'malnutrition', 'bmi < 18.5', 'weight loss', 'anorexia'],
         ['tpn', 'enteral', 'tube feed', 'ng tube', 'diet', 'nutrition', 'dextrose']],
-      alert: 'Insulin surge drives PO4, K, and Mg intracellularly within 24-72h of starting nutrition, risking respiratory muscle failure and arrhythmias. Start feeds at 10-15 kcal/kg/day, give thiamine, and check PO4/K/Mg q12-24h.' }
+      alert: 'Insulin surge drives PO4, K, and Mg intracellularly within 24-72h of starting nutrition, risking respiratory muscle failure and arrhythmias. Start feeds at 10-15 kcal/kg/day, give thiamine, and check PO4/K/Mg q12-24h.' },
+    /* Compound-trigger schema with negation-aware matching and dynamic severity (same fields a custom pearl may carry):
+       compound = { allOf:[terms that must ALL be present], anyOf:[{key,label,terms}] (or a plain term array), minAny:1,
+                    severity:{ base, high, highAt:{key:count}, highOnAny:[key] } }.  triggerGroups is derived from it (allOf terms + all anyOf terms) for the editor / legacy readers. */
+    { id: 'linezolid_serotonin_stacking', category: 'Antimicrobial / Drug safety', title: 'Linezolid Serotonin Toxicity & Stacking Risk',
+      compound: {
+        allOf: ['linezolid'],
+        anyOf: [
+          { key: 'agents', label: 'serotonergic agents', terms: ['citalopram', 'escitalopram', 'sertraline', 'fluoxetine', 'paroxetine', 'venlafaxine', 'duloxetine', 'desvenlafaxine', 'mirtazapine', 'trazodone', 'amitriptyline', 'nortriptyline', 'bupropion', 'tramadol', 'methadone', 'fentanyl', 'meperidine', 'ondansetron', 'methylene blue'] },
+          { key: 'cues', label: 'symptom / exam cues', terms: ['clonus', 'hyperreflexia', 'ocular clonus', 'diaphoresis', 'agitation', 'tremor', 'hyperthermia', 'agitated', 'diaphoretic', 'tremulous', 'hyperreflexic'] }],
+        minAny: 1,
+        severity: { base: 'MODERATE / MONITOR', high: 'HIGH PRIORITY \u2014 SEROTONERGIC STACKING', highAt: { agents: 2 }, highOnAny: ['cues'] } },
+      excludeTerms: ['discontinued linezolid', 'linezolid discontinued', 'linezolid stopped', 'stopped linezolid', 'linezolid held', 'hold linezolid', 'linezolid completed'],
+      pearl: 'Linezolid is a reversible MAO inhibitor: stacking it with other serotonergic drugs (SSRIs/SNRIs, tramadol, methadone, fentanyl, meperidine, ondansetron, methylene blue) can cause serotonin toxicity within hours to days.',
+      action: 'Audit the MAR for stacked serotonergic drugs and hold or substitute where possible; check Hunter Criteria (spontaneous / inducible / ocular clonus, hyperreflexia, diaphoresis, tremor, agitation, hyperthermia); consider a non-serotonergic alternative such as daptomycin, vancomycin or doxycycline with ID / pharmacy.' }
   ];
 
   /* normalise built-ins: triggerGroups (AND across groups, OR within) is the field; allGroups is kept as an alias; alert = pearl text; no `action` is fine */
   BUILT_IN_PEARLS.forEach(function (r) {
+    if (r.compound) { r.compound = cleanCompound(r.compound); r.triggerGroups = r.triggerGroups || groupsFromCompound(r.compound); }
     r.triggerGroups = r.triggerGroups || r.allGroups; r.allGroups = r.triggerGroups;
     r.pearl = r.pearl || r.alert; r.alert = r.pearl; r.action = r.action || ''; r.category = r.category || ''; r.excludeTerms = r.excludeTerms || [];
   });
@@ -196,14 +211,40 @@
     var g = Array.isArray(v) ? v : String(v == null ? '' : v).split('+');
     return g.map(function (x) { return arr(x); }).filter(function (x) { return x.length; }).slice(0, 6);
   }
+  /* ---- compound schema helpers ---- */
+  function cleanCompound(c) {
+    if (!c || typeof c !== 'object') return null;
+    var all = arr(c.allOf, 12), any = c.anyOf, groups = [];
+    if (Array.isArray(any) && any.length && typeof any[0] === 'string') any = [{ key: 'anyOf', label: 'any of', terms: any }];
+    (Array.isArray(any) ? any : []).slice(0, 6).forEach(function (g, i) {
+      var terms = arr(g && g.terms, 60); if (!terms.length) return;
+      groups.push({ key: txt(g.key, 20).replace(/[^A-Za-z0-9_]/g, '') || ('g' + i), label: txt(g.label, 40) || txt(g.key, 20) || 'any of', terms: terms });
+    });
+    if (!all.length && !groups.length) return null;
+    var out = { allOf: all, anyOf: groups, minAny: groups.length ? Math.max(0, Math.min(5, parseInt(c.minAny == null ? 1 : c.minAny, 10) || 0)) : 0 };
+    var sv = c.severity;
+    if (sv && typeof sv === 'object' && (sv.base || sv.high)) {
+      var at = {}; Object.keys(sv.highAt || {}).forEach(function (k) { var n = parseInt(sv.highAt[k], 10); if (n > 0 && n < 50) at[k] = n; });
+      out.severity = { base: txt(sv.base, 60), high: txt(sv.high, 80), highAt: at, highOnAny: arr(sv.highOnAny, 6) };
+    }
+    return out;
+  }
+  function groupsFromCompound(c) {
+    var g = (c.allOf || []).map(function (t) { return [t]; }), any = [];
+    (c.anyOf || []).forEach(function (x) { any = any.concat(x.terms); });
+    if (any.length && c.minAny > 0) g.push(any);
+    return g;
+  }
   function groupsText(g) { return (g || []).map(function (x) { return x.join(', '); }).join(' + '); }
   function sane(r) {
     if (!r || typeof r !== 'object' || !r.id) return null;
-    var g = r.triggerGroups || r.allGroups, groups = g ? groupsOf(g) : groupsOf([r.groupA, r.groupB]);
+    var comp = cleanCompound(r.compound || ((r.allOf || r.anyOf) ? { allOf: r.allOf, anyOf: r.anyOf, severity: r.severity } : null));
+    var g = r.triggerGroups || r.allGroups || (comp ? groupsFromCompound(comp) : null), groups = g ? groupsOf(g) : groupsOf([r.groupA, r.groupB]);
     if (!groups.length) return null;
     var pearl = txt(r.pearl || r.alert, 400);
     return { id: String(r.id), category: txt(r.category, 40), title: txt(r.title, 100), triggerGroups: groups, groupA: groups[0], groupB: groups[1] || [], excludeTerms: arr(r.excludeTerms),
-      pearl: pearl, alert: pearl, action: txt(r.action, 400), createdAt: String(r.createdAt || new Date().toISOString()) };
+      pearl: pearl, alert: pearl, action: txt(r.action, 400), createdAt: String(r.createdAt || new Date().toISOString()),
+      source: txt(r.source, 20) || 'user', origin: txt(r.origin, 30), compound: comp || undefined };
   }
   function loadCustom() { var a = rd(KEY); if (!Array.isArray(a)) a = rd(LEGACY_KEY); return (Array.isArray(a) ? a : []).map(sane).filter(Boolean); }
   function saveCustom(list, silent) { wr(KEY, list, silent); return list; }
@@ -214,14 +255,15 @@
 
   /* one engine rule from a built-in (+ its override) or a custom record */
   function ruleOf(base, ov, custom) {
-    var m = { id: base.id, category: base.category || '', title: base.title, triggerGroups: base.triggerGroups, excludeTerms: base.excludeTerms || [], pearl: base.pearl, action: base.action || '', createdAt: base.createdAt };
+    var m = { id: base.id, category: base.category || '', title: base.title, triggerGroups: base.triggerGroups, excludeTerms: base.excludeTerms || [], pearl: base.pearl, action: base.action || '', createdAt: base.createdAt,
+      compound: base.compound || null, source: custom ? (base.source || 'user') : 'builtin', origin: base.origin || '' };
     if (ov) {
       if (ov.title != null && txt(ov.title, 100)) m.title = txt(ov.title, 100);
       if (ov.category != null) m.category = txt(ov.category, 40);
       if (ov.pearl != null && txt(ov.pearl, 400)) m.pearl = txt(ov.pearl, 400);
       if (ov.action != null) m.action = txt(ov.action, 400);
       if (ov.excludeTerms != null) m.excludeTerms = arr(ov.excludeTerms);
-      if (ov.triggerGroups) { var g = groupsOf(ov.triggerGroups); if (g.length) m.triggerGroups = g; }
+      if (ov.triggerGroups) { var g = groupsOf(ov.triggerGroups); if (g.length) { if (JSON.stringify(g) !== JSON.stringify(base.triggerGroups)) m.compound = null; m.triggerGroups = g; } }
     }
     m.allGroups = m.triggerGroups; m.alert = m.pearl; m.custom = !!custom; m.builtin = !custom; m.edited = !!ov;
     return m;
@@ -239,7 +281,9 @@
   function savePearl(o) {
     o = o || {};
     var title = txt(o.title, 100); if (!title) return { ok: false, error: 'Title is required.' };
+    var comp = cleanCompound(o.compound || ((o.allOf || o.anyOf) ? { allOf: o.allOf, anyOf: o.anyOf, severity: o.severity } : null));
     var groups = o.triggers != null ? groupsOf(o.triggers) : o.triggerGroups != null ? groupsOf(o.triggerGroups) : groupsOf([o.groupA, o.groupB]);
+    if (!groups.length && comp) groups = groupsFromCompound(comp);
     if (!groups.length) return { ok: false, error: 'Add at least one trigger keyword (comma-separated; use + between groups that must all match).' };
     var pearl = txt(o.pearl != null ? o.pearl : o.alert, 400); if (!pearl) return { ok: false, error: 'Add the clinical pearl sentence.' };
     var base = o.id ? builtinById(o.id) : null;
@@ -249,7 +293,9 @@
     }
     var list = loadCustom(), i = o.id ? list.findIndex(function (r) { return r.id === o.id; }) : -1;
     var rec = sane({ id: o.id || ('custom-' + (title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 28) || 'pearl') + '-' + Math.random().toString(36).slice(2, 6)),
-      title: title, category: o.category, triggerGroups: groups, excludeTerms: o.excludeTerms, pearl: pearl, action: o.action, createdAt: o.createdAt || new Date().toISOString() });
+      title: title, category: o.category, triggerGroups: groups, excludeTerms: o.excludeTerms, pearl: pearl, action: o.action, createdAt: o.createdAt || new Date().toISOString(),
+      source: o.source || (i >= 0 && list[i].source) || 'user', origin: o.origin != null ? o.origin : (i >= 0 ? list[i].origin : ''),
+      compound: comp || (i >= 0 && list[i].compound && JSON.stringify(groupsFromCompound(list[i].compound)) === JSON.stringify(groups) ? list[i].compound : null) });
     if (i >= 0) { list[i] = rec; } else { if (list.length >= MAX) return { ok: false, error: 'Too many custom pearls (max ' + MAX + ').' }; list.push(rec); }
     saveCustom(list); return { ok: true, pearl: rec, edited: i >= 0 };
   }
@@ -297,11 +343,54 @@
     for (var g = 0; g < r.allGroups.length; g++) { var h = anyHit(text, r.allGroups[g]); if (!h) return null; hits.push(h); }
     return hits;
   }
-  function evaluateText(text) {
-    var t = String(text == null ? '' : text), seen = {}, out = [];
+  /* ---- negation-aware matching for compound pearls ----
+     An occurrence is ignored when a negation / allergy / stopped word sits earlier in the same clause ("no linezolid", "allergy to linezolid", "denies clonus, tremor")
+     or a stopped word follows a drug ("linezolid discontinued"). A positive word right after ("clonus present") wins. Clause breaks: . ; newline, "but", "however", "although", "except". */
+  var NEG_BEFORE = /(?:^|[^a-z])(?:no|denies|denied|denying|without|negative for|neg for|nil|absent|ruled out|no evidence of|not|never|free of|resolved|allerg(?:y|ic|ies)(?: to)?|intoleran\w*(?: to)?|avoid|avoiding|hold|held|stop|stopped|discontinue|discontinued|d\/c|dc'?d|cancel+ed|contraindicat\w*|reaction to)(?![a-z])/i;
+  var NEG_AFTER = /(?:^|[^a-z])(?:stopped|discontinued|held|on hold|d\/c(?:'?d)?|dc'?d|cancel+ed|not given|not started|allerg(?:y|ic)|intoleran\w+|ruled out|contraindicated|no longer|completed)(?![a-z])/i;
+  var POS_AFTER = /^\s*(?:is |are |was )?(?:present|noted|positive|seen|observed|\+|bilateral|inducible|on exam)/i;
+  function negatedAt(text, start, end) {
+    var before = text.slice(Math.max(0, start - 90), start), cut = Math.max(before.lastIndexOf('.'), before.lastIndexOf(';'), before.lastIndexOf('\n'));
+    before = before.slice(cut + 1).replace(/^.*\b(?:but|however|although|except|though)\b/i, '');
+    var words = before.trim().split(/\s+/).slice(-6).join(' ');
+    var after = text.slice(end, end + 70), acut = after.search(/[.;\n]/); if (acut >= 0) after = after.slice(0, acut);
+    if (POS_AFTER.test(after)) return false;
+    if (NEG_BEFORE.test(words)) return true;
+    return NEG_AFTER.test(after.slice(0, 32));
+  }
+  function liveHit(text, t) {
+    var term = String(t || '').toLowerCase().trim(); if (!term) return false;
+    var re = new RegExp('(^|[^a-z0-9])(' + esc(term).replace(/\s+/g, '\\s+') + ')(?![a-z0-9])', 'gi'), m;
+    while ((m = re.exec(text))) { var s = m.index + m[1].length; if (!negatedAt(text, s, s + m[2].length)) return true; if (m.index === re.lastIndex) re.lastIndex++; }
+    return false;
+  }
+  function liveHits(text, terms) { return (terms || []).filter(function (t) { return liveHit(text, t); }); }
+  function matchCompound(text, r) {
+    var c = r.compound; if (!c) return null;
+    if (anyHit(text, r.excludeTerms || [])) return null;
+    var all = [], det = { allOf: [], groups: {} }, i;
+    for (i = 0; i < c.allOf.length; i++) { if (!liveHit(text, c.allOf[i])) return null; all.push(c.allOf[i]); }
+    det.allOf = all.slice();
+    var total = 0;
+    c.anyOf.forEach(function (g) { var h = liveHits(text, g.terms); det.groups[g.key] = h; total += h.length; });
+    if (c.anyOf.length && total < c.minAny) return null;
+    var sev = null, sv = c.severity;
+    if (sv) {
+      var high = (sv.highOnAny || []).some(function (k) { return (det.groups[k] || []).length > 0; }) || Object.keys(sv.highAt || {}).some(function (k) { return (det.groups[k] || []).length >= sv.highAt[k]; });
+      sev = { level: high && sv.high ? 'high' : 'base', label: high && sv.high ? sv.high : (sv.base || sv.high) };
+    }
+    var parts = [];
+    c.anyOf.forEach(function (g) { if ((det.groups[g.key] || []).length) parts.push(g.label + ': ' + det.groups[g.key].join(', ')); });
+    return { hits: all.concat([].concat.apply([], c.anyOf.map(function (g) { return det.groups[g.key] || []; }))), detail: 'Detected: ' + all.join(', ') + (parts.length ? ' | ' + parts.join(' | ') : ''), groups: det.groups, severity: sev };
+  }
+  /* opts.compoundText: extra text (e.g. the admission note) searched ONLY by compound-schema pearls, so older pearls keep matching exactly what they did before */
+  function evaluateText(text, opts) {
+    var t = String(text == null ? '' : text), ct = opts && opts.compoundText ? t + '\n' + opts.compoundText : t, seen = {}, out = [];
     getAllPearls().forEach(function (r) {
-      if (seen[r.id]) return; var h = matchOne(t, r);
-      if (h) { seen[r.id] = 1; out.push({ id: r.id, title: r.title, pearl: r.pearl, action: r.action, custom: !!r.custom, matched: h }); }
+      if (seen[r.id]) return;
+      if (r.compound) { var c = matchCompound(ct, r); if (c) { seen[r.id] = 1; out.push({ id: r.id, title: r.title, pearl: r.pearl, action: r.action, custom: !!r.custom, matched: c.hits, severity: c.severity, detail: c.detail, groups: c.groups, source: r.source }); } return; }
+      var h = matchOne(t, r);
+      if (h) { seen[r.id] = 1; out.push({ id: r.id, title: r.title, pearl: r.pearl, action: r.action, custom: !!r.custom, matched: h, source: r.source }); }
     });
     return out;
   }
@@ -314,13 +403,14 @@
   }
   function noteBullet(p) {
     var title = cleanText(p.title).replace(/[.;:]+$/, ''), act = cleanText(p.action || p.pearl).replace(/\.*$/, '');
+    if (p.severity && p.severity.label) title += ' - ' + cleanText(p.severity.label);
     return '- ' + title + (act ? ': ' + act.charAt(0).toLowerCase() + act.slice(1) : '') + '.';
   }
 
   var api = { KEY: KEY, OVERRIDES_KEY: OVR_KEY, HIDDEN_KEY: HID_KEY, LEGACY_KEY: LEGACY_KEY, BUILT_IN_PEARLS: BUILT_IN_PEARLS, BUILTIN_PEARLS: BUILTIN_PEARLS, getAllPearls: getAllPearls, getCustom: getCustom,
     getOverrides: getOverrides, getHiddenIds: getHiddenIds, savePearl: savePearl, addCustomPearl: addCustomPearl, deleteCustomPearl: deleteCustomPearl, resetPearl: resetPearl, hidePearl: hidePearl,
     parseGroups: groupsOf, groupsText: groupsText, getSyncState: getSyncState, exportJSON: exportJSON, importJSON: importJSON, exportPearlsJSON: exportPearlsJSON, mergeCustom: mergeCustom,
-    evaluateText: evaluateText, noteBullet: noteBullet, cleanText: cleanText, _has: has,
+    evaluateText: evaluateText, cleanCompound: cleanCompound, liveHit: liveHit, noteBullet: noteBullet, cleanText: cleanText, _has: has,
     _reset: function () { mem = {}; var l = ls(); if (l) { [KEY, LEGACY_KEY, OVR_KEY, HID_KEY].forEach(function (k) { try { l.removeItem(k); } catch (e) {} }); } } };
   root.TKClinicalPearls = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
