@@ -188,6 +188,7 @@ table.mt tr.mchg td{background:#fdecea}
 @media print{body.frmp>*:not(#frmModal){display:none!important}body.frmp #frmModal{position:static;background:none;padding:0;display:block;overflow:visible}body.frmp .frmbox{width:auto;padding:0;border-radius:0}.frmnoprint{display:none!important}.frmprint{display:block!important;font:10.5px/1.3 Arial,sans-serif;color:#000}.frmprint h1{font-size:15px;margin:0 0 2px}.frmprint h2{font-size:11.5px;margin:6px 0 2px;border-bottom:1px solid #444}.frmgrid{display:grid;grid-template-columns:1fr 1fr;gap:2px 14px}.frmgrid .c2{grid-column:1/-1}.frmsub{font-size:11px}.frmsig{margin-top:18px}.frmban{display:none!important}}
 .revpill{display:inline-block;font-size:12px;padding:1px 8px;border:1px solid #9bb;border-radius:10px;cursor:pointer;white-space:nowrap}.revpill.on{background:var(--grnbg);color:var(--grn);border-color:var(--grn);font-weight:600}.revdone>summary{background:#1e6b3a!important}
 @media print{.revpill,#revMenu,#revToast,#revConfetti{display:none!important}}
+body.al-nohl .sh-ed mark{background:transparent!important}
 body.al-1 #mdlUrgent,body.al-1 #umacPill{display:none!important}
 #alWrap{display:inline-flex;align-items:center;gap:5px}.alseg{display:inline-flex}.alseg button{font-size:12px;padding:2px 8px;border-radius:0;margin-left:-1px}.alseg button:first-child{border-radius:5px 0 0 5px;margin-left:0}.alseg button:last-child{border-radius:0 5px 5px 0}.alseg button.on{background:#fff;color:#1d2433;font-weight:700}
 </style>
@@ -2121,10 +2122,10 @@ admission(p){const d=p.admission.detected;const conds=detectConds(p);
      <div class="actions"><button class="pri" onclick="addContactsFromBox()">Add contacts</button><button onclick="document.getElementById('conInfoShot').click()">📷 Read a screenshot</button><input type="file" id="conInfoShot" accept="image/*" multiple style="display:none" onchange="contactShotFiles(this.files);this.value=''"><span class="mut">Ctrl+V a screenshot into the box, or drop one on this section. Name, relationship, SDM / NOK / POA and phone numbers are pulled out; duplicates are skipped.</span></div>
      <label class="f" style="margin-top:8px">Saved contacts (shown on the Patient list; one per line, edit freely)<textarea data-b="basics.contacts" rows="3" placeholder="Name (relationship, SDM) cell 250-555-0123">${esc(p.basics.contacts||'')}</textarea></label></div>`,!(p.basics.contacts||'').trim())
   +sec('Admission summary (edit freely)',`<label class="f">One-liner ${B('admission.oneLiner',p.admission.oneLiner,'e.g. 84M with CHF and CKD3 admitted with RLL pneumonia','text','','style="width:100%"')}</label>
-     <div class="f shwrap" style="margin-top:6px"><div class="shhead"><span>Summary</span>${shBar()}</div><div id="admSum" class="sh-ed${shS.mode?' sh-mode':''}" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Admission summary" spellcheck="true">${shHtmlFor(p)}</div></div>`)
-  +sec('Found in the note',`${d&&d.abx.length?`<div class="mut">Antibiotics mentioned — add to the countdown:</div><div class="chips" style="margin:4px 0 10px">${d.abx.map(a=>`<button class="chip" onclick="addAbx('${a}')">+ ${esc(a)}</button>`).join('')}</div>`:''}
+     <div class="f shwrap" style="margin-top:6px"><div class="shhead"><span>Summary</span>${shBar()}</div><div id="admSum" class="sh-ed${shS.mode&&alLevel()===3?' sh-mode':''}" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Admission summary" spellcheck="true">${shHtmlFor(p)}</div></div>`)
+  +(alLevel()<3?'':sec('Found in the note',`${d&&d.abx.length?`<div class="mut">Antibiotics mentioned — add to the countdown:</div><div class="chips" style="margin:4px 0 10px">${d.abx.map(a=>`<button class="chip" onclick="addAbx('${a}')">+ ${esc(a)}</button>`).join('')}</div>`:''}
       ${conds.length?`<div class="mut">Conditions recognized: ${conds.map(c=>esc(c.label)).join(', ')}. Suggestions are on the Watch for and Discharge tabs.</div>`:'<div class="mut">Nothing recognized yet — press Summarize admission.</div>'}
-      ${d&&d.found.length?`<div class="mut" style="margin-top:6px">Note sections read: ${d.found.join(', ')}</div>`:''}`,!!d);
+      ${d&&d.found.length?`<div class="mut" style="margin-top:6px">Note sections read: ${d.found.join(', ')}</div>`:''}`,!!d));   /* Assistant Off / Safety: no "Found in the note" */
 },
 meds(p){tidyMeds(p);const ms=p.admission.meds;
   const noBpmh=/BPMH not completed|No active home medications|No home medications documented/i.test(p.admission.raw||'')&&!ms.some(m=>isHomeG(m.group));const groups=[...new Set(ms.map(m=>m.group||''))];
@@ -3588,7 +3589,7 @@ document.addEventListener('input',e=>onEdit(e,false));
 const shS={color:'hx',mode:false};
 const shEd=()=>document.getElementById('admSum');
 function shHtmlFor(p){const a=p.admission,t=String(a.summary||'');return window.SH?(a.summaryHtml&&SH.plainOf(a.summaryHtml)===t?a.summaryHtml:SH.toHtml(t)):esc(t);}
-function shBar(){const sw=[['hx','Yellow — key history / high-risk meds'],['abn','Red — abnormal vitals, exam, labs'],['concern','Blue — concern / pending / rule-out']];
+function shBar(){if(alLevel()<3)return '';const sw=[['hx','Yellow — key history / high-risk meds'],['abn','Red — abnormal vitals, exam, labs'],['concern','Blue — concern / pending / rule-out']];
   return `<span class="shbar" onmousedown="event.preventDefault()">${sw.map(s=>`<button type="button" class="shsw${shS.color===s[0]?' on':''}" data-shc="${s[0]}" style="background:${SH.COLORS[s[0]]}" title="${s[1]}" aria-label="${s[1]}" onclick="shColor('${s[0]}')"></button>`).join('')}
     <button type="button" onclick="shToggle()" title="Highlight the selected text in the chosen colour; if it is already highlighted, remove the highlight">Highlight / Unhighlight</button>
     <button type="button" id="shModeBtn" class="${shS.mode?'on':''}" onclick="shMode()" title="Highlighter mode: select text to highlight it in the chosen colour; click a highlight to remove it">🖍</button>
@@ -3606,7 +3607,7 @@ function shSave(){const ed=shEd(),p=curP();if(!ed||!p||!window.SH)return;const r
 function shGetOff(ed){const s=getSelection();if(!s.rangeCount||!ed.contains(s.anchorNode))return null;const r=document.createRange();r.selectNodeContents(ed);r.setEnd(s.anchorNode,s.anchorOffset);return r.toString().length;}
 function shSetOff(ed,off){if(off==null)return;const w=document.createTreeWalker(ed,NodeFilter.SHOW_TEXT);let n,c=0;while((n=w.nextNode())){if(c+n.length>=off){const r=document.createRange();r.setStart(n,off-c);r.collapse(true);const s=getSelection();s.removeAllRanges();s.addRange(r);return;}c+=n.length;}}
 function shUnwrap(m){const par=m.parentNode;if(!par)return;while(m.firstChild)par.insertBefore(m.firstChild,m);par.removeChild(m);}
-function shAuto(toastIt){const ed=shEd(),p=curP();if(!ed||!p||!window.SH)return;const off=shGetOff(ed);
+function shAuto(toastIt){const ed=shEd(),p=curP();if(!ed||!p||!window.SH||alLevel()<3)return;const off=shGetOff(ed);
   ed.querySelectorAll('mark[data-hl-source="auto"]').forEach(shUnwrap);ed.normalize();
   const w=document.createTreeWalker(ed,NodeFilter.SHOW_TEXT,{acceptNode:n=>n.parentNode.closest('mark')?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT});
   const ns=[];let n;while((n=w.nextNode()))ns.push(n);let cnt=0;
@@ -4484,9 +4485,10 @@ function pearlMatches(p){const a=pearlAll(p),l=alLevel();return l===1?[]:l===3?a
 /* ---- Assistant Level (localStorage tk_assistant_level: 1 Off | 2 Safety only, default | 3 Full). Gates the automatic pearl strip (pearlMatches) and the automatic template pills (tplBar). Manual tools, the template search / editor, calculators, checklists, Decline Watch and critical-lab alerts are never gated. Per-patient pearl dismissals (p.pearlsOff) are kept in every mode. ---- */
 function alLevel(){try{const v=parseInt(localStorage.getItem('tk_assistant_level'),10);return v===1||v===3?v:2;}catch(e){return 2;}}
 function alHidden(p){let pe=0,tp=0;try{pe=pearlAll(p).length-pearlMatches(p).length;}catch(e){}try{if(alLevel()<3)tp=tplMatches(p).length;}catch(e){}return {pe,tp};}
-function alRender(){document.body.classList.toggle('al-1',alLevel()===1);document.querySelectorAll('#alWrap [data-al]').forEach(b=>b.classList.toggle('on',+b.dataset.al===alLevel()));const c=document.getElementById('alCount'),p=curP();if(!c)return;
+function alRender(){document.body.classList.toggle('al-1',alLevel()===1);document.body.classList.toggle('al-nohl',alLevel()<3);   /* stored highlights are kept, only drawn in Full */
+  document.querySelectorAll('#alWrap [data-al]').forEach(b=>b.classList.toggle('on',+b.dataset.al===alLevel()));const c=document.getElementById('alCount'),p=curP();if(!c)return;
   const h=p&&alLevel()<3?alHidden(p):{pe:0,tp:0},n=h.pe+h.tp;c.textContent=n?'+'+n+' hidden':'';c.title=n?h.pe+' pearl'+(h.pe===1?'':'s')+' and '+h.tp+' template suggestion'+(h.tp===1?'':'s')+' hidden. Switch to Full to see them.':'';}
-function alSet(n){try{localStorage.setItem('tk_assistant_level',String(n));}catch(e){}const p=curP();tsRefresh();const b=document.getElementById('tplbar');if(b&&p)b.outerHTML=tplBar(p);try{if(!S.view)renderMain();}catch(e){}alRender();}
+function alSet(n){try{localStorage.setItem('tk_assistant_level',String(n));}catch(e){}if(n<3)shS.mode=false;const p=curP();tsRefresh();const b=document.getElementById('tplbar');if(b&&p)b.outerHTML=tplBar(p);try{if(!S.view)renderMain();renderSide();}catch(e){}alRender();}
 {const _al=tsRefresh;tsRefresh=function(){_al.apply(this,arguments);alRender();};}
 setTimeout(()=>{try{alRender();}catch(e){}},0);
 let PEARL_OPEN={};
@@ -5239,8 +5241,8 @@ setTimeout(examApplyPending,0);
 function dtoStatus(p){try{if(!window.DTO||!p||p.status!=='active')return {show:false,reasons:[],why:''};let ready=false;try{ready=(acuState(p)==='D/C Ready')||!!(p.matrix&&p.matrix.ready==='ready');}catch(e){}
   let dw=[];try{dw=(window.DW&&DW.results)?DW.results(p).map(x=>x.rule&&x.rule.title).filter(Boolean):[];}catch(e){}
   return DTO.status(p,{today:todayStr(),dcReady:ready,declineTitles:dw});}catch(e){return {show:false,reasons:[],why:''};}}
-function dtoBadge(p){const st=dtoStatus(p);if(!st.show)return '';return `<button type="button" class="dtoB" onclick="event.stopPropagation();dtoOpen('${p.id}')" title="${esc('Diagnostic Time-Out suggested: '+st.why+'. Click to open.')}">⏸ Time-Out</button>`;}
-function dtoSide(p){const st=dtoStatus(p);return st.show?`<span class="badge dtoS" title="${esc('Diagnostic Time-Out suggested: '+st.why)}" onclick="event.stopPropagation();dtoOpen('${p.id}')">⏸ Time-Out</span>`:'';}
+function dtoBadge(p){if(alLevel()===1)return '';const st=dtoStatus(p);if(!st.show)return '';return `<button type="button" class="dtoB" onclick="event.stopPropagation();dtoOpen('${p.id}')" title="${esc('Diagnostic Time-Out suggested: '+st.why+'. Click to open.')}">⏸ Time-Out</button>`;}
+function dtoSide(p){if(alLevel()===1)return '';const st=dtoStatus(p);return st.show?`<span class="badge dtoS" title="${esc('Diagnostic Time-Out suggested: '+st.why)}" onclick="event.stopPropagation();dtoOpen('${p.id}')">⏸ Time-Out</span>`:'';}
 function dtoRefresh(){try{renderSide();}catch(e){}const p=curP(),h=document.getElementById('dtoHdr');if(h&&p)h.innerHTML=dtoBadge(p);document.querySelectorAll('.dtoTb').forEach(e=>{if(p)e.innerHTML=dtoBadge(p);});}
 let DTO_STEP=0;
 function dtoText(p){return [p.reason||'',...((p.admission&&p.admission.problems)||[]).filter(x=>x&&x.text&&x.status!=='Resolved').map(x=>x.text)].join('\n');}

@@ -12,4 +12,8 @@ assert.ok(/aOff\?'Auto':'Auto \(suggested'/.test(s), "no suggested stability whe
 assert.ok(/function txPanel\(p\)\{if\(alLevel\(\)===1\|\|\(alLevel\(\)===3&&!sugOn\('tx'\)\)\)/.test(s), "treatments: none Off, safety groups at Safety");
 assert.ok(/if\(alLevel\(\)===2\)items=items\.filter\(it=>TX_SAFE_GROUPS\.includes\(it\.group\)\)/.test(s), "safety treatment filter");
 assert.ok(/function neMin\(p\)\{return lsGet\('tk_note_editor_min'\)==='1'&&alLevel\(\)!==1&&/.test(s), "note editor never collapsed when Off");
+assert.ok(/function dtoBadge\(p\)\{if\(alLevel\(\)===1\)return ''/.test(s) && /function dtoSide\(p\)\{if\(alLevel\(\)===1\)return ''/.test(s), "Time-Out badges hidden when Off");
+assert.ok(/function shBar\(\)\{if\(alLevel\(\)<3\)return ''/.test(s) && /\|\|alLevel\(\)<3\)return;/.test(s), "highlight toolbar + auto-highlight only in Full");
+assert.ok(/\+\(alLevel\(\)<3\?'':sec\('Found in the note'/.test(s), "Found in the note only in Full");
+assert.ok(/body\.al-nohl \.sh-ed mark\{background:transparent!important\}/.test(s), "inline highlights drawn only in Full");
 console.log("test_assistant_level: all passed");
