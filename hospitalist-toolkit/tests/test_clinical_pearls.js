@@ -1,0 +1,28 @@
+/* node tests/test_clinical_pearls.js  (from hospitalist-toolkit/) */
+const CP = require("../js/clinical-pearls.js");
+let fail = 0;
+const ok = (n, c, x) => { if (!c) fail++; console.log((c ? "ok   " : "FAIL ") + n + (c || !x ? "" : "  -> " + x)); };
+CP._reset();
+const ids = t => CP.evaluateText(t).map(p => p.id);
+ok("key", CP.KEY === "tk_clinical_pearls_v1");
+ok("AVN fires: transplant + hip pain", ids("Kidney transplant on tacrolimus, c/o left hip pain").includes("transplant_immunosupp_avn"));
+ok("AVN needs both groups", !ids("Kidney transplant on tacrolimus, feeling well").includes("transplant_immunosupp_avn"));
+ok("AVN excluded: denies hip pain", !ids("transplant, tacrolimus. denies hip pain").includes("transplant_immunosupp_avn"));
+ok("AVN excluded: ruled out avn", !ids("prednisone long term, joint pain, ruled out AVN on MRI").includes("transplant_immunosupp_avn"));
+ok("euglycemic DKA", ids("On Jardiance, vomiting, NPO").includes("sglt2_euglycemic_dka"));
+ok("metformin AKI", ids("Metformin 500 BID. AKI, creatinine up").includes("metformin_contrast_aki"));
+ok("whole word: aki inside 'taking' / 'sakis' does not fire", !ids("metformin, taking sakis daily").includes("metformin_contrast_aki"));
+ok("dedupe by id", ids("metformin aki aki creatinine egfr").filter(x => x === "metformin_contrast_aki").length === 1);
+let r = CP.addCustomPearl({ title: "Test", groupA: "foo, bar", groupB: "", pearl: "P.", action: "Do (x) it" });
+ok("custom single-group saved", r.ok && CP.getAllPearls().length === 4);
+ok("custom single-group fires", ids("has Bar today").some(x => x.startsWith("custom-")));
+r = CP.addCustomPearl({ title: "Two", groupA: "alpha", groupB: "beta", excludeTerms: "no beta", pearl: "P" });
+ok("custom compound", ids("alpha and beta").length === 1 && !ids("alpha only").some(x => /two/.test(x)) && !ids("alpha, no beta").some(x => /two/.test(x)));
+ok("export is custom only", JSON.parse(CP.exportPearlsJSON()).length === 2);
+const exp = CP.exportPearlsJSON(); CP._reset();
+const m = CP.mergeCustom(exp); ok("merge adds", m.added === 2 && CP.getCustom().length === 2);
+ok("merge idempotent", CP.mergeCustom(exp).added === 0);
+ok("delete", CP.deleteCustomPearl(CP.getCustom()[0].id) && CP.getCustom().length === 1);
+const b = CP.noteBullet(CP.evaluateText("transplant hip pain")[0]);
+ok("bullet has no parentheses or arrows", b.startsWith("- ") && !/[()]|->/.test(b), b);
+console.log(fail ? fail + " FAILED" : "all passed"); process.exit(fail ? 1 : 0);
