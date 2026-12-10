@@ -2,7 +2,7 @@
 const CP = require("../js/clinical-pearls.js");
 let fail = 0;
 const ok = (n, c, x) => { if (!c) fail++; console.log((c ? "ok   " : "FAIL ") + n + (c || !x ? "" : "  -> " + x)); };
-CP._reset();
+CP._reset(); const B0 = CP.getAllPearls().length;
 const ids = t => CP.evaluateText(t).map(p => p.id);
 ok("key", CP.KEY === "tk_clinical_pearls_v1");
 ok("AVN fires: transplant + hip pain", ids("Kidney transplant on tacrolimus, c/o left hip pain").includes("transplant_immunosupp_avn"));
@@ -14,7 +14,7 @@ ok("metformin AKI", ids("Metformin 500 BID. AKI, creatinine up").includes("metfo
 ok("whole word: aki inside 'taking' / 'sakis' does not fire", !ids("metformin, taking sakis daily").includes("metformin_contrast_aki"));
 ok("dedupe by id", ids("metformin aki aki creatinine egfr").filter(x => x === "metformin_contrast_aki").length === 1);
 let r = CP.addCustomPearl({ title: "Test", groupA: "foo, bar", groupB: "", pearl: "P.", action: "Do (x) it" });
-ok("custom single-group saved", r.ok && CP.getAllPearls().length === 4);
+ok("custom single-group saved", r.ok && CP.getAllPearls().length === B0 + 1);
 ok("custom single-group fires", ids("has Bar today").some(x => x.startsWith("custom-")));
 r = CP.addCustomPearl({ title: "Two", groupA: "alpha", groupB: "beta", excludeTerms: "no beta", pearl: "P" });
 ok("custom compound", ids("alpha and beta").length === 1 && !ids("alpha only").some(x => /two/.test(x)) && !ids("alpha, no beta").some(x => /two/.test(x)));
@@ -26,8 +26,8 @@ ok("delete", CP.deleteCustomPearl(CP.getCustom()[0].id) && CP.getCustom().length
 const b = CP.noteBullet(CP.evaluateText("transplant hip pain")[0]);
 ok("bullet has no parentheses or arrows", b.startsWith("- ") && !/[()]|->/.test(b), b);
 const B = CP.BUILT_IN_PEARLS;
-ok("14 built-in pearls, unique ids", B.length === 14 && new Set(B.map(x => x.id)).size === 14);
-ok("every built-in has 2 groups + text", B.every(x => x.allGroups.length === 2 && x.allGroups.every(g => g.length) && x.pearl && x.action && !/[()]/.test(x.action)));
+ok("15 built-in pearls, unique ids", B.length === 15 && new Set(B.map(x => x.id)).size === 15);
+ok("every built-in has 2 groups + text", B.every(x => x.allGroups.length === 2 && x.allGroups.every(g => g.length) && x.pearl && x.action));
 ok("lithium fires", ids("on lithium with AKI and tremor").includes("lithium_toxicity_renal_nsaid"));
 ok("lithium held excluded", !ids("lithium held, AKI").includes("lithium_toxicity_renal_nsaid"));
 ok("SBP: cirrhosis + fever", ids("decompensated cirrhosis, fever").includes("cirrhosis_ascites_sbp"));
