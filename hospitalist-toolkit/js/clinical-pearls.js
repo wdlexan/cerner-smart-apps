@@ -1,13 +1,15 @@
 /* Clinical Pearls (classic script, no DOM): window.TKClinicalPearls + module.exports.
-   Compound-trigger pearls: a pearl fires only when EVERY keyword group (allGroups) has at least one term present in the text
-   (case-insensitive, whole word / whole phrase, so "aki" never fires inside "taking") and none of its excludeTerms is present
-   ("denies bone pain", "ruled out avn" ...). Built-in starter rules + user pearls in localStorage 'tk_clinical_pearls_v1'
-   = [{id,title,groupA:string[],groupB:string[],excludeTerms:string[],pearl,action,createdAt}]. Never holds patient data.
-   The same custom array rides in the notebook's OneDrive file and Export backup (merge by id, newest createdAt wins).
+   Compound-trigger pearls: a pearl fires only when EVERY trigger group (triggerGroups, alias allGroups) has at least one term present in the text
+   (AND across groups, OR within a group; case-insensitive, whole word / whole phrase, so "aki" never fires inside "taking") and none of its excludeTerms is present.
+   25 BUILTIN_PEARLS (15 original + 10 newer, newer ones carry category + alert). Browser-only storage, never patient data:
+   tk_clinical_pearls_custom_v1 = custom pearls [{id,category,title,triggerGroups,excludeTerms,pearl,action,createdAt}] (reads the older tk_clinical_pearls_v1 if the new key is empty),
+   tk_clinical_pearls_overrides_v1 = {builtinId: edited fields}, tk_clinical_pearls_hidden_v1 = [hidden built-in ids].
+   Form text for triggers: "a, b + c, d" (commas = OR, + = AND). exportJSON() is the old plain array when there are no overrides / hidden pearls, else a v2 object
+   (its `pearls` array still holds the custom ones); importJSON() reads either. getSyncState() rides in the notebook's OneDrive file and Export backup.
    Unverified decision support; check local protocols. */
 (function (root) {
   'use strict';
-  var KEY = 'tk_clinical_pearls_v1', MAX = 200;
+  var KEY = 'tk_clinical_pearls_custom_v1', LEGACY_KEY = 'tk_clinical_pearls_v1', OVR_KEY = 'tk_clinical_pearls_overrides_v1', HID_KEY = 'tk_clinical_pearls_hidden_v1', MAX = 200;
 
   var BUILT_IN_PEARLS = [
     { id: 'transplant_immunosupp_avn', title: 'Avascular Necrosis (AVN) Risk',
@@ -114,75 +116,175 @@
         ["hypoglycemia", "glucose", "npo", "poor intake", "anorexia", "aki", "acute kidney injury", "creatinine", "confusion", "sweating"]],
       excludeTerms: ["no hypoglycemia"],
       pearl: "Insulin or long-acting sulfonylureas combined with reduced oral intake, NPO status, or worsening renal clearance can precipitate severe hypoglycemia.",
-      action: "Check point-of-care glucose frequently, hold or adjust basal/bolus insulin or sulfonylureas, and review renal dosing." }
+      action: "Check point-of-care glucose frequently, hold or adjust basal/bolus insulin or sulfonylureas, and review renal dosing." },
+    { id: 'transplant_avascular_necrosis', category: 'Transplant / Rheum', title: 'Transplant + Steroid/CNI -> Avascular Necrosis (AVN)',
+      triggerGroups: [
+        ['transplant', 'renal transplant', 'kidney transplant', 'liver transplant', 'tacrolimus', 'cyclosporine', 'mycophenolate'],
+        ['hip pain', 'groin pain', 'joint pain', 'avascular necrosis', 'avn', 'prednisone', 'steroid']],
+      alert: 'Chronic calcineurin inhibitor + corticosteroid therapy carries high risk of femoral head avascular necrosis. Normal plain X-rays do not rule out early AVN—order MRI hips if groin/hip pain persists.' },
+    { id: 'sodium_rapid_overcorrection_ods', category: 'Electrolytes', title: 'Severe Hyponatremia: Overcorrection / ODS Risk',
+      triggerGroups: [
+        ['hyponatremia', 'na < 120', 'na 11', 'na 10', 'low sodium'],
+        ['desmopressin', 'ddavp', '3% nacl', 'hypertonic', 'normal saline', '0.9% nacl']],
+      alert: 'Cap Na correction at <= 6-8 mmol/L per 24h (<= 4-6 if cirrhosis, alcohol use, malnutrition, or hypokalemia). Check q2-4h Na; give D5W + DDAVP 1-2 mcg IV/SC immediately if trajectory exceeds target.' },
+    { id: 'hypomagnesemia_refractory_hypokalemia', category: 'Electrolytes', title: 'Refractory Hypokalemia / Hypocalcemia -> Check Mg',
+      triggerGroups: [
+        ['hypokalemia', 'k < 3.5', 'hypocalcemia', 'low potassium', 'low calcium'],
+        ['ppi', 'pantoprazole', 'omeprazole', 'furosemide', 'lasix', 'loop diuretic', 'diarrhea']],
+      alert: 'Mg depletion impairs renal K conservation (ROMK channels) and blunts PTH secretion/action. Replete Mg to > 0.85 mmol/L concurrently or K/Ca will not hold.' },
+    { id: 'valproate_carbapenem_seizure', category: 'Drug Interaction', title: 'Valproate + Carbapenem = Rapid Subtherapeutic VPA',
+      triggerGroups: [
+        ['valproic acid', 'valproate', 'divalproex', 'epival'],
+        ['meropenem', 'ertapenem', 'imipenem', 'carbapenem']],
+      alert: 'Carbapenems drop serum valproate levels by 60-90% within 24-48h via acylpeptide hydrolase inhibition—even with extra VPA boluses. Switch antibiotic or add an alternative anti-seizure agent.' },
+    { id: 'thiamine_before_dextrose_wernicke', category: 'Neuro / Nutrition', title: 'Give Thiamine Before Dextrose in At-Risk Patients',
+      triggerGroups: [
+        ['alcohol', 'aud', 'malnutrition', 'malnourished', 'hyperemesis', 'confusion', 'ataxia'],
+        ['d5w', 'dextrose', 'd50w', 'glucose', 'iv fluids']],
+      alert: 'Administering glucose before thiamine depletes remaining B1 cofactors and can precipitate acute Wernicke encephalopathy. Give Thiamine 500 mg IV TID x 3 days before or alongside glucose.' },
+    { id: 'g6pd_oxidative_hemolysis', category: 'Hematology', title: 'G6PD Deficiency: Avoid Oxidative Triggers',
+      triggerGroups: [
+        ['g6pd'],
+        ['rasburicase', 'dapsone', 'nitrofurantoin', 'macrobid', 'tmp-smx', 'septra', 'bactrim', 'primaquine', 'methylene blue']],
+      alert: 'Rasburicase, dapsone, nitrofurantoin, TMP-SMX, and methylene blue trigger severe acute hemolytic anemia and methemoglobinemia in G6PD deficiency. Verify G6PD status before ordering.' },
+    { id: 'buprenorphine_precipitated_withdrawal', category: 'Pain / Addiction', title: 'Buprenorphine + Full Mu-Agonist Precipitated Withdrawal',
+      triggerGroups: [
+        ['buprenorphine', 'suboxone', 'sublocade'],
+        ['hydromorphone', 'dilaudid', 'morphine', 'fentanyl', 'methadone', 'oxycodone', 'heroin', 'opioid']],
+      alert: 'High-affinity partial agonism displaces full mu-agonists and triggers severe precipitated withdrawal if started too early. Use COWS >= 8-12 before standard induction or use low-dose (microdosing) overlap.' },
+    { id: 'parkinson_antidopaminergic_crisis', category: 'Neurology', title: "Parkinson's Disease: Avoid Dopamine Blockers & Levodopa Holds",
+      triggerGroups: [
+        ['parkinson', 'levodopa', 'sinemet', 'carbidopa'],
+        ['haloperidol', 'haldol', 'metoclopramide', 'maxeran', 'risperidone', 'olanzapine', 'prochlorperazine', 'npo']],
+      alert: 'Haloperidol, metoclopramide, and most antipsychotics cause severe akinetic crisis. Use quetiapine for psychosis, domperidone/ondansetron for nausea, and keep levodopa strictly on schedule.' },
+    { id: 'myasthenia_gravis_med_exacerbation', category: 'Neurology', title: 'Myasthenia Gravis: Avoid Neuromuscular-Blocking Meds',
+      triggerGroups: [
+        ['myasthenia gravis', 'pyridostigmine', 'mestinon'],
+        ['fluoroquinolone', 'ciprofloxacin', 'levofloxacin', 'moxifloxacin', 'azithromycin', 'gentamicin', 'tobramycin', 'magnesium', 'beta-blocker']],
+      alert: 'Fluoroquinolones, macrolides, aminoglycosides, IV magnesium, and beta-blockers can precipitate myasthenic respiratory crisis. Monitor NIF / FVC closely and verify antimicrobial safety.' },
+    { id: 'refeeding_syndrome_electrolyte_crash', category: 'Nutrition / Electrolytes', title: 'Refeeding Syndrome Risk: Check PO4, K, Mg Daily',
+      triggerGroups: [
+        ['starvation', 'poor po', 'malnourished', 'malnutrition', 'bmi < 18.5', 'weight loss', 'anorexia'],
+        ['tpn', 'enteral', 'tube feed', 'ng tube', 'diet', 'nutrition', 'dextrose']],
+      alert: 'Insulin surge drives PO4, K, and Mg intracellularly within 24-72h of starting nutrition, risking respiratory muscle failure and arrhythmias. Start feeds at 10-15 kcal/kg/day, give thiamine, and check PO4/K/Mg q12-24h.' }
   ];
 
-  /* ---- storage ---- */
-  var mem = null;
+  /* normalise built-ins: triggerGroups (AND across groups, OR within) is the field; allGroups is kept as an alias; alert = pearl text; no `action` is fine */
+  BUILT_IN_PEARLS.forEach(function (r) {
+    r.triggerGroups = r.triggerGroups || r.allGroups; r.allGroups = r.triggerGroups;
+    r.pearl = r.pearl || r.alert; r.alert = r.pearl; r.action = r.action || ''; r.category = r.category || ''; r.excludeTerms = r.excludeTerms || [];
+  });
+  var BUILTIN_PEARLS = BUILT_IN_PEARLS;
+  function builtinById(id) { for (var i = 0; i < BUILT_IN_PEARLS.length; i++) if (BUILT_IN_PEARLS[i].id === id) return BUILT_IN_PEARLS[i]; return null; }
+
+  /* ---- storage: custom pearls, per-pearl overrides of built-ins, hidden built-in ids (all browser-only, never patient data) ---- */
+  var mem = {};
   function ls() { try { return typeof localStorage !== 'undefined' ? localStorage : (root.localStorage || null); } catch (e) { return null; } }
+  function rd(k) { var raw = null, l = ls(); if (l) { try { raw = l.getItem(k); } catch (e) {} } if (raw == null && mem[k] != null) raw = mem[k]; var v = null; try { v = JSON.parse(raw || 'null'); } catch (e) {} return v; }
+  function wr(k, v, silent) {
+    var raw = JSON.stringify(v), l = ls(); mem[k] = raw; if (l) { try { l.setItem(k, raw); } catch (e) {} }
+    if (!silent) { try { if (root.dispatchEvent && typeof root.CustomEvent === 'function') root.dispatchEvent(new root.CustomEvent('tk-pearls-changed')); } catch (e) {} }
+  }
+  function txt(s, n) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, n); }
   function arr(v, max) {
     var a = Array.isArray(v) ? v : String(v == null ? '' : v).split(/[,;\n]/), seen = {}, out = [];
     a.forEach(function (x) { var c = String(x).replace(/\s+/g, ' ').trim(); if (c.length >= 2 && c.length <= 60 && !seen[c.toLowerCase()]) { seen[c.toLowerCase()] = 1; out.push(c); } });
     return out.slice(0, max || 60);
   }
+  /* "a, b + c, d" or [[a,b],[c,d]] -> [[a,b],[c,d]]  (groups are AND-ed, terms inside a group are OR-ed) */
+  function groupsOf(v) {
+    var g = Array.isArray(v) ? v : String(v == null ? '' : v).split('+');
+    return g.map(function (x) { return arr(x); }).filter(function (x) { return x.length; }).slice(0, 6);
+  }
+  function groupsText(g) { return (g || []).map(function (x) { return x.join(', '); }).join(' + '); }
   function sane(r) {
     if (!r || typeof r !== 'object' || !r.id) return null;
-    var a = arr(r.groupA), b = arr(r.groupB);
-    if (!a.length) return null;
-    return { id: String(r.id), title: String(r.title || '').replace(/\s+/g, ' ').trim().slice(0, 100), groupA: a, groupB: b, excludeTerms: arr(r.excludeTerms),
-      pearl: String(r.pearl || '').replace(/\s+/g, ' ').trim().slice(0, 400), action: String(r.action || '').replace(/\s+/g, ' ').trim().slice(0, 400),
-      createdAt: String(r.createdAt || new Date().toISOString()) };
+    var g = r.triggerGroups || r.allGroups, groups = g ? groupsOf(g) : groupsOf([r.groupA, r.groupB]);
+    if (!groups.length) return null;
+    var pearl = txt(r.pearl || r.alert, 400);
+    return { id: String(r.id), category: txt(r.category, 40), title: txt(r.title, 100), triggerGroups: groups, groupA: groups[0], groupB: groups[1] || [], excludeTerms: arr(r.excludeTerms),
+      pearl: pearl, alert: pearl, action: txt(r.action, 400), createdAt: String(r.createdAt || new Date().toISOString()) };
   }
-  function loadCustom() {
-    var raw = null, l = ls(); if (l) { try { raw = l.getItem(KEY); } catch (e) {} } if (raw == null) raw = mem;
-    var a = null; try { a = JSON.parse(raw || 'null'); } catch (e) {}
-    return (Array.isArray(a) ? a : []).map(sane).filter(Boolean);
-  }
-  function saveCustom(list) {
-    var raw = JSON.stringify(list), l = ls(); mem = raw; if (l) { try { l.setItem(KEY, raw); } catch (e) {} }
-    try { if (root.dispatchEvent && typeof root.CustomEvent === 'function') root.dispatchEvent(new root.CustomEvent('tk-pearls-changed')); } catch (e) {}
-    return list;
-  }
-  function toRule(p) {   // custom pearl -> rule with allGroups (group B optional = single-concept rule)
-    var g = [p.groupA]; if (p.groupB && p.groupB.length) g.push(p.groupB);
-    return { id: p.id, title: p.title, allGroups: g, excludeTerms: p.excludeTerms || [], pearl: p.pearl, action: p.action, custom: true, createdAt: p.createdAt };
+  function loadCustom() { var a = rd(KEY); if (!Array.isArray(a)) a = rd(LEGACY_KEY); return (Array.isArray(a) ? a : []).map(sane).filter(Boolean); }
+  function saveCustom(list, silent) { wr(KEY, list, silent); return list; }
+  function getOverrides() { var o = rd(OVR_KEY); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; }
+  function saveOverrides(m, silent) { wr(OVR_KEY, m, silent); return m; }
+  function getHiddenIds() { var a = rd(HID_KEY); return Array.isArray(a) ? a.map(String) : []; }
+  function saveHiddenIds(ids, silent) { wr(HID_KEY, ids, silent); return ids; }
+
+  /* one engine rule from a built-in (+ its override) or a custom record */
+  function ruleOf(base, ov, custom) {
+    var m = { id: base.id, category: base.category || '', title: base.title, triggerGroups: base.triggerGroups, excludeTerms: base.excludeTerms || [], pearl: base.pearl, action: base.action || '', createdAt: base.createdAt };
+    if (ov) {
+      if (ov.title != null && txt(ov.title, 100)) m.title = txt(ov.title, 100);
+      if (ov.category != null) m.category = txt(ov.category, 40);
+      if (ov.pearl != null && txt(ov.pearl, 400)) m.pearl = txt(ov.pearl, 400);
+      if (ov.action != null) m.action = txt(ov.action, 400);
+      if (ov.excludeTerms != null) m.excludeTerms = arr(ov.excludeTerms);
+      if (ov.triggerGroups) { var g = groupsOf(ov.triggerGroups); if (g.length) m.triggerGroups = g; }
+    }
+    m.allGroups = m.triggerGroups; m.alert = m.pearl; m.custom = !!custom; m.builtin = !custom; m.edited = !!ov;
+    return m;
   }
   function getCustom() { return loadCustom(); }
-  function getAllPearls() {
-    var out = BUILT_IN_PEARLS.map(function (r) { return { id: r.id, title: r.title, allGroups: r.allGroups, excludeTerms: r.excludeTerms || [], pearl: r.pearl, action: r.action, custom: false }; });
-    var ids = {}; out.forEach(function (r) { ids[r.id] = 1; });
-    loadCustom().forEach(function (p) { if (!ids[p.id]) { ids[p.id] = 1; out.push(toRule(p)); } });
+  function getAllPearls(opts) {
+    var inc = !!(opts && opts.includeHidden), ovr = getOverrides(), hid = {}; getHiddenIds().forEach(function (i) { hid[i] = 1; });
+    var out = [], ids = {};
+    BUILT_IN_PEARLS.forEach(function (b) { ids[b.id] = 1; if (hid[b.id] && !inc) return; var r = ruleOf(b, ovr[b.id], false); r.hidden = !!hid[b.id]; out.push(r); });
+    loadCustom().forEach(function (p) { if (!ids[p.id]) { ids[p.id] = 1; var r = ruleOf(p, null, true); r.hidden = false; out.push(r); } });
     return out;
   }
-  function addCustomPearl(o) {
+  /* create or update a pearl: a built-in id stores an override, anything else is a custom pearl.
+     Triggers: o.triggers / o.triggerGroups ("a, b + c, d" or arrays) or the older o.groupA + o.groupB. */
+  function savePearl(o) {
     o = o || {};
-    var title = String(o.title || '').replace(/\s+/g, ' ').trim();
-    if (!title) return { ok: false, error: 'Title is required.' };
-    if (!arr(o.groupA).length) return { ok: false, error: 'Add at least one Trigger Group A keyword (comma-separated).' };
-    if (!String(o.pearl || '').trim()) return { ok: false, error: 'Add the clinical pearl sentence.' };
+    var title = txt(o.title, 100); if (!title) return { ok: false, error: 'Title is required.' };
+    var groups = o.triggers != null ? groupsOf(o.triggers) : o.triggerGroups != null ? groupsOf(o.triggerGroups) : groupsOf([o.groupA, o.groupB]);
+    if (!groups.length) return { ok: false, error: 'Add at least one trigger keyword (comma-separated; use + between groups that must all match).' };
+    var pearl = txt(o.pearl != null ? o.pearl : o.alert, 400); if (!pearl) return { ok: false, error: 'Add the clinical pearl sentence.' };
+    var base = o.id ? builtinById(o.id) : null;
+    if (base) {
+      var ov = getOverrides(); ov[base.id] = { title: title, category: txt(o.category, 40), triggerGroups: groups, excludeTerms: arr(o.excludeTerms), pearl: pearl, action: txt(o.action, 400) };
+      saveOverrides(ov); return { ok: true, pearl: ruleOf(base, ov[base.id], false), edited: true, builtin: true };
+    }
     var list = loadCustom(), i = o.id ? list.findIndex(function (r) { return r.id === o.id; }) : -1;
     var rec = sane({ id: o.id || ('custom-' + (title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 28) || 'pearl') + '-' + Math.random().toString(36).slice(2, 6)),
-      title: title, groupA: o.groupA, groupB: o.groupB, excludeTerms: o.excludeTerms, pearl: o.pearl, action: o.action, createdAt: o.createdAt || new Date().toISOString() });
+      title: title, category: o.category, triggerGroups: groups, excludeTerms: o.excludeTerms, pearl: pearl, action: o.action, createdAt: o.createdAt || new Date().toISOString() });
     if (i >= 0) { list[i] = rec; } else { if (list.length >= MAX) return { ok: false, error: 'Too many custom pearls (max ' + MAX + ').' }; list.push(rec); }
     saveCustom(list); return { ok: true, pearl: rec, edited: i >= 0 };
   }
+  var addCustomPearl = savePearl;
   function deleteCustomPearl(id) { var l = loadCustom(), n = l.length; l = l.filter(function (r) { return r.id !== id; }); if (l.length < n) { saveCustom(l); return true; } return false; }
-  function exportPearlsJSON() { return JSON.stringify(loadCustom(), null, 2); }
-  /* merge custom pearls from a file / OneDrive / JSON text by id (newer createdAt wins, otherwise keep local); returns {added, updated, skipped} */
-  function mergeCustom(incoming, opts) {
+  function resetPearl(id) { var o = getOverrides(); if (!builtinById(id) || !o[id]) return false; delete o[id]; saveOverrides(o); return true; }
+  /* Hide a built-in (hidden:true / default) or show it again (hidden:false). A custom pearl cannot be hidden: delete it instead. */
+  function hidePearl(id, hidden) {
+    if (!builtinById(id)) return false; var ids = getHiddenIds(), at = ids.indexOf(id), want = hidden !== false;
+    if (want && at < 0) ids.push(id); else if (!want && at >= 0) ids.splice(at, 1); else return false;
+    saveHiddenIds(ids); return true;
+  }
+  function getSyncState() { var c = loadCustom(); return { format: 'tk-clinical-pearls', version: 2, custom: c, overrides: getOverrides(), hidden: getHiddenIds(), pearls: c }; }
+  /* Backward compatible: with no overrides / hidden pearls this is the old plain array of custom pearls, otherwise the v2 object (old importers read its `pearls` array). */
+  function exportJSON() { var s = getSyncState(); return JSON.stringify(Object.keys(s.overrides).length || s.hidden.length ? s : s.custom, null, 2); }
+  /* merge from a file / OneDrive / JSON text: a plain array, {pearls:[...]}, or the v2 object. Custom pearls merge by id (newer createdAt wins);
+     overrides are only taken for built-ins you have not edited here; hidden ids are added. Returns {added, updated, skipped, overrides, hidden}. */
+  function importJSON(incoming, opts) {
     var a = incoming; if (typeof a === 'string') { try { a = JSON.parse(a); } catch (e) { return { added: 0, updated: 0, skipped: 0, error: 'Not valid JSON.' }; } }
-    if (a && !Array.isArray(a) && Array.isArray(a.pearls)) a = a.pearls;
+    var ovIn = null, hidIn = null;
+    if (a && !Array.isArray(a) && typeof a === 'object') { ovIn = a.overrides; hidIn = a.hidden; a = Array.isArray(a.custom) ? a.custom : a.pearls; }
     if (!Array.isArray(a)) return { added: 0, updated: 0, skipped: 0, error: 'Not a pearls list.' };
-    var list = loadCustom(), by = {}, r = { added: 0, updated: 0, skipped: 0 };
+    var silent = !!(opts && opts.silent), list = loadCustom(), by = {}, r = { added: 0, updated: 0, skipped: 0, overrides: 0, hidden: 0 };
     list.forEach(function (p, i) { by[p.id] = i; });
     a.map(sane).filter(Boolean).forEach(function (p) {
       if (by[p.id] == null) { if (list.length < MAX) { by[p.id] = list.push(p) - 1; r.added++; } else r.skipped++; }
       else if (String(p.createdAt) > String(list[by[p.id]].createdAt) && JSON.stringify(p) !== JSON.stringify(list[by[p.id]])) { list[by[p.id]] = p; r.updated++; }
       else r.skipped++;
     });
-    if (r.added || r.updated) { if (opts && opts.silent) { var l = ls(); mem = JSON.stringify(list); if (l) { try { l.setItem(KEY, mem); } catch (e) {} } } else saveCustom(list); }
+    if (r.added || r.updated) saveCustom(list, silent);
+    if (ovIn && typeof ovIn === 'object' && !Array.isArray(ovIn)) { var ov = getOverrides(); Object.keys(ovIn).forEach(function (id) { if (builtinById(id) && !ov[id] && ovIn[id] && typeof ovIn[id] === 'object') { ov[id] = ovIn[id]; r.overrides++; } }); if (r.overrides) saveOverrides(ov, silent); }
+    if (Array.isArray(hidIn)) { var h = getHiddenIds(); hidIn.forEach(function (id) { id = String(id); if (builtinById(id) && h.indexOf(id) < 0) { h.push(id); r.hidden++; } }); if (r.hidden) saveHiddenIds(h, silent); }
     return r;
   }
+  var mergeCustom = importJSON, exportPearlsJSON = exportJSON;
 
   /* ---- matching ---- */
   function esc(s) { return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
@@ -215,9 +317,11 @@
     return '- ' + title + (act ? ': ' + act.charAt(0).toLowerCase() + act.slice(1) : '') + '.';
   }
 
-  var api = { KEY: KEY, BUILT_IN_PEARLS: BUILT_IN_PEARLS, getAllPearls: getAllPearls, getCustom: getCustom, addCustomPearl: addCustomPearl, deleteCustomPearl: deleteCustomPearl,
-    evaluateText: evaluateText, exportPearlsJSON: exportPearlsJSON, mergeCustom: mergeCustom, noteBullet: noteBullet, cleanText: cleanText, _has: has,
-    _reset: function () { mem = null; var l = ls(); if (l) { try { l.removeItem(KEY); } catch (e) {} } } };
+  var api = { KEY: KEY, OVERRIDES_KEY: OVR_KEY, HIDDEN_KEY: HID_KEY, LEGACY_KEY: LEGACY_KEY, BUILT_IN_PEARLS: BUILT_IN_PEARLS, BUILTIN_PEARLS: BUILTIN_PEARLS, getAllPearls: getAllPearls, getCustom: getCustom,
+    getOverrides: getOverrides, getHiddenIds: getHiddenIds, savePearl: savePearl, addCustomPearl: addCustomPearl, deleteCustomPearl: deleteCustomPearl, resetPearl: resetPearl, hidePearl: hidePearl,
+    parseGroups: groupsOf, groupsText: groupsText, getSyncState: getSyncState, exportJSON: exportJSON, importJSON: importJSON, exportPearlsJSON: exportPearlsJSON, mergeCustom: mergeCustom,
+    evaluateText: evaluateText, noteBullet: noteBullet, cleanText: cleanText, _has: has,
+    _reset: function () { mem = {}; var l = ls(); if (l) { [KEY, LEGACY_KEY, OVR_KEY, HID_KEY].forEach(function (k) { try { l.removeItem(k); } catch (e) {} }); } } };
   root.TKClinicalPearls = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
