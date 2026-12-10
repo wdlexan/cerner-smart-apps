@@ -4209,10 +4209,10 @@ document.addEventListener('keydown',e=>{if(e.altKey&&!e.ctrlKey&&!e.metaKey&&(e.
 
 /* ---- Today's note layout: the Templates bar and the note editor minimise independently (localStorage tk_tpl_bar_min / tk_note_editor_min); the Suggested tests panel and Latest vitals stay visible ---- */
 const lsGet=k=>{try{return localStorage.getItem(k);}catch(e){return null;}},lsSet=(k,v)=>{try{localStorage.setItem(k,v);}catch(e){}};
-function neMin(p){return lsGet('tk_note_editor_min')==='1'&&!(p&&p.noteDraft&&p.noteDraft.editId);}
+function neMin(p){return lsGet('tk_note_editor_min')==='1'&&alLevel()!==1&&!(p&&p.noteDraft&&p.noteDraft.editId);}
 function neLines(p){const ta=document.querySelector('[data-b="noteDraft.text"]');const t=ta?ta.value:((p&&p.noteDraft&&p.noteDraft.text)||'');return t.split('\n').filter(x=>x.trim()).length;}
 function neBtn(p){const m=neMin(p);return ` <button type="button" class="nebtn" id="neBtn" aria-expanded="${!m}" onclick="event.preventDefault();event.stopPropagation();neToggle()">${m?`▸ Show note editor (${neLines(p)} line${neLines(p)===1?'':'s'})`:'▾ Note editor'}</button>`;}
-function neToggle(on){const c=document.getElementById('neCard'),p=curP();if(!c)return;const m=on==null?!c.classList.contains('ne-min'):!!on;c.classList.toggle('ne-min',m);lsSet('tk_note_editor_min',m?'1':'0');const b=document.getElementById('neBtn');if(b){const n=neLines(p);b.setAttribute('aria-expanded',String(!m));b.textContent=m?`▸ Show note editor (${n} line${n===1?'':'s'})`:'▾ Note editor';}}
+function neToggle(on){const c=document.getElementById('neCard'),p=curP();if(!c||alLevel()===1)return;const m=on==null?!c.classList.contains('ne-min'):!!on;c.classList.toggle('ne-min',m);lsSet('tk_note_editor_min',m?'1':'0');const b=document.getElementById('neBtn');if(b){const n=neLines(p);b.setAttribute('aria-expanded',String(!m));b.textContent=m?`▸ Show note editor (${n} line${n===1?'':'s'})`:'▾ Note editor';}}
 function neExpand(){const c=document.getElementById('neCard');if(c&&c.classList.contains('ne-min'))neToggle(false);}
 document.addEventListener('input',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.b==='noteDraft.text'){const c=document.getElementById('neCard');if(c&&c.classList.contains('ne-min'))neToggle(true);}});
 function tplUrgN(p){try{return window.mdlPills?((mdlPills(p).u.match(/mdlurg/g)||[]).length):0;}catch(e){return 0;}}
@@ -4376,11 +4376,14 @@ function txCtx(p){const c=tsCtx(p),a=p.admission||{},fe=TSFD[p.id],fd=fe&&fe.fd,
   const imp=(p.imaging||[]).map(x=>x&&(x.impression||'')).join('\n');let al=(p.basics&&p.basics.allergies)||'';((fd&&fd.allergies)||[]).forEach(r=>{const n=nm(r);if(n)al+=(al?'; ':'')+n;});
   const held=[];txNote(p).split('\n').forEach(l=>{const m=l.match(/^\s*-\s*(?:Treat:\s*)?Review (\w+) dose \/ hold/);if(m)held.push('hold-doac-'+m[1].toLowerCase());});
   return Object.assign(c,{text:c.text+'\n'+(a.raw||'')+'\n'+(a.summary||'')+'\n'+imp+'\n'+((fd&&fd.conditions)||[]).map(nm).join('\n'),allergies:al,age:p.age,sex:p.sex,vte:(p.basics&&p.basics.vte)||'',held});}
-function txPanel(p){if(alLevel()<3||!sugOn('tx')){TX_CUR=[];TX_GRP=[];return '';}return txPanelBody(p);}
+/* Assistant Level: Off = no treatments card; Safety = only the safety groups (medication holds / renal adjustments, ELECTROLYTES (NOW)); Full = every group (when the Treatment pill is on) */
+const TX_SAFE_GROUPS=['Medication holds & renal adjustments','ELECTROLYTES (NOW)'];
+function txPanel(p){if(alLevel()===1||(alLevel()===3&&!sugOn('tx'))){TX_CUR=[];TX_GRP=[];return '';}return txPanelBody(p);}
 function txPanelBody(p){let items=[],cx=null;try{if(window.TX){cx=txCtx(p);items=TX.suggest(cx);}}catch(e){items=[];}
   try{if(window.LR&&cx)items=LR.mergeGroups(items.concat(LR.surface('treatments',cx.text,items),LR.habitItems(lrDx(p),items)));}catch(e){}try{items=items.concat(smearTxItems(p));}catch(e){}
-  try{if(window.CCR&&cx){items=items.concat(CCR.surface('treatments',cx.text,items));if(window.LR)items=LR.mergeGroups(items);}}catch(e){}TX_CUR=items;
+  try{if(window.CCR&&cx){items=items.concat(CCR.surface('treatments',cx.text,items));if(window.LR)items=LR.mergeGroups(items);}}catch(e){}if(alLevel()===2)items=items.filter(it=>TX_SAFE_GROUPS.includes(it.group));TX_CUR=items;
   setTimeout(txInd,0);
+  if(!items.length&&alLevel()===2){TX_GRP=[];return '';}
   if(!items.length)return '<div class="tsempty">Suggested treatments &amp; orders (0) — no rules triggered by the labs, vitals, meds, allergies or note. '+ccBtn()+lrBtn()+'</div>';
   const done=items.filter(it=>txFind(p,it)).length;let g='';const op=MOPEN.tx!==false;
   TX_GRP=[];items.forEach((it,i)=>{let G=TX_GRP[TX_GRP.length-1];if(!G||G.name!==it.group){G={name:it.group,idx:[]};TX_GRP.push(G);}G.idx.push(i);});
