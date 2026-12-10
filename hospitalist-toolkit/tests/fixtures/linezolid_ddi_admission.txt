@@ -1,0 +1,17 @@
+ADMISSION NOTE (synthetic test patient - not a real person)
+68 F admitted with VRE bacteremia, suspected line source after a recent dialysis catheter exchange. Also known MRSA colonization.
+HPI: 4 days of fever and rigors. Tmax 38.9. Blood cultures x2 growing Enterococcus faecium (vancomycin-resistant). Denies chest pain.
+PMHx: ESRD on HD, major depressive disorder, chronic low back pain, type 2 diabetes.
+Allergies: penicillin (rash).
+Home Medications:
+- escitalopram 10 mg PO daily
+- tramadol 50 mg PO q6h PRN
+- amlodipine 5 mg PO daily
+- insulin glargine 12 units SC qHS
+Inpatient Medications:
+- linezolid 600 mg PO q12h
+- escitalopram 10 mg PO daily
+- tramadol 50 mg PO q6h PRN
+- ondansetron 4 mg IV q8h PRN nausea
+Exam: T 38.4, HR 104, BP 128/76. Mildly agitated. Bilateral ankle clonus on exam, 3+ reflexes, diaphoretic.
+Plan: # VRE bacteremia: linezolid, ID consulted. # Depression: continue escitalopram.
