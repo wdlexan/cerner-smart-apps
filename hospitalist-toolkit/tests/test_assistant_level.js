@@ -11,7 +11,7 @@ assert.ok(/acuBar=function\(p\)\{if\(alLevel\(\)===1\)return _acu\(p\);/.test(s)
 assert.ok(/aOff\?'Auto':'Auto \(suggested'/.test(s), "no suggested stability when Off");
 assert.ok(/function txPanel\(p\)\{if\(alLevel\(\)===1\|\|\(alLevel\(\)===3&&!sugOn\('tx'\)\)\)/.test(s), "treatments: none Off, safety groups at Safety");
 assert.ok(/if\(alLevel\(\)===2\)items=items\.filter\(it=>TX_SAFE_GROUPS\.includes\(it\.group\)\)/.test(s), "safety treatment filter");
-assert.ok(/function neMin\(p\)\{return lsGet\('tk_note_editor_min'\)==='1'&&alLevel\(\)!==1&&/.test(s), "note editor never collapsed when Off");
+assert.ok(/function neMin\(p\)\{return NE_MIN&&!\(p&&p\.noteDraft&&p\.noteDraft\.editId\);\}/.test(s) && !/function neMin.*alLevel/.test(s), "note editor open in every mode (no Assistant Level or stored collapse in neMin)");
 assert.ok(/function dtoBadge\(p\)\{if\(alLevel\(\)===1\)return ''/.test(s) && /function dtoSide\(p\)\{if\(alLevel\(\)===1\)return ''/.test(s), "Time-Out badges hidden when Off");
 assert.ok(/function shBar\(\)\{if\(alLevel\(\)<3\)return ''/.test(s) && /\|\|alLevel\(\)<3\)return;/.test(s), "highlight toolbar + auto-highlight only in Full");
 assert.ok(/\+\(alLevel\(\)<3\?'':sec\('Found in the note'/.test(s), "Found in the note only in Full");
