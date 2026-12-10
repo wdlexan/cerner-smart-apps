@@ -8,4 +8,6 @@ assert.ok(/p\.pearlsOff\[id\]=dx\?pearlSig\(dx\):true/.test(s), "dismissal keeps
 assert.ok(/function tsPanel\(p\)\{if\(alLevel\(\)<3\)\{TS_CUR=\[\];TS_GRP=\[\];return pearlStrip\(p\);\}/.test(s), "tests panel / pills / interpretation only in Full");
 assert.ok(/function txPanel\(p\)\{if\(alLevel\(\)<3\|\|/.test(s), "treatment panel only in Full");
 assert.ok(/if\(alLevel\(\)<3\)return h\.replace\('<div class="tplbar" id="tplbar">'/.test(s), "no Templates (n) header below Full");
+assert.ok(/acuBar=function\(p\)\{if\(alLevel\(\)===1\)return _acu\(p\);/.test(s), "24h Watch-Out hidden when Off");
+assert.ok(/aOff\?'Auto':'Auto \(suggested'/.test(s), "no suggested stability when Off");
 console.log("test_assistant_level: all passed");
