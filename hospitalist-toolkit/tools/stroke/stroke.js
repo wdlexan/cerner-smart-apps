@@ -552,12 +552,15 @@
       : '<div class="sf-bp-now"><div class="sf-bp-t">' + esc(bp.cur.target) + '</div><div><strong>Target now</strong> · ' + esc(bp.cur.label) + ' · ' + round(bp.hrs, 0) + ' h after ' + esc(bp.baseLabel) +
         '<br>' + esc(lastTxt) + (bp.median != null && bp.hrs >= 48 ? ' · median SBP last 24 h ' + bp.median : '') + (bp.cur.toH != null ? '<br>This window ends' + dueSpan(bp.base + bp.cur.toH * HOUR, 'BP window: ' + bp.cur.label) : '') + '</div></div>';
     const hem = bp.hem ? '<div class="sf-alert sf-a-red">' + esc(B.hemorrhage) + '</div>' : '';
+    const guard = bp.treated ? '<div class="sf-alert sf-a-red sf-class3" role="alert" style="border-width:2px"><strong>⚠ 2026 AHA/ASA Guideline — Avoid Intensive SBP Lowering (&lt;140 mmHg)</strong> <span class="sf-small">(Class III: Harm)</span><br>' +
+      'Intensive systolic blood pressure lowering to &lt;140 mmHg is NOT recommended following successful reperfusion via intravenous thrombolysis (IVT) or during the first 72 hours after endovascular thrombectomy (EVT). Aggressive lowering worsens functional outcomes via penumbral hypoperfusion.<br>' +
+      '<span class="sf-small">The upper safety cap stays unchanged (keep BP ≤180/105 per protocol). This is a lower-bound floor: do not target SBP &lt;140.</span></div>' : '';
     const start = bp.needStart ? '<div class="sf-alert sf-a-amber">BP has been ≥140 systolic (median, last 24 h) after the first 48 h — ' +
       (bp.onAntiHtn.length ? 'on ' + esc(bp.onAntiHtn.map(m => m.name).join(', ')) + '; consider adjusting.' : 'no antihypertensive found; consider starting one before discharge.') + '</div>' : '';
     const table = '<div class="sf-table-wrap"><table class="sf-table"><thead><tr><th>Window</th><th></th><th>Target</th><th>Details</th></tr></thead><tbody>' + bp.rows.map(r =>
       '<tr><th scope="row">' + esc(r.label) + (r.from ? '<div class="sf-muted">' + esc(fmtTime(r.from)) + (r.to ? ' – ' + esc(fmtTime(r.to)) : ' →') + '</div>' : '') + '</th><td>' + badge(r.status) + '</td><td><strong>' + esc(r.target) + '</strong>' +
       (r.above ? '<div class="sf-hs-red">' + plural(r.above, 'reading') + ' above</div>' : '') + '</td><td>' + esc(r.text) + '</td></tr>').join('') + '</tbody></table></div>';
-    return head + hem + start + table + '<p class="sf-small">Long-term target chosen from the chart: ' + esc(bp.lt.target) + (bp.lacunar ? ' (lacunar stroke)' : '') + '. Sources: CSBPR acute (2022) and secondary prevention; confirm with neurology and local order sets.</p>';
+    return head + guard + hem + start + table + '<p class="sf-small">Long-term target chosen from the chart: ' + esc(bp.lt.target) + (bp.lacunar ? ' (lacunar stroke)' : '') + '. Sources: CSBPR acute (2022) and secondary prevention; confirm with neurology and local order sets.</p>';
   }
 
   // ------------------------------------------------------------------ LDL target
