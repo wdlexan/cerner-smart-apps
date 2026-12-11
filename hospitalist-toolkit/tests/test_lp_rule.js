@@ -1,0 +1,22 @@
+/* node tests/test_lp_rule.js  (from hospitalist-toolkit/) - lumbar puncture workflow pearl: triggers, false-trigger guards, severity (Safety mode) */
+const CP = require("../js/clinical-pearls.js");
+let fail = 0;
+const ok = (n, c, x) => { if (!c) fail++; console.log((c ? "ok   " : "FAIL ") + n + (c || !x ? "" : "  -> " + x)); };
+CP._reset();
+const L = t => CP.evaluateText(t).find(x => x.id === "lumbar_puncture_workflow");
+ok("lumbar puncture fires", !!L("Neurology recommended diagnostic lumbar puncture (LP) to evaluate CSF"));
+ok("needs LP fires", !!L("Meningitis r/o, needs LP"));
+ok("LP indicated fires", !!L("persistent headache, LP indicated"));
+ok("spinal tap fires", !!L("planning a spinal tap tomorrow"));
+ok("fluoro-guided LP fires", !!L("consider fluoroscopy-guided LP"));
+ok("bare Lp(a) does not fire", !L("Lp(a) elevated at 150, on statin"));
+ok("meningitis without LP phrase does not fire", !L("r/o meningitis, on ceftriaxone, headache improving"));
+ok("unrelated 'lp' words do not fire", !L("help with lunch plan; lipid panel ordered"));
+ok("LP done is silent", !L("lumbar puncture done yesterday, CSF pending"));
+ok("LP not needed is silent", !L("meningitis unlikely, LP not needed"));
+ok("negated mention is silent", !L("no lumbar puncture planned today"));
+const r = L("lumbar puncture needed");
+ok("severity present so it shows in Safety mode", r && r.severity && r.severity.level === "base" && /WORKFLOW CHANGE/.test(r.severity.label));
+ok("pearl: specialist should order it", /specialist wants an LP/.test(r.pearl) && /best that they order it/.test(r.pearl));
+ok("action: CPOE order or radiology fluoro, no failed bedside attempt", /CPOE order/.test(r.action) && /call down to radiology/.test(r.action) && /under fluoro/.test(r.action) && /without a failed attempt at bedside/.test(r.action));
+process.exit(fail ? 1 : 0);

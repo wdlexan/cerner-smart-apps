@@ -1,7 +1,7 @@
 /* Clinical Pearls (classic script, no DOM): window.TKClinicalPearls + module.exports.
    Compound-trigger pearls: a pearl fires only when EVERY trigger group (triggerGroups, alias allGroups) has at least one term present in the text
    (AND across groups, OR within a group; case-insensitive, whole word / whole phrase, so "aki" never fires inside "taking") and none of its excludeTerms is present.
-   27 BUILTIN_PEARLS (15 original + 10 newer + the compound-schema linezolid stacking and stroke SRAU follow-up rules; see `compound` below). Browser-only storage, never patient data:
+   28 BUILTIN_PEARLS (15 original + 10 newer + the compound-schema linezolid stacking, stroke SRAU follow-up and lumbar puncture workflow rules; see `compound` below). Browser-only storage, never patient data:
    tk_clinical_pearls_custom_v1 = custom pearls [{id,category,title,triggerGroups,excludeTerms,pearl,action,createdAt}] (reads the older tk_clinical_pearls_v1 if the new key is empty),
    tk_clinical_pearls_overrides_v1 = {builtinId: edited fields}, tk_clinical_pearls_hidden_v1 = [hidden built-in ids].
    Form text for triggers: "a, b + c, d" (commas = OR, + = AND). exportJSON() is the old plain array when there are no overrides / hidden pearls, else a v2 object
@@ -180,6 +180,17 @@
       excludeTerms: ['srau'],
       pearl: "Stroke admission ready for discharge with outpatient results pending (e.g. echo, Holter): route outpatient follow-up to SRAU, not Laura Fraser's discharge clinic.",
       action: 'SRAU does not use CPOE (no electronic order), and CC\'ing the discharge summary alone is not enough. Tell the NUA: "f/u SRAU with Dr Hegadus \u2013 please f/u echo and Holter" so the NUA sends the form in; if the patient is not on 6ab, also say "there is a form for SRAU".' },
+    /* Lumbar puncture workflow rule. Compound schema (severity => shows in Assistant "Safety" and "Full", hidden at "Off"). Triggers are LP-specific phrases only: a bare "LP" is not a trigger
+       (it would fire on Lp(a) etc.). Silent once the note says the LP was done / not needed. */
+    { id: 'lumbar_puncture_workflow', category: 'Procedures / Workflow', title: 'Lumbar Puncture: Who Orders It, and Fluoro via Radiology',
+      compound: {
+        allOf: [],
+        anyOf: [{ key: 'lp', label: 'lumbar puncture discussed / needed', terms: ['lumbar puncture', 'spinal tap', 'lp needed', 'lp indicated', 'lp recommended', 'lp planned', 'lp today', 'lp tomorrow', 'needs lp', 'need lp', 'needs an lp', 'need an lp', 'for lp', 'recommended lp', 'recommends lp', 'perform lp', 'do an lp', 'order lp', 'bedside lp', 'fluoro lp', 'fluoroscopy-guided lp'] }],
+        minAny: 1,
+        severity: { base: 'WORKFLOW CHANGE \u2014 LP ORDER' } },
+      excludeTerms: ['lp done', 'lp completed', 'lp performed', 'lp not needed', 'lp not indicated', 'lp declined', 'lp deferred', 'lumbar puncture done', 'lumbar puncture completed', 'lumbar puncture performed', 'lumbar puncture not needed', 'no lumbar puncture'],
+      pearl: 'If a specialist wants an LP, as always, it is best that they order it.',
+      action: 'If you need an LP and cannot do the procedure yourself, or it is not felt to be safe or appropriate, say so in your CPOE order, or call down to radiology: they will do it under fluoro without a failed attempt at bedside.' },
     { id: 'linezolid_serotonin_stacking', category: 'Antimicrobial / Drug safety', title: 'Linezolid Serotonin Toxicity & Stacking Risk',
       compound: {
         allOf: ['linezolid'],
