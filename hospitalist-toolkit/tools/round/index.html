@@ -73,6 +73,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--acc2);border-col
 .hddiffw{max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:6px;margin-top:4px}
 .hddiff{display:grid;grid-template-columns:1fr 1fr;font:12px/1.4 ui-monospace,Menlo,Consolas,monospace}
 .hddiff .c{padding:1px 6px;white-space:pre-wrap;word-break:break-word;min-height:1.4em;border-bottom:1px solid #eef1f3}.hddiff .c.del{background:var(--redbg)}.hddiff .c.add{background:var(--grnbg)}.hddiff .c.prot{background:#e8f0fe;box-shadow:inset 3px 0 #3b6fd4}
+.hdt{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#1d2a33;color:#fff;padding:8px 12px;border-radius:6px;z-index:10;display:flex;gap:10px;align-items:center;max-width:min(940px,94vw);font-size:13px;box-shadow:0 4px 16px rgba(0,0,0,.35)}.hdt a{color:#9fd8e2;text-decoration:underline;white-space:nowrap;cursor:pointer}.hdt button{background:#fff;color:#1d2a33;border:0;border-radius:4px;cursor:pointer;padding:2px 9px;font-weight:600}.hdt button.x{background:transparent;color:#fff;padding:0 4px}
 .hddiff .hdh{position:sticky;top:0;background:var(--acc2);font:600 12px/1.4 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;padding:2px 6px;z-index:1}.hddiff .hdgap{grid-column:1/-1;text-align:center;color:var(--mut);background:#f7f9fa}
 .badge{display:inline-block;font-size:11px;padding:0 6px;border-radius:9px;background:#eef1f3;color:var(--mut);margin:2px 3px 0 0}
 .badge.red{background:var(--redbg);color:var(--red)}
@@ -2225,7 +2226,7 @@ basics(p){const b='basics.';
      <label class="f">Consultants following<textarea data-b="basics.consultants" rows="2" placeholder="e.g. Cardiology, Ortho">${esc(p.basics.consultants)}</textarea></label></div>`);
 },
 notes(p){autoDraft(p);famCarry(p);const d=p.noteDraft;const sorted=p.notes.map((n,i)=>({n,i})).sort((a,b)=>a.n.date<b.n.date?1:-1);
-  return consultSuggestBox(p)+sec('Today’s note'+neBtn(p),`<div id="neCard" class="${neMin(p)?'ne-min':''}"><div class="phead ne-hide"><label class="mut">Date ${B('noteDraft.date',d.date,'','date')}</label><button class="sm" onclick="soapTemplate()">Insert SOAP + problem list</button><button class="sm" onclick="soapAdd()" title="Add missing S: / O: / A: / P: lines under every # Problem heading (Alt+S). Filled text is never changed.">+ SOAP</button><button class="sm" onclick="soapClean()" title="Remove empty S/O/A/P lines (and fully empty SOAP blocks). Also happens automatically on save, copy and export.">Clean Empty SOAP</button><button class="sm" onclick="soapCopy()" title="Copy the note with empty SOAP lines removed">📋 Copy note</button><button class="sm" onclick="dtoOpen()" title="Cognitive debiasing check: fresh-eyes re-frame, discordant findings, must-not-miss mimics, actions">⏸ Diagnostic Time-Out</button><span class="dtoTb">${dtoBadge(p)}</span><button class="sm" onclick="examOpen()" title="Open the Physical Exam tab for this patient; Insert into Daily Note brings the exam back here (Alt+P)">🩺 Exam</button><button class="sm" onclick="insert24h()" title="Prepends an Overnight / 24h Changes summary: new fever, Hb drop, Cr rise, new O2, medication changes">Insert 24h Changes</button><button class="sm" onclick="genSignout()" title="Drafts If / Then contingencies from the problems, labs and Watch for list and copies the hand-off block">Generate Sign-Out</button><button class="sm" onclick="hdOpen()" title="Paste text exported from Heidi AI Scribe: plain-text clean-up, section parse, preview, then merge into or replace today's note">🎙 Paste Heidi</button><button class="sm" onclick="draftFromLast()" title="Draft today's note from the last saved note: yesterday's numbers with today's labs, yesterday's plan as things to check">✨ Draft from last note</button><button class="sm" onclick="carryForward()">Copy last note forward</button>${famBox(p)}${p.watch.length?`<button class="sm" onclick="watchToNote()" title="Add the Watch for items (${p.watch.length}) to this note">+ Watch-for list (${p.watch.length})</button>`:''}</div>
+  return consultSuggestBox(p)+sec('Today’s note'+neBtn(p),`<div id="neCard" class="${neMin(p)?'ne-min':''}"><div class="phead ne-hide"><label class="mut">Date ${B('noteDraft.date',d.date,'','date')}</label><button class="sm" onclick="soapTemplate()">Insert SOAP + problem list</button><button class="sm" onclick="soapAdd()" title="Add missing S: / O: / A: / P: lines under every # Problem heading (Alt+S). Filled text is never changed.">+ SOAP</button><button class="sm" onclick="hdQuick()" title="Reads the clipboard: a Heidi dictation is cleaned and merged into today's note straight away (with Undo and Review Diff). If the clipboard is blocked or empty, the paste window opens instead.">🎙 Paste Heidi</button><button class="sm" onclick="soapClean()" title="Remove empty S/O/A/P lines (and fully empty SOAP blocks). Also happens automatically on save, copy and export.">Clean Empty SOAP</button><button class="sm" onclick="soapCopy()" title="Copy the note with empty SOAP lines removed">📋 Copy note</button><button class="sm" onclick="dtoOpen()" title="Cognitive debiasing check: fresh-eyes re-frame, discordant findings, must-not-miss mimics, actions">⏸ Diagnostic Time-Out</button><span class="dtoTb">${dtoBadge(p)}</span><button class="sm" onclick="examOpen()" title="Open the Physical Exam tab for this patient; Insert into Daily Note brings the exam back here (Alt+P)">🩺 Exam</button><button class="sm" onclick="insert24h()" title="Prepends an Overnight / 24h Changes summary: new fever, Hb drop, Cr rise, new O2, medication changes">Insert 24h Changes</button><button class="sm" onclick="genSignout()" title="Drafts If / Then contingencies from the problems, labs and Watch for list and copies the hand-off block">Generate Sign-Out</button><button class="sm" onclick="draftFromLast()" title="Draft today's note from the last saved note: yesterday's numbers with today's labs, yesterday's plan as things to check">✨ Draft from last note</button><button class="sm" onclick="carryForward()">Copy last note forward</button>${famBox(p)}${p.watch.length?`<button class="sm" onclick="watchToNote()" title="Add the Watch for items (${p.watch.length}) to this note">+ Watch-for list (${p.watch.length})</button>`:''}</div>
       ${d.autoFrom&&d.text===d.autoText?'<div class="mut ne-hide" style="margin-top:6px;font-size:12.5px">✨ Drafted from the last note — yesterday\'s numbers carried forward (→ __ = today\'s value to fill in), yesterday\'s plan as things to check. Edit every line before saving.</div>':''}${tplBar(p)}${vsStrip(p)}<textarea class="ne-hide" data-b="noteDraft.text" rows="14" style="margin-top:6px" placeholder="S / O / A&P …">${esc(d.text)}</textarea><div id="tsWrap">${tsPanel(p)}</div><div id="txWrap">${window.TX?txPanel(p):''}</div>
       <label class="f ne-hide" style="margin-top:6px">One line for the hospital course (used in handover and discharge summary)${B('noteDraft.course',d.course,'e.g. Febrile overnight; switched ceftriaxone → pip-tazo; CT shows small effusion','text','','style="width:100%"')}</label>
       <div class="actions ne-hide">${d.editId&&p.notes.some(n=>n.id===d.editId)?`<button class="pri" onclick="addNote()">Update note</button><button onclick="cancelEdit()">Cancel edit</button><span class="mut">Editing the saved note from ${esc(d.date)}</span>`:'<button class="pri" onclick="addNote()">Save note</button>'}</div></div>`)
@@ -5642,7 +5643,7 @@ let hd=null,hdLastMode='merge',hdT=null;
 const hdP=()=>hd&&S.patients.find(x=>x.id===hd.pid);
 const hdStamp=()=>{const d=new Date();return d.toLocaleString('en-US',{month:'short',day:'numeric'})+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');};
 function hdCurrent(p){const ta=document.querySelector('[data-b="noteDraft.text"]');return ta&&ta.isConnected&&curP()===p?ta.value:((p.noteDraft&&p.noteDraft.text)||'');}
-function hdOpen(id){
+function hdOpen(id,prefill,review){
   if(!window.HEIDI){toast('Heidi import script did not load — reload the page.');return;}
   if(id&&id!==S.cur)selectP(id);
   const p=curP();if(!p){toast('Add or open a patient first.');return;}
@@ -5663,7 +5664,10 @@ function hdOpen(id){
   document.body.appendChild(o);
   document.getElementById('hdMode').value=hd.mode;
   document.getElementById('hdWho').textContent='— '+(p.room||'—')+' · '+(p.name||'Unnamed');
-  hdNotice();setTimeout(()=>{const t=document.getElementById('hdIn');if(t)t.focus();},30);
+  hdNotice();
+  if(review){hd.applied=review;hdDone(review);return;}
+  if(prefill){const r=HEIDI.sanitize(prefill);hd.stripped=r.stripped;document.getElementById('hdIn').value=r.text;hdRun();}
+  setTimeout(()=>{const t=document.getElementById('hdIn');if(t){t.focus();if(prefill&&t.setSelectionRange)t.setSelectionRange(0,0);}},30);
 }
 function hdClose(){const o=document.getElementById('hdOv');if(o)o.remove();hd=null;}
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.getElementById('hdOv'))hdClose();});
@@ -5699,14 +5703,7 @@ function hdPreview(P,res,cur){
   P.unmatched.forEach(u=>{secs+=det(`${esc(u.title)} <span class="badge amb">other heading → # block</span>`,pre(u.lines));});
   if(P.skipped.length)secs+=`<div class="hdlock">🔒 ${P.skipped.length} baseline line${P.skipped.length===1?'':'s'} in the Heidi text ignored (never changed): ${P.skipped.map(esc).join(' · ')}</div>`;
   if(P.freeText)secs=`<div class="mut" style="margin:4px 0">No standard Heidi headings found — the text will be treated as an interval update.</div>`+secs;
-  const rows=HEIDI.diff(cur,res.text);let h='',i=0;
-  const cell=(c,side)=>c?`<div class="c ${c.prot?'prot':c.kind==='del'?'del':c.kind==='add'?'add':''}">${c.prot?'🔒 ':''}${esc(c.text)||'&nbsp;'}</div>`:'<div class="c"></div>';
-  while(i<rows.length){const r=rows[i],same=x=>x.l&&x.r&&x.l.kind==='same'&&x.r.kind==='same'&&!x.l.prot;
-    if(same(r)){let j=i;while(j<rows.length&&same(rows[j]))j++;const n=j-i;
-      if(n>8){for(let k=i;k<i+3;k++)h+=cell(rows[k].l)+cell(rows[k].r);h+=`<div class="c hdgap">… ${n-6} unchanged lines …</div>`;for(let k=j-3;k<j;k++)h+=cell(rows[k].l)+cell(rows[k].r);}
-      else for(let k=i;k<j;k++)h+=cell(rows[k].l)+cell(rows[k].r);
-      i=j;continue;}
-    h+=cell(r.l)+cell(r.r);i++;}
+  const h=hdDiffRows(cur,res.text);
   const sum=hd.mode==='replace'?`Replace: keeps ${res.kept?res.kept.length:0} baseline / watch-for line${res.kept&&res.kept.length===1?'':'s'}, rebuilds the rest from Heidi.`:`Merge: ${res.added.length} new interval line${res.added.length===1?'':'s'}, ${res.updated.length} problem block${res.updated.length===1?'':'s'} updated${res.updated.length?' ('+res.updated.map(esc).join(', ')+')':''}, ${res.created.length} new block${res.created.length===1?'':'s'}${res.created.length?' ('+res.created.map(esc).join(', ')+')':''}.`;
   return det(`What was found <span class="badge">${P.order.length+(P.unmatched.length?1:0)} section${P.order.length+(P.unmatched.length?1:0)===1?'':'s'}</span>`,secs||'<div class="mut">Nothing recognised yet.</div>',true)
     +det(`Current note vs proposed note <span class="mut">— ${sum} <span class="badge red">removed / changed</span> <span class="badge grn">added</span> <span class="badge" style="background:#e8f0fe;color:#2a56a8">🔒 baseline</span></span>`,
@@ -5719,6 +5716,43 @@ function hdSnap(p,text){
     o.dw=DW.results(q).map(x=>(x.rule&&x.rule.title)||x.title||x.id||'').filter(Boolean);}}catch(e){}
   try{o.cx=cxPhrases(text).map(x=>x.svc);}catch(e){}
   return o;}
+function hdDiffRows(cur,text){
+  const rows=HEIDI.diff(cur,text);let h='',i=0;
+  const cell=(c,side)=>c?`<div class="c ${c.prot?'prot':c.kind==='del'?'del':c.kind==='add'?'add':''}">${c.prot?'🔒 ':''}${esc(c.text)||'&nbsp;'}</div>`:'<div class="c"></div>';
+  while(i<rows.length){const r=rows[i],same=x=>x.l&&x.r&&x.l.kind==='same'&&x.r.kind==='same'&&!x.l.prot;
+    if(same(r)){let j=i;while(j<rows.length&&same(rows[j]))j++;const n=j-i;
+      if(n>8){for(let k=i;k<i+3;k++)h+=cell(rows[k].l)+cell(rows[k].r);h+=`<div class="c hdgap">… ${n-6} unchanged lines …</div>`;for(let k=j-3;k<j;k++)h+=cell(rows[k].l)+cell(rows[k].r);}
+      else for(let k=i;k<j;k++)h+=cell(rows[k].l)+cell(rows[k].r);
+      i=j;continue;}
+    h+=cell(r.l)+cell(r.r);i++;}
+  return h;}
+let hdLast=null;
+function hdCommit(p,res,oldText,mode){
+  /* write the new note into today's draft (textarea + localStorage) and re-run the triggers; returns the summary used by the toast / modal */
+  const before=hdSnap(p,oldText),pl=(p.pending||[]).length,kl=(p.noteTestKeys||[]).length,probs0=JSON.stringify((p.admission&&p.admission.problems)||[]);
+  p.noteDraft=p.noteDraft||{date:todayStr(),text:'',course:''};
+  const date0=p.noteDraft.date;
+  if(!String(p.noteDraft.text||'').trim())p.noteDraft.date=todayStr();
+  p.noteDraft.text=res.text;
+  const ta=document.querySelector('[data-b="noteDraft.text"]');if(ta&&ta.isConnected&&curP()===p)ta.value=res.text;
+  save();
+  const sum={mode,added:res.added?res.added.length:0,updated:res.updated||[],created:res.created||[],skipped:res.skipped||[],kept:res.kept||[],tests:[],sp:null,before:oldText,after:res.text,date0,undone:false};
+  /* re-run the existing triggers against the updated note text */
+  try{if(window.DW)DW.refresh(0);}catch(e){}
+  try{safetyCheck(p);}catch(e){}
+  try{const names=[];const n=syncPrefixTests(p,res.text,'note',names);if(n){sum.tests=names.slice();pendTabLabel(p);save();}}catch(e){}
+  try{const k=p.id+'|draft';cxSeen[k]=cxPhrases(res.text).map(x=>x.svc);cxCheck(k,res.text,false);}catch(e){}   // consult suggestions are listed in the summary instead of opening the consult screen
+  try{cmgTick(p);}catch(e){}
+  try{if(p.autoProb!==false){sum.sp=syncProblemsFromNotes(p);if(sum.sp&&sum.sp.changed)save();}}catch(e){}
+  try{tsRefresh();const w=document.getElementById('txWrap');if(w&&window.TX&&typeof txPanel==='function')w.innerHTML=txPanel(p);}catch(e){}
+  const after=hdSnap(p,res.text);
+  sum.fired=after.dw.filter(x=>!before.dw.includes(x));sum.cleared=before.dw.filter(x=>!after.dw.includes(x));sum.nowDw=after.dw.length;
+  sum.cx=after.cx.filter(x=>!before.cx.includes(x));sum.cx0=before.cx;
+  sum.pendAdded=(p.pending||[]).slice(pl);sum.keysAdded=(p.noteTestKeys||[]).slice(kl);sum.probs0=sum.sp&&sum.sp.changed?probs0:null;
+  try{render();}catch(e){}
+  hdLast={pid:p.id,sum};
+  return sum;
+}
 function hdApply(){
   const p=hdP();if(!p||!hd){return;}
   if(hdNotice()){toast('A saved note is open for editing — save or cancel it first.');return;}
@@ -5726,27 +5760,51 @@ function hdApply(){
   const ta0=document.getElementById('hdIn'),src=HEIDI.sanitize(ta0?ta0.value:'').text;   // anything typed after the paste is cleaned too
   const o={stamp:hdStamp(),match:typeof probMatch==='function'?probMatch:null},oldText=hdCurrent(p),res=hd.mode==='replace'?HEIDI.replace(oldText,src,o):HEIDI.merge(oldText,src,o);
   if(!res.changed){toast('Nothing to apply.');return;}
-  const before=hdSnap(p,oldText),mode=hd.mode;
-  p.noteDraft=p.noteDraft||{date:todayStr(),text:'',course:''};
-  if(!String(p.noteDraft.text||'').trim())p.noteDraft.date=todayStr();
-  p.noteDraft.text=res.text;
-  const ta=document.querySelector('[data-b="noteDraft.text"]');if(ta&&ta.isConnected&&curP()===p)ta.value=res.text;
-  save();
-  const sum={mode,added:res.added?res.added.length:0,updated:res.updated||[],created:res.created||[],skipped:res.skipped||[],kept:res.kept||[],tests:[],sp:null};
-  /* re-run the existing triggers against the updated note text */
-  try{if(window.DW)DW.refresh(0);}catch(e){}
-  try{safetyCheck(p);}catch(e){}
-  try{const names=[];const n=syncPrefixTests(p,res.text,'note',names);if(n){sum.tests=names.slice();pendTabLabel(p);save();}}catch(e){}
-  try{const k=p.id+'|draft';cxSeen[k]=cxPhrases(res.text).map(x=>x.svc);cxCheck(k,res.text,false);}catch(e){}   // consult suggestions are listed below instead of opening the consult screen over this window
-  try{cmgTick(p);}catch(e){}
-  try{if(p.autoProb!==false){sum.sp=syncProblemsFromNotes(p);if(sum.sp&&sum.sp.changed)save();}}catch(e){}
-  try{tsRefresh();const w=document.getElementById('txWrap');if(w&&window.TX&&typeof txPanel==='function')w.innerHTML=txPanel(p);}catch(e){}
-  const after=hdSnap(p,res.text);
-  sum.fired=after.dw.filter(x=>!before.dw.includes(x));sum.cleared=before.dw.filter(x=>!after.dw.includes(x));sum.nowDw=after.dw.length;
-  sum.cx=after.cx.filter(x=>!before.cx.includes(x));
-  try{render();}catch(e){}
+  const sum=hdCommit(p,res,oldText,hd.mode);
   hd.applied=sum;hdDone(sum);
   toast(hdToast(sum));
+}
+/* Undo: puts back the note text from before the Heidi change, removes the tests it added to Tests to review and, if the Problems sync changed anything, restores the problem list */
+function hdUndo(){
+  const L=hdLast,p=L&&S.patients.find(x=>x.id===L.pid);if(!p||L.sum.undone){toast('Nothing to undo.');return;}
+  const s=L.sum,ta=document.querySelector('[data-b="noteDraft.text"]'),live=ta&&ta.isConnected&&curP()===p,cur=live?ta.value:((p.noteDraft&&p.noteDraft.text)||'');
+  if(cur!==s.after){toast('Today’s note was edited after the Heidi change — undo skipped so your edits are not lost.');hdToastOff();return;}
+  p.noteDraft.text=s.before;if(s.date0!=null)p.noteDraft.date=s.date0;if(live)ta.value=s.before;
+  if(s.pendAdded&&s.pendAdded.length)p.pending=(p.pending||[]).filter(x=>!s.pendAdded.includes(x));
+  if(s.keysAdded&&s.keysAdded.length)p.noteTestKeys=(p.noteTestKeys||[]).filter(k=>!s.keysAdded.includes(k));
+  if(s.probs0){try{p.admission.problems=JSON.parse(s.probs0);}catch(e){}}
+  s.undone=true;save();
+  try{if(window.DW)DW.refresh(0);}catch(e){}
+  try{safetyCheck(p);}catch(e){}
+  try{pendTabLabel(p);}catch(e){}
+  try{cxSeen[p.id+'|draft']=(s.cx0||[]).slice();}catch(e){}
+  try{cmgTick(p);}catch(e){}
+  try{tsRefresh();const w=document.getElementById('txWrap');if(w&&window.TX&&typeof txPanel==='function')w.innerHTML=txPanel(p);}catch(e){}
+  try{render();}catch(e){}
+  hdToastOff();if(hd)hdClose();
+  toast('Heidi change undone — today’s note is back as it was.');
+}
+function hdToastOff(){const t=document.getElementById('hdToast');if(t){clearTimeout(t._h);t.remove();}}
+function hdActToast(msg){
+  hdToastOff();const t=document.createElement('div');t.id='hdToast';t.className='hdt no-print';
+  t.innerHTML=`<span>${esc(msg)}</span><button type="button" onclick="hdUndo()">Undo</button><a onclick="hdReview()" role="button" tabindex="0">Review Diff</a><button type="button" class="x" onclick="hdToastOff()" aria-label="Dismiss">✕</button>`;
+  document.body.appendChild(t);t._h=setTimeout(hdToastOff,15000);
+}
+function hdReview(){const L=hdLast;if(!L)return;hdToastOff();if(L.pid!==S.cur)selectP(L.pid);hdOpen(null,null,L.sum);}
+/* "🎙 Paste Heidi" on the Today's note toolbar: read the clipboard and merge it straight in; blocked / empty clipboard -> the paste window */
+async function hdQuick(){
+  if(!window.HEIDI){toast('Heidi import script did not load — reload the page.');return;}
+  const p=curP();if(!p){toast('Add or open a patient first.');return;}
+  let txt='';
+  try{if(navigator.clipboard&&navigator.clipboard.readText)txt=await Promise.race([navigator.clipboard.readText(),new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),15000))]);}catch(e){txt='';}
+  if(!txt||!String(txt).trim()){hdOpen();return;}
+  if(p.noteDraft&&p.noteDraft.editId){hdOpen(null,txt);return;}   // the window explains: save or cancel the open edit first
+  const clean=HEIDI.sanitize(txt),P=HEIDI.parse(clean.text);
+  if(P.freeText){hdOpen(null,txt);toast('The clipboard has no standard Heidi headings — check it here before merging.');return;}
+  const old=hdCurrent(p),res=HEIDI.merge(old,clean.text,{stamp:hdStamp(),match:typeof probMatch==='function'?probMatch:null});
+  if(!res.changed){toast('Everything in the clipboard dictation is already in today’s note.');return;}
+  const sum=hdCommit(p,res,old,'merge');sum.stripped=clean.stripped;
+  hdActToast(hdToast(sum)+(clean.stripped?' ('+clean.stripped+' markup symbols stripped)':''));
 }
 function hdToast(s){
   const a=[s.mode==='replace'?'Daily note replaced from Heidi':'Heidi merged into today’s note'];
@@ -5768,7 +5826,8 @@ function hdDone(s){
     ${li('Tests to review',s.tests.length?'added: '+s.tests.map(esc).join(', '):'no new ordered tests found')}
     ${li('Suggested consults',s.cx.length?s.cx.map(esc).join(', ')+' (see the top of Daily notes)':'none new')}
     ${li('Problems',probs?esc(probs):(window.CMG?'checked, no change':'no change'))}
-    </ul><div class="hdrow"><button class="pri" onclick="hdClose();if(typeof setTab==='function')setTab('notes')">Open Daily notes</button><button class="sm" onclick="hdClose()">Close</button></div></div>`;}
+    </ul>${s.before!=null?`<details class="hdd" open><summary>Before vs after <span class="badge red">removed / changed</span> <span class="badge grn">added</span></summary><div class="hddiffw"><div class="hddiff"><div class="hdh">Before (today's draft)</div><div class="hdh">After</div>${hdDiffRows(s.before,s.after)}</div></div></details>`:''}
+    <div class="hdrow"><button class="pri" onclick="hdClose();if(typeof setTab==='function')setTab('notes')">Open Daily notes</button>${hdLast&&hdLast.sum===s&&!s.undone?'<button class="sm" onclick="hdUndo()">Undo</button>':''}${s.undone?'<span class="mut">Undone.</span>':''}<button class="sm" onclick="hdClose()">Close</button></div></div>`;}
 </script>
 <script>try{render();}catch(e){console.warn("render",e);}</script>
 <script src="../../js/workflow-update.js?v=20261210q"></script>
