@@ -130,6 +130,7 @@
     covid: { label: "COVID-19", kw: ["COVID", "COVID-19", "SARS-CoV-2", "Paxlovid"] },
     inf: { label: "Infections by site", kw: ["sepsis", "septic shock", "necrotizing fasciitis", "abscess", "source control"] },
     cw: { label: "Choosing Wisely", kw: ["choosing wisely", "low-value test", "low-value imaging"] },
+    det: { label: "Early deterioration", kw: ["clinical deterioration", "deteriorating", "early warning score", "NEWS2", "MEWS", "rapid response", "failure to rescue", "nurse is worried"] },
     dx: { label: "Diagnosis check", kw: ["diagnostic error", "anchoring bias", "diagnostic uncertainty", "diagnosis check"] },
     ed: { label: "ED screen", kw: ["ED screen", "emergency department screen"] },
     hah: { label: "Hospital at Home", kw: ["hospital at home", "HaH", "virtual ward"] },

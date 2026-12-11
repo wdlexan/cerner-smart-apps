@@ -4,7 +4,7 @@
    A tab is only loaded the first time you open it, and stays loaded when you switch away. */
 
 // To add a tool: put its files in tools/<folder>/ and add a line here.
-const TOOL_V = "20261211b"; // bump this whenever a tool changes, so browsers do not show a stale cached tab
+const TOOL_V = "20261211c"; // bump this whenever a tool changes, so browsers do not show a stale cached tab
 const TOOLS = [
   { key: "today", label: "Today (what changed)", tags: "what changed daily trends vitals overnight summary", path: "tools/today/index.html" },
   { key: "plist", label: "Patient list (screenshot)", tags: "patient list screenshot excel spreadsheet rounding list census floor ward ocr", path: "tools/plist/index.html" },
@@ -44,6 +44,7 @@ const TOOLS = [
   { key: "onc",   label: "Oncology (common cancers)", tags: "oncology cancer myeloma plasmacytoma paraprotein light chains bladder urothelial bcg enfortumab melanoma braf ipilimumab head and neck oropharynx larynx tracheostomy laryngectomy kidney renal cell rcc cabozantinib belzutifan pancreas pancreatic folfirinox cholangitis leukemia leukaemia aml apl all cml cll lymphoma hodgkin dlbcl follicular mantle burkitt cns lymphoma car-t venetoclax rituximab r-chop leukostasis differentiation syndrome dic hlh lung nsclc sclc small cell breast colorectal colon rectal prostate metastatic palliative curative chemotherapy immunotherapy targeted egfr alk her2 adt abiraterone enzalutamide febrile neutropenia cord compression mscc hypercalcemia tumour lysis tls svc brain mets mascc emergencies", path: "tools/onc/index.html" },
   { key: "tox",   label: "Oncology toxicity", tags: "oncology toxicity chemotherapy immunotherapy cancer",    path: "tools/tox/index.html", keepHeader: true }, // its header holds the draft/version note
   { key: "watch", label: "Watch-ahead", tags: "watch ahead deterioration early warning",          path: "tools/watch/index.html", keepHeader: true }, // its header holds the draft/version note
+  { key: "det",   label: "Early deterioration (nurse escalation)", tags: "early deterioration clinical deterioration drift trend baseline news2 mews early warning rapid response failure to rescue nurse concern worried escalate escalation sbar watch review urgent beta blocker metoprolol heart rate blunted sepsis alternative icu transfer", path: "tools/deterioration/index.html" },
   { key: "bsab",  label: "CRS/ICANS (bispecific)", tags: "crs icans bispecific teclistamab myeloma cytokine release", path: "tools/bispecific/index.html" },
   { key: "ibd",   label: "IBD flowsheet (Crohn/UC)", tags: "ibd crohn colitis ulcerative asuc", path: "tools/ibd/index.html" },
   { key: "adrenal", label: "Adrenal insufficiency / stress-dose steroids", tags: "adrenal insufficiency adrenal crisis addison hydrocortisone stress dose steroids cortisol acth cosyntropin stim test dexamethasone fludrocortisone hpa axis steroid withdrawal checkpoint inhibitor hypophysitis myxedema coma refractory shock hyponatremia hyperkalemia hypoglycemia", path: "tools/adrenal/index.html" },
@@ -167,7 +168,7 @@ const GROUPS = [
   { name: "GI & endo", keys: ["liver", "sbo", "ibd", "dm", "adrenal", "edr"] },
   { name: "Infection", keys: ["abx", "abxmap", "hahabx", "inf", "covid", "fever", "fuo", "asplenia"] },
   { name: "Onc & heme", keys: ["onc", "tox", "bsab", "pc", "rbc", "smear", "g6pd", "sero"] },
-  { name: "Safety", keys: ["ddi", "supp", "deprx", "meds", "opioid", "withdrawal", "pain", "risk", "wound", "cw", "dx"] },
+  { name: "Safety", keys: ["det", "ddi", "supp", "deprx", "meds", "opioid", "withdrawal", "pain", "risk", "wound", "cw", "dx"] },
   { name: "Admit & discharge", keys: ["ed", "hah", "hip", "consult", "mobility", "discharge", "dcclinic", "forms"] }];
 const short = (label) => label.replace(/\s*\(.*?\)\s*/g, " ").trim();
 function buildNav() {

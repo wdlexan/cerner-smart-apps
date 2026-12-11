@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Early deterioration (nurse escalation)</title>
+  <style>
+    :root { --bg:#f5f7fa; --card:#fff; --ink:#1f2933; --muted:#5f6c7b; --accent:#0b6bcb; --line:#dde3ea;
+            --r-bg:#fde8e8; --r-ink:#9b1c1c; --a-bg:#fff1d6; --a-ink:#8a5200; --b-bg:#e3eefc; --b-ink:#0b4a99; --g-bg:#e4f4ea; --g-ink:#1d6b3a; --warn-bg:#fff4e5; --warn-line:#f0c27b; }
+    @media (prefers-color-scheme: dark) { :root { --bg:#111418; --card:#1a1f26; --ink:#e8edf2; --muted:#9aa7b5; --accent:#6aa9ff; --line:#2b333d;
+            --r-bg:#4a1d1d; --r-ink:#ffb3b3; --a-bg:#4a3511; --a-ink:#ffd38a; --b-bg:#14325c; --b-ink:#a9cdff; --g-bg:#16361f; --g-ink:#9be0b1; --warn-bg:#3a2e15; --warn-line:#6b5420; } }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); }
+    header { padding:14px 20px; border-bottom:1px solid var(--line); background:var(--card); }
+    header h1 { margin:0; font-size:19px; } header .sub { font-size:13px; color:var(--muted); margin-top:2px; }
+    main { max-width:980px; margin:16px auto 40px; padding:0 16px; display:grid; gap:14px; }
+    .banner { background:var(--warn-bg); border:1px solid var(--warn-line); border-radius:8px; padding:10px 14px; font-size:13px; }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:10px; font-size:13.5px; }
+    .card > summary { padding:10px 16px; font-weight:700; font-size:15px; cursor:pointer; display:flex; justify-content:space-between; gap:10px; }
+    .card > .body { padding:0 16px 14px; }
+    select, input, button, textarea { font:inherit; font-size:13px; padding:5px 8px; border:1px solid var(--line); border-radius:6px; background:var(--card); color:var(--ink); }
+    button { cursor:pointer; } button.primary { border-color:var(--accent); color:var(--accent); }
+    input[type=number] { width:78px; } input[type=text] { width:230px; }
+    input[type=checkbox] { padding:0; }
+    .row { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin:8px 0; }
+    .inl { display:inline-flex; gap:6px; align-items:center; }
+    .muted { color:var(--muted); } .err { color:var(--r-ink); }
+    .tiles { display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:10px; }
+    .tile { border-radius:10px; padding:10px 14px; border:1px solid var(--line); background:var(--card); }
+    .tile .k { font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.03em; }
+    .tile .big { font-size:24px; font-weight:700; margin:2px 0; }
+    .tile .s { font-size:12.5px; }
+    .t0 { background:var(--g-bg); color:var(--g-ink); } .t1 { background:var(--b-bg); color:var(--b-ink); } .t2 { background:var(--a-bg); color:var(--a-ink); } .t3 { background:var(--r-bg); color:var(--r-ink); }
+    .t0 .k, .t1 .k, .t2 .k, .t3 .k { color:inherit; opacity:.8; }
+    .alert { border-left:4px solid; border-radius:6px; padding:8px 12px; margin:6px 0; }
+    .alert b { margin-right:6px; }
+    .alert.action { background:var(--a-bg); color:var(--a-ink); } .alert.info { background:var(--b-bg); color:var(--b-ink); }
+    table { border-collapse:collapse; width:100%; font-size:13px; }
+    th, td { border-bottom:1px solid var(--line); padding:5px 8px; text-align:left; white-space:nowrap; }
+    th { color:var(--muted); font-weight:600; }
+    td.num { text-align:right; font-variant-numeric:tabular-nums; } td.wrap { white-space:normal; }
+    .scroll { overflow-x:auto; }
+    .chip { display:inline-block; padding:1px 8px; border-radius:10px; font-size:12px; font-weight:600; }
+    .c-yes { background:var(--g-bg); color:var(--g-ink); } .c-no { background:var(--r-bg); color:var(--r-ink); } .c-unknown { background:var(--a-bg); color:var(--a-ink); } .c-b { background:var(--b-bg); color:var(--b-ink); }
+    .verdict { border-radius:10px; padding:10px 14px; margin:10px 0 6px; } .verdict .big { font-size:18px; font-weight:700; }
+    .sgrid { display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:10px; } .spark { border:1px solid var(--line); border-radius:8px; padding:6px 10px; }
+    svg text { fill:var(--muted); font-size:10px; }
+    .cfg { display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:6px 14px; } .cfg label { display:flex; justify-content:space-between; gap:8px; align-items:center; } input.typed { border-color:var(--accent); font-weight:600; }
+    textarea { width:100%; min-height:200px; font:12.5px ui-monospace,Consolas,monospace; padding:8px; }
+    .src { font-size:12px; color:var(--muted); margin-top:8px; }
+    ul { margin:4px 0 8px 18px; padding:0; } li { margin:3px 0; }
+    @media print { .noprint { display:none; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Early deterioration: drift from this patient's own baseline</h1>
+    <div class="sub">For the nurse and the physician. Any cause, not only sepsis. Heart rate adjusted for beta-blockers and other rate-limiting drugs. Sorts into Watch, Review or Urgent and drafts the SBAR. Read-only.</div>
+  </header>
+  <main>
+    <div class="banner"><b>Decision-support draft. It orders and sends nothing, and "no flag" never means safe.</b> The rules and numbers were written by Claude (NEWS2 scoring from the RCP 2017 chart, the rest are working thresholds you can edit under Method and limits) and have <b>not been validated on patients</b>. Check them against your unit's escalation policy. A nurse who is worried should always be able to go up a level. Use made-up patients until Island Health has approved real use.</div>
+
+    <details class="card" open>
+      <summary><span>Patient and situation</span><span class="muted" id="ptsum"></span></summary>
+      <div class="body">
+        <div id="pstatus" class="muted">Open from Cerner to read the chart, or pick a made-up patient:</div>
+        <div class="row"><select id="testsel"><option value="">Made-up patient…</option></select><button id="clear" hidden>Clear</button>
+          <label class="inl">Patient / bed <input type="text" id="ptlabel" placeholder="e.g. 81 M, 4 West bed 12"></label></div>
+        <div id="errs" class="err" style="font-size:12.5px"></div>
+        <div class="row"><b>Nurse:</b>
+          <label class="inl"><input type="checkbox" id="concern"> Nurse is worried</label>
+          <label class="inl">because <select id="concernWhy"><option value="">(no reason given)</option><option>breathing faster or working harder</option><option>more restless or drowsy</option><option>looks unwell: grey, clammy or sweaty</option><option>not making sense, new confusion</option><option>pain or distress not settling</option><option>just a gut feeling</option></select></label>
+          <label class="inl"><input type="checkbox" id="newconf"> New confusion or less alert than usual</label>
+        </div>
+        <div class="row"><b>Heart rate is blunted by:</b>
+          <label class="inl"><input type="checkbox" id="f-bb"> Beta-blocker</label>
+          <label class="inl"><input type="checkbox" id="f-dilt"> Diltiazem / verapamil</label>
+          <label class="inl"><input type="checkbox" id="f-dig"> Digoxin</label>
+          <label class="inl"><input type="checkbox" id="f-amio"> Amiodarone</label>
+          <label class="inl"><input type="checkbox" id="f-paced"> Pacemaker</label>
+          <span class="muted">(ticked from the chart when found)</span>
+        </div>
+        <div class="row"><label class="inl">SpO2 target <select id="target"><option value="s1">Usual (aim 96% or more)</option><option value="s2">Lower target 88-92% (risk of high CO2, ordered by a clinician)</option></select></label></div>
+        <div id="copdwarn" class="alert action" hidden><b>COPD is on the problem list.</b>If this patient has a prescribed lower oxygen target (88-92%), change "SpO2 target" above, or a normal saturation will score as dangerous.</div>
+      </div>
+    </details>
+
+    <details class="card" open>
+      <summary><span>Vital signs</span><span class="muted">chart plus anything you add</span></summary>
+      <div class="body">
+        <div class="row noprint"><b>Add a set:</b>
+          <label class="inl">hours ago <input type="number" id="v-ago" value="0" min="0" step="0.5"></label>
+          <label class="inl">HR <input type="number" id="v-hr"></label><label class="inl">SBP <input type="number" id="v-sbp"></label><label class="inl">RR <input type="number" id="v-rr"></label>
+          <label class="inl">SpO2 <input type="number" id="v-spo2"></label><label class="inl">O2 L/min <input type="number" id="v-o2" step="0.5" placeholder="0 = air"></label><label class="inl">Temp <input type="number" id="v-temp" step="0.1"></label>
+          <button id="addv" class="primary">Add</button></div>
+        <div id="vlist"></div>
+        <div id="latest"></div>
+      </div>
+    </details>
+
+    <div class="tiles" id="tiles"></div>
+
+    <details class="card" open><summary><span>What changed</span><span class="muted" id="flagsum"></span></summary><div class="body" id="flags"></div></details>
+    <details class="card" open><summary><span>Trends against own baseline (72 h)</span></summary><div class="body" id="trend"></div></details>
+    <details class="card" open><summary><span>What to do now</span><span class="muted" id="tiersum"></span></summary><div class="body" id="steps"></div></details>
+    <details class="card" open><summary><span>Message to the physician (SBAR)</span></summary><div class="body"><textarea id="sbar"></textarea><div class="row"><button id="copysbar" class="primary">Copy</button><span class="muted">Edit before sending. Nothing is sent from here: paste into your secure messaging, or phone for Urgent.</span></div></div></details>
+    <details class="card"><summary><span>Note draft</span></summary><div class="body"><textarea id="note" style="min-height:120px"></textarea><div class="row"><button id="copy" class="primary">Copy</button><span class="muted">Edit before pasting. Nothing is saved.</span></div></div></details>
+
+    <details class="card">
+      <summary><span>Method and limits</span><span class="muted">how it decides, and what to change</span></summary>
+      <div class="body">
+        <h3 style="font-size:14px">How it decides</h3>
+        <ul>
+          <li><b>Own baseline.</b> The median of this patient's readings from 12 to 72 hours ago. A rise in breathing rate or a fall in BP is judged against that, so a "normal" number that is a big change for this patient still counts.</li>
+          <li><b>NEWS2</b> now and about 12 hours ago, with the lower-target SpO2 scale when you choose it. A single parameter scoring 3, a total of 5-6, or a rise of 3 or more in 12 hours means Review; 7 or more means Urgent.</li>
+          <li><b>Rate-limiting drugs.</b> On a beta-blocker, diltiazem/verapamil, digoxin, amiodarone or with a pacemaker, a smaller heart-rate rise counts (default 20 instead of 30), a rate of 100 or more counts, and the note reminds you the shock index is unreliable.</li>
+          <li><b>Tier.</b> Urgent = any red flag or NEWS2 7+. Review = a review-level finding, 3 drift signs together, or nurse concern plus one drift sign. Watch = one drift sign, nurse concern alone, or NEWS2 3-4.</li>
+          <li><b>Nurse concern</b> is an input, not an afterthought: it moves a single drift sign up to Review.</li>
+        </ul>
+        <h3 style="font-size:14px">Not included yet</h3>
+        <ul><li>Urine output, glucose, pain scores, new arrhythmia on telemetry, the nursing notes, bleeding, and patient-specific limits set by the physician (e.g. "call if SBP under 100").</li>
+          <li>Sending the message (Teams or paging) and the acknowledgement timer. Today the SBAR is copied by hand.</li>
+          <li>Any check that these thresholds work. Before nurses rely on it: run it on past patients who went to ICU or had a rapid response, then in silent mode on one ward, and look at the false alarms.</li></ul>
+        <h3 style="font-size:14px">Thresholds <button id="cfgreset" class="noprint">Reset all</button></h3>
+        <div class="muted" style="margin-bottom:6px">Changes are kept in this browser only. A blue outline means you changed it.</div>
+        <div id="cfg"></div>
+      </div>
+    </details>
+
+    <div class="src">Sources: Royal College of Physicians, National Early Warning Score 2 (2017); the beta-blocker and rate-limiting drug adjustment, the baseline window and the tier rules are working thresholds written for this prototype, not published rules. Evidence context: Cochrane review of early warning and rapid response systems (McGaughey 2021, low-certainty evidence); CONCERN cluster-randomized trial of nurse-concern signals (Nature Medicine 2025).</div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/fhirclient@2.5.2/build/fhir-client.js"></script>
+  <script src="rules.js?v=20261211c"></script>
+  <script src="chart.js?v=20261211c"></script>
+  <script src="samples.js?v=20261211c"></script>
+  <script src="app.js?v=20261211c"></script>
+  <script src="../../subtabs.js?v=20261121f"></script>
+  <script>SubTabs.mount({ store: "det", top: ["#tiles"], tabs: [
+      {"key": "assess", "label": "Assess", "match": ["Patient and situation", "Vital signs"]},
+      {"key": "flags", "label": "What changed", "match": ["What changed", "Trends against own baseline"]},
+      {"key": "act", "label": "What to do", "match": ["What to do now", "Message to the physician", "Note draft"]},
+      {"key": "method", "label": "Method and limits", "match": ["Method and limits"]}] });</script>
+<script src="../../js/return-pill.js?v=20261204a"></script>
+<script src="../../js/tk-note-bridge.js?v=20261209r"></script>
+</body>
+</html>
