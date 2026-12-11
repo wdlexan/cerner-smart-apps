@@ -205,7 +205,8 @@ table.mt tr.mchg td{background:#fdecea}
 .frmbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px}.frmg{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px}.frmf{display:flex;flex-direction:column;font-size:12px;gap:2px}.frmf.w{grid-column:1/-1}.frmprint{display:none}
 @media print{body.frmp>*:not(#frmModal){display:none!important}body.frmp #frmModal{position:static;background:none;padding:0;display:block;overflow:visible}body.frmp .frmbox{width:auto;padding:0;border-radius:0}.frmnoprint{display:none!important}.frmprint{display:block!important;font:10.5px/1.3 Arial,sans-serif;color:#000}.frmprint h1{font-size:15px;margin:0 0 2px}.frmprint h2{font-size:11.5px;margin:6px 0 2px;border-bottom:1px solid #444}.frmgrid{display:grid;grid-template-columns:1fr 1fr;gap:2px 14px}.frmgrid .c2{grid-column:1/-1}.frmsub{font-size:11px}.frmsig{margin-top:18px}.frmban{display:none!important}}
 .revpill{display:inline-block;font-size:12px;padding:1px 8px;border:1px solid #9bb;border-radius:10px;cursor:pointer;white-space:nowrap}.revpill.on{background:var(--grnbg);color:var(--grn);border-color:var(--grn);font-weight:600}.revdone>summary{background:#1e6b3a!important}
-@media print{.revpill,#revMenu,#revToast,#revConfetti{display:none!important}}
+@media print{.revpill,.notepill,#revMenu,#revToast,#revConfetti{display:none!important}}
+.lpills{display:flex;gap:4px;align-items:center;flex-wrap:wrap}.notepill{display:inline-block;font-size:12px;padding:1px 8px;border:1px solid #9bb;border-radius:10px;white-space:nowrap;cursor:default;color:var(--mut)}.notepill.saved{background:var(--grnbg);color:var(--grn);border-color:var(--grn);font-weight:600}.notepill.draft{background:var(--ambbg);color:var(--amb);border-color:var(--amb);font-weight:600}
 body.al-nohl .sh-ed mark{background:transparent!important}
 body.al-1 #mdlUrgent,body.al-1 #umacPill{display:none!important}
 #alWrap{display:inline-flex;align-items:center;gap:5px}.alseg{display:inline-flex}.alseg button{font-size:12px;padding:2px 8px;border-radius:0;margin-left:-1px}.alseg button:first-child{border-radius:5px 0 0 5px;margin-left:0}.alseg button:last-child{border-radius:0 5px 5px 0}.alseg button.on{background:#fff;color:#1d2433;font-weight:700}
@@ -3168,7 +3169,7 @@ function listView(){famSyncAll();const t=todayStr(),we=S.settings.weekEnd;S.pati
     return `<tbody><tr>
       <td><b>${esc(r.location||'—')}</b></td>
       <td>${esc(r.age)}${r.sex?' '+esc(r.sex):''}</td>
-      <td><label class="lseen no-print" title="Seen today (resets tomorrow)"><input type="checkbox" data-seen ${p.seenOn===todayStr()?'checked':''} onchange="listSeen('${p.id}',this.checked)"> Seen</label><a href="#" onclick="listOpenP('${p.id}');return false"><b>${esc(r.name||'Unnamed')}</b></a> <button type="button" class="hd-mic no-print" title="Paste Heidi dictation for this patient" aria-label="Paste Heidi dictation" onclick="hdOpen('${p.id}')">🎙</button>${r.mrn?`<div class="mut">${esc(r.mrn)}</div>`:''}<div>${revPill(p)}</div></td>
+      <td><label class="lseen no-print" title="Seen today (resets tomorrow)"><input type="checkbox" data-seen ${p.seenOn===todayStr()?'checked':''} onchange="listSeen('${p.id}',this.checked)"> Seen</label><a href="#" onclick="listOpenP('${p.id}');return false"><b>${esc(r.name||'Unnamed')}</b></a> <button type="button" class="hd-mic no-print" title="Paste Heidi dictation for this patient" aria-label="Paste Heidi dictation" onclick="hdOpen('${p.id}')">🎙</button>${r.mrn?`<div class="mut">${esc(r.mrn)}</div>`:''}<div class="lpills">${revPill(p)}${notePill(p)}</div></td>
       <td class="lacu">${acuBadge(p)}</td>
       <td class="lrn">${nurseCell(p)}</td>
       <td class="lcon no-print">${contactCell(p)}</td>
@@ -5749,6 +5750,7 @@ function hdCommit(p,res,oldText,mode){
   sum.fired=after.dw.filter(x=>!before.dw.includes(x));sum.cleared=before.dw.filter(x=>!after.dw.includes(x));sum.nowDw=after.dw.length;
   sum.cx=after.cx.filter(x=>!before.cx.includes(x));sum.cx0=before.cx;
   sum.pendAdded=(p.pending||[]).slice(pl);sum.keysAdded=(p.noteTestKeys||[]).slice(kl);sum.probs0=sum.sp&&sum.sp.changed?probs0:null;
+  try{notePillRefresh(p.id);}catch(e){}
   try{render();}catch(e){}
   hdLast={pid:p.id,sum};
   return sum;
@@ -5780,6 +5782,7 @@ function hdUndo(){
   try{cxSeen[p.id+'|draft']=(s.cx0||[]).slice();}catch(e){}
   try{cmgTick(p);}catch(e){}
   try{tsRefresh();const w=document.getElementById('txWrap');if(w&&window.TX&&typeof txPanel==='function')w.innerHTML=txPanel(p);}catch(e){}
+  try{notePillRefresh(p.id);}catch(e){}
   try{render();}catch(e){}
   hdToastOff();if(hd)hdClose();
   toast('Heidi change undone — today’s note is back as it was.');
@@ -5828,6 +5831,28 @@ function hdDone(s){
     ${li('Problems',probs?esc(probs):(window.CMG?'checked, no change':'no change'))}
     </ul>${s.before!=null?`<details class="hdd" open><summary>Before vs after <span class="badge red">removed / changed</span> <span class="badge grn">added</span></summary><div class="hddiffw"><div class="hddiff"><div class="hdh">Before (today's draft)</div><div class="hdh">After</div>${hdDiffRows(s.before,s.after)}</div></div></details>`:''}
     <div class="hdrow"><button class="pri" onclick="hdClose();if(typeof setTab==='function')setTab('notes')">Open Daily notes</button>${hdLast&&hdLast.sum===s&&!s.undone?'<button class="sm" onclick="hdUndo()">Undo</button>':''}${s.undone?'<span class="mut">Undone.</span>':''}<button class="sm" onclick="hdClose()">Close</button></div></div>`;}
+
+/* ---- Daily-note status pill in the Patient list's Patient cell, next to "✓ Reviewed": ☐ Empty / ◐ Draft / ✓ Saved (a note for today in p.notes[]) ----
+   Saved = a saved note dated today. Draft = no saved note today but today's draft has text (a saved note open for editing, or text carried forward and not yet touched, does not count). Status only: clicks stay on the pill. */
+const NOTE_ST={empty:['☐','Empty'],draft:['◐','Draft'],saved:['✓','Saved']};
+function noteState(p,live){
+  const t=todayStr(),d=p.noteDraft||{};
+  if((p.notes||[]).some(n=>n.date===t))return 'saved';
+  if(d.editId)return 'empty';
+  const txt=live!=null?live:d.text;
+  if(!String(txt||'').trim())return 'empty';
+  if(live==null&&d.autoFrom&&d.text===d.autoText)return 'empty';
+  return 'draft';}
+const noteTitle=st=>'Daily note status: '+NOTE_ST[st][1];
+function notePill(p){const st=noteState(p);return `<span class="notepill no-print ${st}" data-notepill="${esc(p.id)}" role="img" title="${noteTitle(st)}" aria-label="${noteTitle(st)}" onclick="event.stopPropagation()">${NOTE_ST[st][0]} Note</span>`;}
+function notePillRefresh(pid,live){
+  document.querySelectorAll('[data-notepill]').forEach(el=>{
+    if(pid&&el.dataset.notepill!==pid)return;const p=S.patients.find(x=>x.id===el.dataset.notepill);if(!p)return;
+    const st=noteState(p,pid&&live!=null?live:null);
+    el.className='notepill no-print '+st;el.textContent=NOTE_ST[st][0]+' Note';el.title=noteTitle(st);el.setAttribute('aria-label',noteTitle(st));});}
+document.addEventListener('input',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.b==='noteDraft.text'){const p=curP();if(p)notePillRefresh(p.id,t.value);}});
+document.addEventListener('paste',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.b==='noteDraft.text')setTimeout(()=>{const p=curP();if(p)notePillRefresh(p.id,t.value);},0);});
+{const _addNote=addNote;addNote=function(){const r=_addNote.apply(this,arguments);try{notePillRefresh();}catch(e){}return r;};}
 </script>
 <script>try{render();}catch(e){console.warn("render",e);}</script>
 <script src="../../js/workflow-update.js?v=20261210q"></script>
