@@ -40,7 +40,7 @@
   const KEEP = "\u0001", KEEP_END = "\u0002";
   /* One line -> { t: clean text (null = line dropped), n: markup characters removed }. Characters that are only normalised
      (smart quotes, odd spaces, arrows) are not counted; only Markdown / HTML markup is. */
-  function sanLine(raw) {
+  function sanLine(raw, plain) {   // plain = the "Copy All" mode: keep the spacing inside a line and never treat a leading ">" as a quote
     let s = String(raw == null ? "" : raw), n = 0; const keep = [];
     s = s.replace(/[\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]/g, " ").replace(/[\u200B-\u200D\u2060\uFEFF]/g, "")
       .replace(/[\u2018\u2019\u201A\u2032]/g, "'").replace(/[\u201C\u201D\u201E\u2033]/g, '"').replace(/[\u2013\u2014\u2212]/g, "-").replace(/\u2026/g, "...")
@@ -54,7 +54,7 @@
       cut(/^\s*\|\s*/, ""); cut(/\s*\|\s*$/, ""); s = s.replace(/\s*\|\s*/g, " | ");
     }
     cut(/^\s*(?:[-*_]\s*){3,}$/, "");                                                 // horizontal rule
-    cut(/^\s*>+\s?/, "");                                                             // quote
+    if (!plain) cut(/^\s*>+\s?/, "");                                                 // quote
     s = s.replace(/^\s+/, "");
     const hm = /^(#{1,6})\s+(.*)$/.exec(s);                                           // "## Subjective" loses the hashes; "## Family meeting" becomes the note's own "# Family meeting" heading
     if (hm) { if (HEIDI.knownSection(hm[2])) cut(/^#{1,6}\s+/, ""); else if (hm[1].length >= 2) cut(/^#{2,6}\s+/, "# "); }
@@ -73,7 +73,8 @@
     cut(/<\/?(?:b|i|u|strong|em|br|p|div|span|ul|ol|li|h[1-6])\b[^>]*>/gi, "");
     cut(/\\$/, "");
     s = s.replace(new RegExp(KEEP + "(\\d+)" + KEEP_END, "g"), (m, i) => keep[+i]);
-    s = s.replace(/ {2,}/g, " ").replace(/\s+$/, "");
+    if (!plain) s = s.replace(/ {2,}/g, " ");
+    s = s.replace(/\s+$/, "");
     if (keepIndent) s = IND + s.replace(/^\s+/, "");
     return { t: s, n };
   }
@@ -82,6 +83,21 @@
     let n = 0; const out = [];
     String(text == null ? "" : text).replace(/\r\n?/g, "\n").split("\n").forEach((l) => { const r = sanLine(l); n += r.n; if (r.t !== null) out.push(r.t); });
     return { text: out.join("\n").replace(/\n{3,}/g, "\n\n").replace(/^\n+|\n+$/g, ""), stripped: n };
+  };
+
+  /* plainText(text) -> strict plain text for pasting into PowerChart ("Copy All"). Unlike sanitize it keeps the note exactly as laid out:
+     every line, blank line and indent (S:/O:/A:/P: rows, plan continuation lines), "# Problem:" headings, [__] blanks and the
+     Hospital day / Code status / Allergies lines. Only markup is removed (**, ##, bullet / dash prefixes, backticks, emphasis, links, HTML)
+     and smart quotes / odd spaces / arrows are normalised. Empty or whitespace-only input gives "". */
+  HEIDI.plainText = function (text) {
+    const out = [];
+    String(text == null ? "" : text).replace(/\r\n?/g, "\n").split("\n").forEach((l) => {
+      const m = /^([ \t]*)(.*)$/.exec(l), ind = m[1].replace(/\t/g, "  "), h = /^# (?!#)(\S.*)$/.exec(m[2]);   // a single "# " line is the note's own problem heading: keep the hash
+      const r = sanLine(h ? h[1] : m[2], true); if (r.t === null) return;
+      const t = (h ? "# " : "") + r.t.replace(/^\s+/, "");
+      out.push(t.trim() ? ind + t.replace(/\s+$/, "") : "");
+    });
+    return out.join("\n").replace(/^\n+|\n+$/g, "");
   };
 
   /* ---------- parser ---------- */

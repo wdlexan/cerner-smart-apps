@@ -189,6 +189,30 @@ t("replace leaves the note alone when Heidi text has nothing usable", () => {
   assert.strictEqual(r.text, NOTE); assert.strictEqual(r.changed, false);
 });
 
+/* ---- plainText (Copy All) ---- */
+t("plainText keeps layout: headings, indents, blanks, [__] and baseline lines", () => {
+  const note = ["Hospital day 3", "Code status: MOST M2", "Allergies: penicillin", "", "# CHF:", "  S: no orthopnea", "  O: wt [__] kg  Cr 120", "  A: CHF (POA)", "  P: Furosemide 40 mg IV BID", "     Daily weights", "", "# Delirium:", "  S:", "  P: [__]"].join("\n");
+  assert.strictEqual(H.plainText(note), note);
+});
+t("plainText strips markdown, bullets, backticks and normalises quotes / spaces", () => {
+  const r = H.plainText("## **Plan**\n- **Hold** `lisinopril` for AKI\n* \u201CBetter\u201D\u00A0today \u2192 home\n  - nested bullet\n__bold__ and _it_ and [link](http://x.y)\n---");
+  assert.strictEqual(r, ["Plan", "Hold lisinopril for AKI", "\"Better\" today -> home", "  nested bullet", "bold and it and link"].join("\n"));
+  assert.ok(!/[*`#]|\u201C|\u00A0|\]\(/.test(r));
+});
+t("plainText keeps '# Problem:' hashes, inner spacing and a leading >= sign", () => {
+  assert.strictEqual(H.plainText("# **AKI**:\n  O: Cr 150    (was 90)\n>= 2 episodes\n> 48 h"), "# AKI:\n  O: Cr 150    (was 90)\n>= 2 episodes\n> 48 h");
+});
+t("plainText of empty / blank text is empty and trims outer blank lines only", () => {
+  assert.strictEqual(H.plainText(""), ""); assert.strictEqual(H.plainText(null), ""); assert.strictEqual(H.plainText("  \n\t\n \n"), "");
+  assert.strictEqual(H.plainText("\n\nA\n\n\nB\n\n"), "A\n\n\nB");
+  assert.strictEqual(H.plainText("a\r\nb\rc"), "a\nb\nc");
+});
+t("plainText is stable on a sanitised note and on SOAP.ensure output", () => {
+  const note = SOAP.ensure("# CAP (day 3):\n  P: Ceftriaxone");
+  assert.strictEqual(H.plainText(note), note.replace(/[ \t]+(?=\n|$)/g, "").replace(/\s+$/, ""));   // only trailing blanks are trimmed
+  assert.strictEqual(H.plainText(H.plainText(RAW)), H.plainText(RAW));
+});
+
 /* ---- diff ---- */
 t("diff pairs changed lines and flags baseline lines", () => {
   const rows = H.diff("Code status: MOST M2\nA\nB", "Code status: MOST M2\nA\nC\nD");

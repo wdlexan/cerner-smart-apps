@@ -227,7 +227,7 @@ body.al-1 #mdlUrgent,body.al-1 #umacPill{display:none!important}
 <script src="../../js/consult-threads.js?v=20261204y"></script>
 <script src="../../js/consult-request.js?v=20261205c"></script>
 <script src="../../js/soap-scaffold.js?v=20261204p"></script>
-<script src="../../js/heidi-import.js?v=20261211b"></script>
+<script src="../../js/heidi-import.js?v=20261211f"></script>
 <script src="../../js/exam-bridge.js?v=20261204l"></script>
 <script src="../../js/diagnostic-timeout.js?v=20261204m"></script>
 <script src="../dx/dx.js?v=20261204v"></script>
@@ -2230,7 +2230,7 @@ notes(p){autoDraft(p);famCarry(p);const d=p.noteDraft;const sorted=p.notes.map((
   return consultSuggestBox(p)+sec('Today’s note'+neBtn(p),`<div id="neCard" class="${neMin(p)?'ne-min':''}"><div class="phead ne-hide"><label class="mut">Date ${B('noteDraft.date',d.date,'','date')}</label><button class="sm" onclick="soapTemplate()">Insert SOAP + problem list</button><button class="sm" onclick="soapAdd()" title="Add missing S: / O: / A: / P: lines under every # Problem heading (Alt+S). Filled text is never changed.">+ SOAP</button><button class="sm" onclick="hdQuick()" title="Reads the clipboard: a Heidi dictation is cleaned and merged into today's note straight away (with Undo and Review Diff). If the clipboard is blocked or empty, the paste window opens instead.">🎙 Paste Heidi</button><button class="sm" onclick="soapClean()" title="Remove empty S/O/A/P lines (and fully empty SOAP blocks). Also happens automatically on save, copy and export.">Clean Empty SOAP</button><button class="sm" onclick="soapCopy()" title="Copy the note with empty SOAP lines removed">📋 Copy note</button><button class="sm" onclick="dtoOpen()" title="Cognitive debiasing check: fresh-eyes re-frame, discordant findings, must-not-miss mimics, actions">⏸ Diagnostic Time-Out</button><span class="dtoTb">${dtoBadge(p)}</span><button class="sm" onclick="examOpen()" title="Open the Physical Exam tab for this patient; Insert into Daily Note brings the exam back here (Alt+P)">🩺 Exam</button><button class="sm" onclick="insert24h()" title="Prepends an Overnight / 24h Changes summary: new fever, Hb drop, Cr rise, new O2, medication changes">Insert 24h Changes</button><button class="sm" onclick="genSignout()" title="Drafts If / Then contingencies from the problems, labs and Watch for list and copies the hand-off block">Generate Sign-Out</button><button class="sm" onclick="draftFromLast()" title="Draft today's note from the last saved note: yesterday's numbers with today's labs, yesterday's plan as things to check">✨ Draft from last note</button><button class="sm" onclick="carryForward()">Copy last note forward</button>${famBox(p)}${p.watch.length?`<button class="sm" onclick="watchToNote()" title="Add the Watch for items (${p.watch.length}) to this note">+ Watch-for list (${p.watch.length})</button>`:''}</div>
       ${d.autoFrom&&d.text===d.autoText?'<div class="mut ne-hide" style="margin-top:6px;font-size:12.5px">✨ Drafted from the last note — yesterday\'s numbers carried forward (→ __ = today\'s value to fill in), yesterday\'s plan as things to check. Edit every line before saving.</div>':''}${tplBar(p)}${vsStrip(p)}<textarea class="ne-hide" data-b="noteDraft.text" rows="14" style="margin-top:6px" placeholder="S / O / A&P …">${esc(d.text)}</textarea><div id="tsWrap">${tsPanel(p)}</div><div id="txWrap">${window.TX?txPanel(p):''}</div>
       <label class="f ne-hide" style="margin-top:6px">One line for the hospital course (used in handover and discharge summary)${B('noteDraft.course',d.course,'e.g. Febrile overnight; switched ceftriaxone → pip-tazo; CT shows small effusion','text','','style="width:100%"')}</label>
-      <div class="actions ne-hide">${d.editId&&p.notes.some(n=>n.id===d.editId)?`<button class="pri" onclick="addNote()">Update note</button><button onclick="cancelEdit()">Cancel edit</button><span class="mut">Editing the saved note from ${esc(d.date)}</span>`:'<button class="pri" onclick="addNote()">Save note</button>'}</div></div>`)
+      <div class="actions ne-hide">${d.editId&&p.notes.some(n=>n.id===d.editId)?`<button class="pri" onclick="addNote()">Update note</button><button onclick="cancelEdit()">Cancel edit</button><button type="button" class="sm" id="copyAllBtn" onmousedown="event.preventDefault()" onclick="copyAllNote(this)" title="Copy daily note to clipboard" aria-label="Copy daily note to clipboard">Copy All</button><span class="mut">Editing the saved note from ${esc(d.date)}</span>`:`<button class="pri" onclick="addNote()">Save note</button><button type="button" class="sm" id="copyAllBtn" onmousedown="event.preventDefault()" onclick="copyAllNote(this)" title="Copy daily note to clipboard" aria-label="Copy daily note to clipboard">Copy All</button>`}</div></div>`)
   +sec(`Saved notes (${p.notes.length})`,sorted.map(({n,i})=>`<div class="note"><div class="phead">${L('notes',i,'date',n.date,'','date','','data-r="1"')}<b>${p.admitDate?'Hospital day '+(diff(p.admitDate,n.date)+1):''}</b><span style="flex:1"></span><span class="mut" style="font-size:12px">${n.edited?'edited '+new Date(n.edited).toLocaleString('en-CA',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})+' · ':''}changes save as you type</span><button class="sm" onclick="editNote(${i})">✎ Edit</button>${X('notes',i)}</div>
       ${LT('notes',i,'text',n.text,'',5)}${L('notes',i,'course',n.course,'Hospital course line','text','','style="width:100%;margin-top:4px"')}</div>`).join('')||'<div class="mut">No saved notes yet.</div>');
 },
@@ -5643,6 +5643,24 @@ function qiReport(p){if(curP()!==p)return;const L=[],add=(t,a)=>{(a||[]).forEach
 let hd=null,hdLastMode='merge',hdT=null;
 const hdP=()=>hd&&S.patients.find(x=>x.id===hd.pid);
 const hdStamp=()=>{const d=new Date();return d.toLocaleString('en-US',{month:'short',day:'numeric'})+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');};
+/* "Copy All" beside Save note: the whole daily note (the open draft, or the saved note being edited, which lives in the same box) as strict plain text for PowerChart.
+   Read-only: no save(), no render(), no localStorage write; mousedown is cancelled on the button so the cursor stays in the note. */
+function copyAllFlash(b,m){if(!b)return;if(b.dataset.l==null)b.dataset.l=b.textContent;b.textContent=m;clearTimeout(b._h);b._h=setTimeout(()=>{b.textContent=b.dataset.l;delete b.dataset.l;},1600);}
+async function copyAllWrite(t){
+  try{if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(t);return true;}}catch(e){}
+  const prev=document.activeElement,ss=prev&&prev.selectionStart,se=prev&&prev.selectionEnd,a=document.createElement('textarea');
+  a.value=t;a.setAttribute('readonly','');a.style.cssText='position:fixed;top:0;left:-9999px;opacity:0';document.body.appendChild(a);a.select();a.setSelectionRange(0,t.length);
+  let ok=false;try{ok=document.execCommand('copy');}catch(_){}a.remove();
+  if(prev&&prev!==document.body&&prev.focus){try{prev.focus({preventScroll:true});if(typeof ss==='number'&&prev.setSelectionRange)prev.setSelectionRange(ss,se);}catch(_){}}
+  return ok;
+}
+async function copyAllNote(btn){
+  const p=curP();if(!p){toast('Open a patient first.');return;}
+  const raw=hdCurrent(p),t=window.HEIDI?HEIDI.plainText(raw):String(raw||'').replace(/\r\n?/g,'\n').trim();
+  if(!t.trim()){copyAllFlash(btn,'Nothing to copy');return;}
+  const ok=await copyAllWrite(t);
+  if(ok)copyAllFlash(btn,'✓ Copied');else toast('Copy was blocked by the browser — click in the note, press Ctrl+A then Ctrl+C.');
+}
 function hdCurrent(p){const ta=document.querySelector('[data-b="noteDraft.text"]');return ta&&ta.isConnected&&curP()===p?ta.value:((p.noteDraft&&p.noteDraft.text)||'');}
 function hdOpen(id,prefill,review){
   if(!window.HEIDI){toast('Heidi import script did not load — reload the page.');return;}
