@@ -179,7 +179,24 @@
         "- Hold oral targeted/cytotoxic systemic therapies on admission and review with Medical Oncology",
         "- Consider indwelling tunneled peritoneal catheter placement if ascites reaccumulates rapidly",
         "- Prescribe VTE prophylaxis unless contraindicated",
-        "- Review MOST status and involve Palliative Care early for symptom and goals-of-care support"].join("\n") }
+        "- Review MOST status and involve Palliative Care early for symptom and goals-of-care support"].join("\n") },
+    { id: "palliative_eol_guide", title: "South Island Palliative & EOL Guide", label: "South Island Palliative & EOL Guide", category: "Palliative / Discharge",
+      keywords: ["palliative", "palliative care", "end of life", "end-of-life", "eol", "hospice", "comfort care", "plan p", "most m1", "most m2"],
+      negationAware: true,   // "no palliative ...", "rule out ..." do not match
+      planOnly: true,        // a reference card, no [__] blanks to fill
+      body: [
+        "- Scope: life-limiting illness only; specialty palliative care does not see chronic pain or symptoms without a life-limiting diagnosis",
+        "- Consult: RJH / VGH / SPH via switchboard, 24/7 on call; CPOE referral at RJH and VGH; PORT at RJH / VGH for isolation, poverty, housing insecurity, substance use or mental health barriers",
+        "- Plan P: Pharmacare Plan P with the unit fax number, 24h business-day fax approval; send Plan P + injectable Rx at least 24h before discharge",
+        "- PRT (Palliative Response Team): 24/7 nurse + counsellor + drug kit + MD on call; MOST M3 or less with home care nursing involved; Saanich Peninsula to the bottom of the Malahat to Westshore, excluding Sooke; about 3-5 day crisis stabilization",
+        "- Community can do: continuous SC infusions, home O2, outpatient paracentesis / thoracentesis / transfusion within about 1 week",
+        "- Community cannot do: IV fluids, IV meds or central lines (Hospital at Home is the exception, as inpatients); urgent imaging or labs for MOST C2 acute care; 24/7 in-home nursing",
+        "- Prognosis 6-12 mo: Plan P with unit fax number, CPOE Nursing Communication to CHS with diagnosis + follow-up timeframe, update MOST",
+        "- Hospice / PCU / LTC (3 mo or less, MOST M1 / M2): Hospice Bed Request package, MRP completes the Referral form only and CNL completes the rest; Victoria Hospice at RJH 18 beds (discharge summary + transfer med rec, no MD-to-MD handover); Ayre Manor Sooke 2 beds, Dr. Tracy Forsberg 250-642-6761; Saanich Peninsula PCU via PCU CNL (after hours / weekend CSO); prognosis over 3 months: early LTC liaison",
+        "- Home EOL: Community EOL Order Set (NUA faxes home care nurse + community pharmacy), still send a duplicate Rx; Plan P + injectables at least 24h pre-discharge (urgent: hospital pharmacy pass syringes + inpatient nurse SC line start); Expected Death in the Home form; printed MOST from PowerChart",
+        "- Greater Victoria and Peninsula excluding Sooke: CPOE Nursing Communication for CHS in-home visit within 24h + Victoria Hospice referral / Consent to Contact 250-370-8715",
+        "- Sooke: CPOE Nursing Communication for CHS in-home visit within 24h + direct MD-to-MD referral to Sooke Family Physician Group via Dr. Tracy Forsberg 250-642-6761",
+        "- Remainder of Island: contact South Island Inpatient On-Call Palliative Care"].join("\n") }
   ];
 
   /* ---------- custom templates layered on the defaults (localStorage "tk_custom_diagnosis_templates") ----------

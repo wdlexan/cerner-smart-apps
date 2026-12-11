@@ -26,7 +26,7 @@ ok("delete", CP.deleteCustomPearl(CP.getCustom()[0].id) && CP.getCustom().length
 const b = CP.noteBullet(CP.evaluateText("transplant hip pain")[0]);
 ok("bullet has no parentheses or arrows", b.startsWith("- ") && !/[()]|->/.test(b), b);
 const B = CP.BUILT_IN_PEARLS;
-ok("28 built-in pearls, unique ids", B.length === 28 && CP.BUILTIN_PEARLS === B && new Set(B.map(x => x.id)).size === 28);
+ok("29 built-in pearls, unique ids", B.length === 29 && CP.BUILTIN_PEARLS === B && new Set(B.map(x => x.id)).size === 29);
 ok("every built-in has 2 groups + text", B.every(x => (x.compound ? x.triggerGroups.length >= 1 : x.triggerGroups.length === 2) && x.triggerGroups === x.allGroups && x.allGroups.every(g => g.length) && x.pearl));
 ok("lithium fires", ids("on lithium with AKI and tremor").includes("lithium_toxicity_renal_nsaid"));
 ok("lithium held excluded", !ids("lithium held, AKI").includes("lithium_toxicity_renal_nsaid"));
@@ -48,9 +48,9 @@ const e1 = JSON.parse(CP.exportJSON()); ok("export v2 keeps overrides + pearls a
 ok("hide built-in", CP.hidePearl("sodium_rapid_overcorrection_ods") && !CP.getAllPearls().some(x => x.id === "sodium_rapid_overcorrection_ods") && CP.getAllPearls({ includeHidden: true }).find(x => x.id === "sodium_rapid_overcorrection_ods").hidden);
 ok("hidden does not fire", !ids("hyponatremia on hypertonic saline").includes("sodium_rapid_overcorrection_ods"));
 const sync = JSON.stringify(CP.getSyncState()); CP._reset();
-ok("reset state is clean", CP.getAllPearls().length === 28 && !CP.getAllPearls()[0].edited);
-const im = CP.importJSON(sync); ok("import v2 restores overrides + hidden", im.overrides === 1 && im.hidden === 1 && CP.getAllPearls().length === 27);
-ok("unhide + reset", CP.hidePearl("sodium_rapid_overcorrection_ods", false) && CP.resetPearl("g6pd_oxidative_hemolysis") && CP.getAllPearls().length === 28 && CP.getAllPearls().find(x => x.id === "g6pd_oxidative_hemolysis").title.startsWith("G6PD Deficiency"));
+ok("reset state is clean", CP.getAllPearls().length === 29 && !CP.getAllPearls()[0].edited);
+const im = CP.importJSON(sync); ok("import v2 restores overrides + hidden", im.overrides === 1 && im.hidden === 1 && CP.getAllPearls().length === 28);
+ok("unhide + reset", CP.hidePearl("sodium_rapid_overcorrection_ods", false) && CP.resetPearl("g6pd_oxidative_hemolysis") && CP.getAllPearls().length === 29 && CP.getAllPearls().find(x => x.id === "g6pd_oxidative_hemolysis").title.startsWith("G6PD Deficiency"));
 CP.savePearl({ title: "Mine", triggers: "zeta + eta", pearl: "P" }); ok("custom saved with groups", ids("zeta eta").some(x => x.startsWith("custom-")) && !ids("zeta").some(x => x.startsWith("custom-")));
 ok("legacy array import still works", CP.importJSON(JSON.stringify([{ id: "old1", title: "Old", groupA: ["qq"], groupB: [], pearl: "p" }])).added === 1);
 ok("hide custom is refused (delete instead)", CP.hidePearl("old1") === false);

@@ -14,8 +14,8 @@ const ok = (n, c, x) => { if (!c) fail++; console.log((c ? "ok   " : "FAIL ") + 
 const pt = (o) => Object.assign({ reason: "", admission: { problems: [], oneLiner: "", summary: "", raw: "" }, notes: [] }, o);
 const ids = (p) => P.tplMatches(p).map((m) => m.t.id);
 
-ok("16 templates with id/title/keywords/category/body", T.length === 16 && T.every((t) => t.id && t.title && t.category && t.keywords.length && (t.planOnly || /\[__\]/.test(t.body)) && t.body.split("\n").every((l) => l.startsWith("- "))));
-ok("ids are unique", new Set(T.map((t) => t.id)).size === 16);
+ok("17 templates with id/title/keywords/category/body", T.length === 17 && T.every((t) => t.id && t.title && t.category && t.keywords.length && (t.planOnly || /\[__\]/.test(t.body)) && t.body.split("\n").every((l) => l.startsWith("- "))));
+ok("ids are unique", new Set(T.map((t) => t.id)).size === 17);
 ok("problem list CHF matches the CHF template", ids(pt({ admission: { problems: [{ text: "CHF exacerbation", status: "Active", plan: "" }], oneLiner: "", summary: "", raw: "" } })).join() === "chf");
 ok("whole words only: 'capacity', 'mcap', 'pelvic' do not trigger cap / pe", ids(pt({ reason: "capacity intact, MCAP, upcap" })).length === 0);
 ok("short acronym 'cap' as a whole word does match", ids(pt({ reason: "CAP, on ceftriaxone" })).join() === "cap");

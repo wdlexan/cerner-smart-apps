@@ -1,7 +1,7 @@
 /* Clinical Pearls (classic script, no DOM): window.TKClinicalPearls + module.exports.
    Compound-trigger pearls: a pearl fires only when EVERY trigger group (triggerGroups, alias allGroups) has at least one term present in the text
    (AND across groups, OR within a group; case-insensitive, whole word / whole phrase, so "aki" never fires inside "taking") and none of its excludeTerms is present.
-   28 BUILTIN_PEARLS (15 original + 10 newer + the compound-schema linezolid stacking, stroke SRAU follow-up and lumbar puncture workflow rules; see `compound` below). Browser-only storage, never patient data:
+   29 BUILTIN_PEARLS (15 original + 10 newer + the compound-schema linezolid stacking, stroke SRAU follow-up, lumbar puncture and palliative / EOL workflow rules; see `compound` below). Browser-only storage, never patient data:
    tk_clinical_pearls_custom_v1 = custom pearls [{id,category,title,triggerGroups,excludeTerms,pearl,action,createdAt}] (reads the older tk_clinical_pearls_v1 if the new key is empty),
    tk_clinical_pearls_overrides_v1 = {builtinId: edited fields}, tk_clinical_pearls_hidden_v1 = [hidden built-in ids].
    Form text for triggers: "a, b + c, d" (commas = OR, + = AND). exportJSON() is the old plain array when there are no overrides / hidden pearls, else a v2 object
@@ -191,6 +191,16 @@
       excludeTerms: ['lp done', 'lp completed', 'lp performed', 'lp not needed', 'lp not indicated', 'lp declined', 'lp deferred', 'lumbar puncture done', 'lumbar puncture completed', 'lumbar puncture performed', 'lumbar puncture not needed', 'no lumbar puncture'],
       pearl: 'If a specialist wants an LP, as always, it is best that they order it.',
       action: 'If you need an LP and cannot do the procedure yourself, or it is not felt to be safe or appropriate, say so in your CPOE order, or call down to radiology: they will do it under fluoro without a failed attempt at bedside.' },
+    /* South Island palliative / EOL workflow. Compound schema with a severity on purpose, so it shows in Assistant "Safety only" as well as "Full" (hidden in Off). Life-limiting illness only. */
+    { id: 'palliative_eol_workflow', category: 'Palliative / Discharge', title: 'Palliative / EOL: Consult, PORT, Plan P',
+      compound: {
+        allOf: [],
+        anyOf: [{ key: 'pal', label: 'palliative / EOL context', terms: ['palliative', 'palliative care', 'end of life', 'end-of-life', 'eol', 'hospice', 'comfort care', 'comfort measures', 'plan p', 'most m1', 'most m2', 'most: m1', 'most: m2'] }],
+        minAny: 1,
+        severity: { base: 'PALLIATIVE / EOL WORKFLOW' } },
+      excludeTerms: ['palliative not indicated', 'palliative care not indicated', 'hospice not indicated', 'palliative care declined', 'hospice declined', 'not palliative'],
+      pearl: 'Life-limiting illness only: specialty palliative care does not see chronic pain or symptoms without a life-limiting diagnosis. Consult RJH / VGH / SPH via switchboard, 24/7 on call; CPOE referral at RJH and VGH. PORT (Palliative Outreach Resource Team, RJH / VGH) if systemic or equity barriers: isolation, poverty, housing insecurity, substance use, mental health.',
+      action: 'Plan P: submit Pharmacare Plan P with the unit fax number (fax approval in 24h on business days); send Plan P + injectable Rx at least 24h before discharge (1 business day supply delay). Discharge: open the Discharge tab checklist (Follow-Up Needed) or the South Island Palliative & EOL Guide template for hospice beds, home EOL orders and CHS / Victoria Hospice / Sooke routing.' },
     { id: 'linezolid_serotonin_stacking', category: 'Antimicrobial / Drug safety', title: 'Linezolid Serotonin Toxicity & Stacking Risk',
       compound: {
         allOf: ['linezolid'],

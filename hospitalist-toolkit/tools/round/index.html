@@ -195,7 +195,7 @@ body.al-1 #mdlUrgent,body.al-1 #umacPill{display:none!important}
 </style>
 <script src="../../shared/guidelines-data.js?v=20261203zd"></script>
 <script src="../../shared/guideline-drawer.js?v=20261203zt"></script>
-<script src="../../js/diagnosis-templates.js?v=20261207n"></script>
+<script src="../../js/diagnosis-templates.js?v=20261211a"></script>
 <script src="../../js/nb-bridge.js?v=20261209a"></script>
 <script src="../smear/rules.js?v=20261209a"></script>
 <script src="../../js/usage-learning.js?v=20261203zs"></script>
@@ -243,7 +243,7 @@ body.al-1 #mdlUrgent,body.al-1 #umacPill{display:none!important}
 <script src="../../js/acuity-matrix.js?v=20261204s"></script>
 <script src="../../js/physio-tracker.js?v=20261202g"></script>
 <script src="../../js/discharge-barriers.js?v=20261202h"></script>
-<script src="../../js/followup-needed.js?v=20261202b"></script>
+<script src="../../js/followup-needed.js?v=20261211a"></script>
 <script src="../../js/baseline-sdoh.js?v=20261203zl"></script>
 <script src="../../js/nursing-hx.js?v=20261203zk"></script>
 <script src="../../js/field-notes.js?v=20261203e"></script>
@@ -253,7 +253,7 @@ body.al-1 #mdlUrgent,body.al-1 #umacPill{display:none!important}
 <script src="../../js/copd.js?v=20261209f"></script>
 <script src="../copd/actionplan.js?v=20261203q"></script>
 <script src="../../js/umac-referral.js?v=20261203m"></script>
-<script src="../../js/clinical-pearls.js?v=20261210t"></script>
+<script src="../../js/clinical-pearls.js?v=20261211a"></script>
 <script src="../../js/ddi-checker.js?v=20261210g"></script>
 </head>
 <body>
@@ -2674,6 +2674,8 @@ const SRAU_FU=["SRAU (not Laura Fraser's discharge clinic): follow-up of pending
 function srauHit(p,any){try{if(!window.TKClinicalPearls||!p)return false;let t=pearlText(p),c=((p.admission&&p.admission.raw)||'')+'\n'+((p.admission&&p.admission.medsRaw)||'');
   if(any){const both=t+'\n'+c;if(/\bstroke\b/i.test(both)&&/\bSRAU\b/i.test(both))return true;t=t.replace(/\bSRAU\b/gi,'');c=c.replace(/\bSRAU\b/gi,'');}
   return TKClinicalPearls.evaluateText(t,{compoundText:c}).some(x=>x.id==='stroke_srau_followup');}catch(e){return false;}}
+/* Palliative / EOL discharge: one To-do per patient (src 'palliative', p.palAdded), wording from FU.palTodo (js/followup-needed.js). Off in Assistant Level 1 (Off); the Follow-Up Needed lines are a checklist and are never gated. */
+function palSync(p){if(!p||p.palAdded||!window.FU||alLevel()===1)return false;const t=FU.palTodo(p);if(!t)return false;p.tasks=p.tasks||[];p.palAdded=true;if(!p.tasks.some(x=>x&&x.src==='palliative'))p.tasks.push({cat:'Other',text:t,due:todayStr(),done:false,src:'palliative'});return true;}
 function srauSync(p){if(!p||p.srauAdded||!srauHit(p))return false;p.tasks=p.tasks||[];p.srauAdded=true;if(!p.tasks.some(t=>t&&t.src==='srau'))p.tasks.push({cat:'Other',text:SRAU_TODO,due:todayStr(),done:false,src:'srau'});return true;}
 const fuScan=p=>{const sc=FU.scan(p);if(srauHit(p,true)){sc.items=sc.items.filter(x=>!(/\bSRAU\b/i.test(x.text)&&/\u2026 \(/.test(x.text)));   /* drop a truncated raw SRAU note line: the full guidance below replaces it */
   const have=new Set(sc.items.map(x=>x.key));SRAU_FU.slice().reverse().forEach(t=>{const key=FU.norm(t);if(!have.has(key))sc.items.unshift({text:t,src:'SRAU',key});});}return sc;};
@@ -4615,7 +4617,7 @@ function ccDel(id){if(!confirm('Delete this custom rule?'))return;if(CCR.remove(
 async function ccCopy(){try{await navigator.clipboard.writeText(CCR.exportJson());toast('Custom rules JSON copied.');}catch(e){const m=document.getElementById('ccMsg');if(m)m.textContent='Could not copy.';}}
 /* ---- end Custom CDS rules ---- */
 /* ---- CMG+ comorbidity / coding capture proxy (logic in ../../js/cmg-proxy.js, window.CMG; estimate stored on the patient as p.cmgEstimate) ---- */
-function cmgTick(p){if(!p)return false;try{if(window.CMG&&CMG.refresh(p,todayStr())){save();return true;}}catch(e){console.error(e);}try{if(srauSync(p)){save();return true;}}catch(e){console.error(e);}return false;}
+function cmgTick(p){if(!p)return false;try{if(window.CMG&&CMG.refresh(p,todayStr())){save();return true;}}catch(e){console.error(e);}try{if(srauSync(p)){save();return true;}}catch(e){console.error(e);}try{if(palSync(p)){save();return true;}}catch(e){console.error(e);}return false;}
 function cmgBadge(p){const e=p&&p.cmgEstimate;return e?`<span class="flag ${e.level>=3?'red':e.level>=1?'amb':'grn'}" title="Proxy estimate of CIHI CMG+ comorbidity level (not the official grouper)">${esc(CMG.pill(e))}</span>`:'';}
 function cmgPoaSet(id,v){const p=curP();if(!p)return;CMG.setPoa(p,id,v==='poa');cmgTick(p);save();renderMain();}
 function cmgAdd(id,soap){const p=curP(),g=p&&p.cmgEstimate&&p.cmgEstimate.gaps.find(x=>x.id===id);if(!g)return;
