@@ -26,6 +26,25 @@
     return { url: url, tooLong: url.length > MAXURL };
   }
 
+  /* repo-relative path: /cerner-smart-apps/hospitalist-toolkit/tools/round/index.html -> hospitalist-toolkit/tools/round/index.html */
+  function repoPath(p) {
+    p = String(p || '').split('?')[0].split('#')[0];
+    var i = p.indexOf('hospitalist-toolkit/');
+    if (i >= 0) return p.slice(i);
+    return p.replace(/^\/+/, '').replace(/^cerner-smart-apps\//, '');
+  }
+
+  /* Structure Spec: whitespace / line-break cleanup only (wording, quotes and conditions are never changed) + a DRAFT verification line. */
+  var DRAFT = 'DRAFT (auto-generated template; review and edit before submitting. It is not clinical understanding): ';
+  function clean(text) {
+    return String(text || '').replace(/\r/g, '').replace(/\t/g, ' ').split('\n').map(function (l) { return l.replace(/[ \u00a0]+/g, ' ').trim(); })
+      .join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  }
+  function structure(raw, existingAcceptance, tool) {
+    var req = clean(raw), have = String(existingAcceptance || '').trim();
+    return { change_request: req, acceptance_check: have || (req ? DRAFT + '- [ ] In ' + (tool || 'the target tool') + ', the behavior described above appears and works as written; no console errors; other tabs behave as before.' : ''), drafted: !have && !!req };
+  }
+
   function el(tag, props, html) { var e = document.createElement(tag); for (var k in props || {}) e.setAttribute(k, props[k]); if (html != null) e.innerHTML = html; return e; }
   function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'); }
 
@@ -42,12 +61,14 @@
       '<label style="' + lab + '">Update Type<select id="wfu_update_type" style="' + ctl + '">' + TYPES.map(function (t) { return '<option>' + esc(t) + '</option>'; }).join('') + '</select></label>' +
       '<label style="' + lab + '">Requested Behavior / Change Specification<textarea id="wfu_change_request" rows="6" placeholder="' + esc(WARN) + '" style="' + ctl + '"></textarea></label>' +
       '<label style="' + lab + '">Verification / Acceptance Check<textarea id="wfu_acceptance_check" rows="3" placeholder="How will we know it works? (de-identified)" style="' + ctl + '"></textarea></label>' +
+      '<div style="font-size:12px;color:#555">Reminder: confirm nothing here identifies a patient. Automatic keyword checks are not a substitute for reading it yourself before you copy or submit.</div>' +
+      '<label style="display:flex;gap:6px;align-items:center;font-size:12.5px"><input type="checkbox" id="wfuPhiOk"> I have read this and it is de-identified (reminder only; nothing is blocked)</label>' +
       '<div id="wfuMsg" style="font-size:12.5px;min-height:1em;color:#b3261e"></div>' +
-      '<div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" id="wfuCopy" style="cursor:pointer">Copy Markdown Spec</button><button type="button" id="wfuSubmit" style="cursor:pointer;font-weight:600">Submit to GitHub Issue</button><button type="button" id="wfuCancel" style="cursor:pointer;margin-left:auto">Close</button></div></div>';
+      '<div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" id="wfuCopy" style="cursor:pointer">Copy Markdown Spec</button><button type="button" id="wfuStruct" style="cursor:pointer" title="Clean up whitespace and add a draft verification line (runs in this browser, no API)">Structure Spec</button><button type="button" id="wfuSubmit" style="cursor:pointer;font-weight:600">Submit to GitHub Issue</button><button type="button" id="wfuCancel" style="cursor:pointer;margin-left:auto">Close</button></div></div>';
     document.body.appendChild(m);
     var $ = function (id) { return document.getElementById('wfu_' + id); };
     $('submitted_at').value = stamp();
-    $('target_module').value = root.location.pathname;
+    $('target_module').value = repoPath(root.location.pathname);
     function read() { var o = {}; ['submitted_at', 'target_module', 'update_type', 'change_request', 'acceptance_check'].forEach(function (k) { o[k] = $(k).value; }); return o; }
     function msg(t, ok) { var e = document.getElementById('wfuMsg'); e.style.color = ok ? '#1b6e3a' : '#b3261e'; e.textContent = t; }
     function close() { m.remove(); document.removeEventListener('keydown', esc_); }
@@ -61,6 +82,14 @@
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, function () { fallback(t); });
       else fallback(t);
       function fallback(s) { var ta = el('textarea'); ta.value = s; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } catch (e) { msg('Copy failed; select the text manually.'); } ta.remove(); }
+    };
+    document.getElementById('wfuStruct').onclick = function () {
+      var f = read();
+      if (!f.change_request.trim()) { msg('Type your rough notes into Requested Behavior first.'); return; }
+      var r = structure(f.change_request, f.acceptance_check, f.target_module);
+      $('change_request').value = r.change_request;
+      $('acceptance_check').value = r.acceptance_check;
+      msg(r.drafted ? 'Cleaned up. A DRAFT verification line was added: review it before submitting.' : 'Whitespace cleaned up. Verification check left as you wrote it.', true);
     };
     document.getElementById('wfuSubmit').onclick = function () {
       var f = read();
@@ -77,7 +106,7 @@
     var bs = document.querySelectorAll('[data-wfu]');
     for (var i = 0; i < bs.length; i++) if (!bs[i].__wfu) { bs[i].__wfu = 1; bs[i].addEventListener('click', open); }
   }
-  var api = { open: open, markdown: markdown, issueUrl: issueUrl, stamp: stamp, TYPES: TYPES, WARN: WARN, wire: wire };
+  var api = { repoPath: repoPath, clean: clean, structure: structure, open: open, markdown: markdown, issueUrl: issueUrl, stamp: stamp, TYPES: TYPES, WARN: WARN, wire: wire };
   root.WorkflowUpdate = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root.document) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wire); else wire(); }

@@ -1,0 +1,11 @@
+const assert = require('assert'); const W = require('../js/workflow-update.js');
+assert.strictEqual(W.repoPath('/cerner-smart-apps/hospitalist-toolkit/tools/round/index.html'), 'hospitalist-toolkit/tools/round/index.html');
+assert.strictEqual(W.repoPath('/hospitalist-toolkit/index.html'), 'hospitalist-toolkit/index.html');
+assert.strictEqual(W.repoPath('/cerner-smart-apps/echo/index.html'), 'echo/index.html');
+assert.strictEqual(W.clean('  When  "SRAU"  referral\t is placed  \r\n\n\n\n on 5N,   add to-do  '), 'When "SRAU" referral is placed\n\non 5N, add to-do');
+let r = W.structure('a  b', '', 'x/y.html');
+assert.strictEqual(r.change_request, 'a b'); assert.ok(r.drafted && /^DRAFT/.test(r.acceptance_check) && /x\/y\.html/.test(r.acceptance_check));
+r = W.structure('a', 'mine', 'x'); assert.strictEqual(r.acceptance_check, 'mine'); assert.ok(!r.drafted);
+assert.strictEqual(W.structure('', '', 'x').acceptance_check, '');
+assert.ok(!('phiScan' in W));
+console.log('workflow-update tests passed');
