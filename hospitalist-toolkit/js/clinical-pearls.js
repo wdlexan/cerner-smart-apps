@@ -1,7 +1,7 @@
 /* Clinical Pearls (classic script, no DOM): window.TKClinicalPearls + module.exports.
    Compound-trigger pearls: a pearl fires only when EVERY trigger group (triggerGroups, alias allGroups) has at least one term present in the text
    (AND across groups, OR within a group; case-insensitive, whole word / whole phrase, so "aki" never fires inside "taking") and none of its excludeTerms is present.
-   26 BUILTIN_PEARLS (15 original + 10 newer + the compound-schema linezolid stacking rule; see `compound` below). Browser-only storage, never patient data:
+   27 BUILTIN_PEARLS (15 original + 10 newer + the compound-schema linezolid stacking and stroke SRAU follow-up rules; see `compound` below). Browser-only storage, never patient data:
    tk_clinical_pearls_custom_v1 = custom pearls [{id,category,title,triggerGroups,excludeTerms,pearl,action,createdAt}] (reads the older tk_clinical_pearls_v1 if the new key is empty),
    tk_clinical_pearls_overrides_v1 = {builtinId: edited fields}, tk_clinical_pearls_hidden_v1 = [hidden built-in ids].
    Form text for triggers: "a, b + c, d" (commas = OR, + = AND). exportJSON() is the old plain array when there are no overrides / hidden pearls, else a v2 object
@@ -170,6 +170,16 @@
     /* Compound-trigger schema with negation-aware matching and dynamic severity (same fields a custom pearl may carry):
        compound = { allOf:[terms that must ALL be present], anyOf:[{key,label,terms}] (or a plain term array), minAny:1,
                     severity:{ base, high, highAt:{key:count}, highOnAny:[key] } }.  triggerGroups is derived from it (allOf terms + all anyOf terms) for the editor / legacy readers. */
+    /* Stroke discharge -> SRAU follow-up. Compound schema on purpose: only compound pearls carry a severity, and a pearl with a severity shows in Assistant "Safety" mode as well as "Full". */
+    { id: 'stroke_srau_followup', category: 'Neurology / Discharge', title: 'Stroke Discharge: Follow-Up Goes to SRAU',
+      compound: {
+        allOf: ['stroke'],
+        anyOf: [{ key: 'dc', label: 'discharge / pending outpatient results', terms: ['discharge', 'discharged', 'holter', 'pending holter', 'pending echo', 'echo pending', 'outpatient echo'] }],
+        minAny: 1,
+        severity: { base: 'WARNING \u2014 SRAU FOLLOW-UP' } },
+      excludeTerms: ['srau'],
+      pearl: "Stroke admission ready for discharge with outpatient results pending (e.g. echo, Holter): route outpatient follow-up to SRAU, not Laura Fraser's discharge clinic.",
+      action: 'SRAU does not use CPOE (no electronic order), and CC\'ing the discharge summary alone is not enough. Tell the NUA: "f/u SRAU with Dr Hegadus \u2013 please f/u echo and Holter" so the NUA sends the form in; if the patient is not on 6ab, also say "there is a form for SRAU".' },
     { id: 'linezolid_serotonin_stacking', category: 'Antimicrobial / Drug safety', title: 'Linezolid Serotonin Toxicity & Stacking Risk',
       compound: {
         allOf: ['linezolid'],

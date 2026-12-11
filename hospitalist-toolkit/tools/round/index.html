@@ -252,7 +252,7 @@ body.al-1 #mdlUrgent,body.al-1 #umacPill{display:none!important}
 <script src="../../js/copd.js?v=20261209f"></script>
 <script src="../copd/actionplan.js?v=20261203q"></script>
 <script src="../../js/umac-referral.js?v=20261203m"></script>
-<script src="../../js/clinical-pearls.js?v=20261210g"></script>
+<script src="../../js/clinical-pearls.js?v=20261210r"></script>
 <script src="../../js/ddi-checker.js?v=20261210g"></script>
 </head>
 <body>
@@ -2663,7 +2663,13 @@ function barrierRefresh(){const p=curP();if(!p||!window.DB)return;const d=p.disc
   if(m.user.length){d.barriers=m.text;d.barriersEdited=true;}else{d.barriers='';d.barriersEdited=false;}save();renderMain();toast('Barriers re-scanned from the chart ('+DB.count(m.text)+')'+(m.user.length?', keeping '+m.user.length+' line'+(m.user.length>1?'s':'')+' you added.':'.'));}
 function barrierCopy(){const p=curP();if(!p||!window.DB)return;const l=DB.parse(barrierEff(p).text).all;if(!l.length){toast('No barriers to copy.');return;}const t='Barriers to Discharge / Disposition:\n'+l.map(x=>'- '+x).join('\n');try{navigator.clipboard.writeText(t).catch(()=>{});}catch(e){}toast('Copied '+l.length+' barrier'+(l.length>1?'s':'')+'.');}
 /* ---- Follow-Up Needed (logic in ../../js/followup-needed.js, window.FU; text + flags stored in p.discharge: fuText, fuEdited, fuAuto) ---- */
-const fuScan=p=>FU.scan(p);
+/* ---- Stroke discharge -> SRAU rule (pearl `stroke_srau_followup` lives in ../../js/clinical-pearls.js). The same trigger also adds one To-do (once per patient, p.srauAdded)
+   and one line to Follow-Up Needed. Unverified workflow rule from the user; check local practice. ---- */
+const SRAU_TODO='Stroke discharge, SRAU follow-up: tell the NUA "f/u SRAU with Dr Hegadus \u2013 please f/u echo and Holter" so the NUA sends the form in (if not on 6ab, also say "there is a form for SRAU"). SRAU does not use CPOE (no electronic order); CC\'ing the discharge summary alone is not enough.';
+const SRAU_FU="SRAU (not Laura Fraser's discharge clinic): follow-up of pending outpatient results, e.g. echo and Holter. SRAU does not use CPOE; CC'ing the discharge summary alone is not enough.";
+function srauHit(p){try{if(!window.TKClinicalPearls||!p)return false;return TKClinicalPearls.evaluateText(pearlText(p),{compoundText:((p.admission&&p.admission.raw)||'')+'\n'+((p.admission&&p.admission.medsRaw)||'')}).some(x=>x.id==='stroke_srau_followup');}catch(e){return false;}}
+function srauSync(p){if(!p||p.srauAdded||!srauHit(p))return false;p.tasks=p.tasks||[];p.srauAdded=true;if(!p.tasks.some(t=>t&&t.src==='srau'))p.tasks.push({cat:'Other',text:SRAU_TODO,due:todayStr(),done:false,src:'srau'});return true;}
+const fuScan=p=>{const sc=FU.scan(p);if(srauHit(p)){const key=FU.norm(SRAU_FU);if(!sc.items.some(x=>x.key===key))sc.items.push({text:SRAU_FU,src:'SRAU',key});}return sc;};
 /* the text shown: what you wrote once you have edited it, else a live scan of Problems, Daily notes, To-do and Physio */
 function fuEff(p){const d=p.discharge||{};if(!window.FU)return {edited:true,text:d.fuText||''};if(d.fuEdited===true||(d.fuText&&!d.fuAuto))return {edited:true,text:d.fuText||''};return {edited:false,text:FU.text(fuScan(p))};}
 function fuTag(p){if(!window.FU)return '';const n=FU.count(fuEff(p).text);return n?` (${n} follow-up${n>1?'s':''})`:'';}
@@ -4599,7 +4605,7 @@ function ccDel(id){if(!confirm('Delete this custom rule?'))return;if(CCR.remove(
 async function ccCopy(){try{await navigator.clipboard.writeText(CCR.exportJson());toast('Custom rules JSON copied.');}catch(e){const m=document.getElementById('ccMsg');if(m)m.textContent='Could not copy.';}}
 /* ---- end Custom CDS rules ---- */
 /* ---- CMG+ comorbidity / coding capture proxy (logic in ../../js/cmg-proxy.js, window.CMG; estimate stored on the patient as p.cmgEstimate) ---- */
-function cmgTick(p){if(!window.CMG||!p)return false;try{if(CMG.refresh(p,todayStr())){save();return true;}}catch(e){console.error(e);}return false;}
+function cmgTick(p){if(!p)return false;try{if(window.CMG&&CMG.refresh(p,todayStr())){save();return true;}}catch(e){console.error(e);}try{if(srauSync(p)){save();return true;}}catch(e){console.error(e);}return false;}
 function cmgBadge(p){const e=p&&p.cmgEstimate;return e?`<span class="flag ${e.level>=3?'red':e.level>=1?'amb':'grn'}" title="Proxy estimate of CIHI CMG+ comorbidity level (not the official grouper)">${esc(CMG.pill(e))}</span>`:'';}
 function cmgPoaSet(id,v){const p=curP();if(!p)return;CMG.setPoa(p,id,v==='poa');cmgTick(p);save();renderMain();}
 function cmgAdd(id,soap){const p=curP(),g=p&&p.cmgEstimate&&p.cmgEstimate.gaps.find(x=>x.id===id);if(!g)return;
