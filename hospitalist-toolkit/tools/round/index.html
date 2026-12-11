@@ -2666,10 +2666,16 @@ function barrierCopy(){const p=curP();if(!p||!window.DB)return;const l=DB.parse(
 /* ---- Stroke discharge -> SRAU rule (pearl `stroke_srau_followup` lives in ../../js/clinical-pearls.js). The same trigger also adds one To-do (once per patient, p.srauAdded)
    and one line to Follow-Up Needed. Unverified workflow rule from the user; check local practice. ---- */
 const SRAU_TODO='Stroke discharge, SRAU follow-up: tell the NUA "f/u SRAU with Dr Hegadus \u2013 please f/u echo and Holter" so the NUA sends the form in (if not on 6ab, also say "there is a form for SRAU"). SRAU does not use CPOE (no electronic order); CC\'ing the discharge summary alone is not enough.';
-const SRAU_FU="SRAU (not Laura Fraser's discharge clinic): follow-up of pending outpatient results, e.g. echo and Holter. SRAU does not use CPOE; CC'ing the discharge summary alone is not enough.";
-function srauHit(p){try{if(!window.TKClinicalPearls||!p)return false;return TKClinicalPearls.evaluateText(pearlText(p),{compoundText:((p.admission&&p.admission.raw)||'')+'\n'+((p.admission&&p.admission.medsRaw)||'')}).some(x=>x.id==='stroke_srau_followup');}catch(e){return false;}}
+const SRAU_FU=["SRAU (not Laura Fraser's discharge clinic): follow-up of pending outpatient results, e.g. echo and Holter.",
+ "SRAU does not use CPOE (no electronic order); CC'ing the discharge summary alone is not enough.",
+ 'Tell the NUA: "f/u SRAU with Dr Hegadus \u2013 please f/u echo and Holter" so the NUA sends the form in; if not on 6ab, also say "there is a form for SRAU".'];
+/* any=true (Follow-Up Needed): fire even when the note already mentions SRAU (the pearl and To-do stay quiet then), so the full guidance replaces a truncated raw note line */
+function srauHit(p,any){try{if(!window.TKClinicalPearls||!p)return false;let t=pearlText(p),c=((p.admission&&p.admission.raw)||'')+'\n'+((p.admission&&p.admission.medsRaw)||'');
+  if(any){const both=t+'\n'+c;if(/\bstroke\b/i.test(both)&&/\bSRAU\b/i.test(both))return true;t=t.replace(/\bSRAU\b/gi,'');c=c.replace(/\bSRAU\b/gi,'');}
+  return TKClinicalPearls.evaluateText(t,{compoundText:c}).some(x=>x.id==='stroke_srau_followup');}catch(e){return false;}}
 function srauSync(p){if(!p||p.srauAdded||!srauHit(p))return false;p.tasks=p.tasks||[];p.srauAdded=true;if(!p.tasks.some(t=>t&&t.src==='srau'))p.tasks.push({cat:'Other',text:SRAU_TODO,due:todayStr(),done:false,src:'srau'});return true;}
-const fuScan=p=>{const sc=FU.scan(p);if(srauHit(p)){const key=FU.norm(SRAU_FU);if(!sc.items.some(x=>x.key===key))sc.items.push({text:SRAU_FU,src:'SRAU',key});}return sc;};
+const fuScan=p=>{const sc=FU.scan(p);if(srauHit(p,true)){sc.items=sc.items.filter(x=>!(/\bSRAU\b/i.test(x.text)&&/\u2026 \(/.test(x.text)));   /* drop a truncated raw SRAU note line: the full guidance below replaces it */
+  const have=new Set(sc.items.map(x=>x.key));SRAU_FU.slice().reverse().forEach(t=>{const key=FU.norm(t);if(!have.has(key))sc.items.unshift({text:t,src:'SRAU',key});});}return sc;};
 /* the text shown: what you wrote once you have edited it, else a live scan of Problems, Daily notes, To-do and Physio */
 function fuEff(p){const d=p.discharge||{};if(!window.FU)return {edited:true,text:d.fuText||''};if(d.fuEdited===true||(d.fuText&&!d.fuAuto))return {edited:true,text:d.fuText||''};return {edited:false,text:FU.text(fuScan(p))};}
 function fuTag(p){if(!window.FU)return '';const n=FU.count(fuEff(p).text);return n?` (${n} follow-up${n>1?'s':''})`:'';}
