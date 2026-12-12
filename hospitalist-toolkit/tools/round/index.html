@@ -288,6 +288,7 @@ body.ap-on #pearlStrip,body.ap-on .tplbar .tplpill,body.ap-on .tplbar .cihi-hint
 <script src="../../js/clinical-pearls.js?v=20261212l"></script>
 <script src="../../js/quiz-generator.js?v=20261212n"></script>
 <script src="../../js/ddi-checker.js?v=20261210g"></script>
+<script src="../../js/stay-timeline.js?v=20261212p"></script>
 </head>
 <body>
 <header>
@@ -2051,7 +2052,7 @@ function renderMain(){
      ${B('address',p.address,'Address: street, city, BC postal code','text','grow','style="flex:1;min-width:280px"')} ${B('phone',p.phone,'Home phone','text','','size="13" inputmode="tel"')} ${B('cell',p.cell,'Cell','text','','size="13" inputmode="tel"')}${p.phn&&!/^9\d{9}$/.test(String(p.phn).replace(/\D/g,''))?'<span class="flag amb">PHN should be 10 digits starting with 9</span>':''}
    </div>
    <div style="margin-top:6px">${B('reason',p.reason,'Reason for admission / working diagnosis','text','','style="width:100%"')}</div>
-   <div class="actions"><button class="pri" onclick="showHandover()">Handover summary</button><button class="pri" onclick="showDischarge()">Discharge summary</button>${toolBar(p)}${famBox(p)}${frmMenu(p)}<details class="ddm actmenu no-print"><summary>Actions ▾</summary><div class="ddp"><button class="pri" onclick="tmOpen()" title="Save a de-identified copy of this case to your teaching / M&amp;M archive">🎓 Save for Teaching / M&amp;M</button><button class="pri" onclick="hpOpen()" title="Diagnosis-driven Hospital at Home screen: investigations, 4-point check, referral text">🏠 HaH Screen</button><button onclick="toggleDischarged()">${p.status==='active'?'Mark discharged':'Move back to my list'}</button><button onclick="delPatient()">Delete</button></div></details></div></div>
+   <div class="actions"><button class="pri" onclick="showHandover()">Handover summary</button><button type="button" class="no-print" title="Day-by-day medications and trajectory for this stay (opens a side panel; nothing is added to the note)" onclick="stlOpen()">Stay timeline</button><button class="pri" onclick="showDischarge()">Discharge summary</button>${toolBar(p)}${famBox(p)}${frmMenu(p)}<details class="ddm actmenu no-print"><summary>Actions ▾</summary><div class="ddp"><button class="pri" onclick="tmOpen()" title="Save a de-identified copy of this case to your teaching / M&amp;M archive">🎓 Save for Teaching / M&amp;M</button><button class="pri" onclick="hpOpen()" title="Diagnosis-driven Hospital at Home screen: investigations, 4-point check, referral text">🏠 HaH Screen</button><button onclick="toggleDischarged()">${p.status==='active'?'Mark discharged':'Move back to my list'}</button><button onclick="delPatient()">Delete</button></div></details></div></div>
    <div class="tabs tabs2">${[['Clinical &amp; notes',tabs.filter(t=>!TAB_ROW2.includes(t[0]))],['Allied, tasks &amp; discharge',tabs.filter(t=>TAB_ROW2.includes(t[0]))]].map(r=>`<div class="trow"><span class="tlab">${r[0]}</span>${r[1].map(t=>`<button class="tab ${S.tab===t[0]?'on':''}" onclick="setTab('${t[0]}')">${t[1]}</button>`).join('')}</div>`).join('')}</div>
    <div id="tabbody">${(VIEWS[S.tab]||VIEWS.admission)(p)}</div>`;
 }
@@ -4712,6 +4713,17 @@ function ddiSave(k){const p=curP(),st=p&&DDI[p.id],h=st&&st.res&&(st.res.hits||[
 /* ---- Clinical Quiz (logic + drawer in ../../js/quiz-generator.js, window.QG; progress in localStorage tk_quiz_progress_v1). Opens only from a click, never during charting; generic vignettes, no patient data or FHIR values are passed. ---- */
 function quizOpen(kind,id){if(!window.QG){toast('Clinical Quiz is not loaded.');return;}
   if(kind==='pearl')QG.openDrawer({filter:'pearl',id:'p:'+id});else if(kind==='bias')QG.openDrawer({filter:'bias'});else QG.openDrawer({filter:'due',mode:'prec',quick:true});}
+/* ---- Stay timeline (logic js/stay-timeline.js, window.STL): read-only side drawer opened from the "Stay timeline" button next to Handover summary; never inserted into the note editor or problem list. Pop out = static copy in a separate window. ---- */
+function stlOpen(){const p=curP();if(!p||!window.STL){toast('Open a patient first.');return;}stlClose();let m;try{m=STL.build(p,{today:todayStr()});}catch(e){m={days:[],undated:[],events:[],empty:true,message:'Timeline could not be built from this record.'};}
+  if(!document.getElementById('stlCss')){const c=document.createElement('style');c.id='stlCss';c.textContent=STL.CSS+'#stlDr{position:fixed;top:0;right:0;bottom:0;width:min(460px,100%);background:#fff;z-index:35;box-shadow:-4px 0 18px rgba(0,0,0,.25);overflow:auto;padding:10px 14px;box-sizing:border-box}#stlDr .stlTop{display:flex;gap:6px;align-items:center;margin-bottom:6px}#stlDr .stlTop b{flex:1;font-size:15px}';document.head.appendChild(c);}
+  const d=document.createElement('div');d.id='stlDr';d.setAttribute('role','dialog');d.setAttribute('aria-label','Stay timeline');
+  d.innerHTML='<div class="stlTop"><b>Stay timeline</b><button type="button" onclick="stlCopy()">Copy text</button><button type="button" onclick="stlPop()">Pop out</button><button type="button" aria-label="Close" onclick="stlClose()">✕</button></div>'+STL.html(m)+'<div class="mut" style="font-size:11px;margin-top:8px">Built from daily notes, labs, antibiotics, imaging and consults in this notebook. High-signal events only; unverified decision support.</div>';
+  document.body.appendChild(d);d.addEventListener('keydown',e=>{if(e.key==='Escape')stlClose();});}
+function stlClose(){const d=document.getElementById('stlDr');if(d)d.remove();}
+async function stlCopy(){const p=curP();if(!p)return;const t=STL.text(STL.build(p,{today:todayStr()}));try{await navigator.clipboard.writeText(t);toast('Timeline copied.');}catch(e){toast('Could not copy.');}}
+function stlPop(){const p=curP();if(!p)return;const w=window.open('','stlWin','width=520,height=720');if(!w){toast('The pop-up was blocked. Allow pop-ups for this site, then press Pop out again.');return;}
+  w.document.open();w.document.write('<!DOCTYPE html><title>Stay timeline</title><style>body{margin:10px}'+STL.CSS+'</style>'+STL.html(STL.build(p,{today:todayStr()})));w.document.close();}
+/* ---- end Stay timeline ---- */
 /* ---- end Clinical Pearls ---- */
 /* ---- Custom CDS rules: "+ Add Rule" Quick-Add Treatment Rule modal + "Custom" badge (logic: ../../js/custom-cds-rules.js, window.CCR; localStorage tk_custom_cds_rules_v1, never part of the patient data S).
    Matched rules join "Suggested tests & workup" / "Suggested treatments & orders" through the same tick path as built-in modules (ccSurface in tsPanelBody / txPanelBody), so ticking writes the clean "- <line>" into today's Plan
