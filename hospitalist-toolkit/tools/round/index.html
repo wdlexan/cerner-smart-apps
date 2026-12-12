@@ -270,6 +270,7 @@ body.ap-on #pearlStrip,body.ap-on .tplbar .tplpill,body.ap-on .tplbar .cihi-hint
 <script src="../../js/lab-reference.js?v=20261206h"></script>
 <script src="../../js/bcx-stewardship.js?v=20261206c"></script>
 <script src="../../js/elos.js?v=20261204g"></script>
+<script src="../../js/patient-visuals.js?v=20261212m"></script>
 <script src="../../js/acuity-matrix.js?v=20261204s"></script>
 <script src="../../js/physio-tracker.js?v=20261202g"></script>
 <script src="../../js/one-page-summary.js?v=20261212a"></script>
@@ -2447,7 +2448,7 @@ function gdBtn(t){const g=window.guidelineMatch&&window.guidelineMatch(t);return
 VIEWS.problems=function(p){const pr=p.admission.problems=p.admission.problems||[];const ix=pr.map((x,i)=>({x,i}));
   const act=ix.filter(o=>o.x.status!=='Resolved'),res=ix.filter(o=>o.x.status==='Resolved');
   const row=o=>{const x=o.x,i=o.i,on=x.status!=='Resolved';return `<div class="probcard${on?' act':''}"><div class="row">${LS('admission.problems',i,'status',['Active','Improving','Watching','Resolved'],x.status)}
-      ${L('admission.problems',i,'text',x.text,'Problem','text','grow',x.status==='Resolved'?'style="opacity:.6"':'')}${gdBtn(x.text)}${x.text?`<button class="sm no-print" type="button" title="Copy a de-identified question for this problem (rounded labs, generic tags) and open OpenEvidence" onclick="oeAskProblem(${i})">OE ↗</button>`:''}${x.text&&pmhxHas(p,x.text)?'<span class="chip" title="Already in the PMHx tab">✓ PMHx</span>':x.text?`<button class="sm" type="button" title="Add this to the PMHx tab (and the Patient List PMHx column)" onclick="pmhxPromote(${i})">+ PMHx</button>`:''}${X('admission.problems',i)}</div>
+      ${L('admission.problems',i,'text',x.text,'Problem','text','grow',x.status==='Resolved'?'style="opacity:.6"':'')}${gdBtn(x.text)}${pvProbPills(x.text)}${x.text?`<button class="sm no-print" type="button" title="Copy a de-identified question for this problem (rounded labs, generic tags) and open OpenEvidence" onclick="oeAskProblem(${i})">OE ↗</button>`:''}${x.text&&pmhxHas(p,x.text)?'<span class="chip" title="Already in the PMHx tab">✓ PMHx</span>':x.text?`<button class="sm" type="button" title="Add this to the PMHx tab (and the Patient List PMHx column)" onclick="pmhxPromote(${i})">+ PMHx</button>`:''}${X('admission.problems',i)}</div>
     <div class="probplan">${L('admission.problems',i,'plan',x.plan,'Plan / status','text','')}</div>
     <div style="margin:${on?'0':'0 0 10px 0'}">${x.admPlan?`<div class="mut">On admission: ${esc(x.admPlan)}</div>`:''}${LT('admission.problems',i,'course',x.course||'','Course: one dated line per day (Sync from daily notes fills this in; edit freely)',2)}</div></div>`;};
   return acuBar(p)+probPillBar(p)+sec(`<span class="probhd">Active problems (${act.length})${POP?'':`<button type="button" class="sm probpop no-print" title="Open the problem list in its own half-width window (edits stay in sync)" onclick="event.preventDefault();event.stopPropagation();probPopOpen()">⧉ Pop out</button>`}</span>`,act.map(row).join('')
@@ -4753,6 +4754,12 @@ function cmgCard(p){if(!window.CMG||!p)return '';const e=p.cmgEstimate;if(!e)ret
 (function(){const o=VIEWS.discharge;if(o)VIEWS.discharge=function(p){cmgTick(p);return cmgCard(p)+o(p);};
   const rm=renderMain;renderMain=function(){const r=rm.apply(this,arguments);try{const p=curP();if(p&&cmgTick(p)&&S.tab==='discharge'&&!S.view)rm.apply(this,arguments);}catch(e){console.error(e);}return r;};
   let t=null;document.addEventListener('input',e=>{const k=e.target&&e.target.dataset&&e.target.dataset.b;if(k!=='noteDraft.text'&&k!=='admission.raw')return;clearTimeout(t);t=setTimeout(()=>{const p=curP();if(p)cmgTick(p);},900);});})();
+/* ---- Patient Visual Explainers (draft content + matcher + drawer in ../../js/patient-visuals.js, window.PV). Only the text of a problem / reason is matched; the pill and drawer get an entry id, never patient data. Opens on click only. ---- */
+function pvProbPills(t){try{return window.PV&&t?PV.pills(String(t),2):'';}catch(e){return '';}}
+function pvDischargeCard(p){try{if(!window.PV||!p)return '';const terms=((p.admission&&p.admission.problems)||[]).filter(x=>x&&x.text&&x.status!=='Resolved').map(x=>x.text);if(p.reason)terms.push(p.reason);const m=PV.findMatchingVisuals(terms);if(!m.length)return '';
+  return `<div class="card no-print dcfull"><h3 style="margin:0 0 4px">Patient visual explainers</h3><div>${m.map(x=>PV.pill(x.id)).join(' ')}</div><div class="mut" style="font-size:11.5px;margin-top:4px">Opens a picture, plain-language explanation, red flags and a print handout. Draft content for clinician review; nothing patient-specific is copied into it.</div></div>`;}catch(e){return '';}}
+(function(){const o=VIEWS.discharge;if(o)VIEWS.discharge=function(p){return pvDischargeCard(p)+o(p);};})();
+/* ---- end Patient Visual Explainers ---- */
 /* Discharge tab 2-column card grid (CSS .discharge-cards-grid); outermost wrapper so every card added by the wrappers above lands inside it */
 /* ---- Discharge cards: ⋮⋮ reorder handle + collapse (kept in localStorage tk_dc_cards_v1) and "Copy D/C Summary Draft" ---- */
 const DG_KEY='tk_dc_cards_v1';

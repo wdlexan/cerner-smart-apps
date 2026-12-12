@@ -1,0 +1,11 @@
+const PV=require('../js/patient-visuals.js'),assert=require('assert');
+const ids=s=>PV.findMatchingVisuals(s).map(m=>m.id);
+assert.strictEqual(PV.ENTRIES.length,15);
+assert.strictEqual(PV.get('chf').title,'Heart Failure & Diuretics');
+['chf','CHF exacerbation','congestive heart failure','heart failure','HFrEF','hfpef'].forEach(t=>assert.ok(ids(t).includes('chf'),t));
+[['COPD','copd'],['asthma','asthma'],['pneumonia','pneumonia'],['AFib','afib'],['atrial fibrillation','afib'],['DVT','dvt'],['PE','pe'],['pulmonary embolism','pe'],['AKI','aki'],['acute kidney injury','aki'],['sepsis','sepsis'],['GI bleed','gibleed'],['ulcer','gibleed'],['delirium','delirium'],['fall','falls'],['spirometry','spirometry'],['anticoagulation','anticoag'],['LMWH','anticoag']].forEach(([t,i])=>assert.ok(ids(t).includes(i),t));
+assert.deepStrictEqual(ids('no DVT'),[]);assert.deepStrictEqual(ids('rule out PE'),[]);assert.deepStrictEqual(ids('hypertension'),[]);
+assert.ok(ids(['pe']).includes('pe'));
+PV.ENTRIES.forEach(e=>{assert.ok(e.keywords.length&&e.diagram.startsWith('<svg')&&e.plain.length&&e.treat.length&&e.red.length&&e.bedside.length&&e.draft,e.id);
+  [false,true].forEach(b=>{const h=PV.handoutHtml(e.id,{bedside:b});assert.ok(!/[*#_`]|\bMRN\b|\bPHN\b/.test(h.replace(/<style>.*?<\/style>/s,'').replace(/<svg.*?<\/svg>/s,'')),e.id+' markdown/id');});});
+console.log('patient visuals ok');
