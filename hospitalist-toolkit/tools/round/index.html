@@ -270,6 +270,7 @@ body.ap-on #pearlStrip,body.ap-on .tplbar .tplpill,body.ap-on .tplbar .cihi-hint
 <script src="../../js/lab-reference.js?v=20261206h"></script>
 <script src="../../js/bcx-stewardship.js?v=20261206c"></script>
 <script src="../../js/elos.js?v=20261204g"></script>
+<script src="../../js/patient-visuals.js?v=20261212m"></script>
 <script src="../../js/acuity-matrix.js?v=20261204s"></script>
 <script src="../../js/physio-tracker.js?v=20261202g"></script>
 <script src="../../js/one-page-summary.js?v=20261212a"></script>
@@ -5560,6 +5561,10 @@ function dxInsert(){const p=curP();if(!p||!window.DXNB)return;const s=dxSum(p)||
   '.dxBan{border-radius:8px;border:1px solid #e0b24a;background:#fff6dc;color:#6b4a00}.dxBan.dxRed{border-color:#e08a8a;background:#fdeaea;color:#8a1c1c}.dxBan>summary{cursor:pointer;font-weight:700;padding:6px 10px;list-style:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dxBan>summary::-webkit-details-marker{display:none}'+
   '.dxBan[open]>summary{white-space:normal}.dxBody{padding:2px 12px 8px;color:#1d2433}.dxBody ul{margin:2px 0 6px;padding-left:18px}.dxBody li{margin:3px 0}.dxAct{display:flex;gap:8px;flex-wrap:wrap}';document.head.appendChild(st);})();
 {const _vp=VIEWS.problems;VIEWS.problems=function(p){return dxStrip(p)+_vp.apply(this,arguments);};const _vn=VIEWS.notes;VIEWS.notes=function(p){return dxStrip(p)+_vn.apply(this,arguments);};}
+/* ---- Patient Visuals pills (logic + drawer: ../../js/patient-visuals.js, window.PV; DRAFT content). Pills show generic titles only, open on click, never auto-open, no patient identifiers. */
+function pvBar(p){try{if(!window.PV||!p||!p.admission)return '';const t=[...(p.admission.problems||[]).filter(x=>x&&x.text&&x.status!=='Resolved').map(x=>x.text),p.reason,p.admission.oneLiner].filter(Boolean).join('\n');return PV.pillBar(t);}catch(e){return '';}}
+{const _pd=VIEWS.discharge;if(_pd)VIEWS.discharge=function(p){return pvBar(p)+_pd.apply(this,arguments);};const _pp=VIEWS.problems;VIEWS.problems=function(p){return pvBar(p)+_pp.apply(this,arguments);};}
+/* ---- end Patient Visuals pills ---- */
 window.addEventListener('message',e=>{if(e.origin!==location.origin)return;const d=e.data;if(!d||d.type!=='HT_DAILY_NOTE_APPENDED'||typeof S==='undefined'||!S)return;
   htAppendTo((S.patients||[]).find(x=>x.id===d.pid),String(d.text||'').trim(),String(d.replacePrefix||''));});
 </script>
