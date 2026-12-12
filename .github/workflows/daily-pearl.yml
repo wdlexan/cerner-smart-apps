@@ -1,0 +1,47 @@
+name: Daily clinical pearl candidate
+
+# Every day at 13:00 UTC (05:00 PT / 06:00 MT) fetch one new practice-changing hospital-medicine article from PubMed
+# and add it to data/daily_pearls.json as a DRAFT for human review (never auto-published).
+on:
+  schedule:
+    - cron: '0 13 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-pearl
+  cancel-in-progress: false
+
+jobs:
+  pearl:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install optional Anthropic SDK
+        run: python -m pip install --quiet anthropic || echo "anthropic SDK not installed; the script will use abstract extraction"
+
+      - name: Fetch today's pearl candidate
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: python scripts/fetch_daily_pearl.py
+
+      - name: Commit and push if the store changed
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- data/daily_pearls.json && [ -z "$(git ls-files --others --exclude-standard data/daily_pearls.json)" ]; then
+            echo "No change to data/daily_pearls.json."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/daily_pearls.json
+          git commit -m "chore(pearls): add daily clinical pearl candidate"
+          git pull --rebase origin "${GITHUB_REF_NAME}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
