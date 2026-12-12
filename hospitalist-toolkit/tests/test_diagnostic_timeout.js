@@ -31,4 +31,33 @@ let n = D.merge("S: x\nA/P:\n# CHF: plan", line); assert.strictEqual(n.split("\n
 n = D.merge(n, D.summary({ disc: ["Unexplained tachycardia"] })); assert.strictEqual((n.match(/Diagnostic Time-Out/g) || []).length, 1); assert.ok(n.includes("unexplained tachycardia") && n.includes("# CHF: plan"));
 assert.ok(D.merge("Hospital day 3\n# AKI: x", line).indexOf("A/P:") < D.merge("Hospital day 3\n# AKI: x", line).indexOf("# AKI"));
 assert.ok(D.merge("", line).startsWith("A/P:\nDiagnostic")); assert.ok(D.merge("free", line).startsWith("free\n\nA/P:"));
+// ---- Cognitive Bias Review (renders directly after Fresh Eyes; persists per patient) ----
+const B = D.BIASES; assert.strictEqual(B.length, 8, "8 biases");
+assert.deepStrictEqual(B.map(b => b.name), ["Anchoring", "Premature Closure", "Search Satisficing", "Zebra Retreat", "Bandwagon Effect", "Attribution Error", "Authority Bias", "Availability Heuristic"]);
+assert.ok(B.every(b => b.desc.length > 20), "every bias has a description");
+assert.deepStrictEqual(D.blank().biases, [], "blank state has an empty biases list");
+const noBias = D.summary(c); assert.ok(!/bias/i.test(noBias), "nothing flagged: summary unchanged");
+const sb = D.summary(Object.assign({}, c, { biases: ["Anchoring", "Premature Closure"] }));
+assert.ok(sb.includes("Cognitive bias review: flagged anchoring, premature closure for reconsideration."), sb);
+assert.ok(!/[*_#`>|]/.test(sb.replace(/^Diagnostic/, "")) || !/[*_`|]/.test(sb), "plain text, no Markdown symbols");
+assert.ok(!/bias/i.test(D.summary({ biases: ["Anchoring"], biasNote: false })), "checkbox off: no note sentence");
+// html: heading, subtitle, 8 toggles, flagged state, open/closed
+const html = D.biasHtml({ biases: ["Zebra Retreat"] }, true);
+assert.ok(html.includes("Cognitive Bias Review (1 flagged)") && html.includes("Pause before locking in the working diagnosis:"));
+assert.strictEqual((html.match(/data-dto="biases"/g) || []).length, 8); assert.strictEqual((html.match(/dtoBiasRow on/g) || []).length, 1);
+assert.ok(/<details[^>]* open /.test(html) && !/<details[^>]* open /.test(D.biasHtml({}, false)));
+assert.ok(html.indexOf("Zebra Retreat") > 0 && D.biasHtml({}, true).includes("Cognitive Bias Review</summary>"));
+// per patient: flags live on p.dto.cur.biases, survive the JSON store round trip and do not leak between patients (same merge dtoOpen uses)
+const store = JSON.parse(JSON.stringify([{ id: "a", dto: { cur: Object.assign(D.blank(), { biases: ["Anchoring"] }) } }, { id: "b", dto: { cur: D.blank() } }, { id: "old", dto: { cur: { reframe: "x", disc: [], mimics: [], actions: [], note: "" } } }]));
+const open = p => Object.assign(D.blank(), p.dto.cur);
+assert.deepStrictEqual(open(store[0]).biases, ["Anchoring"]); assert.deepStrictEqual(open(store[1]).biases, []); assert.deepStrictEqual(open(store[2]).biases, [], "older saved Time-Outs get an empty list");
+// wiring in tools/round/index.html: block comes right after Fresh Eyes, only on step 1, hidden when assistant is Off (alLevel 1)
+const fs = require("fs"), src = fs.readFileSync(require("path").join(__dirname, "../tools/round/index.html"), "utf8");
+const i1 = src.indexOf("<h4>Fresh-Eyes Re-Frame</h4>"), i2 = src.indexOf("${dtoBiasBlock(c)}", i1), i3 = src.indexOf("else if(DTO_STEP===1)", i1);
+assert.ok(i1 > 0 && i2 > i1 && i2 < i3, "dtoBiasBlock is inside step 1, after the Fresh Eyes content");
+assert.ok(/function dtoBiasBlock\(c\)\{if\(alLevel\(\)===1/.test(src), "hidden when assistant mode is Off");
+assert.strictEqual((src.match(/\$\{dtoBiasBlock\(c\)\}/g) || []).length, 1, "rendered once");
+assert.ok(/DTO\.summary\(alLevel\(\)===1\?Object\.assign\(\{\},c,\{biases:\[\]\}\):c\)/.test(src), "Off mode keeps flags out of the note line");
+const shell = fs.readFileSync(require("path").join(__dirname, "../shell.js"), "utf8").match(/TOOL_V = "(\w+)"/)[1];
+assert.ok(src.includes("diagnostic-timeout.js?v=" + shell), "script ?v= matches TOOL_V");
 console.log("test_diagnostic_timeout: all passed");
