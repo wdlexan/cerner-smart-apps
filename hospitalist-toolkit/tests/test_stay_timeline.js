@@ -45,4 +45,11 @@ const e2 = S.build({ admitDate: "2026-12-01", notes: [{ date: "2026-12-02", text
 // per-day cap keeps it compact
 const many = S.build({ admitDate: "2026-12-01", notes: [{ date: "2026-12-02", text: ["furosemide", "amlodipine", "heparin", "insulin", "prednisone", "warfarin"].map((x) => "Start " + x).join("\n") }, { date: "2026-12-03", text: "stop warfarin" }] });
 ok(/\+2 more/.test(S.html(many)), "max 4 per lane per day with +n more");
+// Inputs tab: every extracted event with its source, source counts, undated rows, no cap, escaped
+const ih = S.inputsHtml(m), it = ih.replace(/<[^>]*>/g, " ");
+ok(/Labs 7/.test(it) && /Daily notes 3/.test(it) && /Antibiotics 1/.test(it) && m.inputs.length === 7, "input source counts");
+ok(m.events.every((e) => e.src) && /Started Ceftriaxone IV\s+Antibiotics/.test(it) && /Cr 142[^|]*Labs/.test(it) && /Daily note Dec 2/.test(it), "each event shows its source");
+ok(/No date\s+Meds\s+Started amlodipine/.test(it), "undated inputs listed");
+ok(/\+2 more/.test(S.html(many)) && (S.inputsHtml(many).match(/stlIn/g) || []).length >= 8, "inputs tab is not capped");
+ok(/No timeline inputs found/.test(S.inputsHtml(S.build({}))) && S.inputsHtml(S.build(null)).length > 0 && !/<script/.test(S.inputsHtml(S.build({ notes: [{ date: "2026-12-02", text: "start furosemide <script>" }] }))), "inputs fallback + escaping");
 console.log("test_stay_timeline.js: " + n + " checks passed");

@@ -105,9 +105,10 @@
     if (p.admission && p.admission.raw) sources.push({ d: "", text: String(p.admission.raw), who: "adm", leadOnly: true });   // admission note: only lines that start with their own date
     sources.sort(function (a, b) { return (a.d || "9") < (b.d || "9") ? -1 : 1; });
     sources.forEach(function (s) {
+      push.src = s.who === "adm" ? "Admission note" : "Daily note" + (s.d ? " " + dLabel(s.d) : "");
       String(s.text).split(/\n/).forEach(function (raw) {
         var sp = splitLead(raw, ref), d = sp.d || s.d, line = sp.t; if (s.leadOnly && !sp.d) return; if (!line.trim()) return;
-        var add = function (lane, kind, text, w) { if (d) push(lane, d, kind, text, w); else undated.push({ lane: lane, kind: kind, text: text, w: w }); };
+        var add = function (lane, kind, text, w) { if (d) push(lane, d, kind, text, w); else undated.push({ lane: lane, kind: kind, text: text, w: w, src: push.src || "" }); };
         lineMeds(line).forEach(function (e) { add("meds", e.kind, LABEL[e.kind] + " " + e.items.join(", "), e.kind === "change" ? 2 : 3); });
         var mw = /\b(?:weight|wt|wgt)\b[^0-9\n]{0,15}(\d{2,3}(?:\.\d)?)\s*kg/i.exec(line); if (mw && d) weights.push({ d: d, v: parseFloat(mw[1]) });
         var mn = /\b(?:net|balance|I\/O)\b[^0-9+\-−–\n]{0,12}([+\-−–]?\s?\d+(?:\.\d+)?)\s*(L|litres?|liters?|ml)\b/i.exec(line);
@@ -137,13 +138,13 @@
     var admit = parseDate(p.admitDate, ""), ref = admit || parseDate(o.today, "") || "";
     var ev = [], seen = {}, undated = [], bad = 0;
     function push(lane, d, kind, text, w) {
-      text = clean(text); if (!text || !d) return; var k = d + "|" + lane + "|" + text.toLowerCase(); if (seen[k]) return; seen[k] = 1; ev.push({ date: d, lane: lane, kind: kind, text: text, w: w || 1 });
+      text = clean(text); if (!text || !d) return; var k = d + "|" + lane + "|" + text.toLowerCase(); if (seen[k]) return; seen[k] = 1; ev.push({ date: d, lane: lane, kind: kind, text: text, w: w || 1, src: push.src || "" });
     }
     function safe(fn) { try { fn(); } catch (e) { bad++; } }
-    safe(function () { labEvents(p, ref, push); });
+    push.src = "Labs"; safe(function () { labEvents(p, ref, push); });
     safe(function () { noteEvents(p, ref, push, undated); });
-    safe(function () { snapEvents(p, ref, push); });
-    safe(function () {
+    push.src = "Daily snapshots"; safe(function () { snapEvents(p, ref, push); });
+    push.src = "Antibiotics"; safe(function () {
       (Array.isArray(p.abx) ? p.abx : []).forEach(function (a) {
         if (!a || !a.drug) return; var d = parseDate(a.start, ref), t = clean(a.drug) + (a.route ? " " + clean(a.route) : "");
         if (!d) { undated.push({ lane: "meds", kind: "start", text: "Started " + t, w: 3 }); return; }
@@ -151,17 +152,20 @@
         var n = parseInt(a.days, 10); if (n > 0 && n < 100) { var e = new Date(ms(d) + n * 864e5), iso = e.getUTCFullYear() + "-" + pad(e.getUTCMonth() + 1) + "-" + pad(e.getUTCDate()); push("meds", iso, "plan", "Planned end: " + clean(a.drug) + " (day " + n + ")", 1); }
       });
     });
-    safe(function () {
+    push.src = "Imaging / Consults"; safe(function () {
       (Array.isArray(p.imaging) ? p.imaging : []).forEach(function (x) { if (!x) return; var d = parseDate(x.date, ref), t = clean(x.type || x.modality || x.study || x.title || "Imaging"); if (d) push("traj", d, "img", "Imaging: " + t.split(" ").slice(0, 6).join(" "), 2); else undated.push({ lane: "traj", kind: "img", text: "Imaging: " + t.split(" ").slice(0, 6).join(" "), w: 2 }); });
       (Array.isArray(p.consults) ? p.consults : []).forEach(function (x) { if (!x || !x.service) return; var d = parseDate(x.date || x.added, ref), t = "Consult: " + clean(x.service) + (x.status ? " (" + clean(x.status) + ")" : ""); if (d) push("traj", d, "cons", t, 2); else undated.push({ lane: "traj", kind: "cons", text: t, w: 2 }); });
     });
+    push.src = "Admission / discharge dates";
     var edd = parseDate(p.discharge && p.discharge.edd, ref);
     var real = ev.length;   // events from the chart itself, before the anchor milestones
     if (admit) push("traj", admit, "adm", "Admitted", 5);
     if (edd) push("traj", edd, "edd", "Target discharge", 4);
     ev.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : b.w - a.w; });
     var days = []; ev.forEach(function (e) { if (days.indexOf(e.date) < 0) days.push(e.date); });
-    var m = { events: ev, days: days, undated: undated.filter(function (u, i, a) { return a.findIndex(function (z) { return z.text === u.text; }) === i; }), admit: admit, edd: edd, errors: bad, empty: false, message: "" };
+    var cnt = function (a) { return Array.isArray(a) ? a.length : 0; };
+    var inputs = [["Daily notes", cnt(p.notes) + (p.noteDraft && p.noteDraft.text ? 1 : 0)], ["Admission note", p.admission && p.admission.raw ? 1 : 0], ["Labs", cnt(p.labs)], ["Antibiotics", cnt(p.abx)], ["Imaging", cnt(p.imaging)], ["Consults", cnt(p.consults)], ["Daily snapshots", p.snaps && typeof p.snaps === "object" ? Object.keys(p.snaps).length : 0]].map(function (x) { return { name: x[0], count: x[1] }; });
+    var m = { inputs: inputs, events: ev, days: days, undated: undated.filter(function (u, i, a) { return a.findIndex(function (z) { return z.text === u.text; }) === i; }), admit: admit, edd: edd, errors: bad, empty: false, message: "" };
     if (real < 2) { m.empty = true; m.message = "Not enough dated events yet. Add dates to daily notes (for example “Dec 3: started IV furosemide”), paste labs with dates, or add antibiotics, and the timeline fills in."; }
     return m;
   }
@@ -186,6 +190,15 @@
     if (m.undated.length) out.push('<div class="stlUnd"><b>Date unknown</b>' + m.undated.slice(0, 8).map(function (u) { return '<div class="stlEv">' + esc(u.text) + "</div>"; }).join("") + "</div>");
     out.push("</div>"); return out.join("");
   }
+  /* every input behind the timeline: record counts per source, then every extracted event in date order (nothing capped), then undated ones */
+  function inputsHtml(m) {
+    var o = ['<div class="stl"><div class="stlSrc">' + (m.inputs || []).map(function (i) { return '<span class="stlChip' + (i.count ? "" : " off") + '">' + esc(i.name) + " " + i.count + "</span>"; }).join("") + "</div>"];
+    var row = function (d, e) { return '<div class="stlIn"><span class="stlDay">' + esc(d) + '</span><span class="stlLn">' + (e.lane === "meds" ? "Meds" : "Trajectory") + '</span><span>' + esc(e.text) + (e.src ? ' <i class="stlS">' + esc(e.src) + "</i>" : "") + "</span></div>"; };
+    m.events.forEach(function (e) { o.push(row(dLabel(e.date), e)); });
+    (m.undated || []).forEach(function (e) { o.push(row("No date", e)); });
+    if (!m.events.length && !(m.undated || []).length) o.push('<div class="stlEmpty">No timeline inputs found in this record yet.</div>');
+    o.push("</div>"); return o.join("");
+  }
   /* plain-text copy for the handover / note */
   function text(m) {
     if (m.empty && !m.days.length && !m.undated.length) return m.message;
@@ -194,7 +207,7 @@
     if (m.undated.length) o.push("Date unknown: " + m.undated.slice(0, 8).map(function (u) { return u.text; }).join("; "));
     return o.join("\n");
   }
-  var CSS = ".stl{font:13px/1.35 Arial,sans-serif;color:#111}.stlHead,.stlRow{display:grid;grid-template-columns:62px 1fr 1fr;gap:6px}.stlHead{font-weight:700;font-size:11px;color:#555;border-bottom:1px solid #ccc;padding-bottom:3px;position:sticky;top:0;background:#fff}.stlRow{padding:4px 0;border-bottom:1px solid #eee}.stlDay i{color:#777;font-style:normal;font-size:11px}.stlEv{margin:1px 0;padding:1px 6px;border-left:3px solid #4a6fa5;background:#f4f7fb;border-radius:3px}.stlEv.hold,.stlEv.stop{border-left-color:#b45309;background:#fff7ed}.stlEv.start{border-left-color:#1d6b3a;background:#f0faf3}.stlEv.plan{opacity:.65;border-left-style:dashed}.stlEv.adm,.stlEv.edd,.stlEv.ms{border-left-color:#6b46c1;background:#f5f0ff}.stlMore,.stlEmpty{color:#666;font-size:12px}.stlEmpty{padding:8px 0}.stlUnd{margin-top:8px;padding-top:6px;border-top:1px dashed #bbb}@media(max-width:380px){.stlHead,.stlRow{grid-template-columns:48px 1fr 1fr}}";
-  var api = { build: build, html: html, text: text, parseDate: parseDate, clean: clean, lineMeds: lineMeds, CSS: CSS };
+  var CSS = ".stlSrc{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px}.stlChip{font-size:11px;padding:1px 8px;border-radius:10px;background:#eef3fa;border:1px solid #4a6fa5;color:#27456f}.stlChip.off{opacity:.5}.stlIn{display:grid;grid-template-columns:52px 70px 1fr;gap:6px;padding:3px 0;border-bottom:1px solid #eee}.stlLn{color:#666;font-size:11px}.stlS{color:#777;font-size:11px;font-style:normal}.stlTabs{display:flex;gap:4px;margin-bottom:6px}.stlTabs button.on{background:#27456f;color:#fff;border-color:#27456f}.stl{font:13px/1.35 Arial,sans-serif;color:#111}.stlHead,.stlRow{display:grid;grid-template-columns:62px 1fr 1fr;gap:6px}.stlHead{font-weight:700;font-size:11px;color:#555;border-bottom:1px solid #ccc;padding-bottom:3px;position:sticky;top:0;background:#fff}.stlRow{padding:4px 0;border-bottom:1px solid #eee}.stlDay i{color:#777;font-style:normal;font-size:11px}.stlEv{margin:1px 0;padding:1px 6px;border-left:3px solid #4a6fa5;background:#f4f7fb;border-radius:3px}.stlEv.hold,.stlEv.stop{border-left-color:#b45309;background:#fff7ed}.stlEv.start{border-left-color:#1d6b3a;background:#f0faf3}.stlEv.plan{opacity:.65;border-left-style:dashed}.stlEv.adm,.stlEv.edd,.stlEv.ms{border-left-color:#6b46c1;background:#f5f0ff}.stlMore,.stlEmpty{color:#666;font-size:12px}.stlEmpty{padding:8px 0}.stlUnd{margin-top:8px;padding-top:6px;border-top:1px dashed #bbb}@media(max-width:380px){.stlHead,.stlRow{grid-template-columns:48px 1fr 1fr}}";
+  var api = { build: build, html: html, inputsHtml: inputsHtml, text: text, parseDate: parseDate, clean: clean, lineMeds: lineMeds, CSS: CSS };
   root.STL = api; if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);
