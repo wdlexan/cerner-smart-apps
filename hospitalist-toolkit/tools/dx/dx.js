@@ -1345,8 +1345,12 @@
     return h + '</div>';
   }
 
-  function render(result) {
-    const r = result, h = ['<div class="dx">'];
+  // Action count shown on each section heading: the items that need action (status "review"); OK / Not applicable / Couldn't check / Loading count 0.
+  function countActions(items) { return (items || []).filter(i => i && i.status === 'review').length; }
+  function actionLabel(n) { return n + (n === 1 ? ' action' : ' actions'); }
+
+  function render(result, collapsed) {
+    const r = result, col = collapsed || {}, h = ['<div class="dx">'];
     if (r.pending.length) h.push('<div class="dx-pending" role="status"><span class="dx-spinner" aria-hidden="true"></span><strong>Still loading:</strong> ' + r.pending.map(esc).join(', ') + '. Results update when they arrive.</div>');
     if (r.failed.length) {
       const why = r.reasons || {};
@@ -1357,14 +1361,16 @@
     h.push('<div class="dx-metrics"><div class="dx-metric ' + (r.counts.review ? 'dx-metric-bad' : (r.pending.length || r.failed.length ? '' : 'dx-metric-good')) + '"><div class="dx-metric-label">Prompts to review</div><div class="dx-metric-value">' + r.counts.review + '</div></div>' +
       '<div class="dx-metric"><div class="dx-metric-label">Hospital day</div><div class="dx-metric-value">' + (c.hospitalDay != null ? c.hospitalDay : '—') + '</div><div class="dx-metric-sub">' + esc(c.day0Source ? 'from ' + c.day0Source : 'admission date not found') + '</div></div></div>');
     for (const s of r.sections) {
-      h.push('<section class="dx-section"><h3 class="dx-strip">' + esc(s.title) + '</h3>');
+      const n = countActions(s.items), shut = !!col[s.id];
+      h.push('<section class="dx-section' + (shut ? ' dx-collapsed' : '') + '" data-sec="' + s.id + '"><h3 class="dx-strip"><button type="button" class="dx-tog" data-sec="' + s.id + '" aria-expanded="' + (!shut) + '" title="Click to ' + (shut ? 'expand' : 'collapse') + ' this section">' +
+        '<span class="dx-chev" aria-hidden="true">' + (shut ? '▸' : '▾') + '</span><span class="dx-sec-title">' + esc(s.title) + '</span><span class="dx-count' + (n ? ' dx-count-on' : '') + '">(' + actionLabel(n) + ')</span></button></h3><div class="dx-secbody"' + (shut ? ' hidden' : '') + '>');
       if (s.id === 'fit') {
         const chosen = c.chosenDx || Object.keys(s.detected || {});
         h.push('<div class="dx-picker"><span>Working diagnosis:</span>' + FIT_RULES.map(f => '<label><input type="checkbox" class="dx-pick" value="' + f.id + '"' + (chosen.includes(f.id) ? ' checked' : '') + '> ' + esc(f.label) +
           (s.detected && s.detected[f.id] ? ' <em>(found)</em>' : '') + '</label>').join('') + '</div>');
       }
       h.push(s.items.map(itemHtml).join(''));
-      h.push('</section>');
+      h.push('</div></section>');
     }
     h.push('<p class="dx-disclaimer">Prompts for a second look, not diagnoses. Built from data available through FHIR: labs, vitals, reports, orders and the last ' + c.lookbackDays +
       ' days of notes. A prompt is only as good as the charting; check the chart before acting.</p></div>');
@@ -1406,7 +1412,15 @@
       let used = res;
       if (typeof opts.augment === 'function') { try { used = opts.augment(res) || res; } catch (e) { if (typeof console !== 'undefined') console.warn('[dx] augment', e); } }
       const result = evaluate(buildContext(used, { now, lookbackDays, chosenDx }));
-      container.innerHTML = render(result);
+      container.__dxCollapsed = Object.assign({}, typeof opts.getCollapsed === 'function' ? opts.getCollapsed() : container.__dxCollapsed);
+      container.innerHTML = render(result, container.__dxCollapsed);
+      container.querySelectorAll('.dx-tog').forEach(b => b.addEventListener('click', () => {
+        const sec = b.closest('.dx-section'), id = b.dataset.sec, shut = !sec.classList.contains('dx-collapsed');
+        sec.classList.toggle('dx-collapsed', shut); sec.querySelector('.dx-secbody').hidden = shut;
+        b.setAttribute('aria-expanded', String(!shut)); b.querySelector('.dx-chev').textContent = shut ? '▸' : '▾';
+        if (shut) container.__dxCollapsed[id] = true; else delete container.__dxCollapsed[id];
+        if (typeof opts.setCollapsed === 'function') { try { opts.setCollapsed(Object.assign({}, container.__dxCollapsed)); } catch (e) {} }
+      }));
       if (typeof opts.onResult === 'function') { try { opts.onResult(result, !hasPending(res)); } catch (e) { /* the page's hook must never break the check */ } }
       const rb = container.querySelector('.dx-retry');
       if (rb) rb.addEventListener('click', () => { mount(container, client, Object.assign({}, opts, { now: undefined })).catch(() => {}); });
@@ -1436,5 +1450,5 @@
     }
   }
 
-  return { CONFIG, FIT_RULES, UNEXPLAINED, IMG_FINDINGS, imagingFindings, imagingReview, allImaging, mount, loadResources, buildContext, evaluate, render, kindOf, detectWorkingDx };
+  return { CONFIG, FIT_RULES, UNEXPLAINED, IMG_FINDINGS, imagingFindings, imagingReview, allImaging, countActions, actionLabel, mount, loadResources, buildContext, evaluate, render, kindOf, detectWorkingDx };
 });
