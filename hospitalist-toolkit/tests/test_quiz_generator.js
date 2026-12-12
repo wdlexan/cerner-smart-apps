@@ -33,4 +33,6 @@ ok(QG.buildBank({ pearls: [], daily: [], core: null, dtoBiases: DTO.BIASES }).fi
 // no patient data or auto-open in the source
 const src = fs.readFileSync(path.join(__dirname, "../js/quiz-generator.js"), "utf8");
 ok(!/\bFHIR\b.*\.(read|search)\(|fhirclient|\.patient\b/.test(src.replace(/\/\*[\s\S]*?\*\//, "")), "no FHIR / patient reads");
+const zQ = +/#qzDr\{[^}]*z-index:(\d+)/.exec(src)[1], zT = +/#dtoModal\{[^}]*z-index:(\d+)/.exec(fs.readFileSync(path.join(__dirname, "../tools/round/index.html"), "utf8"))[1];
+ok(zQ > zT, "quiz drawer layers above the Time-Out modal");
 console.log("test_quiz_generator.js: " + n + " checks passed");

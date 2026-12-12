@@ -5647,6 +5647,7 @@ window.HT_JUMP_HANDLERS=(function(){
     rform:(j)=>needP(j,()=>{frmOpen(j.arg,true);return true;}),
     guideline:(j)=>once(j,()=>{if(typeof openGuideline!=='function')return false;openGuideline(j.arg);return true;}),
     tm:(j)=>needP(j,()=>{tmOpen();return true;}),
+    quiz:(j)=>once(j,()=>{if(typeof quizOpen!=='function'||!window.QG)return false;quizOpen(j.arg==='bias'?'bias':j.arg==='bedside'?'bedside':'due');return true;}),   // Clinical Quiz drawer (z-index 40, above the Time-Out modal at 30)
     fn:(j)=>once(j,()=>{if(typeof FNstate==='undefined')return false;if(FNstate.mode)fnOpen();else fnToggleMode();return true;}),
     handover:(j)=>needP(j,()=>{showHandover();return true;})
   };

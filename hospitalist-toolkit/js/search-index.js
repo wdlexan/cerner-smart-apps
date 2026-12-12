@@ -107,6 +107,13 @@
     ["gi", "GI referral", "Gastroenterology / rapid endoscopy referral", ["GI referral", "gastroenterology", "endoscopy", "colonoscopy", "GI bleed referral", "rapid endoscopy", "central access"]]
   ];
 
+  // Clinical Quiz drawer (js/quiz-generator.js, opened by quizOpen in the Rounding notebook; generic questions, no patient data). arg = quizOpen kind
+  var QUIZ = [
+    ["Clinical Quiz (drawer)", "due", "Pearls, bias vignettes and daily drafts, spaced repetition", ["quiz", "clinical quiz", "pearl", "pearls", "clinical pearls", "daily pearls", "daily discovery", "flashcards", "spaced repetition", "self-study", "vignette", "questions", "CanMEDS", "CanMEDS-FM", "medical expert", "scholar", "teaching"]],
+    ["Which bias is this? (quiz)", "bias", "Time-Out cognitive bias questions", ["bias", "which bias is this", "cognitive bias", "diagnostic time-out", "time out", "time-out", "anchoring", "premature closure", "diagnostic error", "quiz bias", "CanMEDS", "CanMEDS-FM", "scholar"]],
+    ["Quick Bedside Question (quiz)", "bedside", "One due teaching question, Bedside Precepting mode", ["bedside precepting", "precepting", "teaching question", "quick question", "learner", "resident", "quiz", "CanMEDS", "CanMEDS-FM", "medical expert", "scholar"]]
+  ];
+
   function mkId(parts) { return parts.filter(function (x) { return x !== "" && x != null; }).join(":"); }
 
   function build(ctx) {
@@ -171,6 +178,9 @@
       });
       if (g.mermaid) add({ id: "guideline:" + g.id + ":flow", title: g.title + " › Flowchart", kw: [].concat(g.keywords || [], "flowchart", "algorithm", "pathway"), pill: "Guideline · Flowchart", tool: "round", action: "guideline", arg: g.id });
     });
+
+    // 6b. Clinical Quiz drawer (any Rounding-notebook screen; no patient needed)
+    QUIZ.forEach(function (q) { add({ id: "quiz:" + q[1], title: q[0], desc: q[2], kw: q[3], pill: "Round · Quiz", tool: "round", action: "quiz", arg: q[1] }); });
 
     // 7. Calculators
     CALC.forEach(function (c) { add({ title: c[0], kw: c[2], pill: "Calculator", tool: "calc", anchor: c[1] }); });

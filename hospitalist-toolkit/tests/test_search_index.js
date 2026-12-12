@@ -19,6 +19,9 @@ let n = 0; const ok = (c, m) => { assert(c, m); n++; };
 
 ok(idx.length > 250, "index is large: " + idx.length);
 ["quiz", "clinical quiz", "precepting", "questions", "vignette", "spaced repetition"].forEach((q) => ok(top(q).some((e) => e.tool === "quiz"), "Clinical Quiz found by: " + q));
+["quiz", "bias", "pearl", "canmeds", "time-out", "which bias is this"].forEach((q) => { const r = top(q).find((e) => e.action === "quiz"); ok(r && r.tool === "round" && ["due", "bias", "bedside"].includes(r.arg), "quiz drawer entry found by: " + q); });
+ok(top("which bias").some((e) => e.id === "quiz:bias") && top("time-out bias")[0].action === "quiz", "bias quiz entry surfaces for Time-Out wording");
+ok(fs.readFileSync(path.join(root, "tools/round/index.html"), "utf8").indexOf("quiz:(j)=>") > 0, "round HT_JUMP_HANDLERS has a quiz handler");
 ok(new Set(idx.map((e) => e.id)).size === idx.length, "entry ids unique");
 TOOLS.forEach((t) => ok(idx.some((e) => e.id === "tool:" + t.key), "tab in index: " + t.key));
 idx.forEach((e) => ok(e.title && e.pill && e.tool && TOOLS.some((t) => t.key === e.tool), "entry has title, pill and a real tool: " + e.id));
