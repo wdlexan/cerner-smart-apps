@@ -29,7 +29,7 @@ TOOL = "cerner-smart-apps-daily-pearl"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PEARLS_FILE = os.environ.get("PEARLS_FILE") or os.path.join(ROOT, "data", "daily_pearls.json")
 MAX_ENTRIES = 365
-WINDOW_DAYS = 3
+WINDOW_DAYS = int(os.environ.get("PEARL_WINDOW_DAYS") or 3)   # workflow_dispatch input "days" can widen it for a first seed
 RETMAX = 60
 
 # PubMed journal abbreviations -> relevance weight (higher = more practice-changing for hospitalists)
@@ -74,7 +74,10 @@ def eutils(endpoint, **params):
 def build_term():
     journals = " OR ".join('"%s"[ta]' % j for j in JOURNALS)
     types = " OR ".join('"%s"[pt]' % t for t in PUB_TYPES)
-    return "(%s) AND (%s) AND humans[mh] AND hasabstract" % (journals, types)
+    # Brand-new records are not MEDLINE-indexed yet (no [pt] tags, no humans[mh]), so also accept study-design words in the title / abstract
+    # and exclude only records that are explicitly animal-only.
+    design = '(randomized[tiab] OR randomised[tiab] OR "meta-analysis"[tiab] OR "systematic review"[tiab] OR guideline[ti] OR guidelines[ti] OR "practice guideline"[tiab])'
+    return "(%s) AND (%s OR %s) AND hasabstract NOT (animals[mh] NOT humans[mh])" % (journals, types, design)
 
 
 def search_pmids():
@@ -138,6 +141,8 @@ def score(a):
     s = JOURNALS.get(journal_key(a), 0)
     s += max([PUB_TYPE_WEIGHT.get(t, 0) for t in a["pub_types"]] or [0])
     s += min(sum(1 for t in INPATIENT_TERMS if t in blob), 8) * 1.5
+    if re.search(r"randomi[sz]ed", blob):
+        s += 2   # not yet tagged with a publication type
     if re.search(r"\b(hospitali[sz]ed|inpatients?|in-hospital)\b", blob):
         s += 3
     if re.search(r"\b(mortality|death|readmission|length of stay)\b", blob):
@@ -294,7 +299,10 @@ def main(argv=None):
         return 0
     seen = {str(x.get("pmid")) for x in store}
     try:
-        art = pick(fetch_articles(search_pmids()), seen)
+        ids = search_pmids()
+        arts = fetch_articles(ids)
+        art = pick(arts, seen)
+        print("PubMed: %d hits in the last %d days, %d fetched, %d new in the listed journals with an abstract." % (len(ids), WINDOW_DAYS, len(arts), len([a for a in arts if a["pmid"] not in seen and a["abstract"] and journal_key(a)])))
     except Exception as e:  # network / NCBI error: fail the run visibly, leave the file untouched
         print("PubMed request failed: %s: %s" % (type(e).__name__, e), file=sys.stderr)
         return 1

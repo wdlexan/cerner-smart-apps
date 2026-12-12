@@ -6,6 +6,11 @@ on:
   schedule:
     - cron: '0 13 * * *'
   workflow_dispatch:
+    inputs:
+      days:
+        description: 'Look back this many days (default 3; use 30 to seed an empty queue)'
+        required: false
+        default: '3'
 
 permissions:
   contents: write
@@ -30,6 +35,7 @@ jobs:
       - name: Fetch today's pearl candidate
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          PEARL_WINDOW_DAYS: ${{ github.event.inputs.days }}
         run: python scripts/fetch_daily_pearl.py
 
       - name: Commit and push if the store changed
