@@ -1,5 +1,7 @@
 /* Problem-based SOAP scaffolding for the Daily note (classic script, no DOM: window.SOAP + module.exports).
-   "# <Problem>:" headings get indented S: / O: / A: / P: sub-lines; empty ones are pruned again when the note is saved, copied or exported. */
+   "# <Problem>:" headings get indented S: / O: / A: / P: sub-lines; empty ones are pruned again when the note is saved, copied or exported.
+   A: is created BLANK (the clinician writes the assessment; the heading already names the problem and carries the [POA - Type 1] tag). O: still gets the title's parenthetical detail.
+   An A: line that already has text is never changed. An old untouched default "A: <problem> (POA)" from earlier drafts is still recognised by prune() so it does not keep an otherwise empty block alive. */
 (function (root) {
   "use strict";
   const SOAP = {};
@@ -33,7 +35,7 @@
   }
   SOAP.lines = function (title, o) {
     const sp = SOAP.split(title); o = o || {};
-    return [IND + "S: ", IND + "O: " + sp.detail, IND + "A: " + sp.name + (sp.name ? " (" + (o.poa === false ? "Post-Admit" : "POA") + ")" + (o.poa !== false && (sp.poa1 || SOAP.isPoaType1(sp.name)) ? " " + SOAP.POA_TAG : "") : ""), IND + "P: "].join("\n");
+    return [IND + "S: ", IND + "O: " + sp.detail, IND + "A: ", IND + "P: "].join("\n");
   };
   const defaultA = (val, name) => { const m = /^(.*?)\s*\((?:POA|post[- ]?admit)\)(?:\s*\[\s*POA\s*-\s*Type\s*1\s*\])?\s*$/i.exec(val.trim()); if (!m) return false; const n = m[1].trim().toLowerCase(); return !n || n === String(name || "").toLowerCase(); };
   /* blocks: [{h: headingIndex, from, to}] (to exclusive = next heading) */
@@ -43,7 +45,7 @@
     const ls = String(text || "").split("\n"); const bl = blocks(ls); let out = ls.slice();
     for (let k = bl.length - 1; k >= 0; k--) {
       const b = bl[k], hp = headParts(ls[b.h]); if (!hp || !hp.title) continue; if (only && !only(hp.title)) continue;
-      const sp = SOAP.split(hp.title), want = { S: IND + "S: ", O: IND + "O: " + sp.detail, A: IND + "A: " + sp.name + (sp.name ? " (POA)" + (sp.poa1 || SOAP.isPoaType1(sp.name) ? " " + SOAP.POA_TAG : "") : ""), P: IND + "P: " };
+      const sp = SOAP.split(hp.title), want = { S: IND + "S: ", O: IND + "O: " + sp.detail, A: IND + "A: ", P: IND + "P: " };
       const idx = {}; for (let i = b.h + 1; i < b.to; i++) { const m = SLINE.exec(ls[i]); if (m && idx[m[2]] == null) idx[m[2]] = i; }
       const order = ["S", "O", "A", "P"], add = []; // [position, line]
       order.forEach((L, oi) => { if (idx[L] != null) return;
