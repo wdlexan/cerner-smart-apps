@@ -1360,8 +1360,9 @@
     const c = r.ctx;
     h.push('<div class="dx-metrics"><div class="dx-metric ' + (r.counts.review ? 'dx-metric-bad' : (r.pending.length || r.failed.length ? '' : 'dx-metric-good')) + '"><div class="dx-metric-label">Prompts to review</div><div class="dx-metric-value">' + r.counts.review + '</div></div>' +
       '<div class="dx-metric"><div class="dx-metric-label">Hospital day</div><div class="dx-metric-value">' + (c.hospitalDay != null ? c.hospitalDay : '—') + '</div><div class="dx-metric-sub">' + esc(c.day0Source ? 'from ' + c.day0Source : 'admission date not found') + '</div></div></div>');
+    h.push('<div class="dx-bulk" role="group" aria-label="All sections"><button type="button" class="dx-expand-all">Expand all</button><button type="button" class="dx-collapse-all">Collapse all</button></div>');
     for (const s of r.sections) {
-      const n = countActions(s.items), shut = !!col[s.id];
+      const n = countActions(s.items), shut = col[s.id] !== false;   // collapsed unless the user opened it (explicit false)
       h.push('<section class="dx-section' + (shut ? ' dx-collapsed' : '') + '" data-sec="' + s.id + '"><h3 class="dx-strip"><button type="button" class="dx-tog" data-sec="' + s.id + '" aria-expanded="' + (!shut) + '" title="Click to ' + (shut ? 'expand' : 'collapse') + ' this section">' +
         '<span class="dx-chev" aria-hidden="true">' + (shut ? '▸' : '▾') + '</span><span class="dx-sec-title">' + esc(s.title) + '</span><span class="dx-count' + (n ? ' dx-count-on' : '') + '">(' + actionLabel(n) + ')</span></button></h3><div class="dx-secbody"' + (shut ? ' hidden' : '') + '>');
       if (s.id === 'fit') {
@@ -1375,6 +1376,24 @@
     h.push('<p class="dx-disclaimer">Prompts for a second look, not diagnoses. Built from data available through FHIR: labs, vitals, reports, orders and the last ' + c.lookbackDays +
       ' days of notes. A prompt is only as good as the charting; check the chart before acting.</p></div>');
     return h.join('');
+  }
+
+  // Section toggles + Expand all / Collapse all. container.__dxCollapsed: id -> true (collapsed) | false (opened); a missing id means collapsed.
+  function wire(container, opts) {
+    opts = opts || {}; container.__dxCollapsed = container.__dxCollapsed || {};
+  const persist = () => { if (typeof opts.setCollapsed === 'function') { try { opts.setCollapsed(Object.assign({}, container.__dxCollapsed)); } catch (e) {} } };
+  const setSec = (sec, shut) => {
+    const id = sec.dataset.sec, b = sec.querySelector('.dx-tog');
+    sec.classList.toggle('dx-collapsed', shut); sec.querySelector('.dx-secbody').hidden = shut;
+    b.setAttribute('aria-expanded', String(!shut)); b.title = 'Click to ' + (shut ? 'expand' : 'collapse') + ' this section'; b.querySelector('.dx-chev').textContent = shut ? '▸' : '▾';
+    container.__dxCollapsed[id] = shut;
+  };
+  container.querySelectorAll('.dx-tog').forEach(b => b.addEventListener('click', () => {
+    const sec = b.closest('.dx-section'); setSec(sec, !sec.classList.contains('dx-collapsed')); persist();
+  }));
+  const all = shut => () => { container.querySelectorAll('.dx-section').forEach(sec => setSec(sec, shut)); persist(); };
+  const ea = container.querySelector('.dx-expand-all'), ca = container.querySelector('.dx-collapse-all');
+  if (ea) ea.addEventListener('click', all(false)); if (ca) ca.addEventListener('click', all(true));
   }
 
   // ------------------------------------------------------------------
@@ -1414,13 +1433,7 @@
       const result = evaluate(buildContext(used, { now, lookbackDays, chosenDx }));
       container.__dxCollapsed = Object.assign({}, typeof opts.getCollapsed === 'function' ? opts.getCollapsed() : container.__dxCollapsed);
       container.innerHTML = render(result, container.__dxCollapsed);
-      container.querySelectorAll('.dx-tog').forEach(b => b.addEventListener('click', () => {
-        const sec = b.closest('.dx-section'), id = b.dataset.sec, shut = !sec.classList.contains('dx-collapsed');
-        sec.classList.toggle('dx-collapsed', shut); sec.querySelector('.dx-secbody').hidden = shut;
-        b.setAttribute('aria-expanded', String(!shut)); b.querySelector('.dx-chev').textContent = shut ? '▸' : '▾';
-        if (shut) container.__dxCollapsed[id] = true; else delete container.__dxCollapsed[id];
-        if (typeof opts.setCollapsed === 'function') { try { opts.setCollapsed(Object.assign({}, container.__dxCollapsed)); } catch (e) {} }
-      }));
+      wire(container, opts);
       if (typeof opts.onResult === 'function') { try { opts.onResult(result, !hasPending(res)); } catch (e) { /* the page's hook must never break the check */ } }
       const rb = container.querySelector('.dx-retry');
       if (rb) rb.addEventListener('click', () => { mount(container, client, Object.assign({}, opts, { now: undefined })).catch(() => {}); });
@@ -1450,5 +1463,5 @@
     }
   }
 
-  return { CONFIG, FIT_RULES, UNEXPLAINED, IMG_FINDINGS, imagingFindings, imagingReview, allImaging, countActions, actionLabel, mount, loadResources, buildContext, evaluate, render, kindOf, detectWorkingDx };
+  return { CONFIG, FIT_RULES, UNEXPLAINED, IMG_FINDINGS, imagingFindings, imagingReview, allImaging, countActions, actionLabel, wire, mount, loadResources, buildContext, evaluate, render, kindOf, detectWorkingDx };
 });
