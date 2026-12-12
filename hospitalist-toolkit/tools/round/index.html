@@ -101,6 +101,7 @@ details[open]>summary::before{transform:rotate(90deg)}
 .discharge-cards-grid textarea,.discharge-cards-grid select,.discharge-cards-grid input:not([type=checkbox]):not([type=radio]){max-width:100%;box-sizing:border-box}
 .discharge-cards-grid table{display:block;max-width:100%;overflow-x:auto}
 @media (max-width:900px){.discharge-cards-grid{grid-template-columns:1fr}}
+.ops-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:start}@media (max-width:900px){.ops-grid{grid-template-columns:1fr}}.ops-card{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--card);min-width:0}.ops-card h3{margin:0;font-size:14px;display:flex;align-items:center;gap:6px;cursor:pointer;user-select:none}.ops-card ul{margin:6px 0 0;padding-left:18px;font-size:12.5px}.ops-card.col ul{display:none}.ops-bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
 .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:5px 0;border-bottom:1px dashed var(--line)}
 .row:last-child{border-bottom:0}
 .row .grow{flex:1;min-width:160px}
@@ -263,6 +264,7 @@ body.al-1 #mdlUrgent,body.al-1 #umacPill{display:none!important}
 <script src="../../js/elos.js?v=20261204g"></script>
 <script src="../../js/acuity-matrix.js?v=20261204s"></script>
 <script src="../../js/physio-tracker.js?v=20261202g"></script>
+<script src="../../js/one-page-summary.js?v=20261212a"></script>
 <script src="../../js/discharge-barriers.js?v=20261202h"></script>
 <script src="../../js/followup-needed.js?v=20261211a"></script>
 <script src="../../js/baseline-sdoh.js?v=20261203zl"></script>
@@ -2025,7 +2027,7 @@ function renderMain(){
   if(!p){M.innerHTML=`<div class="card"><h2 style="margin-top:0">Rounding Notebook</h2><p>Add a patient on the left, paste the admission note, and press <b>Summarize admission</b>. Chart a short note each day; when you are done, press <b>Handover summary</b> or <b>Discharge summary</b> to compile everything.</p><p class="mut">Set your working week in the bar at the top so pending tests and antibiotic stop dates that fall after your week are flagged for handover.</p></div>`;return;}
   const c=counts(p);const hd=p.admitDate?diff(p.admitDate,todayStr())+1:null;
   const tabs=[['admission','Admission'],['meds',`Meds${p.admission.meds.length?' ('+p.admission.meds.length+')':''}`],['labs',`Labs${p.labs.length?' ('+labGroups(p).filter(x=>isAbn(x.latest)).length+' abnormal)':''}`],['imaging',`Imaging${(p.imaging||[]).length?' ('+p.imaging.length+')':''}`],['consults',window.CT?CT.tabLabel(p):'Consults'],['basics','Basics'],['notes',`Daily notes${p.notes.length?' ('+p.notes.length+')':''}`],['problems',`Problems${(p.admission.problems||[]).length?' ('+probActive(p)+')':''}`],['watch',`Watch for${p.watch.length?' ('+p.watch.length+')':''}`],['tasks',`To-do${c.openTasks?' ('+c.openTasks+')':''}`],
-    ['pmhx',`PMHx${pmhxList(p).length?' ('+pmhxList(p).length+')':''}`],['pending',`Tests to review${c.pend?' ('+c.pend+')':''}`],['abx',`Antibiotics${c.abxA.length?' ('+c.abxA.length+')':''}`],['discharge','Discharge'+barrierTag(p)],['rt',rtTabLabel(p)],['physio',physioTabLabel(p)]].sort((a,b)=>PT_TAB_ORDER.indexOf(a[0])-PT_TAB_ORDER.indexOf(b[0]));
+    ['pmhx',`PMHx${pmhxList(p).length?' ('+pmhxList(p).length+')':''}`],['pending',`Tests to review${c.pend?' ('+c.pend+')':''}`],['abx',`Antibiotics${c.abxA.length?' ('+c.abxA.length+')':''}`],['discharge','Discharge'+barrierTag(p)],['rt',rtTabLabel(p)],['physio',physioTabLabel(p)],['summary','One-Page Summary']].sort((a,b)=>PT_TAB_ORDER.indexOf(a[0])-PT_TAB_ORDER.indexOf(b[0]));
   M.innerHTML=`<div id="frmBanner">${frmBanner(p)}</div><div id="hpBanner">${hpBanner(p)}</div><div class="card"><div class="phead">
      ${B('room',p.room,'Room','text','','size="7" data-side="1"')} ${B('name',p.name,'Name','text','','size="18" data-side="1"')}
      ${B('mrn',p.mrn,'MRN','text','','size="10"')} ${B('age',p.age,'Age','text','','size="3"')}
@@ -2551,8 +2553,22 @@ document.addEventListener('toggle',e=>{const d=e.target;if(d&&d.dataset&&d.datas
 (function(){const w=(k,f)=>{const o=VIEWS[k];VIEWS[k]=function(p){return f(o,p);};};
   w('watch',(o,p)=>fnCard(p)+fallCard(p)+bsWatchCard(p)+nudgeCards(p)+o(p));w('pending',(o,p)=>loopChips(p)+o(p));w('basics',(o,p)=>readinessBar(p)+fallRow(p)+bsCard(p)+o(p)+gocSection(p));w('problems',(o,p)=>o(p)+scoresSection(p));})();
 /* ---- Physio / Mobility tab (logic: ../../js/physio-tracker.js, window.PT; state on p.physio, saved with the patient and in the JSON export) ---- */
-const PT_TAB_ORDER=['admission','basics','notes','problems','pmhx','labs','imaging','meds','abx','rt','physio','consults','watch','tasks','pending','discharge'];
+const PT_TAB_ORDER=['admission','basics','summary','notes','problems','pmhx','labs','imaging','meds','abx','rt','physio','consults','watch','tasks','pending','discharge'];
 const TAB_ROW2=['rt','physio','consults','watch','tasks','pending','discharge'];   /* row 1 = clinical & notes, row 2 = allied, tasks & discharge; same tab keys and setTab() routing */
+
+/* ---- One-Page Summary tab (logic: ../../js/one-page-summary.js, window.OPS; collapsed state on p.summaryCollapsed, saved with the patient) ---- */
+function opsData(p){const labs=labGroups(p).map(x=>({text:labLine(x,false),abn:isAbn(x.latest)}));
+  return {meds:(p.admission&&p.admission.meds)||[],labs,imaging:p.imaging||[],problems:(p.admission&&p.admission.problems)||[],pmhx:pmhxList(p)};}
+function opsText(p){return OPS.text(OPS.build(opsData(p)),'One-Page Summary: '+(p.name||'patient')+(p.room?' ('+p.room+')':'')+(p.age?', '+p.age+(p.sex||''):'')+(p.reason?' - '+p.reason:''));}
+VIEWS.summary=function(p){if(!window.OPS)return sec('One-Page Summary','<div class="mut">The summary script (js/one-page-summary.js) did not load.</div>');
+  const secs=OPS.build(opsData(p));
+  return `<div class="ops-bar"><b>One-Page Summary</b><button type="button" class="sm" onclick="opsAll(false)">Expand All</button><button type="button" class="sm" onclick="opsAll(true)">Collapse All</button><button type="button" class="pri sm" onclick="opsCopy()">Copy One-Page Summary</button></div>
+  <div class="ops-grid" id="opsGrid">${secs.map(x=>{const c=OPS.isCollapsed(p,x.key);return `<div class="ops-card${c?' col':''}" data-ops="${x.key}"><h3 onclick="opsToggle('${x.key}')" role="button" aria-expanded="${c?'false':'true'}"><span class="ops-chev">${c?'▸':'▾'}</span>${esc(x.title)}${x.count?' ('+x.count+')':''}</h3><ul>${x.lines.map(l=>`<li${x.count?'':' class="mut"'}>${esc(l)}</li>`).join('')}</ul></div>`;}).join('')}</div>`;};
+function opsToggle(k){const p=curP();if(!p)return;OPS.toggle(p,k);save();renderMain();}
+function opsAll(c){const p=curP();if(!p)return;OPS.setAll(p,c);save();renderMain();}
+function opsCopy(){const p=curP();if(!p)return;const t=opsText(p);const done=()=>toast('One-Page Summary copied (plain text).');
+  try{navigator.clipboard.writeText(t).then(done,()=>{rwShow('One-Page Summary',t);});}catch(e){rwShow('One-Page Summary',t);}}
+/* ---- end One-Page Summary tab ---- */
 function physioTabLabel(p){const v=window.PT?PT.view(p.physio):null;return v?`Physio <span style="color:${v.hex}" aria-hidden="true">●</span> ${esc(v.name)}`:'Physio';}
 /* colour badge + short label ("Yellow: 1PA w/ 4WW"); inList: clicking opens that patient on the Physio tab */
 function physioBadge(p,inList){const v=window.PT?PT.view(p.physio):null;if(!v)return '';const go=inList?`S.tab='physio';listOpenP('${p.id}')`:`setTab('physio')`;

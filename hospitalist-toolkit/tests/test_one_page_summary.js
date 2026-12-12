@@ -1,0 +1,37 @@
+// One-Page Summary tab: 5 collapsible cards, 2-column grid, per-patient collapse state, plain text. Run: node tests/test_one_page_summary.js
+const fs = require("fs"), path = require("path");
+const OPS = require("../js/one-page-summary.js");
+const html = fs.readFileSync(path.join(__dirname, "../tools/round/index.html"), "utf8");
+let bad = 0; const ok = (n, c, x) => { console.log((c ? "ok   " : "FAIL ") + n); if (!c) { bad++; if (x !== undefined) console.log("     ", JSON.stringify(x)); } };
+const data = { meds: [{ name: "**ramipril**", dose: "5 mg", route: "PO", freq: "daily", dc: "Continue" }, { name: "metformin", dose: "500 mg", freq: "BID", dc: "Held" }],
+  labs: [{ text: "Na 138 mmol/L (Dec 1)", abn: false }, { text: "K 5.6 mmol/L H (Dec 1)", abn: true }],
+  imaging: [{ date: "2026-12-01", exam: "CXR", impression: "# Right lower lobe `consolidation`" }], problems: [{ text: "CAP", status: "Active", plan: "ceftriaxone" }, { text: "old", status: "Resolved" }], pmhx: ["HTN", "T2DM"] };
+const s = OPS.build(data);
+ok("5 sections in order", s.map((x) => x.key).join() === "meds,labs,imaging,problems,pmhx");
+ok("abnormal lab first", s[1].lines[0].startsWith("K 5.6"));
+ok("resolved problem skipped", s[3].lines.length === 1 && /^CAP - ceftriaxone/.test(s[3].lines[0]));
+ok("held med labelled", /metformin.*\(Held\)/.test(s[0].lines[1]));
+const empty = OPS.build({});
+ok("empty fields say None recorded", empty.every((x) => x.lines.length === 1 && x.lines[0] === "None recorded"));
+const t = OPS.text(s, "One-Page Summary: Test");
+ok("copy text has no markdown symbols", !/[#*`]/.test(t) && /MEDICATIONS \(2\)/.test(t) && /PMHX \(2\)/.test(t), t);
+const p = {};
+ok("collapse state defaults open", OPS.KEYS.every((k) => !OPS.isCollapsed(p, k)));
+OPS.toggle(p, "labs"); ok("toggle persists on patient", OPS.isCollapsed(p, "labs") && !OPS.isCollapsed(p, "meds") && p.summaryCollapsed.labs === true);
+OPS.setAll(p, true); ok("collapse all", OPS.KEYS.every((k) => OPS.isCollapsed(p, k)));
+OPS.setAll(p, false); ok("expand all", OPS.KEYS.every((k) => !OPS.isCollapsed(p, k)));
+ok("tab wired (label, order, view, script)", /\['summary','One-Page Summary'\]/.test(html) && /PT_TAB_ORDER=\['admission','basics','summary'/.test(html) && /VIEWS\.summary=function/.test(html) && /js\/one-page-summary\.js/.test(html));
+ok("2-column grid + stacks on narrow", /\.ops-grid\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/.test(html) && /@media \(max-width:900px\)\{\.ops-grid\{grid-template-columns:1fr\}/.test(html));
+ok("Expand All / Collapse All / Copy buttons", /opsAll\(false\)">Expand All/.test(html) && /opsAll\(true\)">Collapse All/.test(html) && /Copy One-Page Summary/.test(html));
+// render the view with stubs and check 5 toggleable cards, state preserved
+const src = html.match(/function opsData\(p\)[\s\S]*?\/\* ---- end One-Page Summary tab ---- \*\//)[0];
+const pt = { name: "A", admission: { meds: data.meds, problems: data.problems }, imaging: data.imaging, summaryCollapsed: {} };
+const VIEWS = {}; let saved = 0;
+const api = new Function("OPS", "VIEWS", "sec", "esc", "labGroups", "labLine", "isAbn", "pmhxList", "curP", "save", "renderMain", "toast", "rwShow", "window", "navigator",
+  src + "\nreturn {opsToggle,opsAll,view:VIEWS.summary,opsText};")(OPS, VIEWS, (a, b) => b, (x) => String(x), () => [], () => "", () => false, () => ["HTN"], () => pt, () => { saved++; }, () => {}, () => {}, () => {}, { OPS }, {});
+let h = api.view(pt);
+ok("renders 5 cards, all expanded", (h.match(/class="ops-card"/g) || []).length === 5 && !/ops-card col/.test(h));
+api.opsToggle("imaging"); h = api.view(pt);
+ok("toggled card renders collapsed, others not; saved", (h.match(/ops-card col/g) || []).length === 1 && /ops-card col" data-ops="imaging"/.test(h) && saved === 1);
+api.opsAll(true); ok("collapse all renders 5 collapsed", (api.view(pt).match(/ops-card col/g) || []).length === 5);
+console.log(bad ? bad + " FAILED" : "all passed"); process.exit(bad ? 1 : 0);
