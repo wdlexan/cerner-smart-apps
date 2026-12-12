@@ -1,0 +1,129 @@
+/* Warnings & Templates pop-out (classic script, window.AssistPop + module.exports). Used by tools/round/index.html (toolbar toggle "Warnings window", snapshot sender, insert handler)
+   and by tools/round/assist-popout.html (the separate half-width page, mountPage).
+   On / off: localStorage 'tk_assist_popout' ('1' = on). ON opens (or focuses) ONE named window 'tkAssist' (never a duplicate, also not when the patient changes: the notebook just sends a new snapshot).
+   OFF closes it and sends an empty snapshot, so nothing is shown. While it is on, the notebook hides its own automatic pearl strip and template pills (body.ap-on) so the note view stays clean.
+   Content = build(level, src): level 1 (Assistant Off) -> nothing; 2 (Safety Only) -> warnings only, no templates; 3 (Full) -> warnings + suggested diagnosis templates.
+   Sync: the notebook window is the only writer of the notebook. It posts {type:'snap', from:'main', on, level, pid, name, room, warnings[], templates[]} on a BroadcastChannel; the pop-out answers
+   {type:'insert-note'|'insert-problem'|'insert-tpl', pid, ...} and {type:'hello'|'bye'}. Everything inserted is plain text (plain(): no #, *, **, backticks). */
+(function (root) {
+  "use strict";
+  var CHANNEL = "tk-assist-popout-v1", KEY = "tk_assist_popout", WIN = "tkAssist";
+  var MODES = { 1: "off", 2: "safety", 3: "full" };
+
+  /* ---------- plain text ---------- */
+  function plain(s) {
+    return String(s == null ? "" : s).replace(/\r/g, "").split("\n").map(function (l) {
+      return l.replace(/^\s{0,3}#{1,6}\s*/, "").replace(/\*\*|__(?=\S)/g, "").replace(/`+/g, "").replace(/^(\s*)\*\s+/, "$1- ").replace(/\*/g, "").replace(/\s+$/, "");
+    }).join("\n");
+  }
+  var clean = function (s) { return plain(s).replace(/\s+/g, " ").trim(); };
+  var lower1 = function (s) { return s ? s.charAt(0).toLowerCase() + s.slice(1) : s; };
+
+  /* ---------- on / off state ---------- */
+  function isOn(st) { try { return (st || root.localStorage).getItem(KEY) === "1"; } catch (e) { return false; } }
+  function setOn(on, st) { try { (st || root.localStorage).setItem(KEY, on ? "1" : "0"); } catch (e) {} return !!on; }
+  function modeOf(level) { return MODES[level] || "safety"; }
+
+  /* ---------- content for one patient ----------
+     src = { pearls:[{id,title,severity:{label,level}|string,detail,pearl,action}], dw:[{id,title,severity,action,watchFor}], tpls:[{id,title,src}] } (already matched to the patient by the notebook) */
+  function sevOf(x) { var v = x && x.severity; v = v && typeof v === "object" ? (v.level || v.label) : v; return String(v || "").toLowerCase(); }
+  function warnLine(title, act) { title = clean(title).replace(/[.;:]+$/, ""); act = clean(act).replace(/\.*$/, ""); return "- " + title + (act ? ": " + lower1(act) : "") + "."; }
+  function build(level, src, meta) {
+    meta = meta || {}; src = src || {};
+    var out = { on: meta.on !== false, level: level, mode: modeOf(level), pid: meta.pid || "", name: meta.name || "", room: meta.room || "", warnings: [], templates: [] };
+    if (!out.on || level === 1) { out.empty = true; return out; }       // Off (or toggled off): nothing at all
+    (src.dw || []).forEach(function (x) {
+      if (!x || !x.title) return;
+      out.warnings.push({ key: "dw:" + (x.id || x.title), kind: "Decline Watch", title: clean(x.title), sev: sevOf(x) === "high" ? "high" : "watch", detail: clean(x.watchFor), action: clean(x.action), line: warnLine(x.title, x.action) });
+    });
+    (src.pearls || []).forEach(function (x) {
+      if (!x || !x.title) return;
+      var sv = sevOf(x), info = sv === "info" || sv === "low";
+      if (level === 2 && info) return;                                   // Safety Only: no informational pearls
+      out.warnings.push({ key: "pl:" + (x.id || x.title), kind: "Pearl", title: clean(x.title), sev: /high|critical/.test(sv) ? "high" : info ? "info" : "watch", detail: clean(x.pearl || x.detail), action: clean(x.action), line: warnLine(x.title, x.action || x.pearl) });
+    });
+    out.warnings.sort(function (a, b) { var r = { high: 0, watch: 1, info: 2 }; return r[a.sev] - r[b.sev]; });
+    if (level === 3) (src.tpls || []).forEach(function (x) { if (x && x.id) out.templates.push({ id: String(x.id), label: clean(x.title), src: clean(x.src) }); });
+    out.empty = !out.warnings.length && !out.templates.length;
+    return out;
+  }
+
+  /* ---------- inserts (pure, work on the patient object) ---------- */
+  /* plain bullet appended to the Problem list: plan line added under the matching active problem, or a new active problem; never duplicated. Returns 'added' | 'exists' | 'new' | false */
+  function addToProblems(p, title, line) {
+    if (!p || !title) return false; var a = p.admission = p.admission || {}; a.problems = a.problems || [];
+    line = plain(line).replace(/^-\s*/, "").trim(); title = clean(title); var tl = title.toLowerCase();
+    var hit = a.problems.filter(function (x) { return x && x.text && x.status !== "Resolved" && (x.text.toLowerCase().indexOf(tl) >= 0 || tl.indexOf(x.text.toLowerCase()) >= 0); })[0];
+    if (!hit) { a.problems.push({ text: title, status: "Active", plan: line, course: "", src: "assist" }); return "new"; }
+    var cur = String(hit.plan || ""); if (line && cur.toLowerCase().indexOf(line.toLowerCase()) >= 0) return "exists";
+    if (line) hit.plan = cur ? cur.replace(/\s+$/, "") + "\n" + line : line; return "added";
+  }
+  /* template body -> plain text block under a plain heading line */
+  function templateText(label, body) { return clean(label).replace(/[.:]+$/, "") + ":\n" + plain(body).replace(/^\n+|\s+$/g, ""); }
+
+  /* ---------- window ---------- */
+  function launch(o) {   // o = {open, metrics, url, reg:{win}} -> {action:'opened'|'focused'|'blocked'}
+    var reg = o.reg || {}, ex = reg.win;
+    if (ex && !ex.closed) { try { ex.focus(); } catch (e) {} return { action: "focused", win: ex }; }
+    var NP = root.NotePop || (typeof require === "function" ? require("./note-popout.js") : null);
+    var sz = NP.size(o.metrics, NP.pickSide(o.metrics)), w = o.open("", WIN, NP.features(sz));
+    if (!w) return { action: "blocked" };
+    var blank = true; try { var h = w.location && w.location.href; blank = !h || h === "about:blank"; } catch (e) { blank = false; }
+    if (blank) w.location.href = o.url; else { try { w.focus(); } catch (e) {} }
+    reg.win = w; return { action: blank ? "opened" : "focused", win: w, size: sz };
+  }
+  function close(reg) { var w = reg && reg.win; if (w && !w.closed) { try { w.close(); } catch (e) {} } if (reg) reg.win = null; }
+
+  /* ---------- pop-out page ---------- */
+  function mountPage(win) {
+    var doc = win.document, $ = function (i) { return doc.getElementById(i); }, ch = null, snap = null;
+    try { if (win.BroadcastChannel) ch = new win.BroadcastChannel(CHANNEL); } catch (e) { ch = null; }
+    var post = function (m) { if (ch) { m.from = "pop"; ch.postMessage(m); } };
+    var st = $("st"), who = $("who"), list = $("list");
+    var el = function (tag, cls, text) { var e = doc.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+    var btn = function (label, title, fn) { var b = el("button", "", label); b.type = "button"; b.title = title; b.addEventListener("click", fn); return b; };
+    function render() {
+      list.textContent = "";
+      if (!ch) { st.textContent = "This browser has no BroadcastChannel: the window cannot sync with the notebook."; return; }
+      if (!snap) { st.textContent = "Waiting for the Rounding notebook…"; return; }
+      var s = snap; who.textContent = s.name ? (s.room || "—") + " · " + s.name : "No patient open"; doc.title = (s.name ? s.name + " — " : "") + "Warnings & Templates";
+      $("mode").textContent = "Assistant: " + (s.level === 1 ? "Off" : s.level === 2 ? "Safety Only" : "Full");
+      if (!s.on) { st.textContent = "Warnings & Templates is off."; return; }
+      if (s.empty || !s.pid) { st.textContent = s.level === 1 ? "Assistant is Off: no warnings, suggestions or templates." : s.pid ? "Nothing to flag for this patient." : "Open a patient in the notebook."; return; }
+      st.textContent = s.level === 2 ? "Safety Only: warnings, no template suggestions." : "Full: warnings and suggested templates.";
+      if (s.warnings.length) {
+        list.appendChild(el("h2", "", "Warnings & suggestions (" + s.warnings.length + ")"));
+        s.warnings.forEach(function (w) {
+          var c = el("div", "card " + w.sev); c.appendChild(el("div", "t", w.title)); c.appendChild(el("div", "k", w.kind + (w.sev === "high" ? " · high" : "")));
+          if (w.detail) c.appendChild(el("div", "d", w.detail)); if (w.action) c.appendChild(el("div", "a", "Action: " + w.action));
+          var r = el("div", "row");
+          r.appendChild(btn("Add to Daily Note", "Add this as a plain bullet to today's note", function () { post({ type: "insert-note", pid: s.pid, line: w.line }); }));
+          r.appendChild(btn("Add to Problems", "Add this as a plain plan line on the matching problem", function () { post({ type: "insert-problem", pid: s.pid, title: w.title, line: w.line }); }));
+          c.appendChild(r); list.appendChild(c);
+        });
+      }
+      if (s.templates.length) {
+        list.appendChild(el("h2", "", "Diagnosis templates (" + s.templates.length + ")"));
+        s.templates.forEach(function (t) {
+          var c = el("div", "card tpl"); c.appendChild(el("div", "t", t.label + " template")); if (t.src) c.appendChild(el("div", "k", "matched in the " + t.src));
+          var r = el("div", "row"); r.appendChild(btn("Insert into Daily Note", "Insert the filled template as plain text", function () { post({ type: "insert-tpl", pid: s.pid, id: t.id }); }));
+          c.appendChild(r); list.appendChild(c);
+        });
+      }
+    }
+    if (ch) ch.onmessage = function (ev) {
+      var m = ev.data; if (!m || m.from !== "main") return;
+      if (m.type === "snap") { snap = m; render(); if (m.on === false) { try { win.close(); } catch (e) {} } }
+      else if (m.type === "ping") post({ type: "hello" });
+      else if (m.type === "result") { st.textContent = m.text || ""; }
+    };
+    $("close").addEventListener("click", function () { post({ type: "bye" }); win.close(); });
+    win.addEventListener("pagehide", function () { post({ type: "bye" }); });
+    render(); post({ type: "hello" });
+    return { render: render, get snap() { return snap; } };
+  }
+
+  var api = { CHANNEL: CHANNEL, KEY: KEY, WIN: WIN, plain: plain, isOn: isOn, setOn: setOn, modeOf: modeOf, build: build, addToProblems: addToProblems, templateText: templateText, launch: launch, close: close, mountPage: mountPage };
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  root.AssistPop = api;
+})(typeof window !== "undefined" ? window : globalThis);

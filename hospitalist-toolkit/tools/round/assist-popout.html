@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Warnings &amp; Templates</title>
+<style>
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+html{color-scheme:only light}
+body{display:flex;flex-direction:column;font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#111827;background:#ffffff}
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;padding:8px 12px;background:#f9fafb;border-bottom:1px solid #e5e7eb}
+#who{font-weight:700;font-size:15px}
+#mode{color:#374151}
+#st{padding:8px 12px;font-size:12.5px;color:#374151}
+main{flex:1;overflow:auto;padding:0 12px 10px}
+h2{font-size:13px;margin:12px 0 6px;color:#374151}
+.card{border:1px solid #e5e7eb;border-left:4px solid #9ca3af;border-radius:8px;padding:8px 10px;margin-bottom:8px;background:#fff}
+.card.high{border-left-color:#b91c1c;background:#fef2f2}
+.card.watch{border-left-color:#d97706;background:#fffbeb}
+.card.tpl{border-left-color:#2d5bd7}
+.t{font-weight:700}.k{font-size:11.5px;color:#6b7280}.d,.a{font-size:13px;margin-top:3px}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+button{font:inherit;font-size:12.5px;padding:4px 10px;border-radius:7px;border:1px solid #2d5bd7;background:#fff;color:#2d5bd7;cursor:pointer}
+footer{display:flex;padding:8px 12px;background:#f9fafb;border-top:1px solid #e5e7eb}
+footer .sp{flex:1}
+</style>
+</head>
+<body>
+<header><div id="who"></div><div id="mode"></div></header>
+<div id="st" role="status" aria-live="polite"></div>
+<main id="list"></main>
+<footer><span class="sp"></span><button id="close" type="button" title="Turn the Warnings window off">Close</button></footer>
+<script src="../../js/note-popout.js?v=20261212d"></script>
+<script src="../../js/assist-popout.js?v=20261212d"></script>
+<script>window.AssistPop.mountPage(window);</script>
+</body>
+</html>
