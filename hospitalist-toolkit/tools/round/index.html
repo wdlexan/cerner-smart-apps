@@ -236,7 +236,7 @@ body.ap-on #pearlStrip,body.ap-on .tplbar .tplpill,body.ap-on .tplbar .cihi-hint
 <script src="../../js/exam-bridge.js?v=20261204l"></script>
 <script src="../../js/diagnostic-timeout.js?v=20261211g"></script>
 <script src="../../js/note-popout.js?v=20261212d"></script>
-<script src="../../js/assist-popout.js?v=20261212i"></script>
+<script src="../../js/assist-popout.js?v=20261212j"></script>
 <script src="../dx/dx.js?v=20261212g"></script>
 <script src="../../js/dx-notebook.js?v=20261204n"></script>
 <script src="../../js/cmg-proxy.js?v=20261204g"></script>
@@ -258,7 +258,8 @@ body.ap-on #pearlStrip,body.ap-on .tplbar .tplpill,body.ap-on .tplbar .cihi-hint
 <script src="../../js/escalation-ui.js?v=20261204y"></script>
 <script src="../../js/decline-rules.js?v=20261208d"></script>
 <script src="../../js/collapse-state.js?v=20261212h"></script>
-<script src="../../js/decline-watch.js?v=20261212h"></script>
+<script src="../../js/decline-watch.js?v=20261212j"></script>
+<script src="../watch/precode.js?v=20261208d"></script>
 <script src="../../js/icu-transfer.js?v=20261210f"></script>
 <script src="../../js/lab-handoff.js?v=20261209g"></script>
 <script src="../../js/ward-o2.js?v=20261209r"></script>
@@ -5081,7 +5082,7 @@ function htAppendDaily(text){const p=typeof curP==='function'&&curP();if(!p){toa
    Chart values (FHIR via the shell, else the notebook's pasted labs) win; the admission note is the fallback. Nothing is stored on the patient: rules are in localStorage 'tk_decline_watch_rules_v1'. */
 if(window.DW){DW.attach({patient:()=>{try{return curP();}catch(e){return null;}},fhir:p=>tplFhirData(p).then(f=>f&&f.observations),toast:m=>toast(m)});
   const _acu=acuBar;acuBar=function(p){if(alLevel()===1)return _acu(p);   /* Assistant Off: no 24h Watch-Out, syndrome cards, culprit badges or SS vs NMS table (Safety / Full show every watch-out: high = critical, watch = warning) */
-  setTimeout(()=>DW.refresh(0),0);return _acu(p)+DW.html(p);};
+  setTimeout(()=>DW.refresh(0),0);return _acu(p);};   /* the 24h Watch-Out card stack is drawn only in the Warnings window (apSnap -> DW.popData), never on this page */
   const _sel=selectP;selectP=function(id){const r=_sel.apply(this,arguments);DW.refresh();return r;};
   document.addEventListener('input',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.b==='admission.raw')DW.refresh();});
   document.addEventListener('paste',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.b==='admission.raw')DW.refresh(400);});}
@@ -5447,32 +5448,43 @@ function apSrc(p){const s={pearls:[],dw:[],tpls:[]};
   try{if(window.DW)s.dw=DW.results(p).map(x=>({id:x.rule.id,title:x.rule.title,severity:x.rule.severity,action:x.rule.action,watchFor:x.rule.watchFor}));}catch(e){}
   try{if(alLevel()===3)s.tpls=(window.tplRankMatches?tplRankMatches(tplMatches(p)):tplMatches(p)).map(o=>({id:o.t.id,title:tplLabel(o.t),src:o.src}));}catch(e){}
   return s;}
-function apSnap(){const p=!POP&&S&&curP();return AssistPop.build(alLevel(),p?apSrc(p):{},{on:apOn(),pid:p?p.id:'',name:p?p.name:'',room:p?p.room:''});}
+function apSnap(){const p=!POP&&S&&curP(),o=AssistPop.build(alLevel(),p?apSrc(p):{},{on:apOn(),pid:p?p.id:'',name:p?p.name:'',room:p?p.room:''});
+  if(!p||!o.on||alLevel()===1)return o;
+  try{if(window.DW&&DW.popData){o.watch=DW.popData(p);o.ifThen=DW.ifThen(p);o.css=DW.css()+((window.CIHI&&CIHI.CSS)||'');}}catch(e){}   /* full 24h Watch-Out stack for the Warnings window */
+  try{const e=swEval(p);if(e.flag&&window.tplAll&&tplAll().some(t=>t.id==='sepsis')&&!o.templates.some(t=>t.id==='sepsis'))o.templates.unshift({id:'sepsis',label:e.shock?'Sepsis / Septic Shock (possible shock)':'Sepsis / Septic Shock',src:'vitals',urgent:true});}catch(e){}   /* the "+ Sepsis / Septic Shock template" button lives in the window now */
+  o.empty=!o.warnings.length&&!o.templates.length&&!(o.watch&&o.watch.length);return o;}
 function apPost(m){try{if(AP_CH){m.from='main';AP_CH.postMessage(m);}}catch(e){}}
-function apSend(){if(!window.AssistPop||POP)return;try{const m=Object.assign({type:'snap',from:'main',t:Date.now()},apSnap());apPost(m);AssistPop.publish(m,AP_REG);}catch(e){}}   // channel + saved snapshot + direct postMessage to the window
-window.addEventListener('message',e=>{try{if(e.data&&e.data.tkAssist==='hello'&&window.AssistPop&&!POP){AP_ALIVE=true;if(!apOn())AssistPop.setOn(true);apRender();apSend();if(e.source&&e.source!==window){e.source.postMessage(Object.assign({type:'snap',from:'main',t:Date.now()},apSnap()),'*');}}}catch(x){}});   // window asked through window.opener: answer it directly too
+let AP_LAST='';
+function apSend(force){if(!window.AssistPop||POP)return;try{const snap=apSnap(),sig=JSON.stringify(snap);if(force!==true&&sig===AP_LAST)return;AP_LAST=sig;const m=Object.assign({type:'snap',from:'main',t:Date.now()},snap);apPost(m);AssistPop.publish(m,AP_REG);}catch(e){}}   // channel + saved snapshot + direct postMessage to the window
+window.addEventListener('message',e=>{try{if(e.data&&e.data.tkAssist==='hello'&&window.AssistPop&&!POP){AP_ALIVE=true;if(!apOn())AssistPop.setOn(true);apRender();apSend(true);if(e.source&&e.source!==window){e.source.postMessage(Object.assign({type:'snap',from:'main',t:Date.now()},apSnap()),'*');}}}catch(x){}});   // window asked through window.opener: answer it directly too
 function apSendSoon(){if(!apOn()&&!AP_REG.win)return;clearTimeout(AP_T);AP_T=setTimeout(apSend,250);}
 function apRender(){const b=document.getElementById('apBtn'),on=apOn();document.body.classList.toggle('ap-on',on);if(!b)return;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false');b.textContent='Warnings window: '+(on?'On':'Off');}
 function apChInit(){if(AP_CH||typeof BroadcastChannel==='undefined'||!window.AssistPop)return;try{AP_CH=new BroadcastChannel(AssistPop.CHANNEL);AP_CH.onmessage=ev=>apMsg(ev.data);}catch(e){AP_CH=null;}}
 function apToggle(){
   if(!window.AssistPop){toast('Warnings window is not loaded.');return;}
   const win=AP_REG.win&&!AP_REG.win.closed;
-  if(apOn()&&win){AssistPop.setOn(false);apSend();AssistPop.close(AP_REG);AP_ALIVE=false;apRender();toast('Warnings window off.');return;}   // off: close + show nothing
+  if(apOn()&&win){AssistPop.setOn(false);apSend(true);AssistPop.close(AP_REG);AP_ALIVE=false;apRender();toast('Warnings window off.');return;}   // off: close + show nothing
   if(!curP()){toast('Open a patient first.');return;}
   apChInit();AssistPop.setOn(true);const url=new URL('assist-popout.html',location.href).href;let r;
-  try{r=AssistPop.launch({open:(a,b,c)=>window.open(a,b,c),metrics:noteTopWin(),url,reg:AP_REG});}catch(e){r={action:'blocked'};}
+  try{r=AssistPop.launch({open:(a,b,c)=>window.open(a,b,c),metrics:noteTopWin(),url,base:new URL('../../js/',location.href).href,reg:AP_REG});}catch(e){r={action:'blocked'};}
   if(r.action==='blocked'){AssistPop.setOn(false);apRender();toast('The pop-up was blocked. Allow pop-ups for this site, then press Warnings window again.');return;}
-  AP_ALIVE=true;apRender();setTimeout(apSend,400);toast(r.action==='focused'?'Warnings window is already open.':'Warnings window opened in a half-width window.');}
+  AP_ALIVE=true;apRender();setTimeout(()=>apSend(true),400);toast(r.action==='focused'?'Warnings window is already open.':'Warnings window opened in a half-width window.');}
 function apMsg(m){if(!m||m.from!=='pop'||!S||!window.AssistPop)return;
-  if(m.type==='hello'){AP_ALIVE=true;if(!apOn())AssistPop.setOn(true);apRender();apSend();return;}
+  if(m.type==='hello'){AP_ALIVE=true;if(!apOn())AssistPop.setOn(true);apRender();apSend(true);return;}
   if(m.type==='bye'){AP_ALIVE=false;AP_REG.win=null;AssistPop.setOn(false);apRender();return;}
   const p=S.patients.find(x=>x.id===m.pid);if(!p){apPost({type:'result',text:'That patient is no longer in the notebook.'});return;}
   if(m.type==='insert-note'){const t=AssistPop.plain(m.line);htAppendTo(p,t);toast('Added to Daily Note');apPost({type:'result',text:'Added to the Daily Note.'});}
   else if(m.type==='insert-problem'){const r=AssistPop.addToProblems(p,m.title,m.line);save();try{if(!S.view&&curP()===p)renderMain();}catch(e){}apPost({type:'result',text:r==='exists'?'Already in the Problems plan.':'Added to Problems.'});}
+  else if(m.type==='insert-guide'){const pc=window.PreCode,k=String(m.guide||''),pl=pc&&pc.byId&&pc.byId[k]?pc.planFor([k]):null;
+    if(!pl||!pl.bullets.length){apPost({type:'result',text:'No bedside checklist found for that card.'});return;}
+    htAppendTo(p,AssistPop.templateText('Bedside checklist: '+pl.problem,pl.bullets.map(b=>'- '+b).join('\n')));toast('Bedside checklist added to Daily Note');apPost({type:'result',text:'Bedside checklist added to the Daily Note.'});}
+  else if(m.type==='open-esc'){try{window.focus();}catch(e){}if(window.ESCUI){ESCUI.open('ward');apPost({type:'result',text:'Ward escalation check opened in the Rounding notebook.'});}else apPost({type:'result',text:'Ward escalation check is not available.'});}
+  else if(m.type==='open-rules'){try{window.focus();}catch(e){}if(window.DW){DW.openEditor();apPost({type:'result',text:'Watch rules editor opened in the Rounding notebook.'});}}
   else if(m.type==='insert-tpl'){const t=tplAll().find(x=>x.id===m.id);if(!t)return;tplBodyFor(t,p).then(b=>{htAppendTo(p,AssistPop.templateText(tplLabel(t),b.body));toast('Template added to Daily Note');apPost({type:'result',text:'Template added to the Daily Note.'});});}}
 {const _ar=alRender;alRender=function(){_ar.apply(this,arguments);try{apRender();apSendSoon();}catch(e){}};}   // level change / tsRefresh
 {const _sp=selectP;selectP=function(){const r=_sp.apply(this,arguments);try{apSendSoon();}catch(e){}return r;};}   // patient change: same window, new snapshot
 {const _svp=save;save=function(){const r=_svp.apply(this,arguments);try{apSendSoon();}catch(e){}return r;};}
+window.addEventListener('tk-dw-updated',()=>{try{apSendSoon();}catch(e){}});   // Decline Watch recomputed (chart values arrived, rules saved)
 try{apChInit();apRender();if(apOn()){apPost({type:'ping'});setTimeout(()=>{if(!AP_ALIVE){AssistPop.setOn(false);apRender();}},900);}}catch(e){}   // flag left on but no window answered: switch it off
 /* ---- Sepsis / septic shock screen + Latest Vital Signs strip (logic js/sepsis-watch.js, window.SW). Inline vitals ("BP 84/48", "SBP 84", "HR 108", "T 36.4", "SpO2 94% on RA") typed or pasted
    into the admission note, a daily note or today's draft are stored on p.vitals (rounding-notebook-v1); chart (FHIR) vitals win over them. SBP <= 100 with suspected infection / qSOFA >= 2 / SIRS >= 2 +

@@ -392,10 +392,26 @@
   }
   function paint() { var el = document.getElementById("dwBanner"), p = host.patient(); if (el && p) { el.outerHTML = html(p); } }
   function run() {
-    var p = host.patient(); last = compute(p); paint(); if (!p || !host.fhir) return;
+    var p = host.patient(); last = compute(p); paint(); fire(); if (!p || !host.fhir) return;
     var c = cache[p.id]; if (c && Date.now() - c.at < 60000) return;
     Promise.all([Promise.resolve(host.fhir(p)), host.meds ? Promise.resolve(host.meds(p)).catch(function () { return null; }) : null]).then(function (res) {
-      var obs = res[0], ml = res[1]; if (!obs && !ml) return; cache[p.id] = { at: Date.now(), fv: root.RW && root.RW.vitalsFromObs ? root.RW.vitalsFromObs(obs, Date.now()) : null, vals: valuesFromObs(obs), dl: deltasFromSeries(seriesFromObs(obs)), rt: ratiosFromSeries(seriesFromObs(obs)), meds: fhirMedText(ml) }; if (host.patient() === p) { last = compute(p); paint(); if (host.changed) host.changed(); } }).catch(function () {});
+      var obs = res[0], ml = res[1]; if (!obs && !ml) return; cache[p.id] = { at: Date.now(), fv: root.RW && root.RW.vitalsFromObs ? root.RW.vitalsFromObs(obs, Date.now()) : null, vals: valuesFromObs(obs), dl: deltasFromSeries(seriesFromObs(obs)), rt: ratiosFromSeries(seriesFromObs(obs)), meds: fhirMedText(ml) }; if (host.patient() === p) { last = compute(p); paint(); fire(); if (host.changed) host.changed(); } }).catch(function () {});
+  }
+  /* tells other code on this page (the Warnings window sender) that the watch-outs were recomputed; no markup is touched */
+  function fire() { try { root.dispatchEvent(new root.CustomEvent("tk-dw-updated")); } catch (e) {} }
+  function current(p) { return last && p && last.pid === p.id && last.text === ((p.admission && p.admission.raw) || "") ? last : (last = compute(p)); }
+  /* the same cards as html(), as plain data for the separate Warnings window (js/assist-popout.js draws them there; nothing is drawn on the notebook page) */
+  function popData(p) {
+    if (!p) return [];
+    var DR = root.DeclineRules, rows = (DR && DR.SSNMS_COMPARE) || [];
+    return current(p).results.map(function (x) {
+      var r = x.rule, pre = r.category === "precode", red = r.severity === "high", g = /^([1-4]):([a-z0-9-]+)$/.exec(r.guide || ""), sn = x.ssnms, cp = !pre && root.CIHI ? root.CIHI.rulePill(r) : "";
+      var o = { key: ckey(x), id: r.id || "", title: r.title, sev: red ? "high" : "watch", pre: pre, badge: pre ? (red ? "RED" : "AMBER") + " \u00B7 PRE-CODE" : red ? "HIGH" : "WATCH",
+        cihi: cp || (!pre && r.category === "cihi_harm" ? '<span class="dwcihi" title="CIHI Harm Prevention">CIHI Harm</span>' : ""),
+        matches: x.matches.map(function (m) { return m.label; }), watchFor: r.watchFor || "", action: r.action || "", guide: g ? r.guide : "", guideLabel: g ? GUIDE_TAB[g[1]] : "", esc: red && !!root.ESCUI };
+      if (sn) o.ss = { isSs: sn.id === "ss", why: sn.why || "", pathway: sn.pathway || "", culprits: (sn.culprits || []).map(function (m) { return { name: m.drug, held: !!m.held }; }), tests: sn.suggestTests || [], cmp: rows.map(function (q) { return { k: q.k, ss: q.ss, nms: q.nms }; }) };
+      return o;
+    });
   }
   function refresh(delay) { clearTimeout(T); T = setTimeout(run, delay == null ? 300 : delay); }
   function copy() {
@@ -461,6 +477,6 @@
     });
   }
   function attach(h) { host = Object.assign(host, h || {}); if (!document.getElementById("dwCss")) { var st = document.createElement("style"); st.id = "dwCss"; st.textContent = CSS; document.head.appendChild(st); } }
-  Object.assign(api, { results: function (p) { return compute(p).results; }, ssnms: function (p) { return compute(p).results.filter(function (x) { return x.ssnms; }).map(function (x) { return x.ssnms; }); }, setCmp: function (v) { cmpOpen = !!v; }, attach: attach, html: html, refresh: refresh, copy: copy, openEditor: openEditor, setCollapsed: setCollapsed, setOpen: setOpen, expandAll: function (v) { if (!cs || !last) return; root.CS.setAll(cs, ["dw:banner"].concat(last.results.map(ckey)), v); paint(); }, openGuide: openGuide, closeEditor: closeEditor });
+  Object.assign(api, { popData: popData, ifThen: function (p) { return p ? ifThenText(current(p).results) : ""; }, css: function () { return CSS; }, results: function (p) { return compute(p).results; }, ssnms: function (p) { return compute(p).results.filter(function (x) { return x.ssnms; }).map(function (x) { return x.ssnms; }); }, setCmp: function (v) { cmpOpen = !!v; }, attach: attach, html: html, refresh: refresh, copy: copy, openEditor: openEditor, setCollapsed: setCollapsed, setOpen: setOpen, expandAll: function (v) { if (!cs || !last) return; root.CS.setAll(cs, ["dw:banner"].concat(last.results.map(ckey)), v); paint(); }, openGuide: openGuide, closeEditor: closeEditor });
   root.DW = api;
 })(typeof window !== "undefined" ? window : globalThis);

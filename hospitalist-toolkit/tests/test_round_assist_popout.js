@@ -53,7 +53,7 @@ const meta = { pid: "p1", name: "Test, Pat", room: "4A" };
 /* 6. wiring in the notebook page */
 {
   const h = fs.readFileSync(path.join(__dirname, "../tools/round/index.html"), "utf8");
-  ["assist-popout.js", 'id="apBtn"', "function apToggle", "function apSend()", "function apMsg", "insert-note", "insert-problem", "insert-tpl", "body.ap-on #pearlStrip"].forEach((s) => assert.ok(h.includes(s), "index.html has " + s));
+  ["assist-popout.js", 'id="apBtn"', "function apToggle", "function apSend(force)", "insert-guide", "open-esc", "function apMsg", "insert-note", "insert-problem", "insert-tpl", "body.ap-on #pearlStrip"].forEach((s) => assert.ok(h.includes(s), "index.html has " + s));
   assert.ok(/selectP=function[^}]*apSendSoon/.test(h), "patient change sends a snapshot"); assert.ok(/alRender=function[^}]*apSendSoon/.test(h), "level change sends a snapshot");
   assert.ok(fs.existsSync(path.join(__dirname, "../tools/round/assist-popout.html")));
   ok("notebook wiring (button, handlers, patient and level sync)");

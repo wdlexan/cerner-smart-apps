@@ -49,5 +49,5 @@ assert(ev({ text: "apixaban. Plt 120" }, R.getDeclineRules()).includes("cihi-ant
 R.resetDeclineRules();
 // wiring
 const html = fs.readFileSync(path.join(__dirname, "../tools/round/index.html"), "utf8");
-assert(/js\/decline-rules\.js/.test(html) && /js\/decline-watch\.js/.test(html) && /DW\.html\(p\)/.test(html));
+assert(/js\/decline-rules\.js/.test(html) && /js\/decline-watch\.js/.test(html) && !/DW\.html\(p\)/.test(html) && /DW\.popData\(p\)/.test(html))   // the Watch-Out stack is drawn only in the Warnings window;
 console.log("ok  decline watch");
