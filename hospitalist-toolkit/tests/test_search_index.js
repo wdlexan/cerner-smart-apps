@@ -18,6 +18,7 @@ const top = (q) => SI.search(idx, q, 12).map((r) => r.entry);
 let n = 0; const ok = (c, m) => { assert(c, m); n++; };
 
 ok(idx.length > 250, "index is large: " + idx.length);
+["quiz", "clinical quiz", "precepting", "questions", "vignette", "spaced repetition"].forEach((q) => ok(top(q).some((e) => e.tool === "quiz"), "Clinical Quiz found by: " + q));
 ok(new Set(idx.map((e) => e.id)).size === idx.length, "entry ids unique");
 TOOLS.forEach((t) => ok(idx.some((e) => e.id === "tool:" + t.key), "tab in index: " + t.key));
 idx.forEach((e) => ok(e.title && e.pill && e.tool && TOOLS.some((t) => t.key === e.tool), "entry has title, pill and a real tool: " + e.id));

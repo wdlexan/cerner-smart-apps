@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Clinical Quiz</title>
+  <style>body{margin:0;padding:12px;background:#f6f6f8;font-family:Arial,sans-serif}#quizRoot{max-width:720px;background:#fff;border:1px solid #d8d8d8;border-radius:8px;padding:12px 16px}</style>
+</head>
+<body>
+  <div id="quizRoot">Loading…</div>
+  <!-- Clinical Quiz: draft teaching content, generic vignettes, no patient data. Same engine as the drawer in the Rounding notebook (../../js/quiz-generator.js). Never opens by itself. -->
+  <script src="../../js/clinical-pearls.js?v=20261212n"></script>
+  <script src="../../js/diagnostic-timeout.js?v=20261212n"></script>
+  <script src="../../js/quiz-generator.js?v=20261212n"></script>
+  <script>document.getElementById('quizRoot').textContent='';QG.mountPanel(document.getElementById('quizRoot'),{});</script>
+</body>
+</html>

@@ -1,0 +1,134 @@
+{
+  "version": 1,
+  "note": "Draft teaching content for clinician review. Generic vignettes, no patient data. The Daily Draft quiz items are generated from data/daily_pearls.json (tagged daily_update).",
+  "biases": [
+    {
+      "id": "anchoring",
+      "name": "Anchoring",
+      "desc": "Relying too heavily on the initial piece of information or ED label despite new data.",
+      "sourceType": "cognitive_bias",
+      "stem": "A 78-year-old arrives labelled \"CHF exacerbation\" by the ED. On day 3 he is still hypoxic despite repeated diuresis and now has new one-sided calf swelling, but rounds keep adjusting the furosemide dose.",
+      "options": [
+        "Search Satisficing",
+        "Anchoring",
+        "Bandwagon Effect",
+        "Availability Heuristic"
+      ],
+      "correctIndex": 1,
+      "rationale": "The team is stuck on the first label and is not weighing the new findings (poor response to diuresis, unilateral leg swelling).",
+      "debias": "Ask: if I met this patient without the ED label, what else explains the picture? Consider PE / DVT."
+    },
+    {
+      "id": "premature_closure",
+      "name": "Premature Closure",
+      "desc": "Accepting a diagnosis before it is fully verified or alternative causes are ruled out.",
+      "sourceType": "cognitive_bias",
+      "stem": "A febrile patient with a positive urine dipstick is called \"urosepsis\" and the workup stops. The culture is still pending, blood cultures were not drawn, and the fever persists on day 3.",
+      "options": [
+        "Authority Bias",
+        "Attribution Error",
+        "Zebra Retreat",
+        "Premature Closure"
+      ],
+      "correctIndex": 3,
+      "rationale": "The diagnosis was accepted before it was verified, and the search for other sources ended too soon.",
+      "debias": "Before closing, list what would have to be true for the diagnosis and what has not been checked yet."
+    },
+    {
+      "id": "search_satisficing",
+      "name": "Search Satisficing",
+      "desc": "Stopping the diagnostic search once one plausible finding or explanation is found.",
+      "sourceType": "cognitive_bias",
+      "stem": "After a syncopal fall, a CT shows a rib fracture. The team treats the fracture and stops looking. No ECG, orthostatic vitals or medication review is done to explain why the patient fainted.",
+      "options": [
+        "Search Satisficing",
+        "Anchoring",
+        "Availability Heuristic",
+        "Bandwagon Effect"
+      ],
+      "correctIndex": 0,
+      "rationale": "Finding one abnormality ended the search, so the cause of the syncope was never looked for.",
+      "debias": "After a positive finding ask: does this fully explain the presentation? What else could coexist?"
+    },
+    {
+      "id": "zebra_retreat",
+      "name": "Zebra Retreat",
+      "desc": "Backing away from a rare diagnosis despite supporting evidence because it feels unlikely.",
+      "sourceType": "cognitive_bias",
+      "stem": "A patient develops fever, rash and eosinophilia two weeks after starting a new antibiotic. A learner raises DRESS, but the team drops it because \"it is too rare\" and keeps the drug going.",
+      "options": [
+        "Anchoring",
+        "Attribution Error",
+        "Zebra Retreat",
+        "Premature Closure"
+      ],
+      "correctIndex": 2,
+      "rationale": "Supporting evidence existed, but the unlikely-sounding diagnosis was set aside without testing it.",
+      "debias": "When a rare diagnosis has several fitting features, test it or stop the suspected cause while you check, and document why."
+    },
+    {
+      "id": "bandwagon",
+      "name": "Bandwagon Effect",
+      "desc": "Going along with a consensus diagnosis or team assumption without independent verification.",
+      "sourceType": "cognitive_bias",
+      "stem": "On rounds everyone agrees a patient's breathlessness is \"just anxiety\". No one has checked oxygen saturation on exertion or looked at the ECG, and each person assumes someone else has.",
+      "options": [
+        "Bandwagon Effect",
+        "Authority Bias",
+        "Search Satisficing",
+        "Availability Heuristic"
+      ],
+      "correctIndex": 0,
+      "rationale": "The group assumption was repeated without anyone verifying it independently.",
+      "debias": "Invite a dissenting view: ask the team what would change their mind, and check one objective finding yourself."
+    },
+    {
+      "id": "attribution_error",
+      "name": "Attribution Error",
+      "desc": "Explaining symptoms via patient traits, stereotypes, or psych/substance history instead of organic pathology.",
+      "sourceType": "cognitive_bias",
+      "stem": "A patient with alcohol use disorder and chronic pain presents with severe abdominal pain and a fast heart rate. The pain is labelled \"drug-seeking\" and no lipase or imaging is ordered.",
+      "options": [
+        "Premature Closure",
+        "Anchoring",
+        "Zebra Retreat",
+        "Attribution Error"
+      ],
+      "correctIndex": 3,
+      "rationale": "Symptoms were explained by the patient's history and labels, so organic causes such as pancreatitis or bowel pathology were not looked for.",
+      "debias": "Treat new objective findings on their own merits first and ask what you would order if this patient had no such history."
+    },
+    {
+      "id": "authority_bias",
+      "name": "Authority Bias",
+      "desc": "Deferring uncritically to a specialist, senior clinician, or prior note's conclusion.",
+      "sourceType": "cognitive_bias",
+      "stem": "A prior consult note says \"prerenal AKI, hydrate\". Creatinine keeps rising despite fluids and urine output is falling, but nobody questions the note or orders a bladder scan.",
+      "options": [
+        "Bandwagon Effect",
+        "Availability Heuristic",
+        "Authority Bias",
+        "Search Satisficing"
+      ],
+      "correctIndex": 2,
+      "rationale": "The earlier specialist conclusion was accepted despite data that no longer fit it.",
+      "debias": "Re-check a senior opinion against the current data and ask politely for a re-review when the course does not match."
+    },
+    {
+      "id": "availability",
+      "name": "Availability Heuristic",
+      "desc": "Overestimating the likelihood of a diagnosis because a similar case comes easily to mind.",
+      "sourceType": "cognitive_bias",
+      "stem": "After missing a pulmonary embolism last week, a physician sends every mildly breathless patient for CT angiography, including one with clear wheeze, known asthma and a low pre-test probability.",
+      "options": [
+        "Anchoring",
+        "Availability Heuristic",
+        "Attribution Error",
+        "Zebra Retreat"
+      ],
+      "correctIndex": 1,
+      "rationale": "A vivid recent case is inflating the perceived probability of the same diagnosis in a patient with a clear alternative explanation.",
+      "debias": "Estimate the pre-test probability from the patient's own features and use a validated rule instead of the memory of the last case."
+    }
+  ]
+}

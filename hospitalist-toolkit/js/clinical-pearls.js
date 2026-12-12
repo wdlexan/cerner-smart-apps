@@ -268,6 +268,13 @@
     return g;
   }
   function groupsText(g) { return (g || []).map(function (x) { return x.join(', '); }).join(' + '); }
+  /* optional quiz object {stem, options[4], correctIndex, rationale, sourceType} used by js/quiz-generator.js; anything malformed is dropped */
+  function cleanQuizObj(q) {
+    if (!q || typeof q !== 'object') return null;
+    var o = (Array.isArray(q.options) ? q.options : []).map(function (x) { return txt(x, 300); }).filter(Boolean), ci = parseInt(q.correctIndex, 10), stem = txt(q.stem, 700);
+    if (!stem || o.length !== 4 || !(ci >= 0 && ci < 4)) return null;
+    return { stem: stem, options: o, correctIndex: ci, rationale: txt(q.rationale, 700), sourceType: txt(q.sourceType, 30) || 'clinical_pearl' };
+  }
   function sane(r) {
     if (!r || typeof r !== 'object' || !r.id) return null;
     var comp = cleanCompound(r.compound || ((r.allOf || r.anyOf) ? { allOf: r.allOf, anyOf: r.anyOf, severity: r.severity } : null));
@@ -276,7 +283,7 @@
     var pearl = txt(r.pearl || r.alert, 400);
     return { id: String(r.id), category: txt(r.category, 40), title: txt(r.title, 100), triggerGroups: groups, groupA: groups[0], groupB: groups[1] || [], excludeTerms: arr(r.excludeTerms),
       pearl: pearl, alert: pearl, action: txt(r.action, 400), createdAt: String(r.createdAt || new Date().toISOString()),
-      source: txt(r.source, 20) || 'user', origin: txt(r.origin, 30), compound: comp || undefined };
+      source: txt(r.source, 20) || 'user', origin: txt(r.origin, 30), compound: comp || undefined, quiz: cleanQuizObj(r.quiz) || undefined };
   }
   function loadCustom() { var a = rd(KEY); if (!Array.isArray(a)) a = rd(LEGACY_KEY); return (Array.isArray(a) ? a : []).map(sane).filter(Boolean); }
   function saveCustom(list, silent) { wr(KEY, list, silent); return list; }
@@ -288,7 +295,7 @@
   /* one engine rule from a built-in (+ its override) or a custom record */
   function ruleOf(base, ov, custom) {
     var m = { id: base.id, category: base.category || '', title: base.title, triggerGroups: base.triggerGroups, excludeTerms: base.excludeTerms || [], pearl: base.pearl, action: base.action || '', createdAt: base.createdAt,
-      compound: base.compound || null, source: custom ? (base.source || 'user') : 'builtin', origin: base.origin || '' };
+      compound: base.compound || null, source: custom ? (base.source || 'user') : 'builtin', origin: base.origin || '', quiz: cleanQuizObj(base.quiz) || null };
     if (ov) {
       if (ov.title != null && txt(ov.title, 100)) m.title = txt(ov.title, 100);
       if (ov.category != null) m.category = txt(ov.category, 40);
@@ -326,6 +333,7 @@
     var list = loadCustom(), i = o.id ? list.findIndex(function (r) { return r.id === o.id; }) : -1;
     var rec = sane({ id: o.id || ('custom-' + (title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 28) || 'pearl') + '-' + Math.random().toString(36).slice(2, 6)),
       title: title, category: o.category, triggerGroups: groups, excludeTerms: o.excludeTerms, pearl: pearl, action: o.action, createdAt: o.createdAt || new Date().toISOString(),
+      quiz: o.quiz !== undefined ? o.quiz : (i >= 0 ? list[i].quiz : undefined),
       source: o.source || (i >= 0 && list[i].source) || 'user', origin: o.origin != null ? o.origin : (i >= 0 ? list[i].origin : ''),
       compound: comp || (i >= 0 && list[i].compound && JSON.stringify(groupsFromCompound(list[i].compound)) === JSON.stringify(groups) ? list[i].compound : null) });
     if (i >= 0) { list[i] = rec; } else { if (list.length >= MAX) return { ok: false, error: 'Too many custom pearls (max ' + MAX + ').' }; list.push(rec); }

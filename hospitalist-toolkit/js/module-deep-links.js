@@ -110,7 +110,7 @@
      It powers BOTH the "🧭 Open: <label>" pills here (a "tool-<key>" link is generated for every entry, unless pill:false because the module already has a hand-written link above)
      AND the "Which tool?" suggestions in suggest-rules.js (topicHits merges triggerHits(), same negation handling). Keywords follow the rules at the top of this file
      (whole words, <= 3 capitals = exact case, negation / r/o aware). Modules not listed here and not in UTILITY_TABS fail tests/test_note_bridge.js. */
-  var UTILITY_TABS = ["today", "plist", "round", "notes", "ai", "forms", "labs", "crit", "exam", "calc"];   // tabs that do not follow one clinical topic (no pill, no "Insert Plan" bar)
+  var UTILITY_TABS = ["today", "plist", "round", "notes", "ai", "forms", "labs", "crit", "exam", "calc", "quiz"];   // tabs that do not follow one clinical topic (no pill, no "Insert Plan" bar)
   var TRIGGERS = {
     deprx: { label: "Deprescribing", kw: ["deprescribing", "polypharmacy", "STOPP", "anticholinergic burden"] },
     meds: { label: "Meds review (Beers)", kw: ["Beers criteria", "potentially inappropriate medications"] },

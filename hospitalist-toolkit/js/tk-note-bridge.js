@@ -17,7 +17,7 @@
   "use strict";
   if (root.TKNoteBridge && root.TKNoteBridge.__v) return;
   var KEY = "rounding-notebook-v1", BLANK = "[__]", VERSION = "1";
-  var UTILITY_DIRS = ["today", "plist", "round", "notes", "ai", "forms", "labs", "critical", "exam", "calc"];   // dir names of tools that do not follow one clinical topic (shell keys: crit = critical/)
+  var UTILITY_DIRS = ["today", "plist", "round", "notes", "ai", "forms", "labs", "critical", "exam", "calc", "quiz"];   // dir names of tools that do not follow one clinical topic (shell keys: crit = critical/)
   var DIR_KEY = { critical: "crit", infections: "inf", bispecific: "bsab", transplant: "ktx", diabetes: "dm", serology: "sero" };
   var doc = root.document, SELF_SRC = "";
   try { var cs = doc && doc.currentScript; SELF_SRC = cs && cs.src ? cs.src : ""; } catch (e) {}

@@ -67,7 +67,7 @@
     esc = esc || function (t) { return String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); };
     c = c || {}; var sel = c.biases || [];
     return '<details class="dtoBiasBox" id="dtoBias"' + (open ? " open" : "") + ' ontoggle="dtoBiasToggle(this.open)"><summary>Cognitive Bias Review' + (sel.length ? " (" + sel.length + " flagged)" : "") + "</summary>" +
-      '<div class="dtoBiasSub">Pause before locking in the working diagnosis:</div>' +
+      '<div class="dtoBiasSub">Pause before locking in the working diagnosis: <button type="button" class="dtoPill" title="Open a generic bias question in the Clinical Quiz drawer (no patient data)" onclick="if(window.quizOpen)quizOpen(\'bias\')">Test Bias</button></div>' +
       BIASES.map(function (b) {
         var on = sel.indexOf(b.name) >= 0;
         return '<button type="button" class="dtoBiasRow' + (on ? " on" : "") + '" data-dto="biases" data-v="' + esc(b.name) + '" aria-pressed="' + (on ? "true" : "false") + '"><span class="bx">' + (on ? "\u2611" : "\u2610") + '</span><span><b>' + esc(b.name) + '</b> <span class="d">\u2014 ' + esc(b.desc) + "</span></span></button>";
