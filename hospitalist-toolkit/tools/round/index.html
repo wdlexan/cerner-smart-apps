@@ -252,7 +252,7 @@ body.ap-on #pearlStrip,body.ap-on .tplbar .tplpill,body.ap-on .tplbar .cihi-hint
 <script src="../../js/custom-cds-rules.js?v=20261209e"></script>
 <script src="../../js/test-groups.js?v=20261205j"></script>
 <script src="../../js/test-abbrev.js?v=20261205j"></script>
-<script src="../../js/summary-highlight.js?v=20261210d"></script>
+<script src="../../js/summary-highlight.js?v=20261212f"></script>
 <script src="../../js/cihi-pearls.js?v=20261204p"></script>
 <script src="../../js/escalation-rules.js?v=20261204a"></script>
 <script src="../../js/escalation-ui.js?v=20261204y"></script>
@@ -3723,6 +3723,20 @@ document.addEventListener('paste',e=>{if(!e.target||e.target.id!=='admSum')retur
 document.addEventListener('mouseup',e=>{const ed=shEd();if(!shS.mode||!ed||!e.target.closest||!e.target.closest('#admSum'))return;const r=shRange();
   if(r&&!r.collapsed){shApply(shS.color);return;}
   const m=e.target.closest('mark');if(m&&ed.contains(m)){shUnwrap(m);shSave();}});
+/* "+ Problem" chip on highlighted summary text: shows on hover / tap of a <mark>, adds the cleaned text to Active problems (SH.addProblem blocks duplicates).
+   The chip lives outside #admSum and stops propagation, so the highlight toggle (highlighter mode) is untouched. save() writes rounding-notebook-v1; open Active problems pop-outs reload on the storage event. */
+let shChipM=null,shChipT=0;
+function shChip(){let b=document.getElementById('shProbChip');if(b)return b;b=document.createElement('button');b.id='shProbChip';b.type='button';b.textContent='+ Problem';b.title='Add this highlighted item to Active problems';
+  b.style.cssText='position:fixed;z-index:9999;display:none;padding:1px 6px;font-size:11px;border:1px solid #6b7280;border-radius:10px;background:#fff;color:#111;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.3)';
+  b.addEventListener('mousedown',e=>e.preventDefault());b.addEventListener('mouseenter',()=>clearTimeout(shChipT));b.addEventListener('mouseleave',shChipHide);
+  b.addEventListener('click',e=>{e.stopPropagation();e.preventDefault();shAddProb();});document.body.appendChild(b);return b;}
+function shChipHide(){clearTimeout(shChipT);shChipT=setTimeout(()=>{const b=document.getElementById('shProbChip');if(b)b.style.display='none';shChipM=null;},350);}
+function shChipShow(m){clearTimeout(shChipT);shChipM=m;const b=shChip(),r=m.getBoundingClientRect();b.style.display='block';b.style.top=Math.max(2,r.top-20)+'px';b.style.left=Math.min(innerWidth-80,Math.max(2,r.right-10))+'px';}
+function shAddProb(){const p=curP(),m=shChipM;if(!p||!m||!window.SH)return;const r=SH.addProblem(p,m.textContent);
+  if(r==='added'){save();try{if(!S.view&&S.tab==='problems')renderMain();}catch(e){}toast('Added “'+SH.cleanTitle(m.textContent)+'” to Active problems.');}
+  else if(r==='exists')toast('Already in problem list');else toast('Nothing to add.');}
+document.addEventListener('mouseover',e=>{const m=e.target.closest&&e.target.closest('#admSum mark');if(m)shChipShow(m);else if(shChipM&&!(e.target.closest&&e.target.closest('#shProbChip')))shChipHide();});
+document.addEventListener('click',e=>{const m=e.target.closest&&e.target.closest('#admSum mark');if(m&&!shS.mode)shChipShow(m);});
 /* ---- Live isolation detection from the notes (BS.isolationFromText in js/baseline-sdoh.js) ----
    Runs on blur / change of the Daily notes and Admission note boxes, and 600 ms after typing stops. It reads admission note + saved notes + today's draft,
    and only sets Basics → Isolation when it is empty or still holds the value this code set earlier. Choosing None / Standard by hand locks it (p.basics.isoLock);

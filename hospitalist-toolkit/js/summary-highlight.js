@@ -66,7 +66,22 @@
   function plainOf(html) {
     return String(html || '').replace(/<\/?mark\b[^>]*>/gi, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
   }
-  var API = { find: find, toHtml: toHtml, plainOf: plainOf, esc: esc, CLS: CLS, COLORS: COLORS };
+  /* "+ Problem" on a highlight: clean title (no Markdown symbols), duplicate guard over active AND resolved problems */
+  function cleanTitle(t) {
+    return String(t == null ? '' : t).replace(/[`*_#>~|\[\]]+/g, ' ').replace(/^\s*[-+\u2022]\s+/, '').replace(/\s+/g, ' ').replace(/^[\s.,;:\-\u2013\u2014]+|[\s.,;:\-\u2013\u2014]+$/g, '');
+  }
+  function normTitle(t) { return cleanTitle(t).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }
+  function addProblem(p, text) {
+    var t = cleanTitle(text);
+    if (!t) return 'empty';
+    p.admission = p.admission || {};
+    p.admission.problems = p.admission.problems || [];
+    var k = normTitle(t);
+    if (p.admission.problems.some(function (x) { return x && x.text && normTitle(x.text) === k; })) return 'exists';
+    p.admission.problems.push({ text: t, status: 'Active', plan: '', course: '', src: 'summary-hl' });
+    return 'added';
+  }
+  var API = { find: find, toHtml: toHtml, plainOf: plainOf, esc: esc, CLS: CLS, COLORS: COLORS, cleanTitle: cleanTitle, addProblem: addProblem };
   root.SH = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);
