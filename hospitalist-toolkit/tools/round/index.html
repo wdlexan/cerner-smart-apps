@@ -177,6 +177,8 @@ table.mt .badge{font-size:10px;margin:0 0 0 3px}
 table.mt tr.mchg td{background:#fdecea}
 @media print{header,aside,.tabs,.actions,#datapanel{display:none}}
 .tpldd-i{padding:6px 10px;cursor:pointer;font-size:13px;white-space:nowrap}.tpldd-i.on,.tpldd-i:hover{background:#e6f4f6}.tplbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:2px 0 6px}.tplpill{display:inline-flex;border:1px solid #bfdfe4;border-radius:14px;overflow:hidden;background:var(--acc2)}.tplpill button{border:0;background:transparent;color:var(--acc);font-size:12px;padding:3px 9px;cursor:pointer}.tplpill .tplcp{border-left:1px solid #bfdfe4;padding:3px 7px}.tplpill button:hover{background:#d4ebef}
+.probplan{margin:4px 0 6px}.probplan input{width:100%}.probhd{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.probpop{font-size:12px;font-weight:600;padding:1px 8px;margin-left:auto}
+body.popmode header,body.popmode #side,body.popmode #cloudBar,body.popmode #datapanel{display:none!important}body.popmode .wrap{display:block}body.popmode main{padding:10px 14px}
 .probcard.act{background:#fefce8;border:1px solid #fde68a;border-radius:8px;padding:10px 12px;margin-bottom:10px}.probcard.act input,.probcard.act textarea,.probcard.act select{background:#fff}
 .nudge{background:#fffbeb;border:1px solid #fde68a;border-left:5px solid #d97706;border-radius:8px;padding:8px 12px;margin-bottom:8px}.rdybar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px}.rdy{border:1px solid;border-radius:14px;padding:3px 10px;font:inherit;font-size:12px;cursor:pointer;background:#fff;text-align:left}.rdy small{display:block;font-size:10.5px;opacity:.85}.rdy.ok{background:#dcfce7;border-color:#16a34a;color:#14532d}.rdy.warn{background:#fef3c7;border-color:#d97706;color:#78350f}.rdy.bad{background:#fee2e2;border-color:#dc2626;color:#7f1d1d}.rdy.todo{background:#f1f5f9;border-color:#cbd5e1;color:#475569}.scrow{display:flex;gap:8px;align-items:center;margin:2px 0}
 .lstat{margin-top:2px;line-height:1.5}.lpill{display:inline-block;border-radius:10px;padding:0 6px;font-size:11px;font-weight:700;margin:0 3px 2px 0;white-space:nowrap}.lpill.blue{background:#dbeafe;color:#1e40af}.lpill.amb{background:#fef3c7;color:#92400e}.lpill.red{background:#fee2e2;color:#b91c1c}
@@ -404,7 +406,8 @@ function template(){return {id:uid(),name:'',room:'',mrn:'',age:'',sex:'',dob:''
   baseline:{raw:'',living:'',home:'',care:'',aid:'',adl:'',meds:'',cog:'',falls:'',driving:'',sdoh:{},lang:'',summary:''},tools:[],physio:{note:'',summary:null,auto:'',override:'',short:'',updated:'',summarizedNote:'',todos:[]},autoProb:true,imaging:[],imagingRaw:'',contactRaw:'',imgFilter:'',consults:[],consultRaw:'',notes:[],noteDraft:{date:todayStr(),text:'',course:''},tasks:[],pending:[],abx:[],watch:[],
   dcrit:{ov:{}},icuTransfer:{manual:false,off:false,done:{}},forms:{},discharge:{edd:'',dispo:'',barriers:'',diagnosis:'',checklist:{},custom:[],medChanges:[],followup:[],ptWatch:[]}};}
 function ensure(p){const t=template();(function merge(a,b){for(const k in b){if(a[k]===undefined)a[k]=b[k];else if(b[k]&&typeof b[k]==='object'&&!Array.isArray(b[k])&&a[k]&&typeof a[k]==='object')merge(a[k],b[k]);}})(p,t);return p;}
-const curP=()=>S.patients.find(p=>p.id===S.cur);
+const POP=(()=>{try{const q=new URLSearchParams(location.search);return q.get('pop')==='problems'?q.get('pid'):null;}catch(e){return null;}})();   // pop-out window: Active problems of one patient
+const curP=()=>S.patients.find(p=>p.id===(POP||S.cur));
 
 /* ============ clinical libraries (rules, no AI) ============ */
 const ABX=[['amoxicillin-clavulanate',/amoxicillin[- ]?clavulan\w*|amox[- ]?clav|clavulin/i],['amoxicillin',/\bamoxicillin\b(?![- ]?clav)/i],['ampicillin',/\bampicillin\b/i],
@@ -2001,6 +2004,7 @@ function sideDel(id){const p=S.patients.find(x=>x.id===id);if(!p)return;
   if(wasCur){S.cur=next;if(!['list','nurses','ovn','matrix'].includes(S.view))S.view='';}
   save();render();if(wasCur&&next){try{safetyCheck(curP(),400);}catch(e){}}toast('Deleted '+nm+'.');}
 function renderSide(){
+  if(POP)return;
   const act=S.patients.filter(p=>p.status==='active').sort((a,b)=>(a.room||'~').localeCompare(b.room||'~',undefined,{numeric:true}));
   const dc=S.patients.filter(p=>p.status!=='active');
   const item=p=>{const c=counts(p);return `<div class="pitem ${p.id===S.cur?'on':''}" onclick="selectP('${p.id}')">
@@ -2022,6 +2026,7 @@ function backfill(p){if(!p||!p.admission||!(p.admission.raw||'').trim()||(p._fil
     if(!p.basics.code)applyMOST(p,p.admission.raw);if(!p.basics.isolation&&typeof BS!=='undefined'&&BS.isolation){const iso=BS.isolation(p.admission.raw);if(iso)p.basics.isolation=iso;}applyVTE(p,[p.admission.raw].concat((p.notes||[]).map(n=>n.text||'')).join('\n'));abxFromOrders(p);p.labs=(p.labs||[]).filter(l=>!/^(?:[munpµ]?(?:mol|g|L|mL|U|IU)\b|mmol|umol|mL\/|g\/L|mg\/L|ng\/L|U\/L|x?10\*)/i.test(l.name||''));p._fillV=BF_VER;save();}catch(e){}}
 const BF_VER=6;
 function renderMain(){
+  if(POP){probPopRender();return;}
   const M=document.getElementById('main');if(S.view==='list'){M.innerHTML=listView();compactList(M);return;}if(S.view==='matrix'){M.innerHTML=amView();return;}if(S.view==='nurses'){M.innerHTML=nursesView();return;}if(S.view==='ovn'){M.innerHTML=ovnView();ovnBadge();return;}ovnBadge();
   const p=curP();backfill(p);if(p&&syncAdmTests(p))save();if(p&&famSync(p))save();if(p){const lc=scanLines(p);if(lc.length)setTimeout(()=>toast('Lines from notes: '+lc.join(', ')),50);}
   if(!p){M.innerHTML=`<div class="card"><h2 style="margin-top:0">Rounding Notebook</h2><p>Add a patient on the left, paste the admission note, and press <b>Summarize admission</b>. Chart a short note each day; when you are done, press <b>Handover summary</b> or <b>Discharge summary</b> to compile everything.</p><p class="mut">Set your working week in the bar at the top so pending tests and antibiotic stop dates that fall after your week are flagged for handover.</p></div>`;return;}
@@ -2419,13 +2424,27 @@ function imgToTask(i){const p=curP();const x=p.imaging[i];if(!x)return;p.tasks.p
 function imgToFollowup(i){const p=curP();const x=p.imaging[i];if(!x)return;p.discharge.followup.push({type:'Imaging',what:trunc(`${x.exam||x.mod} ${x.date||''} — radiology recommends: ${x.followup||trunc(x.impression,150)}`,250),when:'',status:'To book'});save();renderMain();toast('Added to Discharge → Follow-up.');}
 
 const shotZone=what=>`<div class="mut" style="border:2px dashed var(--line);border-radius:8px;padding:10px;text-align:center;margin-top:8px" ondragover="event.preventDefault()" ondrop="event.preventDefault();imgShotFiles(event.dataTransfer.files)">📷 Or press <b>Ctrl+V</b> on this tab to paste a screenshot of the ${what}, or drop image files here. It's read in this browser and the text goes into the box so you can check it first.</div>`;
+/* Active problems pop-out: same page with ?pop=problems&pid=<patient id>, sized like the Daily Note pop-out (NotePop.size: half the screen width, min 480, 92% height; resizable + scrollbars).
+   Both windows keep the whole notebook in localStorage 'rounding-notebook-v1' and reload it on the 'storage' event (see stoApply), so edits flow both ways. */
+const PROBWIN={};
+function probPopFeatures(){const m=noteTopWin();if(window.NotePop)return NotePop.features(NotePop.size(m,NotePop.pickSide(m)));
+  const sc=m.screen||{},aw=sc.availWidth||m.innerWidth,ah=sc.availHeight||m.innerHeight,W=Math.max(480,Math.round(aw/2)),H=Math.round(ah*0.92);return `width=${W},height=${H},left=${Math.max(0,aw-W)},top=0,resizable=yes,scrollbars=yes`;}
+function probPopOpen(){const p=curP();if(!p){toast('Open a patient first.');return;}const old=PROBWIN[p.id];
+  if(old&&!old.closed){try{old.focus();return;}catch(e){}}
+  const w=window.open(location.pathname+'?pop=problems&pid='+encodeURIComponent(p.id),'probpop-'+p.id,probPopFeatures());   // the window name also makes the browser reuse an open one
+  if(!w){toast('The pop-up was blocked — allow pop-ups for this site.');return;}PROBWIN[p.id]=w;try{w.focus();}catch(e){}}
+function probPopRender(){const M=document.getElementById('main'),p=curP();document.body.classList.add('popmode');
+  if(!p){M.innerHTML='<div class="card">This patient is no longer in the notebook.</div>';return;}
+  document.title='Active problems — '+(p.name||p.room||'patient');
+  M.innerHTML=`<div style="font-weight:700;margin-bottom:6px">${esc((p.room?p.room+' · ':'')+(p.name||'Unnamed'))}</div>`+VIEWS.problems(p);}
 function gdBtn(t){const g=window.guidelineMatch&&window.guidelineMatch(t);return g?`<button class="sm no-print" type="button" title="Point-form guide: ${esc(g.title)}" style="opacity:.75" onclick="openGuideline('${g.id}')">📋 Guide</button>`:'';}
 VIEWS.problems=function(p){const pr=p.admission.problems=p.admission.problems||[];const ix=pr.map((x,i)=>({x,i}));
   const act=ix.filter(o=>o.x.status!=='Resolved'),res=ix.filter(o=>o.x.status==='Resolved');
   const row=o=>{const x=o.x,i=o.i,on=x.status!=='Resolved';return `<div class="probcard${on?' act':''}"><div class="row">${LS('admission.problems',i,'status',['Active','Improving','Watching','Resolved'],x.status)}
-      ${L('admission.problems',i,'text',x.text,'Problem','text','grow',x.status==='Resolved'?'style="opacity:.6"':'')}${L('admission.problems',i,'plan',x.plan,'Plan / status','text','grow')}${gdBtn(x.text)}${x.text?`<button class="sm no-print" type="button" title="Copy a de-identified question for this problem (rounded labs, generic tags) and open OpenEvidence" onclick="oeAskProblem(${i})">OE ↗</button>`:''}${x.text&&pmhxHas(p,x.text)?'<span class="chip" title="Already in the PMHx tab">✓ PMHx</span>':x.text?`<button class="sm" type="button" title="Add this to the PMHx tab (and the Patient List PMHx column)" onclick="pmhxPromote(${i})">+ PMHx</button>`:''}${X('admission.problems',i)}</div>
+      ${L('admission.problems',i,'text',x.text,'Problem','text','grow',x.status==='Resolved'?'style="opacity:.6"':'')}${gdBtn(x.text)}${x.text?`<button class="sm no-print" type="button" title="Copy a de-identified question for this problem (rounded labs, generic tags) and open OpenEvidence" onclick="oeAskProblem(${i})">OE ↗</button>`:''}${x.text&&pmhxHas(p,x.text)?'<span class="chip" title="Already in the PMHx tab">✓ PMHx</span>':x.text?`<button class="sm" type="button" title="Add this to the PMHx tab (and the Patient List PMHx column)" onclick="pmhxPromote(${i})">+ PMHx</button>`:''}${X('admission.problems',i)}</div>
+    <div class="probplan">${L('admission.problems',i,'plan',x.plan,'Plan / status','text','')}</div>
     <div style="margin:${on?'0':'0 0 10px 0'}">${x.admPlan?`<div class="mut">On admission: ${esc(x.admPlan)}</div>`:''}${LT('admission.problems',i,'course',x.course||'','Course: one dated line per day (Sync from daily notes fills this in; edit freely)',2)}</div></div>`;};
-  return acuBar(p)+probPillBar(p)+sec(`Active problems (${act.length})`,act.map(row).join('')
+  return acuBar(p)+probPillBar(p)+sec(`<span class="probhd">Active problems (${act.length})${POP?'':`<button type="button" class="sm probpop no-print" title="Open the problem list in its own half-width window (edits stay in sync)" onclick="event.preventDefault();event.stopPropagation();probPopOpen()">⧉ Pop out</button>`}</span>`,act.map(row).join('')
       +`<button class="sm" onclick="addItem('admission.problems')">+ Problem</button> <button class="sm" onclick="syncProblemsClick()" title="Reads every daily note: updates each problem's plan and course, marks resolved problems, adds new ones">Sync from daily notes</button> <button class="sm" onclick="rebuildProblems()">Rebuild problems from note</button> <button class="sm" onclick="clearProblems()">Clear all problems</button>
       <label class="mut" style="display:block;margin-top:6px"><input type="checkbox" data-b="autoProb" ${p.autoProb!==false?'checked':''}> Update automatically when a daily note is saved</label>
       <div class="mut" style="margin-top:4px">Problems come from the admission note (Rebuild) and from the "# Problem: plan" lines in your daily notes (Sync). A plan you type over by hand is not replaced by Sync. The Discharge summary's "Course by problem" is built from this list.</div>`)
@@ -3832,7 +3851,11 @@ async function tmLink(create){if(!(window.showOpenFilePicker&&window.showSaveFil
     TM.fname=TM.fh.name;await tmWriteFile();tmRender();}catch(e){if(e&&e.name!=='AbortError')tmMsg('Could not link the file: '+(e.message||e));}}
 /* ---- end Teaching / M&M ---- */
 function render(){renderSide();renderMain();revUpdate();wkPillUpdate();const vn=document.getElementById('vtNote'),vl=document.getElementById('vtList');if(vn&&vl){vn.classList.toggle('on',!S.view);vl.classList.toggle('on',S.view==='list');const vr=document.getElementById('vtNurse');if(vr)vr.classList.toggle('on',S.view==='nurses');const vo=document.getElementById('vtOvn');if(vo)vo.classList.toggle('on',S.view==='ovn');const vm=document.getElementById('vtMatrix');if(vm)vm.classList.toggle('on',S.view==='matrix');document.body.classList.toggle('listmode',S.view==='list'||S.view==='nurses'||S.view==='ovn'||S.view==='matrix');try{amCount();}catch(e){}}if(typeof cloudUI==='function')try{const sd=document.getElementById('cloudSide');if(sd)sd.textContent=document.getElementById('cloudBtn').textContent;}catch(e){}}
-let stoT=null;window.addEventListener('storage',e=>{if(e.key!==KEY||e.newValue===e.oldValue)return;clearTimeout(stoT);stoT=setTimeout(()=>{load();syncSettings();render();cloudInit();toast('Patient list updated.');},400);});
+let stoT=null,stoPend=false;
+const stoTyping=()=>{const a=document.activeElement;return !!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&a.closest&&a.closest('#main'));};
+function stoApply(){load();syncSettings();if(stoTyping()){stoPend=true;return;}stoPend=false;render();if(!POP){cloudInit();toast('Patient list updated.');}}   // another window (e.g. the problems pop-out) saved: never redraw under the cursor
+window.addEventListener('storage',e=>{if(e.key!==KEY||e.newValue===e.oldValue)return;clearTimeout(stoT);stoT=setTimeout(stoApply,400);});
+document.addEventListener('focusout',()=>{if(stoPend)setTimeout(()=>{if(!stoTyping())stoApply();},60);});
 function openHfHandout(){try{if(window.parent!==window&&typeof window.parent.showAt==='function'){window.parent.showAt('chf','handout-card','dc');return;}}catch(e){}
   window.open((location.pathname.includes('/tools/round/')?'../chf/index.html':'../hospitalist-toolkit/tools/chf/index.html')+'#handout','_blank','noopener');}
 /* ---- My list -> Excel in the VGH list format, using the Patient list tab's template and writer (tools/plist) ---- */
