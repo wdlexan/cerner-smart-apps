@@ -1,1 +1,20 @@
-[]
+[
+  {
+    "id": "pearl-2026-12-12",
+    "date": "2026-12-12",
+    "pmid": "43084787",
+    "doi": "10.1056/NEJMoa2607848",
+    "status": "draft",
+    "category": "Cardiology",
+    "headline": "Blood-Pressure-Lowering Treatment across the Cardiovascular Risk Spectrum",
+    "takeaway": "Blood-pressure lowering was associated with a decreased risk of major cardiovascular events across the risk spectrum, including a predicted 5-year risk below 4%. (Funded by the British Heart Foundation; PROSPERO registry number, CRD42018099283.).",
+    "population": "included data from 51 trials and 357,440 participants - 169,042 in the intervention group and 188,398 in the comparator group",
+    "guardrails": [
+      "Applies only to patients who match the study population above; do not extend to children, pregnancy or other excluded groups without reading the full text.",
+      "Check the full text for the exclusion criteria and contraindications before acting, and do not apply it when the patient is excluded or the intervention is contraindicated.",
+      "A single meta-analysis is not a protocol change by itself; confirm against local guidelines and consult the relevant service."
+    ],
+    "source": "N Engl J Med (2026) • PMID: 43084787",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/43084787/"
+  }
+]
