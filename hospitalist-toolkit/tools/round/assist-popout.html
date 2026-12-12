@@ -32,13 +32,18 @@ footer .sp{flex:1}
 </style>
 </head>
 <body>
-<header><div id="who"></div><div id="mode"></div></header>
-<div id="st" role="status" aria-live="polite"></div>
+<header><div id="who">Warnings &amp; Templates</div><div id="mode">Loading warnings…</div></header>
+<div id="st" role="status" aria-live="polite">Loading warnings…</div>
 <main id="list"></main>
 <footer><span class="sp"></span><button id="close" type="button" title="Turn the Warnings window off">Close</button></footer>
-<script src="../../js/note-popout.js?v=20261212d"></script>
-<script src="../../js/collapse-state.js?v=20261212h"></script>
-<script src="../../js/assist-popout.js?v=20261212h"></script>
-<script>window.AssistPop.mountPage(window);</script>
+<script src="../../js/note-popout.js?v=20261212i"></script>
+<script src="../../js/collapse-state.js?v=20261212i"></script>
+<script src="../../js/assist-popout.js?v=20261212i"></script>
+<script>
+/* never a blank page: a missing script or a start-up error is written into the window */
+(function(){var st=document.getElementById("st");function show(m){try{console.error("[Warnings window]",m);st.textContent="The Warnings window could not start: "+m;}catch(e){}}
+window.addEventListener("error",function(e){if(!window.AssistPop||!window.CS)show((e&&e.message)||"script error");});
+try{if(!window.AssistPop||!window.CS)throw new Error("a script file did not load ("+(window.AssistPop?"collapse-state.js":"assist-popout.js")+"). Close this window and press Warnings window again.");window.AssistPop.mountPage(window);}catch(e){show(e&&e.message||e);}})();
+</script>
 </body>
 </html>

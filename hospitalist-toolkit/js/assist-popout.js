@@ -7,7 +7,7 @@
    {type:'insert-note'|'insert-problem'|'insert-tpl', pid, ...} and {type:'hello'|'bye'}. Everything inserted is plain text (plain(): no #, *, **, backticks). */
 (function (root) {
   "use strict";
-  var CHANNEL = "tk-assist-popout-v1", KEY = "tk_assist_popout", WIN = "tkAssist";
+  var CHANNEL = "tk-assist-popout-v1", KEY = "tk_assist_popout", SNAP_KEY = "tk_assist_snap", WIN = "tkAssist";
   var MODES = { 1: "off", 2: "safety", 3: "full" };
 
   /* ---------- plain text ---------- */
@@ -74,18 +74,33 @@
   }
   function close(reg) { var w = reg && reg.win; if (w && !w.closed) { try { w.close(); } catch (e) {} } if (reg) reg.win = null; }
 
+  /* ---------- delivery: BroadcastChannel is the main path; these two make sure the window gets a snapshot even if it mounted after the push ----------
+     publish(msg, reg, st): saves the snapshot in localStorage (SNAP_KEY, read by the window on load and on 'storage') and posts it straight to the open window (window.postMessage). */
+  function publish(msg, reg, st) {
+    try { (st || root.localStorage).setItem(SNAP_KEY, JSON.stringify(msg)); } catch (e) {}
+    var w = reg && reg.win; if (w && !w.closed) { try { w.postMessage(msg, "*"); } catch (e) {} }
+  }
+  function readSnap(st) { try { var m = JSON.parse((st || root.localStorage).getItem(SNAP_KEY) || "null"); return m && m.type === "snap" ? m : null; } catch (e) { return null; } }
+
   /* ---------- pop-out page ---------- */
   function mountPage(win) {
     var doc = win.document, $ = function (i) { return doc.getElementById(i); }, ch = null, snap = null;
     try { if (win.BroadcastChannel) ch = new win.BroadcastChannel(CHANNEL); } catch (e) { ch = null; }
     var post = function (m) { if (ch) { m.from = "pop"; ch.postMessage(m); } };
+    var tries = 0, live = false;
     var st = $("st"), who = $("who"), list = $("list"), main = list, CS = root.CS || require("./collapse-state.js"), cs = CS.create();
     var el = function (tag, cls, text) { var e = doc.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
     var btn = function (label, title, fn) { var b = el("button", "", label); b.type = "button"; b.title = title; b.addEventListener("click", fn); return b; };
-    function render() {
+    function render() { try { draw(); } catch (e) { fail(e); } }
+    /* a runtime / DOM error is shown in the window (never a blank page) and logged */
+    function fail(e) {
+      try { if (root.console) root.console.error("[Warnings window]", e); } catch (x) {}
+      try { who.textContent = "Warnings & Templates"; st.textContent = "The Warnings window hit an error: " + ((e && e.message) || e); list.textContent = ""; var pre = el("pre", "diag", String((e && e.stack) || e)); pre.style.cssText = "white-space:pre-wrap;font-size:12px;color:#991b1b"; list.appendChild(pre); } catch (x) {}
+    }
+    function draw() {
       list.textContent = "";
-      if (!ch) { st.textContent = "This browser has no BroadcastChannel: the window cannot sync with the notebook."; return; }
-      if (!snap) { st.textContent = "Waiting for the Rounding notebook…"; return; }
+      
+      if (!snap) { who.textContent = "Warnings & Templates"; $("mode").textContent = "Loading warnings…"; st.textContent = tries > 3 ? "Still waiting for the Rounding notebook. Keep the notebook window open, then press Warnings window again if this stays empty." : "Loading warnings… (asking the Rounding notebook)"; return; }
       var s = snap; who.textContent = s.name ? (s.room || "—") + " · " + s.name : "No patient open"; doc.title = (s.name ? s.name + " — " : "") + "Warnings & Templates";
       $("mode").textContent = "Assistant: " + (s.level === 1 ? "Off" : s.level === 2 ? "Safety Only" : "Full");
       if (!s.on) { st.textContent = "Warnings & Templates is off."; return; }
@@ -129,19 +144,31 @@
       });
       main.scrollTop = keep;
     }
-    if (ch) ch.onmessage = function (ev) {
-      var m = ev.data; if (!m || m.from !== "main") return;
-      if (m.type === "snap") { snap = m; render(); if (m.on === false) { try { win.close(); } catch (e) {} } }
-      else if (m.type === "ping") post({ type: "hello" });
+    function accept(m) {
+      if (!m || m.from !== "main") return;
+      if (m.type === "snap") { snap = m; live = true; render(); if (m.on === false) { try { win.close(); } catch (e) {} } }
+      else if (m.type === "ping") hello();
       else if (m.type === "result") { st.textContent = m.text || ""; }
-    };
+    }
+    /* handshake: ask on every path (channel, opener.postMessage), read the saved snapshot, and retry until a snapshot arrives */
+    function hello() {
+      post({ type: "hello" });
+      try { if (win.opener && win.opener !== win) win.opener.postMessage({ tkAssist: "hello" }, "*"); } catch (e) {}
+    }
+    if (ch) ch.onmessage = function (ev) { try { accept(ev.data); } catch (e) { fail(e); } };
+    win.addEventListener("message", function (ev) { try { accept(ev.data); } catch (e) { fail(e); } });
+    win.addEventListener("storage", function (ev) { if (ev.key === SNAP_KEY && ev.newValue) { try { accept(JSON.parse(ev.newValue)); } catch (e) {} } });
+    win.addEventListener("error", function (ev) { fail(ev.error || ev.message); });
+    win.addEventListener("unhandledrejection", function (ev) { fail(ev.reason); });
     $("close").addEventListener("click", function () { post({ type: "bye" }); win.close(); });
     win.addEventListener("pagehide", function () { post({ type: "bye" }); });
-    render(); post({ type: "hello" });
-    return { render: render, get snap() { return snap; } };
+    snap = readSnap(win.localStorage);       // snapshot saved before this window existed (shown at once; replaced by the live one)
+    render(); hello();
+    var timer = win.setInterval ? win.setInterval(function () { if (live || ++tries > 12) { win.clearInterval(timer); if (!live) render(); return; } hello(); if (!snap) render(); }, 1000) : null;
+    return { render: render, hello: hello, accept: accept, get snap() { return snap; } };
   }
 
-  var api = { CHANNEL: CHANNEL, KEY: KEY, WIN: WIN, plain: plain, isOn: isOn, setOn: setOn, modeOf: modeOf, build: build, addToProblems: addToProblems, templateText: templateText, launch: launch, close: close, mountPage: mountPage };
+  var api = { CHANNEL: CHANNEL, KEY: KEY, WIN: WIN, plain: plain, isOn: isOn, setOn: setOn, modeOf: modeOf, build: build, addToProblems: addToProblems, templateText: templateText, launch: launch, close: close, mountPage: mountPage, publish: publish, readSnap: readSnap, SNAP_KEY: SNAP_KEY };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   root.AssistPop = api;
 })(typeof window !== "undefined" ? window : globalThis);

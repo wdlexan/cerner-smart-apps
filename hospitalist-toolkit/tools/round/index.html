@@ -236,7 +236,7 @@ body.ap-on #pearlStrip,body.ap-on .tplbar .tplpill,body.ap-on .tplbar .cihi-hint
 <script src="../../js/exam-bridge.js?v=20261204l"></script>
 <script src="../../js/diagnostic-timeout.js?v=20261211g"></script>
 <script src="../../js/note-popout.js?v=20261212d"></script>
-<script src="../../js/assist-popout.js?v=20261212h"></script>
+<script src="../../js/assist-popout.js?v=20261212i"></script>
 <script src="../dx/dx.js?v=20261212g"></script>
 <script src="../../js/dx-notebook.js?v=20261204n"></script>
 <script src="../../js/cmg-proxy.js?v=20261204g"></script>
@@ -5449,7 +5449,8 @@ function apSrc(p){const s={pearls:[],dw:[],tpls:[]};
   return s;}
 function apSnap(){const p=!POP&&S&&curP();return AssistPop.build(alLevel(),p?apSrc(p):{},{on:apOn(),pid:p?p.id:'',name:p?p.name:'',room:p?p.room:''});}
 function apPost(m){try{if(AP_CH){m.from='main';AP_CH.postMessage(m);}}catch(e){}}
-function apSend(){if(!window.AssistPop||POP)return;try{apPost(Object.assign({type:'snap'},apSnap()));}catch(e){}}
+function apSend(){if(!window.AssistPop||POP)return;try{const m=Object.assign({type:'snap',from:'main',t:Date.now()},apSnap());apPost(m);AssistPop.publish(m,AP_REG);}catch(e){}}   // channel + saved snapshot + direct postMessage to the window
+window.addEventListener('message',e=>{try{if(e.data&&e.data.tkAssist==='hello'&&window.AssistPop&&!POP){AP_ALIVE=true;if(!apOn())AssistPop.setOn(true);apRender();apSend();if(e.source&&e.source!==window){e.source.postMessage(Object.assign({type:'snap',from:'main',t:Date.now()},apSnap()),'*');}}}catch(x){}});   // window asked through window.opener: answer it directly too
 function apSendSoon(){if(!apOn()&&!AP_REG.win)return;clearTimeout(AP_T);AP_T=setTimeout(apSend,250);}
 function apRender(){const b=document.getElementById('apBtn'),on=apOn();document.body.classList.toggle('ap-on',on);if(!b)return;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false');b.textContent='Warnings window: '+(on?'On':'Off');}
 function apChInit(){if(AP_CH||typeof BroadcastChannel==='undefined'||!window.AssistPop)return;try{AP_CH=new BroadcastChannel(AssistPop.CHANNEL);AP_CH.onmessage=ev=>apMsg(ev.data);}catch(e){AP_CH=null;}}
