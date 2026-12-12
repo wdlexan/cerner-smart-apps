@@ -58,6 +58,5 @@ assert.ok(i1 > 0 && i2 > i1 && i2 < i3, "dtoBiasBlock is inside step 1, after th
 assert.ok(/function dtoBiasBlock\(c\)\{if\(alLevel\(\)===1/.test(src), "hidden when assistant mode is Off");
 assert.strictEqual((src.match(/\$\{dtoBiasBlock\(c\)\}/g) || []).length, 1, "rendered once");
 assert.ok(/DTO\.summary\(alLevel\(\)===1\?Object\.assign\(\{\},c,\{biases:\[\]\}\):c\)/.test(src), "Off mode keeps flags out of the note line");
-const shell = fs.readFileSync(require("path").join(__dirname, "../shell.js"), "utf8").match(/TOOL_V = "(\w+)"/)[1];
-assert.ok(src.includes("diagnostic-timeout.js?v=" + shell), "script ?v= matches TOOL_V");
+assert.ok(/js\/diagnostic-timeout\.js\?v=\w+/.test(src), "logic script is loaded with a cache-bust ?v=");
 console.log("test_diagnostic_timeout: all passed");

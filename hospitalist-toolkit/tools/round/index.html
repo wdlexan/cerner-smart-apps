@@ -60,6 +60,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--acc2);border-col
 .pitem .nm{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .nmrow{display:flex;align-items:center;gap:4px}.nmrow .nm{flex:1;min-width:0}
 .hd-mic{border:1px solid transparent;background:transparent;border-radius:5px;cursor:pointer;font-size:12px;line-height:1;padding:1px 3px;opacity:.55;color:inherit}.hd-mic:hover{opacity:1;background:var(--acc2);border-color:var(--acc)}
+.pdel{border:1px solid transparent;background:transparent;border-radius:5px;cursor:pointer;font-size:12px;line-height:1;padding:1px 3px;opacity:.5;color:inherit;white-space:nowrap}.pdel:hover{opacity:1;background:#fde8e8;border-color:#e0a0a0}.pdel.arm{opacity:1;background:#b91c1c;border-color:#991b1b;color:#fff;font-size:11px;font-weight:700;padding:2px 6px}
 #hdOv{position:fixed;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;z-index:9;padding:16px}
 #hdOv .hdbox{background:var(--card);color:var(--ink);border-radius:10px;width:min(1120px,100%);max-height:94vh;overflow:auto;padding:12px;box-shadow:0 8px 30px rgba(0,0,0,.35)}
 .hdhd{display:flex;align-items:center;gap:8px;margin-bottom:6px}.hdhd b{flex:1}
@@ -1983,11 +1984,24 @@ function counts(p){const t=todayStr(),we=S.settings.weekEnd;
   const ckDone=DCHK.filter(c=>dchkOn(p,c[0])).length;
   return {openTasks,overdueTasks,pend,pendAfter,toReview,abxA,ckDone};}
 
+/* Side-list Delete (two taps): first tap arms the row ("Confirm?", resets after 4 s), second tap removes the patient from S.patients and saves.
+   If it was the open patient, the next row in the list (else the previous one, else nothing) is opened. Global views (list / nurses / ovn / matrix) are kept. */
+let SIDE_DEL=null,SIDE_DEL_T=null;
+function sideOrder(){return S.patients.filter(p=>p.status==='active').sort((a,b)=>(a.room||'~').localeCompare(b.room||'~',undefined,{numeric:true})).concat(S.patients.filter(p=>p.status!=='active'));}
+function sideNextAfter(id){const o=sideOrder(),i=o.findIndex(p=>p.id===id);return i<0?S.cur:((o[i+1]||o[i-1]||{}).id||null);}
+function sideDelBtn(p){const arm=SIDE_DEL===p.id,nm=p.name||p.room||'this patient';
+  return `<button type="button" class="pdel no-print${arm?' arm':''}" title="${esc(arm?'Tap again to permanently delete '+nm:'Delete '+nm)}" aria-label="${esc(arm?'Confirm delete '+nm:'Delete '+nm)}" onclick="event.stopPropagation();sideDel('${p.id}')">${arm?'Confirm?':'🗑'}</button>`;}
+function sideDel(id){const p=S.patients.find(x=>x.id===id);if(!p)return;
+  if(SIDE_DEL!==id){SIDE_DEL=id;clearTimeout(SIDE_DEL_T);SIDE_DEL_T=setTimeout(()=>{SIDE_DEL=null;renderSide();},4000);renderSide();return;}
+  clearTimeout(SIDE_DEL_T);SIDE_DEL=null;const wasCur=S.cur===id,next=wasCur?sideNextAfter(id):S.cur,nm=p.name||p.room||'Patient';
+  S.patients=S.patients.filter(x=>x.id!==id);delArm=null;
+  if(wasCur){S.cur=next;if(!['list','nurses','ovn','matrix'].includes(S.view))S.view='';}
+  save();render();if(wasCur&&next){try{safetyCheck(curP(),400);}catch(e){}}toast('Deleted '+nm+'.');}
 function renderSide(){
   const act=S.patients.filter(p=>p.status==='active').sort((a,b)=>(a.room||'~').localeCompare(b.room||'~',undefined,{numeric:true}));
   const dc=S.patients.filter(p=>p.status!=='active');
   const item=p=>{const c=counts(p);return `<div class="pitem ${p.id===S.cur?'on':''}" onclick="selectP('${p.id}')">
-    <div class="nmrow"><div class="nm" title="${esc((p.room||'—')+' · '+(p.name||'Unnamed'))}">${esc(p.room||'—')} · ${esc(p.name||'Unnamed')}</div><button type="button" class="hd-mic no-print" title="Paste Heidi dictation for this patient" aria-label="Paste Heidi dictation" onclick="event.stopPropagation();hdOpen('${p.id}')">🎙</button></div>
+    <div class="nmrow"><div class="nm" title="${esc((p.room||'—')+' · '+(p.name||'Unnamed'))}">${esc(p.room||'—')} · ${esc(p.name||'Unnamed')}</div><button type="button" class="hd-mic no-print" title="Paste Heidi dictation for this patient" aria-label="Paste Heidi dictation" onclick="event.stopPropagation();hdOpen('${p.id}')">🎙</button>${sideDelBtn(p)}</div>
     <div>${dtoSide(p)}${icutSide(p)}${c.openTasks?`<span class="badge ${c.overdueTasks?'red':''}">${c.openTasks} to-do</span>`:''}${vteRenalWarn(p)?`<span class="badge red" title="${esc(vteRenalWarn(p))}">LMWH + eGFR &lt;30</span>`:''}${c.pend-c.toReview>0?`<span class="badge" title="Tests ordered, result not back yet">${c.pend-c.toReview} test${c.pend-c.toReview>1?'s':''} pending</span>`:''}${c.toReview?`<span class="badge red">${c.toReview} result to review</span>`:''}${c.pendAfter?`<span class="badge amb">${c.pendAfter} test due after week</span>`:''}${c.abxA.map(o=>`<span class="badge ${o.i.left<=0?'grn':''}">${esc(o.a.drug||'abx')} d${o.i.day}/${o.a.days}</span>`).join('')}${p.discharge.edd?`<span class="badge">EDD ${fmt(p.discharge.edd)}</span>`:''}</div></div>`;};
   sideApply();
   document.getElementById('side').innerHTML=`<div class="sidehd"><span class="mut">Patients</span><button type="button" id="sideTg" class="sm" onclick="sideToggle()" title="Collapse / expand the patient panel" aria-label="Collapse or expand the patient panel">${SIDE_C?'»':'«'}</button></div><div class="addp"><b>Add patient</b>
