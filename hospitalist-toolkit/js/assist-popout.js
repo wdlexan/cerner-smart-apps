@@ -79,7 +79,7 @@
     var doc = win.document, $ = function (i) { return doc.getElementById(i); }, ch = null, snap = null;
     try { if (win.BroadcastChannel) ch = new win.BroadcastChannel(CHANNEL); } catch (e) { ch = null; }
     var post = function (m) { if (ch) { m.from = "pop"; ch.postMessage(m); } };
-    var st = $("st"), who = $("who"), list = $("list");
+    var st = $("st"), who = $("who"), list = $("list"), main = list, CS = root.CS || require("./collapse-state.js"), cs = CS.create();
     var el = function (tag, cls, text) { var e = doc.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
     var btn = function (label, title, fn) { var b = el("button", "", label); b.type = "button"; b.title = title; b.addEventListener("click", fn); return b; };
     function render() {
@@ -91,25 +91,43 @@
       if (!s.on) { st.textContent = "Warnings & Templates is off."; return; }
       if (s.empty || !s.pid) { st.textContent = s.level === 1 ? "Assistant is Off: no warnings, suggestions or templates." : s.pid ? "Nothing to flag for this patient." : "Open a patient in the notebook."; return; }
       st.textContent = s.level === 2 ? "Safety Only: warnings, no template suggestions." : "Full: warnings and suggested templates.";
-      if (s.warnings.length) {
-        list.appendChild(el("h2", "", "Warnings & suggestions (" + s.warnings.length + ")"));
+      var items = s.warnings.map(function (w) { return { key: w.key, sec: "sec:warn", red: w.sev === "high" }; }).concat(s.templates.map(function (t) { return { key: "tpl:" + t.id, sec: "sec:tpl", red: false }; }));
+      CS.sync(cs, s.pid, items);
+      var keys = items.map(function (i) { return i.key; }).concat(s.warnings.length ? ["sec:warn"] : [], s.templates.length ? ["sec:tpl"] : []);
+      var bulk = el("div", "bulk"); bulk.appendChild(btn("Expand all", "Open every section and card", function () { CS.setAll(cs, keys, true); render(); })); bulk.appendChild(btn("Collapse all", "Close every section and card", function () { CS.setAll(cs, keys, false); render(); }));
+      list.appendChild(bulk);
+      var section = function (key, title, n, fill) {
+        var open = CS.isOpen(cs, key), box = el("section", "sec"), h = el("button", "hd sh"); h.type = "button"; h.setAttribute("aria-expanded", String(open)); h.title = "Click to " + (open ? "collapse" : "expand");
+        h.appendChild(el("span", "chev", CS.chev(open))); h.appendChild(el("span", "ht", title)); h.appendChild(el("span", "cnt", "(" + n + ")"));
+        h.addEventListener("click", function () { CS.toggle(cs, key); render(); }); box.appendChild(h);
+        if (open) fill(box); list.appendChild(box);
+      };
+      var keep = main.scrollTop;
+      if (s.warnings.length) section("sec:warn", "Warnings & suggestions", s.warnings.length, function (box) {
         s.warnings.forEach(function (w) {
-          var c = el("div", "card " + w.sev); c.appendChild(el("div", "t", w.title)); c.appendChild(el("div", "k", w.kind + (w.sev === "high" ? " · high" : "")));
-          if (w.detail) c.appendChild(el("div", "d", w.detail)); if (w.action) c.appendChild(el("div", "a", "Action: " + w.action));
-          var r = el("div", "row");
-          r.appendChild(btn("Add to Daily Note", "Add this as a plain bullet to today's note", function () { post({ type: "insert-note", pid: s.pid, line: w.line }); }));
-          r.appendChild(btn("Add to Problems", "Add this as a plain plan line on the matching problem", function () { post({ type: "insert-problem", pid: s.pid, title: w.title, line: w.line }); }));
-          c.appendChild(r); list.appendChild(c);
+          var open = CS.isOpen(cs, w.key), c = el("div", "card " + w.sev), h = el("button", "hd ch"); h.type = "button"; h.setAttribute("aria-expanded", String(open)); h.title = "Click to " + (open ? "collapse" : "expand");
+          h.appendChild(el("span", "chev", CS.chev(open))); h.appendChild(el("span", "t", w.title)); h.appendChild(el("span", "k", w.kind + (w.sev === "high" ? " · high" : "")));
+          h.addEventListener("click", function () { CS.toggle(cs, w.key); render(); }); c.appendChild(h);
+          if (open) {
+            if (w.detail) c.appendChild(el("div", "d", w.detail)); if (w.action) c.appendChild(el("div", "a", "Action: " + w.action));
+            var r = el("div", "row");
+            r.appendChild(btn("Add to Daily Note", "Add this as a plain bullet to today's note", function () { post({ type: "insert-note", pid: s.pid, line: w.line }); }));
+            r.appendChild(btn("Add to Problems", "Add this as a plain plan line on the matching problem", function () { post({ type: "insert-problem", pid: s.pid, title: w.title, line: w.line }); }));
+            c.appendChild(r);
+          }
+          box.appendChild(c);
         });
-      }
-      if (s.templates.length) {
-        list.appendChild(el("h2", "", "Diagnosis templates (" + s.templates.length + ")"));
+      });
+      if (s.templates.length) section("sec:tpl", "Diagnosis templates", s.templates.length, function (box) {
         s.templates.forEach(function (t) {
-          var c = el("div", "card tpl"); c.appendChild(el("div", "t", t.label + " template")); if (t.src) c.appendChild(el("div", "k", "matched in the " + t.src));
-          var r = el("div", "row"); r.appendChild(btn("Insert into Daily Note", "Insert the filled template as plain text", function () { post({ type: "insert-tpl", pid: s.pid, id: t.id }); }));
-          c.appendChild(r); list.appendChild(c);
+          var key = "tpl:" + t.id, open = CS.isOpen(cs, key), c = el("div", "card tpl"), h = el("button", "hd ch"); h.type = "button"; h.setAttribute("aria-expanded", String(open)); h.title = "Click to " + (open ? "collapse" : "expand");
+          h.appendChild(el("span", "chev", CS.chev(open))); h.appendChild(el("span", "t", t.label + " template")); if (t.src) h.appendChild(el("span", "k", "matched in the " + t.src));
+          h.addEventListener("click", function () { CS.toggle(cs, key); render(); }); c.appendChild(h);
+          if (open) { var r = el("div", "row"); r.appendChild(btn("Insert into Daily Note", "Insert the filled template as plain text", function () { post({ type: "insert-tpl", pid: s.pid, id: t.id }); })); c.appendChild(r); }
+          box.appendChild(c);
         });
-      }
+      });
+      main.scrollTop = keep;
     }
     if (ch) ch.onmessage = function (ev) {
       var m = ev.data; if (!m || m.from !== "main") return;

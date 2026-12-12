@@ -271,6 +271,7 @@
 
   /* ---------------- banner + editor (browser only) ---------------- */
   var CSS = ".dwb{margin:0 0 8px}.dwb summary{cursor:pointer;display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-weight:600}.dwb summary .sp{flex:1}" +
+    ".dwcard>summary{cursor:pointer;list-style:none;line-height:1.25}.dwcard>summary::-webkit-details-marker{display:none}.dwcard>summary::before{content:\"\u25B6 \";font-size:10px;color:#6b7280}.dwcard[open]>summary::before{content:\"\u25BC \"}.dwb>details>summary::before{content:\"\u25B6 \";font-size:10px}.dwb>details[open]>summary::before{content:\"\u25BC \"}" +
     ".dwcard{border:1px solid;border-left-width:5px;border-radius:8px;padding:6px 10px;margin:5px 0;font-size:13px}.dwcard.high{background:#fef2f2;border-color:#fecaca;border-left-color:#dc2626}.dwcard.watch{background:#fffbeb;border-color:#fde68a;border-left-color:#d97706}" +
     ".dwcard.pc .dwnow{font-weight:600;margin:3px 0 2px}.dwcard.pc.high .dwnow{color:#991b1b}.dwcard.pc.watch .dwnow{color:#92400e}.dwcard.pc .dwwf{font-size:12px;color:#475569}" +
     ".dwbadge{display:inline-block;border-radius:10px;padding:0 7px;font-size:11px;font-weight:700;margin-left:6px}.high .dwbadge{background:#dc2626;color:#fff}.watch .dwbadge{background:#d97706;color:#fff}" +
@@ -283,6 +284,12 @@
     "#dwModal .dwbox{background:#fff;border-radius:10px;width:min(760px,100%);padding:12px 14px;box-shadow:0 8px 30px rgba(0,0,0,.3)}#dwModal .dwr{border:1px solid #d1d5db;border-radius:8px;padding:8px;margin:8px 0}#dwModal .dwr.off{opacity:.6}" +
     "#dwModal label{display:block;font-size:12px;color:#4b5563;margin-top:4px}#dwModal input[type=text],#dwModal textarea,#dwModal select{width:100%;box-sizing:border-box;font:inherit;font-size:13px}#dwModal .dwrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}#dwModal .bad{color:#b91c1c;font-size:11.5px}";
   var T = null, cache = {}, last = null, collapsed = false, W = null;
+  /* collapsible cards (js/collapse-state.js): red (HIGH) cards and the banner holding one start open, the rest collapsed; per patient, a manual toggle is kept, a new HIGH card opens itself */
+  var cs = root.CS ? root.CS.create() : null;
+  function ckey(x) { return "dw:" + (x.rule.id || x.rule.title); }
+  function csOpen(k) { return cs ? root.CS.isOpen(cs, k) : true; }
+  function openAttr(k) { return csOpen(k) ? " open" : ""; }
+  function setOpen(k, v) { if (cs) cs.open[k] = !!v; }
   try { collapsed = localStorage.getItem("tk_decline_watch_collapsed") === "1"; } catch (e) {}
   var host = { patient: function () { return null; }, fhir: null, toast: function () {} };
   var rules = function () { return root.DeclineRules ? root.DeclineRules.getDeclineRules() : []; };
@@ -344,11 +351,11 @@
   /* pre-code rule (category "precode"): RED / AMBER badge, one-line bedside action and a link to the bedside checklist (Watch-ahead tab) */
   function precodeCard(x) {
     var r = x.rule, red = r.severity === "high", g = /^([1-4]):([a-z0-9-]+)$/.exec(r.guide || "");
-    return '<div class="dwcard pc ' + (red ? "high" : "watch") + '"><b>' + esc(r.title) + '</b><span class="dwbadge">' + (red ? "RED" : "AMBER") + ' · PRE-CODE</span>' +
+    var ck = ckey(x); return '<details class="dwcard pc ' + (red ? "high" : "watch") + '"' + openAttr(ck) + ' ontoggle="DW.setOpen(\'' + esc(ck) + '\',this.open)"><summary><b>' + esc(r.title) + '</b><span class="dwbadge">' + (red ? "RED" : "AMBER") + ' · PRE-CODE</span>' +
       (g ? '<button class="sm no-print" style="margin-left:6px" onclick="event.stopPropagation();DW.openGuide(\'' + esc(r.guide) + '\')" title="Open the bedside stabilization checklist: ' + esc(GUIDE_TAB[g[1]]) + '">Bedside checklist</button>' : "") +
       (red && root.ESCUI ? '<button class="sm no-print" style="margin-left:6px" onclick="event.stopPropagation();ESCUI.open(\'ward\')">Ward escalation check</button>' : "") +
-      '<div class="dwnow"><b>Now:</b> ' + esc(r.action) + "</div><div>" + x.matches.map(function (m) { return '<span class="dwchip">Matched: ' + esc(m.label) + "</span>"; }).join("") + "</div>" +
-      (r.watchFor ? '<div class="dwwf"><b>Watch:</b> ' + esc(r.watchFor) + "</div>" : "") + "</div>";
+      '</summary><div class="dwnow"><b>Now:</b> ' + esc(r.action) + "</div><div>" + x.matches.map(function (m) { return '<span class="dwchip">Matched: ' + esc(m.label) + "</span>"; }).join("") + "</div>" +
+      (r.watchFor ? '<div class="dwwf"><b>Watch:</b> ' + esc(r.watchFor) + "</div>" : "") + "</details>";
   }
   /* open the Watch-ahead tab at a guide card (the tab reads localStorage 'tk_watch_guide' on load and on change) */
   function openGuide(g) {
@@ -360,9 +367,9 @@
   function cardHtml(x) {
     var r = x.rule; if (r.category === "precode") return precodeCard(x);
     var cp = root.CIHI ? root.CIHI.rulePill(r) : "", sn = x.ssnms;
-    return '<div class="dwcard ' + (r.severity === "high" ? "high" : "watch") + '"><b>' + esc(r.title) + '</b><span class="dwbadge">' + (r.severity === "high" ? "HIGH" : "WATCH") + "</span>" + (cp || (r.category === "cihi_harm" ? '<span class="dwcihi" title="CIHI Harm Prevention">CIHI Harm</span>' : "")) + (r.severity === "high" && root.ESCUI ? '<button class="sm no-print" style="margin-left:6px" onclick="event.stopPropagation();ESCUI.open(\'ward\')" title="Open the Ward Escalation / Transfer Check">Ward escalation check</button>' : "") + "<div>" +
+    var ck = ckey(x); return '<details class="dwcard ' + (r.severity === "high" ? "high" : "watch") + '"' + openAttr(ck) + ' ontoggle="DW.setOpen(\'' + esc(ck) + '\',this.open)"><summary><b>' + esc(r.title) + '</b><span class="dwbadge">' + (r.severity === "high" ? "HIGH" : "WATCH") + "</span>" + (cp || (r.category === "cihi_harm" ? '<span class="dwcihi" title="CIHI Harm Prevention">CIHI Harm</span>' : "")) + (r.severity === "high" && root.ESCUI ? '<button class="sm no-print" style="margin-left:6px" onclick="event.stopPropagation();ESCUI.open(\'ward\')" title="Open the Ward Escalation / Transfer Check">Ward escalation check</button>' : "") + "</summary><div>" +
       x.matches.map(function (m) { return '<span class="dwchip">Matched: ' + esc(m.label) + "</span>"; }).join("") + "</div>" +
-      (sn ? ssnmsExtra(sn, "before") : "") + (r.watchFor ? "<div><b>Watch:</b> " + esc(r.watchFor) + "</div>" : "") + (r.action ? "<div><b>Action:</b> " + esc(r.action) + "</div>" : "") + (sn ? ssnmsExtra(sn, "after") : "") + "</div>";
+      (sn ? ssnmsExtra(sn, "before") : "") + (r.watchFor ? "<div><b>Watch:</b> " + esc(r.watchFor) + "</div>" : "") + (r.action ? "<div><b>Action:</b> " + esc(r.action) + "</div>" : "") + (sn ? ssnmsExtra(sn, "after") : "") + "</details>";
   }
   var cmpOpen = false;
   function ssnmsExtra(sn, where) {
@@ -379,8 +386,9 @@
     if (!p) return "";
     if (!res.length) return '<div id="dwBanner"><span class="dwpill no-print">24h Watch: None triggered <button class="sm" onclick="DW.openEditor()">⚙ Rules</button></span></div>';
     var high = res.filter(function (x) { return x.rule.severity === "high"; }).length;
-    return '<div id="dwBanner" class="dwb"><details ' + (collapsed ? "" : "open") + ' ontoggle="DW.setCollapsed(!this.open)"><summary><span style="color:' + (high ? "#991b1b" : "#92400e") + '">⚠ 24h Watch-Out (' + res.length + ")</span><span class=\"sp\"></span>" +
-      '<button class="sm no-print" onclick="event.preventDefault();DW.copy()">Copy If/Then for Sign-Out</button><button class="sm no-print" onclick="event.preventDefault();DW.openEditor()">⚙ Rules</button></summary>' + res.map(cardHtml).join("") + "</details></div>";
+    if (cs) root.CS.sync(cs, p.id, res.map(function (x) { return { key: ckey(x), sec: "dw:banner", red: x.rule.severity === "high" }; }));
+    return '<div id="dwBanner" class="dwb"><details' + openAttr("dw:banner") + ' ontoggle="DW.setOpen(\'dw:banner\',this.open);DW.setCollapsed(!this.open)"><summary><span style="color:' + (high ? "#991b1b" : "#92400e") + '">⚠ 24h Watch-Out (' + res.length + ")</span><span class=\"sp\"></span>" +
+      '<button class="sm no-print" onclick="event.preventDefault();DW.expandAll(true)" title="Open every card">Expand all</button><button class="sm no-print" onclick="event.preventDefault();DW.expandAll(false)" title="Close every card">Collapse all</button><button class="sm no-print" onclick="event.preventDefault();DW.copy()">Copy If/Then for Sign-Out</button><button class="sm no-print" onclick="event.preventDefault();DW.openEditor()">⚙ Rules</button></summary>' + res.map(cardHtml).join("") + "</details></div>";
   }
   function paint() { var el = document.getElementById("dwBanner"), p = host.patient(); if (el && p) { el.outerHTML = html(p); } }
   function run() {
@@ -453,6 +461,6 @@
     });
   }
   function attach(h) { host = Object.assign(host, h || {}); if (!document.getElementById("dwCss")) { var st = document.createElement("style"); st.id = "dwCss"; st.textContent = CSS; document.head.appendChild(st); } }
-  Object.assign(api, { results: function (p) { return compute(p).results; }, ssnms: function (p) { return compute(p).results.filter(function (x) { return x.ssnms; }).map(function (x) { return x.ssnms; }); }, setCmp: function (v) { cmpOpen = !!v; }, attach: attach, html: html, refresh: refresh, copy: copy, openEditor: openEditor, setCollapsed: setCollapsed, openGuide: openGuide, closeEditor: closeEditor });
+  Object.assign(api, { results: function (p) { return compute(p).results; }, ssnms: function (p) { return compute(p).results.filter(function (x) { return x.ssnms; }).map(function (x) { return x.ssnms; }); }, setCmp: function (v) { cmpOpen = !!v; }, attach: attach, html: html, refresh: refresh, copy: copy, openEditor: openEditor, setCollapsed: setCollapsed, setOpen: setOpen, expandAll: function (v) { if (!cs || !last) return; root.CS.setAll(cs, ["dw:banner"].concat(last.results.map(ckey)), v); paint(); }, openGuide: openGuide, closeEditor: closeEditor });
   root.DW = api;
 })(typeof window !== "undefined" ? window : globalThis);
