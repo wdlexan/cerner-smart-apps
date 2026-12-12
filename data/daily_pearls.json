@@ -7,7 +7,7 @@
     "status": "draft",
     "category": "Cardiology",
     "headline": "Blood-Pressure-Lowering Treatment across the Cardiovascular Risk Spectrum",
-    "takeaway": "Blood-pressure lowering was associated with a decreased risk of major cardiovascular events across the risk spectrum, including a predicted 5-year risk below 4%. (Funded by the British Heart Foundation; PROSPERO registry number, CRD42018099283.).",
+    "takeaway": "Blood-pressure lowering was associated with a decreased risk of major cardiovascular events across the risk spectrum, including a predicted 5-year risk below 4%.",
     "population": "included data from 51 trials and 357,440 participants - 169,042 in the intervention group and 188,398 in the comparator group",
     "guardrails": [
       "Applies only to patients who match the study population above; do not extend to children, pregnancy or other excluded groups without reading the full text.",

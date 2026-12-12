@@ -201,6 +201,7 @@ def guess_category(a):
 # ---------------------------------------------------------------- fields: fallback + Claude
 def fallback_fields(a):
     concl = section(a, "conclusion", "interpretation", "implication") or (a["abstract"][-1][1] if a["abstract"] else "")
+    concl = re.sub(r"\((?:Funded|Supported) by[^)]*\)\.?", "", concl or "")   # drop funding / registry boilerplate
     take = clamp_takeaway(concl or a["title"])
     pop = section(a, "participants", "patients", "population", "setting")
     if not pop:

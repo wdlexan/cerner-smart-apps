@@ -284,7 +284,7 @@ body.ap-on #pearlStrip,body.ap-on .tplbar .tplpill,body.ap-on .tplbar .cihi-hint
 <script src="../../js/copd.js?v=20261209f"></script>
 <script src="../copd/actionplan.js?v=20261203q"></script>
 <script src="../../js/umac-referral.js?v=20261203m"></script>
-<script src="../../js/clinical-pearls.js?v=20261212k"></script>
+<script src="../../js/clinical-pearls.js?v=20261212l"></script>
 <script src="../../js/ddi-checker.js?v=20261210g"></script>
 </head>
 <body>
@@ -4636,7 +4636,7 @@ const PEARL_DAILY_URL=new URL('../../../data/daily_pearls.json',location.href).h
 function pearlBadge(){const b=document.getElementById('pearlBtn');if(!b||!window.TKClinicalPearls||!TKClinicalPearls.dailyQueue)return;const n=TKClinicalPearls.dailyQueue().length;
   b.innerHTML='+ Pearl'+(n?`<span class="pbadge" title="${n} unreviewed daily pearl candidate${n===1?'':'s'} (Daily Discovery Queue)">${n}</span>`:'');}
 function pearlQueueHtml(){const q=TKClinicalPearls.dailyQueue();
-  if(!q.length)return '<div class="mut" style="font-size:12px">No unreviewed candidates.</div>';
+  if(!q.length){const st=TKClinicalPearls.dailyStatus();return '<div class="mut" style="font-size:12px">No unreviewed candidates. The daily job adds one each morning; press <b>Fetch PubMed</b> to look now.'+(st.error?' (Could not read the daily file: '+esc(st.error)+'.)':'')+'</div>';}
   return q.map(r=>{const i=esc(r.id),t=TKClinicalPearls.dailyTriggers(r).map(g=>g[0]).join(' + ');
     return `<div class="dq"><div class="dqh"><span class="mut">${esc(r.date)}</span><span class="dqcat">${esc(r.category)}</span><b>${esc(r.headline)}</b></div>
      <div>${esc(r.takeaway)}</div><div class="mut"><b>Population:</b> ${esc(r.population||'not stated')}</div>
@@ -4648,6 +4648,10 @@ function pearlDailyAct(act,id){const r=TKClinicalPearls.dailyQueue().find(x=>x.i
   if(act==='promote'){pearlOpenDraft(TKClinicalPearls.dailyDraft(r));return;}
   if(act==='dismiss'){TKClinicalPearls.dismissDaily(r.id);toast('Dismissed.');pearlQueuePaint();return;}
   const res=TKClinicalPearls.approveDaily(r);if(!res.ok){toast(res.error);return;}toast('Pearl saved: '+res.pearl.title);pearlQueuePaint();pearlListRefresh();tsRefresh();}
+async function pearlDailyFetch(){const b=document.getElementById('prlFetch'),st=document.getElementById('prlFetchSt');if(b)b.disabled=true;if(st)st.textContent='Fetching…';
+  let r;try{r=await TKClinicalPearls.refreshDaily(PEARL_DAILY_URL,{days:7,max:5});}catch(e){r={added:0,error:String(e&&e.message||e)};}
+  const n=TKClinicalPearls.dailyQueue().length;pearlQueuePaint();const st2=document.getElementById('prlFetchSt'),b2=document.getElementById('prlFetch');if(b2)b2.disabled=false;
+  if(st2)st2.textContent=r.error?'PubMed could not be reached from this browser ('+r.error+'). The daily file was reloaded.':r.added?`Added ${r.added} new candidate${r.added===1?'':'s'} from the last ${r.days} days.`:`No new candidates in the last ${r.days} days. ${n} in the queue.`;}
 window.addEventListener('tk-daily-pearls',()=>{try{pearlBadge();}catch(e){}});
 window.addEventListener('tk-pearls-changed',()=>{try{pearlBadge();}catch(e){}});
 setTimeout(()=>{try{if(window.TKClinicalPearls&&TKClinicalPearls.loadDaily)TKClinicalPearls.loadDaily(PEARL_DAILY_URL).then(pearlBadge);}catch(e){}},0);
@@ -4664,7 +4668,7 @@ function pearlOpen(id,keepDraft){if(!window.TKClinicalPearls)return;pearlClose()
    <label class="lrf">Quick Action (optional)<textarea id="prlN" rows="2">${esc(v?v.action:'')}</textarea></label>
    <div class="lrmsg" id="prlMsg"></div>
    <div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="pri" onclick="pearlSave()">${r?'Update Pearl':'Save Pearl'}</button><button type="button" onclick="pearlClose()">Cancel</button>${r?'<button type="button" onclick="pearlOpen()">New pearl</button>':''}${r&&r.builtin&&r.edited?`<button type="button" onclick="pearlReset('${esc(r.id)}')">Reset to original</button>`:''}</div>
-   <details id="prlQueueBox" ${TKClinicalPearls.dailyQueue().length?'open':''} style="margin-top:8px"><summary><b>Daily Discovery Queue (<span id="prlQueueN">${TKClinicalPearls.dailyQueue().length}</span>)</b> <span class="mut">new draft candidates from PubMed, for your review</span></summary><div id="prlQueue">${pearlQueueHtml()}</div></details>
+   <details id="prlQueueBox" ${TKClinicalPearls.dailyQueue().length?'open':''} style="margin-top:8px"><summary><b>Daily Discovery Queue (<span id="prlQueueN">${TKClinicalPearls.dailyQueue().length}</span>)</b> <span class="mut">new draft candidates from PubMed, for your review</span> <button type="button" class="sm" id="prlFetch" title="Reload the daily file, then search PubMed live (last 7 days) for hospital-medicine trials, meta-analyses and guidelines" onclick="event.preventDefault();event.stopPropagation();pearlDailyFetch()">Fetch PubMed</button> <span class="mut" id="prlFetchSt" role="status"></span></summary><div id="prlQueue">${pearlQueueHtml()}</div></details>
    <h4>Manage / Export (${nc} custom)</h4>
    <div style="display:flex;gap:8px;align-items:center"><input type="search" id="prlQ" style="flex:1" value="${esc(PEARL_Q)}" placeholder="Search title, category, trigger keywords, alert text…" aria-label="Search pearls" oninput="pearlSearch(this)" autocomplete="off"><span class="mut" id="prlCount" style="white-space:nowrap">${ls.count}</span></div>
    <div id="prlList" class="lrlist">${ls.rows}</div>

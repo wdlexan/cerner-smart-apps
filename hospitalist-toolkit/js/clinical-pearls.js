@@ -442,7 +442,7 @@
   /* ---- Daily Discovery Queue: draft candidates from the repo file data/daily_pearls.json (written by scripts/fetch_daily_pearl.py) ----
      Nothing is saved until you approve one. Hidden once approved (a custom pearl with id daily-<pmid> or origin daily:<pmid>, in tk_clinical_pearls_custom_v1 or the older tk_clinical_pearls_v1)
      or dismissed (tk_dismissed_daily_pearls_v1 = [entry id]). Candidates carry no trigger keywords, so approval derives conservative ones (all of up to 3 headline terms must be present) and shows them first. */
-  var DISMISS_KEY = 'tk_dismissed_daily_pearls_v1', daily = { items: [], loaded: false, error: '' };
+  var DISMISS_KEY = 'tk_dismissed_daily_pearls_v1', LIVE_KEY = 'tk_live_daily_pearls_v1', daily = { items: [], loaded: false, error: '' };
   var DAILY_STOP = ('the and for with from that this these those into onto over under after before during than then versus among between within without about against across using use used effect effects ' +
     'outcome outcomes trial trials study studies randomized randomised controlled clinical patients patient adults adult hospitalized hospitalised hospital inpatient inpatients treatment therapy management ' +
     'compared comparison early late versus five ten days weeks week hours hour daily twice once four three seven twelve high low risk new first second phase noninferiority superiority results meta analysis ' +
@@ -469,7 +469,8 @@
   }
   function dailyQueue() {
     var dis = {}, ap = approvedDaily(), seen = {}; getDismissedDaily().forEach(function (i) { dis[i] = 1; });
-    return daily.items.filter(function (r) {
+    var live = rd(LIVE_KEY); live = (Array.isArray(live) ? live : []).map(cleanDaily).filter(Boolean);
+    return daily.items.concat(live).filter(function (r) {
       if (dis[r.id] || dis[r.pmid] || ap.ids[r.id] || ap.ids['daily-' + r.pmid] || ap.pmids[r.pmid] || seen[r.pmid]) return false;
       seen[r.pmid] = 1; return true; });
   }
@@ -502,11 +503,77 @@
     }).catch(function (e) { daily.items = []; daily.loaded = true; daily.error = String((e && e.message) || e); return daily; });
   }
 
+
+  /* ---- "Fetch PubMed" button: the same search as scripts/fetch_daily_pearl.py, run in the browser (NCBI E-utilities allow CORS, no key needed). Results are kept in tk_live_daily_pearls_v1 as drafts. ---- */
+  var EU = 'https://eutils.ncbi.nlm.nih.gov/entrez/eutils/', LIVE_JOURNALS = { 'N Engl J Med': 6, 'JAMA': 5, 'Lancet': 5, 'Ann Intern Med': 5, 'BMJ': 4, 'JAMA Intern Med': 5, 'J Hosp Med': 5, 'Chest': 3, 'Crit Care Med': 3 };
+  var LIVE_TERMS = ['hospitalized', 'hospitalised', 'inpatient', 'in-hospital', 'hospitalist', 'admitted', 'intensive care', 'icu', 'sepsis', 'septic', 'pneumonia', 'heart failure', 'acute kidney', 'anticoagul', 'pulmonary embol', 'venous thromboembol', 'delirium', 'ketoacidosis', 'cellulitis', 'urinary tract infection', 'bacteremia', 'transfusion', 'discharge', 'readmission', 'antibiotic', 'myocardial infarction', 'atrial fibrillation', 'stroke', 'cirrhosis', 'covid'];
+  var LIVE_CATS = [['Infectious Disease', ['infect', 'sepsis', 'septic', 'antibiotic', 'antimicrobial', 'pneumonia', 'bacter', 'cellulitis', 'covid', 'virus', 'urinary tract', 'vaccin']], ['Cardiology', ['cardi', 'heart failure', 'myocardial', 'atrial fibrillation', 'coronary', 'hypertens', 'anticoagul', 'arrhythm', 'blood pressure']],
+    ['Nephrology', ['kidney', 'renal', 'dialysis', 'creatinine', 'hyponatremia', 'hyperkalemia', 'electrolyte', 'diuretic']], ['Pulmonology', ['pulmonary', 'copd', 'asthma', 'respiratory', 'ventilat', 'oxygen', 'pleural', 'lung']], ['Hematology', ['anemia', 'transfusion', 'thrombo', 'bleeding', 'hemorrhage', 'platelet', 'coagul', 'sickle', 'embol']]];
+  function xmlDecode(t) { return String(t).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;|&#39;/g, "'").replace(/&#(\d+);/g, function (m, d) { return String.fromCharCode(+d); }).replace(/&amp;/g, '&'); }
+  function xmlText(x) { return xmlDecode(String(x || '').replace(/<[^>]+>/g, '')).replace(/\s+/g, ' ').trim(); }
+  function xmlTag(x, tag) { var m = new RegExp('<' + tag + '(?:\\s[^>]*)?>([\\s\\S]*?)</' + tag + '>').exec(x); return m ? xmlText(m[1]) : ''; }
+  function parsePubmedXml(xml) {
+    return String(xml).split('<PubmedArticle>').slice(1).map(function (b) {
+      var pm = /<PMID[^>]*>(\d+)<\/PMID>/.exec(b), ab = [], re = /<AbstractText(?:\s+[^>]*?Label="([^"]*)")?[^>]*>([\s\S]*?)<\/AbstractText>/g, m;
+      while ((m = re.exec(b))) ab.push([m[1] || '', xmlText(m[2])]);
+      var pd = /<PubDate>([\s\S]*?)<\/PubDate>/.exec(b), yr = pd ? (/<Year>(\d{4})/.exec(pd[1]) || /(\d{4})/.exec(pd[1]) || [])[1] : '';
+      var doi = /<ArticleId IdType="doi">([^<]+)</.exec(b.slice(b.indexOf('<PubmedData>') >= 0 ? b.indexOf('<PubmedData>') : 0)), types = [], tr = /<PublicationType[^>]*>([^<]+)</g;
+      while ((m = tr.exec(b))) types.push(xmlDecode(m[1]));
+      return pm ? { pmid: pm[1], doi: doi ? xmlDecode(doi[1]) : '', title: xmlTag(b, 'ArticleTitle'), journal: xmlTag(b, 'ISOAbbreviation') || xmlTag(b, 'MedlineTA'), year: yr || String(new Date().getFullYear()), abstract: ab, types: types } : null;
+    }).filter(Boolean);
+  }
+  function liveScore(a) {
+    var blob = (a.title + ' ' + a.abstract.map(function (x) { return x[1]; }).join(' ')).toLowerCase(), sc = LIVE_JOURNALS[a.journal] || 0;
+    if (a.types.some(function (t) { return /Guideline/.test(t); })) sc += 5; else if (a.types.indexOf('Meta-Analysis') >= 0) sc += 4; else if (a.types.indexOf('Randomized Controlled Trial') >= 0) sc += 4; else if (/randomi[sz]ed/.test(blob)) sc += 2;
+    sc += Math.min(LIVE_TERMS.filter(function (t) { return blob.indexOf(t) >= 0; }).length, 8) * 1.5;
+    if (/\b(hospitali[sz]ed|inpatients?|in-hospital)\b/.test(blob)) sc += 3; return sc;
+  }
+  function liveEntry(a, today) {
+    var sec = function () { var ls = [].slice.call(arguments), i, j; for (i = 0; i < a.abstract.length; i++) for (j = 0; j < ls.length; j++) if (a.abstract[i][0].toLowerCase().indexOf(ls[j]) >= 0) return a.abstract[i][1]; return ''; };
+    var concl = (sec('conclusion', 'interpretation', 'implication') || (a.abstract.length ? a.abstract[a.abstract.length - 1][1] : a.title)).replace(/\((?:Funded|Supported) by[^)]*\)\.?/gi, '');
+    var take = (plainDaily(concl).match(/[^.!?]+[.!?]+(?=\s|$)/g) || [plainDaily(concl)]).slice(0, 2).join(' ').trim(); if (!/[.!?]$/.test(take)) take += '.';
+    var pop = plainDaily(sec('participants', 'patients', 'population', 'setting')), blob = (a.title + ' ' + a.abstract.map(function (x) { return x[1]; }).join(' ')).toLowerCase(), best = 'General Internal Medicine', hits = 0;
+    LIVE_CATS.forEach(function (c) { var n = c[1].reduce(function (t, k) { return t + (blob.split(k).length - 1); }, 0); if (n > hits) { hits = n; best = c[0]; } });
+    var w = plainDaily(a.title).replace(/\.$/, '').split(' '), cut = w.length > 12; w = w.slice(0, 12);
+    while (cut && w.length && /^(and|or|of|with|in|for|the|a|an|to|versus|vs|on|among|at|by)$/i.test(w[w.length - 1].replace(/[,;:]$/, ''))) w.pop();
+    var kind = a.types.indexOf('Meta-Analysis') >= 0 ? 'meta-analysis' : a.types.some(function (t) { return /Guideline/.test(t); }) ? 'guideline' : 'trial';
+    return { id: 'live-' + a.pmid, date: today, pmid: a.pmid, doi: a.doi, status: 'draft', category: best, headline: w.join(' ').replace(/[,;:]$/, ''), takeaway: take, population: pop || plainDaily(a.title),
+      guardrails: ['Applies only to patients who match the study population above; do not extend to children, pregnancy or other excluded groups without reading the full text.', 'Check the full text for the exclusion criteria and contraindications before acting, and do not apply it when the patient is excluded or the intervention is contraindicated.', 'A single ' + kind + ' is not a protocol change by itself; confirm against local guidelines and consult the relevant service.'],
+      source: a.journal + ' (' + a.year + ') • PMID: ' + a.pmid, url: 'https://pubmed.ncbi.nlm.nih.gov/' + a.pmid + '/' };
+  }
+  function liveTerm() {
+    var j = Object.keys(LIVE_JOURNALS).map(function (x) { return '"' + x + '"[ta]'; }).join(' OR ');
+    return '(' + j + ') AND ("Randomized Controlled Trial"[pt] OR "Clinical Trial"[pt] OR "Practice Guideline"[pt] OR "Guideline"[pt] OR "Meta-Analysis"[pt] OR randomized[tiab] OR randomised[tiab] OR "meta-analysis"[tiab] OR "systematic review"[tiab] OR guideline[ti] OR guidelines[ti]) AND hasabstract NOT (animals[mh] NOT humans[mh])';
+  }
+  /* returns {added, error}; days = look-back window, max = most candidates to keep per press */
+  function fetchLive(opts, fetchImpl) {
+    opts = opts || {}; var f = fetchImpl || (typeof fetch === 'function' ? fetch : null), days = opts.days || 7, max = opts.max || 5, tool = '&tool=cerner-smart-apps-pearls';
+    if (!f) return Promise.resolve({ added: 0, error: 'This browser cannot fetch.' });
+    var known = {}; dailyQueue().forEach(function (r) { known[r.pmid] = 1; }); daily.items.forEach(function (r) { known[r.pmid] = 1; });
+    var dis = {}; getDismissedDaily().forEach(function (i) { dis[i] = 1; });
+    return Promise.resolve(f(EU + 'esearch.fcgi?db=pubmed&retmode=json&retmax=60&sort=date&datetype=edat&reldate=' + days + tool + '&term=' + encodeURIComponent(liveTerm())))
+      .then(function (r) { if (!r.ok) throw new Error('PubMed HTTP ' + r.status); return r.json(); })
+      .then(function (j) { var ids = (j.esearchresult && j.esearchresult.idlist) || []; if (!ids.length) return []; return Promise.resolve(f(EU + 'efetch.fcgi?db=pubmed&retmode=xml' + tool + '&id=' + ids.join(','))).then(function (r) { if (!r.ok) throw new Error('PubMed HTTP ' + r.status); return r.text(); }).then(parsePubmedXml); })
+      .then(function (arts) {
+        var today = new Date().toISOString().slice(0, 10), ap = approvedDaily();
+        var pick = arts.filter(function (a) { return a.abstract.length && LIVE_JOURNALS[a.journal] && !known[a.pmid] && !dis['live-' + a.pmid] && !ap.pmids[a.pmid] && !ap.ids['daily-' + a.pmid]; })
+          .sort(function (x, y) { return liveScore(y) - liveScore(x); }).slice(0, max).map(function (a) { return cleanDaily(liveEntry(a, today)); }).filter(Boolean);
+        var cur = rd(LIVE_KEY); cur = Array.isArray(cur) ? cur : []; var have = {}; cur.forEach(function (c) { have[c.pmid] = 1; });
+        var next = pick.filter(function (c) { return !have[c.pmid]; }).concat(cur).slice(0, 30); wr(LIVE_KEY, next, true);
+        try { if (root.dispatchEvent && typeof root.CustomEvent === 'function') root.dispatchEvent(new root.CustomEvent('tk-daily-pearls')); } catch (e) {}
+        return { added: pick.length, error: '', days: days };
+      }).catch(function (e) { return { added: 0, error: String((e && e.message) || e) }; });
+  }
+  /* the Fetch PubMed button: reload the repo file, then look live */
+  function refreshDaily(url, opts, fetchImpl) {
+    return loadDaily(url, fetchImpl).then(function (d) { return fetchLive(opts, fetchImpl).then(function (r) { r.fileError = d.error; r.fileCount = d.items.length; return r; }); });
+  }
+  function dailyStatus() { return { loaded: daily.loaded, error: daily.error, fileCount: daily.items.length }; }
   var api = { KEY: KEY, OVERRIDES_KEY: OVR_KEY, HIDDEN_KEY: HID_KEY, LEGACY_KEY: LEGACY_KEY, BUILT_IN_PEARLS: BUILT_IN_PEARLS, BUILTIN_PEARLS: BUILTIN_PEARLS, getAllPearls: getAllPearls, getCustom: getCustom,
     getOverrides: getOverrides, getHiddenIds: getHiddenIds, savePearl: savePearl, addCustomPearl: addCustomPearl, deleteCustomPearl: deleteCustomPearl, resetPearl: resetPearl, hidePearl: hidePearl,
     parseGroups: groupsOf, groupsText: groupsText, getSyncState: getSyncState, exportJSON: exportJSON, importJSON: importJSON, exportPearlsJSON: exportPearlsJSON, mergeCustom: mergeCustom,
-    evaluateText: evaluateText, cleanCompound: cleanCompound, DISMISSED_DAILY_KEY: DISMISS_KEY, loadDaily: loadDaily, dailyQueue: dailyQueue, dailyDraft: dailyDraft, dailyTriggers: dailyTriggers, approveDaily: approveDaily, dismissDaily: dismissDaily, getDismissedDaily: getDismissedDaily, plainDaily: plainDaily, _cleanDaily: cleanDaily, liveHit: liveHit, noteBullet: noteBullet, cleanText: cleanText, _has: has,
-    _reset: function () { mem = {}; daily.items = []; var l = ls(); if (l) { [KEY, LEGACY_KEY, OVR_KEY, HID_KEY, DISMISS_KEY].forEach(function (k) { try { l.removeItem(k); } catch (e) {} }); } } };
+    evaluateText: evaluateText, cleanCompound: cleanCompound, DISMISSED_DAILY_KEY: DISMISS_KEY, loadDaily: loadDaily, fetchLive: fetchLive, refreshDaily: refreshDaily, dailyStatus: dailyStatus, parsePubmedXml: parsePubmedXml, LIVE_KEY: LIVE_KEY, dailyQueue: dailyQueue, dailyDraft: dailyDraft, dailyTriggers: dailyTriggers, approveDaily: approveDaily, dismissDaily: dismissDaily, getDismissedDaily: getDismissedDaily, plainDaily: plainDaily, _cleanDaily: cleanDaily, liveHit: liveHit, noteBullet: noteBullet, cleanText: cleanText, _has: has,
+    _reset: function () { mem = {}; daily.items = []; var l = ls(); if (l) { [KEY, LEGACY_KEY, OVR_KEY, HID_KEY, DISMISS_KEY, LIVE_KEY].forEach(function (k) { try { l.removeItem(k); } catch (e) {} }); } } };
   root.TKClinicalPearls = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
