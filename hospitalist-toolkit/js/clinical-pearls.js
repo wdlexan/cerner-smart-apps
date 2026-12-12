@@ -6,6 +6,7 @@
    tk_clinical_pearls_overrides_v1 = {builtinId: edited fields}, tk_clinical_pearls_hidden_v1 = [hidden built-in ids].
    Form text for triggers: "a, b + c, d" (commas = OR, + = AND). exportJSON() is the old plain array when there are no overrides / hidden pearls, else a v2 object
    (its `pearls` array still holds the custom ones); importJSON() reads either. getSyncState() rides in the notebook's OneDrive file and Export backup.
+   Daily Discovery Queue: loadDaily() fetches data/daily_pearls.json (draft candidates); tk_dismissed_daily_pearls_v1 = [dismissed entry ids]; approved ones are custom pearls with id daily-<pmid>.
    Unverified decision support; check local protocols. */
 (function (root) {
   'use strict';
@@ -438,11 +439,74 @@
     return '- ' + title + (act ? ': ' + act.charAt(0).toLowerCase() + act.slice(1) : '') + '.';
   }
 
+  /* ---- Daily Discovery Queue: draft candidates from the repo file data/daily_pearls.json (written by scripts/fetch_daily_pearl.py) ----
+     Nothing is saved until you approve one. Hidden once approved (a custom pearl with id daily-<pmid> or origin daily:<pmid>, in tk_clinical_pearls_custom_v1 or the older tk_clinical_pearls_v1)
+     or dismissed (tk_dismissed_daily_pearls_v1 = [entry id]). Candidates carry no trigger keywords, so approval derives conservative ones (all of up to 3 headline terms must be present) and shows them first. */
+  var DISMISS_KEY = 'tk_dismissed_daily_pearls_v1', daily = { items: [], loaded: false, error: '' };
+  var DAILY_STOP = ('the and for with from that this these those into onto over under after before during than then versus among between within without about against across using use used effect effects ' +
+    'outcome outcomes trial trials study studies randomized randomised controlled clinical patients patient adults adult hospitalized hospitalised hospital inpatient inpatients treatment therapy management ' +
+    'compared comparison early late versus five ten days weeks week hours hour daily twice once four three seven twelve high low risk new first second phase noninferiority superiority results meta analysis ' +
+    'short long course duration dose doses strategy strategies approach versus-usual routine standard care guideline guidelines practice recommendation recommendations update systematic review mortality survival').split(/\s+/);
+  function plainDaily(s) {   // no Markdown symbols or link syntax in anything shown or saved
+    return String(s == null ? '' : s).replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[*_`#>~|\\]+/g, '').replace(/\s+/g, ' ').trim();
+  }
+  function cleanDaily(r) {
+    if (!r || typeof r !== 'object' || String(r.status || '') !== 'draft') return null;
+    var pmid = String(r.pmid || '').replace(/\D/g, ''), id = plainDaily(r.id);
+    if (!pmid || !id || !plainDaily(r.headline) || !plainDaily(r.takeaway)) return null;
+    var url = String(r.url || ''); if (url.indexOf('https://pubmed.ncbi.nlm.nih.gov/') !== 0) url = 'https://pubmed.ncbi.nlm.nih.gov/' + pmid + '/';
+    return { id: id, date: plainDaily(r.date), pmid: pmid, doi: plainDaily(r.doi), status: 'draft', category: plainDaily(r.category) || 'General Internal Medicine', headline: plainDaily(r.headline), takeaway: plainDaily(r.takeaway),
+      population: plainDaily(r.population), guardrails: (Array.isArray(r.guardrails) ? r.guardrails : []).map(plainDaily).filter(Boolean), source: plainDaily(r.source), url: url };
+  }
+  function getDismissedDaily() { var a = rd(DISMISS_KEY); return Array.isArray(a) ? a.map(String) : []; }
+  function dismissDaily(id) { var a = getDismissedDaily(); id = String(id); if (a.indexOf(id) < 0) { a.push(id); wr(DISMISS_KEY, a, true); } return a; }
+  function approvedDaily() {   // ids and pmids already approved (any storage key)
+    var ids = {}, pm = {};
+    [rd(KEY), rd(LEGACY_KEY)].forEach(function (a) { (Array.isArray(a) ? a : []).forEach(function (r) {
+      if (!r) return; var id = String(r.id || ''), o = String(r.origin || ''); ids[id] = 1;
+      var m = /^daily-(\d+)$/.exec(id) || /^daily:(\d+)$/.exec(o); if (m) pm[m[1]] = 1; }); });
+    return { ids: ids, pmids: pm };
+  }
+  function dailyQueue() {
+    var dis = {}, ap = approvedDaily(), seen = {}; getDismissedDaily().forEach(function (i) { dis[i] = 1; });
+    return daily.items.filter(function (r) {
+      if (dis[r.id] || dis[r.pmid] || ap.ids[r.id] || ap.ids['daily-' + r.pmid] || ap.pmids[r.pmid] || seen[r.pmid]) return false;
+      seen[r.pmid] = 1; return true; });
+  }
+  function dailyTriggers(r) {   // up to 3 distinctive headline terms, each its own group (AND): fires only when all are in the note
+    var out = [], seen = {};
+    (String(r.headline || '').toLowerCase().match(/[a-z][a-z0-9-]{3,}/g) || []).forEach(function (w) {
+      if (out.length < 3 && DAILY_STOP.indexOf(w) < 0 && !seen[w]) { seen[w] = 1; out.push([w]); } });
+    return out;
+  }
+  function dailyAction(r) {
+    var g = (r.guardrails || []).map(function (x) { return String(x).replace(/[.;\s]+$/, ''); }).filter(Boolean);
+    return txt(g.length ? 'Confirm before applying: ' + g.join('; ') + '.' : '', 400);
+  }
+  function dailyDraft(r) {   // the fields the + Pearl form is pre-filled with (Edit & Promote) and Quick Approve saves
+    return { title: r.headline, category: r.category, triggerGroups: dailyTriggers(r), excludeTerms: [], pearl: r.takeaway, action: dailyAction(r), origin: 'daily:' + r.pmid, dailyId: r.id };
+  }
+  function approveDaily(r) {
+    var d = dailyDraft(r); if (!d.triggerGroups.length) return { ok: false, error: 'No usable trigger keywords in the headline. Use Edit & Promote to add them.' };
+    return savePearl({ id: 'daily-' + r.pmid, title: d.title, category: d.category, triggerGroups: d.triggerGroups, excludeTerms: [], pearl: d.pearl, action: d.action, origin: d.origin, source: 'daily' });
+  }
+  /* fetch ./data/daily_pearls.json with a cache-busting query; any failure (offline, 404 before the first run) just leaves the queue empty */
+  function loadDaily(url, fetchImpl) {
+    var f = fetchImpl || (typeof fetch === 'function' ? fetch : null);
+    if (!f) return Promise.resolve(daily);
+    var u = String(url) + (String(url).indexOf('?') >= 0 ? '&' : '?') + 't=' + Date.now();
+    return Promise.resolve(f(u, { cache: 'no-store' })).then(function (res) { if (!res || !res.ok) throw new Error('HTTP ' + (res && res.status)); return res.json(); }).then(function (data) {
+      daily.items = (Array.isArray(data) ? data : []).map(cleanDaily).filter(Boolean); daily.loaded = true; daily.error = '';
+      try { if (root.dispatchEvent && typeof root.CustomEvent === 'function') root.dispatchEvent(new root.CustomEvent('tk-daily-pearls')); } catch (e) {}
+      return daily;
+    }).catch(function (e) { daily.items = []; daily.loaded = true; daily.error = String((e && e.message) || e); return daily; });
+  }
+
   var api = { KEY: KEY, OVERRIDES_KEY: OVR_KEY, HIDDEN_KEY: HID_KEY, LEGACY_KEY: LEGACY_KEY, BUILT_IN_PEARLS: BUILT_IN_PEARLS, BUILTIN_PEARLS: BUILTIN_PEARLS, getAllPearls: getAllPearls, getCustom: getCustom,
     getOverrides: getOverrides, getHiddenIds: getHiddenIds, savePearl: savePearl, addCustomPearl: addCustomPearl, deleteCustomPearl: deleteCustomPearl, resetPearl: resetPearl, hidePearl: hidePearl,
     parseGroups: groupsOf, groupsText: groupsText, getSyncState: getSyncState, exportJSON: exportJSON, importJSON: importJSON, exportPearlsJSON: exportPearlsJSON, mergeCustom: mergeCustom,
-    evaluateText: evaluateText, cleanCompound: cleanCompound, liveHit: liveHit, noteBullet: noteBullet, cleanText: cleanText, _has: has,
-    _reset: function () { mem = {}; var l = ls(); if (l) { [KEY, LEGACY_KEY, OVR_KEY, HID_KEY].forEach(function (k) { try { l.removeItem(k); } catch (e) {} }); } } };
+    evaluateText: evaluateText, cleanCompound: cleanCompound, DISMISSED_DAILY_KEY: DISMISS_KEY, loadDaily: loadDaily, dailyQueue: dailyQueue, dailyDraft: dailyDraft, dailyTriggers: dailyTriggers, approveDaily: approveDaily, dismissDaily: dismissDaily, getDismissedDaily: getDismissedDaily, plainDaily: plainDaily, _cleanDaily: cleanDaily, liveHit: liveHit, noteBullet: noteBullet, cleanText: cleanText, _has: has,
+    _reset: function () { mem = {}; daily.items = []; var l = ls(); if (l) { [KEY, LEGACY_KEY, OVR_KEY, HID_KEY, DISMISS_KEY].forEach(function (k) { try { l.removeItem(k); } catch (e) {} }); } } };
   root.TKClinicalPearls = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
