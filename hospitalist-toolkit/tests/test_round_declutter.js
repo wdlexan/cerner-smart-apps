@@ -11,9 +11,9 @@ ok(/id="demoBtn"[^>]*>Demographics/.test(s)&&/id="demoRow"/.test(s)&&/let DEMO_O
 ok(/wrap\('frmOpen'\);wrap\('hpOpen'\)/.test(s)&&/function demoMissing/.test(s),'auto-expand when blank on Forms / HaH');
 ok(/function loPop/.test(s)&&/Lines &amp; Orders ▾/.test(s)&&!/<span id="tetherBar">\$\{tetherBar\(p\)\}<\/span><span id="escBar">/.test(s)&&/id="tetherBar"/.test(s),'device chips in Lines & Orders popover, not the alert strip');
 ok(/id="dtoHdr"/.test(s)&&/id="escBar"/.test(s),'Time-Out and ICU / Outreach stay in the header strip');
-ok(row.indexOf('showDischarge()')<0,'Discharge summary moved out of the patient action bar into the Discharge tab');
 // 3 action + utility bars
 const act=s.slice(s.indexOf('<div class="actions"><button class="pri" onclick="showHandover()">'));const row=act.slice(0,act.indexOf('<div class="tabs'));
+ok(row.indexOf('showDischarge()')<0,'Discharge summary moved out of the patient action bar into the Discharge tab');
 ['showHandover()','toolBar(p)','famBox(p)','frmMenu(p)'].forEach(x=>ok(row.indexOf(x)>=0&&row.indexOf(x)<row.indexOf('Actions ▾'),x+' visible before Actions'));
 ['tmOpen()','hpOpen()','toggleDischarged()','delPatient()'].forEach(x=>ok(row.indexOf(x)>row.indexOf('Actions ▾'),x+' inside Actions menu'));
 const adm=s.slice(s.indexOf('id="adminMenu"'),s.indexOf('<div id="cloudBar"'));
