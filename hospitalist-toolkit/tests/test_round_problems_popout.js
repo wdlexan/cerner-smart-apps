@@ -20,7 +20,7 @@ const feat = (aw, ah) => { const top = { screen: { availWidth: aw, availHeight: 
 ok("half the screen width, 92% height", /width=960,height=994,/.test(feat(1920, 1080)));
 ok("never narrower than 480", /width=480,/.test(feat(600, 800)));
 ok("resizable + scrollbars", /resizable=yes,scrollbars=yes$/.test(feat(1920, 1080)));
-ok("one window per patient (named window + focus when open)", /'probpop-'\+p\.id/.test(html) && /old&&!old\.closed/.test(html));
+ok("one shared bottom-right window (named, re-pointed per patient)", /hospitalist_problems_popout/.test(html) && /NotePop\.launchShared\(/.test(html));
 ok("pop-out URL carries patient id", /\?pop=problems&pid=/.test(html) && /const curP=\(\)=>S\.patients\.find\(p=>p\.id===\(POP\|\|S\.cur\)\)/.test(html));
 ok("pop-out window renders only the problems view", /if\(POP\)\{probPopRender\(\);return;\}/.test(html));
 ok("storage event reloads the notebook in both windows", /window\.addEventListener\('storage'[\s\S]*stoApply/.test(html) && /function stoApply\(\)\{load\(\)/.test(html));

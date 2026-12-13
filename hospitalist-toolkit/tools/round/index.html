@@ -237,7 +237,7 @@ body.ap-on #pearlStrip,body.ap-on .tplbar .tplpill,body.ap-on .tplbar .cihi-hint
 <script src="../../js/heidi-import.js?v=20261211f"></script>
 <script src="../../js/exam-bridge.js?v=20261204l"></script>
 <script src="../../js/diagnostic-timeout.js?v=20261211g"></script>
-<script src="../../js/note-popout.js?v=20261213a"></script>
+<script src="../../js/note-popout.js?v=20261213b"></script>
 <script src="../../js/assist-popout.js?v=20261212j"></script>
 <script src="../dx/dx.js?v=20261212g"></script>
 <script src="../../js/dx-notebook.js?v=20261204n"></script>
@@ -2438,14 +2438,19 @@ const shotZone=what=>`<div class="mut" style="border:2px dashed var(--line);bord
 const PROBWIN={};
 function probPopFeatures(){const m=noteTopWin();if(window.NotePop)return NotePop.features(NotePop.size(m,NotePop.pickSide(m)));
   const sc=m.screen||{},aw=sc.availWidth||m.innerWidth,ah=sc.availHeight||m.innerHeight,W=Math.max(480,Math.round(aw/2)),H=Math.round(ah*0.92);return `width=${W},height=${H},left=${Math.max(0,aw-W)},top=0,resizable=yes,scrollbars=yes`;}
-function probPopOpen(){const p=curP();if(!p){toast('Open a patient first.');return;}const old=PROBWIN[p.id];
-  if(old&&!old.closed){try{old.focus();return;}catch(e){}}
-  const w=window.open(location.pathname+'?pop=problems&pid='+encodeURIComponent(p.id),'probpop-'+p.id,probPopFeatures());   // the window name also makes the browser reuse an open one
-  if(!w){toast('The pop-up was blocked — allow pop-ups for this site.');return;}PROBWIN[p.id]=w;try{w.focus();}catch(e){}}
+const PROBREF={win:null,pid:null};
+/* one shared bottom-right window ("hospitalist_problems_popout"); auto = true from the Problems tab click / patient change (never opens a new window without a click) */
+function probPopOpen(auto){const p=curP();if(!p){if(auto!==true)toast('Open a patient first.');return;}
+  const act=!!(navigator.userActivation&&navigator.userActivation.isActive),noOpen=auto===true&&!act;
+  const url=new URL('?pop=problems&pid='+encodeURIComponent(p.id),location.href).href;let r;
+  try{r=window.NotePop?NotePop.launchShared({open:(a,b,c)=>window.open(a,b,c),metrics:noteTopWin(),pid:p.id,url,reg:PROBREF,noOpen,name:'hospitalist_problems_popout'}):{action:'blocked'};}catch(e){r={action:'blocked'};}
+  if(r.action==='none')return;
+  if(r.action==='blocked'){if(!noOpen)toast('The pop-up was blocked — use the Pop out button on Problems (or allow pop-ups for this site).');return;}
+  PROBWIN[p.id]=PROBREF.win;}
 function probPopRender(){const M=document.getElementById('main'),p=curP();document.body.classList.add('popmode');
   if(!p){M.innerHTML='<div class="card">This patient is no longer in the notebook.</div>';return;}
   document.title='Active problems — '+(p.name||p.room||'patient');
-  M.innerHTML=`<div style="font-weight:700;margin-bottom:6px">${esc((p.room?p.room+' · ':'')+(p.name||'Unnamed'))}</div>`+VIEWS.problems(p);}
+  M.innerHTML=`<div style="font-weight:700;margin-bottom:6px">${esc((p.room?p.room+' · ':'')+(p.name||'Unnamed'))}</div>`+VP_BASE(p);}
 function gdBtn(t){const g=window.guidelineMatch&&window.guidelineMatch(t);return g?`<button class="sm no-print" type="button" title="Point-form guide: ${esc(g.title)}" style="opacity:.75" onclick="openGuideline('${g.id}')">📋 Guide</button>`:'';}
 VIEWS.problems=function(p){const pr=p.admission.problems=p.admission.problems||[];const ix=pr.map((x,i)=>({x,i}));
   const act=ix.filter(o=>o.x.status!=='Resolved'),res=ix.filter(o=>o.x.status==='Resolved');
@@ -2453,11 +2458,12 @@ VIEWS.problems=function(p){const pr=p.admission.problems=p.admission.problems||[
       ${L('admission.problems',i,'text',x.text,'Problem','text','grow',x.status==='Resolved'?'style="opacity:.6"':'')}${gdBtn(x.text)}${x.text?`<button class="sm no-print" type="button" title="Copy a de-identified question for this problem (rounded labs, generic tags) and open OpenEvidence" onclick="oeAskProblem(${i})">OE ↗</button>`:''}${x.text&&pmhxHas(p,x.text)?'<span class="chip" title="Already in the PMHx tab">✓ PMHx</span>':x.text?`<button class="sm" type="button" title="Add this to the PMHx tab (and the Patient List PMHx column)" onclick="pmhxPromote(${i})">+ PMHx</button>`:''}${X('admission.problems',i)}</div>
     <div class="probplan">${L('admission.problems',i,'plan',x.plan,'Plan / status','text','')}</div>
     <div style="margin:${on?'0':'0 0 10px 0'}">${x.admPlan?`<div class="mut">On admission: ${esc(x.admPlan)}</div>`:''}${LT('admission.problems',i,'course',x.course||'','Course: one dated line per day (Sync from daily notes fills this in; edit freely)',2)}</div></div>`;};
-  return acuBar(p)+probPillBar(p)+sec(`<span class="probhd">Active problems (${act.length})${POP?'':`<button type="button" class="sm probpop no-print" title="Open the problem list in its own half-width window (edits stay in sync)" onclick="event.preventDefault();event.stopPropagation();probPopOpen()">⧉ Pop out</button>`}</span>`,act.map(row).join('')
+  return (POP?'':acuBar(p)+probPillBar(p))+sec(`<span class="probhd">Active problems (${act.length})${POP?'':`<button type="button" class="sm probpop no-print" title="Open the problem list in its own half-width window (edits stay in sync)" onclick="event.preventDefault();event.stopPropagation();probPopOpen()">⧉ Pop out</button>`}</span>`,act.map(row).join('')
       +`<button class="sm" onclick="addItem('admission.problems')">+ Problem</button> <button class="sm" onclick="syncProblemsClick()" title="Reads every daily note: updates each problem's plan and course, marks resolved problems, adds new ones">Sync from daily notes</button> <button class="sm" onclick="rebuildProblems()">Rebuild problems from note</button> <button class="sm" onclick="clearProblems()">Clear all problems</button>
       <label class="mut" style="display:block;margin-top:6px"><input type="checkbox" data-b="autoProb" ${p.autoProb!==false?'checked':''}> Update automatically when a daily note is saved</label>
-      <div class="mut" style="margin-top:4px">Problems come from the admission note (Rebuild) and from the "# Problem: plan" lines in your daily notes (Sync). A plan you type over by hand is not replaced by Sync. The Discharge summary's "Course by problem" is built from this list.</div>`)
-    +(res.length?sec(`Resolved problems (${res.length})`,res.map(row).join('')):'');};
+      ${POP?'':`<div class="mut" style="margin-top:4px">Problems come from the admission note (Rebuild) and from the "# Problem: plan" lines in your daily notes (Sync). A plan you type over by hand is not replaced by Sync. The Discharge summary's "Course by problem" is built from this list.</div>`}`)
+    +(res.length&&!POP?sec(`Resolved problems (${res.length})`,res.map(row).join('')):'');};
+const VP_BASE=VIEWS.problems;   /* unwrapped Problems view: the pop-out uses it so Dx Check, MRP guidance and Scores (added by later wrappers) stay out */
 /* ---- HaH Screen (diagnosis-driven Hospital at Home investigation & referral drawer; logic + pathway data in ../../js/hah-pathways.js, window.HP).
    State: p.hahScreen = {path, chk:{itemId:false}, custom:[{text,on}], plan, v:{vitals,catch,consent,access}} in rounding-notebook-v1 (so in the JSON export). ---- */
 (function(){const st=document.createElement('style');st.textContent='#hpOv{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:20;display:flex;justify-content:flex-end}#hpDr{background:#fff;width:min(540px,100%);height:100%;overflow:auto;padding:14px 16px;box-sizing:border-box}#hpDr h3{margin:14px 0 6px}#hpDr label.hpc{display:flex;gap:8px;align-items:flex-start;margin:4px 0;line-height:1.3}#hpBanner .hpb{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0;padding:8px 12px;border-radius:8px;background:var(--grnbg);color:var(--grn);font-weight:700;border:1px solid var(--grn)}';document.head.appendChild(st);})();
@@ -5473,8 +5479,8 @@ function notePopOut(auto){
   NOTE_POPS[p.id]=dailyNotePopupRef.win;NOTE_PRES[p.id]=1;NOTE_LAST[p.id]=notePopSig(p);if(r.action!=='focused')save();
   if(auto!==true)toast(r.action==='focused'?'Daily note window is already open.':'Daily note opened in a bottom-right window.');}
 /* clicking the Daily notes tab opens / focuses the window; switching patient while it is open re-points it (no new window) */
-{const _st=setTab;setTab=function(t){const r=_st.apply(this,arguments);if(t==='notes'){try{notePopOut(true);}catch(e){console.error(e);}}return r;};
- const _rn=render;render=function(){const r=_rn.apply(this,arguments);try{const w=dailyNotePopupRef.win;if(w&&!w.closed&&S.tab==='notes'){const p=curP();if(p&&p.id!==dailyNotePopupRef.pid)notePopOut(true);}}catch(e){}return r;};}
+{const _st=setTab;setTab=function(t){const r=_st.apply(this,arguments);if(t==='notes'){try{notePopOut(true);}catch(e){console.error(e);}}if(t==='problems'&&!POP){try{probPopOpen(true);}catch(e){console.error(e);}}return r;};
+ const _rn=render;render=function(){const r=_rn.apply(this,arguments);try{const w=dailyNotePopupRef.win;if(w&&!w.closed&&S.tab==='notes'){const p=curP();if(p&&p.id!==dailyNotePopupRef.pid)notePopOut(true);}const pw=PROBREF.win;if(pw&&!pw.closed&&!POP&&S.tab==='problems'){const p=curP();if(p&&p.id!==PROBREF.pid)probPopOpen(true);}}catch(e){}return r;};}
 function noteChInit(){if(NOTE_CH||typeof BroadcastChannel==='undefined'||!window.NotePop)return;try{NOTE_CH=new BroadcastChannel(NotePop.CHANNEL);NOTE_CH.onmessage=ev=>noteChMsg(ev.data);}catch(e){NOTE_CH=null;}}
 /* pop-out -> here: apply the edit to the in-memory notebook, save, update the open editor, acknowledge */
 function noteChMsg(m){if(!m||m.from==='main'||!m.pid||!S)return;const r=NotePop.mainHandle(S,m);

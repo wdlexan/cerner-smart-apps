@@ -64,7 +64,7 @@
     }
     reg.win = null; reg.pid = null;
     if (o.noOpen) return { action: "none" };
-    var sz = popupSpecs(o.metrics), w = o.open(o.url, SHARED_NAME, features(sz));
+    var sz = popupSpecs(o.metrics), w = o.open(o.url, o.name || SHARED_NAME, features(sz));
     if (!w) return { action: "blocked" };
     try { w.resizeTo(sz.width, sz.height); w.moveTo(sz.left, sz.top); w.focus(); } catch (e) {}
     reg.win = w; reg.pid = o.pid; return { action: "opened", win: w, size: sz };
