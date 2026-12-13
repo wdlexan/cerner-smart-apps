@@ -24,7 +24,7 @@ ok(/id="sideTg"/.test(s)&&/function sideToggle/.test(s)&&/tk_side_collapsed/.tes
 ok(/onclick="openListReader\(\)"/.test(s)&&/onclick="loadDemo\(\)"/.test(s),'import + demo handlers kept');
 // 5 tabs
 const order=(s.match(/const PT_TAB_ORDER=\[([^\]]*)\]/)||[])[1]||'',row2=(s.match(/const TAB_ROW2=\[([^\]]*)\]/)||[])[1]||'';
-ok(order.replace(/'/g,'')==='admission,basics,notes,problems,pmhx,labs,imaging,meds,abx,rt,physio,consults,watch,tasks,pending,discharge','tab order');
+ok(order.replace(/'/g,'')==='notes,problems,meds,abx,admission,basics,pmhx,labs,imaging,rt,physio,consults,watch,tasks,pending,discharge','tab order');
 ok(row2.replace(/'/g,'')==='rt,physio,consults,watch,tasks,pending,discharge','row 2 members');
 ok(/class="tabs tabs2"/.test(s)&&/setTab\('\$\{t\[0\]\}'\)/.test(s),'two rows, same setTab routing');
 // every handler named in the notebook's new markup exists

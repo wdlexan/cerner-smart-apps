@@ -87,6 +87,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--acc2);border-col
 .tabs{display:flex;flex-wrap:wrap;gap:3px;border-bottom:2px solid var(--line);margin:6px 0 10px}
 .tab{border:0;border-radius:6px 6px 0 0;background:none;padding:7px 11px;color:var(--mut);margin-bottom:-2px;border-bottom:2px solid transparent}
 .tab.on{color:var(--acc);border-bottom-color:var(--acc);font-weight:600;background:var(--card)}
+.tab.tabkey{font-weight:700;color:var(--ink,#1f2937)}.tab.tabkey.on{font-weight:800;color:var(--acc)}.tab.tabkey:focus-visible{outline:2px solid var(--acc);outline-offset:1px}.tabs2 .tab{white-space:nowrap}
 details{background:var(--card);border:1px solid var(--line);border-radius:8px;margin-bottom:10px}
 summary{cursor:pointer;padding:8px 12px;font-weight:600;color:var(--acc);list-style:none;user-select:none}
 summary::-webkit-details-marker{display:none}
@@ -2053,7 +2054,7 @@ function renderMain(){
    </div>
    <div style="margin-top:6px">${B('reason',p.reason,'Reason for admission / working diagnosis','text','','style="width:100%"')}</div>
    <div class="actions"><button class="pri" onclick="showHandover()">Handover summary</button><button type="button" class="no-print" title="Day-by-day medications and trajectory for this stay (opens a side panel; nothing is added to the note)" onclick="stlOpen()">Stay timeline</button><button class="pri" onclick="showDischarge()">Discharge summary</button>${toolBar(p)}${famBox(p)}${frmMenu(p)}<details class="ddm actmenu no-print"><summary>Actions ▾</summary><div class="ddp"><button class="pri" onclick="tmOpen()" title="Save a de-identified copy of this case to your teaching / M&amp;M archive">🎓 Save for Teaching / M&amp;M</button><button class="pri" onclick="hpOpen()" title="Diagnosis-driven Hospital at Home screen: investigations, 4-point check, referral text">🏠 HaH Screen</button><button onclick="toggleDischarged()">${p.status==='active'?'Mark discharged':'Move back to my list'}</button><button onclick="delPatient()">Delete</button></div></details></div></div>
-   <div class="tabs tabs2">${[['Clinical &amp; notes',tabs.filter(t=>!TAB_ROW2.includes(t[0]))],['Allied, tasks &amp; discharge',tabs.filter(t=>TAB_ROW2.includes(t[0]))]].map(r=>`<div class="trow"><span class="tlab">${r[0]}</span>${r[1].map(t=>`<button class="tab ${S.tab===t[0]?'on':''}" onclick="setTab('${t[0]}')">${t[1]}</button>`).join('')}</div>`).join('')}</div>
+   <div class="tabs tabs2">${[['Clinical &amp; notes',tabs.filter(t=>!TAB_ROW2.includes(t[0]))],['Allied, tasks &amp; discharge',tabs.filter(t=>TAB_ROW2.includes(t[0]))]].map(r=>`<div class="trow"><span class="tlab">${r[0]}</span>${r[1].map(t=>`<button class="tab${TAB_KEY.includes(t[0])?' tabkey':''} ${S.tab===t[0]?'on':''}" onclick="setTab('${t[0]}')">${t[1]}</button>`).join('')}</div>`).join('')}</div>
    <div id="tabbody">${(VIEWS[S.tab]||VIEWS.admission)(p)}</div>`;
 }
 
@@ -2587,7 +2588,8 @@ document.addEventListener('toggle',e=>{const d=e.target;if(d&&d.dataset&&d.datas
 (function(){const w=(k,f)=>{const o=VIEWS[k];VIEWS[k]=function(p){return f(o,p);};};
   w('watch',(o,p)=>fnCard(p)+fallCard(p)+bsWatchCard(p)+nudgeCards(p)+o(p));w('pending',(o,p)=>loopChips(p)+o(p));w('basics',(o,p)=>readinessBar(p)+fallRow(p)+bsCard(p)+o(p)+gocSection(p));w('problems',(o,p)=>o(p)+scoresSection(p));})();
 /* ---- Physio / Mobility tab (logic: ../../js/physio-tracker.js, window.PT; state on p.physio, saved with the patient and in the JSON export) ---- */
-const PT_TAB_ORDER=['admission','basics','summary','notes','problems','pmhx','labs','imaging','meds','abx','rt','physio','consults','watch','tasks','pending','discharge'];
+const PT_TAB_ORDER=['notes','problems','meds','abx','admission','basics','summary','pmhx','labs','imaging','rt','physio','consults','watch','tasks','pending','discharge'];
+const TAB_KEY=['notes','problems','meds','abx'];   /* bold, leftmost tabs */
 const TAB_ROW2=['rt','physio','consults','watch','tasks','pending','discharge'];   /* row 1 = clinical & notes, row 2 = allied, tasks & discharge; same tab keys and setTab() routing */
 
 /* ---- One-Page Summary tab (logic: ../../js/one-page-summary.js, window.OPS; collapsed state on p.summaryCollapsed, saved with the patient) ---- */

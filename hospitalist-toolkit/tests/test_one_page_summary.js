@@ -20,7 +20,7 @@ ok("collapse state defaults open", OPS.KEYS.every((k) => !OPS.isCollapsed(p, k))
 OPS.toggle(p, "labs"); ok("toggle persists on patient", OPS.isCollapsed(p, "labs") && !OPS.isCollapsed(p, "meds") && p.summaryCollapsed.labs === true);
 OPS.setAll(p, true); ok("collapse all", OPS.KEYS.every((k) => OPS.isCollapsed(p, k)));
 OPS.setAll(p, false); ok("expand all", OPS.KEYS.every((k) => !OPS.isCollapsed(p, k)));
-ok("tab wired (label, order, view, script)", /\['summary','One-Page Summary'\]/.test(html) && /PT_TAB_ORDER=\['admission','basics','summary'/.test(html) && /VIEWS\.summary=function/.test(html) && /js\/one-page-summary\.js/.test(html));
+ok("tab wired (label, order, view, script)", /\['summary','One-Page Summary'\]/.test(html) && /PT_TAB_ORDER=\['notes','problems','meds','abx','admission','basics','summary'/.test(html) && /VIEWS\.summary=function/.test(html) && /js\/one-page-summary\.js/.test(html));
 ok("2-column grid + stacks on narrow", /\.ops-grid\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/.test(html) && /@media \(max-width:900px\)\{\.ops-grid\{grid-template-columns:1fr\}/.test(html));
 ok("Expand All / Collapse All / Copy buttons", /opsAll\(false\)">Expand All/.test(html) && /opsAll\(true\)">Collapse All/.test(html) && /Copy One-Page Summary/.test(html));
 // render the view with stubs and check 5 toggleable cards, state preserved
