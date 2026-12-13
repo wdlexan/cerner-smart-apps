@@ -44,6 +44,32 @@
     reg[o.pid] = w; return { action: blank ? "opened" : "focused", win: w, size: sz };
   }
 
+
+  /* ---------- shared bottom-right Daily Note window (one window for every patient) ---------- */
+  var POPUP_WIDTH_RATIO = 0.42, POPUP_HEIGHT_RATIO = 0.65, POPUP_MARGIN = 32, POPUP_MIN_W = 580, POPUP_MIN_H = 660, SHARED_NAME = "hospitalist_daily_note_popout";
+  function popupSpecs(w) {
+    var m = metrics(w), aw = m.aw || 1440, ah = m.ah || 900;
+    var width = Math.max(POPUP_MIN_W, Math.round(aw * POPUP_WIDTH_RATIO)), height = Math.max(POPUP_MIN_H, Math.round(ah * POPUP_HEIGHT_RATIO));
+    return { width: width, height: height, left: m.al + Math.max(0, aw - width - POPUP_MARGIN), top: m.at + Math.max(0, ah - height - POPUP_MARGIN) };
+  }
+  /* launchShared({open, metrics, pid, url, reg, noOpen}) -> {action: 'opened' | 'focused' | 'switched' | 'blocked' | 'none', win, size}
+     reg = { win, pid } (module-level in the notebook). An open window is re-pointed at the new patient's page (no second window); noOpen = true (not a click) never opens a new window. */
+  function launchShared(o) {
+    var reg = o.reg || {}, ex = reg.win;
+    if (ex && !ex.closed) {
+      var sw = reg.pid !== o.pid;
+      if (sw) { try { ex.location.href = o.url; } catch (e) { return { action: "blocked" }; } reg.pid = o.pid; }
+      if (!o.noOpen) { try { ex.focus(); } catch (e) {} }
+      return { action: sw ? "switched" : "focused", win: ex };
+    }
+    reg.win = null; reg.pid = null;
+    if (o.noOpen) return { action: "none" };
+    var sz = popupSpecs(o.metrics), w = o.open(o.url, SHARED_NAME, features(sz));
+    if (!w) return { action: "blocked" };
+    try { w.resizeTo(sz.width, sz.height); w.moveTo(sz.left, sz.top); w.focus(); } catch (e) {}
+    reg.win = w; reg.pid = o.pid; return { action: "opened", win: w, size: sz };
+  }
+
   /* ---------- labels ---------- */
   var dnum = function (s) { var a = String(s || "").split("-").map(Number); return a[0] && a[1] && a[2] ? Date.UTC(a[0], a[1] - 1, a[2]) / 864e5 : null; };
   function fmtDate(iso) { var a = String(iso || "").split("-").map(Number); return a[0] && a[1] && a[2] ? MONTHS[a[1] - 1] + " " + a[2] + ", " + a[0] : String(iso || ""); }
@@ -159,7 +185,7 @@
     return { sync: sync, flushAll: flushAll, bye: bye };
   }
 
-  var api = { CHANNEL: CHANNEL, STORE_KEY: STORE_KEY, MIN_W: MIN_W, ACK_MS: ACK_MS, size: size, pickSide: pickSide, features: features, winName: winName, launch: launch, fmtDate: fmtDate, dayLabel: dayLabel, contextLine: contextLine,
+  var api = { CHANNEL: CHANNEL, STORE_KEY: STORE_KEY, MIN_W: MIN_W, ACK_MS: ACK_MS, size: size, pickSide: pickSide, features: features, winName: winName, launch: launch, launchShared: launchShared, popupSpecs: popupSpecs, SHARED_NAME: SHARED_NAME, fmtDate: fmtDate, dayLabel: dayLabel, contextLine: contextLine,
     mainHandle: mainHandle, readStore: readStore, writeStore: writeStore, createSync: createSync, mountPage: mountPage };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   root.NotePop = api;

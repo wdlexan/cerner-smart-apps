@@ -96,7 +96,7 @@ const ctx = { console, setTimeout: () => 0, clearTimeout() {}, setInterval: () =
   localStorage, sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} }, fetch: () => Promise.reject(new Error("x")), addEventListener() {}, Promise, JSON, Math, Date, RegExp, Array, Object, String, Number, Set, Map, Error, URL, URLSearchParams, parseFloat, parseInt, isNaN,
   encodeURIComponent, decodeURIComponent, Intl, Symbol, Blob: function () {}, FileReader: function () {}, Image: function () {}, XMLHttpRequest: function () {}, requestAnimationFrame: () => 0, confirm: () => true, alert() {}, prompt: () => "", Event: function (t) { this.type = t; },
   BroadcastChannel: FakeBC, screen: { availWidth: 1600, availHeight: 900, availLeft: 0, availTop: 0 }, screenX: 0, outerWidth: 1600, innerWidth: 1500, innerHeight: 800,
-  open: (u, name, f) => { opened.push([u, name, f]); if (popWin && !popWin.closed) return popWin; popWin = { closed: false, focused: 0, location: { href: "about:blank" }, focus() { this.focused++; } }; return popWin; } };
+  open: (u, name, f) => { opened.push([u, name, f]); if (popWin && !popWin.closed) return popWin; popWin = { closed: false, focused: 0, location: { href: u || "about:blank" }, focus() { this.focused++; } }; return popWin; } };
 ctx.window = ctx; ctx.self = ctx; ctx.parent = ctx; ctx.top = ctx; ctx.globalThis = ctx; vm.createContext(ctx);
 srcs.forEach(f => { try { vm.runInContext(fs.readFileSync(path.join(root, f), "utf8"), ctx, { filename: f }); } catch (e) {} });
 vm.runInContext(scripts.join("\n;\n") + "\n;globalThis.__x={notePopOut,noteChMsg,notePopSync,template,save,get S(){return S},KEY,NOTE_PRES,NOTE_POPS};", ctx, { filename: "round" });
@@ -106,9 +106,8 @@ const t1 = Object.assign(X.template(), { id: "p1", name: "TEST, A", room: "7B-1"
 X.S.patients = [t1]; X.S.cur = "p1"; X.save();
 
 // open
-X.notePopOut(); assert.strictEqual(opened.length, 1); assert.strictEqual(opened[0][0], ""); assert.strictEqual(opened[0][1], "tkNote_p1");
-assert.strictEqual(opened[0][2], "popup=yes,width=800,height=828,left=800,top=36,resizable=yes,scrollbars=yes", "half the 1600x900 screen, right half"); assert.ok(!/noopener/.test(opened[0][2]));
-assert.ok(/note-popout\.html\?pid=p1&v=20261211j$/.test(popWin.location.href), popWin.location.href);
+X.notePopOut(); assert.strictEqual(opened.length, 1); assert.ok(/note-popout\.html\?pid=p1&v=20261211j$/.test(opened[0][0]), opened[0][0]); assert.strictEqual(opened[0][1], "hospitalist_daily_note_popout");
+assert.strictEqual(opened[0][2], "popup=yes,width=672,height=660,left=896,top=208,resizable=yes,scrollbars=yes", "42% x 65% of the 1600x900 screen, bottom-right with a 32px margin"); assert.ok(!/noopener/.test(opened[0][2]));
 X.notePopOut(); assert.strictEqual(popWin.focused, 1); assert.strictEqual(opened.length, 1, "second Pop out focuses the existing window");
 // the pop-out page, mounted on the same storage and channel
 const T = mkTimers(), pe = {}, mk = () => ({ value: "", textContent: "", disabled: false, classList: { add() {} }, selectionStart: 0, selectionEnd: 0, setSelectionRange() {}, select() {}, h: {}, addEventListener(t, f) { (this.h[t] = this.h[t] || []).push(f); }, fire(t) { (this.h[t] || []).forEach(f => f({})); } });
@@ -153,7 +152,7 @@ ok("end to end: open, sync both ways, patient switch, copy / save, close, remove
 const i1 = html.indexOf('id="noteDate"'), btn = html.indexOf('id="notePopBtn"'), dateLbl = html.indexOf("Date ${B('noteDraft.date'");
 assert.ok(dateLbl > 0 && btn > dateLbl && btn - dateLbl < 400, "Pop out button sits right after the Date field in the Daily note header"); assert.ok(/aria-label="Pop out the Daily Note[^"]*"/.test(html) && /id="notePopBtn"[^>]*title="[^"]+"/.test(html));
 assert.ok(/<script src="\.\.\/\.\.\/js\/note-popout\.js\?v=\w+"><\/script>/.test(html), "script tag");
-const blk = html.slice(html.indexOf("function notePopOut()"), html.indexOf("function noteChInit()")); assert.ok(blk.includes("NotePop.launch(") && !/noopener/.test(blk), "launched through NotePop.launch, no noopener");
+const blk = html.slice(html.indexOf("function notePopOut(auto)"), html.indexOf("function noteChInit()")); assert.ok(blk.includes("NotePop.launchShared(") && !/noopener/.test(blk), "launched through NotePop.launch, no noopener");
 const page_ = fs.readFileSync(path.join(root, "tools/round/note-popout.html"), "utf8"); assert.ok(/note-popout\.js/.test(page_) && /soap-scaffold\.js/.test(page_) && /mountPage\(window\)/.test(page_) && /id="note"/.test(page_) && /id="course"/.test(page_));
 ok("button, script tag and pop-out page wired");
 console.log("test_round_note_popout: all " + n + " groups passed");

@@ -237,7 +237,7 @@ body.ap-on #pearlStrip,body.ap-on .tplbar .tplpill,body.ap-on .tplbar .cihi-hint
 <script src="../../js/heidi-import.js?v=20261211f"></script>
 <script src="../../js/exam-bridge.js?v=20261204l"></script>
 <script src="../../js/diagnostic-timeout.js?v=20261211g"></script>
-<script src="../../js/note-popout.js?v=20261212d"></script>
+<script src="../../js/note-popout.js?v=20261213a"></script>
 <script src="../../js/assist-popout.js?v=20261212j"></script>
 <script src="../dx/dx.js?v=20261212g"></script>
 <script src="../../js/dx-notebook.js?v=20261204n"></script>
@@ -5460,12 +5460,21 @@ const NOTE_POPS={},NOTE_PRES={},NOTE_LAST={};let NOTE_CH=null;
 function notePopSig(p){const d=(p&&p.noteDraft)||{};return JSON.stringify([d.text||'',d.course||'',d.date||'']);}
 function notePopSend(m){try{if(NOTE_CH)NOTE_CH.postMessage(m);}catch(e){}}
 function noteTopWin(){try{return window.top&&window.top.screen?window.top:window;}catch(e){return window;}}
-function notePopOut(){
-  if(!window.NotePop){toast('Pop-out is not loaded.');return;}const p=curP();if(!p){toast('Open a patient first.');return;}
+let dailyNotePopupRef={win:null,pid:null};
+/* one shared bottom-right window ("hospitalist_daily_note_popout"); auto = true when not from the Pop out button (never opens a new window without a click) */
+function notePopOut(auto){
+  if(!window.NotePop){if(auto!==true)toast('Pop-out is not loaded.');return;}const p=curP();if(!p){if(auto!==true)toast('Open a patient first.');return;}
+  const act=!!(navigator.userActivation&&navigator.userActivation.isActive),noOpen=auto===true&&!act;
   noteChInit();const v=new URLSearchParams(location.search).get('v')||'',url=new URL('note-popout.html?pid='+encodeURIComponent(p.id)+(v?'&v='+encodeURIComponent(v):''),location.href).href;
-  let r;try{r=NotePop.launch({open:(a,b,c)=>window.open(a,b,c),metrics:noteTopWin(),pid:p.id,url,reg:NOTE_POPS});}catch(e){r={action:'blocked'};}
-  if(r.action==='blocked'){toast('The pop-up was blocked. Allow pop-ups for this site, then press Pop out again.');return;}
-  NOTE_PRES[p.id]=1;NOTE_LAST[p.id]=notePopSig(p);save();toast(r.action==='focused'?'Daily note window is already open.':'Daily note opened in a half-width window.');}
+  if(!noOpen)save();
+  let r;try{r=NotePop.launchShared({open:(a,b,c)=>window.open(a,b,c),metrics:noteTopWin(),pid:p.id,url,reg:dailyNotePopupRef,noOpen});}catch(e){r={action:'blocked'};}
+  if(r.action==='none')return;
+  if(r.action==='blocked'){if(!noOpen)toast('The pop-up was blocked. Use the Pop out button on Daily notes (or allow pop-ups for this site).');return;}
+  NOTE_POPS[p.id]=dailyNotePopupRef.win;NOTE_PRES[p.id]=1;NOTE_LAST[p.id]=notePopSig(p);if(r.action!=='focused')save();
+  if(auto!==true)toast(r.action==='focused'?'Daily note window is already open.':'Daily note opened in a bottom-right window.');}
+/* clicking the Daily notes tab opens / focuses the window; switching patient while it is open re-points it (no new window) */
+{const _st=setTab;setTab=function(t){const r=_st.apply(this,arguments);if(t==='notes'){try{notePopOut(true);}catch(e){console.error(e);}}return r;};
+ const _rn=render;render=function(){const r=_rn.apply(this,arguments);try{const w=dailyNotePopupRef.win;if(w&&!w.closed&&S.tab==='notes'){const p=curP();if(p&&p.id!==dailyNotePopupRef.pid)notePopOut(true);}}catch(e){}return r;};}
 function noteChInit(){if(NOTE_CH||typeof BroadcastChannel==='undefined'||!window.NotePop)return;try{NOTE_CH=new BroadcastChannel(NotePop.CHANNEL);NOTE_CH.onmessage=ev=>noteChMsg(ev.data);}catch(e){NOTE_CH=null;}}
 /* pop-out -> here: apply the edit to the in-memory notebook, save, update the open editor, acknowledge */
 function noteChMsg(m){if(!m||m.from==='main'||!m.pid||!S)return;const r=NotePop.mainHandle(S,m);
