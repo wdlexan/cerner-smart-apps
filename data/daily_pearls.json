@@ -1,5 +1,23 @@
 [
   {
+    "id": "pearl-2026-12-14",
+    "date": "2026-12-14",
+    "pmid": "43170720",
+    "doi": "10.1001/jama.2026.23982",
+    "status": "draft",
+    "category": "Infectious Disease",
+    "headline": "Intra-Arterial Cooled Saline During Endovascular Thrombectomy for Acute Ischemic Stroke: A Randomized",
+    "takeaway": "In anterior circulation large vessel occlusion stroke, adjunctive intra-arterial cooled saline during EVT was associated with a higher rate of 90-day functional independence than room-temperature saline. Independent confirmation is required before clinical adoption.",
+    "population": "Multicenter, randomized, open-label trial with blinded outcome assessment at 26 stroke centers in China.",
+    "guardrails": [
+      "Applies only to patients who match the study population above; do not extend to children, pregnancy or other excluded groups without reading the full text.",
+      "Check the full text for the exclusion criteria and contraindications before acting, and do not apply it when the patient is excluded or the intervention is contraindicated.",
+      "A single trial is not a protocol change by itself; confirm against local guidelines and consult the relevant service."
+    ],
+    "source": "JAMA (2026) • PMID: 43170720",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/43170720/"
+  },
+  {
     "id": "pearl-2026-12-12",
     "date": "2026-12-12",
     "pmid": "43084787",
