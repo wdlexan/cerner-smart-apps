@@ -1,5 +1,23 @@
 [
   {
+    "id": "pearl-2026-12-15",
+    "date": "2026-12-15",
+    "pmid": "43186684",
+    "doi": "10.1016/S0140-6736(26)02412-8",
+    "status": "draft",
+    "category": "Hematology",
+    "headline": "Reduced-dose intravenous thrombolysis for acute intermediate-risk pulmonary embolism (PEITHO-3): an international, randomised",
+    "takeaway": "Reduced-dose alteplase plus anticoagulation was not superior to placebo plus anticoagulation for the composite of death from any cause, haemodynamic decompensation, or symptomatic recurrent pulmonary embolism. The number of events in both treatment groups was lower than expected.",
+    "population": "In the safety population, fatal or GUSTO severe or life-threatening bleeding occurred within 30 days in six (2%) of 395 patients in the alteplase group and none of 400 patients in the placebo group (OR 13·39 [95% CI 0·82 to 217·59])",
+    "guardrails": [
+      "Applies only to patients who match the study population above; do not extend to children, pregnancy or other excluded groups without reading the full text.",
+      "Check the full text for the exclusion criteria and contraindications before acting, and do not apply it when the patient is excluded or the intervention is contraindicated.",
+      "A single trial is not a protocol change by itself; confirm against local guidelines and consult the relevant service."
+    ],
+    "source": "Lancet (2026) • PMID: 43186684",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/43186684/"
+  },
+  {
     "id": "pearl-2026-12-14",
     "date": "2026-12-14",
     "pmid": "43170720",
