@@ -1,5 +1,23 @@
 [
   {
+    "id": "pearl-2026-12-16",
+    "date": "2026-12-16",
+    "pmid": "43192597",
+    "doi": "10.1016/S0140-6736(26)02364-0",
+    "status": "draft",
+    "category": "Infectious Disease",
+    "headline": "Mosunetuzumab plus lenalidomide versus rituximab plus lenalidomide for relapsed or refractory follicular",
+    "takeaway": "Mosunetuzumab plus lenalidomide showed durable progression-free survival in patients with relapsed or refractory follicular lymphoma. The median follow-up period of 42·9 months is, to our knowledge, the longest reported to date among related recent trials of antibody therapy in this disease.",
+    "population": "in the safety population, defined as all randomly assigned patients who received at least one dose of study drug",
+    "guardrails": [
+      "Applies only to patients who match the study population above; do not extend to children, pregnancy or other excluded groups without reading the full text.",
+      "Check the full text for the exclusion criteria and contraindications before acting, and do not apply it when the patient is excluded or the intervention is contraindicated.",
+      "A single trial is not a protocol change by itself; confirm against local guidelines and consult the relevant service."
+    ],
+    "source": "Lancet (2026) • PMID: 43192597",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/43192597/"
+  },
+  {
     "id": "pearl-2026-12-15",
     "date": "2026-12-15",
     "pmid": "43186684",
