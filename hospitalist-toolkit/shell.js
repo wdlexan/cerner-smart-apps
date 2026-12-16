@@ -4,7 +4,7 @@
    A tab is only loaded the first time you open it, and stays loaded when you switch away. */
 
 // To add a tool: put its files in tools/<folder>/ and add a line here.
-const TOOL_V = "20261214a"; // bump this whenever a tool changes, so browsers do not show a stale cached tab
+const TOOL_V = "20261216a"; // bump this whenever a tool changes, so browsers do not show a stale cached tab
 const TOOLS = [
   { key: "today", label: "Today (what changed)", tags: "what changed daily trends vitals overnight summary", path: "tools/today/index.html" },
   { key: "plist", label: "Patient list (screenshot)", tags: "patient list screenshot excel spreadsheet rounding list census floor ward ocr", path: "tools/plist/index.html" },
@@ -38,6 +38,7 @@ const TOOLS = [
   { key: "ed",    label: "ED screen", tags: "ed er emergency screen admission",            path: "tools/ed/index.html" },
   { key: "hah",   label: "Hospital at Home", tags: "hospital at home hah virtual ward escalation risk repatriation predictor asthma transfer matrix death in the home edith expected death",     path: "tools/hah/index.html" },
   { key: "quiz",  label: "Clinical Quiz", tags: "quiz clinical quiz precepting bedside precepting questions question vignette vignettes spaced repetition self-study cognitive bias pearls flashcards", path: "tools/quiz/index.html" },
+  { key: "mypearls", label: "My Pearls", tags: "my pearls personal pearls notes reminders clinical pearls own notes tool condition site vgh rjh hah export import markdown onedrive", path: "tools/mypearls/index.html" },
   { key: "calc",  label: "Calculators", tags: "calculators scores egfr curb chads wells",          path: "tools/calc/index.html" },
   { key: "ai",    label: "AI summary", tags: "ai summary draft llm",           path: "tools/ai/index.html" },
   { key: "pc",    label: "Peritoneal carcinomatosis", tags: "peritoneal carcinomatosis peritoneum metastases omental cake pci sugarbaker hipec crs cytoreduction malignant bowel obstruction mbo sbo octreotide buscopan venting peg malignant ascites paracentesis pleurx indwelling catheter colorectal gastric ovarian pseudomyxoma cea ca-125 chemo oncology prognosis", path: "tools/pc/index.html" },
@@ -160,9 +161,10 @@ async function start(client) {
 
 // ---- Tool menus: a few pinned tools, then pull-down menus by topic (desktop). The phone keeps one scrolling row.
 // Every tool also has a (hidden) plain button in #tabs, so search results and links like #tabs button[data-k="…"] keep working.
+window.TK_TOOLS = TOOLS; // read by js/my-pearls-ui.js (tool picker + jump) from the tab frames
 const PINNED = ["today", "plist", "round"];
 const GROUPS = [
-  { name: "Chart", keys: ["labs", "crit", "notes", "exam", "watch", "ai", "calc", "quiz"] },
+  { name: "Chart", keys: ["labs", "crit", "notes", "exam", "watch", "ai", "calc", "quiz", "mypearls"] },
   { name: "Heart & lung", keys: ["ecg", "acls", "acs", "chf", "as", "echo", "af", "ild", "pleural", "copd"] },
   { name: "Kidney", keys: ["aki", "lytes", "hypona", "acidbase", "ktx"] },
   { name: "Neuro", keys: ["neuro", "stroke", "seizure", "dementia", "pd", "ae", "cryo"] },
@@ -254,6 +256,16 @@ window.addEventListener("message", (e) => { if (e.origin === location.origin && 
 
 // ---- Admission + Daily Note bridge (js/tk-note-bridge.js): every clinical tab frame gets window.TKNoteBridge (getContext / applyToDailyNote / "tk-context-ready")
 // and the "Insert Plan into Daily Note" bar, even a NEW module whose page has no <script> tag yet. Utility tabs (today, plist, notes, ai, forms ...) are skipped.
+// ---- My Pearls (js/my-pearls.js + my-pearls-ui.js): every tab frame gets the collapsible personal-note banner for its own tool key (never the My Pearls tab itself)
+function attachMyPearls(f, tool) {
+  try {
+    if (tool.key === "mypearls") return;
+    const d = f.contentDocument, w = f.contentWindow; if (!d || !d.head || !w || w.TKMyPearlsUI) return;
+    w.__tkToolKey = tool.key; w.__tkToolLabel = short(tool.label);
+    const add = (src, next) => { const s = d.createElement("script"); s.src = new URL(src + "?v=" + TOOL_V, location.href).href; if (next) s.onload = next; d.head.appendChild(s); };
+    add("js/my-pearls.js", () => add("js/my-pearls-ui.js"));
+  } catch (e) { /* cross-origin frame: leave it */ }
+}
 function attachNoteBridge(f, key) {
   try {
     if (window.TKNoteBridge && window.TKNoteBridge.isUtilityKey(key)) return;
@@ -436,7 +448,7 @@ function show(key, jump) {
     f = document.createElement("iframe");
     f.dataset.k = key;
     f.title = tool.label;
-    f.onload = () => { if (!tool.keepHeader) tidy(f); if (POCKET) pocketFit(f); if (window.HTDeepLink) window.HTDeepLink.attach(f); attachNoteBridge(f, tool.key); }; // attach: put the deep-link receiver into the tool page
+    f.onload = () => { if (!tool.keepHeader) tidy(f); if (POCKET) pocketFit(f); if (window.HTDeepLink) window.HTDeepLink.attach(f); attachNoteBridge(f, tool.key); attachMyPearls(f, tool); }; // attach: put the deep-link receiver into the tool page
     // "complete=1" tells the fhirclient library inside the tool that sign-in is already finished.
     // Without it, a tool running inside a frame waits for a pop-up/frame sign-in that never comes.
     f.src = tool.path + "?complete=1" + (POCKET ? "&pocket=1" : "") + "&v=" + TOOL_V + (jump && window.HTDeepLink ? window.HTDeepLink.query(jump) : ""); // v forces a fresh copy of each tool page after an update; the jump (tab, q, action, ...) rides on the address

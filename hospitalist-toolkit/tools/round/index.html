@@ -290,7 +290,9 @@ body.ap-on #pearlStrip,body.ap-on .tplbar .tplpill,body.ap-on .tplbar .cihi-hint
 <script src="../../js/copd.js?v=20261209f"></script>
 <script src="../copd/actionplan.js?v=20261203q"></script>
 <script src="../../js/umac-referral.js?v=20261203m"></script>
-<script src="../../js/clinical-pearls.js?v=20261212l"></script>
+<script src="../../js/my-pearls.js?v=20261216a"></script>
+<script src="../../js/clinical-pearls.js?v=20261216a"></script>
+<script src="../../js/my-pearls-ui.js?v=20261216a"></script>
 <script src="../../js/quiz-generator.js?v=20261212n"></script>
 <script src="../../js/ddi-checker.js?v=20261210g"></script>
 <script src="../../js/stay-timeline.js?v=20261212q"></script>
@@ -392,6 +394,7 @@ async function cloudOpen(){if(!CAN_FILE){toast('Use Edge or Chrome for OneDrive 
   catch(e){cloudErr('open the file',e);}}
 async function cloudReconnect(){if(!fh)return;try{if((await fh.requestPermission({mode:'readwrite'}))==='granted'){fhOK=true;await cloudSync();cloudUI();}}catch(e){cloudErr('reconnect',e);}}
 async function cloudUnlink(){fh=null;fhOK=false;await kv('fh',null);cloudUI();toast('Unlinked. The notebook stays in this browser; the OneDrive file is unchanged.');}
+window.TKCloudState=()=>({linked:!!fh,ok:!!fhOK,name:fh?fh.name:''}); // read by js/my-pearls-ui.js (My Pearls tab: Sync with OneDrive)
 async function cloudInit(){cloudUI();if(!CAN_FILE)return;const h=await kv('fh');if(!h)return;fh=h;
   let perm='prompt';try{perm=await h.queryPermission({mode:'readwrite'});}catch(e){}
   if(perm==='granted'){fhOK=true;try{await cloudSync();}catch(e){fhOK=false;}cloudUI();}
@@ -5598,6 +5601,8 @@ function dxInsert(){const p=curP();if(!p||!window.DXNB)return;const s=dxSum(p)||
 (function(){const st=document.createElement('style');st.textContent='.dxStrip{margin:0 0 8px;font-size:12.5px;min-height:20px}.dxClear{color:#6b7280;line-height:20px}.dxClear a{color:#6b7280;text-decoration:none;border-bottom:1px dotted #9aa4b2}.dxClear a:hover{color:#1f7a4d}'+
   '.dxBan{border-radius:8px;border:1px solid #e0b24a;background:#fff6dc;color:#6b4a00}.dxBan.dxRed{border-color:#e08a8a;background:#fdeaea;color:#8a1c1c}.dxBan>summary{cursor:pointer;font-weight:700;padding:6px 10px;list-style:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dxBan>summary::-webkit-details-marker{display:none}'+
   '.dxBan[open]>summary{white-space:normal}.dxBody{padding:2px 12px 8px;color:#1d2433}.dxBody ul{margin:2px 0 6px;padding-left:18px}.dxBody li{margin:3px 0}.dxAct{display:flex;gap:8px;flex-wrap:wrap}';document.head.appendChild(st);})();
+/* ---- My Pearls on the Problems tab: one personal-note banner per diagnosis (template) matching the active problems (js/my-pearls-ui.js) ---- */
+{const _mp=VIEWS.problems;VIEWS.problems=function(p){setTimeout(()=>{try{const h=document.getElementById('mpProblems');if(h&&window.TKMyPearlsUI)TKMyPearlsUI.mountConditions(h,((p.admission&&p.admission.problems)||[]).filter(x=>x&&x.text&&x.status!=='Resolved').map(x=>x.text||''));}catch(e){}},0);return '<div id="mpProblems"></div>'+_mp.apply(this,arguments);};}
 {const _vp=VIEWS.problems;VIEWS.problems=function(p){return dxStrip(p)+_vp.apply(this,arguments);};const _vn=VIEWS.notes;VIEWS.notes=function(p){return dxStrip(p)+_vn.apply(this,arguments);};}
 /* ---- Patient Visuals pills (logic + drawer: ../../js/patient-visuals.js, window.PV; DRAFT content). Pills show generic titles only, open on click, never auto-open, no patient identifiers. */
 function pvBar(p){try{if(!window.PV||!p||!p.admission)return '';const t=[...(p.admission.problems||[]).filter(x=>x&&x.text&&x.status!=='Resolved').map(x=>x.text),p.reason,p.admission.oneLiner].filter(Boolean).join('\n');return PV.pillBar(t);}catch(e){return '';}}

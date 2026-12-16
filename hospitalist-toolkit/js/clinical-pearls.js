@@ -348,17 +348,27 @@
     if (want && at < 0) ids.push(id); else if (!want && at >= 0) ids.splice(at, 1); else return false;
     saveHiddenIds(ids); return true;
   }
-  function getSyncState() { var c = loadCustom(); return { format: 'tk-clinical-pearls', version: 2, custom: c, overrides: getOverrides(), hidden: getHiddenIds(), pearls: c }; }
+  function getSyncState() {
+    var c = loadCustom(), s = { format: 'tk-clinical-pearls', version: 2, custom: c, overrides: getOverrides(), hidden: getHiddenIds(), pearls: c };
+    if (root.TKMyPearls && root.TKMyPearls.getSyncState) s.userNotes = root.TKMyPearls.getSyncState(); // "My Pearls" (js/my-pearls.js) ride in the same OneDrive file / backup
+    return s;
+  }
   /* Backward compatible: with no overrides / hidden pearls this is the old plain array of custom pearls, otherwise the v2 object (old importers read its `pearls` array). */
   function exportJSON() { var s = getSyncState(); return JSON.stringify(Object.keys(s.overrides).length || s.hidden.length ? s : s.custom, null, 2); }
   /* merge from a file / OneDrive / JSON text: a plain array, {pearls:[...]}, or the v2 object. Custom pearls merge by id (newer createdAt wins);
      overrides are only taken for built-ins you have not edited here; hidden ids are added. Returns {added, updated, skipped, overrides, hidden}. */
   function importJSON(incoming, opts) {
     var a = incoming; if (typeof a === 'string') { try { a = JSON.parse(a); } catch (e) { return { added: 0, updated: 0, skipped: 0, error: 'Not valid JSON.' }; } }
-    var ovIn = null, hidIn = null;
-    if (a && !Array.isArray(a) && typeof a === 'object') { ovIn = a.overrides; hidIn = a.hidden; a = Array.isArray(a.custom) ? a.custom : a.pearls; }
+    var ovIn = null, hidIn = null, notes = null;
+    if (a && !Array.isArray(a) && typeof a === 'object') {
+      ovIn = a.overrides; hidIn = a.hidden;
+      if (Array.isArray(a.userNotes) && root.TKMyPearls) notes = root.TKMyPearls.merge(a.userNotes, { silent: !!(opts && opts.silent) }); // newer updatedAt wins, by id
+      a = Array.isArray(a.custom) ? a.custom : a.pearls;
+      if (!Array.isArray(a) && notes) a = [];
+    }
     if (!Array.isArray(a)) return { added: 0, updated: 0, skipped: 0, error: 'Not a pearls list.' };
     var silent = !!(opts && opts.silent), list = loadCustom(), by = {}, r = { added: 0, updated: 0, skipped: 0, overrides: 0, hidden: 0 };
+    if (notes) { r.notes = notes; r.added += notes.added || 0; r.updated += (notes.updated || 0) + (notes.deleted || 0); }
     list.forEach(function (p, i) { by[p.id] = i; });
     a.map(sane).filter(Boolean).forEach(function (p) {
       if (by[p.id] == null) { if (list.length < MAX) { by[p.id] = list.push(p) - 1; r.added++; } else r.skipped++; }
