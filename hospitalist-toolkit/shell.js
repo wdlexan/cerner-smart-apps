@@ -4,7 +4,7 @@
    A tab is only loaded the first time you open it, and stays loaded when you switch away. */
 
 // To add a tool: put its files in tools/<folder>/ and add a line here.
-const TOOL_V = "20261217a"; // bump this whenever a tool changes, so browsers do not show a stale cached tab
+const TOOL_V = "20261217b"; // bump this whenever a tool changes, so browsers do not show a stale cached tab
 const TOOLS = [
   { key: "today", label: "Today (what changed)", tags: "what changed daily trends vitals overnight summary", path: "tools/today/index.html" },
   { key: "plist", label: "Patient list (screenshot)", tags: "patient list screenshot excel spreadsheet rounding list census floor ward ocr", path: "tools/plist/index.html" },
@@ -238,21 +238,22 @@ const NB_KEY = "rounding-notebook-v1";
 const joinNote = (cur, add) => { cur = String(cur || "").replace(/\s+$/, ""); return (cur ? cur + "\n\n" : "") + add + "\n"; };
 function copyText(t) { try { return navigator.clipboard.writeText(t); } catch (e) { const a = document.createElement("textarea"); a.value = t; document.body.appendChild(a); a.select(); try { document.execCommand("copy"); } catch (x) {} a.remove(); return Promise.resolve(); } }
 function appendDailyNote(d) {
-  const text = String(d.text || "").trim().slice(0, 6000); if (!text) return;
+  const text = String(d.text || "").trim().slice(0, 6000); if (!text) return "empty";   // returns "added" | "dup" | "nopatient" | "error" | "empty" (a sender that passes reqId gets it back and handles the fallback itself)
   let S = null; try { S = JSON.parse(localStorage.getItem(NB_KEY) || "null"); } catch (e) {}
   const p = S && (S.patients || []).find((x) => x.id === S.cur);
-  if (!p) { copyText(text).then(() => shellToast("No patient open in the Rounding notebook \u2014 copied to clipboard"), () => shellToast("No patient open in the Rounding notebook")); return; }
+  if (!p && d.reqId) return "nopatient";
+  if (!p) { copyText(text).then(() => shellToast("No patient open in the Rounding notebook \u2014 copied to clipboard"), () => shellToast("No patient open in the Rounding notebook")); return "nopatient"; }
   p.noteDraft = p.noteDraft || { date: new Date().toISOString().slice(0, 10), text: "", course: "" };
-  if (String(p.noteDraft.text || "").includes(text)) { shellToast("Already in Daily Note"); return; }
+  if (String(p.noteDraft.text || "").includes(text)) { shellToast("Already in Daily Note"); return "dup"; }
   const rp = d.replacePrefix ? String(d.replacePrefix).slice(0, 80) : "", lines = String(p.noteDraft.text || "").split("\n"), at = rp ? lines.findIndex((l) => l.trim().startsWith(rp)) : -1;   // a newer line from the same tool replaces its earlier one
   if (at >= 0) { lines[at] = text; p.noteDraft.text = lines.join("\n"); } else p.noteDraft.text = joinNote(p.noteDraft.text, text);
   try { localStorage.setItem(NB_KEY, JSON.stringify(S)); }
-  catch (e) { copyText(text); shellToast("Could not save \u2014 copied to clipboard"); return; }
+  catch (e) { copyText(text); shellToast("Could not save \u2014 copied to clipboard"); return "error"; }
   const f = document.querySelector('#frames iframe[data-k="round"]');   // live notebook: add to its note box (and its in-memory copy)
   if (f && f.contentWindow) { try { f.contentWindow.postMessage({ type: "HT_DAILY_NOTE_APPENDED", pid: p.id, text, replacePrefix: d.replacePrefix ? String(d.replacePrefix).slice(0, 80) : "" }, location.origin); } catch (e) {} }
-  shellToast("Added to Daily Note");
+  shellToast("Added to Daily Note"); return "added";
 }
-window.addEventListener("message", (e) => { if (e.origin === location.origin && e.data && e.data.type === "HT_APPEND_DAILY_NOTE") appendDailyNote(e.data); });
+window.addEventListener("message", (e) => { if (e.origin === location.origin && e.data && e.data.type === "HT_APPEND_DAILY_NOTE") { const st = appendDailyNote(e.data); if (e.data.reqId && e.source) { try { e.source.postMessage({ type: "HT_DAILY_NOTE_RESULT", reqId: e.data.reqId, status: st }, e.origin); } catch (x) {} } } });
 
 // ---- Admission + Daily Note bridge (js/tk-note-bridge.js): every clinical tab frame gets window.TKNoteBridge (getContext / applyToDailyNote / "tk-context-ready")
 // and the "Insert Plan into Daily Note" bar, even a NEW module whose page has no <script> tag yet. Utility tabs (today, plist, notes, ai, forms ...) are skipped.

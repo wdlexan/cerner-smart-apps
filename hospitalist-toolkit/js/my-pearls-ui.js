@@ -137,6 +137,20 @@
     if (root.navigator && root.navigator.clipboard && root.navigator.clipboard.writeText) return root.navigator.clipboard.writeText(text);
     return new Promise(function (res, rej) { var t = doc.createElement('textarea'); t.value = text; doc.body.appendChild(t); t.select(); var ok = false; try { ok = doc.execCommand('copy'); } catch (e) {} t.remove(); ok ? res() : rej(new Error('copy blocked')); });
   }
+  /* Send plain text to the shell's open-patient Daily Note (shell.js appendDailyNote: saves to localStorage and updates the live notebook). From the pop-out the message goes to
+     the opener's top window (the shell). Resolves 'added', or 'fallback' when there is no shell / no open patient / no answer, so the caller can copy to the clipboard instead. */
+  function toNote(text) {
+    return new Promise(function (res) {
+      var target = null;
+      try { if (root.opener && !root.opener.closed) target = root.opener.top || root.opener; else if (root.parent && root.parent !== root) target = root.parent; } catch (e) { target = null; }
+      if (!target) { res('fallback'); return; }
+      var id = 'mp' + Date.now() + Math.random().toString(36).slice(2), done = false, t = null;
+      function fin(s) { if (done) return; done = true; root.removeEventListener('message', on); clearTimeout(t); res(s); }
+      function on(e) { var d = e.data; if (d && d.type === 'HT_DAILY_NOTE_RESULT' && d.reqId === id) fin(d.status === 'added' || d.status === 'dup' ? 'added' : 'fallback'); }
+      root.addEventListener('message', on); t = setTimeout(function () { fin('fallback'); }, 2000);
+      try { target.postMessage({ type: 'HT_APPEND_DAILY_NOTE', text: text, source: 'my pearls', reqId: id }, root.location.origin); } catch (e) { fin('fallback'); }
+    });
+  }
   function mountTab(host) {
     css(); var F = { q: '', type: 'all', site: '' }, adding = false, editing = '', status = '';
     var tpls = root.DIAGNOSIS_TEMPLATES || [];
@@ -164,7 +178,7 @@
           g.map(function (p) {
             if (editing === p.id) return form(p);
             return '<div class="mp-n" data-id="' + esc(p.id) + '"><div class="mp-t">' + esc(p.text) + '</div><div class="mp-m"><span class="mp-site">' + esc(p.siteTag) + '</span><span>' + esc(dateOf(p.updatedAt)) + '</span>' +
-              '<button type="button" class="mp-b2 mpt-b" data-a="copy" title="Copy this pearl as plain text">Copy</button><button type="button" class="mp-b2 mpt-b" data-a="edit">Edit</button><button type="button" class="mp-b2 mpt-b" data-a="del">Delete</button></div></div>';
+              '<button type="button" class="mp-b2 mpt-b" data-a="copy" title="Add this pearl to the open patient\u2019s Daily Note as plain text (copies to the clipboard if no note is open)">Copy into Daily Note</button><button type="button" class="mp-b2 mpt-b" data-a="edit">Edit</button><button type="button" class="mp-b2 mpt-b" data-a="del">Delete</button></div></div>';
           }).join('') + '</div>';
       }).join('');
     }
@@ -173,7 +187,7 @@
       var keep = host.querySelector('#mptQ'), had = keep && doc.activeElement === keep, pos = keep ? keep.selectionStart : 0, n = MP.all().length;
       host.innerHTML = '<div class="mpt"><h1>\uD83D\uDCDD My Pearls <span class="mp-badge">Personal notes (' + n + ')</span></h1>' +
         '<div class="mpt-bar"><button type="button" class="mpt-b mpt-p" data-a="new">+ New Pearl</button><button type="button" class="mpt-b" data-a="export">Export JSON</button><button type="button" class="mpt-b" data-a="import">Import JSON</button>' +
-        '<input type="file" id="mptFile" accept=".json,application/json" hidden><button type="button" class="mpt-b" data-a="md">Copy All as Markdown</button><button type="button" class="mpt-b" data-a="copyvis" title="Copy every pearl currently shown (after search and filters) as plain text">Copy Visible</button><button type="button" class="mpt-b" data-a="cloud" title="Merge with the OneDrive file linked in the Rounding notebook">Sync with OneDrive</button></div>' +
+        '<input type="file" id="mptFile" accept=".json,application/json" hidden><button type="button" class="mpt-b" data-a="md">Copy All as Markdown</button><button type="button" class="mpt-b" data-a="copyvis" title="Add every pearl currently shown (after search and filters) to the open patient\u2019s Daily Note as plain text, one per line">Copy Visible into Daily Note</button><button type="button" class="mpt-b" data-a="pop" title="Open My Pearls in its own window; its Copy buttons still write into the main window\u2019s Daily Note">Pop out</button><button type="button" class="mpt-b" data-a="cloud" title="Merge with the OneDrive file linked in the Rounding notebook">Sync with OneDrive</button></div>' +
         '<div class="mpt-st" role="status">' + esc(status) + '</div>' + (adding ? form({}) : '') +
         '<div class="mpt-bar"><input type="search" class="mpt-q" id="mptQ" placeholder="Search keyword, tool / health issue name, or site tag\u2026" value="' + esc(F.q) + '"></div>' +
         '<div class="mpt-pills">' + pill(F.type === 'all', 'type', 'all', 'All') + pill(F.type === 'tool', 'type', 'tool', 'Tools/Apps') + pill(F.type === 'condition', 'type', 'condition', 'Health Issues/Diagnoses') + pill(F.type === 'general', 'type', 'general', 'General') + '</div>' +
@@ -188,6 +202,13 @@
       var plain = txt.replace(/\s*\u2014\s*(tool|health issue)\s*$/i, '').trim(); return /^general/i.test(plain) ? { targetType: 'general', targetId: 'general', targetLabel: 'General' } : { targetType: 'condition', targetId: MP.slug(plain), targetLabel: plain };
     }
     function flash(b, label) { var old = b.getAttribute('data-l') || b.textContent; b.setAttribute('data-l', old); b.textContent = label; clearTimeout(b._t); b._t = setTimeout(function () { b.textContent = old; b.removeAttribute('data-l'); }, 1500); }
+    function sendNote(text, b) {
+      if (!text) { say('Nothing to add.'); return; }
+      toNote(text).then(function (r) {
+        if (r === 'added') { flash(b, 'Added to Daily Note \u2713'); say('Added to Daily Note.'); return; }
+        copyText(text).then(function () { say('No active Daily Note open \u2014 copied to clipboard'); flash(b, 'Copied \u2713'); }, function () { say('No active Daily Note open \u2014 copy was blocked by the browser.'); });
+      });
+    }
     function say(s) { status = s; var el = host.querySelector('.mpt-st'); if (el) el.textContent = s; }
     host.addEventListener('input', function (e) { if (e.target.id === 'mptQ') { F.q = e.target.value; listOnly(); } });
     host.addEventListener('change', function (e) {
@@ -211,8 +232,9 @@
       else if (a === 'jump') { var p = MP.byId(id); if (p) jump(p); }
       else if (a === 'export') { download(MP.BACKUP_NAME, MP.exportJSON()); say('Exported ' + MP.BACKUP_NAME + '.'); }
       else if (a === 'import') { host.querySelector('#mptFile').click(); }
-      else if (a === 'copy') { var cp = MP.byId(id); if (cp) copyText(MP.toPlain(cp)).then(function () { flash(b, 'Copied \u2713'); }, function () { flash(b, 'Copy blocked'); }); }
-      else if (a === 'copyvis') { var vis = MP.search(F); if (!vis.length) { say('No visible pearls to copy.'); return; } copyText(MP.toPlainList(vis)).then(function () { flash(b, 'Copied (' + vis.length + ')'); say('Copied (' + vis.length + ') pearl(s) as plain text.'); }, function () { say('Copy was blocked by the browser. Use Export JSON instead.'); }); }
+      else if (a === 'copy') { var cp = MP.byId(id); if (cp) sendNote(MP.toPlain(cp), b); }
+      else if (a === 'copyvis') { var vis = MP.search(F); if (!vis.length) { say('No visible pearls to copy.'); return; } sendNote(vis.map(MP.toPlain).filter(Boolean).join('\n'), b); }
+      else if (a === 'pop') { try { root.open('pearls-popout.html', 'mpPearlsPop', 'width=560,height=820'); } catch (e) { say('Pop-up blocked by the browser.'); } }
       else if (a === 'md') { copyText(MP.toMarkdown()).then(function () { say('Copied ' + MP.all().length + ' pearl(s) as Markdown.'); }, function () { say('Copy was blocked by the browser. Use Export JSON instead.'); }); }
       else if (a === 'cloud') {
         var cs = cloudState(); if (!cs.ok) { say(cs.msg); return; } say('Syncing with ' + cs.name + '\u2026');
