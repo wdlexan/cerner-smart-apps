@@ -334,6 +334,7 @@ body.ap-on #pearlStrip,body.ap-on .tplbar .tplpill,body.ap-on .tplbar .cihi-hint
   <b>OneDrive file</b><button onclick="cloudCreate()">Create a new notebook file…</button><button onclick="cloudOpen()">Open my notebook file…</button><button onclick="cloudUnlink()">Unlink</button><span id="cloudMsg" class="mut"></span>
   <span class="mut" style="flex-basis:100%">Save the notebook file inside your OneDrive folder (e.g. OneDrive – Island Health › Documents). Every change is saved to it and OneDrive syncs it; on another computer press <b>Open my notebook file…</b> once. Works in Edge and Chrome. Keep the notebook open on one computer at a time. Without a linked file, everything stays only in this browser.</span>
 </div>
+<div id="cpBar" class="no-print"></div>
 <div class="wrap"><aside id="side"></aside><main id="main"></main></div>
 
 <div id="modal" class="hidden"><div class="mbox">
@@ -5657,6 +5658,24 @@ function lbPaint(){const e=document.getElementById('lbStrip'),p=curP();if(!e||!p
 document.addEventListener('focusout',e=>{const t=e.target;if(!t||!t.dataset)return;if(t.dataset.b==='noteDraft.text')setTimeout(()=>lbScan('draft',t.value),50);});
 document.addEventListener('change',e=>{const t=e.target;if(t&&t.classList&&t.classList.contains('pplan'))setTimeout(()=>lbScan('probs',lbProbText(curP())),150);});
 /* ---- end Prior-lab lookback ---- */
+/* ---- Add / Switch to Cerner Patient (banner #cpBar above the notebook). Shown only when the toolkit shell has a live Cerner SMART patient (window.parent.TKCernerPatient, notebook-open.js).
+   A notebook patient with p.fhirPatientId === client.patient.id is switched to; otherwise a new patient is created with that id (name / DOB / MRN / PHN / sex from client.patient.read())
+   and opened. The shell keeps the live session (TKSyncNotebook leaves a linked patient alone), and TKFhirData / TKFhirLabLookup accept the chart by that id, so the prior-lab lookback reads real Observations. ---- */
+const CP={cur:null};
+function cpAge(dob){const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(dob||'');if(!m)return '';const n=new Date();let a=n.getFullYear()-(+m[1]);if(n.getMonth()+1<+m[2]||(n.getMonth()+1===+m[2]&&n.getDate()<+m[3]))a--;return a>=0&&a<130?String(a):'';}
+async function cpRefresh(){const el=document.getElementById('cpBar');if(!el||POP)return;let cp=null;try{const w=window.parent;if(w&&w!==window&&typeof w.TKCernerPatient==='function')cp=await w.TKCernerPatient();}catch(e){}
+  CP.cur=cp;if(!cp){el.innerHTML='';return;}const nm=cp.name||'Cerner patient',ex=(S.patients||[]).find(x=>x.fhirPatientId===cp.id),here=ex&&S.cur===ex.id&&!S.view;
+  el.innerHTML=here?`<div class="cpbar cpok">✓ Linked to live Cerner patient: <b>${esc(nm)}</b>${cp.mrn?' · MRN '+esc(cp.mrn):''}</div>`
+    :`<div class="cpbar"><span>🩺 Live Cerner chart open: <b>${esc(nm)}</b>${cp.dob?' · DOB '+esc(cp.dob):''}${cp.mrn?' · MRN '+esc(cp.mrn):''}</span><button type="button" class="sm pri" onclick="cpUse()">${ex?'Switch':'Add / Switch'} to Cerner Patient: ${esc(nm)}</button></div>`;}
+async function cpUse(){let cp=null;try{cp=await window.parent.TKCernerPatient();}catch(e){}if(!cp){toast('No live Cerner patient is open.');cpRefresh();return;}
+  let p=S.patients.find(x=>x.fhirPatientId===cp.id),made=false;
+  if(!p){p=template();p.fhirPatientId=cp.id;p.name=cp.name;p.dob=cp.dob;p.mrn=cp.mrn;p.phn=cp.phn;p.sex=cp.sex;p.age=cpAge(cp.dob);S.patients.push(p);made=true;S.tab='admission';}
+  else{['name','dob','mrn','phn','sex'].forEach(k=>{if(!p[k]&&cp[k])p[k]=cp[k];});if(!p.age)p.age=cpAge(cp.dob);}
+  S.view='';S.cur=p.id;save();render();try{safetyCheck(curP(),400);}catch(e){}cpRefresh();toast((made?'Added ':'Switched to ')+(cp.name||'Cerner patient')+(made?' and opened.':'.'));}
+(function(){const st=document.createElement('style');st.textContent='#cpBar .cpbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;background:#e8f1fb;color:#0b3d6e;border-radius:8px;padding:6px 10px;margin:6px 8px;font-size:13px}#cpBar .cpok{background:var(--grnbg,#e6f4ea);color:var(--grn,#1e6b32)}';document.head.appendChild(st);})();
+{const _r=render;render=function(){const r=_r.apply(this,arguments);try{cpRefresh();}catch(e){}return r;};}
+setTimeout(cpRefresh,300);
+/* ---- end Add / Switch to Cerner Patient ---- */
 window.addEventListener('message',e=>{if(e.origin!==location.origin)return;const d=e.data;if(!d||d.type!=='HT_DAILY_NOTE_APPENDED'||typeof S==='undefined'||!S)return;
   htAppendTo((S.patients||[]).find(x=>x.id===d.pid),String(d.text||'').trim(),String(d.replacePrefix||''));});
 </script>

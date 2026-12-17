@@ -20,6 +20,29 @@
     let S = null; try { S = JSON.parse(localStorage.getItem(NB_KEY) || "null"); } catch (e) {}
     return (S && S.cur && (S.patients || []).find((x) => x.id === S.cur)) || null;
   }
+  /* The Cerner FHIR patient id a notebook patient is linked to (p.fhirPatientId, set by the notebook's "Add / Switch to Cerner Patient" button). nb may be the {id,mrn,phn} the
+     tabs pass, so the saved patient is looked up by id. A linked patient matches the live Cerner chart by id, with no MRN / PHN comparison needed. */
+  function nbFhirId(nb) {
+    if (!nb) return "";
+    if (nb.fhirPatientId) return String(nb.fhirPatientId);
+    let S = null; try { S = JSON.parse(localStorage.getItem(NB_KEY) || "null"); } catch (e) {}
+    const q = S && (S.patients || []).find((x) => x.id === nb.id); return q && q.fhirPatientId ? String(q.fhirPatientId) : "";
+  }
+  /* Live Cerner SMART patient (client.patient.id that is not a local pdfpt-nb- copy) with name / DOB / MRN / PHN / sex from client.patient.read(), cached per patient id. null when none. */
+  let cpCache = null;
+  window.TKCernerPatient = async function () {
+    try {
+      const client = window.CONSULT_CTX && window.CONSULT_CTX.client; if (!client || !client.patient || !client.patient.id) return null;
+      const id = String(client.patient.id); if (/^pdfpt-nb-/.test(id)) return null;
+      if (cpCache && cpCache.id === id) return cpCache;
+      const pat = await client.patient.read(), n = (Array.isArray(pat.name) ? (pat.name.find((x) => x.use === "official") || pat.name[0]) : pat.name) || {};
+      const name = String(n.text || [(n.given || []).join(" "), n.family].filter(Boolean).join(" ")).replace(/\s+/g, " ").trim();
+      const ids = pat.identifier || [], kind = (i) => String(((i.type || {}).coding || [{}])[0].code || (i.type || {}).text || "") + " " + String(i.system || "");
+      const mrn = (ids.find((i) => /\bMR\b|MRN|medical record/i.test(kind(i))) || {}).value || "", phn = (ids.find((i) => /\bPHN\b|JHN|health\s*number/i.test(kind(i))) || {}).value || "";
+      cpCache = { id, name, dob: pat.birthDate || "", mrn: String(mrn || ""), phn: String(phn || ""), sex: /^f/i.test(pat.gender || "") ? "F" : /^m/i.test(pat.gender || "") ? "M" : "" };
+      return cpCache;
+    } catch (e) { return null; }
+  };
   /* Echo reports pasted in the notebook's Imaging tab: copied as "Echo report <date>" documents so the Aortic stenosis tab (and any tab that reads echo documents) finds them */
   const echoReports = (p) => (p.imaging || []).filter((x) => x && (x.text || x.impression) && /\becho|\btte\b|\btee\b/i.test((x.exam || "") + " " + (x.mod || "")));
   /* Fingerprint of everything build() copies, so a tab can tell when labs/meds/notes were added in the notebook since the last copy */
@@ -145,6 +168,7 @@
       if (sessionStorage.getItem(SIG_KEY) !== id + "|" + sig(p)) { build(p); reloadChartTabs(); }
       return;
     }
+    try { const lc = window.CONSULT_CTX && window.CONSULT_CTX.client && window.CONSULT_CTX.client.patient; if (lc && p.fhirPatientId && String(lc.id) === String(p.fhirPatientId)) return; } catch (e) {}   // the notebook patient IS the live Cerner chart: keep the live session, no copy / offer
     let test = false; try { test = sessionStorage.getItem("toolkit-test") === "1"; } catch (e) {}
     const follow = test || window.TK_POCKET === true || /^pdfpt-nb-/.test(window.TK.patientId || "");
     if (!follow) return offer(p, key);
@@ -186,9 +210,13 @@
       const pid = String(client.patient.id || ""), local = /^pdfpt-nb-/.test(pid); let birthDate = "", pat0 = null;
       if (local) { if (pid !== "pdfpt-nb-" + nb.id) return none; try { pat0 = await client.patient.read(); birthDate = pat0.birthDate || ""; } catch (e) {} }
       else {
-        const dig = (x) => String(x || "").replace(/\D/g, ""), mine = [nb.mrn, nb.phn].map(dig).filter(Boolean); if (!mine.length) return none;
-        let pat; try { pat = await client.patient.read(); } catch (e) { return none; }
-        if (!(pat.identifier || []).some((i) => mine.indexOf(dig(i.value)) >= 0)) return none;
+        let pat;
+        if (nbFhirId(nb) === pid) { try { pat = await client.patient.read(); } catch (e) { return none; } }   // linked by fhirPatientId
+        else {
+          const dig = (x) => String(x || "").replace(/\D/g, ""), mine = [nb.mrn, nb.phn].map(dig).filter(Boolean); if (!mine.length) return none;
+          try { pat = await client.patient.read(); } catch (e) { return none; }
+          if (!(pat.identifier || []).some((i) => mine.indexOf(dig(i.value)) >= 0)) return none;
+        }
         birthDate = pat.birthDate || ""; pat0 = pat;
       }
       const CK = "tk-fhirdata:" + pid;
@@ -251,7 +279,7 @@
       const client = window.CONSULT_CTX && window.CONSULT_CTX.client; if (!client || !client.patient || !nb || !(tests || []).length) return null;
       const pid = String(client.patient.id || ""), local = /^pdfpt-nb-/.test(pid);
       if (local) { if (pid !== "pdfpt-nb-" + nb.id) return null; }
-      else {
+      else if (nbFhirId(nb) !== pid) {
         const dig = (x) => String(x || "").replace(/\D/g, ""), mine = [nb.mrn, nb.phn].map(dig).filter(Boolean); if (!mine.length) return null;
         const pat = await client.patient.read();
         if (!(pat.identifier || []).some((i) => mine.indexOf(dig(i.value)) >= 0)) return null;

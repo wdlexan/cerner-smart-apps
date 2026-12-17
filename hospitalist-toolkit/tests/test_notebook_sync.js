@@ -119,6 +119,22 @@ ss["nb-offer-dismissed"] = JSON.stringify(["zzz9"]); window.TKSyncNotebook("lyte
   okAsync("TKFhirData: a Cerner chart for another person returns nothing", d.observations.length === 0 && d.source === "none", d);
   d = await window.TKFhirData({ id: "abc123" });
   okAsync("TKFhirData: a notebook patient with no MRN / PHN cannot be matched to a Cerner chart", d.source === "none", d);
+  // Add / Switch to Cerner Patient: TKCernerPatient demographics + fhirPatientId link
+  const nancy = { id: "nancy-1", gender: "female", birthDate: "1950-03-04", name: [{ use: "official", given: ["Nancy"], family: "Patch" }], identifier: [{ type: { coding: [{ code: "MR" }] }, value: "700123" }] };
+  window.CONSULT_CTX = { client: { patient: { id: "nancy-1", read: async () => nancy }, request: async (u) => (/^Observation/.test(u) ? [{ resourceType: "Observation", code: { coding: [{ code: "2132-9" }] }, valueQuantity: { value: 300, unit: "pg/mL" }, effectiveDateTime: "2026-12-01T09:00:00Z" }] : []) } };
+  const cp = await window.TKCernerPatient();
+  okAsync("TKCernerPatient: name, DOB, MRN, sex from client.patient.read()", cp && cp.id === "nancy-1" && cp.name === "Nancy Patch" && cp.dob === "1950-03-04" && cp.mrn === "700123" && cp.sex === "F", cp);
+  okAsync("TKCernerPatient: a local notebook copy is not a Cerner patient", (window.CONSULT_CTX = { client: client("pdfpt-nb-abc123") }, (await window.TKCernerPatient()) === null));
+  window.CONSULT_CTX = { client: { patient: { id: "nancy-1", read: async () => nancy }, request: async () => [] } };
+  d = await window.TKFhirData({ id: "np1" });
+  okAsync("TKFhirData: unlinked patient without MRN / PHN still returns nothing", d.source === "none", d);
+  ls["rounding-notebook-v1"] = JSON.stringify({ cur: "np1", patients: [{ id: "np1", name: "Patch, Nancy", fhirPatientId: "nancy-1" }] });
+  d = await window.TKFhirData({ id: "np1" });
+  okAsync("TKFhirData: a patient linked by fhirPatientId matches the live chart (no MRN needed)", d.source === "cerner", d);
+  const lk = await window.TKFhirLabLookup({ id: "np1" }, [{ key: "b12", loinc: ["2132-9"] }]);
+  okAsync("TKFhirLabLookup: linked patient gets live Observations", !!lk && Array.isArray(lk.b12));
+  ls["rounding-notebook-v1"] = JSON.stringify({ cur: "np2", patients: [{ id: "np2", name: "Other", fhirPatientId: "someone-else" }] });
+  okAsync("TKFhirLabLookup: a patient linked to a different chart gets null", (await window.TKFhirLabLookup({ id: "np2" }, [{ key: "b12", loinc: ["2132-9"] }])) === null);
   window.CONSULT_CTX = undefined; d = await window.TKFhirData({ id: "abc123" });
   okAsync("TKFhirData: no toolkit client returns nothing", d.source === "none");
   console.log(fail ? fail + " FAILED" : "all passed"); process.exit(fail ? 1 : 0);
