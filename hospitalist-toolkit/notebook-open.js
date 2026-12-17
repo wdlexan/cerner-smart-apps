@@ -271,30 +271,64 @@
       return data;
     } catch (e) { return none; }
   };
-  /* Prior-lab lookback (js/lab-lookback.js): Observation?category=laboratory searched by LOINC for each planned test, newest first. Same patient guard as
-     TKFhirData (notebook copy, or a Cerner chart whose MRN / PHN matches). tests = [{key, loinc[]}]; returns {key: Observation[]} or null when there is no
-     authorized client / the chart is not this patient's (the caller then falls back to the notebook's parsed labs). */
-  window.TKFhirLabLookup = async function (nb, tests) {
+  /* Prior-lab lookback (js/lab-lookback.js). ONE batched request for every planned test:
+       Observation?patient=<id>&category=laboratory&code=<loinc1>,<loinc2>,...&date=ge<today - window>&_sort=-date&_count=50   (at most 2 pages)
+     If the server rejects the long code list, or the page filled up and some tests came back empty (a truncated, possibly incomplete answer), only those tests' codes are
+     re-asked as parallel chunks of 6 codes (Promise.all, never one after another). The date filter keeps Cerner from paging through years of lab history.
+     Results are normalised and cached in memory per patient + window (TTL 12 min; dropped when the patient changes or on opts.force = "Re-check chart"); identical
+     calls in flight share one request, and the patient record read for the MRN / PHN guard is read once per patient. Same patient guard as TKFhirData (notebook copy,
+     fhirPatientId link, or a Cerner chart whose MRN / PHN matches). tests = [{key, loinc[]}], opts = {days (lookback window), force}.
+     Returns {key: Observation[]} or null when there is no authorized client / the chart is not this patient's (the caller then uses the notebook's parsed labs). */
+  const LBQ = { pid: "", cache: {}, inflight: {}, pat: {}, ttl: 12 * 60 * 1000, chunk: 6, count: 50, pages: 2 };
+  window.__lbQuery = LBQ;
+  const lbSlim = (o) => ({ resourceType: "Observation", status: o.status, code: o.code ? { text: o.code.text, coding: (o.code.coding || []).map((c) => ({ system: c.system, code: c.code, display: c.display })) } : o.code,
+    valueQuantity: o.valueQuantity, valueString: o.valueString, valueCodeableConcept: o.valueCodeableConcept, effectiveDateTime: o.effectiveDateTime, effectivePeriod: o.effectivePeriod, issued: o.issued, interpretation: o.interpretation });
+  window.TKFhirLabLookup = async function (nb, tests, opts) {
     try {
+      opts = opts || {};
       const client = window.CONSULT_CTX && window.CONSULT_CTX.client; if (!client || !client.patient || !nb || !(tests || []).length) return null;
       const pid = String(client.patient.id || ""), local = /^pdfpt-nb-/.test(pid);
+      if (LBQ.pid !== pid) { LBQ.cache = {}; LBQ.inflight = {}; LBQ.pat = {}; LBQ.pid = pid; }   // patient switch: start clean
       if (local) { if (pid !== "pdfpt-nb-" + nb.id) return null; }
       else if (nbFhirId(nb) !== pid) {
         const dig = (x) => String(x || "").replace(/\D/g, ""), mine = [nb.mrn, nb.phn].map(dig).filter(Boolean); if (!mine.length) return null;
-        const pat = await client.patient.read();
+        const pat = LBQ.pat[pid] || (LBQ.pat[pid] = await client.patient.read());
         if (!(pat.identifier || []).some((i) => mine.indexOf(dig(i.value)) >= 0)) return null;
       }
-      const out = {}; let any = false;
-      await Promise.all(tests.map(async (t) => {
-        try {
-          const codes = (t.loinc || []).map((c) => "http://loinc.org|" + c).join(",");
-          const r = await client.request("Observation?patient=" + pid + "&category=laboratory&code=" + encodeURIComponent(codes) + "&_sort=-date&_count=10", { flat: true });
-          out[t.key] = Array.isArray(r) ? r.filter((o) => o && o.resourceType === "Observation") : []; any = true;
-        } catch (e) { out[t.key] = []; }
-      }));
-      return any ? out : null;
+      const days = Math.max(1, Math.min(3650, Math.floor(Number(opts.days)) || 90)), now = Date.now(), ck = pid + "|" + days, ent = LBQ.cache[ck] || (LBQ.cache[ck] = {});
+      if (opts.force) Object.keys(ent).forEach((k) => delete ent[k]);   // "Re-check chart"
+      const need = tests.filter((t) => !(ent[t.key] && now - ent[t.key].at < LBQ.ttl));
+      if (need.length) {
+        const fk = ck + "|" + need.map((t) => t.key).sort().join(",");
+        if (!LBQ.inflight[fk]) LBQ.inflight[fk] = fetchLabs(client, pid, need, days).then((res) => { if (res) { LBQ.cache[ck] = LBQ.cache[ck] || ent; need.forEach((t) => { LBQ.cache[ck][t.key] = { at: Date.now(), obs: res[t.key] || [] }; }); } return !!res; }).finally(() => { delete LBQ.inflight[fk]; });
+        if (!(await LBQ.inflight[fk])) return null;
+      }
+      const cur = LBQ.cache[ck] || ent, out = {}; tests.forEach((t) => { out[t.key] = (cur[t.key] && cur[t.key].obs) || []; }); return out;
     } catch (e) { return null; }
   };
+  /* one batched request (+ chunked parallel fallback) -> {key: normalised Observations, newest first}; null when every request failed */
+  async function fetchLabs(client, pid, tests, days) {
+    const byCode = {}, tok = (c) => encodeURIComponent("http://loinc.org|" + c);
+    tests.forEach((t) => (t.loinc || []).forEach((c) => { byCode[c] = t.key; }));
+    const since = new Date(Date.now() - days * 86400000), ge = since.getFullYear() + "-" + String(since.getMonth() + 1).padStart(2, "0") + "-" + String(since.getDate()).padStart(2, "0");
+    const url = (codes) => "Observation?patient=" + pid + "&category=laboratory&code=" + codes.map(tok).join(",") + "&date=ge" + ge + "&_sort=-date&_count=" + LBQ.count;
+    const run = async (codes) => { const r = await client.request(url(codes), { flat: true, pageLimit: LBQ.pages }); return (Array.isArray(r) ? r : []).filter((o) => o && o.resourceType === "Observation"); };
+    const all = Object.keys(byCode), res = {}; let okAny = false;
+    const add = (list) => list.forEach((o) => { const k = (((o.code || {}).coding) || []).map((c) => byCode[String(c.code)]).find(Boolean); if (k && o.status !== "entered-in-error") (res[k] = res[k] || []).push(lbSlim(o)); });
+    const chunks = (codes) => { const o = []; for (let i = 0; i < codes.length; i += LBQ.chunk) o.push(codes.slice(i, i + LBQ.chunk)); return o; };
+    let list = null; try { list = await run(all); okAny = true; add(list); } catch (e) { list = null; }
+    if (list === null) {   // server refused the long code list: parallel chunks
+      const parts = await Promise.all(chunks(all).map((cs) => run(cs).then((l) => { okAny = true; return l; }, () => [])));
+      parts.forEach(add);
+    } else if (list.length >= LBQ.count) {   // page filled up: tests with nothing may just have been cut off, ask only for their codes in parallel chunks
+      const miss = all.filter((c) => !res[byCode[c]]);
+      if (miss.length) (await Promise.all(chunks(miss).map((cs) => run(cs).catch(() => [])))).forEach(add);
+    }
+    if (!okAny) return null;
+    const at = (o) => Date.parse(o.effectiveDateTime || (o.effectivePeriod && o.effectivePeriod.start) || o.issued || "") || 0;
+    Object.keys(res).forEach((k) => res[k].sort((a, b) => at(b) - at(a)));
+    return res;
+  }
   window.TKToolList = () => TOOLS.filter((t) => !OWN_PATIENTS.includes(t.key) && !["today", "plist", "crit", "ai", "consult"].includes(t.key)).map((t) => ({ key: t.key, label: t.label, tags: t.tags || "" }));
   window.TKCurrentNotebookPt = () => { const id = (window.TK && window.TK.patientId) || ""; return /^pdfpt-nb-/.test(id) ? id.slice(9) : ""; };
   /* ---- "Edit templates": a button on the Rounding notebook's Templates bar and a modal for the diagnosis templates ----

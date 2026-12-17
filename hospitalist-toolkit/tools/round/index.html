@@ -5632,7 +5632,7 @@ function lbProbText(p){return ((p&&p.admission&&p.admission.problems)||[]).filte
 async function lbLookup(p,keys,force){
   const need=keys.filter(k=>LabLB.byKey(k)&&(force||!lbCached(p,k))&&!LBC.fly[p.id+k]);if(!need.length){lbPaint();return;}
   need.forEach(k=>LBC.fly[p.id+k]=1);let fh=null;
-  try{const w=window.parent;if(w&&w!==window&&typeof w.TKFhirLabLookup==='function')fh=await w.TKFhirLabLookup({id:p.id,mrn:p.mrn,phn:p.phn},need.map(k=>({key:k,loinc:LabLB.byKey(k).loinc})));}catch(e){}
+  try{const w=window.parent;if(w&&w!==window&&typeof w.TKFhirLabLookup==='function')fh=await w.TKFhirLabLookup({id:p.id,mrn:p.mrn,phn:p.phn},need.map(k=>({key:k,loinc:LabLB.byKey(k).loinc})),{days:Math.max.apply(null,need.map(k=>LabLB.windowDays(k,lbSlow()))),force:!!force});}catch(e){}
   let raw=[];try{raw=parseLabs(p.labsRaw||'').concat(parseLabs((p.admission&&p.admission.raw)||''));}catch(e){}
   need.forEach(k=>{try{sessionStorage.setItem(lbCacheKey(p,k),JSON.stringify({at:Date.now(),fhir:fh?LabLB.fromObservations(fh[k],k):null,raw:LabLB.fromLabs(raw,k),live:!!fh}));}catch(e){}delete LBC.fly[p.id+k];});
   lbPaint();}

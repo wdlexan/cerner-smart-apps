@@ -135,6 +135,36 @@ ss["nb-offer-dismissed"] = JSON.stringify(["zzz9"]); window.TKSyncNotebook("lyte
   okAsync("TKFhirLabLookup: linked patient gets live Observations", !!lk && Array.isArray(lk.b12));
   ls["rounding-notebook-v1"] = JSON.stringify({ cur: "np2", patients: [{ id: "np2", name: "Other", fhirPatientId: "someone-else" }] });
   okAsync("TKFhirLabLookup: a patient linked to a different chart gets null", (await window.TKFhirLabLookup({ id: "np2" }, [{ key: "b12", loinc: ["2132-9"] }])) === null);
+  // batched prior-lab query: one request, date filter, bounded size, cache, chunked parallel fallback
+  const reqs = []; let reject = false, fullPage = false;
+  const mk = (id) => ({ patient: { id, read: async () => ({ identifier: [] }) }, request: async (u, o) => { reqs.push({ u, o }); if (reject && /code=([^&]*,){6,}/.test(u)) throw new Error("414");
+    const m = /code=([^&]*)/.exec(u), codes = decodeURIComponent(m[1]).split(",").map((x) => x.split("|")[1]);
+    const mkO = (c, v, dt) => ({ resourceType: "Observation", status: "final", code: { coding: [{ system: "http://loinc.org", code: c }] }, valueQuantity: { value: v, unit: "u" }, effectiveDateTime: dt });
+    const out = []; if (codes.indexOf("2132-9") >= 0) { out.push(mkO("2132-9", 250, "2026-11-01T08:00:00Z"), mkO("2132-9", 300, "2026-12-10T08:00:00Z")); }
+    if (!fullPage && codes.indexOf("3016-3") >= 0) out.push(mkO("3016-3", 2.1, "2026-12-12T08:00:00Z")); if (fullPage && codes.length > 6) while (out.length < 50) out.push(mkO("2132-9", 1, "2026-12-01T00:00:00Z")); return out; } });
+  ls["rounding-notebook-v1"] = JSON.stringify({ cur: "np3", patients: [{ id: "np3", fhirPatientId: "lb-1" }] });
+  const T3 = [{ key: "b12", loinc: ["2132-9"] }, { key: "tsh", loinc: ["3016-3", "11580-8"] }, { key: "ferritin", loinc: ["2276-4"] }];
+  window.CONSULT_CTX = { client: mk("lb-1") }; let lb = await window.TKFhirLabLookup({ id: "np3" }, T3, { days: 90 });
+  const q0 = reqs[0] && reqs[0].u;
+  okAsync("lookback: 3 tests = ONE batched request (comma codes, date >=, sort, count, 2-page cap)", reqs.length === 1 && /code=[^&]*%7C2132-9,[^&]*3016-3,[^&]*11580-8,[^&]*2276-4/.test(q0) && /&date=ge\d{4}-\d{2}-\d{2}/.test(q0) && /_sort=-date&_count=50$/.test(q0) && reqs[0].o.pageLimit === 2, reqs);
+  okAsync("lookback: results grouped per test, newest first", lb.b12.length === 2 && lb.b12[0].valueQuantity.value === 300 && lb.tsh.length === 1 && lb.ferritin.length === 0, lb);
+  lb = await window.TKFhirLabLookup({ id: "np3" }, T3, { days: 90 });
+  okAsync("lookback: repeat check on the same patient = 0 network requests", reqs.length === 1 && lb.b12.length === 2, reqs.length);
+  await window.TKFhirLabLookup({ id: "np3" }, T3, { days: 90, force: true });
+  okAsync("lookback: Re-check chart (force) asks again", reqs.length === 2, reqs.length);
+  await window.TKFhirLabLookup({ id: "np3" }, T3, { days: 30 });
+  okAsync("lookback: a different window is its own cache entry", reqs.length === 3 && /date=ge/.test(reqs[2].u));
+  reqs.length = 0; reject = true; window.CONSULT_CTX = { client: mk("lb-1") }; window.__lbQuery.cache = {};
+  const many = Array.from({ length: 9 }, (_, i) => ({ key: "t" + i, loinc: ["L" + i + "a", "L" + i + "b"] })).concat(T3);
+  lb = await window.TKFhirLabLookup({ id: "np3" }, many, { days: 90 });
+  okAsync("lookback: rejected long list falls back to parallel chunks of <= 6 codes", reqs.length >= 3 && reqs.slice(1).every((r) => (decodeURIComponent(r.u).match(/loinc\.org\|/g) || []).length <= 6) && lb.b12.length === 2, reqs.length);
+  reject = false; reqs.length = 0; fullPage = true; window.__lbQuery.cache = {};
+  await window.TKFhirLabLookup({ id: "np3" }, T3.concat(many), { days: 90 });
+  okAsync("lookback: a full page re-asks only the empty tests' codes", reqs.length >= 2 && !/2132-9/.test(decodeURIComponent(reqs[1].u)), reqs.map((r) => r.u.length));
+  fullPage = false; reqs.length = 0; window.CONSULT_CTX = { client: mk("lb-2") };
+  ls["rounding-notebook-v1"] = JSON.stringify({ cur: "np3", patients: [{ id: "np3", fhirPatientId: "lb-2" }] });
+  await window.TKFhirLabLookup({ id: "np3" }, T3, { days: 90 });
+  okAsync("lookback: patient switch clears the cache", reqs.length === 1 && Object.keys(window.__lbQuery.cache).every((k) => k.indexOf("lb-2|") === 0), Object.keys(window.__lbQuery.cache));
   window.CONSULT_CTX = undefined; d = await window.TKFhirData({ id: "abc123" });
   okAsync("TKFhirData: no toolkit client returns nothing", d.source === "none");
   console.log(fail ? fail + " FAILED" : "all passed"); process.exit(fail ? 1 : 0);
