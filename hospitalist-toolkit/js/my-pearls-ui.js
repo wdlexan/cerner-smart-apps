@@ -164,7 +164,7 @@
           g.map(function (p) {
             if (editing === p.id) return form(p);
             return '<div class="mp-n" data-id="' + esc(p.id) + '"><div class="mp-t">' + esc(p.text) + '</div><div class="mp-m"><span class="mp-site">' + esc(p.siteTag) + '</span><span>' + esc(dateOf(p.updatedAt)) + '</span>' +
-              '<button type="button" class="mp-b2 mpt-b" data-a="edit">Edit</button><button type="button" class="mp-b2 mpt-b" data-a="del">Delete</button></div></div>';
+              '<button type="button" class="mp-b2 mpt-b" data-a="copy" title="Copy this pearl as plain text">Copy</button><button type="button" class="mp-b2 mpt-b" data-a="edit">Edit</button><button type="button" class="mp-b2 mpt-b" data-a="del">Delete</button></div></div>';
           }).join('') + '</div>';
       }).join('');
     }
@@ -173,7 +173,7 @@
       var keep = host.querySelector('#mptQ'), had = keep && doc.activeElement === keep, pos = keep ? keep.selectionStart : 0, n = MP.all().length;
       host.innerHTML = '<div class="mpt"><h1>\uD83D\uDCDD My Pearls <span class="mp-badge">Personal notes (' + n + ')</span></h1>' +
         '<div class="mpt-bar"><button type="button" class="mpt-b mpt-p" data-a="new">+ New Pearl</button><button type="button" class="mpt-b" data-a="export">Export JSON</button><button type="button" class="mpt-b" data-a="import">Import JSON</button>' +
-        '<input type="file" id="mptFile" accept=".json,application/json" hidden><button type="button" class="mpt-b" data-a="md">Copy All as Markdown</button><button type="button" class="mpt-b" data-a="cloud" title="Merge with the OneDrive file linked in the Rounding notebook">Sync with OneDrive</button></div>' +
+        '<input type="file" id="mptFile" accept=".json,application/json" hidden><button type="button" class="mpt-b" data-a="md">Copy All as Markdown</button><button type="button" class="mpt-b" data-a="copyvis" title="Copy every pearl currently shown (after search and filters) as plain text">Copy Visible</button><button type="button" class="mpt-b" data-a="cloud" title="Merge with the OneDrive file linked in the Rounding notebook">Sync with OneDrive</button></div>' +
         '<div class="mpt-st" role="status">' + esc(status) + '</div>' + (adding ? form({}) : '') +
         '<div class="mpt-bar"><input type="search" class="mpt-q" id="mptQ" placeholder="Search keyword, tool / health issue name, or site tag\u2026" value="' + esc(F.q) + '"></div>' +
         '<div class="mpt-pills">' + pill(F.type === 'all', 'type', 'all', 'All') + pill(F.type === 'tool', 'type', 'tool', 'Tools/Apps') + pill(F.type === 'condition', 'type', 'condition', 'Health Issues/Diagnoses') + pill(F.type === 'general', 'type', 'general', 'General') + '</div>' +
@@ -187,6 +187,7 @@
       if (hit) return { targetType: hit.type, targetId: hit.id, targetLabel: hit.label };
       var plain = txt.replace(/\s*\u2014\s*(tool|health issue)\s*$/i, '').trim(); return /^general/i.test(plain) ? { targetType: 'general', targetId: 'general', targetLabel: 'General' } : { targetType: 'condition', targetId: MP.slug(plain), targetLabel: plain };
     }
+    function flash(b, label) { var old = b.getAttribute('data-l') || b.textContent; b.setAttribute('data-l', old); b.textContent = label; clearTimeout(b._t); b._t = setTimeout(function () { b.textContent = old; b.removeAttribute('data-l'); }, 1500); }
     function say(s) { status = s; var el = host.querySelector('.mpt-st'); if (el) el.textContent = s; }
     host.addEventListener('input', function (e) { if (e.target.id === 'mptQ') { F.q = e.target.value; listOnly(); } });
     host.addEventListener('change', function (e) {
@@ -210,6 +211,8 @@
       else if (a === 'jump') { var p = MP.byId(id); if (p) jump(p); }
       else if (a === 'export') { download(MP.BACKUP_NAME, MP.exportJSON()); say('Exported ' + MP.BACKUP_NAME + '.'); }
       else if (a === 'import') { host.querySelector('#mptFile').click(); }
+      else if (a === 'copy') { var cp = MP.byId(id); if (cp) copyText(MP.toPlain(cp)).then(function () { flash(b, 'Copied \u2713'); }, function () { flash(b, 'Copy blocked'); }); }
+      else if (a === 'copyvis') { var vis = MP.search(F); if (!vis.length) { say('No visible pearls to copy.'); return; } copyText(MP.toPlainList(vis)).then(function () { flash(b, 'Copied (' + vis.length + ')'); say('Copied (' + vis.length + ') pearl(s) as plain text.'); }, function () { say('Copy was blocked by the browser. Use Export JSON instead.'); }); }
       else if (a === 'md') { copyText(MP.toMarkdown()).then(function () { say('Copied ' + MP.all().length + ' pearl(s) as Markdown.'); }, function () { say('Copy was blocked by the browser. Use Export JSON instead.'); }); }
       else if (a === 'cloud') {
         var cs = cloudState(); if (!cs.ok) { say(cs.msg); return; } say('Syncing with ' + cs.name + '\u2026');

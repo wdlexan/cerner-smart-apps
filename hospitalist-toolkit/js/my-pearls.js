@@ -156,6 +156,18 @@
     return out.join('\n').replace(/\n{3,}/g, '\n\n').trim() + '\n';
   }
 
+  /* ---- plain-text copy ---- */
+  /* "[Tool or health issue] text": Markdown marks and bullet symbols removed, blank lines and empty parts dropped. */
+  function plainLine(s) {
+    return String(s == null ? '' : s).replace(/^\s*(?:#{1,6}\s+|[-*\u2022\u25CF\u25AA]\s+|>\s+)/, '').replace(/(\*\*|__)(.*?)\1/g, '$2').replace(/(^|[^*\w])[*_]([^*_\n]+)[*_](?![*\w])/g, '$1$2').replace(/`([^`]*)`/g, '$1').replace(/\s+/g, ' ').trim();
+  }
+  function toPlain(p) {
+    if (!p) return '';
+    var body = String(p.text || '').split('\n').map(plainLine).filter(Boolean).join('\n'), label = plainLine(p.targetLabel);
+    return (label ? '[' + label + '] ' : '') + body;
+  }
+  function toPlainList(list) { return (list || all()).map(toPlain).filter(Boolean).join('\n\n'); }
+
   /* ---- topics ---- */
   /* conditions from diagnosis templates ([{id,title,keywords}]) whose keyword is a whole word in any of `texts` (active problems etc.) */
   function matchConditions(texts, templates) {
@@ -170,7 +182,7 @@
 
   var api = { KEY: KEY, PHI_NOTICE: PHI_NOTICE, BACKUP_NAME: BACKUP_NAME, TYPES: TYPES, TYPE_NAME: TYPE_NAME, DEFAULT_SITES: DEFAULT_SITES, slug: slug, sane: sane,
     all: all, raw: raw, byId: byId, forTarget: forTarget, countFor: countFor, add: add, update: update, remove: remove, merge: merge, importJSON: merge,
-    getSyncState: getSyncState, exportObject: exportObject, exportJSON: exportJSON, search: search, siteTags: siteTags, toMarkdown: toMarkdown,
+    toPlain: toPlain, toPlainList: toPlainList, getSyncState: getSyncState, exportObject: exportObject, exportJSON: exportJSON, search: search, siteTags: siteTags, toMarkdown: toMarkdown,
     matchConditions: matchConditions, onChange: onChange, reload: reload, MAX: MAX,
     _reset: function () { mem = []; var l = ls(); if (l) { try { l.removeItem(KEY); } catch (e) {} } } };
   root.TKMyPearls = api;
