@@ -1,5 +1,23 @@
 [
   {
+    "id": "pearl-2026-12-17",
+    "date": "2026-12-17",
+    "pmid": "43187193",
+    "doi": "10.1136/bmj-2026-101491",
+    "status": "draft",
+    "category": "General Internal Medicine",
+    "headline": "Chilling effects of ice lolly consumption after anaesthesia (Icesthesia): cluster randomised, single",
+    "takeaway": "ObjectiveTo determine whether offering ice lollies to patients in the postanaesthesia care unit shortens the time to discharge to the general ward.DesignCluster randomised, single blind (to primary outcome) trial with anonymised data collection.SettingA 25 bed postanaesthesia care unit of LMU University Hospital, Munich, Germany, between 28 July 2025 and 20 January 2026.Participants3220 patients from the age of 2 years, treated over 108 study days (55 randomised to ice lolly days, 53 to control days), after surgery.InterventionAvailability of a commercially available, orange flavoured ice lolly on intervention days, offered in addition to standard refreshments and care in the postanaesthesia care unit.Main outcome measuresThe primary outcome was time from admission to the postanaesthesia care unit to the decision to discharge, based on institutionally defined discharge criteria, in the intention-to-treat population. Exploratory secondary outcomes included incidence of postoperative nausea and vomiting, administration of antiemetic, pain scores, analgesic consumption, and delirium.ResultsOf 3220 patients (1627 on ice lolly days, 1593 on control days), time to discharge decision did not differ between groups (median 92 min (interquartile range 65-129) on ice lolly days v 90 min (67-123) on control days; adjusted mean difference of ice lolly minus control was 1.4 min (95% confidence interval -4.4 to 7.3); P=0.63).",
+    "population": "Chilling effects of ice lolly consumption after anaesthesia (Icesthesia): cluster randomised, single blind trial.",
+    "guardrails": [
+      "Applies only to patients who match the study population above; do not extend to children, pregnancy or other excluded groups without reading the full text.",
+      "Check the full text for the exclusion criteria and contraindications before acting, and do not apply it when the patient is excluded or the intervention is contraindicated.",
+      "A single trial is not a protocol change by itself; confirm against local guidelines and consult the relevant service."
+    ],
+    "source": "BMJ (2026) • PMID: 43187193",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/43187193/"
+  },
+  {
     "id": "pearl-2026-12-16",
     "date": "2026-12-16",
     "pmid": "43192597",
