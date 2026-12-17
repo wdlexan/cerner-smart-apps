@@ -282,6 +282,7 @@ body.ap-on #pearlStrip,body.ap-on .tplbar .tplpill,body.ap-on .tplbar .cihi-hint
 <script src="../../js/one-page-summary.js?v=20261212a"></script>
 <script src="../../js/discharge-barriers.js?v=20261202h"></script>
 <script src="../../js/followup-needed.js?v=20261211a"></script>
+<script src="../../js/lab-lookback.js?v=20261217a"></script>
 <script src="../../js/baseline-sdoh.js?v=20261203zl"></script>
 <script src="../../js/nursing-hx.js?v=20261203zk"></script>
 <script src="../../js/field-notes.js?v=20261203e"></script>
@@ -1867,7 +1868,7 @@ function addSuggestion(kind,ci,ii){const c=COND.find(x=>x.id===ci);if(!c)return;
   if(kind==='pt'){addItem('discharge.ptWatch',{text:c.pt[ii]});}
   if(kind==='fu'){const f=c.fu[ii];addItem('discharge.followup',{type:f[0],what:f[1],when:f[2]});}
   toast('Added.');}
-function addNote(){const p=curP();const d=p.noteDraft;if(window.SOAP)d.text=SOAP.prune(d.text);if(!d.text.trim()){toast('Write the note first.');return;}try{noteGasToLabs(p,d.text,d.date||todayStr());}catch(e){}clearTimeout(ntT);const ntN=syncPrefixTests(p,d.text,'note'),ntNames=syncPrefixTests.last.slice();if(ntN)setTimeout(()=>toast('Added to Tests to review: '+ntNames.join(', ')),400);clearTimeout(cxT);try{cxCheck(p.id+'|draft',d.text,true);}catch(e){}delete cxSeen[p.id+'|draft'];
+function addNote(){const p=curP();const d=p.noteDraft;if(window.SOAP)d.text=SOAP.prune(d.text);if(!d.text.trim()){toast('Write the note first.');return;}try{noteGasToLabs(p,d.text,d.date||todayStr());}catch(e){}try{lbScan('saved',d.text);setTimeout(()=>lbScan('probs',lbProbText(curP())),600);}catch(e){}clearTimeout(ntT);const ntN=syncPrefixTests(p,d.text,'note'),ntNames=syncPrefixTests.last.slice();if(ntN)setTimeout(()=>toast('Added to Tests to review: '+ntNames.join(', ')),400);clearTimeout(cxT);try{cxCheck(p.id+'|draft',d.text,true);}catch(e){}delete cxSeen[p.id+'|draft'];
   const ei=d.editId?p.notes.findIndex(n=>n.id===d.editId):-1;
   if(ei>=0)Object.assign(p.notes[ei],{date:d.date||p.notes[ei].date,text:d.text,course:d.course,edited:Date.now()});else p.notes.push({id:uid(),date:d.date||todayStr(),text:d.text,course:d.course});
   const mm=[applyMOST(p,d.text),applyVTE(p,d.text)].filter(Boolean).join('; ');p.noteDraft={date:todayStr(),text:'',course:''};const lc=scanLines(p);const sp=p.autoProb!==false?syncProblemsFromNotes(p):null;save();renderMain();try{safetyCheck(p);}catch(e){}const f=testsInNotes(p).length;toast((ei>=0?'Note updated':'Note saved')+(sp&&sp.changed?' — Problems: '+probSyncText(sp):'')+(mm?' — '+mm:'')+(lc.length?' — Lines: '+lc.join(', '):'')+(()=>{const cs=consultSuggestions(p).filter(x=>!x.have);return cs.length?' — Suggested consult: '+cs.map(x=>x.svc).join(', ')+' (see top of this tab)':'';})()+(f?' — '+f+' ordered test'+(f>1?'s':'')+' found: add them on Tests to review.':'.'));}
@@ -5614,6 +5615,48 @@ function dxInsert(){const p=curP();if(!p||!window.DXNB)return;const s=dxSum(p)||
 function pvBar(p){try{if(!window.PV||!p||!p.admission)return '';const t=[...(p.admission.problems||[]).filter(x=>x&&x.text&&x.status!=='Resolved').map(x=>x.text),p.reason,p.admission.oneLiner].filter(Boolean).join('\n');return PV.pillBar(t);}catch(e){return '';}}
 {const _pd=VIEWS.discharge;if(_pd)VIEWS.discharge=function(p){return pvBar(p)+_pd.apply(this,arguments);};const _pp=VIEWS.problems;VIEWS.problems=function(p){return pvBar(p)+_pp.apply(this,arguments);};}
 /* ---- end Patient Visuals pills ---- */
+/* ---- Prior-lab lookback (logic: ../../js/lab-lookback.js, window.LabLB). When a plan / note says "order b12", "check ferritin" ... a compact Repeat-lab check strip
+   shows the newest prior result so an unneeded repeat draw can be skipped. Scans only on save / finished edits (never while typing): a Problems plan box losing focus,
+   the Daily note draft losing focus, Save note, Sync from daily notes. Unchanged text is not rescanned. Result order: live Cerner FHIR Observations
+   (window.parent.TKFhirLabLookup, notebook patient's own chart only), then the notebook's parsed / pasted labs. FHIR results are cached per patient in
+   sessionStorage for 10 min. State: p.labLB = {bySrc:{probs,draft,saved}:[keys], off:[dismissed keys]} in rounding-notebook-v1. Nothing is ever written into note text. ---- */
+const LBC={ttl:10*60*1000,fly:{},h:{}};
+(function(){const st=document.createElement('style');st.textContent='#lbStrip details.lbbox{margin:6px 0;border:1px solid var(--bd,#d8dee6);border-radius:8px;background:#fff;font-size:13px}#lbStrip summary{cursor:pointer;padding:5px 10px;font-weight:700}#lbStrip .lbrow{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;padding:5px 10px;border-top:1px solid #eef1f5}#lbStrip .lbrow.lb-recent{background:#fff4d6;color:#6b4a00}#lbStrip .lbrow.lb-none{color:#667}#lbStrip .lbsrc{font-size:11px;border:1px solid #c9d2dc;border-radius:10px;padding:0 6px;color:#556}#lbStrip .lbbar{display:flex;gap:8px;align-items:center;padding:4px 10px;border-top:1px solid #eef1f5;font-size:12px;color:#667}';document.head.appendChild(st);})();
+function lbSlow(){let n=30;try{n=parseInt(localStorage.getItem('tk_lablb_slow_days')||'90',10);}catch(e){}return [30,60,90,180].indexOf(n)>=0?n:90;}
+function lbSlowSet(v){try{localStorage.setItem('tk_lablb_slow_days',String(parseInt(v,10)||90));}catch(e){}lbPaint();}
+function lbKeys(p){const l=p.labLB;if(!l||!l.bySrc)return [];const k=[];Object.keys(l.bySrc).forEach(s=>(l.bySrc[s]||[]).forEach(x=>{if(k.indexOf(x)<0&&(l.off||[]).indexOf(x)<0)k.push(x);}));return k;}
+function lbCacheKey(p,k){return 'tk-lablb:'+p.id+':'+k;}
+function lbCached(p,k){try{const c=JSON.parse(sessionStorage.getItem(lbCacheKey(p,k))||'null');if(c&&Date.now()-c.at<LBC.ttl)return c;}catch(e){}return null;}
+function lbProbText(p){return ((p&&p.admission&&p.admission.problems)||[]).filter(x=>x&&x.status!=='Resolved').map(x=>x.plan||'').join('\n');}
+async function lbLookup(p,keys,force){
+  const need=keys.filter(k=>LabLB.byKey(k)&&(force||!lbCached(p,k))&&!LBC.fly[p.id+k]);if(!need.length){lbPaint();return;}
+  need.forEach(k=>LBC.fly[p.id+k]=1);let fh=null;
+  try{const w=window.parent;if(w&&w!==window&&typeof w.TKFhirLabLookup==='function')fh=await w.TKFhirLabLookup({id:p.id,mrn:p.mrn,phn:p.phn},need.map(k=>({key:k,loinc:LabLB.byKey(k).loinc})));}catch(e){}
+  let raw=[];try{raw=parseLabs(p.labsRaw||'').concat(parseLabs((p.admission&&p.admission.raw)||''));}catch(e){}
+  need.forEach(k=>{try{sessionStorage.setItem(lbCacheKey(p,k),JSON.stringify({at:Date.now(),fhir:fh?LabLB.fromObservations(fh[k],k):null,raw:LabLB.fromLabs(raw,k),live:!!fh}));}catch(e){}delete LBC.fly[p.id+k];});
+  lbPaint();}
+/* one source's text was saved / finished: update its detected tests, then look any new ones up */
+function lbScan(src,text){const p=curP();if(!p||!window.LabLB)return;text=String(text||'');const hk=p.id+'|'+src;if(LBC.h[hk]===text)return;LBC.h[hk]=text;
+  const l=p.labLB=p.labLB||{bySrc:{},off:[]};l.bySrc=l.bySrc||{};l.off=l.off||[];const ks=LabLB.detect(text),was=JSON.stringify(l.bySrc[src]||[]);l.bySrc[src]=ks;
+  l.off=l.off.filter(k=>Object.keys(l.bySrc).some(s=>(l.bySrc[s]||[]).indexOf(k)>=0));
+  if(was!==JSON.stringify(ks)){save();}lbLookup(p,lbKeys(p));lbPaint();}
+function lbEnsure(){const p=curP();if(!p||!window.LabLB)return;try{lbScan('probs',lbProbText(p));}catch(e){}}
+function lbOff(k){const p=curP();if(!p||!p.labLB)return;p.labLB.off=(p.labLB.off||[]).concat([k]);save();lbPaint();}
+function lbRecheck(){const p=curP();if(p)lbLookup(p,lbKeys(p),true);}
+function lbRow(p,k,now,slow){const t=LabLB.byKey(k),c=lbCached(p,k);if(!c&&LBC.fly[p.id+k])return `<div class="lbrow"><b>${esc(t.label)}</b><span class="mut">checking chart…</span></div>`;
+  const hit=LabLB.pick(c&&c.fhir,LabLB.fromLabs(p.labs,k)||(c&&c.raw)),st=LabLB.status(hit,k,now,slow),x=`<button type="button" class="sm no-print" title="Dismiss" onclick="lbOff('${k}')">×</button>`;
+  if(!hit)return `<div class="lbrow lb-none"><b>${esc(t.label)}</b><span>No prior result found in chart/labs</span><span style="margin-left:auto">${x}</span></div>`;
+  const when=String(hit.date).slice(0,10)+(hit.date.length>10?' '+hit.date.slice(11,16):hit.time?' '+hit.time:'');
+  return `<div class="lbrow lb-${st.state}"><b>${esc(t.label)}</b><span>${esc(LabLB.valueText(hit))}${hit.flag?' ('+esc(hit.flag)+')':''}</span><span>${esc(when)}</span><span>${esc(st.ago)}</span><span class="lbsrc">${esc(hit.source)}</span>${st.state==='recent'?`<span><b>Resulted within ${st.window} d — verify a repeat draw is needed.</b></span>`:''}<span style="margin-left:auto">${x}</span></div>`;}
+function lbStrip(p){if(!p||!window.LabLB)return '<div id="lbStrip"></div>';const keys=lbKeys(p);if(!keys.length)return '<div id="lbStrip"></div>';const now=Date.now(),slow=lbSlow();
+  return `<div id="lbStrip"><details class="lbbox" open><summary>Repeat-lab check (${keys.length})</summary>${keys.map(k=>lbRow(p,k,now,slow)).join('')}
+    <div class="lbbar no-print"><label>Slow-turnover window <select onchange="lbSlowSet(this.value)">${[30,60,90,180].map(n=>`<option value="${n}"${n===slow?' selected':''}>${n} days</option>`).join('')}</select></label><button type="button" class="sm" onclick="lbRecheck()">Re-check chart</button><span>Plan text is not changed.</span></div></details></div>`;}
+function lbPaint(){const e=document.getElementById('lbStrip'),p=curP();if(!e||!p)return;const d=document.createElement('div');d.innerHTML=lbStrip(p);const n=d.firstElementChild;const open=e.querySelector('details');if(n.querySelector('details')&&open&&!open.open)n.querySelector('details').open=false;e.replaceWith(n);}
+{const _lp=VIEWS.problems;VIEWS.problems=function(p){setTimeout(lbEnsure,0);return lbStrip(p)+_lp.apply(this,arguments);};const _ln=VIEWS.notes;if(_ln)VIEWS.notes=function(p){setTimeout(lbEnsure,0);return lbStrip(p)+_ln.apply(this,arguments);};
+  const _sp=syncProblemsClick;syncProblemsClick=function(){const r=_sp.apply(this,arguments);setTimeout(()=>lbScan('probs',lbProbText(curP())),600);return r;};}
+document.addEventListener('focusout',e=>{const t=e.target;if(!t||!t.dataset)return;if(t.dataset.b==='noteDraft.text')setTimeout(()=>lbScan('draft',t.value),50);});
+document.addEventListener('change',e=>{const t=e.target;if(t&&t.classList&&t.classList.contains('pplan'))setTimeout(()=>lbScan('probs',lbProbText(curP())),150);});
+/* ---- end Prior-lab lookback ---- */
 window.addEventListener('message',e=>{if(e.origin!==location.origin)return;const d=e.data;if(!d||d.type!=='HT_DAILY_NOTE_APPENDED'||typeof S==='undefined'||!S)return;
   htAppendTo((S.patients||[]).find(x=>x.id===d.pid),String(d.text||'').trim(),String(d.replacePrefix||''));});
 </script>

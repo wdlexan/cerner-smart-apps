@@ -243,6 +243,30 @@
       return data;
     } catch (e) { return none; }
   };
+  /* Prior-lab lookback (js/lab-lookback.js): Observation?category=laboratory searched by LOINC for each planned test, newest first. Same patient guard as
+     TKFhirData (notebook copy, or a Cerner chart whose MRN / PHN matches). tests = [{key, loinc[]}]; returns {key: Observation[]} or null when there is no
+     authorized client / the chart is not this patient's (the caller then falls back to the notebook's parsed labs). */
+  window.TKFhirLabLookup = async function (nb, tests) {
+    try {
+      const client = window.CONSULT_CTX && window.CONSULT_CTX.client; if (!client || !client.patient || !nb || !(tests || []).length) return null;
+      const pid = String(client.patient.id || ""), local = /^pdfpt-nb-/.test(pid);
+      if (local) { if (pid !== "pdfpt-nb-" + nb.id) return null; }
+      else {
+        const dig = (x) => String(x || "").replace(/\D/g, ""), mine = [nb.mrn, nb.phn].map(dig).filter(Boolean); if (!mine.length) return null;
+        const pat = await client.patient.read();
+        if (!(pat.identifier || []).some((i) => mine.indexOf(dig(i.value)) >= 0)) return null;
+      }
+      const out = {}; let any = false;
+      await Promise.all(tests.map(async (t) => {
+        try {
+          const codes = (t.loinc || []).map((c) => "http://loinc.org|" + c).join(",");
+          const r = await client.request("Observation?patient=" + pid + "&category=laboratory&code=" + encodeURIComponent(codes) + "&_sort=-date&_count=10", { flat: true });
+          out[t.key] = Array.isArray(r) ? r.filter((o) => o && o.resourceType === "Observation") : []; any = true;
+        } catch (e) { out[t.key] = []; }
+      }));
+      return any ? out : null;
+    } catch (e) { return null; }
+  };
   window.TKToolList = () => TOOLS.filter((t) => !OWN_PATIENTS.includes(t.key) && !["today", "plist", "crit", "ai", "consult"].includes(t.key)).map((t) => ({ key: t.key, label: t.label, tags: t.tags || "" }));
   window.TKCurrentNotebookPt = () => { const id = (window.TK && window.TK.patientId) || ""; return /^pdfpt-nb-/.test(id) ? id.slice(9) : ""; };
   /* ---- "Edit templates": a button on the Rounding notebook's Templates bar and a modal for the diagnosis templates ----
