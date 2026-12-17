@@ -164,6 +164,7 @@
   function toPlain(p) {
     if (!p) return '';
     var body = String(p.text || '').split('\n').map(plainLine).filter(Boolean).join('\n'), label = plainLine(p.targetLabel);
+    if (!body) return '';
     return (label ? '[' + label + '] ' : '') + body;
   }
   function toPlainList(list) { return (list || all()).map(toPlain).filter(Boolean).join('\n\n'); }

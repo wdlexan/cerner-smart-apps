@@ -31,4 +31,8 @@ ok(CP.importJSON([]).error === undefined, "plain array import still works");
 // conditions from active problems
 const mc = MP.matchConditions(["Acute on chronic CHF", "hypertension"], [{ id: "chf", title: "CHF Template", keywords: ["chf", "heart failure"] }, { id: "uti", title: "UTI", keywords: ["uti"] }]);
 ok(mc.length === 1 && mc[0].targetId === "chf" && mc[0].targetLabel === "CHF", "matchConditions maps problems to template ids");
+// plain-text copy: no Markdown marks / bullets, no empty parts
+ok(MP.toPlain({ targetLabel: "CHF", text: "## Weigh **daily**\n- hold ARNI\n\n* check K" }) === "[CHF] Weigh daily\nhold ARNI\ncheck K", "toPlain strips Markdown and bullets, drops blank lines");
+ok(MP.toPlain({ targetLabel: "", text: "  - only body " }) === "only body" && MP.toPlain({ targetLabel: "X", text: " " }) === "", "toPlain omits an empty label and returns nothing for an empty body");
+ok(MP.toPlainList([{ targetLabel: "A", text: "x" }, { targetLabel: "B", text: "" }, { targetLabel: "C", text: "z" }]) === "[A] x\n\n[C] z", "toPlainList joins with one blank line and skips empty pearls");
 console.log("\nall passed (" + n + ")");
