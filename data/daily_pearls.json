@@ -1,5 +1,23 @@
 [
   {
+    "id": "pearl-2026-12-18",
+    "date": "2026-12-18",
+    "pmid": "43198585",
+    "doi": "10.1016/S0140-6736(26)02283-X",
+    "status": "draft",
+    "category": "Infectious Disease",
+    "headline": "Local antibiotic irrigation versus saline to prevent implant infection after breast reconstruction",
+    "takeaway": "Irrigation with gentamicin, cefazolin, and vancomycin reduced all-cause implant loss after breast reconstruction compared with placebo. Reductions in both infection-related secondary outcomes suggest the effect is at least partly infection-mediated.",
+    "population": "in 180 days after surgery, analysed per breast in all randomly assigned participants with valid consent",
+    "guardrails": [
+      "Applies only to patients who match the study population above; do not extend to children, pregnancy or other excluded groups without reading the full text.",
+      "Check the full text for the exclusion criteria and contraindications before acting, and do not apply it when the patient is excluded or the intervention is contraindicated.",
+      "A single trial is not a protocol change by itself; confirm against local guidelines and consult the relevant service."
+    ],
+    "source": "Lancet (2026) • PMID: 43198585",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/43198585/"
+  },
+  {
     "id": "pearl-2026-12-17",
     "date": "2026-12-17",
     "pmid": "43187193",
