@@ -239,7 +239,8 @@ body.ap-on #pearlStrip,body.ap-on .tplbar .tplpill,body.ap-on .tplbar .cihi-hint
 <script src="../../js/round-workflow.js?v=20261209r"></script>
 <script src="../../js/prior-handover.js?v=20261219p"></script>
 <script src="../../js/med-promote.js?v=20261219q"></script>
-<script src="../../js/overview-dc.js?v=20261219r"></script>
+<script src="../../js/overview-dc.js?v=20261219s"></script>
+<script src="../../js/handover-import.js?v=20261219s"></script>
 <script src="../../js/sepsis-watch.js?v=20261209r"></script>
 <script src="../../js/consult-threads.js?v=20261204y"></script>
 <script src="../../js/consult-request.js?v=20261205c"></script>
@@ -2191,7 +2192,7 @@ function renderMain(){
   try{if(p.labs.reduce((n,l)=>n+(labApplyFlag(l,p.sex)?1:0),0))save();}catch(e){}   /* flag unflagged labs from the reference ranges BEFORE the Labs (N abnormal) tab label is counted */
   const c=counts(p);const hd=p.admitDate?diff(p.admitDate,todayStr())+1:null;
   const tabs=[['admission','Admission'],['meds',`Meds${p.admission.meds.length?' ('+p.admission.meds.length+')':''}`],['labs',labsTabLabel(p,labGroups(p).filter(x=>isAbn(x.latest)).length)],['imaging',`Imaging${(p.imaging||[]).length?' ('+p.imaging.length+')':''}`],['consults',window.CT?CT.tabLabel(p):'Consults'],['basics','Basics'],['notes',`Daily notes${p.notes.length?' ('+p.notes.length+')':''}`],['problems',`Problems${(p.admission.problems||[]).length?' ('+probActive(p)+')':''}`],['watch',`Watch for${p.watch.length?' ('+p.watch.length+')':''}`],['tasks',`To-do${c.openTasks?' ('+c.openTasks+')':''}`],
-    ['pmhx',`PMHx${pmhxList(p).length?' ('+pmhxList(p).length+')':''}`],['pending',`Tests to review${c.pend?' ('+c.pend+')':''}`],['abx',`Antibiotics${c.abxA.length?' ('+c.abxA.length+')':''}`],['discharge','Discharge'+barrierTag(p)],['rt',rtTabLabel(p)],['physio',physioTabLabel(p)],['summary','One-Page Summary']].sort((a,b)=>PT_TAB_ORDER.indexOf(a[0])-PT_TAB_ORDER.indexOf(b[0]));
+    ['pmhx',`PMHx${pmhxList(p).length?' ('+pmhxList(p).length+')':''}`],['pending',`Tests to review${c.pend?' ('+c.pend+')':''}`],['abx',`Antibiotics${c.abxA.length?' ('+c.abxA.length+')':''}`],['discharge','Discharge'+barrierTag(p)],['rt',rtTabLabel(p)],['physio',physioTabLabel(p)],['summary','One-Page Summary'],['handover','Handover'+(p.handoverImport?' ✓':'')]].sort((a,b)=>PT_TAB_ORDER.indexOf(a[0])-PT_TAB_ORDER.indexOf(b[0]));
   M.innerHTML=`<div id="frmBanner">${frmBanner(p)}</div><div id="hpBanner">${hpBanner(p)}</div><div class="card"><div class="phead">
      ${B('room',p.room,'Room','text','','size="7" data-side="1"')} ${B('name',p.name,'Name','text','','size="18" data-side="1"')}
      ${B('mrn',p.mrn,'MRN','text','','size="10"')} ${B('age',p.age,'Age','text','','size="3"')}
@@ -2751,7 +2752,7 @@ document.addEventListener('toggle',e=>{const d=e.target;if(d&&d.dataset&&d.datas
 (function(){const w=(k,f)=>{const o=VIEWS[k];VIEWS[k]=function(p){return f(o,p);};};
   w('watch',(o,p)=>fnCard(p)+fallCard(p)+bsWatchCard(p)+nudgeCards(p)+o(p));w('pending',(o,p)=>loopChips(p)+o(p));w('basics',(o,p)=>readinessBar(p)+fallRow(p)+bsCard(p)+o(p)+gocSection(p));w('problems',(o,p)=>o(p)+scoresSection(p));})();
 /* ---- Physio / Mobility tab (logic: ../../js/physio-tracker.js, window.PT; state on p.physio, saved with the patient and in the JSON export) ---- */
-const PT_TAB_ORDER=['notes','problems','meds','abx','admission','basics','summary','pmhx','labs','imaging','rt','physio','consults','watch','tasks','pending','discharge'];
+const PT_TAB_ORDER=['notes','problems','meds','abx','admission','basics','summary','pmhx','labs','imaging','rt','physio','consults','watch','tasks','pending','discharge','handover'];
 const TAB_KEY=['notes','problems','meds','abx'];   /* bold, leftmost tabs */
 const TAB_ROW2=['rt','physio','consults','watch','tasks','pending','discharge'];   /* row 1 = clinical & notes, row 2 = allied, tasks & discharge; same tab keys and setTab() routing */
 
@@ -3622,6 +3623,32 @@ async function copyOut(ai){const t=document.getElementById('mtext').value;const 
   document.getElementById('mmsg').textContent=ai?'Copied with AI instructions.':'Copied.';}
 const AI_HO='Rewrite the hospitalist handover notes below into a concise, accurate verbal-handover style summary for the next hospitalist. Keep every pending test, to-do, antibiotic day count, code status and if/then contingency. Do not add any fact that is not in the notes. Flag anything that looks inconsistent.';
 const AI_DC='Rewrite the notes below into a concise discharge summary for the family physician (headings: diagnosis, course by problem, medication changes, pending results, then three headings in bold capitals exactly as written — **DISPOSITION** (where the patient is going, with whom/what supports, mobility and equipment, devices or lines going home), **FOLLOW-UP NEEDED** (grouped as general practitioner, outpatient labs / imaging, referrals / services; each with who and when, antibiotic stop dates, and who reviews pending results), and **WATCH OUT FOR (SEEK MEDICAL ATTENTION)** (condition-specific warning signs for this patient and whether to call the family doctor, go to the ER or call 911)). Keep every pending result, follow-up item, antibiotic stop date and medication change. Keep the patient warning signs condition-specific and plain-language. Do not add any fact that is not in the notes.';
+
+/* ---- Handover tab: Import Prior Handover (logic js/handover-import.js, window.HI) ----
+   Separate from the outgoing Handover summary modal (showHandover / hoRender), which this block never changes. */
+let HI_OPEN=true;
+function hiCard(p){const h=p.handoverImport;
+  const list=(a)=>a&&a.length?'<ul style="margin:2px 0 6px 18px">'+a.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':'<div class="mut">none found</div>';
+  const iss=h&&h.issues&&h.issues.length?'<ol style="margin:2px 0 6px 18px">'+h.issues.map(i=>'<li>'+esc(i.text)+'</li>').join('')+'</ol>':'<div class="mut">none found</div>';
+  const cur=p.discharge&&p.discharge.edd;
+  return `<details class="card hi-card" ${HI_OPEN?'open':''} ontoggle="HI_OPEN=this.open"><summary><b>Import Prior Handover</b> <span class="mut">${h?'imported '+esc(fmt((h.importedAt||'').slice(0,10))):'paste the previous hospitalist\'s handover'}</span></summary>
+   <label class="f" style="margin-top:6px">Paste previous hospitalist handover note<textarea id="hiText" rows="10" placeholder="Patient Overview &amp; Course&#10;- …&#10;Issues/Plan&#10;1. …" style="width:100%">${esc(h?h.raw:'')}</textarea></label>
+   <div class="actions"><button class="pri" onclick="hiImport()">Parse &amp; Import</button><button onclick="hiClear()">Clear imported note</button></div>
+   ${h?`<div style="margin-top:8px"><b>Overview &amp; course</b>${list(h.overview)}<b>Current status &amp; vitals</b>${list(h.status)}<b>Issues/Plan</b>${iss}<b>Medication changes</b>${list(h.meds)}<b>Target discharge date</b>
+     <div>${h.target?esc(h.target)+(h.targetISO?' → '+esc(fmt(h.targetISO)):' <span class="mut">(date not recognised)</span>'):'<span class="mut">TBD</span>'}
+     ${h.targetISO&&cur!==h.targetISO?`<button onclick="hiUseTarget()">Use as Discharge Date${cur?' (replace '+esc(fmt(cur))+')':''}</button>`:''}</div>
+     <div class="mut" style="margin-top:6px">Imported notes are stored separately. Your Discharge Date, problems, to-do and the outgoing handover summary are not changed.</div></div>`:''}
+   </details>`;}
+function hiImport(){const p=curP(),t=document.getElementById('hiText');if(!p||!t)return;const raw=t.value;if(!raw.trim()){toast('Paste a handover note first.');return;}
+  const r=HI.parse(window.normNoteWs?normNoteWs(raw):raw,{today:todayStr(),dcParse:typeof dcParse==='function'?dcParse:null});r.raw=raw;
+  if(!r.found){toast('No sections recognised — expected headings like Patient Overview & Course, Issues/Plan.');return;}
+  if(p.handoverImport&&!confirmArm('hiover'))return;
+  HI.save(p,r,new Date().toISOString());save();render();toast('Handover imported: '+r.issues.length+' issue'+(r.issues.length===1?'':'s')+'.');}
+function hiClear(){const p=curP();if(!p||!p.handoverImport)return;if(!confirmArm('hiclear'))return;HI.clear(p);save();render();toast('Imported handover cleared.');}
+function hiUseTarget(){const p=curP();if(!p)return;let r=HI.useTarget(p,false);if(r==='conflict'){if(!confirmArm('hitgt'))return;r=HI.useTarget(p,true);}
+  save();render();toast(r==='set'?'Discharge Date set to '+fmt(p.discharge.edd)+'.':'Discharge Date unchanged.');}
+VIEWS.handover=function(p){return hiCard(p)+`<div class="card"><b>Outgoing handover</b><div class="mut" style="margin:2px 0 6px">Opens the handover summary (B.V.S.H.B. | Overview &amp; DC). It is generated from the chart and is not changed by the imported note.</div><div class="actions"><button class="pri" onclick="showHandover()">Open handover summary</button></div></div>`;};
+/* ---- end Handover tab ---- */
 /* ---- Handover format toggle: B.V.S.H.B. | Overview & DC (logic js/overview-dc.js, window.OVDC) ---- */
 function ovdcCtx(p){const t=todayStr(),b=p.basics||{},ov=[],st=[];
   if(p.reason)ov.push('Admitted'+(p.admitDate?' '+fmt(p.admitDate)+' (day '+(diff(p.admitDate,t)+1)+')':'')+' for '+p.reason);
