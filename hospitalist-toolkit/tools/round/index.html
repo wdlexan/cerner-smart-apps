@@ -3061,6 +3061,11 @@ function isoPills(v){v=String(v==null?'':v).trim();
    Sources, in order: cached Cerner FHIR Condition (problem-list-item) via window.parent.TKFhirData, then the Past Medical History section of the pasted admission note.
    The Patient List PMHx column, its export row, the discharge summary and the diagnosis-template matcher all read pmhxList(p). ---- */
 const PMHX_STOP=/^(?:(?:home |admission |current |outpatient |pre-?admission )?(?:medications?|meds)(?:\s*(?:on|at|prior to|before)\s*(?:admission|presentation|arrival))?|(?:admission |initial )?(?:labs?|laboratory(?: data| results| findings)?|investigations?|diagnostics?|bloodwork|blood work)(?:\s*(?:on|at)\s*(?:admission|presentation|arrival))?|(?:vitals?|vital signs|exam(?:ination)?|physical exam(?:ination)?)(?:\s*(?:on|at)\s*(?:admission|presentation|arrival))?|assessment(?:\s*(?:and|&|\/)\s*(?:plan|impression))?|microbiology|medications?(?:\s*(?:&|and|\/)\s*allergies)?|meds(?:\s*(?:&|and)\s*allergies)?|allerg(?:y|ies)(?:\s*(?:&|and)\s*\w+)?|home med(?:ication)?s?|medications? prior to admission|current medications|outpatient medications|social(?: history| hx)?|sh|shx|family(?: history| hx)?|fh|fhx|physical exam(?:ination)?|exam|vitals?|vital signs|investigations?|labs?|laboratory(?: data)?|results|imaging|hpi|history of (?:the )?present(?:ing)? illness|review of systems|ros|assessment(?: (?:and|&) plan)?|a\/p|plan|impression|code status|goals of care|functional status|surgical history|surgical hx|past surgical history|past surgical hx|psh|pshx|review of systems|physical|objective|a&p|assessment\/plan|impression (?:and|&) plan|assessment (?:and|&) plan)$/i;
+/* headings that are never part of PMHx even with text after them ("New/changed meds", "Active issues", "Nursing visit Dec 3", "Diuretics held") */
+const PMHX_STOP2=/^[*_\s]*(?:new\s*\/\s*changed\s+meds?|new meds?|changed meds?|med(?:ication)? changes|active issues?|nursing visits?|diuretics? held|interval (?:history|events?)|hospital course|events overnight|subjective)\b/i;
+/* lab / imaging / score lines are never conditions; PMHX_DIAG also marks parenthetical or trailing commentary to drop */
+const PMHX_DIAGHEAD=/^\s*(?:polysomnogram|psg|ctca|ct angiogram|echo(?:cardiogram)?|nt-?pro-?bnp|bnp|a1c|hba1c|rvsp|chads2?\S*|cha2ds2\S*|ecg|ekg|holter|stress test)\b/i;
+const PMHX_DIAG=/\b(?:a1c|hba1c|chads2?(?:-?vasc)?|cha2ds2\S*|nt-?pro-?bnp|bnp|rvsp|ahi|bmi|lvef|echo|ctca|polysomnogram|psg|ecg|ekg|troponin)\b|\b(?:19|20)\d{2}\b|\d+(?:\.\d+)?\s*(?:%|mmol|mg|mm ?hg|kg|\/)|\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b/i;
 const PMHX_NOISE=/^(?:ongoing|historical|resolved|inactive|active|chronic|no (?:known )?(?:active )?(?:problems?|conditions?|diagnos[ei]s)(?: (?:recorded|documented|on file|found))?|no problems recorded|none(?: recorded| known)?)$/i;   // Cerner problem-list section headers / placeholders: never selectable conditions, never counted in the badge
 
 /* content-type guardrails: nothing that reads as a medication, a lab value or a numbered Assessment & Plan line may become a PMHx item (a "GOLD IV" / "stage IV" class is not an IV route) */
@@ -3071,6 +3076,7 @@ const PMHX_RX_LABVAL=new RegExp('\\b(?:'+PMHX_LAB+')\\b\\s*[:=]?\\s*[<>≤≥~]?
 const PMHX_RX_NUMAP=/^\s*\d{1,2}[.)]\s+/,PMHX_RX_APVERB=/\[\s*POA|\bPOA\b|\b(?:continue|start|hold|monitor|consider|recheck|restart|titrate|repeat|trend|wean|consult|follow[- ]?up|exacerbation)\b/i;
 const PMHX_RX_MEDW=/\b(?:mg|mcg|g|mL|units|PO|SC|inhaled|BID|TID|QID|PRN|daily|weekly)\b/i,PMHX_RX_LABW=/\b(?:WBC|Hgb|Plt|Na|K|Cl|HCO3|Cr|Urea|Lactate|VBG|ABG|pH|pCO2|BNP|Troponin)\b/i;
 function pmhxGuard(t){t=String(t||'');
+  if(PMHX_DIAGHEAD.test(t))return false;   // Polysomnogram / CTCA / Echo / NT-proBNP / A1c / RVSP / CHADS2 lines
   if(PMHX_RX_MEDW.test(t)||PMHX_RX_LABW.test(t)||/^\s*\d+[.)]\s+\D/.test(t)||/\[\s*POA/i.test(t))return false;   // post-filter: doses / routes / frequencies, lab analytes, numbered A&P lines, POA tags (IV is covered below so "GOLD IV" survives)
   if(PMHX_RX_NUMAP.test(t)&&PMHX_RX_APVERB.test(t))return false;   // "1. COPD exacerbation [POA]" is an A&P header; a plain "1. HTN" list item is kept
   if(/\[\s*POA/i.test(t))return false;
@@ -3093,20 +3099,42 @@ function pmhxClean(list,raw){const seen={},out=[];(list||[]).forEach(x=>{let t=S
 /* the Past Medical History section of an admission note. Start headers: PMHx / PMH / Past Medical History / Past Medical/Surgical History / Problem List/Past Medical History / Medical History / Relevant History (optional : - – — or trailing spaces; list may start on the same line).
    Stops ONLY at a known next-section heading (PMHX_STOP: PSHx, Surgical History, Medications, Home Meds, Allergies, Social/SHx, Family/FHx, HPI, ROS, Physical Exam, Impression, Plan, ...) or a markdown # heading; blank lines and sub-labels such as "Cardiac:" / "Oncology:" do not end it. */
 /* a line that closes the PMHx section: a known next-section heading, an ALL-CAPS heading with a colon, or (right after a blank line) an ALL-CAPS multi-word heading or a "Title:" line that is not a PMHx sub-label like Cardiac:. A lone all-caps abbreviation (COPD, HTN, GERD) is an item, not a heading. */
-function pmhxIsHdr(t,afterBlank){const h=String(t||'').replace(/^[*_\s]+/,'').replace(/[*_\s]*[:\-–—]*\s*$/,'').replace(/\s*\([^)]*\)\s*$/,'');if(PMHX_STOP.test(h))return true;
+function pmhxIsHdr(t,afterBlank){const h=String(t||'').replace(/^[*_\s]+/,'').replace(/[*_\s]*[:\-–—]*\s*$/,'').replace(/\s*\([^)]*\)\s*$/,'');if(PMHX_STOP.test(h)||PMHX_STOP2.test(h))return true;
   if(/^[A-Z][A-Z\s\/&-]{2,}:\s*$/.test(t)&&!PMHX_CAT.test(h))return true;
   if(afterBlank&&/^[A-Z][A-Z\s\/&-]{5,}:?\s*$/.test(t)&&/\s/.test(h)&&!PMHX_CAT.test(h))return true;
   if(afterBlank&&/^[A-Z][A-Za-z\s\/&-]{2,40}:\s*$/.test(t)&&!PMHX_CAT.test(h))return true;return false;}
-function pmhxFromNote(raw){const ls=String(raw||'').split(/\r?\n/),hre=/^\s*(?:#{1,6}\s*)?(?:\*\*|__)?\s*(problem list\s*\/\s*past medical history|past medical\s*\/\s*surgical history|past medical and surgical history|pmhx?\s*\/\s*pshx?|past medical history|relevant (?:medical )?history|medical history|past history|pmhx|pmh)\s*(?:\*\*|__)?\s*([:\-–—])?\s*(?:\*\*|__)?\s*(.*)$/i;
+/* numbered PMHx entries ("1. Severe OSA", "2) Hypertension"): keep only the top-level numbered line of each block; its "–" / "-" / "•" sub-bullets, lab / imaging lines, scores, dates and prose are dropped, and nothing is split on commas / periods. Returns null when the section has no numbered entries (the plain list path then runs). */
+function pmhxNumbered(lines){const num=/^(\s*)\d{1,2}[.)](?!\d)\s+(\S.*)$/,bul=/^\s*[–—\-•·▪*]\s+/;let base=-1,open=false;const out=[];
+  const first=(lines||[]).find(l=>String(l).trim());if(!first||!num.test(String(first)))return null;   // numbered mode only when the section IS a numbered list; a plain list with a stray numbered line keeps the plain path
+  (lines||[]).forEach(l=>{l=String(l);if(!l.trim())return;const m=l.match(num);
+    if(m&&(base<0||m[1].length<=base+1)){if(base<0)base=m[1].length;out.push(m[2]);open=true;return;}
+    if(open&&!bul.test(l)&&/^\s*\(/.test(l)&&!out[out.length-1].includes('(')){out[out.length-1]+=' '+l.trim();return;}   // a wrapped "(descriptor)" line belongs to its head
+    open=false;});   // anything else (sub-bullet, lab line, prose) is discarded
+  return out.length?out:null;}
+const PMHX_T2DM=/\b(?:T2DM|T2D|DM ?2|DMII|type II diabetes(?: mellitus)?)\b/ig;
+/* one numbered head -> a concise condition label: reconciled diagnosis wins ("prediabetes, updated to T2DM by A1c" -> Type 2 diabetes mellitus), lab / date / score commentary is dropped, a short descriptor after " – " / ":" becomes (descriptor) */
+function pmhxCond(h){let t=String(h||'').replace(/\*\*|__/g,'').trim();
+  const rec=t.match(/(?:→|->|=>)\s*([^,;()]+?)(?=\s+(?:by|per|on|with|given|based|after)\b|[,;()]|$)/)||t.match(/\b(?:updated|reclassified|revised|reconciled|changed|upgraded|progressed|now)\b[^,;()]*?\b(?:to|as)\s+([^,;()]+?)(?=\s+(?:by|per|on|with|given|based|after)\b|[,;()]|$)/i);
+  if(rec)t=rec[1].trim().replace(PMHX_T2DM,'Type 2 diabetes mellitus');   // only a reconciled diagnosis is spelled out; a plain "T2DM" stays as typed
+  t=t.replace(/\s*\(([^()]*)\)/g,(m,g)=>PMHX_DIAG.test(g)?'':m);
+  const sp=t.match(/^(.*?)(?:\s[–—-]\s|:\s)(.+)$/);
+  if(sp){const tail=sp[2].trim();t=(!PMHX_DIAG.test(tail)&&!/\d/.test(tail)&&tail.split(/\s+/).length<=8&&!/[.!?]\s*\S/.test(tail)&&!/\b(?:is|was|has|had|not|will|being)\b/i.test(tail))?sp[1].trim()+' ('+tail.replace(/[.\s]+$/,'')+')':sp[1].trim();}
+  t=t.replace(/\s+(?:by|per|based on|given)\s+(?:a1c|hba1c)\b.*$/i,'').replace(/,?\s*\(?\b(?:since|in|dx'?d|diagnosed)?\s*(?:19|20)\d{2}\)?\s*$/i,'');
+  return t.replace(/\s{2,}/g,' ').replace(/[\s.;,:]+$/,'').trim();}
+function pmhxFromNote(raw,outRaw){const ls=String(raw||'').split(/\r?\n/),hre=/^\s*(?:#{1,6}\s*)?(?:\*\*|__)?\s*(problem list\s*\/\s*past medical history|past medical\s*\/\s*surgical history|past medical and surgical history|pmhx?\s*\/\s*pshx?|past medical history|relevant (?:medical )?history|medical history|past history|pmhx|pmh)\s*(?:\*\*|__)?\s*([:\-–—])?\s*(?:\*\*|__)?\s*(.*)$/i;
   for(let k=0;k<ls.length;k++){const m=ls[k].match(hre);if(!m||(m[3]&&!m[2]))continue;
-    const parts=[];if(m[3]&&m[3].trim())parts.push(m[3].trim());
+    const parts=[],rawSec=[];if(m[3]&&m[3].trim()){parts.push(m[3].trim());rawSec.push(m[3].trim());}
     for(let j=k+1;j<ls.length;j++){const t=ls[j].trim();if(!t){let n=j+1;while(n<ls.length&&!ls[n].trim())n++;if(n<ls.length&&pmhxIsHdr(ls[n].trim(),true))break;continue;}   // blank line followed by a heading ends the section
       if(/^#{1,6}\s/.test(t))break;
       if(pmhxIsHdr(t,j>k+1&&!ls[j-1].trim()))break;
+      rawSec.push(ls[j]);
       const hm=t.match(/^[*_\s]*([A-Za-z][A-Za-z \/&]{1,40}?)[*_\s]*(?::|\s[-–—]\s)\s*(.*)$/);
       if(hm){const lab=hm[1].trim();if(PMHX_STOP.test(lab))break;if(PMHX_CAT.test(lab)||!hm[2]){if(hm[2])parts.push(hm[2]);continue;}}   // "Cardiac: HTN, AF" -> "HTN, AF"; bare "Oncology:" -> skipped
       parts.push(t);}
-    const items=pmhxClean([].concat.apply([],parts.filter(x=>!(PMHX_RX_NUMAP.test(x)&&PMHX_RX_APVERB.test(x))).map(pmhxSplitLine))).filter(pmhxGuard);if(items.length)return items;}
+    const nm=pmhxNumbered(rawSec);
+    const items=nm?pmhxClean(nm.filter(x=>!PMHX_RX_APVERB.test(x)).map(pmhxCond),true).filter(pmhxGuard)
+      :pmhxClean([].concat.apply([],parts.filter(x=>!(PMHX_RX_NUMAP.test(x)&&PMHX_RX_APVERB.test(x))).map(pmhxSplitLine))).filter(pmhxGuard);
+    if(outRaw&&outRaw.text===undefined)outRaw.text=rawSec.join('\n');if(items.length){if(outRaw)outRaw.text=rawSec.join('\n');return items;}}
   return [];}
 function pmhxFromAdmission(p){let it=pmhxFromNote(p.admission.raw);if(!it.length){const sp=String(p.admission.summary||'').split('\n').find(l=>/^PMHx:/i.test(l));if(sp)it=pmhxClean(pmhxSplitLine(sp.replace(/^PMHx:\s*/i,''))).filter(pmhxGuard);}return it;}
 async function pmhxFhir(p){let fd=null;try{const w=window.parent;if(w&&w!==window&&typeof w.TKFhirData==='function')fd=await w.TKFhirData({id:p.id,mrn:p.mrn,phn:p.phn});}catch(e){}return pmhxClean(((fd&&fd.conditions)||[]).map(c=>c&&c.text));}
@@ -3116,7 +3144,7 @@ const pmhxHas=(p,t)=>{const k=pmhxKey(abbr(headOnly(t))),k2=pmhxKey(t);return pm
 function pmhxSet(p,items,auto,raw){p.pmhxList=pmhxClean(items,raw);if(auto)p.pmhxList=p.pmhxList.filter(pmhxGuard);p.pmhxAuto=!!auto;
   if(p.admission&&/^PMHx:/im.test(p.admission.summary||''))p.admission.summary=p.admission.summary.replace(/^PMHx:.*$/im,'PMHx: '+(p.pmhxList.length?trunc(p.pmhxList.join('; '),500):'—'));}   // Patient List and discharge read the new list at their next render
 /* after the admission note is summarized: fill the list while it is still unedited */
-function pmhxAutoFill(p){if(Array.isArray(p.pmhxList)&&p.pmhxAuto!==true)return;const it=pmhxFromAdmission(p);if(it.length||Array.isArray(p.pmhxList))pmhxSet(p,it,true);pmhxRefresh(p,true);}
+function pmhxAutoFill(p){if(Array.isArray(p.pmhxList)&&p.pmhxAuto!==true)return;const it=pmhxFromAdmission(p);if(it.length||Array.isArray(p.pmhxList))pmhxSet(p,it,true,true);pmhxRefresh(p,true);}
 /* merge FHIR conditions + admission note into the list (your own lines stay); returns how many were added */
 async function pmhxRefresh(p,quiet){const f=await pmhxFhir(p),a=pmhxFromAdmission(p),base=Array.isArray(p.pmhxList)?p.pmhxList:[];
   const merged=base.length?pmhxMerge(base,f,a):pmhxMerge(f,a),added=merged.length-base.length;
@@ -3134,7 +3162,7 @@ function pmhxToggle(i,on){const p=curP();if(!p)return;const t=(pmhxList(p)||[])[
     else toast('“'+x.text+'” already has a plan / course — remove it on the Problems tab.');}
   save();renderMain();}   // renderMain re-draws Problems counts and diagnosis-template pills
 function pmhxEditMode(on){pmhxEditing=!!on;renderMain();if(on)setTimeout(()=>{const e=document.getElementById('pmhxBox');if(e)e.focus();},0);}
-VIEWS.pmhx=function(p){if(!Array.isArray(p.pmhxList)){pmhxSet(p,pmhxFromAdmission(p),true);save();}   // seeds from what the Patient List PMHx cell shows
+VIEWS.pmhx=function(p){if(!Array.isArray(p.pmhxList)){pmhxSet(p,pmhxFromAdmission(p),true,true);save();}   // seeds from what the Patient List PMHx cell shows
   if(!pmhxFhirDone[p.id]){pmhxFhirDone[p.id]=1;pmhxRefresh(p,true);}
   const it=pmhxList(p),hd=`<span style="float:right"><button class="sm" type="button" onclick="event.preventDefault();event.stopPropagation();pmhxEditMode(${pmhxEditing?'false':'true'})">${pmhxEditing?'Done':'Edit / Paste'}</button></span>`;
   const rows=it.map((t,i)=>{const on=pmhxProbIdx(p,t)>=0;return `<label class="row" style="align-items:center;gap:8px;padding:3px 0;cursor:pointer"><input type="checkbox" ${on?'checked':''} onchange="pmhxToggle(${i},this.checked)"><span class="grow">${esc(t)}</span>${on?'<span class="chip" style="font-size:11px;padding:1px 7px;opacity:.85">Active Problem</span>':''}</label>`;}).join('');
@@ -3145,7 +3173,9 @@ VIEWS.pmhx=function(p){if(!Array.isArray(p.pmhxList)){pmhxSet(p,pmhxFromAdmissio
     <textarea id="pmhxBox" rows="${Math.min(18,Math.max(5,it.length+2))}" oninput="pmhxEdit(this.value)" onblur="pmhxBlur(this.value)" placeholder="HFrEF&#10;Paroxysmal AF&#10;HTN&#10;T2DM&#10;Stage 3a CKD">${esc(it.join('\n'))}</textarea>`
    :`<div class="mut" style="margin-bottom:6px">Tick a condition to add it to the active Problems list; untick to remove it. Shown in the Patient List PMHx column and the discharge summary. Pulled from Cerner problem-list conditions first, then the admission note.</div>
     ${rows||'<div class="mut">No past medical history yet — use Edit / Paste or + Add PMHx.</div>'}${addRow}`;
-  return sec(`Past medical history (${it.length})${hd}`,body+`<div class="mut" style="margin-top:6px">Patient List: <b>${esc(it.join(' · ')||'—')}</b></div>`);};
+  const ro={};try{pmhxFromNote(p.admission&&p.admission.raw,ro);}catch(e){}   // the raw note is never changed; this only shows the block the list was read from
+  const rawBox=ro.text?`<details style="margin-top:6px"><summary class="mut" style="cursor:pointer" title="The PMHx block exactly as pasted in the admission note. Only conditions are listed above.">Show raw PMHx text</summary><pre style="white-space:pre-wrap;font-size:12px;margin:4px 0 0">${esc(ro.text)}</pre></details>`:'';
+  return sec(`Past medical history (${it.length})${hd}`,body+`<div class="mut" style="margin-top:6px">Patient List: <b>${esc(it.join(' · ')||'—')}</b></div>`+rawBox);};
 function pmhxEdit(v){const p=curP();if(!p)return;p.pmhxList=String(v).split('\n').map(x=>x.trim()).filter(Boolean);p.pmhxAuto=false;save();}
 function pmhxBlur(v){const p=curP();if(!p)return;pmhxSet(p,String(v).split('\n'),false,true);pmhxEditing=false;save();renderMain();}
 function pmhxAdd(v){const p=curP();if(!p)return;const n=pmhxClean(String(v||'').split(/[;\n]/),true);if(!n.length)return;pmhxSet(p,pmhxMerge(pmhxList(p),n),false,true);save();renderMain();setTimeout(()=>{const e=document.getElementById('pmhxAdd');if(e)e.focus();},0);}
