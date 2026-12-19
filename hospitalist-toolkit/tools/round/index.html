@@ -1548,10 +1548,17 @@ function imagingFromNote(raw){const ls=String(raw||'').split(/\r?\n/);const out=
     if(!cur)return;if(/^\[\d+\]\s/.test(t)){end();return;}
     if(/^(assessment|plan|assessment\s*(?:and|&|\/)\s*plan|impression\s*(?:and|&|\/)\s*plan|physical exam|medications|allergies|labs?|lab results|a\/p)\b\s*:?/i.test(t)&&!/^impression\s*:?\s*$/i.test(t)){end();return;}
     cur.lines.push(l);});end();return out;}
+/* pasted notes often carry non-breaking / exotic spaces (U+00A0, U+2000-200A, U+202F, U+205F, U+3000) and zero-width marks: make them plain spaces before any heading / field regex runs */
+function normNoteWs(t){return String(t==null?'':t).replace(/[\u2028\u2029]/g,'\n').replace(/[\u200B-\u200D\u2060\uFEFF]/g,'').replace(/[\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]/g,' ');}
+/* "No Known Allergies", NKA, NKDA, "No Known Drug Allergies", None / Nil, in any case: a documented allergy STATUS (not a missing field) */
+const ALLERGY_NEG=/^\s*(?:[-•*]\s*)?(?:no\s+known\s+(?:drug\s+)?allergi?e?s?|nkda|nka|nkfa|none(?:\s+known)?|nil)\s*[.;]*\s*$/i;
+function allergyIsNegative(s){return ALLERGY_NEG.test(normNoteWs(s).replace(/\s+/g,' ').trim());}
 function parseNote(text,opts){
+  text=normNoteWs(text);
   const sec={};let curK='pre';sec.pre=[];let sinceRep=99;
   String(text||'').split(/\r?\n/).forEach(line=>{
-    const L=line.trim();if(!L){(sec[curK]=sec[curK]||[]).push('');return;}
+    const L=line.trim();if(!L){if(curK==='allergies'&&(sec.allergies||[]).some(x=>String(x).trim())){curK='other';sec.other=sec.other||[];}   /* Allergies ends at the first blank line after its text */
+      (sec[curK]=sec[curK]||[]).push('');return;}
     /* medication section ends at any standard header, even when formatted "**Physical Exam:**" or "- Labs:" (strip bullets/asterisks first) */
     if(curK==='meds'){const hb=L.replace(/^[\s*\-•]+|\*+/g,'').trim();const hh=hb.match(/^(Allergies|Allergy|Physical Exam(?:ination)?|Vitals?(?: Signs)?|Labs?|Lab Results|Investigations?|Results?|Diagnostics?|Microbiology|Imaging|Clinical Scores?|Assessment(?:\s*(?:and|&|\/)\s*Plan)?|Plan|Impression)\s*(?:\([^)]*\))?\s*(?::|-{1,2}|–|—|$)\s*(.*)$/i);   // optional "(qualifier)" after the heading
       if(hh){const k=/^(?:allerg)/i.test(hh[1])?'allergies':/^(?:physical)/i.test(hh[1])?'exam':/^vital/i.test(hh[1])?'vit':/^(?:lab|diagnos|micro|imaging|investig|result)/i.test(hh[1])?'inv':/^(?:clinical|plan)/i.test(hh[1])?'ap':'ap';
@@ -1604,7 +1611,7 @@ function parseNote(text,opts){
   /* a free-text note with no recognised headings (e.g. a Hospital at Home update) used to come back as "HPI: <raw prose>": make B.V.S.H.B. bullets instead (js/bvshb-summary.js); the raw note itself stays in p.admission.raw */
   if(window.BVSHB&&!['hpi','pmhx','meds','inv','cc','pl'].some(k=>(sec[k]||[]).some(x=>String(x).trim()))){const bv=BVSHB.summarize(all);if(bv.text){summary=bv.text;if(bv.oneLiner)oneLiner=trunc(bv.oneLiner,350);}}
   if(window.SOAP&&SOAP.tagPoa)problems.forEach(x=>{if(x&&x.text)x.text=SOAP.tagPoa(x.text);});   // CIHI: admission / baseline abnormalities carry [POA - Type 1]
-  return {age,sex,code,oneLiner,summary,problems,abx,meds,labs,allergies:trunc(j('allergies'),150),cc:trunc(j('cc'),150),found:Object.keys(sec).filter(k=>k!=='pre'&&sec[k].length)};
+  return {age,sex,code,oneLiner,summary,problems,abx,meds,labs,allergies:trunc(j('allergies'),150),allergyNeg:allergyIsNegative(j('allergies')),cc:trunc(j('cc'),150),found:Object.keys(sec).filter(k=>k!=='pre'&&sec[k].length)};
 }
 
 /* ============ actions ============ */
