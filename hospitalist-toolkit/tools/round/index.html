@@ -309,7 +309,7 @@ body.ap-on #pearlStrip,body.ap-on .tplbar .tplpill,body.ap-on .tplbar .cihi-hint
   <span id="alWrap" class="no-print" title="Assistant level: Off = no automatic pearls or template suggestions; Safety = critical and warning pearls only; Full = everything. Manual tools stay available."><span class="mut" style="font-size:12px">Assistant</span><span class="alseg"><button type="button" data-al="1" onclick="alSet(1)">Off</button><button type="button" data-al="2" onclick="alSet(2)">Safety</button><button type="button" data-al="3" onclick="alSet(3)">Full</button></span><span id="alCount" class="mut" style="font-size:11px;opacity:.75"></span><button type="button" id="apBtn" aria-pressed="false" onclick="apToggle()" title="Warnings &amp; Templates window: a separate half-width window with this patient's warnings, suggestions and diagnosis templates. On hides them from this page; Off closes the window.">Warnings window: Off</button></span>
   <button id="pearlBtn" type="button" onclick="pearlOpen()" title="Quick-capture a clinical pearl: compound keyword trigger + pearl + action (stored only in this browser, synced in the OneDrive notebook file)">+ Pearl</button>
   <button id="wfuBtn" type="button" data-wfu style="flex-shrink:0;white-space:nowrap;padding:2px 10px;font-size:12px" title="Report a workflow change or regression as a structured GitHub issue (de-identified only)">Workflow Update</button>
-  <button id="cloudBtn" onclick="cloudClick()" title="Save the notebook to a file in your OneDrive folder">☁ Link OneDrive file</button>
+  <button id="cloudBtn" onclick="cloudClick()" title="Save the notebook to your Google Drive folder (rounding-notebook.json); the local save continues as a fallback">☁ Save to Google Drive</button>
   <button id="mpBtn" type="button" onclick="mpOpen()" style="margin-left:-2px" title="My Pearls: your own personal clinical pearls and reminders, searchable by tool or health issue (stored only in this browser, synced in the OneDrive notebook file)">📌 My Pearls<span id="mpCount" class="mpc" hidden></span></button>
   <a id="gdriveBtn" class="gdlink" href="https://drive.google.com/drive/folders/1bzeFDmIMtNV9EsUMprliFqBcuWTpAvBv" target="_blank" rel="noopener noreferrer" onclick="gdriveNote()" title="Open your Google Drive folder in a new tab">📁 Google Drive</a>
   <details id="adminMenu" class="ddm hdm" style="margin-left:auto"><summary title="MRP Rules, Guide, token / cost counter, Settings / backup, Field Notes">⚙ Admin &amp; Rules ▾</summary><div class="ddp">
@@ -363,14 +363,16 @@ function idb(){return new Promise((ok,bad)=>{const r=indexedDB.open('rounding-no
 async function kv(k,v){try{const db=await idb();return await new Promise((ok,bad)=>{const t=db.transaction('kv',v===undefined?'readonly':'readwrite'),st=t.objectStore('kv');
   const r=v===undefined?st.get(k):(v===null?st.delete(k):st.put(v,k));r.onsuccess=()=>ok(r.result);r.onerror=()=>bad(r.error);});}catch(e){return undefined;}}
 function cloudUI(msg,warn){const b=document.getElementById('cloudBtn'),bar=document.getElementById('cloudBar'),m=document.getElementById('cloudMsg');
-  if(!CAN_FILE){b.textContent='☁ OneDrive: use Edge/Chrome';b.disabled=true;}
+  if(!CAN_FILE){b.textContent='☁ Save to Google Drive';}
   else if(fh&&fhOK){b.textContent='☁ Saved to '+fh.name;b.title='Linked to '+fh.name+' — every change is saved there';}
   else if(fh){b.textContent='☁ Reconnect '+fh.name;b.title='Click to allow saving to your OneDrive file again';}
-  else{b.textContent='☁ Link OneDrive file';}
+  else{b.textContent='☁ Save to Google Drive';}
+  if(gdMsg){b.textContent=gdMsg;b.title='Google Drive folder: rounding-notebook.json. Click to sync now.';}
   const sd=document.getElementById('cloudSide');if(sd)sd.textContent=b.textContent;
   if(m)m.textContent=fh?(fhOK?'Linked: '+fh.name:'Linked to '+fh.name+' — needs reconnecting'):'Not linked';
   if(msg){bar.innerHTML=msg;bar.classList.remove('hidden');bar.style.background=warn?'#fff4d6':'#e6f4ea';bar.style.color=warn?'#8a5a00':'#1e6b3a';}else bar.classList.add('hidden');}
-function cloudClick(){
+function cloudClick(){gdClick();}
+function cloudClickLocal(){
   if(!CAN_FILE){cloudUI('Saving to a OneDrive file needs <b>Microsoft Edge or Google Chrome</b>. In this browser, use Settings / backup → Export backup and save the file to OneDrive instead.',true);return;}
   if(fh&&!fhOK){cloudReconnect();return;}
   const st=fh?`Now saving to <b>${esc(fh.name)}</b>. `:'';
@@ -379,7 +381,7 @@ function cloudClick(){
 function cloudErr(what,e){if(e&&e.name==='AbortError')return;cloudUI(`Could not ${what}: <b>${esc(e&&(e.message||e.name)||e)}</b>. If this keeps happening, open the Rounding notebook on its own page (outside the toolkit) and try again, or use Settings / backup → Export backup. <button class="x" onclick="cloudUI()">✕</button>`,true);}
 function wrap(){return JSON.stringify({app:'rounding-notebook',version:1,savedAt:S.savedAt||Date.now(),data:S,pearls:window.TKClinicalPearls?TKClinicalPearls.getCustom():[],pearlState:window.TKClinicalPearls?TKClinicalPearls.getSyncState():null});}
 function unwrap(txt){const o=JSON.parse(txt);const d=o&&o.app==='rounding-notebook'?o.data:o;if(!d||!Array.isArray(d.patients))throw new Error('not a Rounding notebook file');d.savedAt=d.savedAt||o.savedAt||0;if(o&&(o.pearlState||Array.isArray(o.pearls)))Object.defineProperty(d,'_pearls',{value:o.pearlState||o.pearls,enumerable:false});return d;}
-function cloudSchedule(){if(!fh||!fhOK)return;clearTimeout(fTimer);fTimer=setTimeout(cloudWrite,1200);}
+function cloudSchedule(){gdSchedule();if(!fh||!fhOK)return;clearTimeout(fTimer);fTimer=setTimeout(cloudWrite,1200);}
 async function cloudWrite(){if(!fh||!fhOK||fBusy)return;fBusy=true;try{const w=await fh.createWritable();await w.write(wrap());await w.close();fLastWrite=Date.now();cloudUI();}
   catch(e){fhOK=false;cloudUI('Could not save to <b>'+esc(fh.name)+'</b> ('+esc(e.message||e)+'). Changes are still kept in this browser. <button onclick="cloudReconnect()">Reconnect</button>',true);}finally{fBusy=false;}}
 function adopt(d,why){const st=S.settings;S=d;S.settings=Object.assign(blank().settings,st,d.settings||{});S.patients=(S.patients||[]).map(ensure);
@@ -400,6 +402,48 @@ async function cloudOpen(){if(!CAN_FILE){toast('Use Edge or Chrome for OneDrive 
   catch(e){cloudErr('open the file',e);}}
 async function cloudReconnect(){if(!fh)return;try{if((await fh.requestPermission({mode:'readwrite'}))==='granted'){fhOK=true;await cloudSync();cloudUI();}}catch(e){cloudErr('reconnect',e);}}
 async function cloudUnlink(){fh=null;fhOK=false;await kv('fh',null);cloudUI();toast('Unlinked. The notebook stays in this browser; the OneDrive file is unchanged.');}
+/* ============ Google Drive sync (Drive API v3, drive.file scope, Google Identity Services token client) ============
+   Click the cloud button: sign in once (token kept in memory ~1 h), then rounding-notebook.json in the folder below is PATCHed if it exists, else created (POST).
+   Needs your own OAuth Web client ID (asked once, kept in localStorage tk_gdrive_client_id; this page's origin must be an authorized JavaScript origin).
+   drive.file only sees files this app created, so a rounding-notebook.json made by hand in the folder is not found: the app creates its own.
+   Local save (browser + linked OneDrive file) always continues as the fallback. Never reads or writes rounding-notebook-v1 here. */
+const GD_FOLDER='1bzeFDmIMtNV9EsUMprliFqBcuWTpAvBv',GD_NAME='rounding-notebook.json',GD_SCOPE='https://www.googleapis.com/auth/drive.file',GD_CID='tk_gdrive_client_id',GD_FID='tk_gdrive_file_id';
+let gdTok=null,gdExp=0,gdBusy=false,gdMsg='',gdTimer=null;
+function gdLoad(){return new Promise((ok,bad)=>{if(window.google&&google.accounts&&google.accounts.oauth2)return ok();const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.onload=()=>ok();s.onerror=()=>bad(new Error('Could not load Google sign-in (offline?)'));document.head.appendChild(s);});}
+setTimeout(()=>{if(navigator.onLine)gdLoad().catch(()=>{});},1500);
+function gdToken(interactive){
+  if(gdTok&&Date.now()<gdExp-60000)return Promise.resolve(gdTok);
+  if(!interactive)return Promise.reject(new Error('not signed in'));
+  if(!navigator.onLine)return Promise.reject(new Error('offline'));
+  let id='';try{id=localStorage.getItem(GD_CID)||'';}catch(e){}
+  if(!id){id=(prompt('Paste your Google OAuth Client ID (type: Web application; add this page\'s address as an authorized JavaScript origin). It is kept only in this browser.')||'').trim();if(!id)return Promise.reject(new Error('no Google client ID entered'));try{localStorage.setItem(GD_CID,id);}catch(e){}}
+  return gdLoad().then(()=>new Promise((ok,bad)=>{
+    const tc=google.accounts.oauth2.initTokenClient({client_id:id,scope:GD_SCOPE,
+      callback:r=>{if(r.error)return bad(new Error(r.error_description||r.error));gdTok=r.access_token;gdExp=Date.now()+(r.expires_in||3600)*1000;ok(gdTok);},
+      error_callback:e=>bad(new Error(e&&e.type==='popup_closed'?'sign-in window closed':(e&&(e.message||e.type))||'sign-in failed'))});
+    tc.requestAccessToken();}));}
+async function gdApi(url,opt){const r=await fetch(url,Object.assign({},opt,{headers:Object.assign({Authorization:'Bearer '+gdTok},(opt&&opt.headers)||{})}));
+  if(r.status===401)gdTok=null;
+  if(!r.ok){let m='';try{m=(await r.json()).error.message;}catch(e){}const er=new Error('Drive '+r.status+(m?': '+m:''));er.status=r.status;throw er;}
+  return r.json();}
+async function gdFind(){const q=`name='${GD_NAME}' and '${GD_FOLDER}' in parents and trashed=false`;
+  const j=await gdApi('https://www.googleapis.com/drive/v3/files?spaces=drive&fields=files(id)&pageSize=1&q='+encodeURIComponent(q));return j.files&&j.files[0]?j.files[0].id:'';}
+async function gdSave(interactive){await gdToken(interactive);const body=wrap();let id='';try{id=localStorage.getItem(GD_FID)||'';}catch(e){}
+  const patch=i=>gdApi('https://www.googleapis.com/upload/drive/v3/files/'+i+'?uploadType=media&fields=id',{method:'PATCH',headers:{'Content-Type':'application/json'},body});
+  if(id){try{await patch(id);return id;}catch(e){if(e.status!==404)throw e;id='';}}
+  if(!id)id=await gdFind();
+  if(id){await patch(id);}
+  else{const bd='tkgd'+Date.now();
+    const mp='--'+bd+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify({name:GD_NAME,parents:[GD_FOLDER],mimeType:'application/json'})+'\r\n--'+bd+'\r\nContent-Type: application/json\r\n\r\n'+body+'\r\n--'+bd+'--';
+    id=(await gdApi('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+bd},body:mp})).id;}
+  try{localStorage.setItem(GD_FID,id);}catch(e){}return id;}
+async function gdClick(){if(gdBusy)return;gdBusy=true;gdMsg='☁ Saving to Google Drive…';cloudUI();
+  try{await gdSave(true);gdMsg='Saved to Google Drive';cloudUI();}
+  catch(e){gdMsg='⚠ Google Drive failed';
+    cloudUI(`Google Drive save failed: <b>${esc(e.message||e)}</b>. The notebook is still saved in this browser${fh&&fhOK?' and in <b>'+esc(fh.name)+'</b>':''}. <button onclick="cloudClick()">Retry</button> <button onclick="cloudClickLocal()">OneDrive / local file options…</button> <button class="x" onclick="cloudUI()" title="Close">✕</button>`,true);
+    if(fh&&fhOK)cloudWrite();}
+  finally{gdBusy=false;}}
+function gdSchedule(){if(!gdTok||Date.now()>=gdExp-60000)return;clearTimeout(gdTimer);gdTimer=setTimeout(async()=>{if(gdBusy)return;gdBusy=true;try{await gdSave(false);gdMsg='Saved to Google Drive';}catch(e){gdMsg='⚠ Google Drive sync failed (click to retry)';}finally{gdBusy=false;cloudUI();}},3000);}
 /* Google Drive header link: plain <a target=_blank>; only swaps the yellow OneDrive how-to banner (display only, no storage / sync state touched) */
 function gdriveNote(){const bar=document.getElementById('cloudBar');if(bar&&!bar.classList.contains('hidden')&&/OneDrive notebook file:/.test(bar.textContent))cloudUI('Google Drive folder linked — opens in a new tab <button class="x" onclick="cloudUI()" title="Dismiss">✕</button>');}
 /* My Pearls header button (right of Link OneDrive file): opens the My Pearls tab in the toolkit shell; small count pill when > 0 */
