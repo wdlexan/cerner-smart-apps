@@ -263,6 +263,7 @@ body.ap-on #pearlStrip,body.ap-on .tplbar .tplpill,body.ap-on .tplbar .cihi-hint
 <script src="../../js/test-abbrev.js?v=20261205j"></script>
 <script src="../../js/summary-highlight.js?v=20261212f"></script>
 <script src="../../js/cihi-pearls.js?v=20261204p"></script>
+<script src="../../js/bvshb-summary.js?v=20261219e"></script>
 <script src="../../js/escalation-rules.js?v=20261204a"></script>
 <script src="../../js/escalation-ui.js?v=20261204y"></script>
 <script src="../../js/decline-rules.js?v=20261208d"></script>
@@ -1574,7 +1575,7 @@ function parseNote(text,opts){
   let age='',sex='';if(ageM){age=ageM[1];const s=(ageM[2]||'').toLowerCase();sex=/^(m|male|man|gentleman)$/.test(s)?'M':/^(f|female|woman|lady)$/.test(s)?'F':'';}
   const mo=findMOST(all);let code=mo?mo.level:'';if(!code){if(/full code/i.test(all))code='Full code (MOST not documented)';else if(/\bDNR\b|do not resuscitate/i.test(all))code='DNR (confirm MOST level)';}
   const hpi=j('hpi')||j('pre');
-  const oneLiner=trunc((hpi.match(/^.*?[.!?](\s|$).*?[.!?](\s|$)/)||[hpi])[0],350);
+  let oneLiner=trunc((hpi.match(/^.*?[.!?](\s|$).*?[.!?](\s|$)/)||[hpi])[0],350);
   const pmhxLines=(sec.pmhx||[]).map(x=>x.replace(/^[-•*\d.)\s]+/,'').trim()).filter(Boolean);
   const apLines=(sec.ap||[]);
   let problems=problemsFromAP(apLines,j('ap'));
@@ -1588,7 +1589,7 @@ function parseNote(text,opts){
   {const cp=typeof curP==='function'?curP():null,dt=(cp&&cp.admitDate)||todayStr(),gr=cp?gasRowsFor(cp,all,dt,'',false):(window.TKLabHandoff?TKLabHandoff.gasLabRows(all,dt,''):[]);
     if(gr.length&&!labs.some(l=>GAS_NAME.test(String(l.name))))gr.forEach(r=>labs.push(r));}   /* VBG / ABG pH, pCO2, HCO3 from the admission note */
   {const g=admGfr(all,(sec.inv||[]).join('\n'));if(g&&!labs.some(l=>/gfr/i.test(l.name)))labs.push({name:'eGFR',value:g.value,unit:'mL/min/1.73m2',flag:g.num<60?'Low':'',date:((typeof curP==='function'&&curP())||{}).admitDate||todayStr(),time:'',src:'note'});}
-  const summary=[
+  let summary=[
     j('cc')&&('Reason for admission: '+trunc(j('cc'),200)),
     hpi&&('HPI: '+trunc(hpi,700)),
     pmhxLines.length&&('PMHx: '+trunc(pmhxLines.join('; '),500)),
@@ -1600,6 +1601,8 @@ function parseNote(text,opts){
     problems.length&&('Impression / plan:\n'+problems.map(p=>'- '+p.text+(p.plan?' — '+p.plan:'')).join('\n')),
     apAdminLines(apLines).length&&('Disposition / length of stay:\n'+apAdminLines(apLines).map(l=>'- '+l).join('\n'))
   ].filter(Boolean).join('\n');
+  /* a free-text note with no recognised headings (e.g. a Hospital at Home update) used to come back as "HPI: <raw prose>": make B.V.S.H.B. bullets instead (js/bvshb-summary.js); the raw note itself stays in p.admission.raw */
+  if(window.BVSHB&&!['hpi','pmhx','meds','inv','cc','pl'].some(k=>(sec[k]||[]).some(x=>String(x).trim()))){const bv=BVSHB.summarize(all);if(bv.text){summary=bv.text;if(bv.oneLiner)oneLiner=trunc(bv.oneLiner,350);}}
   if(window.SOAP&&SOAP.tagPoa)problems.forEach(x=>{if(x&&x.text)x.text=SOAP.tagPoa(x.text);});   // CIHI: admission / baseline abnormalities carry [POA - Type 1]
   return {age,sex,code,oneLiner,summary,problems,abx,meds,labs,allergies:trunc(j('allergies'),150),cc:trunc(j('cc'),150),found:Object.keys(sec).filter(k=>k!=='pre'&&sec[k].length)};
 }
@@ -3801,7 +3804,7 @@ document.addEventListener('input',e=>onEdit(e,false));
    If summaryHtml no longer matches the plain text (summary changed elsewhere), it is rebuilt with the auto highlights. */
 const shS={color:'hx',mode:false};
 const shEd=()=>document.getElementById('admSum');
-function shHtmlFor(p){const a=p.admission,t=String(a.summary||'');return window.SH?(a.summaryHtml&&SH.plainOf(a.summaryHtml)===t?a.summaryHtml:SH.toHtml(t)):esc(t);}
+function shHtmlFor(p){const a=p.admission,t=String(a.summary||'');const h=window.SH?(a.summaryHtml&&SH.plainOf(a.summaryHtml)===t?a.summaryHtml:SH.toHtml(t)):esc(t);return window.BVSHB?BVSHB.boldHtml(h):h;}   // B.V.S.H.B. headers / problem groups display in bold (saved text stays plain)
 function shBar(){if(alLevel()<3)return '';const sw=[['hx','Yellow — key history / high-risk meds'],['abn','Red — abnormal vitals, exam, labs'],['concern','Blue — concern / pending / rule-out']];
   return `<span class="shbar" onmousedown="event.preventDefault()">${sw.map(s=>`<button type="button" class="shsw${shS.color===s[0]?' on':''}" data-shc="${s[0]}" style="background:${SH.COLORS[s[0]]}" title="${s[1]}" aria-label="${s[1]}" onclick="shColor('${s[0]}')"></button>`).join('')}
     <button type="button" onclick="shToggle()" title="Highlight the selected text in the chosen colour; if it is already highlighted, remove the highlight">Highlight / Unhighlight</button>
