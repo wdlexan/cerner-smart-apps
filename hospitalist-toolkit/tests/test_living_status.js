@@ -30,5 +30,5 @@ assert.strictEqual(LS.sync({baseline:{living:'With spouse/partner'},admission:{}
 const h=require('fs').readFileSync(__dirname+'/../tools/round/index.html','utf8');
 const k=h.indexOf('function lsChip');const seg=h.slice(k,h.indexOf('/* ---- Family update check',k));
 assert(/chip\?'<div>'\+chip\+'<\/div>':'<span class="flag amb"/.test(seg));
-assert(/LS\.sync\)/.test(h)||/forEach\(LS\.sync\)/.test(h));
+assert(/LivingStatus\.sync\(p\)/.test(h));
 console.log('living-status ok');

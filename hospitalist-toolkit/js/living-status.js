@@ -1,4 +1,4 @@
-/* Marital / living-situation chip for the patient-list Contact column (classic script, no DOM: window.LS + module.exports).
+/* Marital / living-situation chip for the patient-list Contact column (classic script, no DOM: window.LivingStatus + module.exports).
    LS.parse(text) -> {label, snippet} | null. Order: facility > lives alone > spouse/married/partner > family; negated or ex-partner mentions are skipped.
    LS.sync(p) stores p.livingSituation = {label, snippet, src, manual} (persisted with the patient: localStorage, JSON export, Google Drive);
    `manual` (typed by the user) always wins and is never overwritten by the parser. Keyword rules are unverified decision support. */
@@ -58,5 +58,5 @@
     if (s.label) return { label: s.label, tip: '"' + s.snippet + '"' + (s.src === "admission" ? " — admission note" : " — Baseline & Social"), manual: false };
     return null;
   };
-  root.LS = LS; if (typeof module !== "undefined" && module.exports) module.exports = LS;
+  root.LivingStatus = LS; if (typeof module !== "undefined" && module.exports) module.exports = LS;
 })(typeof window !== "undefined" ? window : globalThis);
