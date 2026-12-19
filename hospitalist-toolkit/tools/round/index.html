@@ -312,6 +312,7 @@ body.ap-on #pearlStrip,body.ap-on .tplbar .tplpill,body.ap-on .tplbar .cihi-hint
   <button id="wfuBtn" type="button" data-wfu style="flex-shrink:0;white-space:nowrap;padding:2px 10px;font-size:12px" title="Report a workflow change or regression as a structured GitHub issue (de-identified only)">Workflow Update</button>
   <button id="cloudBtn" onclick="cloudClick()" title="Save the notebook to your Google Drive folder (rounding-notebook.json); the local save continues as a fallback">☁ Save to Google Drive</button>
   <button id="mpBtn" type="button" onclick="mpOpen()" style="margin-left:-2px" title="My Pearls: your own personal clinical pearls and reminders, searchable by tool or health issue (stored only in this browser, synced in the OneDrive notebook file)">📌 My Pearls<span id="mpCount" class="mpc" hidden></span></button>
+  <button id="gdPickBtn" type="button" onclick="gdPick()" title="Load a rounding notebook JSON from your Google Drive folder “hospitalist toolkit rounding” (e.g. round dec 19.json); later saves update that file">📂 Load from Drive</button>
   <a id="gdriveBtn" class="gdlink" href="https://drive.google.com/drive/folders/1bzeFDmIMtNV9EsUMprliFqBcuWTpAvBv" target="_blank" rel="noopener noreferrer" onclick="gdriveNote()" title="Open your Google Drive folder in a new tab">📁 Google Drive</a>
   <details id="adminMenu" class="ddm hdm" style="margin-left:auto"><summary title="MRP Rules, Guide, token / cost counter, Settings / backup, Field Notes">⚙ Admin &amp; Rules ▾</summary><div class="ddp">
   <button id="fnBtn" class="hidden" onclick="fnOpen()" title="Private preceptor field notes (stored only in this browser)">Field Notes</button>
@@ -368,7 +369,7 @@ function cloudUI(msg,warn){const b=document.getElementById('cloudBtn'),bar=docum
   else if(fh&&fhOK){b.textContent='☁ Saved to '+fh.name;b.title='Linked to '+fh.name+' — every change is saved there';}
   else if(fh){b.textContent='☁ Reconnect '+fh.name;b.title='Click to allow saving to your OneDrive file again';}
   else{b.textContent='☁ Save to Google Drive';}
-  if(gdMsg){b.textContent=gdMsg;b.title='Google Drive folder: rounding-notebook.json. Click to sync now.';}
+  if(gdMsg){b.textContent=gdMsg;b.title='Google Drive folder “hospitalist toolkit rounding”. Click to sync now.';}
   const sd=document.getElementById('cloudSide');if(sd)sd.textContent=b.textContent;
   if(m)m.textContent=fh?(fhOK?'Linked: '+fh.name:'Linked to '+fh.name+' — needs reconnecting'):'Not linked';
   if(msg){bar.innerHTML=msg;bar.classList.remove('hidden');bar.style.background=warn?'#fff4d6':'#e6f4ea';bar.style.color=warn?'#8a5a00':'#1e6b3a';}else bar.classList.add('hidden');}
@@ -403,13 +404,14 @@ async function cloudOpen(){if(!CAN_FILE){toast('Use Edge or Chrome for OneDrive 
   catch(e){cloudErr('open the file',e);}}
 async function cloudReconnect(){if(!fh)return;try{if((await fh.requestPermission({mode:'readwrite'}))==='granted'){fhOK=true;await cloudSync();cloudUI();}}catch(e){cloudErr('reconnect',e);}}
 async function cloudUnlink(){fh=null;fhOK=false;await kv('fh',null);cloudUI();toast('Unlinked. The notebook stays in this browser; the OneDrive file is unchanged.');}
-/* ============ Google Drive sync (Drive API v3, drive.file scope, Google Identity Services token client) ============
-   Click the cloud button: sign in once (token kept in memory ~1 h), then rounding-notebook.json in the folder below is PATCHed if it exists, else created (POST).
+/* ============ Google Drive sync (Drive API v3, Google Identity Services token client) ============
+   Folder "hospitalist toolkit rounding" (GD_FOLDER). Click the cloud button: sign in once (token kept in memory ~1 h), then the linked notebook file in that folder is PATCHed in place (id kept in
+   localStorage tk_gdrive_file_id / name tk_gdrive_file_name); with no linked file, rounding-notebook.json is looked up by name in the folder (PATCH if found, else created with parents:[GD_FOLDER]).
+   Scope = full "drive" so a file made by hand in the folder (e.g. "round dec 19.json") can be found, listed and loaded ("📂 Load from Drive"); drive.file would only see files this page created.
    Needs your own OAuth Web client ID (asked once, kept in localStorage tk_gdrive_client_id; this page's origin must be an authorized JavaScript origin).
-   drive.file only sees files this app created, so a rounding-notebook.json made by hand in the folder is not found: the app creates its own.
-   Local save (browser + linked OneDrive file) always continues as the fallback. Never reads or writes rounding-notebook-v1 here. */
-const GD_FOLDER='1bzeFDmIMtNV9EsUMprliFqBcuWTpAvBv',GD_NAME='rounding-notebook.json',GD_SCOPE='https://www.googleapis.com/auth/drive.file',GD_CID='tk_gdrive_client_id',GD_FID='tk_gdrive_file_id';
-let gdTok=null,gdExp=0,gdBusy=false,gdMsg='',gdTimer=null;
+   Local save (browser localStorage + linked OneDrive file) and Export / Import backup are never touched: Drive is an extra copy and never reads or writes rounding-notebook-v1 except on an explicit Load. */
+const GD_FOLDER='1bzeFDmIMtNV9EsUMprliFqBcuWTpAvBv',GD_FOLDER_NAME='hospitalist toolkit rounding',GD_NAME='rounding-notebook.json',GD_SCOPE='https://www.googleapis.com/auth/drive',GD_CID='tk_gdrive_client_id',GD_FID='tk_gdrive_file_id',GD_FNAME='tk_gdrive_file_name';
+let gdTok=null,gdExp=0,gdBusy=false,gdMsg='',gdTimer=null,gdFiles=[];
 function gdLoad(){return new Promise((ok,bad)=>{if(window.google&&google.accounts&&google.accounts.oauth2)return ok();const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.onload=()=>ok();s.onerror=()=>bad(new Error('Could not load Google sign-in (offline?)'));document.head.appendChild(s);});}
 setTimeout(()=>{if(navigator.onLine)gdLoad().catch(()=>{});},1500);
 function gdToken(interactive){
@@ -424,27 +426,57 @@ function gdToken(interactive){
       error_callback:e=>bad(new Error(e&&e.type==='popup_closed'?'sign-in window closed':(e&&(e.message||e.type))||'sign-in failed'))});
     tc.requestAccessToken();}));}
 async function gdApi(url,opt){const r=await fetch(url,Object.assign({},opt,{headers:Object.assign({Authorization:'Bearer '+gdTok},(opt&&opt.headers)||{})}));
-  if(r.status===401)gdTok=null;
+  if(r.status===401){gdTok=null;gdExp=0;}
   if(!r.ok){let m='';try{m=(await r.json()).error.message;}catch(e){}const er=new Error('Drive '+r.status+(m?': '+m:''));er.status=r.status;throw er;}
   return r.json();}
-async function gdFind(){const q=`name='${GD_NAME}' and '${GD_FOLDER}' in parents and trashed=false`;
-  const j=await gdApi('https://www.googleapis.com/drive/v3/files?spaces=drive&fields=files(id)&pageSize=1&q='+encodeURIComponent(q));return j.files&&j.files[0]?j.files[0].id:'';}
-async function gdSave(interactive){await gdToken(interactive);const body=wrap();let id='';try{id=localStorage.getItem(GD_FID)||'';}catch(e){}
-  const patch=i=>gdApi('https://www.googleapis.com/upload/drive/v3/files/'+i+'?uploadType=media&fields=id',{method:'PATCH',headers:{'Content-Type':'application/json'},body});
-  if(id){try{await patch(id);return id;}catch(e){if(e.status!==404)throw e;id='';}}
-  if(!id)id=await gdFind();
-  if(id){await patch(id);}
-  else{const bd='tkgd'+Date.now();
-    const mp='--'+bd+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify({name:GD_NAME,parents:[GD_FOLDER],mimeType:'application/json'})+'\r\n--'+bd+'\r\nContent-Type: application/json\r\n\r\n'+body+'\r\n--'+bd+'--';
-    id=(await gdApi('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+bd},body:mp})).id;}
-  try{localStorage.setItem(GD_FID,id);}catch(e){}return id;}
+/* plain-language reason for the status bar */
+function gdExplain(e){const st=e&&e.status,m=String((e&&e.message)||e||'');
+  if(st===401)return 'Google sign-in expired — click the cloud button to sign in again.';
+  if(st===403)return 'Google Drive refused access to the folder “'+GD_FOLDER_NAME+'” ('+GD_FOLDER+'). Sign in with the Google account that owns or can edit it, and allow Drive access.';
+  if(st===404)return 'The folder “'+GD_FOLDER_NAME+'” ('+GD_FOLDER+') or the linked file was not found or is not accessible with this Google account.';
+  return m;}
+const gdWhen=()=>new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+/* a rounding notebook JSON in the folder: the linked name first, else rounding-notebook.json (the newest one when several) */
+async function gdFind(name){const q=`name='${String(name||GD_NAME).replace(/'/g,"\\'")}' and '${GD_FOLDER}' in parents and trashed=false`;
+  const j=await gdApi('https://www.googleapis.com/drive/v3/files?spaces=drive&supportsAllDrives=true&includeItemsFromAllDrives=true&orderBy=modifiedTime%20desc&fields=files(id,name)&pageSize=1&q='+encodeURIComponent(q));return j.files&&j.files[0]?j.files[0]:null;}
+/* PATCH the linked file / create in the folder; returns {id,name,created} */
+async function gdSave(interactive){await gdToken(interactive);const body=wrap();let id='',nm='';try{id=localStorage.getItem(GD_FID)||'';nm=localStorage.getItem(GD_FNAME)||'';}catch(e){}
+  const patch=(i)=>gdApi('https://www.googleapis.com/upload/drive/v3/files/'+i+'?uploadType=media&supportsAllDrives=true&fields=id,name',{method:'PATCH',headers:{'Content-Type':'application/json'},body});
+  let f=null,created=false;
+  if(id){try{f=await patch(id);}catch(e){if(e.status!==404)throw e;id='';}}
+  if(!f){const hit=await gdFind(nm||GD_NAME);if(hit)f=await patch(hit.id);}
+  if(!f){const bd='tkgd'+Date.now();created=true;
+    const mp='--'+bd+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify({name:nm||GD_NAME,parents:[GD_FOLDER],mimeType:'application/json'})+'\r\n--'+bd+'\r\nContent-Type: application/json\r\n\r\n'+body+'\r\n--'+bd+'--';
+    f=await gdApi('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&supportsAllDrives=true&fields=id,name',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+bd},body:mp});}
+  try{localStorage.setItem(GD_FID,f.id);localStorage.setItem(GD_FNAME,f.name||nm||GD_NAME);}catch(e){}
+  return {id:f.id,name:f.name||nm||GD_NAME,created};}
+const gdOkMsg=r=>'Saved to Drive: '+GD_FOLDER_NAME+' / '+r.name+' ('+gdWhen()+')';
 async function gdClick(){if(gdBusy)return;gdBusy=true;gdMsg='☁ Saving to Google Drive…';cloudUI();
-  try{await gdSave(true);gdMsg='Saved to Google Drive';cloudUI();}
+  try{const r=await gdSave(true);gdMsg=gdOkMsg(r);cloudUI(`${esc(gdMsg)}${r.created?' (new file created)':''} <button onclick="gdPick()">📂 Load another file from this folder…</button> <button class="x" onclick="cloudUI()" title="Close">✕</button>`);}
   catch(e){gdMsg='⚠ Google Drive failed';
-    cloudUI(`Google Drive save failed: <b>${esc(e.message||e)}</b>. The notebook is still saved in this browser${fh&&fhOK?' and in <b>'+esc(fh.name)+'</b>':''}. <button onclick="cloudClick()">Retry</button> <button onclick="cloudClickLocal()">OneDrive / local file options…</button> <button class="x" onclick="cloudUI()" title="Close">✕</button>`,true);
+    cloudUI(`Google Drive save failed: <b>${esc(gdExplain(e))}</b> The notebook is still saved in this browser${fh&&fhOK?' and in <b>'+esc(fh.name)+'</b>':''}. <button onclick="cloudClick()">Retry</button> <button onclick="cloudClickLocal()">OneDrive / local file options…</button> <button class="x" onclick="cloudUI()" title="Close">✕</button>`,true);
     if(fh&&fhOK)cloudWrite();}
   finally{gdBusy=false;}}
-function gdSchedule(){if(!gdTok||Date.now()>=gdExp-60000)return;clearTimeout(gdTimer);gdTimer=setTimeout(async()=>{if(gdBusy)return;gdBusy=true;try{await gdSave(false);gdMsg='Saved to Google Drive';}catch(e){gdMsg='⚠ Google Drive sync failed (click to retry)';}finally{gdBusy=false;cloudUI();}},3000);}
+function gdSchedule(){if(!gdTok||Date.now()>=gdExp-60000)return;clearTimeout(gdTimer);gdTimer=setTimeout(async()=>{if(gdBusy)return;gdBusy=true;try{const r=await gdSave(false);gdMsg=gdOkMsg(r);}catch(e){gdMsg=e&&e.status===401?'⚠ Google sign-in expired (click to sign in)':'⚠ Google Drive sync failed (click to retry)';}finally{gdBusy=false;cloudUI();}},3000);}
+/* pick an existing rounding JSON from the folder (e.g. "round dec 19.json"), load it and link it, so the next saves update that same file */
+async function gdPick(){if(gdBusy)return;gdBusy=true;
+  try{await gdToken(true);const q=`'${GD_FOLDER}' in parents and trashed=false and (mimeType='application/json' or name contains '.json')`;
+    const j=await gdApi('https://www.googleapis.com/drive/v3/files?spaces=drive&supportsAllDrives=true&includeItemsFromAllDrives=true&orderBy=modifiedTime%20desc&fields=files(id,name,modifiedTime)&pageSize=50&q='+encodeURIComponent(q));
+    gdFiles=j.files||[];let linked='';try{linked=localStorage.getItem(GD_FID)||'';}catch(e){}
+    cloudUI(gdFiles.length?`<b>${esc(GD_FOLDER_NAME)}</b> — choose a notebook file to load (it replaces what is in this browser; a copy is kept):<div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:4px">${gdFiles.map((f,i)=>`<button onclick="gdLoadFile(${i})">${f.id===linked?'🔗 ':''}${esc(f.name)} <span class="mut">${esc(new Date(f.modifiedTime).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))}</span></button>`).join('')}</div> <button class="x" onclick="cloudUI()" title="Close">✕</button>`
+      :`No .json files in <b>${esc(GD_FOLDER_NAME)}</b> yet — click the cloud button to save the notebook there. <button class="x" onclick="cloudUI()" title="Close">✕</button>`);}
+  catch(e){cloudUI(`Could not list the Drive folder: <b>${esc(gdExplain(e))}</b> <button onclick="gdPick()">Retry</button> <button class="x" onclick="cloudUI()" title="Close">✕</button>`,true);}
+  finally{gdBusy=false;}}
+async function gdLoadFile(i){const f=gdFiles[i];if(!f||gdBusy)return;
+  if(!confirm('Load “'+f.name+'” from Google Drive? It replaces the notebook in this browser (a copy of the current one is kept as a backup).'))return;gdBusy=true;
+  try{await gdToken(true);const r=await fetch('https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(f.id)+'?alt=media&supportsAllDrives=true',{headers:{Authorization:'Bearer '+gdTok}});
+    if(!r.ok){const er=new Error('Drive '+r.status);er.status=r.status;if(r.status===401){gdTok=null;gdExp=0;}throw er;}
+    const d=unwrap(await r.text());try{localStorage.setItem(KEY+'-before-open',JSON.stringify(S));}catch(e){}
+    pearlMerge(d);adopt(d,'Loaded '+f.name+' from Drive ('+d.patients.length+' patients).');
+    try{localStorage.setItem(GD_FID,f.id);localStorage.setItem(GD_FNAME,f.name);}catch(e){}
+    gdMsg='Linked to Drive: '+GD_FOLDER_NAME+' / '+f.name;cloudUI(esc(gdMsg)+' — later saves update this file. <button class="x" onclick="cloudUI()" title="Close">✕</button>');}
+  catch(e){cloudUI(`Could not load that file: <b>${esc(e&&e.status?gdExplain(e):(e&&e.message)||e)}</b> <button class="x" onclick="cloudUI()" title="Close">✕</button>`,true);}
+  finally{gdBusy=false;}}
 /* Google Drive header link: plain <a target=_blank>; only swaps the yellow OneDrive how-to banner (display only, no storage / sync state touched) */
 function gdriveNote(){const bar=document.getElementById('cloudBar');if(bar&&!bar.classList.contains('hidden')&&/OneDrive notebook file:/.test(bar.textContent))cloudUI('Google Drive folder linked — opens in a new tab <button class="x" onclick="cloudUI()" title="Dismiss">✕</button>');}
 /* My Pearls header button (right of Link OneDrive file): opens the My Pearls tab in the toolkit shell; small count pill when > 0 */
