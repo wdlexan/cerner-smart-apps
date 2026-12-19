@@ -21,7 +21,7 @@
     { id: "afib", label: "Atrial fibrillation", w: 1, re: /\b(?:a-?fib|atrial fibrillation|atrial flutter|afib)\b/ }
   ];
   CMG.INTERV = [
-    { id: "niv", label: "BiPAP / NIV", re: /\b(?:bipap|bi-pap|niv|non-?invasive ventilation|cpap)\b/ },
+    { id: "niv", label: "BiPAP / NIV", re: /\b(?:bipap|bi-pap|bpap|bi-?level|niv|non-?invasive ventilation)\b/ },
     { id: "prbc", label: "Transfusion / pRBC", re: /\b(?:prbcs?|transfus\w+|units? of (?:red cells|blood)|red cell transfusion)\b/ },
     { id: "hd", label: "Dialysis / CRRT", re: /\b(?:dialysis|hemodialysis|crrt|cvvh\w*|hemodiafiltration|\bhd\b started)\b/ },
     { id: "endo", label: "Endoscopy", re: /\b(?:egd|endoscopy|colonoscopy|gastroscopy|esophagogastroduodenoscopy|ercp|sigmoidoscopy)\b/ },

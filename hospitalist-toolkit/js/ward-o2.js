@@ -19,7 +19,7 @@
   var BLANK = "[__]";
   var RT_ESCALATE_NP = 6;           /* nasal prongs at or above this flow (L/min) suggests RT */
 
-  function blank() { return { mode: "", lpm: "", venturi: "", flow: "", fio2: "", ipap: "", epap: "", bfio2: "", bmode: "Continuous", trach: "", target: "", targetSet: false }; }
+  function blank() { return { mode: "", lpm: "", venturi: "", flow: "", fio2: "", ipap: "", epap: "", bdev: "", bfio2: "", bmode: "Continuous", trach: "", target: "", targetSet: false }; }
   function num(v) { if (v === "" || v == null) return null; var n = parseFloat(v); return isNaN(n) ? null : n; }
   function val(v, unit) { var n = num(v); return n == null ? BLANK + (unit ? " " + unit : "") : n + (unit ? " " + unit : ""); }
   function clean(t) { t = String(t == null ? "" : t); for (var i = 0; i < 3; i++) t = t.replace(/\s*\([^()]*\)/g, ""); return t.replace(/(^|[;:.]\s+)treat(?:ment)?\s*:\s*/gi, "$1").replace(/[()]/g, "").replace(/\s{2,}/g, " ").trim(); }
@@ -38,7 +38,9 @@
     if (m === "hfnc") return "High-flow nasal cannula " + val(o.flow, "L/min") + ", FiO2 " + (num(o.fio2) == null ? BLANK : num(o.fio2)) + "%";
     if (m === "bipap") {
       var ip = num(o.ipap), ep = num(o.epap), s;
-      if (ip != null && ep != null && ip !== ep) s = "BiPAP IPAP " + ip + " / EPAP " + ep + " cm H2O";
+      if (o.bdev === "cpap" && !(ip != null && ep != null && ip !== ep)) s = "CPAP " + val(ep != null ? o.epap : o.ipap, "cm H2O");   /* the source said CPAP: never print BiPAP */
+      else if (o.bdev === "bipap") s = "BiPAP IPAP " + val(o.ipap, "cm H2O").replace(" cm H2O", "") + " / EPAP " + val(o.epap, "cm H2O");
+      else if (ip != null && ep != null && ip !== ep) s = "BiPAP IPAP " + ip + " / EPAP " + ep + " cm H2O";
       else if (ip == null && ep != null) s = "CPAP " + ep + " cm H2O";
       else if (ep == null && ip != null) s = "CPAP " + ip + " cm H2O";
       else if (ip != null && ip === ep) s = "CPAP " + ip + " cm H2O";
@@ -162,7 +164,7 @@
     if (m === "simple") return n(o.lpm) != null ? "Mask " + n(o.lpm) + "L" : "Mask";
     if (m === "nrb") return "NRB";
     if (m === "hfnc") return n(o.flow) != null ? "HFNC " + n(o.flow) + "L" : "HFNC";
-    if (m === "bipap") { var ip = n(o.ipap), ep = n(o.epap); return (ip != null && ep != null && ip !== ep) || (ip == null && ep == null) ? "BiPAP" : "CPAP"; }
+    if (m === "bipap") { var ip = n(o.ipap), ep = n(o.epap), two = ip != null && ep != null && ip !== ep; if (o.bdev === "cpap" && !two) return "CPAP"; if (o.bdev === "bipap") return "BiPAP"; return (ip != null && ep != null && ip !== ep) || (ip == null && ep == null) ? "BiPAP" : "CPAP"; }
     if (m === "trach") return "Trach";
     return "";
   }

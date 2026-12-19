@@ -67,6 +67,21 @@
      "SpO2 93% on 6 L/min nasal prongs" gives np 6; "on 28% Venturi mask" gives venturi 28; "HFNC 40 L/min FiO2 60%"; "BiPAP 14/6 FiO2 40% overnight". Weaned off, no, or a plan to escalate is skipped. */
   const O2_NEG = /\b(?:no|not|off|without|w\/o|weaned off|d\/c'?d?|discontinued|stopped|trial of|consider\w*|may need|might need|if (?:needs?|requires?)|possible|will need|plan(?:ned)? (?:for|to)|wean\w* (?:to|towards?)|goal of|escalat\w+ to)\b[^.\n;,]{0,22}$/i;
   RW.VENTURI_SET = [24, 28, 31, 35, 40, 60];
+  /* CPAP and BiPAP are different devices: never swap one for the other. cpap / continuous positive airway pressure -> 'cpap'; bipap / bpap / bilevel / bi-level -> 'bipap'; bare NIV -> 'bipap' (the generic NIV default) */
+  RW.pap = function (word) { const w = String(word || "").toLowerCase().replace(/\s+/g, " "); if (/^(?:cpap|continuous positive airway pressure)$/.test(w)) return "cpap"; if (/^(?:bipap|bpap|bi-?level|bilevel|niv)$/.test(w)) return "bipap"; return ""; };
+  RW.CPAP_NONCOMP = /\b(?:non-?compliant|not\s+(?:compliant|using|wearing|tolerating|adherent)|refus(?:es|ed|ing)|declin(?:es|ed|ing)|does\s?n[o']?t\s+(?:use|wear)|no\s+(?:longer\s+)?(?:CPAP|BiPAP)|(?:CPAP|BiPAP)\s+(?:intoleran\w+|non-?adheren\w+))/i;
+  /* OSA / CPAP wording in one clause -> "OSA (noncompliant with CPAP)" | "OSA on CPAP" | "" ("on CPAP" only when use is stated with no negation / noncompliance) */
+  RW.osaCpap = function (text) {
+    const parts = String(text || "").replace(/[\u00A0\u2000-\u200A\u202F]/g, " ").split(/[.\n;]/);
+    for (const c of parts) {
+      if (!/\b(?:OSA|obstructive sleep apn(?:o)?ea|sleep apn(?:o)?ea)\b/i.test(c) && !/\b(?:CPAP|continuous positive airway pressure)\b/i.test(c)) continue;
+      const m = c.match(/\b(?:CPAP|continuous positive airway pressure)\b/i); if (!m) continue;
+      if (RW.CPAP_NONCOMP.test(c)) return "OSA (noncompliant with CPAP)";
+      if (/\b(?:on|using|uses|wears?|compliant with|adherent to|nightly)\b/i.test(c)) return "OSA on CPAP";
+      return "OSA (CPAP)";
+    }
+    return "";
+  };
   RW.o2Detail = function (text) {
     const t = String(text || ""); if (!t.trim()) return null; const c = [];
     const near = (idx, len, re, before) => { const w = t.slice(Math.max(0, idx - (before || 0)), idx + len + 70).split(/[.\n;]/)[0]; return w.match(re); };
@@ -81,12 +96,13 @@
     while ((m = g.exec(t))) { const f = near(m.index, m[0].length, /(\d{1,2})\s*(?:L|lpm|litres?|liters?)\b/i, 16); push(m.index, m[0].length, { mode: "nrb", lpm: f ? String(+f[1]) : "" }); }
     g = /\b(?:HFNC|HFO|high[- ]?flow(?:\s*(?:nasal\s*cannula|nasal\s*prongs|oxygen|O2))?|optiflow|airvo)\b/gi;
     while ((m = g.exec(t))) { const fl = near(m.index, m[0].length, /(\d{2,3})\s*(?:L|lpm|litres?|liters?)\b/i), fi = near(m.index, m[0].length, /FiO2\s*[:=]?\s*(\d{2,3})\s*%?|(\d{2,3})\s*%/i); push(m.index, m[0].length, { mode: "hfnc", flow: fl ? String(+fl[1]) : "", fio2: fi ? String(+(fi[1] || fi[2])) : "" }); }
-    g = /\b(?:BiPAP|bi-?level|CPAP|NIV)\b/gi;
-    while ((m = g.exec(t))) { const w = t.slice(m.index, m.index + 90).split(/[.\n;]/)[0], ip = w.match(/IPAP\s*[:=]?\s*(\d{1,2})/i), ep = w.match(/EPAP\s*[:=]?\s*(\d{1,2})/i), sl = w.match(/\b(\d{1,2})\s*\/\s*(\d{1,2})\b(?!\s*\d)/), cp = w.match(/(\d{1,2})\s*(?:cm\s*H2O|cmH2O|cm)\b/i), fi = w.match(/FiO2\s*[:=]?\s*(\d{2,3})\s*%?|(\d{2,3})\s*%/i);
-      const o = { mode: "bipap", ipap: "", epap: "", fio2: fi ? String(+(fi[1] || fi[2])) : "", bmode: /\b(?:nocturnal|overnight|at night|nightly|qhs)\b/i.test(t.slice(Math.max(0, m.index - 30), m.index + 120)) ? "Nocturnal" : "Continuous" };
+    g = /\b(?:BiPAP|bpap|bi-?level|CPAP|continuous positive airway pressure|NIV)\b/gi;
+    while ((m = g.exec(t))) { const pre = t.slice(Math.max(0, m.index - 40), m.index).split(/[.\n;]/).pop(), post = t.slice(m.index + m[0].length, m.index + m[0].length + 25).split(/[.\n;]/)[0]; if (RW.CPAP_NONCOMP.test(pre + " " + m[0] + " " + post)) continue; /* noncompliant / refuses / not using: not a current device */
+      const w = t.slice(m.index, m.index + 90).split(/[.\n;]/)[0], ip = w.match(/IPAP\s*[:=]?\s*(\d{1,2})/i), ep = w.match(/EPAP\s*[:=]?\s*(\d{1,2})/i), sl = w.match(/\b(\d{1,2})\s*\/\s*(\d{1,2})\b(?!\s*\d)/), cp = w.match(/(\d{1,2})\s*(?:cm\s*H2O|cmH2O|cm)\b/i), fi = w.match(/FiO2\s*[:=]?\s*(\d{2,3})\s*%?|(\d{2,3})\s*%/i);
+      const o = { mode: "bipap", bdev: RW.pap(m[0]), ipap: "", epap: "", fio2: fi ? String(+(fi[1] || fi[2])) : "", bmode: /\b(?:nocturnal|overnight|at night|nightly|qhs)\b/i.test(t.slice(Math.max(0, m.index - 30), m.index + 120)) ? "Nocturnal" : "Continuous" };
       if (ip) o.ipap = String(+ip[1]); if (ep) o.epap = String(+ep[1]);
       if (!ip && !ep && sl && +sl[1] > +sl[2] && +sl[1] <= 40) { o.ipap = String(+sl[1]); o.epap = String(+sl[2]); }
-      if (!o.epap && !o.ipap && cp && /cpap/i.test(m[0])) o.epap = String(+cp[1]);
+      if (!o.epap && !o.ipap && cp && o.bdev === "cpap") o.epap = String(+cp[1]);
       push(m.index, m[0].length, o); }
     g = /\b(?:simple\s*(?:face\s*)?mask|face\s*mask|facemask|oxygen mask|O2 mask)\b/gi;
     while ((m = g.exec(t))) { if (/(?:venturi|venti|rebreather|NRB)\s*$/i.test(t.slice(Math.max(0, m.index - 16), m.index)) || c.some((x) => x.mode === "venturi" && x.idx <= m.index && x.end >= m.index - 4)) continue; const f = near(m.index, m[0].length, /(\d{1,2})\s*(?:L|lpm|litres?|liters?)\b/i, 16); push(m.index, m[0].length, { mode: "simple", lpm: f ? String(+f[1]) : "" }); }
