@@ -474,7 +474,7 @@ function toast(m){let t=document.getElementById('toast');if(!t){t=document.creat
 function firstSentence(t,max=220){t=String(t||'').replace(/^\s*(S|O|A|P|A\/P|A&P)\s*:\s*/i,'').replace(/\s+/g,' ').trim();if(!t)return '';const m=t.match(/^.*?[.!?](\s|$)/);let s=(m?m[0]:t).trim();if(s.length>max)s=s.slice(0,max-1)+'…';return s;}
 function trunc(t,n){t=String(t||'').replace(/\s+/g,' ').trim();return t.length>n?t.slice(0,n-1)+'…':t;}
 
-function template(){return {id:uid(),name:'',room:'',mrn:'',age:'',sex:'',dob:'',phn:'',address:'',phone:'',cell:'',admitDate:todayStr(),reason:'',status:'active',
+function template(){return {id:uid(),name:'',room:'',hahAdmitDate:'',mrn:'',age:'',sex:'',dob:'',phn:'',address:'',phone:'',cell:'',admitDate:todayStr(),reason:'',status:'active',
   admission:{raw:'',oneLiner:'',summary:'',problems:[],detected:null,meds:[],medsRaw:''},labs:[],labsRaw:'',labsAbnOnly:false,
   basics:{code:'',allergies:'',vte:'',diet:'',mobility:'',mobilityNote:'',isolation:'',contacts:'',fp:'',consultants:'',lines:[],sdmName:'',sdmPhone:'',codeConfirmed:'',familyLog:''},
   baseline:{raw:'',living:'',home:'',care:'',aid:'',adl:'',meds:'',cog:'',falls:'',driving:'',sdoh:{},lang:'',summary:''},tools:[],physio:{note:'',summary:null,auto:'',override:'',short:'',updated:'',summarizedNote:'',todos:[]},autoProb:true,imaging:[],imagingRaw:'',contactRaw:'',imgFilter:'',consults:[],consultRaw:'',notes:[],noteDraft:{date:todayStr(),text:'',course:''},tasks:[],pending:[],abx:[],watch:[],
@@ -1648,6 +1648,7 @@ function summarizeAdmission(){const p=curP();labCtx(p);const raw=p.admission.raw
   const r=parseNote(raw,{fullFallback:true});p.admission.oneLiner=r.oneLiner;p.admission.summary=r.summary;pmhxAutoFill(p);
   if(!p.admission.problems.length){p.admission.problems=r.problems;p.admission.probPills=probPillsFrom(r.problems);}
   const dm=parseDemo(raw);['dob','phn','mrn','address','phone','cell'].forEach(k=>{if(dm[k]&&(!p[k]||(k==='address'&&dm[k].startsWith(p[k])&&dm[k].length>p[k].length)))p[k]=dm[k];});if(!p.age&&p.dob)p.age=ageFrom(p.dob);
+  if(!p.hahAdmitDate){const hd0=hahDateFrom(raw,p.admitDate);if(hd0)p.hahAdmitDate=hd0;}   // manual edits are never overwritten
   if(!p.age&&r.age)p.age=r.age;if(!p.sex&&r.sex)p.sex=r.sex;if(!p.reason&&r.cc)p.reason=r.cc;
   if(dm.name&&!p.name)p.name=dm.name;if(dm.sex&&!p.sex)p.sex=dm.sex;if(dm.age&&!p.age)p.age=dm.age;
   p.basics=p.basics||{};if(!p.basics.isolation&&typeof BS!=='undefined'&&BS.isolation){const iso=BS.isolation(raw);if(iso)p.basics.isolation=iso;}
@@ -2116,13 +2117,13 @@ function renderMain(){
      ${B('room',p.room,'Room','text','','size="7" data-side="1"')} ${B('name',p.name,'Name','text','','size="18" data-side="1"')}
      ${B('mrn',p.mrn,'MRN','text','','size="10"')} ${B('age',p.age,'Age','text','','size="3"')}
      <select data-b="sex">${opt([['','Sex'],'M','F','X'],p.sex)}</select>
-     <label class="mut">Admitted ${B('admitDate',p.admitDate,'','date','','data-side="1"')}</label><button type="button" id="demoBtn" class="sm" onclick="demoToggle()" title="DOB, PHN, address, home phone and cell">Demographics ${DEMO_OPEN?'▾':'▸'}</button>
+     <label class="mut">Admitted ${B('admitDate',p.admitDate,'','date','','data-side="1"')}</label>${isHah(p)||p.hahAdmitDate?`<label class="mut" title="Hospital at Home admission date (filled from the admission note when it is written there; edit freely)">HaH Admit Date ${B('hahAdmitDate',p.hahAdmitDate,'','date','','data-side="1"')}</label><span id="hahHdr">${hahBadge(p,false)}</span>`:''}<button type="button" id="demoBtn" class="sm" onclick="demoToggle()" title="DOB, PHN, address, home phone and cell">Demographics ${DEMO_OPEN?'▾':'▸'}</button>
      ${hd!=null?`<span class="flag grn">Hospital day ${hd}</span>`:''}${loPop(p)}<span id="icutHdr">${icutPill(p)}</span>${p.status!=='active'?'<span class="flag amb">Discharged</span>':''}<span id="dtoHdr">${dtoBadge(p)}</span><span id="physioHdr">${physioHdrHtml(p)}</span><span id="escBar">${window.ESCUI?ESCUI.pill(p):''}</span>${revPill(p)}${drHdr(p)}${p.nurse&&p.nurse.name?`<span class="flag ${nurseStale(p.nurse)?'amb':''}" title="${esc('Nurse from '+fmt(p.nurse.date)+' '+p.nurse.shift+' shift — edit on the Nurses tab')}" style="cursor:pointer" onclick="S.view='nurses';save();render()">RN: ${esc(p.nurse.name)}${p.nurse.phone?' ☎ '+esc(p.nurse.phone):''}</span>`:''}</div><div class="phead${DEMO_OPEN?'':' dnone'}" id="demoRow" style="margin-top:6px">
      <label class="mut">DOB ${B('dob',p.dob,'','date','','data-r="1"')}</label> ${B('phn',p.phn,'PHN (10 digits)','text','','size="13" inputmode="numeric"')}
      ${B('address',p.address,'Address: street, city, BC postal code','text','grow','style="flex:1;min-width:280px"')} ${B('phone',p.phone,'Home phone','text','','size="13" inputmode="tel"')} ${B('cell',p.cell,'Cell','text','','size="13" inputmode="tel"')}${p.phn&&!/^9\d{9}$/.test(String(p.phn).replace(/\D/g,''))?'<span class="flag amb">PHN should be 10 digits starting with 9</span>':''}
    </div>
    <div style="margin-top:6px">${B('reason',p.reason,'Reason for admission / working diagnosis','text','','style="width:100%"')}</div>
-   <div class="actions"><button class="pri" onclick="showHandover()">Handover summary</button><button type="button" class="no-print" title="Day-by-day medications and trajectory for this stay (opens a side panel; nothing is added to the note)" onclick="stlOpen()">Stay timeline</button>${toolBar(p)}${famBox(p)}${frmMenu(p)}<details class="ddm actmenu no-print"><summary>Actions ▾</summary><div class="ddp"><button class="pri" onclick="tmOpen()" title="Save a de-identified copy of this case to your teaching / M&amp;M archive">🎓 Save for Teaching / M&amp;M</button><button class="pri" onclick="hpOpen()" title="Diagnosis-driven Hospital at Home screen: investigations, 4-point check, referral text">🏠 HaH Screen</button><button onclick="toggleDischarged()">${p.status==='active'?'Mark discharged':'Move back to my list'}</button><button onclick="delPatient()">Delete</button></div></details></div></div>
+   <div class="actions"><button class="pri" onclick="showHandover()">Handover summary</button><button type="button" class="no-print" title="Day-by-day medications and trajectory for this stay (opens a side panel; nothing is added to the note)" onclick="stlOpen()">Stay timeline</button>${toolBar(p)}${famBox(p)}${frmMenu(p)}<details class="ddm actmenu no-print"><summary>Actions ▾</summary><div class="ddp"><button class="pri" onclick="tmOpen()" title="Save a de-identified copy of this case to your teaching / M&amp;M archive">🎓 Save for Teaching / M&amp;M</button>${isHah(p)?'':`<button class="pri" onclick="hpOpen()" title="Diagnosis-driven Hospital at Home screen: investigations, 4-point check, referral text">🏠 HaH Screen</button>`}<button onclick="toggleDischarged()">${p.status==='active'?'Mark discharged':'Move back to my list'}</button><button onclick="delPatient()">Delete</button></div></details></div></div>
    <div class="tabs tabs2">${[['Clinical &amp; notes',tabs.filter(t=>!TAB_ROW2.includes(t[0]))],['Allied, tasks &amp; discharge',tabs.filter(t=>TAB_ROW2.includes(t[0]))]].map(r=>`<div class="trow"><span class="tlab">${r[0]}</span>${r[1].map(t=>`<button class="tab${TAB_KEY.includes(t[0])?' tabkey':''} ${S.tab===t[0]?'on':''}" onclick="setTab('${t[0]}')">${t[1]}</button>`).join('')}</div>`).join('')}</div>
    <div id="tabbody">${(VIEWS[S.tab]||VIEWS.admission)(p)}</div>`;
 }
@@ -2544,7 +2545,21 @@ function hpVitals(p){let v={};try{v=(window.swEval&&swEval(p).vitals)||{};}catch
 function hpCtx(p){return {labs:hpLabs(p),vitals:hpVitals(p),reason:p.reason,problems:((p.admission&&p.admission.problems)||[]).filter(x=>x&&x.text&&x.status!=='Resolved').map(x=>x.text),admission:((p.admission&&p.admission.raw)||'')+'\n'+((p.admission&&p.admission.summary)||''),notes:(p.notes||[]).map(n=>n.text).join('\n')};}
 function hpGate(p){return HP.gate(hpCtx(p));}   /* safety gate: unstable / high-acuity = Ineligible for HaH */
 function hpExcl(p){const c=hpCtx(p);return HP.gate(c).reasons.concat(HP.exclusions([c.reason,c.problems.join('\n'),c.admission,c.notes].join('\n')));}
-function hpBanner(p){if(!p||p.status!=='active'||!window.HP)return '';if(window.swEval&&swEval(p).shock)return '';   /* possible septic shock: no Hospital at Home eligibility banner */const m=HP.match(hpCtx(p));if(!m.length||hpExcl(p).length)return '';
+/* HaH patients: the bed / location label contains HAH (HAH16 A, HAH18 A ...). They are already at home, so no "Refer to / Consider / Admit to HaH" prompt is shown for them. p.hahAdmitDate (ISO) is stored with the patient in rounding-notebook-v1 and its JSON export / Drive backup. */
+const isHah=p=>!!p&&/hah/i.test(String(p.room||''));
+function hahDay(p){return p&&p.hahAdmitDate?diff(p.hahAdmitDate,todayStr())+1:null;}
+function hahBadge(p,compact){if(!p||!(isHah(p)||p.hahAdmitDate))return '';const d=hahDay(p);if(!p.hahAdmitDate)return compact?'':'<span class="flag amb" title="Set the HaH Admit Date in the header">HaH: set admit date</span>';
+  const t=compact?'HaH day '+d:'HaH day '+d+' · admitted '+fmt(p.hahAdmitDate);return `<${compact?'div class="mut"':'span class="flag grn"'} title="Hospital at Home admission date ${esc(fmt(p.hahAdmitDate))}">${esc(t)}</${compact?'div':'span'}>`;}
+/* a HaH admission date written in the admission note ("admitted to HaH on Dec 17", "HaH admission date: 2026-12-17") -> ISO, year from the admit date / today */
+function hahDateFrom(raw,ref){const t=String(raw||'');const MON={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};const D='(\\d{4}-\\d{2}-\\d{2}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?(?:,?\\s+\\d{4})?|\\d{1,2}(?:st|nd|rd|th)?\\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\\.?(?:,?\\s+\\d{4})?)';
+  const H='(?:HaH|H\\.a\\.H|Hospital at Home)';
+  const m=t.match(new RegExp('\\b'+H+'\\s*(?:admission|admit|start|enrol?lment)?\\s*date\\s*[:\\-]?\\s*'+D,'i'))||t.match(new RegExp('\\b(?:admitted|accepted|enrol?led|transferred|transitioned)\\b[^.\\n]{0,40}?\\b'+H+'\\b[^.\\n]{0,25}?\\b(?:on|date:?)\\s*'+D,'i'))||t.match(new RegExp('\\b'+H+'\\s*(?:admission|admit)\\b[^.\\n]{0,20}?\\bon\\s*'+D,'i'));
+  if(!m)return '';const v=m[1],pad=n=>String(n).padStart(2,'0');let x=v.match(/^(\d{4})-(\d{2})-(\d{2})$/);if(x)return v;
+  const yr=(String(ref||todayStr()).slice(0,4));let mo,d,y;
+  if(x=v.match(/^([A-Za-z]{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s+(\d{4}))?$/)){mo=MON[x[1].slice(0,3).toLowerCase()];d=x[2];y=x[3]||yr;}
+  else if(x=v.match(/^(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]{3,9})\.?(?:,?\s+(\d{4}))?$/)){mo=MON[x[2].slice(0,3).toLowerCase()];d=x[1];y=x[3]||yr;}
+  return mo&&+d>=1&&+d<=31?`${y}-${pad(mo)}-${pad(d)}`:'';}
+function hpBanner(p){if(!p||p.status!=='active'||!window.HP||isHah(p))return '';if(window.swEval&&swEval(p).shock)return '';   /* possible septic shock: no Hospital at Home eligibility banner */const m=HP.match(hpCtx(p));if(!m.length||hpExcl(p).length)return '';
   return `<div class="hpb"><span>🏠 HaH Pathway Match: ${esc(m[0].title)}</span><button class="sm pri" type="button" onclick="hpOpen()">Open HaH Screen</button></div>`;}
 function hpState(p){const m=HP.match(hpCtx(p));p.hahScreen=p.hahScreen||{};const h=p.hahScreen;if(!h.path)h.path=m.length?m[0].id:'custom';h.chk=h.chk||{};h.custom=h.custom||[];h.v=h.v||{access:''};return h;}
 function hpOpen(){const p=curP();if(!p||!window.HP)return;hpState(p);save();hpRender();}
@@ -3339,7 +3354,7 @@ function listView(){famSyncAll();const t=todayStr(),we=S.settings.weekEnd;S.pati
       <td class="lacu">${acuBadge(p)}</td>
       <td class="lrn">${nurseCell(p)}</td>
       <td class="lcon no-print">${contactCell(p)}</td>
-      <td class="ladm no-print">${esc(r.admit)}${hd!=null?`<div class="mut">day ${hd}</div>`:''}${elosPill(p)}${p.discharge.edd?`<div class="mut">EDD ${fmt(p.discharge.edd)}</div>`:''}</td>
+      <td class="ladm no-print">${esc(r.admit)}${hd!=null?`<div class="mut">day ${hd}</div>`:''}${hahBadge(p,true)}${elosPill(p)}${p.discharge.edd?`<div class="mut">EDD ${fmt(p.discharge.edd)}</div>`:''}</td>
       <td class="lsm">${r.most?'<b>'+esc(r.most.toUpperCase())+'</b>':'<span class="flag amb">?</span>'}</td>
       <td class="lsm" title="${esc(b.allergies||'Allergies not recorded')}">${r.allergy==='y'?'<b class="flag red">Yes</b>':r.allergy==='n'?'No':'<span class="flag amb">?</span>'}</td>
       <td class="lsm">${r.gfr!==''?`<span class="${gN<30?'flag red':gN<60?'flag amb':''}">${esc(String(r.gfr))}</span>`:'<span class="mut">—</span>'}</td>
@@ -5771,7 +5786,7 @@ let MDL_MEMO={t:null,r:[]},MDL_T=null;
 function mdlText(p){const a=p.admission||{},ta=document.querySelector('[data-b="noteDraft.text"]');
   return [p.reason||'',a.oneLiner||'',a.summary||'',(a.problems||[]).filter(x=>x.text&&x.status!=='Resolved').map(x=>x.text+'. '+(x.plan||'')).join('\n'),pmhxList(p).join('\n'),a.raw||'',ta&&ta.isConnected?ta.value:((p.noteDraft||{}).text||''),mdlGasLine(p)].join('\n\n');}
 function mdlGasLine(p){try{const g=window.TKLabHandoff?TKLabHandoff.fromPatient(p):null;if(!g||g.ph==null)return '';return 'Blood gas: pH '+g.ph+(g.pco2!=null?', pCO2 '+g.pco2:'')+(g.hco3!=null?', HCO3 '+g.hco3:'')+'.';}catch(e){return '';}}   // labs box + Labs list + notes: an abnormal pH opens the Acid-base pill
-function mdlLinks(p){if(!window.HTModuleLinks)return [];const t=mdlText(p);if(MDL_MEMO.t!==t)MDL_MEMO={t,r:HTModuleLinks.scan(t)};return MDL_MEMO.r;}
+function mdlLinks(p){if(!window.HTModuleLinks)return [];const t=mdlText(p);if(MDL_MEMO.t!==t)MDL_MEMO={t,r:HTModuleLinks.scan(t)};return isHah(p)?MDL_MEMO.r.filter(x=>x.link&&x.link.id!=='tool-hah'):MDL_MEMO.r;}   // a HaH patient never gets the 🧭 Open: Hospital at Home (referral) pill
 function mdlPills(p){const r=mdlLinks(p).slice(0,10),one=x=>{const l=x.link;return `<span class="mdlpill${l.urgent?' mdlurg':''}" title="${esc('Matched “'+x.kw+'” — opens the matching section')}"><button type="button" onclick="mdlOpen('${l.id}')">${l.urgent?'<b class="mdlbadge">URGENT</b>':''}🧭 Open: ${esc(l.label)}</button></span>`;};
   return {u:r.filter(x=>x.link.urgent).map(one).join(''),n:r.filter(x=>!x.link.urgent).map(one).join('')};}
 function mdlBarHtml(p){const m=window.mdlPills?mdlPills(p):{u:'',n:''};return `<div class="tplbar mdlbar no-print">${m.u}${m.n}</div>`;}
