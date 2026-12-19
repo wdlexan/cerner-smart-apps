@@ -241,6 +241,7 @@ body.ap-on #pearlStrip,body.ap-on .tplbar .tplpill,body.ap-on .tplbar .cihi-hint
 <script src="../../js/med-promote.js?v=20261219q"></script>
 <script src="../../js/overview-dc.js?v=20261219s"></script>
 <script src="../../js/living-status.js?v=20261219t"></script>
+<script src="../../js/patient-phone.js?v=20261219u"></script>
 <script src="../../js/handover-import.js?v=20261219s"></script>
 <script src="../../js/sepsis-watch.js?v=20261209r"></script>
 <script src="../../js/consult-threads.js?v=20261204y"></script>
@@ -1675,7 +1676,14 @@ function parseNote(text,opts){
 /* ============ actions ============ */
 function addPatient(){S.view="";const p=template();p.room=document.getElementById('np_room').value.trim();p.name=document.getElementById('np_name').value.trim();p.admitDate=document.getElementById('np_admit').value||todayStr();
   S.patients.push(p);S.cur=p.id;S.tab='admission';save();render();}
-function selectP(id){S.cur=id;S.view='';save();render();try{safetyCheck(curP(),400);}catch(e){}}
+function selectP(id){S.cur=id;S.view='';save();render();try{safetyCheck(curP(),400);}catch(e){}try{ppFhirFill(curP());}catch(e){}}
+/* ---- Patient phone (logic js/patient-phone.js, window.PP): p.phone, shown under the name in the list and sidebar ---- */
+function ppLine(p,side){if(!window.PP)return '';const h=PP.html(p,esc,side?'':"ppEdit('"+p.id+"')");return side&&!p.phone?'':h.replace('class="ppline"','class="ppline" '+(side?'style="margin:-1px 0 2px"':''));}
+function ppEdit(id){const p=S.patients.find(x=>x.id===id);if(!p)return;const r=prompt('Patient phone number:',p.phone?PP.format(p.phone):'');if(r===null)return;p.phone=PP.format(r);p.phoneManual=true;save();renderSide();render();}
+document.addEventListener('change',e=>{const t=e.target;if(!t||!t.dataset||t.dataset.b!=='phone')return;const p=curP();if(!p)return;p.phone=PP.format(t.value);t.value=p.phone;p.phoneManual=true;save();renderSide();});
+async function ppFhirFill(p){if(!p||p.phone||p.phoneManual||!window.PP)return;try{const w=window.parent;if(!w||w===window||typeof w.TKFhirData!=='function')return;const fd=await w.TKFhirData({id:p.id,mrn:p.mrn,phn:p.phn});const v=fd&&fd.phone;if(v&&!p.phone&&!p.phoneManual){p.phone=PP.format(v);save();renderSide();render();}}catch(e){}}
+/* ---- end Patient phone ---- */
+
 function setTab(t){S.tab=t;save();renderMain();if(window.HTUsage)HTUsage.logTool('round/'+t);}
 let delArm=null;
 function delPatient(){const p=curP();if(!p)return;if(delArm!==p.id){delArm=p.id;toast('Press Delete again to remove this patient permanently.');setTimeout(()=>delArm=null,4000);return;}
@@ -2169,6 +2177,7 @@ function renderSide(){
   const dc=S.patients.filter(p=>p.status!=='active');
   const item=p=>{const c=counts(p);return `<div class="pitem ${p.id===S.cur?'on':''}" onclick="selectP('${p.id}')">
     <div class="nmrow"><div class="nm" title="${esc((p.room||'—')+' · '+(p.name||'Unnamed'))}">${esc(p.room||'—')} · ${esc(p.name||'Unnamed')}</div><button type="button" class="hd-mic no-print" title="Paste Heidi dictation for this patient" aria-label="Paste Heidi dictation" onclick="event.stopPropagation();hdOpen('${p.id}')">🎙</button>${sideDelBtn(p)}</div>
+    ${ppLine(p,true)}
     <div>${dtoSide(p)}${icutSide(p)}${c.openTasks?`<span class="badge ${c.overdueTasks?'red':''}">${c.openTasks} to-do</span>`:''}${egfrChip(p)}${vteRenalWarn(p)?`<span class="badge red" title="${esc(vteRenalWarn(p))}">LMWH + eGFR &lt;30</span>`:''}${c.pend-c.toReview>0?`<span class="badge" title="Tests ordered, result not back yet">${c.pend-c.toReview} test${c.pend-c.toReview>1?'s':''} pending</span>`:''}${c.toReview?`<span class="badge red">${c.toReview} result to review</span>`:''}${c.pendAfter?`<span class="badge amb">${c.pendAfter} test due after week</span>`:''}${c.abxA.map(o=>`<span class="badge ${o.i.left<=0?'grn':''}">${esc(o.a.drug||'abx')} d${o.i.day}/${o.a.days}</span>`).join('')}${dcBadge(p)}</div></div>`;};
   sideApply();
   document.getElementById('side').innerHTML=`<div class="sidehd"><span class="mut">Patients</span><button type="button" id="sideTg" class="sm" onclick="sideToggle()" title="Collapse / expand the patient panel" aria-label="Collapse or expand the patient panel">${SIDE_C?'»':'«'}</button></div><div class="addp"><b>Add patient</b>
@@ -2182,7 +2191,7 @@ function renderSide(){
 /* Fill empty address / phone / DOB / PHN / MOST from the pasted admission note when a patient is opened,
    so older patients pick up new reading rules without pressing Summarize again. Never overwrites. */
 function backfill(p){if(!p||!p.admission||!(p.admission.raw||'').trim()||(p._fillV||0)>=BF_VER)return;
-  try{const dm=parseDemo(p.admission.raw);['dob','phn','mrn','address','phone','cell'].forEach(k=>{if(dm[k]&&!p[k])p[k]=dm[k];});
+  try{const dm=parseDemo(p.admission.raw);['dob','phn','mrn','address','phone','cell'].forEach(k=>{if(dm[k]&&!p[k])p[k]=(k==='phone'&&window.PP)?PP.format(dm[k]):dm[k];});
     if(!p.basics.code)applyMOST(p,p.admission.raw);if(!p.basics.isolation&&typeof BS!=='undefined'&&BS.isolation){const iso=BS.isolation(p.admission.raw);if(iso)p.basics.isolation=iso;}applyVTE(p,[p.admission.raw].concat((p.notes||[]).map(n=>n.text||'')).join('\n'));abxFromOrders(p);p.labs=(p.labs||[]).filter(l=>!/^(?:[munpµ]?(?:mol|g|L|mL|U|IU)\b|mmol|umol|mL\/|g\/L|mg\/L|ng\/L|U\/L|x?10\*)/i.test(l.name||''));p._fillV=BF_VER;save();}catch(e){}}
 const BF_VER=6;
 function renderMain(){
@@ -2201,7 +2210,7 @@ function renderMain(){
      <label class="mut">Admitted ${B('admitDate',p.admitDate,'','date','','data-side="1"')}</label>${isHah(p)||p.hahAdmitDate?`<label class="mut" title="Hospital at Home admission date (filled from the admission note when it is written there; edit freely)">HaH Admit Date ${B('hahAdmitDate',p.hahAdmitDate,'','date','','data-side="1"')}</label><span id="hahHdr">${hahBadge(p,false)}</span>`:''}<button type="button" id="demoBtn" class="sm" onclick="demoToggle()" title="DOB, PHN, address, home phone and cell">Demographics ${DEMO_OPEN?'▾':'▸'}</button>
      ${hd!=null?`<span class="flag grn">Hospital day ${hd}</span>`:''}${dcBadge(p)}${loPop(p)}<span id="icutHdr">${icutPill(p)}</span>${p.status!=='active'?'<span class="flag amb">Discharged</span>':''}<span id="dtoHdr">${dtoBadge(p)}</span><span id="physioHdr">${physioHdrHtml(p)}</span><span id="escBar">${window.ESCUI?ESCUI.pill(p):''}</span>${revPill(p)}${drHdr(p)}${p.nurse&&p.nurse.name?`<span class="flag ${nurseStale(p.nurse)?'amb':''}" title="${esc('Nurse from '+fmt(p.nurse.date)+' '+p.nurse.shift+' shift — edit on the Nurses tab')}" style="cursor:pointer" onclick="S.view='nurses';save();render()">RN: ${esc(p.nurse.name)}${p.nurse.phone?' ☎ '+esc(p.nurse.phone):''}</span>`:''}</div><div class="phead${DEMO_OPEN?'':' dnone'}" id="demoRow" style="margin-top:6px">
      <label class="mut">DOB ${B('dob',p.dob,'','date','','data-r="1"')}</label> ${B('phn',p.phn,'PHN (10 digits)','text','','size="13" inputmode="numeric"')}
-     ${B('address',p.address,'Address: street, city, BC postal code','text','grow','style="flex:1;min-width:280px"')} ${B('phone',p.phone,'Home phone','text','','size="13" inputmode="tel"')} ${B('cell',p.cell,'Cell','text','','size="13" inputmode="tel"')}${p.phn&&!/^9\d{9}$/.test(String(p.phn).replace(/\D/g,''))?'<span class="flag amb">PHN should be 10 digits starting with 9</span>':''}
+     ${B('address',p.address,'Address: street, city, BC postal code','text','grow','style="flex:1;min-width:280px"')} ${B('phone',window.PP&&p.phone?PP.format(p.phone):p.phone,'Phone, e.g. (250) 555-0199','text','','size="13" inputmode="tel"')} ${B('cell',p.cell,'Cell','text','','size="13" inputmode="tel"')}${p.phn&&!/^9\d{9}$/.test(String(p.phn).replace(/\D/g,''))?'<span class="flag amb">PHN should be 10 digits starting with 9</span>':''}
    </div>
    <div style="margin-top:6px">${B('reason',p.reason,'Reason for admission / working diagnosis','text','','style="width:100%"')}</div>
    <div class="actions"><button class="pri" onclick="showHandover()">Handover summary</button><button type="button" class="no-print" title="Day-by-day medications and trajectory for this stay (opens a side panel; nothing is added to the note)" onclick="stlOpen()">Stay timeline</button>${toolBar(p)}${famBox(p)}${frmMenu(p)}<details class="ddm actmenu no-print"><summary>Actions ▾</summary><div class="ddp"><button class="pri" onclick="tmOpen()" title="Save a de-identified copy of this case to your teaching / M&amp;M archive">🎓 Save for Teaching / M&amp;M</button>${isHah(p)?'':`<button class="pri" onclick="hpOpen()" title="Diagnosis-driven Hospital at Home screen: investigations, 4-point check, referral text">🏠 HaH Screen</button>`}<button onclick="toggleDischarged()">${p.status==='active'?'Mark discharged':'Move back to my list'}</button><button onclick="delPatient()">Delete</button></div></details></div></div>
@@ -3436,7 +3445,7 @@ function listView(){famSyncAll();const t=todayStr(),we=S.settings.weekEnd;S.pati
     return `<tbody><tr>
       <td><b>${esc(r.location||'—')}</b></td>
       <td>${esc(r.age)}${r.sex?' '+esc(r.sex):''}</td>
-      <td><label class="lseen no-print" title="Seen today (resets tomorrow)"><input type="checkbox" data-seen ${p.seenOn===todayStr()?'checked':''} onchange="listSeen('${p.id}',this.checked)"> Seen</label><a href="#" onclick="listOpenP('${p.id}');return false"><b>${esc(r.name||'Unnamed')}</b></a> <button type="button" class="hd-mic no-print" title="Paste Heidi dictation for this patient" aria-label="Paste Heidi dictation" onclick="hdOpen('${p.id}')">🎙</button>${r.mrn?`<div class="mut">${esc(r.mrn)}</div>`:''}<div class="lpills">${revPill(p)}${notePill(p)}</div></td>
+      <td><label class="lseen no-print" title="Seen today (resets tomorrow)"><input type="checkbox" data-seen ${p.seenOn===todayStr()?'checked':''} onchange="listSeen('${p.id}',this.checked)"> Seen</label><a href="#" onclick="listOpenP('${p.id}');return false"><b>${esc(r.name||'Unnamed')}</b></a> <button type="button" class="hd-mic no-print" title="Paste Heidi dictation for this patient" aria-label="Paste Heidi dictation" onclick="hdOpen('${p.id}')">🎙</button>${r.mrn?`<div class="mut">${esc(r.mrn)}</div>`:''}${ppLine(p)}<div class="lpills">${revPill(p)}${notePill(p)}</div></td>
       <td class="lacu">${acuBadge(p)}</td>
       <td class="lrn">${nurseCell(p)}</td>
       <td class="lcon no-print">${contactCell(p)}</td>

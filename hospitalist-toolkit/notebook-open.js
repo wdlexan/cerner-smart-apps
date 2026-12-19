@@ -204,7 +204,7 @@
      MRN / PHN matches the notebook patient, so another patient's values can never land in the note. A real Cerner chart is cached for 5 minutes (sessionStorage);
      the notebook copy is local and rebuilt on every sync, so it is read fresh. */
   window.TKFhirData = async function (nb) {
-    const none = { observations: [], meds: [], conditions: [], reports: [], practitioners: [], birthDate: "", source: "none" };
+    const none = { observations: [], meds: [], conditions: [], reports: [], practitioners: [], birthDate: "", phone: "", source: "none" };
     try {
       const client = window.CONSULT_CTX && window.CONSULT_CTX.client; if (!client || !client.patient || !nb) return none;
       const pid = String(client.patient.id || ""), local = /^pdfpt-nb-/.test(pid); let birthDate = "", pat0 = null;
@@ -266,7 +266,7 @@
         enc.forEach((e) => (e.participant || []).forEach((q) => { const ind = q.individual || {}; if (/^Practitioner/.test(ind.reference || "Practitioner")) addP(ind.display, ((q.type || [])[0] || {}).text || (((q.type || [])[0] || {}).coding || [{}])[0].display, "FHIR Encounter"); }));
         ct.forEach((c) => (c.participant || []).forEach((q) => { const m = q.member || {}; if (/^Practitioner/.test(m.reference || "Practitioner")) addP(m.display, ((q.role || [])[0] || {}).text || (((q.role || [])[0] || {}).coding || [{}])[0].display, "FHIR CareTeam"); }));
       }
-      const data = { observations, meds, conditions, reports: reports.slice(0, 10), practitioners, birthDate, source: local ? "notebook-copy" : "cerner" };
+      const data = { observations, meds, conditions, reports: reports.slice(0, 10), practitioners, birthDate, phone: (function () { var ph = ((pat0 && pat0.telecom) || []).filter(function (t) { return t && t.system === "phone" && t.value; }); var t = ph.filter(function (x) { return x.use === "home"; })[0] || ph.filter(function (x) { return x.use === "mobile"; })[0] || ph[0]; return t ? String(t.value) : ""; })(), source: local ? "notebook-copy" : "cerner" };
       if (!local) try { sessionStorage.setItem(CK, JSON.stringify({ at: Date.now(), data })); } catch (e) {}
       return data;
     } catch (e) { return none; }
