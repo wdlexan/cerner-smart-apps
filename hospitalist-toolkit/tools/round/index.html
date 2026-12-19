@@ -240,8 +240,8 @@ body.ap-on #pearlStrip,body.ap-on .tplbar .tplpill,body.ap-on .tplbar .cihi-hint
 <script src="../../js/prior-handover.js?v=20261219p"></script>
 <script src="../../js/med-promote.js?v=20261219q"></script>
 <script src="../../js/overview-dc.js?v=20261219s"></script>
-<script src="../../js/living-status.js?v=20261219v"></script>
-<script src="../../js/patient-phone.js?v=20261219v"></script>
+<script src="../../js/living-status.js?v=20261219w"></script>
+<script src="../../js/patient-phone.js?v=20261219w"></script>
 <script src="../../js/handover-import.js?v=20261219s"></script>
 <script src="../../js/sepsis-watch.js?v=20261209r"></script>
 <script src="../../js/consult-threads.js?v=20261204y"></script>
@@ -426,7 +426,7 @@ function gdToken(interactive){
   if(!interactive)return Promise.reject(new Error('not signed in'));
   if(!navigator.onLine)return Promise.reject(new Error('offline'));
   let id='';try{id=localStorage.getItem(GD_CID)||'';}catch(e){}
-  if(!id){id=(prompt('Paste your Google OAuth Client ID (type: Web application; add this page\'s address as an authorized JavaScript origin). It is kept only in this browser.')||'').trim();if(!id)return Promise.reject(new Error('no Google client ID entered'));try{localStorage.setItem(GD_CID,id);}catch(e){}}
+  if(!id){const er=new Error('Google client ID needed');er.needCid=true;return Promise.reject(er);}
   return gdLoad().then(()=>new Promise((ok,bad)=>{
     const tc=google.accounts.oauth2.initTokenClient({client_id:id,scope:GD_SCOPE,
       callback:r=>{if(r.error)return bad(new Error(r.error_description||r.error));gdTok=r.access_token;gdExp=Date.now()+(r.expires_in||3600)*1000;ok(gdTok);},
@@ -458,9 +458,16 @@ async function gdSave(interactive){await gdToken(interactive);const body=wrap();
   try{localStorage.setItem(GD_FID,f.id);localStorage.setItem(GD_FNAME,f.name||nm||GD_NAME);}catch(e){}
   return {id:f.id,name:f.name||nm||GD_NAME,created};}
 const gdOkMsg=r=>'Saved to Drive: '+GD_FOLDER_NAME+' / '+r.name+' ('+gdWhen()+')';
+/* Google OAuth Client ID: inline (non-blocking) form in the status bar instead of a native prompt(). Kept in localStorage GD_CID; asked only when missing or when "Change Client ID" is pressed. */
+let gdAfterCid=null;
+function gdCidForm(after){gdAfterCid=typeof after==='function'?after:null;let cur='';try{cur=localStorage.getItem(GD_CID)||'';}catch(e){}
+  cloudUI(`<b>Google OAuth Client ID</b> (type: Web application; add this page's address as an authorized JavaScript origin). Kept only in this browser. <input id="gdCidIn" type="text" value="${esc(cur)}" placeholder="123456-abc.apps.googleusercontent.com" style="min-width:300px" onkeydown="if(event.key==='Enter')gdCidSave()"> <button onclick="gdCidSave()">Save</button> <button class="x" onclick="cloudUI()" title="Close">✕</button>`,true);
+  setTimeout(()=>{const i=document.getElementById('gdCidIn');if(i)i.focus();},0);}
+function gdCidSave(){const i=document.getElementById('gdCidIn'),v=((i&&i.value)||'').trim();if(!v){toast('Paste the Client ID first.');return;}
+  try{localStorage.setItem(GD_CID,v);}catch(e){}gdTok=null;gdExp=0;const f=gdAfterCid;gdAfterCid=null;cloudUI('Client ID saved. '+(f?'Continuing…':''));if(f)f();else setTimeout(()=>cloudUI(),1500);}
 async function gdClick(){if(gdBusy)return;gdBusy=true;gdMsg='☁ Saving to Google Drive…';cloudUI();
-  try{const r=await gdSave(true);gdMsg=gdOkMsg(r);cloudUI(`${esc(gdMsg)}${r.created?' (new file created)':''} <button onclick="gdPick()">📂 Load another file from this folder…</button> <button class="x" onclick="cloudUI()" title="Close">✕</button>`);}
-  catch(e){gdMsg='⚠ Google Drive failed';
+  try{const r=await gdSave(true);gdMsg=gdOkMsg(r);cloudUI(`${esc(gdMsg)}${r.created?' (new file created)':''} <button onclick="gdPick()">📂 Load another file from this folder…</button> <button onclick="gdCidForm()" title="Paste or update the Google OAuth Client ID">🔑 Client ID</button> <button class="x" onclick="cloudUI()" title="Close">✕</button>`);}
+  catch(e){if(e&&e.needCid){gdMsg='';gdBusy=false;gdCidForm(gdClick);return;}gdMsg='⚠ Google Drive failed';
     cloudUI(`Google Drive save failed: <b>${esc(gdExplain(e))}</b> The notebook is still saved in this browser${fh&&fhOK?' and in <b>'+esc(fh.name)+'</b>':''}. <button onclick="cloudClick()">Retry</button> <button onclick="cloudClickLocal()">OneDrive / local file options…</button> <button class="x" onclick="cloudUI()" title="Close">✕</button>`,true);
     if(fh&&fhOK)cloudWrite();}
   finally{gdBusy=false;}}
@@ -472,7 +479,7 @@ async function gdPick(){if(gdBusy)return;gdBusy=true;
     gdFiles=j.files||[];let linked='';try{linked=localStorage.getItem(GD_FID)||'';}catch(e){}
     cloudUI(gdFiles.length?`<b>${esc(GD_FOLDER_NAME)}</b> — choose a notebook file to load (it replaces what is in this browser; a copy is kept):<div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:4px">${gdFiles.map((f,i)=>`<button onclick="gdLoadFile(${i})">${f.id===linked?'🔗 ':''}${esc(f.name)} <span class="mut">${esc(new Date(f.modifiedTime).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))}</span></button>`).join('')}</div> <button class="x" onclick="cloudUI()" title="Close">✕</button>`
       :`No .json files in <b>${esc(GD_FOLDER_NAME)}</b> yet — click the cloud button to save the notebook there. <button class="x" onclick="cloudUI()" title="Close">✕</button>`);}
-  catch(e){cloudUI(`Could not list the Drive folder: <b>${esc(gdExplain(e))}</b> <button onclick="gdPick()">Retry</button> <button class="x" onclick="cloudUI()" title="Close">✕</button>`,true);}
+  catch(e){if(e&&e.needCid){gdBusy=false;gdCidForm(gdPick);return;}cloudUI(`Could not list the Drive folder: <b>${esc(gdExplain(e))}</b> <button onclick="gdPick()">Retry</button> <button class="x" onclick="cloudUI()" title="Close">✕</button>`,true);}
   finally{gdBusy=false;}}
 async function gdLoadFile(i){const f=gdFiles[i];if(!f||gdBusy)return;
   if(!confirm('Load “'+f.name+'” from Google Drive? It replaces the notebook in this browser (a copy of the current one is kept as a backup).'))return;gdBusy=true;
@@ -482,7 +489,7 @@ async function gdLoadFile(i){const f=gdFiles[i];if(!f||gdBusy)return;
     pearlMerge(d);adopt(d,'Loaded '+f.name+' from Drive ('+d.patients.length+' patients).');
     try{localStorage.setItem(GD_FID,f.id);localStorage.setItem(GD_FNAME,f.name);}catch(e){}
     gdMsg='Linked to Drive: '+GD_FOLDER_NAME+' / '+f.name;cloudUI(esc(gdMsg)+' — later saves update this file. <button class="x" onclick="cloudUI()" title="Close">✕</button>');}
-  catch(e){cloudUI(`Could not load that file: <b>${esc(e&&e.status?gdExplain(e):(e&&e.message)||e)}</b> <button class="x" onclick="cloudUI()" title="Close">✕</button>`,true);}
+  catch(e){if(e&&e.needCid){gdBusy=false;gdCidForm(()=>gdLoadFile(i));return;}cloudUI(`Could not load that file: <b>${esc(e&&e.status?gdExplain(e):(e&&e.message)||e)}</b> <button class="x" onclick="cloudUI()" title="Close">✕</button>`,true);}
   finally{gdBusy=false;}}
 /* Google Drive header link: plain <a target=_blank>; only swaps the yellow OneDrive how-to banner (display only, no storage / sync state touched) */
 function gdriveNote(){const bar=document.getElementById('cloudBar');if(bar&&!bar.classList.contains('hidden')&&/OneDrive notebook file:/.test(bar.textContent))cloudUI('Google Drive folder linked — opens in a new tab <button class="x" onclick="cloudUI()" title="Dismiss">✕</button>');}

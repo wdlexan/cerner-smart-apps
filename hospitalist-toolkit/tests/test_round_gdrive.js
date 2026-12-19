@@ -53,7 +53,7 @@ function rig(script) {   // fake Drive: files = [{id,name,parent}]; every fetch 
   await r.api.gdLoadFile(0);
   ok("loading adopts the notebook and links the file for later in-place saves", r.adopted() && r.adopted().patients.length === 1 && r.store.tk_gdrive_file_id === "abc" && r.store.tk_gdrive_file_name === "round dec 19.json");
   // other code paths untouched
-  ok("OAuth client id still prompted once and kept in localStorage", /tk_gdrive_client_id/.test(m[0]) && /prompt\('Paste your Google OAuth Client ID/.test(m[0]));
+  ok("OAuth client id uses an inline form (no native prompt) and is kept in localStorage", /tk_gdrive_client_id/.test(m[0]) && !/prompt\('Paste your Google OAuth Client ID/.test(html) && /function gdCidForm\(/.test(html));
   ok("local autosave and Export / Import still present", /function exportData\(/.test(html) && /function importData\(/.test(html) && /localStorage\.setItem\(KEY,JSON\.stringify\(S\)\)/.test(html));
   console.log(bad ? bad + " FAILED" : "all passed"); process.exit(bad ? 1 : 0);
 })();
