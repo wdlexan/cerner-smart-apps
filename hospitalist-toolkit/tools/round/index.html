@@ -237,6 +237,7 @@ body.ap-on #pearlStrip,body.ap-on .tplbar .tplpill,body.ap-on .tplbar .cihi-hint
 <script src="../../js/paste-router.js?v=20261203zy"></script>
 <script src="../../js/hah-pathways.js?v=20261207l"></script>
 <script src="../../js/round-workflow.js?v=20261209r"></script>
+<script src="../../js/prior-handover.js?v=20261219p"></script>
 <script src="../../js/sepsis-watch.js?v=20261209r"></script>
 <script src="../../js/consult-threads.js?v=20261204y"></script>
 <script src="../../js/consult-request.js?v=20261205c"></script>
@@ -507,7 +508,7 @@ function firstSentence(t,max=220){t=String(t||'').replace(/^\s*(S|O|A|P|A\/P|A&P
 function trunc(t,n){t=String(t||'').replace(/\s+/g,' ').trim();return t.length>n?t.slice(0,n-1)+'…':t;}
 
 function template(){return {id:uid(),name:'',room:'',hahAdmitDate:'',mrn:'',age:'',sex:'',dob:'',phn:'',address:'',phone:'',cell:'',admitDate:todayStr(),reason:'',status:'active',
-  admission:{raw:'',oneLiner:'',summary:'',problems:[],detected:null,meds:[],medsRaw:''},labs:[],labsRaw:'',labsAbnOnly:false,labsReviewed:false,
+  admission:{raw:'',oneLiner:'',summary:'',problems:[],detected:null,meds:[],medsRaw:''},labs:[],labsRaw:'',labsAbnOnly:false,labsReviewed:false,priorHandover:{rawText:'',fromPhysician:'',handoverDate:'',importedAt:''},
   basics:{code:'',allergies:'',vte:'',diet:'',mobility:'',mobilityNote:'',isolation:'',contacts:'',fp:'',consultants:'',lines:[],sdmName:'',sdmPhone:'',codeConfirmed:'',familyLog:''},
   baseline:{raw:'',living:'',home:'',care:'',aid:'',adl:'',meds:'',cog:'',falls:'',driving:'',sdoh:{},lang:'',summary:''},tools:[],physio:{note:'',summary:null,auto:'',override:'',short:'',updated:'',summarizedNote:'',todos:[]},autoProb:true,imaging:[],imagingRaw:'',contactRaw:'',imgFilter:'',consults:[],consultRaw:'',notes:[],noteDraft:{date:todayStr(),text:'',course:''},tasks:[],pending:[],abx:[],watch:[],
   dcrit:{ov:{}},icuTransfer:{manual:false,off:false,done:{}},forms:{},discharge:{edd:'',dispo:'',barriers:'',diagnosis:'',checklist:{},custom:[],medChanges:[],followup:[],ptWatch:[]}};}
@@ -5041,6 +5042,34 @@ function dcDateReread(){const p=curP();if(!p)return;p.discharge.eddManual=false;
 function dcCard(p){const d=p.discharge||{};return `<div class="card dcfull dc-date-card" style="order:-2"><h3 style="margin:0 0 6px">Discharge Date</h3><div class="actions"><label class="f" style="display:inline-flex;align-items:center;gap:6px">Planned / target discharge ${dcInput(p)}</label>${d.edd?`<button class="sm" onclick="dcDateSet('')">Clear</button>`:''}<button class="sm" onclick="dcDateReread()" title="Look for a plan such as 'planning for DC Wed Dec 23' in the notes">↻ Re-read from notes</button>${dcBadge(p)}</div><div class="mut" style="margin-top:4px">${d.eddManual?'Set by you.':(d.eddAuto&&d.eddAuto===d.edd?'Read from the notes — change it any time.':'Type a date, or write “planning for DC Wed Dec 23” in a note.')}</div></div>`;}
 (function(){const o=VIEWS.discharge;if(o)VIEWS.discharge=function(p){return dcCard(p)+o(p);};})();
 /* ---- end Discharge Date ---- */
+/* ---- Previous Handover (js/prior-handover.js, window.PH): p.priorHandover = {rawText, fromPhysician, handoverDate, importedAt}, saved with the notebook (localStorage, JSON export, Google Drive file).
+   Import card on Admission; read-only collapsed accordion on One-Page Summary and Today's note. "Extract items" opens a preview with a checkbox per item (items already on the patient's lists are greyed out);
+   only ticked items are added, to Tests to review / To-do / Watch for / Antibiotics / Discharge Date / Basics code status. Never edits the admission note or any daily note. ---- */
+let PH_OPEN=false;
+function phInfo(p){const h=p.priorHandover||{};return [h.fromPhysician?'from '+h.fromPhysician:'',h.handoverDate?fmt(h.handoverDate):'',h.importedAt?'imported '+fmt(h.importedAt.slice(0,10)):''].filter(Boolean).join(' · ');}
+function phCard(p){const h=Object.assign(PH.blank(),p.priorHandover||{});
+  return `<details class="card ph-card" ${PH_OPEN||h.rawText?'open':''} ontoggle="PH_OPEN=this.open"><summary><b>Previous Handover</b> <span class="mut">${esc(phInfo(p)||'paste the handover note from the previous physician')}</span></summary>
+    <div class="grid2" style="margin-top:6px"><label class="f">Handover date<input type="date" id="phDate" value="${esc(h.handoverDate)}" onchange="phSet('handoverDate',this.value)"></label>
+      <label class="f">From physician (optional)<input type="text" id="phFrom" value="${esc(h.fromPhysician)}" placeholder="Dr. …" onchange="phSet('fromPhysician',this.value)"></label></div>
+    <label class="f" style="margin-top:6px">Handover note<textarea id="phText" rows="10" placeholder="Paste the handover note here (I-PASS, sign-out, or free text). It is stored on its own — your admission note and daily notes are not changed." oninput="phSet('rawText',this.value)" onpaste="phPaste(this)">${esc(h.rawText)}</textarea></label>
+    <div class="actions"><button class="pri" onclick="phExtract()" title="Preview the pending tests, to-dos, contingencies, antibiotics, discharge date and code status found in the note">Extract items</button><button onclick="phStamp()">Save handover</button><button onclick="phClear()">Clear</button><span class="mut">Whitespace is cleaned on paste. Nothing is added to your lists until you tick items in the preview.</span></div></details>`;}
+function phAccordion(p){const h=p.priorHandover;if(!h||!String(h.rawText||'').trim())return '';
+  return `<details class="card ph-acc no-print" style="margin-bottom:8px"><summary><b>Previous handover</b> <span class="mut">${esc(phInfo(p))}</span></summary><pre class="ph-raw" style="white-space:pre-wrap;margin:6px 0 0;font:inherit;max-height:320px;overflow:auto">${esc(h.rawText)}</pre></details>`;}
+function phSet(k,v,stamp){const p=curP();if(!p)return;PH.set(p,k,v,new Date().toISOString(),stamp);save();}
+function phPaste(ta){setTimeout(()=>{const p=curP();if(!p)return;const n=PH.norm(ta.value);if(n!==ta.value)ta.value=n;PH.set(p,'rawText',n,new Date().toISOString(),true);if(!p.priorHandover.handoverDate){p.priorHandover.handoverDate=todayStr();const d=document.getElementById('phDate');if(d)d.value=p.priorHandover.handoverDate;}save();},0);}
+function phStamp(){const p=curP(),t=document.getElementById('phText');if(!p||!t)return;PH.set(p,'rawText',t.value,new Date().toISOString(),true);save();toast('Previous handover saved.');}
+function phClear(){const p=curP();if(!p||!(p.priorHandover&&(p.priorHandover.rawText||p.priorHandover.fromPhysician)))return;if(!confirmArm('phclear'))return;PH.clear(p);save();renderMain();}
+function phExtract(){const p=curP(),t=document.getElementById('phText');if(!p)return;if(t)PH.set(p,'rawText',t.value,new Date().toISOString());save();const raw=(p.priorHandover||{}).rawText||'';if(!raw.trim()){toast('Paste a handover note first.');return;}
+  const items=PH.extract(raw,p,{today:todayStr(),dcParse:typeof dcParse==='function'?dcParse:null});window.PH_ITEMS=items;
+  const K={pending:'Tests to review',task:'To-do',watch:'Watch for',abx:'Antibiotics',dc:'Discharge Date',code:'Basics'};
+  let m=document.getElementById('phModal');if(m)m.remove();m=document.createElement('div');m.id='phModal';m.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:9999;display:flex;align-items:center;justify-content:center';
+  m.innerHTML=`<div class="card" style="max-width:640px;width:92%;max-height:84vh;overflow:auto"><h3 style="margin-top:0">Extract items from the previous handover</h3>
+   ${items.length?`<div class="mut" style="margin-bottom:6px">Tick what to add. Items already on the patient's lists are greyed out.</div>`+items.map(i=>`<label class="row" style="display:flex;gap:6px;align-items:flex-start;${i.dup?'opacity:.55':''}"><input type="checkbox" data-ph="${i.id}" ${i.checked?'checked':''} ${i.dup?'disabled':''}><span class="badge">${K[i.kind]}</span><span>${esc(i.text)}${i.dup?' <span class="mut">(already on the list)</span>':''}${i.note?' <span class="flag amb">'+esc(i.note)+'</span>':''}</span></label>`).join(''):'<div class="mut">No pending tests, to-dos, contingencies, antibiotics, discharge date or code status were recognised. Use headings such as “Pending:”, “To do:”, “If … then …”, “Abx:”.</div>'}
+   <div class="actions" style="margin-top:8px">${items.some(i=>!i.dup)?'<button class="pri" onclick="phApply()">Add selected</button>':''}<button onclick="document.getElementById('phModal').remove()">Close</button></div></div>`;document.body.appendChild(m);}
+function phApply(){const p=curP();if(!p)return;const m=document.getElementById('phModal'),on=new Set([...m.querySelectorAll('input[data-ph]:checked')].map(x=>x.dataset.ph));const sel=(window.PH_ITEMS||[]).filter(i=>on.has(i.id));
+  const n=PH.apply(p,sel,{today:todayStr()});m.remove();save();render();const tot=Object.values(n).reduce((a,b)=>a+b,0);toast(tot?`Added ${tot} item${tot>1?'s':''} from the handover (${[['pending','test'],['task','to-do'],['watch','watch item'],['abx','antibiotic'],['dc','discharge date'],['code','code status']].filter(x=>n[x[0]]).map(x=>n[x[0]]+' '+x[1]).join(', ')}).`:'Nothing new to add.');}
+(function(){['admission','summary','notes'].forEach(k=>{const o=VIEWS[k];if(!o)return;VIEWS[k]=function(p){const r=o.apply(this,arguments);return (k==='admission'?phCard(p):phAccordion(p))+r;};});})();
+/* ---- end Previous Handover ---- */
 (function(){const o=VIEWS.discharge;if(o)VIEWS.discharge=function(p){return `<div class="discharge-cards-grid"><div class="dcfull dgbar no-print"><button type="button" class="pri" onclick="dgCopy()">📋 Copy D/C Summary Draft</button><button type="button" class="chip" onclick="dgReset()" title="Restore card order and expand all cards">Reset layout</button></div>${o(p)}</div>`;};
   const rm=renderMain;renderMain=function(){const r=rm.apply(this,arguments);try{if(S.tab==='discharge'&&!S.view)dgEnhance();}catch(e){console.error(e);}return r;};})();
 /* ---- end UMAC referral suggestion ---- */
