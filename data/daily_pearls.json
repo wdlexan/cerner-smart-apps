@@ -1,5 +1,23 @@
 [
   {
+    "id": "pearl-2026-12-19",
+    "date": "2026-12-19",
+    "pmid": "43198583",
+    "doi": "10.1016/S0140-6736(26)02249-X",
+    "status": "draft",
+    "category": "Infectious Disease",
+    "headline": "Oseltamivir for critically ill patients with influenza (REMAP-CAP): an open-label, randomised, controlled",
+    "takeaway": "For critically ill patients with influenza, treatment with oseltamivir was ineffective. Unexpectedly, there was a signal of harm with oseltamivir use.",
+    "population": "randomised trials about its efficacy in critically ill patients",
+    "guardrails": [
+      "Applies only to patients who match the study population above; do not extend to children, pregnancy or other excluded groups without reading the full text.",
+      "Check the full text for the exclusion criteria and contraindications before acting, and do not apply it when the patient is excluded or the intervention is contraindicated.",
+      "A single trial is not a protocol change by itself; confirm against local guidelines and consult the relevant service."
+    ],
+    "source": "Lancet (2026) • PMID: 43198583",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/43198583/"
+  },
+  {
     "id": "pearl-2026-12-18",
     "date": "2026-12-18",
     "pmid": "43198585",
