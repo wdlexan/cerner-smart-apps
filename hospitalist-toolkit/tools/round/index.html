@@ -356,7 +356,7 @@ let S, modalAI='';
 function blank(){return {settings:{weekStart:'',weekEnd:'',first:'',full:''},patients:[],cur:null,tab:'admission'};}
 function load(){try{S=JSON.parse(localStorage.getItem(KEY))||blank();}catch(e){S=blank();}
   S.settings=Object.assign(blank().settings,S.settings||{});S.patients=(S.patients||[]).map(ensure);}
-function save(){try{(S.patients||[]).forEach(egfrSync);}catch(e){}S.savedAt=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){toast('Could not save in this browser — export a backup.');}cloudSchedule();revUpdate();}
+function save(){try{(S.patients||[]).forEach(egfrSync);}catch(e){}try{const cp=S.cur&&S.patients.find(x=>x.id===S.cur);if(cp&&dcAuto(cp)){toast('Discharge Date set to '+fmt(cp.discharge.edd)+' from the notes — change it on the Discharge tab.');setTimeout(()=>{try{renderSide();}catch(e){}},0);}}catch(e){}S.savedAt=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){toast('Could not save in this browser — export a backup.');}cloudSchedule();revUpdate();}
 
 /* ============ OneDrive (or any) file sync: File System Access API, Edge/Chrome ============ */
 const CAN_FILE='showOpenFilePicker' in window;
@@ -2161,7 +2161,7 @@ function renderSide(){
   const dc=S.patients.filter(p=>p.status!=='active');
   const item=p=>{const c=counts(p);return `<div class="pitem ${p.id===S.cur?'on':''}" onclick="selectP('${p.id}')">
     <div class="nmrow"><div class="nm" title="${esc((p.room||'—')+' · '+(p.name||'Unnamed'))}">${esc(p.room||'—')} · ${esc(p.name||'Unnamed')}</div><button type="button" class="hd-mic no-print" title="Paste Heidi dictation for this patient" aria-label="Paste Heidi dictation" onclick="event.stopPropagation();hdOpen('${p.id}')">🎙</button>${sideDelBtn(p)}</div>
-    <div>${dtoSide(p)}${icutSide(p)}${c.openTasks?`<span class="badge ${c.overdueTasks?'red':''}">${c.openTasks} to-do</span>`:''}${egfrChip(p)}${vteRenalWarn(p)?`<span class="badge red" title="${esc(vteRenalWarn(p))}">LMWH + eGFR &lt;30</span>`:''}${c.pend-c.toReview>0?`<span class="badge" title="Tests ordered, result not back yet">${c.pend-c.toReview} test${c.pend-c.toReview>1?'s':''} pending</span>`:''}${c.toReview?`<span class="badge red">${c.toReview} result to review</span>`:''}${c.pendAfter?`<span class="badge amb">${c.pendAfter} test due after week</span>`:''}${c.abxA.map(o=>`<span class="badge ${o.i.left<=0?'grn':''}">${esc(o.a.drug||'abx')} d${o.i.day}/${o.a.days}</span>`).join('')}${p.discharge.edd?`<span class="badge">EDD ${fmt(p.discharge.edd)}</span>`:''}</div></div>`;};
+    <div>${dtoSide(p)}${icutSide(p)}${c.openTasks?`<span class="badge ${c.overdueTasks?'red':''}">${c.openTasks} to-do</span>`:''}${egfrChip(p)}${vteRenalWarn(p)?`<span class="badge red" title="${esc(vteRenalWarn(p))}">LMWH + eGFR &lt;30</span>`:''}${c.pend-c.toReview>0?`<span class="badge" title="Tests ordered, result not back yet">${c.pend-c.toReview} test${c.pend-c.toReview>1?'s':''} pending</span>`:''}${c.toReview?`<span class="badge red">${c.toReview} result to review</span>`:''}${c.pendAfter?`<span class="badge amb">${c.pendAfter} test due after week</span>`:''}${c.abxA.map(o=>`<span class="badge ${o.i.left<=0?'grn':''}">${esc(o.a.drug||'abx')} d${o.i.day}/${o.a.days}</span>`).join('')}${dcBadge(p)}</div></div>`;};
   sideApply();
   document.getElementById('side').innerHTML=`<div class="sidehd"><span class="mut">Patients</span><button type="button" id="sideTg" class="sm" onclick="sideToggle()" title="Collapse / expand the patient panel" aria-label="Collapse or expand the patient panel">${SIDE_C?'»':'«'}</button></div><div class="addp"><b>Add patient</b>
     <input id="np_room" placeholder="Room (e.g. 7B-12)"><input id="np_name" placeholder="Name or initials"><label class="mut">Admit date <input id="np_admit" type="date" value="${todayStr()}"></label><button class="pri" onclick="addPatient()">Add patient</button><button type="button" class="sm" onclick="qiOpen()" title="Paste the banner and admission note from PowerChart, check the preview, create the patient">⚡ Quick-Import Cerner Patient</button></div>
@@ -2190,7 +2190,7 @@ function renderMain(){
      ${B('mrn',p.mrn,'MRN','text','','size="10"')} ${B('age',p.age,'Age','text','','size="3"')}
      <select data-b="sex">${opt([['','Sex'],'M','F','X'],p.sex)}</select>
      <label class="mut">Admitted ${B('admitDate',p.admitDate,'','date','','data-side="1"')}</label>${isHah(p)||p.hahAdmitDate?`<label class="mut" title="Hospital at Home admission date (filled from the admission note when it is written there; edit freely)">HaH Admit Date ${B('hahAdmitDate',p.hahAdmitDate,'','date','','data-side="1"')}</label><span id="hahHdr">${hahBadge(p,false)}</span>`:''}<button type="button" id="demoBtn" class="sm" onclick="demoToggle()" title="DOB, PHN, address, home phone and cell">Demographics ${DEMO_OPEN?'▾':'▸'}</button>
-     ${hd!=null?`<span class="flag grn">Hospital day ${hd}</span>`:''}${loPop(p)}<span id="icutHdr">${icutPill(p)}</span>${p.status!=='active'?'<span class="flag amb">Discharged</span>':''}<span id="dtoHdr">${dtoBadge(p)}</span><span id="physioHdr">${physioHdrHtml(p)}</span><span id="escBar">${window.ESCUI?ESCUI.pill(p):''}</span>${revPill(p)}${drHdr(p)}${p.nurse&&p.nurse.name?`<span class="flag ${nurseStale(p.nurse)?'amb':''}" title="${esc('Nurse from '+fmt(p.nurse.date)+' '+p.nurse.shift+' shift — edit on the Nurses tab')}" style="cursor:pointer" onclick="S.view='nurses';save();render()">RN: ${esc(p.nurse.name)}${p.nurse.phone?' ☎ '+esc(p.nurse.phone):''}</span>`:''}</div><div class="phead${DEMO_OPEN?'':' dnone'}" id="demoRow" style="margin-top:6px">
+     ${hd!=null?`<span class="flag grn">Hospital day ${hd}</span>`:''}${dcBadge(p)}${loPop(p)}<span id="icutHdr">${icutPill(p)}</span>${p.status!=='active'?'<span class="flag amb">Discharged</span>':''}<span id="dtoHdr">${dtoBadge(p)}</span><span id="physioHdr">${physioHdrHtml(p)}</span><span id="escBar">${window.ESCUI?ESCUI.pill(p):''}</span>${revPill(p)}${drHdr(p)}${p.nurse&&p.nurse.name?`<span class="flag ${nurseStale(p.nurse)?'amb':''}" title="${esc('Nurse from '+fmt(p.nurse.date)+' '+p.nurse.shift+' shift — edit on the Nurses tab')}" style="cursor:pointer" onclick="S.view='nurses';save();render()">RN: ${esc(p.nurse.name)}${p.nurse.phone?' ☎ '+esc(p.nurse.phone):''}</span>`:''}</div><div class="phead${DEMO_OPEN?'':' dnone'}" id="demoRow" style="margin-top:6px">
      <label class="mut">DOB ${B('dob',p.dob,'','date','','data-r="1"')}</label> ${B('phn',p.phn,'PHN (10 digits)','text','','size="13" inputmode="numeric"')}
      ${B('address',p.address,'Address: street, city, BC postal code','text','grow','style="flex:1;min-width:280px"')} ${B('phone',p.phone,'Home phone','text','','size="13" inputmode="tel"')} ${B('cell',p.cell,'Cell','text','','size="13" inputmode="tel"')}${p.phn&&!/^9\d{9}$/.test(String(p.phn).replace(/\D/g,''))?'<span class="flag amb">PHN should be 10 digits starting with 9</span>':''}
    </div>
@@ -2442,7 +2442,7 @@ watch(p){const conds=detectConds(p);
 },
 discharge(p){const conds=detectConds(p);const pend=p.pending.filter(x=>x.status!=='Reviewed');
   return barrierCard(p)+fuCard(p)+sec('Course by problem (from the Problems tab)',`<div class="mut">${probActive(p)} active, ${(p.admission.problems||[]).filter(x=>x.text&&x.status==='Resolved').length} resolved. The discharge summary lists active and resolved problems apart, each with its plan and dated course. <button class="sm" onclick="setTab('problems')">Open Problems</button></div>`)
-  +sec('Discharge plan',`<div class="grid2"><label class="f">Estimated discharge date ${B('discharge.edd',p.discharge.edd,'','date','','data-side="1"')}</label>
+  +sec('Discharge plan',`<div class="grid2"><label class="f">Discharge Date <span class="mut">(set in the Discharge Date card at the top)</span><span>${p.discharge.edd?esc(fmt(p.discharge.edd)):'not set'}</span></label>
       <label class="f">Going to<select data-b="discharge.dispo">${opt([['','Not decided'],'Home','Home with home care','Assisted living','Long-term care','Rehab / GR','Transitional care','Hospice','Other hospital','Other'],p.discharge.dispo)}</select></label>
       <label class="f">Discharge diagnosis ${B('discharge.diagnosis',p.discharge.diagnosis,'Main diagnosis')}</label></div>`)
   +sec(`Discharge checklist (${counts(p).ckDone}/${DCHK.length})`,DCHK.map(c=>dchkRow(p,c)).join('')
@@ -2710,7 +2710,7 @@ function loopReview(id){const p=curP(),x=(p.loop||[]).find(y=>y.id===id);if(!x)r
 /* 5. readiness */
 function rdyData(p){const al=safetyEval(p,p.labs||[],[]).length,prev=RW.prior(p,todayStr()),ch=prev?RW.diff(prev,RW.snapshot(p,{now:todayStr()})):[],rec=(p.consults||[]).reduce((a,c)=>a+c.recs.filter(r=>!r.done).length,0);return RW.readiness(Object.assign({},p,{discharge:Object.assign({},p.discharge,{barriers:barrierAllied(p)})}),{alerts:al,changes:ch,openRecs:rec});}
 function readinessBar(p){if(!window.RW)return '';return `<div class="rdybar">${rdyData(p).map(x=>`<button class="rdy ${x.state}" onclick="rdyCycle('${x.id}')" title="${esc(x.detail)}. Click to override the colour${x.manual?' (set by you; keep clicking to return to automatic)':''}">${esc(x.label)}${x.manual?' ✎':''}<small>${esc(trunc(x.detail,34))}</small></button>`).join('')}
-  <label class="mut" style="margin-left:6px">Target discharge ${B('discharge.edd',p.discharge.edd,'','date','','data-side="1"')}</label><button class="sm" onclick="copyDcBlock()">Copy Discharge Summary Block</button></div>`;}
+  <label class="mut" style="margin-left:6px">Discharge Date ${dcInput(p)}</label><button class="sm" onclick="copyDcBlock()">Copy Discharge Summary Block</button></div>`;}
 function rdyCycle(id){const p=curP();p.ready=p.ready||{};const seq=['','ok','warn','bad'],nx=seq[(seq.indexOf(p.ready[id]||'')+1)%seq.length];if(nx)p.ready[id]=nx;else delete p.ready[id];save();renderMain();}
 function copyDcBlock(){const p=curP();if(!p||!window.RW)return;const d=p.discharge||{};
   const stopped=(p.admission.meds||[]).filter(m=>m.name&&/stop|discontinu|hold/i.test((m.dc||'')+' '+(m.group||''))).map(m=>(m.dc&&m.dc!=='Continue'?m.dc+': ':'')+medShort(m)+(m.why?' — '+m.why:'')).concat((d.medChanges||[]).filter(x=>/stop|held/i.test(x.type)).map(x=>x.type+': '+x.med+(x.reason?' — '+x.reason:'')));
@@ -5003,6 +5003,41 @@ function dgDraft(p){const o=[],pl=((p.admission&&p.admission.problems)||[]).filt
   o.push('','Pending follow-ups:',...(fu.length?fu.filter((l,i)=>fu.indexOf(l)===i):['- [__]']));
   const cc=window.CCD?CCD.format(p.ccDoctors):'';o.push('',cc||'CC: [__]');return o.join('\n');}
 async function dgCopy(){const p=curP();if(!p)return;const t=dgDraft(p);try{await navigator.clipboard.writeText(t);}catch(e){const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');}catch(_){}ta.remove();}toast('D/C summary draft copied.');}
+/* ---- Discharge Date (target / planned discharge): ONE value, stored as p.discharge.edd (the same field the ELOS badge, acuity matrix, Basics readiness block, summaries and the Drive / JSON export already read).
+   p.discharge.eddManual = you typed or cleared it (the note is then never allowed to overwrite it); p.discharge.eddAuto = the date last read from a note. A plan such as "planning for DC Wed Dec 23" fills it when empty
+   (or when it still holds the earlier auto date); "Re-read from notes" gives control back to the notes. Month-name and ISO dates only; negated / cancelled / delayed wording is skipped. Unverified keyword rules. ---- */
+const DC_MON='jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?',DC_WD='(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*\\.?,?';
+function dcParse(text,ref){const t=String(text||'').replace(/[\u00A0\u2000-\u200A\u202F]/g,' ');if(!t.trim())return '';ref=ref||todayStr();const ry=+ref.slice(0,4);
+  const DATE='(?:('+DC_WD+')\\s+)?(?:('+DC_MON+')\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b|(\\d{4})-(\\d{2})-(\\d{2}))';
+  const LEAD='(?:plan(?:ning|ned|s)?|anticipat\\w*|expect\\w*|target\\w*|aim\\w*|hop\\w*|likely|possible|tentative|projected|estimated|goal)',DCW='(?:d\\/c|dc|discharged?|home)';
+  const res=[new RegExp('\\b'+LEAD+'\\b[^.\\n]{0,25}?\\b'+DCW+'\\b(?:\\s+date)?\\s*(?:on|by|for|is|to|:|-)?\\s*'+DATE,'ig'),
+    new RegExp('\\b(?:d\\/c|dc|discharge)\\b[^.\\n]{0,20}?\\b(?:planned|anticipated|expected|target(?:ed)?|tentative|estimated)\\b[^.\\n]{0,15}?\\s*(?:on|for|by|:|-)?\\s*'+DATE,'ig'),
+    new RegExp('\\b(?:EDD|expected discharge date|estimated discharge date|target discharge(?: date)?)\\b\\s*(?:is|on|:|-)?\\s*'+DATE,'ig')];
+  const MN={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12},WDN={sun:0,mon:1,tue:2,wed:3,thu:4,fri:5,sat:6};
+  const valid=(y,m,d)=>{const x=new Date(Date.UTC(y,m-1,d));return x.getUTCFullYear()===y&&x.getUTCMonth()===m-1&&x.getUTCDate()===d;};
+  const iso=(y,m,d)=>y+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0');
+  let best=null;
+  res.forEach(re=>{let m;while((m=re.exec(t))){if(/\b(?:no|not|cannot|can'?t|won'?t|unable|delay\w*|postpon\w*|cancel\w*|unlikely)\b[^.\n]{0,15}$/i.test(t.slice(Math.max(0,m.index-18),m.index)))continue;
+    const wd=m[1]?WDN[m[1].slice(0,3).toLowerCase()]:null;let res1='';
+    if(m[2]){const mo=MN[m[2].slice(0,3).toLowerCase()],d=+m[3];[ry,ry+1,ry-1].some(y=>{if(!valid(y,mo,d))return false;if(wd!=null&&new Date(Date.UTC(y,mo-1,d)).getUTCDay()!==wd)return false;
+        const dd=(Date.UTC(y,mo-1,d)-Date.parse(ref+'T00:00Z'))/864e5;if(dd<-45||dd>120)return false;   /* plausible window: 45 days back to 120 days ahead */
+        res1=iso(y,mo,d);return true;});}
+    else if(m[4]&&valid(+m[4],+m[5],+m[6])){const y=+m[4],mo=+m[5],d=+m[6];if(wd==null||new Date(Date.UTC(y,mo-1,d)).getUTCDay()===wd)res1=iso(y,mo,d);}
+    if(res1&&(!best||m.index>=best.i))best={i:m.index,d:res1};}});
+  return best?best.d:'';}
+function dcAuto(p){if(!p||!p.discharge||p.discharge.eddManual)return false;const d0=p.discharge;
+  const srcs=[(p.noteDraft&&p.noteDraft.text)||''].concat((p.notes||[]).slice().reverse().map(n=>(n&&n.text)||''),[(p.admission&&p.admission.raw)||'']);
+  const key=srcs.reduce((a,x)=>a+x.length,0)+'|'+srcs.length+'|'+todayStr();if(p._dcKey===key)return false;p._dcKey=key;
+  let found='';for(const x of srcs){found=dcParse(x,todayStr());if(found)break;}
+  if(!found||found===d0.edd)return false;if(d0.edd&&d0.edd!==d0.eddAuto)return false;   /* never overwrite a date you set */
+  d0.edd=found;d0.eddAuto=found;return true;}
+function dcBadge(p){const d=p&&p.discharge&&p.discharge.edd;if(!d)return '';return `<span class="badge dc-badge" title="${esc('Planned discharge date '+fmt(d)+(p.discharge.eddManual?'':(p.discharge.eddAuto===d?' (read from the notes)':'')))}">DC ${esc(fmt(d))}</span>`;}
+function dcInput(p){return `<input type="date" id="dcDateIn" value="${esc((p.discharge&&p.discharge.edd)||'')}" onchange="dcDateSet(this.value)">`;}
+function dcDateSet(v){const p=curP();if(!p)return;p.discharge.edd=String(v||'');p.discharge.eddManual=true;delete p.discharge.eddAuto;save();render();toast(v?'Discharge Date set to '+fmt(v)+'.':'Discharge Date cleared (the notes will not refill it until you press Re-read from notes).');}
+function dcDateReread(){const p=curP();if(!p)return;p.discharge.eddManual=false;p.discharge.edd='';delete p.discharge.eddAuto;p._dcKey='';const ch=dcAuto(p);save();render();toast(ch?'Discharge Date read from the notes: '+fmt(p.discharge.edd)+'.':'No discharge date found in the notes.');}
+function dcCard(p){const d=p.discharge||{};return `<div class="card dcfull dc-date-card" style="order:-2"><h3 style="margin:0 0 6px">Discharge Date</h3><div class="actions"><label class="f" style="display:inline-flex;align-items:center;gap:6px">Planned / target discharge ${dcInput(p)}</label>${d.edd?`<button class="sm" onclick="dcDateSet('')">Clear</button>`:''}<button class="sm" onclick="dcDateReread()" title="Look for a plan such as 'planning for DC Wed Dec 23' in the notes">↻ Re-read from notes</button>${dcBadge(p)}</div><div class="mut" style="margin-top:4px">${d.eddManual?'Set by you.':(d.eddAuto&&d.eddAuto===d.edd?'Read from the notes — change it any time.':'Type a date, or write “planning for DC Wed Dec 23” in a note.')}</div></div>`;}
+(function(){const o=VIEWS.discharge;if(o)VIEWS.discharge=function(p){return dcCard(p)+o(p);};})();
+/* ---- end Discharge Date ---- */
 (function(){const o=VIEWS.discharge;if(o)VIEWS.discharge=function(p){return `<div class="discharge-cards-grid"><div class="dcfull dgbar no-print"><button type="button" class="pri" onclick="dgCopy()">📋 Copy D/C Summary Draft</button><button type="button" class="chip" onclick="dgReset()" title="Restore card order and expand all cards">Reset layout</button></div>${o(p)}</div>`;};
   const rm=renderMain;renderMain=function(){const r=rm.apply(this,arguments);try{if(S.tab==='discharge'&&!S.view)dgEnhance();}catch(e){console.error(e);}return r;};})();
 /* ---- end UMAC referral suggestion ---- */
