@@ -29,7 +29,12 @@
     { key: "cr", re: /^(?:creatinine|creat|cr)\b/i, sex: { m: [60, 110], f: [45, 90], u: [45, 110] }, units: [[/umol\/l|µmol\/l/, 1], [/mg\/dl/, 88.4]], nu: function (v) { return v < 20 ? 88.4 : 1; } },
     { key: "hb", re: /^(?:h(?:a)?emoglobin|hgb|hb)\b/i, lo: 120, hi: 175, units: [[/^g\/l$/, 1], [/g\/dl/, 10]], nu: function (v) { return v < 30 ? 10 : 1; } },
     { key: "wbc", re: /^(?:white blood cells?|white cells?|white count|wbc|wcc|leuk(?:o|oc)cytes?)\b/i, lo: 4.0, hi: 11.0, units: [[/10\W*9|x10e9|k\/ul|\/nl|g\/l$/, 1], [/\/ul|\/mm3|cells\/mm3/, 0.001]], nu: function (v) { return v > 500 ? 0.001 : 1; } },
-    { key: "plt", re: /^(?:platelets?(?: count)?|plt)\b/i, lo: 150, hi: 400, units: [[/10\W*9|x10e9|k\/ul|\/nl|g\/l$/, 1], [/\/ul|\/mm3/, 0.001]], nu: function (v) { return v > 3000 ? 0.001 : 1; } }
+    { key: "plt", re: /^(?:platelets?(?: count)?|plt)\b/i, lo: 150, hi: 400, units: [[/10\W*9|x10e9|k\/ul|\/nl|g\/l$/, 1], [/\/ul|\/mm3/, 0.001]], nu: function (v) { return v > 3000 ? 0.001 : 1; } },
+    /* Natriuretic peptides. NT-proBNP and BNP are different assays: never merged. ng/L = pg/mL (same number); ng/mL x 1000.
+       NT-proBNP: High > 125 ng/L (general upper reference). Acute HF rule-out is > 300 ng/L, and the age-adjusted cut-offs (rule-in > 450 under 50 y, > 900 at 50-75 y, > 1800 over 75 y) only matter for the diagnosis,
+       so every one of them is already above 125 and the High flag is the same. BNP: High > 100 pg/mL. Change either with LabRef.configure("nt_probnp", {hi: 300}). */
+    { key: "nt_probnp", re: /^(?:nt[\s-]*pro[\s-]*bnp|n[\s-]*terminal[\s-]*pro[\s-]*(?:bnp|b[\s-]*type natriuretic peptide))\b/i, lo: null, hi: 125, acuteHF: 300, ageCutoffs: [[50, 450], [75, 900], [Infinity, 1800]], units: [[/^(?:ng\/l|pg\/ml)$/, 1], [/ng\/ml/, 1000]], nu: function () { return 1; } },
+    { key: "bnp", re: /^(?:bnp|b[\s-]*type natriuretic peptide|brain natriuretic peptide)\b/i, lo: null, hi: 100, units: [[/^(?:ng\/l|pg\/ml)$/, 1], [/ng\/ml/, 1000]], nu: function () { return 1; } }
   ];
   var NAMES = { ph: "pH", paco2: "PaCO2", pao2: "PaO2", hco3: "Carbon Dioxide Total", lactate: "Lactate", na: "Sodium", k: "Potassium", cl: "Chloride", ag: "Anion Gap", alb: "Albumin", glucose: "Glucose", bhb: "Beta-hydroxybutyrate", cr: "Creatinine", hb: "Hemoglobin", wbc: "WBC", plt: "Platelet Count" };
 
@@ -66,6 +71,10 @@
     var f = flag(lab, o); if (!f) return false;
     lab.flag = f; lab.autoFlag = true; return true;
   }
+  /* Thresholds are data: LabRef.configure(key, {lo, hi, hiGE, acuteHF}) changes a range, LabRef.addRule(rule) adds a test (same shape as RULES: key, re, lo, hi, units [[unitRegex, factor]], nu). */
+  function configure(key, o) { for (var i = 0; i < RULES.length; i++) if (RULES[i].key === key) { for (var k in o) RULES[i][k] = o[k]; return true; } return false; }
+  function addRule(r) { if (!r || !r.key || !r.re || !r.units) return false; if (!r.nu) r.nu = function () { return 1; }; RULES.push(r); return true; }
+  function keyOf(name) { var r = find(name); return r ? r.key : ""; }
   function applyAll(list, o) { var n = 0; (list || []).forEach(function (l) { if (apply(l, o)) n++; }); return n; }
-  return { RULES: RULES, NAMES: NAMES, find: find, flag: flag, apply: apply, applyAll: applyAll };
+  return { RULES: RULES, NAMES: NAMES, find: find, configure: configure, addRule: addRule, keyOf: keyOf, flag: flag, apply: apply, applyAll: applyAll };
 });

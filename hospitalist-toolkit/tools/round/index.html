@@ -275,7 +275,7 @@ body.ap-on #pearlStrip,body.ap-on .tplbar .tplpill,body.ap-on .tplbar .cihi-hint
 <script src="../../js/ward-o2.js?v=20261209r"></script>
 <script src="../../js/eow-handover.js?v=20261209f"></script>
 <script src="../../js/mrp-agreements.js?v=20261208h"></script>
-<script src="../../js/lab-reference.js?v=20261206h"></script>
+<script src="../../js/lab-reference.js?v=20261219n"></script>
 <script src="../../js/bcx-stewardship.js?v=20261206c"></script>
 <script src="../../js/elos.js?v=20261204g"></script>
 <script src="../../js/patient-visuals.js?v=20261212o"></script>
@@ -949,6 +949,8 @@ const FREE_LABS=[ // [pattern, name, unit, low, high]
   [/(?:vitamin |vit\.? )?\bb-?12\b/i,'Vitamin B12','pmol/L',150,null],
   [/\btsh\b/i,'TSH','mU/L',0.3,4.5],
   [/ferritin/i,'Ferritin','ug/L',null,null],
+  [/\bnt[\s-]*pro[\s-]*bnp\b|\bntprobnp\b/i,'NT-proBNP','ng/L',null,125],
+  [/\bbnp\b|b[\s-]*type natriuretic peptide|brain natriuretic peptide/i,'BNP','ng/L',null,100],
   [/procalcitonin|\bpct\b/i,'Procalcitonin','ug/L',null,0.5],
   [/\bck\b|creatine kinase/i,'Creatine Kinase','U/L',null,200],
   [/\bldh\b/i,'LDH','U/L',null,250],
@@ -1286,7 +1288,7 @@ function labEditStart(el){const p=curP(),idx=+el.dataset.lab,f=el.dataset.f,l=p&
   el.replaceWith(inp);inp.focus();if(f!=='date'&&inp.select)inp.select();}
 document.addEventListener('click',e=>{const el=e.target.closest&&e.target.closest('[data-lab]');if(el&&el.closest('#main'))labEditStart(el);});
 document.addEventListener('keydown',e=>{const t=e.target;if((e.key==='Enter'||e.key===' ')&&t&&t.matches&&t.matches('span[data-lab]')){e.preventDefault();labEditStart(t);}});
-function labGroups(p){const g={};p.labs.forEach(l=>{const ga=typeof gfrAlias==='function'&&gfrAlias(l.name),k=ga?'egfr':l.name.toLowerCase();(g[k]=g[k]||{name:ga?'eGFR':l.name,unit:l.unit,vals:[]}).vals.push(l);});
+function labGroups(p){const g={};p.labs.forEach(l=>{const ga=typeof gfrAlias==='function'&&gfrAlias(l.name),np=!ga&&typeof window!=='undefined'&&window.LabRef&&/^(?:nt_probnp|bnp)$/.test(window.LabRef.keyOf(l.name))?window.LabRef.keyOf(l.name):'',k=ga?'egfr':np||l.name.toLowerCase();(g[k]=g[k]||{name:ga?'eGFR':np==='nt_probnp'?'NT-proBNP':np==='bnp'?'BNP':l.name,unit:l.unit,vals:[]}).vals.push(l);});
   return Object.values(g).map(x=>{x.vals.sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time));x.latest=x.vals[0];x.first=x.vals[x.vals.length-1];return x;});}
 const isAbn=l=>!!l.flag&&!/^normal$/i.test(l.flag);
 /* ---- eGFR: every spelling (eGlomerular Filtration Rate, eGFR, GFR, Estimated GFR, Glomerular Filtration Rate; any unit text such as mL/min/1.73m2 or m²) is ONE test, key 'egfr', label 'eGFR' ---- */
@@ -2182,6 +2184,7 @@ function renderMain(){
   const M=document.getElementById('main');if(S.view==='list'){M.innerHTML=listView();compactList(M);return;}if(S.view==='matrix'){M.innerHTML=amView();return;}if(S.view==='nurses'){M.innerHTML=nursesView();return;}if(S.view==='ovn'){M.innerHTML=ovnView();ovnBadge();return;}ovnBadge();
   const p=curP();backfill(p);if(p&&syncAdmTests(p))save();if(p&&famSync(p))save();if(p){const lc=scanLines(p);if(lc.length)setTimeout(()=>toast('Lines from notes: '+lc.join(', ')),50);}
   if(!p){M.innerHTML=`<div class="card"><h2 style="margin-top:0">Rounding Notebook</h2><p>Add a patient on the left, paste the admission note, and press <b>Summarize admission</b>. Chart a short note each day; when you are done, press <b>Handover summary</b> or <b>Discharge summary</b> to compile everything.</p><p class="mut">Set your working week in the bar at the top so pending tests and antibiotic stop dates that fall after your week are flagged for handover.</p></div>`;return;}
+  try{if(p.labs.reduce((n,l)=>n+(labApplyFlag(l,p.sex)?1:0),0))save();}catch(e){}   /* flag unflagged labs from the reference ranges BEFORE the Labs (N abnormal) tab label is counted */
   const c=counts(p);const hd=p.admitDate?diff(p.admitDate,todayStr())+1:null;
   const tabs=[['admission','Admission'],['meds',`Meds${p.admission.meds.length?' ('+p.admission.meds.length+')':''}`],['labs',labsTabLabel(p,labGroups(p).filter(x=>isAbn(x.latest)).length)],['imaging',`Imaging${(p.imaging||[]).length?' ('+p.imaging.length+')':''}`],['consults',window.CT?CT.tabLabel(p):'Consults'],['basics','Basics'],['notes',`Daily notes${p.notes.length?' ('+p.notes.length+')':''}`],['problems',`Problems${(p.admission.problems||[]).length?' ('+probActive(p)+')':''}`],['watch',`Watch for${p.watch.length?' ('+p.watch.length+')':''}`],['tasks',`To-do${c.openTasks?' ('+c.openTasks+')':''}`],
     ['pmhx',`PMHx${pmhxList(p).length?' ('+pmhxList(p).length+')':''}`],['pending',`Tests to review${c.pend?' ('+c.pend+')':''}`],['abx',`Antibiotics${c.abxA.length?' ('+c.abxA.length+')':''}`],['discharge','Discharge'+barrierTag(p)],['rt',rtTabLabel(p)],['physio',physioTabLabel(p)],['summary','One-Page Summary']].sort((a,b)=>PT_TAB_ORDER.indexOf(a[0])-PT_TAB_ORDER.indexOf(b[0]));
