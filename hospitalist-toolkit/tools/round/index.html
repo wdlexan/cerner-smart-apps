@@ -39,6 +39,7 @@ button.sm{padding:2px 7px;font-size:12px}
 button.x{border:0;background:none;color:var(--mut);font-size:16px;padding:0 6px}
 button.x:hover{color:var(--red)}
 header button{background:rgba(255,255,255,.15);color:#fff;border-color:rgba(255,255,255,.4)}
+header a.gdlink{font:inherit;cursor:pointer;border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.15);color:#fff;border-radius:6px;padding:5px 10px;text-decoration:none;white-space:nowrap;margin-left:-2px}header a.gdlink:hover{background:rgba(255,255,255,.28)}
 .wrap{display:flex;min-height:calc(100vh - 48px)}
 body.listmode aside#side{display:none}body.listmode main#main{max-width:none}
 aside{width:330px;flex-shrink:0;background:var(--card);border-right:1px solid var(--line);padding:10px;overflow:auto}
@@ -310,6 +311,7 @@ body.ap-on #pearlStrip,body.ap-on .tplbar .tplpill,body.ap-on .tplbar .cihi-hint
   <button id="wfuBtn" type="button" data-wfu style="flex-shrink:0;white-space:nowrap;padding:2px 10px;font-size:12px" title="Report a workflow change or regression as a structured GitHub issue (de-identified only)">Workflow Update</button>
   <button id="cloudBtn" onclick="cloudClick()" title="Save the notebook to a file in your OneDrive folder">☁ Link OneDrive file</button>
   <button id="mpBtn" type="button" onclick="mpOpen()" style="margin-left:-2px" title="My Pearls: your own personal clinical pearls and reminders, searchable by tool or health issue (stored only in this browser, synced in the OneDrive notebook file)">📌 My Pearls<span id="mpCount" class="mpc" hidden></span></button>
+  <a id="gdriveBtn" class="gdlink" href="https://drive.google.com/drive/folders/1bzeFDmIMtNV9EsUMprliFqBcuWTpAvBv" target="_blank" rel="noopener noreferrer" onclick="gdriveNote()" title="Open your Google Drive folder in a new tab">📁 Google Drive</a>
   <details id="adminMenu" class="ddm hdm" style="margin-left:auto"><summary title="MRP Rules, Guide, token / cost counter, Settings / backup, Field Notes">⚙ Admin &amp; Rules ▾</summary><div class="ddp">
   <button id="fnBtn" class="hidden" onclick="fnOpen()" title="Private preceptor field notes (stored only in this browser)">Field Notes</button>
   <button id="tmBtn" onclick="fnToggleMode()" title="Teaching Mode (shows the private Field Notes button)">🎓</button>
@@ -398,6 +400,8 @@ async function cloudOpen(){if(!CAN_FILE){toast('Use Edge or Chrome for OneDrive 
   catch(e){cloudErr('open the file',e);}}
 async function cloudReconnect(){if(!fh)return;try{if((await fh.requestPermission({mode:'readwrite'}))==='granted'){fhOK=true;await cloudSync();cloudUI();}}catch(e){cloudErr('reconnect',e);}}
 async function cloudUnlink(){fh=null;fhOK=false;await kv('fh',null);cloudUI();toast('Unlinked. The notebook stays in this browser; the OneDrive file is unchanged.');}
+/* Google Drive header link: plain <a target=_blank>; only swaps the yellow OneDrive how-to banner (display only, no storage / sync state touched) */
+function gdriveNote(){const bar=document.getElementById('cloudBar');if(bar&&!bar.classList.contains('hidden')&&/OneDrive notebook file:/.test(bar.textContent))cloudUI('Google Drive folder linked — opens in a new tab <button class="x" onclick="cloudUI()" title="Dismiss">✕</button>');}
 /* My Pearls header button (right of Link OneDrive file): opens the My Pearls tab in the toolkit shell; small count pill when > 0 */
 function mpOpen(){try{if(window.parent&&window.parent!==window){window.parent.postMessage({type:'HT_OPEN_MODULE_LINK',tool:'mypearls'},location.origin);return;}}catch(e){}window.open('../mypearls/index.html','_blank');}
 function mpCount(){const el=document.getElementById('mpCount');if(!el||!window.TKMyPearls)return;const n=TKMyPearls.all().length;el.textContent=n;el.hidden=!n;}
