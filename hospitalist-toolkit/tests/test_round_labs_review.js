@@ -1,8 +1,9 @@
 // Labs tab: "Add to Problems" checkbox + "Labs reviewed" tab label. Run: node tests/test_round_labs_review.js
 const fs = require("fs"), path = require("path"), assert = require("assert");
 const html = fs.readFileSync(path.join(__dirname, "../tools/round/index.html"), "utf8");
+const g0 = html.indexOf("function gfrAlias("), g1 = html.indexOf("function egfrOf(");
 const i0 = html.indexOf("function labProbText("), i1 = html.indexOf("function labProbToggle(");
-const api = new Function("return (function(){" + html.slice(i0, i1) + "\nreturn {labProbText,labProbIdx,labProbSet,labsUnreview,labsTabLabel};})()")();
+const api = new Function("return (function(){" + html.slice(g0, g1) + html.slice(i0, i1) + "\nreturn {labProbText,labProbIdx,labProbSet,labsUnreview,labsTabLabel};})()")();
 const fm = (d) => (d === "2026-12-18" ? "Dec 18" : "");
 const hb = { name: "Hemoglobin", unit: "g/L", latest: { value: "113", flag: "Low", date: "2026-12-18" } };
 const P = () => ({ labs: [{}], admission: { problems: [{ text: "CHF", status: "Active" }] } });

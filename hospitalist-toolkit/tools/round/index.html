@@ -356,7 +356,7 @@ let S, modalAI='';
 function blank(){return {settings:{weekStart:'',weekEnd:'',first:'',full:''},patients:[],cur:null,tab:'admission'};}
 function load(){try{S=JSON.parse(localStorage.getItem(KEY))||blank();}catch(e){S=blank();}
   S.settings=Object.assign(blank().settings,S.settings||{});S.patients=(S.patients||[]).map(ensure);}
-function save(){S.savedAt=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){toast('Could not save in this browser — export a backup.');}cloudSchedule();revUpdate();}
+function save(){try{(S.patients||[]).forEach(egfrSync);}catch(e){}S.savedAt=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){toast('Could not save in this browser — export a backup.');}cloudSchedule();revUpdate();}
 
 /* ============ OneDrive (or any) file sync: File System Access API, Edge/Chrome ============ */
 const CAN_FILE='showOpenFilePicker' in window;
@@ -930,7 +930,7 @@ const FREE_LABS=[ // [pattern, name, unit, low, high]
   [/calcium|\bca\b/i,'Calcium','mmol/L',2.1,2.6],
   [/magnesium|\bmg\b/i,'Magnesium','mmol/L',0.7,1],
   [/phosph(?:orus|ate)|\bpo4\b/i,'Phosphate','mmol/L',0.8,1.5],
-  [/\begfr\b|\bgfr\b/i,'eGFR','mL/min/1.73m2',60,null],
+  [/\begfr\b|\bgfr\b|e\s*glomerular filtration rate|glomerular filtration rate|estimated\s+e?gfr/i,'eGFR','mL/min/1.73m2',60,null],
   [/creatinine|\bcreat\b|\bcr\b/i,'Creatinine','umol/L',45,110],
   [/\burea\b|\bbun\b/i,'Urea','mmol/L',2.5,8],
   [/glucose|\bglu\b|\bbg\b/i,'Glucose','mmol/L',3.6,11],
@@ -1049,7 +1049,7 @@ const SL_VITALS=/^(?:date|time|collected|received|result(?:s|ed)?|specimen|unit|
 function slFlag(f){return {hh:'Critical High',ll:'Critical Low',h:'High',l:'Low',c:'Critical',a:'Abnormal','critical high':'Critical High','critical low':'Critical Low',critical:'Critical',high:'High',low:'Low',abnormal:'Abnormal'}[String(f||'').toLowerCase()]||'';}
 function slStamp(str){let m=String(str).match(/(\d{4})-(\d{2})-(\d{2})(?:[ T]+(\d{1,2}:\d{2}))?/);if(m)return {iso:m[1]+'-'+m[2]+'-'+m[3],t:m[4]?m[4].padStart(5,'0'):''};
   m=String(str).match(/(\d{1,2}[\/-]\d{1,2}[\/-]\d{2,4})(?:\s+(\d{1,2}:\d{2}))?/);if(m){const d=labDate(m[1],m[2]);return d.iso?d:null;}return null;}
-function slCanon(n){n=String(n).trim().replace(/\s+/g,' ');const d=FREE_LABS.find(x=>new RegExp('^(?:'+x[0].source+')$','i').test(n));return d?d[1]:n;}
+function slCanon(n){n=String(n).trim().replace(/\s+/g,' ');if(typeof gfrAlias==='function'&&gfrAlias(n))return 'eGFR';const d=FREE_LABS.find(x=>new RegExp('^(?:'+x[0].source+')$','i').test(n));return d?d[1]:n;}
 function slNum(v){return String(v).replace(/\s+/g,'').replace('≤','<').replace('≥','>');}
 function slRangeFlag(v,lo,hi){const n=parseFloat(String(v).replace(/[<>]/,''));if(isNaN(n)||lo==null||hi==null)return '';return n<lo?'Low':n>hi?'High':'';}
 const SL_RANGE=/\(?\s*(\d+(?:\.\d+)?)\s*[-–]\s*(\d+(?:\.\d+)?)\s*\)?/;
@@ -1286,22 +1286,40 @@ function labEditStart(el){const p=curP(),idx=+el.dataset.lab,f=el.dataset.f,l=p&
   el.replaceWith(inp);inp.focus();if(f!=='date'&&inp.select)inp.select();}
 document.addEventListener('click',e=>{const el=e.target.closest&&e.target.closest('[data-lab]');if(el&&el.closest('#main'))labEditStart(el);});
 document.addEventListener('keydown',e=>{const t=e.target;if((e.key==='Enter'||e.key===' ')&&t&&t.matches&&t.matches('span[data-lab]')){e.preventDefault();labEditStart(t);}});
-function labGroups(p){const g={};p.labs.forEach(l=>{const k=l.name.toLowerCase();(g[k]=g[k]||{name:l.name,unit:l.unit,vals:[]}).vals.push(l);});
+function labGroups(p){const g={};p.labs.forEach(l=>{const ga=typeof gfrAlias==='function'&&gfrAlias(l.name),k=ga?'egfr':l.name.toLowerCase();(g[k]=g[k]||{name:ga?'eGFR':l.name,unit:l.unit,vals:[]}).vals.push(l);});
   return Object.values(g).map(x=>{x.vals.sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time));x.latest=x.vals[0];x.first=x.vals[x.vals.length-1];return x;});}
 const isAbn=l=>!!l.flag&&!/^normal$/i.test(l.flag);
+/* ---- eGFR: every spelling (eGlomerular Filtration Rate, eGFR, GFR, Estimated GFR, Glomerular Filtration Rate; any unit text such as mL/min/1.73m2 or m²) is ONE test, key 'egfr', label 'eGFR' ---- */
+function gfrAlias(n){let s=String(n==null?'':n).replace(/²/g,'2').replace(/\s+/g,' ').trim().toLowerCase();s=s.replace(/\s+m?l\s*\/\s*min.*$/,'').trim();
+  return /^(?:e\s*glomerular filtration rate|glomerular filtration rate|estimated (?:e?gfr|glomerular filtration rate)|e?gfr)(?:\s*\(.*\))?$/.test(s);}
+function egfrOf(p){if(!p)return null;
+  const g=labGroups(p).find(x=>gfrAlias(x.name));
+  if(g&&g.latest){const l=g.latest,num=parseFloat(String(l.value).replace(/[^\d.]/g,''));if(!isNaN(num)){const f=String(l.flag||''),fl=/Critical/.test(f)?(/Low/i.test(f)?'LL':'HH'):f&&!/^normal$/i.test(f)?f.charAt(0).toUpperCase():'';
+    return {key:'egfr',label:'eGFR',value:String(l.value),num,flag:fl,unit:l.unit||'mL/min/1.73m2',date:l.date||'',time:l.time||'',src:'lab'};}}
+  for(const q of (p.admission&&p.admission.problems)||[]){const m=q&&q.text&&String(q.text).match(/\be?gfr\s*([<>]?\s*\d+(?:\.\d+)?)(?:[^()\n]*\((LL|L|H|HH)\))?/i);
+    if(m&&q.status!=='Resolved')return {key:'egfr',label:'eGFR',value:m[1].replace(/\s+/g,''),num:parseFloat(m[1].replace(/[^\d.]/g,'')),flag:(m[2]||'').toUpperCase(),unit:'mL/min/1.73m2',date:'',time:'',src:'problem'};}
+  return p.egfr&&p.egfr.num!=null?p.egfr:null;}
+/* keeps the lab names canonical and stores the latest eGFR on the patient (p.egfr), so it is saved with the notebook: localStorage, JSON export and the Google Drive file */
+function egfrSync(p){if(!p||!Array.isArray(p.labs))return;
+  p.labs.forEach(l=>{if(l&&l.name&&l.name!=='eGFR'&&gfrAlias(l.name))l.name='eGFR';});
+  const e=egfrOf(Object.assign({},p,{egfr:null}));if(e)p.egfr=e;else if(p.egfr&&!p.labs.length)delete p.egfr;}
+function egfrChip(p){const e=egfrOf(p);if(!e)return '';const sev=e.num<30?'red':(e.flag||e.num<60)?'amb':'';
+  const tip='eGFR '+e.value+' '+String(e.unit||'').replace(/m2$/,'m²')+(e.flag?' ('+e.flag+')':'')+(e.date?' — '+fmt(e.date)+(e.time?' '+e.time:''):'');
+  return `<span class="badge ${sev} egfr-chip" title="${esc(tip)}">eGFR ${esc(e.value)}${esc(e.flag)}</span>`;}
 /* ---- Labs tab: "Add to Problems" checkbox on abnormal rows + "Labs reviewed" ----
    p.labsReviewed (bool, per patient, saved in rounding-notebook-v1) is reset by labsUnreview(p) whenever labs are added, edited, restored or cleared.
    A lab on the Problem List is an entry with src:'lab' + labKey (lower-case test name); older hand-typed "Hemoglobin 113 ..." lines are matched by name too. */
 function labProbText(x,fm){const l=x.latest,f=String(l.flag||''),fl=/Critical/.test(f)?(/Low/i.test(f)?'LL':'HH'):f.charAt(0).toUpperCase();
-  return String(x.name)+' '+l.value+(x.unit?' '+x.unit:'')+(fl?' ('+fl+')':'')+(fm(l.date)?' — '+fm(l.date):'');}
-function labProbIdx(p,name){const k=String(name).toLowerCase().trim(),esc2=k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),re=new RegExp('^'+esc2+'\\s*[:\\d<>]','i');
+  return String(x.name)+' '+l.value+(x.unit?' '+String(x.unit).replace(/1\.73\s*m2$/i,'1.73m²'):'')+(fl?' ('+fl+')':'')+(fm(l.date)?' — '+fm(l.date):'');}
+function labProbIdx(p,name){const ga=gfrAlias(name),k=ga?'egfr':String(name).toLowerCase().trim(),esc2=k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),re=ga?/^(?:e\s*glomerular filtration rate|glomerular filtration rate|estimated e?gfr|e?gfr)\s*[:\d<>]/i:new RegExp('^'+esc2+'\\s*[:\\d<>]','i');
   return (p.admission.problems||[]).map((q,i)=>(q&&(q.labKey===k||(q.text&&re.test(String(q.text).trim()))))?i:-1).filter(i=>i>=0);}
 function labProbSet(p,x,on,fm){p.admission.problems=p.admission.problems||[];const ix=labProbIdx(p,x.name);
-  if(on){if(ix.length)return false;p.admission.problems.push({text:labProbText(x,fm),status:'Active',plan:'',course:'',src:'lab',labKey:String(x.name).toLowerCase().trim()});return true;}
+  const key=gfrAlias(x.name)?'egfr':String(x.name).toLowerCase().trim();
+  if(on){if(ix.length){const q=p.admission.problems[ix[0]],t=labProbText(x,fm);if(q&&q.src==='lab'&&q.text!==t){q.text=t;return true;}return false;}p.admission.problems.push({text:labProbText(x,fm),status:'Active',plan:'',course:'',src:'lab',labKey:key});return true;}
   if(!ix.length)return false;p.admission.problems=p.admission.problems.filter((q,i)=>!ix.includes(i));return true;}
 function labsUnreview(p){if(p&&p.labsReviewed)p.labsReviewed=false;}
 function labsTabLabel(p,abn){return p.labs.length?`Labs (${abn} abnormal${p.labsReviewed?' <span class="labrev" title="You marked the labs as reviewed. Adding, editing or clearing a lab clears this.">✓ Reviewed</span>':''})`:'Labs';}
-function labProbToggle(el){const p=curP();if(!p)return;const x=labGroups(p).find(g=>String(g.name).toLowerCase()===String(el.dataset.labp).toLowerCase());if(!x)return;
+function labProbToggle(el){const p=curP();if(!p)return;const x=labGroups(p).find(g=>String(g.name).toLowerCase()===String(el.dataset.labp).toLowerCase()||(gfrAlias(g.name)&&gfrAlias(el.dataset.labp)));if(!x)return;
   const ch=labProbSet(p,x,el.checked,fmt);save();renderMain();if(ch)toast(el.checked?`Added “${labProbText(x,fmt)}” to Problems.`:`Removed ${x.name} from Problems.`);else if(el.checked)toast(x.name+' is already on the Problem List.');}
 function labsReviewToggle(on){const p=curP();if(!p)return;p.labsReviewed=!!on;save();render();}
 function labLine(x,withFirst){const l=x.latest;const f=l.flag?' '+(/Critical/.test(l.flag)?l.flag.toUpperCase():l.flag[0]):'';
@@ -1405,7 +1423,7 @@ function findVTE(p,text){ // 1) hospital (non-home) medication orders, 2) a VTE 
   const none=lines.find(l=>/\b(contraindicated|hold|held|bleed)/i.test(l));if(none)return {level:'Contraindicated (bleeding)',detail:'Note: '+none.trim().slice(0,80)};
   return null;}
 function applyVTE(p,text){if(p.basics.vte)return '';const v=findVTE(p,text);if(!v)return '';p.basics.vte=v.level;p.basics.vteDetail=v.detail;return 'VTE prophylaxis: '+v.level;}
-function latestGFR(p){const g=labGroups(p).filter(x=>/gfr/i.test(x.name)).sort((a,b)=>(b.latest.date+b.latest.time).localeCompare(a.latest.date+a.latest.time))[0];
+function latestGFR(p){const g=labGroups(p).filter(x=>gfrAlias(x.name)).sort((a,b)=>(b.latest.date+b.latest.time).localeCompare(a.latest.date+a.latest.time))[0];
   if(!g)return null;const v=parseFloat(String(g.latest.value).replace(/[^\d.]/g,''));return isNaN(v)?null:{v,raw:g.latest.value,date:g.latest.date};}
 function vteRenalWarn(p){const lmwh=p.basics.vte==='LMWH'||(p.admission.meds||[]).some(m=>!isHomeG(m.group)&&!/discontinued/i.test(m.group||'')&&VTE_DRUGS[0][1].test(m.name||''));
   if(!lmwh)return '';const g=latestGFR(p);if(!g||g.v>=30)return '';
@@ -2143,7 +2161,7 @@ function renderSide(){
   const dc=S.patients.filter(p=>p.status!=='active');
   const item=p=>{const c=counts(p);return `<div class="pitem ${p.id===S.cur?'on':''}" onclick="selectP('${p.id}')">
     <div class="nmrow"><div class="nm" title="${esc((p.room||'—')+' · '+(p.name||'Unnamed'))}">${esc(p.room||'—')} · ${esc(p.name||'Unnamed')}</div><button type="button" class="hd-mic no-print" title="Paste Heidi dictation for this patient" aria-label="Paste Heidi dictation" onclick="event.stopPropagation();hdOpen('${p.id}')">🎙</button>${sideDelBtn(p)}</div>
-    <div>${dtoSide(p)}${icutSide(p)}${c.openTasks?`<span class="badge ${c.overdueTasks?'red':''}">${c.openTasks} to-do</span>`:''}${vteRenalWarn(p)?`<span class="badge red" title="${esc(vteRenalWarn(p))}">LMWH + eGFR &lt;30</span>`:''}${c.pend-c.toReview>0?`<span class="badge" title="Tests ordered, result not back yet">${c.pend-c.toReview} test${c.pend-c.toReview>1?'s':''} pending</span>`:''}${c.toReview?`<span class="badge red">${c.toReview} result to review</span>`:''}${c.pendAfter?`<span class="badge amb">${c.pendAfter} test due after week</span>`:''}${c.abxA.map(o=>`<span class="badge ${o.i.left<=0?'grn':''}">${esc(o.a.drug||'abx')} d${o.i.day}/${o.a.days}</span>`).join('')}${p.discharge.edd?`<span class="badge">EDD ${fmt(p.discharge.edd)}</span>`:''}</div></div>`;};
+    <div>${dtoSide(p)}${icutSide(p)}${c.openTasks?`<span class="badge ${c.overdueTasks?'red':''}">${c.openTasks} to-do</span>`:''}${egfrChip(p)}${vteRenalWarn(p)?`<span class="badge red" title="${esc(vteRenalWarn(p))}">LMWH + eGFR &lt;30</span>`:''}${c.pend-c.toReview>0?`<span class="badge" title="Tests ordered, result not back yet">${c.pend-c.toReview} test${c.pend-c.toReview>1?'s':''} pending</span>`:''}${c.toReview?`<span class="badge red">${c.toReview} result to review</span>`:''}${c.pendAfter?`<span class="badge amb">${c.pendAfter} test due after week</span>`:''}${c.abxA.map(o=>`<span class="badge ${o.i.left<=0?'grn':''}">${esc(o.a.drug||'abx')} d${o.i.day}/${o.a.days}</span>`).join('')}${p.discharge.edd?`<span class="badge">EDD ${fmt(p.discharge.edd)}</span>`:''}</div></div>`;};
   sideApply();
   document.getElementById('side').innerHTML=`<div class="sidehd"><span class="mut">Patients</span><button type="button" id="sideTg" class="sm" onclick="sideToggle()" title="Collapse / expand the patient panel" aria-label="Collapse or expand the patient panel">${SIDE_C?'»':'«'}</button></div><div class="addp"><b>Add patient</b>
     <input id="np_room" placeholder="Room (e.g. 7B-12)"><input id="np_name" placeholder="Name or initials"><label class="mut">Admit date <input id="np_admit" type="date" value="${todayStr()}"></label><button class="pri" onclick="addPatient()">Add patient</button><button type="button" class="sm" onclick="qiOpen()" title="Paste the banner and admission note from PowerChart, check the preview, create the patient">⚡ Quick-Import Cerner Patient</button></div>
@@ -4061,7 +4079,7 @@ function openHfHandout(){try{if(window.parent!==window&&typeof window.parent.sho
 const PLIST_DIR=location.pathname.includes('/tools/round/')?'../plist/':'../hospitalist-toolkit/tools/plist/';
 function loadScript(src,test){return test()?Promise.resolve():new Promise((ok,bad)=>{const sc=document.createElement('script');sc.src=src;sc.onload=()=>test()?ok():bad(new Error('did not load: '+src));sc.onerror=()=>bad(new Error('could not load '+src+' (network blocked?)'));document.head.appendChild(sc);});}
 const yn=(t,noRe)=>{t=String(t||'').trim();if(!t)return '';return noRe.test(t)?'n':'y';};
-function listRow(p){const b=p.basics||{},lab=labGroups(p);const gfr=lab.find(x=>/gfr/i.test(x.name));
+function listRow(p){const b=p.basics||{},lab=labGroups(p);const gfr=lab.find(x=>gfrAlias(x.name));
   const sumPm=(p.admission.summary||'').split('\n').find(l=>/^PMHx:/i.test(l));const pmhx=Array.isArray(p.pmhxList)?p.pmhxList.join(', '):(sumPm?sumPm.replace(/^PMHx:\s*/i,''):'');
   const md=d=>{const x=new Date(d+'T00:00');return isNaN(x)?'':x.getDate()+'-'+x.toLocaleString('en-CA',{month:'short'}).replace('.','');};
   const issues=p.admission.problems.filter(x=>x.text&&x.status!=='Resolved').map(x=>x.text+(x.plan?': '+trunc(x.plan.replace(/^[-–\s]+/,''),60):''));
