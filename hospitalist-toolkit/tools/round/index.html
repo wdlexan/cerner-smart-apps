@@ -240,6 +240,7 @@ body.ap-on #pearlStrip,body.ap-on .tplbar .tplpill,body.ap-on .tplbar .cihi-hint
 <script src="../../js/prior-handover.js?v=20261219p"></script>
 <script src="../../js/med-promote.js?v=20261219q"></script>
 <script src="../../js/overview-dc.js?v=20261219s"></script>
+<script src="../../js/living-status.js?v=20261219t"></script>
 <script src="../../js/handover-import.js?v=20261219s"></script>
 <script src="../../js/sepsis-watch.js?v=20261209r"></script>
 <script src="../../js/consult-threads.js?v=20261204y"></script>
@@ -361,7 +362,7 @@ let S, modalAI='';
 function blank(){return {settings:{weekStart:'',weekEnd:'',first:'',full:''},patients:[],cur:null,tab:'admission'};}
 function load(){try{S=JSON.parse(localStorage.getItem(KEY))||blank();}catch(e){S=blank();}
   S.settings=Object.assign(blank().settings,S.settings||{});S.patients=(S.patients||[]).map(ensure);}
-function save(){try{(S.patients||[]).forEach(egfrSync);}catch(e){}try{const cp=S.cur&&S.patients.find(x=>x.id===S.cur);if(cp&&dcAuto(cp)){toast('Discharge Date set to '+fmt(cp.discharge.edd)+' from the notes — change it on the Discharge tab.');setTimeout(()=>{try{renderSide();}catch(e){}},0);}}catch(e){}S.savedAt=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){toast('Could not save in this browser — export a backup.');}cloudSchedule();revUpdate();}
+function save(){try{(S.patients||[]).forEach(egfrSync);}catch(e){}try{if(window.LS)(S.patients||[]).forEach(LS.sync);}catch(e){}try{const cp=S.cur&&S.patients.find(x=>x.id===S.cur);if(cp&&dcAuto(cp)){toast('Discharge Date set to '+fmt(cp.discharge.edd)+' from the notes — change it on the Discharge tab.');setTimeout(()=>{try{renderSide();}catch(e){}},0);}}catch(e){}S.savedAt=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){toast('Could not save in this browser — export a backup.');}cloudSchedule();revUpdate();}
 
 /* ============ OneDrive (or any) file sync: File System Access API, Edge/Chrome ============ */
 const CAN_FILE='showOpenFilePicker' in window;
@@ -3294,8 +3295,10 @@ function contactItems(p){let src=String((p.basics||{}).contacts||'').trim(),from
   return parts.slice(0,3).map(x=>{const ph=[];x.replace(PH_ALL,(a,l,n)=>{ph.push((l?({h:'home',c:'cell',m:'cell',mobile:'cell',w:'work'}[l.toLowerCase()]||l.toLowerCase())+' ':'')+n.trim());return a;});const phone=ph.join(' | ');
     let who=x.replace(PH_ALL,' ').replace(/\s*\/\s*/g,' ').replace(/\b(next of kin|NOK|SDM|substitute decision[- ]maker|emergency contact|contact person|primary contact|phone|tel|cell|home|mobile|contact)\b\s*[:\-]?/gi,' ').replace(/[,:;\-–—\s]+$/,'').replace(/^[,:;\-–—\s]+/,'').replace(/\s{2,}/g,' ').replace(/\(\s*(?:,\s*)*/g,'(').replace(/(?:\s*,)*\s*\)/g,')').replace(/(?:,\s*){2,}/g,', ').replace(/\(\s*\)/g,'').trim();
     const role=(x.match(/\b(SDM|NOK|POA|rep(?:resentative)?)\b/i)||[])[1]||'';return {who:trunc(who,40),phone,role:role.toUpperCase(),fromNote};}).filter(c=>c.who||c.phone);}
-function contactCell(p){const cs=contactItems(p);if(!cs.length)return '<span class="flag amb" title="No family / SDM contact recorded (Basics tab)">?</span>';
-  return cs.map(c=>`<div style="margin-bottom:2px">${c.role?`<span class="badge" style="margin:0 3px 0 0">${esc(c.role)}</span>`:''}${esc(c.who)}${c.phone?c.phone.split(' | ').map(ph=>`<div><a href="tel:${esc(ph.replace(/[^\d+x]/gi,''))}" style="white-space:nowrap">☎ ${esc(ph)}</a></div>`).join(''):''}</div>`).join('')+(cs[0].fromNote?'<div class="mut" style="font-size:10px">from admission note</div>':'');}
+function lsChip(p){const v=window.LS?LS.sync(p):null;if(!v)return '';return `<span class="badge" title="${esc(v.tip)}" style="cursor:pointer;margin:0 0 2px 0" onclick="event.stopPropagation();lsEdit('${p.id}')">${esc(v.label)}</span>`;}
+function lsEdit(id){const p=S.patients.find(x=>x.id===id);if(!p||!window.LS)return;const v=LS.view(p),r=prompt('Living / marital status (leave empty to use what the notes say):',v&&v.manual?v.label:'');if(r===null)return;LS.setManual(p,r);save();renderSide();try{render();}catch(e){}}
+function contactCell(p){const cs=contactItems(p),chip=lsChip(p);if(!cs.length)return chip?'<div>'+chip+'</div>':'<span class="flag amb" title="No family / SDM contact recorded (Basics tab)">?</span>';
+  return (chip?'<div>'+chip+'</div>':'')+cs.map(c=>`<div style="margin-bottom:2px">${c.role?`<span class="badge" style="margin:0 3px 0 0">${esc(c.role)}</span>`:''}${esc(c.who)}${c.phone?c.phone.split(' | ').map(ph=>`<div><a href="tel:${esc(ph.replace(/[^\d+x]/gi,''))}" style="white-space:nowrap">☎ ${esc(ph)}</a></div>`).join(''):''}</div>`).join('')+(cs[0].fromNote?'<div class="mut" style="font-size:10px">from admission note</div>':'');}
 /* ---- Family update check: a To-do task (src:'family_update') once the last family update is >=3 days old, two-way synced with the "Family updated" checkbox and the Daily note.
    Fields on the patient: lastFamilyUpdateDate (YYYY-MM-DD; admitDate is used until the first update), familyUpdatedChecked, familyUpdateCarryForward, famPrevDate (date before today's tick, restored on untick), famCarryDate. ---- */
 const FAM_RE=/^Family update: Family updated \(\d{4}-\d{2}-\d{2}\)[ \t]*(?:\r?\n|$)/gm;
