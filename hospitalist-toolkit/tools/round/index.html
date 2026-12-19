@@ -626,6 +626,9 @@ function fillDischargeMeds(){const p=curP();const r=compareMeds(p.admission.meds
   save();renderMain();toast(`Refreshed: ${n} change${n===1?'':'s'} from the med lists${kept?`, ${kept} line${kept===1?'':'s'} you typed kept`:''}.`+(n?' Review each line.':' Home and inpatient lists match.'));}
 let MOPEN={};
 function mcView(v){if(window.MC)MC.setMode(v);renderMain();}
+function clearAllMeds(){const p=curP();const n=(p.admission.meds||[]).length;if(!n)return;
+  if(!confirm(`Are you sure you want to delete all ${n} medication${n===1?'':'s'} (home and inpatient)? This action cannot be undone.`))return;
+  p.admission.meds=[];save();renderMain();toast('All medications cleared.');}
 function addMed(g){const p=curP();const m=TPL['admission.meds']();m.group=g;p.admission.meds.push(m);save();renderMain();
   const el=document.querySelector(`[data-l="admission.meds"][data-i="${p.admission.meds.length-1}"][data-k="name"]`);if(el)el.focus();}
 /* IV fluids: normal saline, RL, D5W, Plasma-Lyte, 2/3-1/3, KCl in NS, bicarb drip … (not flushes / locks) */
@@ -2234,9 +2237,9 @@ meds(p){tidyMeds(p);const ms=p.admission.meds;
       <div class="actions"><button class="sm pri" onmousedown="event.preventDefault()" onclick="refreshMedCompare()" title="Compare the Home and Inpatient lists again after your changes">↻ Refresh comparison</button><button class="sm" onclick="copyMedCompare()">Copy list</button>${cr.held.length?' <button class="sm" onclick="markHeldMeds()">Mark held home meds as "Held" for discharge</button>':''}
       <span class="mut">Matching is by drug name — check combination products and brand names.</span></div></div>`:(ms.length?`<div class="mcmp"><b>Home vs inpatient</b> <span class="mut">— needs a Home list and a hospital list (Inpatient / Scheduled / Continuous). Paste both into "Paste a medication list", with the "Home" heading above the home meds.</span></div>`:'');
   try{ddiAutoKick(p);}catch(e){}
-  return sec(`Medications (${ms.length})`,ddiCard(p)+(ms.length?mcBar+cmp+(mcOn?ivfBlock+classBlock():(firstInpt?'':ivfBlock)+groups.map(block).join(''))
+  return sec(`Medications (${ms.length})`,ddiCard(p)+(ms.length?`<div class="actions" style="justify-content:flex-end"><button class="sm" style="color:#b42318;border-color:#b42318;background:#fff5f4" onclick="clearAllMeds()" title="Delete every medication on this patient's list">🗑 Clear All Meds</button></div>`+mcBar+cmp+(mcOn?ivfBlock+classBlock():(firstInpt?'':ivfBlock)+groups.map(block).join(''))
       +`<div class="mut" style="margin-top:6px">Click a dose, route or frequency to correct it (the comparison updates when you leave the box). Set "At discharge" for any med you stop, change, hold or start — it goes into the discharge summary's medication changes.</div>`
-      :'<div class="mut">No medications yet. Press Summarize admission on the Admission tab, or paste a med list below.</div>'))
+      :'<div class="mut">No medications listed. Press Summarize admission on the Admission tab, or paste a med list below.</div>'))
   +(noBpmh?`<div class="mcmp"><b>No home med list in the admission note</b> <span class="mut">— BPMH not completed / no home meds documented. Load the PharmaNet record below and use “+ Add to home list”.</span></div>`:'')
   +pnSection(p)
   +sec('Add medications (paste)',`<textarea data-b="admission.medsRaw" rows="5" placeholder="Paste home meds or inpatient meds (PowerChart Medications, med rec, BPMH, a typed list…) — choose which below">${esc(p.admission.medsRaw)}</textarea><div class="actions"><label class="mut" style="display:flex;align-items:center;gap:6px">These are <select onchange="curP().admission.medsAs=this.value;save()">${[['Home','Home meds'],['Inpatient','Inpatient meds'],['auto','Use the headings in the paste']].map(([v,t])=>`<option value="${v}" ${(p.admission.medsAs||'Home')===v?'selected':''}>${t}</option>`).join('')}</select></label><button class="pri" onclick="parseMedsBox()">Add medications</button><button onclick="document.getElementById('medShotFile').click()">📷 Read a screenshot</button><input type="file" id="medShotFile" accept="image/*" multiple style="display:none" onchange="medShotFiles(this.files);this.value=''"><span class="mut">Adds to the list above — nothing is deleted. Meds already on the list are skipped.</span></div>
