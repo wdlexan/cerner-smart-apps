@@ -239,6 +239,7 @@ body.ap-on #pearlStrip,body.ap-on .tplbar .tplpill,body.ap-on .tplbar .cihi-hint
 <script src="../../js/round-workflow.js?v=20261209r"></script>
 <script src="../../js/prior-handover.js?v=20261219p"></script>
 <script src="../../js/med-promote.js?v=20261219q"></script>
+<script src="../../js/overview-dc.js?v=20261219r"></script>
 <script src="../../js/sepsis-watch.js?v=20261209r"></script>
 <script src="../../js/consult-threads.js?v=20261204y"></script>
 <script src="../../js/consult-request.js?v=20261205c"></script>
@@ -345,9 +346,10 @@ body.ap-on #pearlStrip,body.ap-on .tplbar .tplpill,body.ap-on .tplbar .cihi-hint
 
 <div id="modal" class="hidden"><div class="mbox">
   <div class="mhead"><b id="mtitle"></b><button class="x" onclick="closeModal()">✕</button></div>
+  <div id="hoFmt" class="no-print" style="display:none;gap:4px;margin:4px 0"><button type="button" id="hoF1" onclick="hoSet('bvshb')">B.V.S.H.B.</button><button type="button" id="hoF2" onclick="hoSet('ovdc')">Overview &amp; DC</button></div>
   <textarea id="mtext"></textarea>
   <div id="ccBox" class="no-print" style="display:none"></div>
-  <div class="mbtns"><button class="pri" onclick="copyOut(false)">Copy</button><button onclick="copyOut(true)">Copy as AI prompt</button><button onclick="openGemini()" title="Copies the AI prompt and opens Gemini in a new tab — press Ctrl+V there, then Enter">Open in Gemini ↗</button><button onclick="window.print()">Print</button><span id="mmsg" class="mut"></span></div>
+  <div class="mbtns"><button class="pri" onclick="copyOut(false)">Copy</button><button id="hoCopy" type="button" style="display:none" onclick="hoCopySummary()">Copy summary</button><button onclick="copyOut(true)">Copy as AI prompt</button><button onclick="openGemini()" title="Copies the AI prompt and opens Gemini in a new tab — press Ctrl+V there, then Enter">Open in Gemini ↗</button><button onclick="window.print()">Print</button><span id="mmsg" class="mut"></span></div>
   <p class="warn">You can edit the text above before copying. "Copy as AI prompt" adds rewrite instructions. Paste it only into an AI tool Island Health has approved for patient data, or use made-up patients.</p>
 </div></div>
 
@@ -3603,7 +3605,7 @@ function dischargeText(p){const d=p.discharge,b=p.basics,dc=d.edd||todayStr(),o=
   return o.join('\n');}
 
 /* ============ modal ============ */
-function openModal(title,text,aiPrefix){{const cb=document.getElementById('ccBox');if(cb){cb.innerHTML='';cb.style.display='none';}}document.getElementById('mtitle').textContent=title;document.getElementById('mtext').value=text;modalAI=aiPrefix;document.getElementById('mmsg').textContent='';
+function openModal(title,text,aiPrefix){{{const hb=document.getElementById('hoFmt'),hc=document.getElementById('hoCopy');if(hb)hb.style.display='none';if(hc)hc.style.display='none';}const cb=document.getElementById('ccBox');if(cb){cb.innerHTML='';cb.style.display='none';}}document.getElementById('mtitle').textContent=title;document.getElementById('mtext').value=text;modalAI=aiPrefix;document.getElementById('mmsg').textContent='';
   document.querySelector('.mbtns button:nth-child(2)').style.display=aiPrefix?'':'none';document.querySelector('.mbtns button:nth-child(3)').style.display=aiPrefix?'':'none';document.getElementById('modal').classList.remove('hidden');}
 function closeModal(){document.getElementById('modal').classList.add('hidden');}
 const BOLD_H=/^(DISPOSITION|FOLLOW UP|FOLLOW-UP NEEDED|WATCH OUT FOR \(SEEK MEDICAL ATTENTION\))$/;
@@ -3620,7 +3622,37 @@ async function copyOut(ai){const t=document.getElementById('mtext').value;const 
   document.getElementById('mmsg').textContent=ai?'Copied with AI instructions.':'Copied.';}
 const AI_HO='Rewrite the hospitalist handover notes below into a concise, accurate verbal-handover style summary for the next hospitalist. Keep every pending test, to-do, antibiotic day count, code status and if/then contingency. Do not add any fact that is not in the notes. Flag anything that looks inconsistent.';
 const AI_DC='Rewrite the notes below into a concise discharge summary for the family physician (headings: diagnosis, course by problem, medication changes, pending results, then three headings in bold capitals exactly as written — **DISPOSITION** (where the patient is going, with whom/what supports, mobility and equipment, devices or lines going home), **FOLLOW-UP NEEDED** (grouped as general practitioner, outpatient labs / imaging, referrals / services; each with who and when, antibiotic stop dates, and who reviews pending results), and **WATCH OUT FOR (SEEK MEDICAL ATTENTION)** (condition-specific warning signs for this patient and whether to call the family doctor, go to the ER or call 911)). Keep every pending result, follow-up item, antibiotic stop date and medication change. Keep the patient warning signs condition-specific and plain-language. Do not add any fact that is not in the notes.';
-function showHandover(){const p=curP();openModal('Handover — '+(p.name||p.room||'patient'),handoverText(p),AI_HO);}
+/* ---- Handover format toggle: B.V.S.H.B. | Overview & DC (logic js/overview-dc.js, window.OVDC) ---- */
+function ovdcCtx(p){const t=todayStr(),b=p.basics||{},ov=[],st=[];
+  if(p.reason)ov.push('Admitted'+(p.admitDate?' '+fmt(p.admitDate)+' (day '+(diff(p.admitDate,t)+1)+')':'')+' for '+p.reason);
+  if(p.admission.oneLiner)ov.push(p.admission.oneLiner);
+  courseLines(p,3,200).forEach(l=>ov.push(l.replace(/^- /,'')));
+  st.push(`Code status: ${b.code||'NOT DOCUMENTED'} | Allergies: ${b.allergies||'not recorded'}`);
+  o2Lines(p).split('\n').filter(Boolean).forEach(x=>st.push(x));
+  try{if(window.RW){const v=RW.vitalsFromText(p.admission.summary||'',{now:t});const vs=v&&(v.line||v.text);if(vs)st.push(vs);}}catch(e){}
+  const ab=labGroups(p).filter(x=>isAbn(x.latest));if(ab.length)st.push('Abnormal labs: '+ab.map(x=>labLine(x)).join('; '));
+  const d=p.discharge||{},mc=[];
+  p.admission.meds.filter(m=>m.dc&&m.dc!=='Continue').forEach(m=>mc.push(`${m.dc}: ${medShort(m)}${m.why?' — '+m.why:''}`));
+  (d.medChanges||[]).forEach(x=>mc.push(`${x.type}: ${x.med}${x.reason?' — '+x.reason:''}`));
+  const fu=[];if(d.dispo)fu.push('Dispo: '+d.dispo);const bp=barrierPlain(p);if(bp)fu.push('Barriers: '+bp);
+  (d.followup||[]).forEach(x=>fu.push(`${x.type}: ${x.what}${x.when?' — '+x.when:''}`));
+  p.abx.forEach(a=>{const i=abxInfo(a,d.edd||t);if(i&&i.left>0)fu.push(`Complete ${a.drug} — last dose ${i.last}`);});
+  p.tasks.filter(x=>!x.done).forEach(x=>fu.push(`${x.text}${x.due?' (due '+x.due+')':''}`));
+  return {overview:ov,status:st,meds:mc,followup:fu,target:d.edd?fmt(d.edd):'',
+    problems:p.admission.problems.filter(x=>x.text&&x.status!=='Resolved').map(x=>({text:x.text,plan:x.plan||''})),
+    abx:p.abx.map(a=>({a,i:abxInfo(a)})).filter(x=>x.i&&x.i.left>=0).map(({a,i})=>({drug:a.drug,route:a.route,day:i.day,days:a.days,last:i.last,indication:a.indication||''})),
+    pending:p.pending.filter(x=>x.status!=='Reviewed').map(x=>({test:x.test,expected:x.expected,status:x.status,result:x.result})),
+    watch:(p.watch||[]).map(x=>({item:x.item,plan:x.plan}))};}
+function overviewDcText(p){return window.OVDC?OVDC.build(ovdcCtx(p)):'';}
+function hoRender(){const p=curP();if(!p)return;const f=S.settings.hoFmt==='ovdc'?'ovdc':'bvshb';
+  document.getElementById('mtext').value=f==='ovdc'?overviewDcText(p):handoverText(p);
+  document.getElementById('hoF1').className=f==='bvshb'?'pri':'';document.getElementById('hoF2').className=f==='ovdc'?'pri':'';}
+function hoSet(f){S.settings.hoFmt=f;save();hoRender();}
+function hoCopySummary(){const t=document.getElementById('mtext').value,m=document.getElementById('mmsg');
+  const ok=()=>{m.textContent='Summary copied.';};
+  try{navigator.clipboard.writeText(t).then(ok,()=>{m.textContent='Copy failed — select the text and press Ctrl+C.';});}catch(e){m.textContent='Copy failed — select the text and press Ctrl+C.';}}
+function showHandover(){const p=curP();openModal('Handover — '+(p.name||p.room||'patient'),handoverText(p),AI_HO);
+  document.getElementById('hoFmt').style.display='flex';document.getElementById('hoCopy').style.display='';hoRender();}
 function handoverAll(){const act=S.patients.filter(p=>p.status==='active').sort((a,b)=>(a.room||'~').localeCompare(b.room||'~',undefined,{numeric:true}));
   if(!act.length){toast('No active patients.');return;}
   const hdr=`HANDOVER — ${act.length} patients — ${todayStr()}${S.settings.weekEnd?' (my week ends '+S.settings.weekEnd+')':''}`;
