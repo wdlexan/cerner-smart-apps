@@ -24,10 +24,12 @@ ok('bed letter stripped by normLocation', HD.normLocation(' n527  a ') === 'N527
 ok('HAH28 A unmapped (no HAH ward configured): no pill', m('HAH28 A') === null);
 const dh = d.concat([{ id: 'w-hah', name: 'HAH Unit', category: 'ward', aliases: ['HAH'], ext: '111', phone: '' }]); ok('HAH* maps when a HAH ward is configured', HD.matchWardDirectoryEntry('HAH28 A', dh).id === 'w-hah');
 ok('manual override wins / none suppresses', HD.matchWardDirectoryEntry('N527 A', d, { override: 'vgh-4b-south' }).id === 'vgh-4b-south' && HD.matchWardDirectoryEntry('N527 A', d, { override: 'none' }) === null);
-ok('N615 B ambiguous (6C vs 6D North) until linked', m('N615 B') === null && m('N616 A') === null);
-const d2 = JSON.parse(JSON.stringify(d)); d2.find(e => e.id === 'vgh-6c-north').aliases.push(HD.linkAlias('N615 B'));
+ok('N615 B / N615 C / N616 A -> 6C North via room block N61', m('N615 B') === 'vgh-6c-north' && m('N615 C') === 'vgh-6c-north' && m('N616 A') === 'vgh-6c-north');
+ok('N6D-VGH N621 C -> 6D North, S4A-VGH S408 A -> 4A South, ED-HOLD', m('N6D-VGH N621 C') === 'vgh-6d-north' && m('S4A-VGH S408 A') === 'vgh-4a-south' && m('ED-HOLD -VGH ED-HOLD 3') === 'vgh-ed');
+ok('N621 without wing letter -> 6D North', m('N621 A') === 'vgh-6d-north');
+const d2 = JSON.parse(JSON.stringify(d)); d2.find(e => e.id === 'vgh-6d-north').aliases.push(HD.linkAlias('N615 B'));
 ok('link saves wing key N61', HD.linkAlias('N615 B') === 'N61' && HD.linkAlias('N616 A') === 'N61');
-ok('saved link read back for N615 B/C, N616 A', ['N615 B', 'N615 C', 'N616 A', 'n6 16 a'].every(l => { const e = HD.matchWardDirectoryEntry(l, d2); return e && e.id === 'vgh-6c-north'; }));
+ok('a saved manual link beats the room-block rule', ['N615 B', 'N615 C', 'N616 A', 'n6 16 a'].every(l => { const e = HD.matchWardDirectoryEntry(l, d2); return e && e.id === 'vgh-6d-north'; }));
 ok('other floors unaffected', HD.matchWardDirectoryEntry('N715 A', d2) === null);
-ok('exact room alias beats wing alias', (() => { const d3 = JSON.parse(JSON.stringify(d2)); d3.find(e => e.id === 'vgh-6d-north').aliases.push('N616'); return HD.matchWardDirectoryEntry('N616 A', d3).id === 'vgh-6d-north' && HD.matchWardDirectoryEntry('N615 B', d3).id === 'vgh-6c-north'; })());
+ok('exact room alias beats wing alias', (() => { const d3 = JSON.parse(JSON.stringify(d2)); d3.find(e => e.id === 'vgh-6c-north').aliases.push('N616'); return HD.matchWardDirectoryEntry('N616 A', d3).id === 'vgh-6c-north' && HD.matchWardDirectoryEntry('N615 B', d3).id === 'vgh-6d-north'; })());
 process.exit(f ? 1 : 0);

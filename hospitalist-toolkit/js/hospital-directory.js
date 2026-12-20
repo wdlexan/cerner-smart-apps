@@ -116,6 +116,9 @@
   /* Cerner location codes: [S|N][floor][side A-D optional][room digits]: "S4B-VGH S414 C" -> "4b south", "N527 A" -> "5 north", "N6C14" -> "6c north".
      S = South, N = North; the room number and bed letter never pick the ward. WARD_CODE_ALIASES maps any other code to an exact ward key (lower-case, e.g. { s9z: '4b south' }). */
   var WARD_CODE_ALIASES = {};
+  /* Room-number blocks for codes that carry no wing letter ("N615 B" = N6 + room 15): [S|N][floor][first room digit] -> ward key. Edit freely.
+     S40 / S41 / N62 are confirmed by the wing codes seen on the chart (S4A-VGH S408, S4B-VGH S414, N6D-VGH N621); N61 -> 6C North is INFERRED (6C is the other 6th-floor North ward). */
+  var WARD_ROOM_BLOCKS = { S40: '4a south', S41: '4b south', N62: '6d north', N61: '6c north' };
   function cernerWardKey(loc) {
     var u = normLocation(loc), tok = u.split(' ')[0].split('-')[0];
     if (!tok) return '';
@@ -125,6 +128,8 @@
     if (!g) return '';
     var nxt = u.split(' ')[1] || '';
     if (!g[4] && u.indexOf('-') < 0 && !/^\d{2,3}$/.test(nxt)) return ''; /* a bare "N5" / "S4B" is too vague unless a site or room number follows */
+    var room = g[4] || (/^\d{2,3}$/.test(nxt) ? nxt : '');
+    if (!g[3] && room && WARD_ROOM_BLOCKS[g[1] + g[2] + room.charAt(0)]) return WARD_ROOM_BLOCKS[g[1] + g[2] + room.charAt(0)];
     return g[2] + (g[3] ? g[3].toLowerCase() : '') + (g[1] === 'S' ? ' south' : ' north');
   }
   /* location prefixes mapped to a ward entry by alias; used only when the directory has such a ward entry ("if configured"), else no pill */
@@ -175,6 +180,9 @@
     var ck = cernerWardKey(locationStr);
     if (ck) {
       for (var ci = 0; ci < all.length; ci++) if (nameCore(all[ci].name) === ck) return all[ci];
+      /* a ward renamed in the saved directory still matches by its alias ("6DN" / "6D North") */
+      var parts = ck.split(' '), want = [compactKey(ck), compactKey(parts[0] + parts[1].charAt(0))];
+      for (var wi = 0; wi < all.length; wi++) for (var wa = 0; wa < (all[wi].aliases || []).length; wa++) if (want.indexOf(compactKey(all[wi].aliases[wa])) >= 0) return all[wi];
       return null; /* a Cerner ward code that is not in the directory: no link (never fall back to a looser match) */
     }
     var key = wardKey(locationStr);
@@ -234,7 +242,7 @@
   }
 
   var HD = { SEED: SEED, SEED_META: SEED_META, CATS: CATS, CAT_LABEL: CAT_LABEL, sanitize: sanitize, mergeSeed: mergeSeed, ensure: ensure, norm: norm, wardKey: wardKey,
-    matchWardDirectoryEntry: matchWardDirectoryEntry, cernerWardKey: cernerWardKey, compactKey: compactKey, locationKeys: locationKeys, linkAlias: linkAlias, debugLocation: debugLocation, normLocation: normLocation, PREFIX_ALIASES: PREFIX_ALIASES, WARD_CODE_ALIASES: WARD_CODE_ALIASES, telHref: telHref, display: display, filter: filter, parseBulk: parseBulk, importEntries: importEntries };
+    matchWardDirectoryEntry: matchWardDirectoryEntry, cernerWardKey: cernerWardKey, WARD_ROOM_BLOCKS: WARD_ROOM_BLOCKS, compactKey: compactKey, locationKeys: locationKeys, linkAlias: linkAlias, debugLocation: debugLocation, normLocation: normLocation, PREFIX_ALIASES: PREFIX_ALIASES, WARD_CODE_ALIASES: WARD_CODE_ALIASES, telHref: telHref, display: display, filter: filter, parseBulk: parseBulk, importEntries: importEntries };
   root.HD = HD;
   root.matchWardDirectoryEntry = matchWardDirectoryEntry;
   if (typeof module !== 'undefined' && module.exports) module.exports = HD;

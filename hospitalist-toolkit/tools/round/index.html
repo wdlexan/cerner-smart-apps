@@ -6782,8 +6782,8 @@ const st={q:'',cat:'all',link:null,editId:null};
 const ens=()=>{try{return H.ensure(S);}catch(e){return false;}};
 ens();
 {const _s=save;save=function(){ens();return _s.apply(this,arguments);};}
-{const _l=load;load=function(){const r=_l.apply(this,arguments);ens();return r;};}
-{const _a=adopt;adopt=function(){const r=_a.apply(this,arguments);if(ens()){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}return r;};}
+{const _l=load;load=function(){const r=_l.apply(this,arguments);ens();hdAutoLinkAll('load',false);return r;};}
+{const _a=adopt;adopt=function(){const r=_a.apply(this,arguments);hdAutoLinkAll('adopt',false);if(ens()){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}return r;};}
 {const _l2=load2;load2=function(){const r=_l2.apply(this,arguments);ens();return r;};}
 const css=document.createElement('style');css.textContent=`
 a.hdw{display:inline-flex;align-items:center;gap:3px;margin:0 0 0 5px;vertical-align:middle;padding:1px 7px;border-radius:10px;border:1px solid #7cc4b4;background:#e6f4f1;color:#0b6b5c;font-size:11px;font-weight:600;text-decoration:none;white-space:nowrap}
@@ -6809,6 +6809,17 @@ a.hdl{display:block;margin-top:3px;font-size:10.5px;color:var(--mut,#777);text-d
 const CAT=H.CAT_LABEL;
 const short=e=>String(e.name||'').replace(/\s*\(.*$/,'');
 /* header chip next to the Room box: only when a ward matches (no "Link ward #" prompt, never a broken tel: link) */
+/* Auto-linker: runs on page load, after every load()/adopt()/storage update and before each list render, for EVERY patient without a manual override (p.wardOverride).
+   Result is cached on the patient as p.wardAuto = {room, id} (id '' = no ward found) so it is inspectable; the row renderer always re-matches live, so a stale cache can never show a wrong number. */
+const HD_BUILD='20261220v';
+window.hdAutoLinkAll=function(why,log){try{ens();let n=0,changed=false;const rows=[];
+  (S.patients||[]).forEach(p=>{if(!p||p.wardOverride)return;const e=H.matchWardDirectoryEntry(p.room||'',S.hospitalDirectory||[]);const id=e?e.id:'';
+    if(!p.wardAuto||p.wardAuto.room!==(p.room||'')||p.wardAuto.id!==id){p.wardAuto={room:p.room||'',id};changed=true;}n++;if(rows.length<3)rows.push({input:p.room||'',normalized:H.normLocation(p.room||''),keysTried:H.locationKeys(p.room||'').join(' > '),cernerKey:H.cernerWardKey(p.room||''),result:e?e.name+' ext '+e.ext:'NO MATCH → "Link ward #"'});});
+  if(log!==false){console.log('[ward-link] TEMP debug, build '+HD_BUILD+', '+why+': '+n+' patient(s) auto-linked, directory has '+((S.hospitalDirectory||[]).filter(e=>e.category==='ward').length)+' ward entries; first 3 beds:');if(rows.length&&console.table)console.table(rows);}
+  if(changed)try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}return changed;}catch(err){console.error('[ward-link] auto-link failed',err);return false;}};
+{const _r=render;render=function(){hdAutoLinkAll('render',false);return _r.apply(this,arguments);};}
+window.addEventListener('storage',e=>{if(e.key===KEY||e.key===null)setTimeout(()=>hdAutoLinkAll('storage update',false),500);});
+try{hdAutoLinkAll('page load',true);}catch(e){}
 window.hdWardDebug=function(room){const r=H.debugLocation(room==null?(curP()||{}).room:room,S.hospitalDirectory||[]);return r;};
 window.hdWardChip=function(p){try{if(!p||!p.room||!H.matchWardDirectoryEntry(p.room,S.hospitalDirectory||[],{override:p.wardOverride}))return '';return window.hdWardCell(p);}catch(e){return '';}};
 window.hdWardCell=function(p){try{
