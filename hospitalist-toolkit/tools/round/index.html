@@ -346,6 +346,7 @@ body.ap-on #pearlStrip,body.ap-on .tplbar .tplpill,body.ap-on .tplbar .cihi-hint
 <script src="../../js/quiz-generator.js?v=20261212n"></script>
 <script src="../../js/ddi-checker.js?v=20261210g"></script>
 <script src="../../js/stay-timeline.js?v=20261212q"></script>
+<script src="../../js/hospital-directory.js?v=20261220q"></script>
 </head>
 <body>
 <header>
@@ -356,6 +357,7 @@ body.ap-on #pearlStrip,body.ap-on .tplbar .tplpill,body.ap-on .tplbar .cihi-hint
   <span id="alWrap" class="no-print" title="Assistant level: Off = no automatic pearls or template suggestions; Safety = critical and warning pearls only; Full = everything. Manual tools stay available."><span class="mut" style="font-size:12px">Assistant</span><span class="alseg"><button type="button" data-al="1" onclick="alSet(1)">Off</button><button type="button" data-al="2" onclick="alSet(2)">Safety</button><button type="button" data-al="3" onclick="alSet(3)">Full</button></span><span id="alCount" class="mut" style="font-size:11px;opacity:.75"></span><button type="button" id="apBtn" aria-pressed="false" onclick="apToggle()" title="Warnings &amp; Templates window: a separate half-width window with this patient's warnings, suggestions and diagnosis templates. On hides them from this page; Off closes the window.">Warnings window: Off</button></span>
   <button id="pearlBtn" type="button" onclick="pearlOpen()" title="Quick-capture a clinical pearl: compound keyword trigger + pearl + action (stored only in this browser, synced in the OneDrive notebook file)">+ Pearl</button>
   <button id="wfuBtn" type="button" data-wfu style="flex-shrink:0;white-space:nowrap;padding:2px 10px;font-size:12px" title="Report a workflow change or regression as a structured GitHub issue (de-identified only)">Workflow Update</button>
+  <button id="hdBtn" type="button" onclick="hdOpen()" title="Hospital Directory: search ward, diagnostic, pharmacy and consult phone numbers (synced with the notebook)">📞 Directory</button>
   <button id="cloudBtn" onclick="cloudClick()" title="Save the notebook to your Google Drive folder (rounding-notebook.json); the local save continues as a fallback">☁ Save to Google Drive</button>
   <button id="mpBtn" type="button" onclick="mpOpen()" style="margin-left:-2px" title="My Pearls: your own personal clinical pearls and reminders, searchable by tool or health issue (stored only in this browser, synced in the OneDrive notebook file)">📌 My Pearls<span id="mpCount" class="mpc" hidden></span></button>
   <button id="gdPickBtn" type="button" onclick="gdPick()" title="Load a rounding notebook JSON from your Google Drive folder “hospitalist toolkit rounding” (e.g. round dec 19.json); later saves update that file">📂 Load from Drive</button>
@@ -3692,7 +3694,7 @@ function listView(){famSyncAll();const t=todayStr(),we=S.settings.weekEnd;S.pati
       return '☐ '+esc(x.test)+(x.expected?' <i>('+esc(fmt(x.expected))+')</i>':'')+(f?' <b>'+f+'</b>':'')+(x.result?' — '+esc(trunc(x.result,80)):'');}).join('<br>');
     const plRow=`<tr class="plprint"><td colspan="14"><div class="plx"><div><b>IV / O2:</b> ${(()=>{let o='';try{o=listO2Pill(p).replace(/<[^>]+>/g,'').trim();}catch(e){}return o?(plIV==='—'?'':plIV+' · ')+'O2 '+esc(o):plIV;})()}</div><div><b>Foley:</b> ${plFoley}</div><div><b>To-Do:</b> ${plTodo||'—'}</div><div><b>Tests:</b> ${plTests||'—'}</div></div></td></tr>`;
     return `<tbody><tr>
-      <td><b>${esc(r.location||'—')}</b></td>
+      <td><b>${esc(r.location||'—')}</b>${window.hdWardCell?hdWardCell(p):""}</td>
       <td>${esc(r.age)}${r.sex?' '+esc(r.sex):''}</td>
       <td><label class="lseen no-print" title="Seen today (resets tomorrow)"><input type="checkbox" data-seen ${p.seenOn===todayStr()?'checked':''} onchange="listSeen('${p.id}',this.checked)"> Seen</label> ${dcChk(p)}<a href="#" onclick="listOpenP('${p.id}');return false"><b>${esc(r.name||'Unnamed')}</b></a> <button type="button" class="hd-mic no-print" title="Paste Heidi dictation for this patient" aria-label="Paste Heidi dictation" onclick="hdOpen('${p.id}')">🎙</button>${r.mrn?`<div class="mut">${esc(r.mrn)}</div>`:''}${ppLine(p)}<div class="lpills">${revPill(p)}${notePill(p)}</div></td>
       <td class="lacu">${acuBadge(p)}</td>
@@ -6759,6 +6761,109 @@ function notePillRefresh(pid,live){
 document.addEventListener('input',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.b==='noteDraft.text'){const p=curP();if(p)notePillRefresh(p.id,t.value);}});
 document.addEventListener('paste',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.b==='noteDraft.text')setTimeout(()=>{const p=curP();if(p)notePillRefresh(p.id,t.value);},0);});
 {const _addNote=addNote;addNote=function(){const r=_addNote.apply(this,arguments);try{notePillRefresh();}catch(e){}return r;};}
+</script>
+<script>/* ---- Hospital Directory (logic + VGH seed: ../../js/hospital-directory.js, window.HD). State S.hospitalDirectory / S.directoryMeta live in the notebook state, so they are in
+   localStorage 'rounding-notebook-v1', the JSON export and the Google Drive file (rounding-notebook.json). Every change calls save(), which marks the notebook dirty for Drive sync.
+   Patient list: matched ward phone chip (hdWardCell) under the room; no match = "Link ward #". Header button #hdBtn opens the searchable popup. ---- */
+(function(){
+const H=window.HD;if(!H)return;
+const st={q:'',cat:'all',link:null,editId:null};
+const ens=()=>{try{return H.ensure(S);}catch(e){return false;}};
+ens();
+{const _s=save;save=function(){ens();return _s.apply(this,arguments);};}
+{const _l=load;load=function(){const r=_l.apply(this,arguments);ens();return r;};}
+{const _a=adopt;adopt=function(){const r=_a.apply(this,arguments);if(ens()){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}return r;};}
+{const _l2=load2;load2=function(){const r=_l2.apply(this,arguments);ens();return r;};}
+const css=document.createElement('style');css.textContent=`
+a.hdw{display:inline-flex;align-items:center;gap:3px;margin-top:3px;padding:1px 7px;border-radius:10px;border:1px solid #7cc4b4;background:#e6f4f1;color:#0b6b5c;font-size:11px;font-weight:600;text-decoration:none;white-space:nowrap}
+a.hdw:hover{background:#d3ece6}.hdw .hdwn{font-weight:500}
+a.hdl{display:block;margin-top:3px;font-size:10.5px;color:var(--mut,#777);text-decoration:underline dotted;white-space:nowrap}
+@media (max-width:700px){.hdw .hdwn{display:none}a.hdw{padding:1px 6px}}
+#hdModal{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:90;display:flex;align-items:flex-start;justify-content:center;padding:max(10px,env(safe-area-inset-top)) 10px 10px}
+#hdModal .hdbox{background:#fff;color:#222;border-radius:10px;padding:12px;width:min(720px,100%);max-height:calc(100vh - 24px);display:flex;flex-direction:column;gap:8px;box-shadow:0 8px 30px rgba(0,0,0,.3)}
+#hdModal .hdtop{display:flex;gap:8px;align-items:center}#hdModal .hdtop b{font-size:15px;flex:none}#hdModal #hdQ{flex:1;min-width:0;font-size:16px;padding:6px 9px;border:1px solid #bbb;border-radius:7px}
+#hdModal .hdpills{display:flex;gap:5px;flex-wrap:wrap}#hdModal .hdpill{border:1px solid #bbb;background:#f4f6f8;color:#333;border-radius:14px;padding:3px 11px;font-size:12.5px;cursor:pointer}#hdModal .hdpill.on{background:#0b6b5c;border-color:#0b6b5c;color:#fff}
+#hdModal .hdlist{overflow:auto;flex:1;min-height:90px;border-top:1px solid #e3e6e8}
+#hdModal .hdr{padding:7px 2px;border-bottom:1px solid #eceff1}#hdModal .hdr .hdt{display:flex;gap:6px;align-items:baseline;flex-wrap:wrap}
+#hdModal .hdr .hdp{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:3px}
+#hdModal .hdr a.hdtel{color:#0b6b5c;font-weight:600;text-decoration:none;font-size:14px;padding:2px 0}
+#hdModal button.sm{font-size:12px;padding:2px 8px}
+#hdModal .hdban{background:#fff7e0;border:1px solid #f0d27a;border-radius:7px;padding:6px 9px;font-size:12.5px}
+#hdModal details{border:1px solid #e3e6e8;border-radius:7px;padding:4px 8px}#hdModal details>summary{cursor:pointer;font-weight:600;font-size:13px}
+#hdModal .hdf{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}#hdModal .hdf label{font-size:12px;display:flex;flex-direction:column;gap:2px}#hdModal .hdf .w{grid-column:1/-1}
+#hdModal .hdf input,#hdModal .hdf select,#hdModal .hdf textarea{font-size:15px;padding:5px 7px;border:1px solid #bbb;border-radius:6px;width:100%;box-sizing:border-box}
+#hdModal .hdfoot{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px;color:#666}
+@media (max-width:600px){#hdModal .hdf{grid-template-columns:1fr}}`;document.head.appendChild(css);
+
+const CAT=H.CAT_LABEL;
+const short=e=>String(e.name||'').replace(/\s*\(.*$/,'');
+window.hdWardCell=function(p){try{
+  if(!p||!p.room||(typeof isHah==='function'&&isHah(p)))return '';
+  const e=H.matchWardDirectoryEntry(p.room,S.hospitalDirectory||[]);
+  if(!e)return `<a href="#" class="hdl no-print" title="No ward phone matched “${esc(p.room)}” — click to link it to a ward in the directory" onclick="event.stopPropagation();hdOpen('link','${p.id}');return false">Link ward #</a>`;
+  const h=H.telHref(e),lab=e.ext?'ext '+e.ext:esc(e.phone||'—'),tip=`${short(e)} (ward) — ${H.display(e)}${e.notes?' · '+e.notes:''}`;
+  return h?`<a class="hdw" href="${esc(h)}" onclick="event.stopPropagation()" title="${esc(tip)}">📞 <span class="hdwn">${esc(short(e))} ·</span> ${lab}</a>`
+    :`<span class="hdw" title="${esc(tip)}">📞 ${lab}</span>`;}catch(err){return '';}};
+
+function rowHtml(e){const h=H.telHref(e),linking=!!st.link;
+  const als=(e.aliases||[]).join(', ');
+  return `<div class="hdr"><div class="hdt"><b>${esc(e.name)}</b><span class="badge">${esc(CAT[e.category]||e.category)}</span></div>
+  <div class="hdp">${h?`<a class="hdtel" href="${esc(h)}">📞 ${esc(H.display(e))}</a>`:`<span class="mut">${esc(H.display(e)||'no number')}</span>`}
+    <button type="button" class="sm" title="Copy number" onclick="hdCopy('${esc(e.id)}')">Copy</button>
+    ${linking&&e.category==='ward'?`<button type="button" class="sm pri" onclick="hdLink('${esc(e.id)}')">Link “${esc(st.link.alias)}” here</button>`:''}
+    <button type="button" class="sm" onclick="hdEdit('${esc(e.id)}')">Edit</button><button type="button" class="sm" onclick="hdDel('${esc(e.id)}')">Delete</button></div>
+  ${(als||e.notes)?`<div class="mut" style="font-size:12px">${als?'Aliases: '+esc(als):''}${als&&e.notes?' · ':''}${esc(e.notes||'')}</div>`:''}</div>`;}
+function listHtml(){let rows=H.filter(S.hospitalDirectory,st.q,st.cat);
+  if(st.link&&st.cat==='all'&&!st.q)rows=rows.filter(e=>e.category==='ward');
+  return rows.length?rows.map(rowHtml).join(''):`<div class="mut" style="padding:12px">No entries match. Use <b>Add / edit entry</b> below to add one.</div>`;}
+function refresh(){const l=document.getElementById('hdList');if(l)l.innerHTML=listHtml();
+  document.querySelectorAll('#hdModal .hdpill').forEach(b=>b.classList.toggle('on',b.dataset.c===st.cat));
+  const c=document.getElementById('hdCount');if(c)c.textContent=H.filter(S.hospitalDirectory,st.q,st.cat).length+' of '+S.hospitalDirectory.length;}
+function changed(msg){save();refresh();try{if(S.view==='list')render();}catch(e){}if(msg)toast(msg);}
+window.hdClose=function(){const m=document.getElementById('hdModal');if(m)m.remove();st.link=null;st.editId=null;document.removeEventListener('keydown',esck);};
+const esck=e=>{if(e.key==='Escape')hdClose();};
+window.hdOpen=function(mode,pid){ens();hdClose();st.q='';st.cat='all';st.editId=null;st.link=null;let alias='';
+  if(mode==='link'){const p=S.patients.find(x=>x.id===pid);if(p&&p.room){alias=H.wardKey(p.room).toUpperCase();st.link={pid,alias,room:p.room};st.cat='ward';}}
+  const m=document.createElement('div');m.id='hdModal';m.onclick=ev=>{if(ev.target===m)hdClose();};
+  const meta=S.directoryMeta||{};
+  m.innerHTML=`<div class="hdbox" role="dialog" aria-label="Hospital directory">
+   <div class="hdtop"><b>📞 Hospital Directory</b><input id="hdQ" type="search" placeholder="Search name, alias, ext, notes…" autocomplete="off" autocapitalize="off" oninput="hdSearch(this.value)"><button type="button" onclick="hdClose()" aria-label="Close">✕</button></div>
+   ${st.link?`<div class="hdban">Link <b>“${esc(st.link.room)}”</b> to a ward: tap <b>Link “${esc(alias)}” here</b> on the right ward (adds the alias “${esc(alias)}”), or add a new ward below.</div>`:''}
+   <div class="hdpills">${Object.keys(CAT).map(k=>`<button type="button" class="hdpill${k===st.cat?' on':''}" data-c="${k}" onclick="hdCat('${k}')">${CAT[k]}</button>`).join('')}<span class="mut" id="hdCount" style="margin-left:auto;font-size:12px;align-self:center"></span></div>
+   <div class="hdlist" id="hdList"></div>
+   <details id="hdFormD"><summary>Add / edit entry</summary><div class="hdf" id="hdForm"></div></details>
+   <details><summary>Bulk import</summary><div style="margin-top:6px"><div class="mut" style="font-size:12px">Paste a JSON array (same fields as the directory) or one entry per line: <code>name | category | ext | alias; alias | notes | phone (optional)</code>. Same name or id = updated.</div>
+     <textarea id="hdBulk" rows="5" style="width:100%;box-sizing:border-box;font-size:14px;margin-top:4px"></textarea><div style="margin-top:4px"><button type="button" onclick="hdBulk()">Import</button></div></div></details>
+   <div class="hdfoot"><span>Auto attendant <b>${esc(meta.autoAttendant||'')}</b> · updated ${esc(meta.lastUpdated||'')}</span><button type="button" class="sm" title="Add any missing VGH entries; your edits are never overwritten" onclick="hdSeed()">Load VGH Seed</button></div></div>`;
+  document.body.appendChild(m);document.addEventListener('keydown',esck);hdForm(st.link?{category:'ward',aliases:[alias]}:null);refresh();
+  if(st.link)document.getElementById('hdFormD').open=false;
+  const q=document.getElementById('hdQ');if(q)q.focus();};
+window.hdSearch=v=>{st.q=v;refresh();};
+window.hdCat=c=>{st.cat=c;refresh();};
+function hdForm(e){e=e||{};st.editId=e.id||null;const f=document.getElementById('hdForm');if(!f)return;
+  f.innerHTML=`<label class="w">Name<input id="hdfN" value="${esc(e.name||'')}"></label>
+  <label>Category<select id="hdfC">${H.CATS.map(c=>`<option value="${c}"${(e.category||'ward')===c?' selected':''}>${esc(CAT[c]||c)}</option>`).join('')}</select></label>
+  <label>Aliases (comma separated)<input id="hdfA" value="${esc((e.aliases||[]).join(', '))}"></label>
+  <label>Phone<input id="hdfP" inputmode="tel" value="${esc(e.phone||(S.directoryMeta&&S.directoryMeta.autoAttendant)||'')}"></label>
+  <label>Ext<input id="hdfE" inputmode="numeric" value="${esc(e.ext||'')}"></label>
+  <label class="w">Notes<input id="hdfNo" value="${esc(e.notes||'')}"></label>
+  <div class="w"><button type="button" class="pri" onclick="hdSave()">${e.id?'Save changes':'Add entry'}</button> <button type="button" onclick="hdForm(null)">${e.id?'Cancel edit':'Clear'}</button></div>`;}
+window.hdForm=hdForm;
+window.hdEdit=id=>{const e=S.hospitalDirectory.find(x=>x.id===id);if(!e)return;hdForm(e);const d=document.getElementById('hdFormD');if(d){d.open=true;d.scrollIntoView({block:'nearest'});}};
+window.hdSave=()=>{const g=i=>document.getElementById(i).value;const name=g('hdfN').trim();if(!name){toast('Name is required.');return;}
+  const n=H.sanitize({id:st.editId||undefined,name,category:g('hdfC'),aliases:g('hdfA'),phone:g('hdfP'),ext:g('hdfE'),notes:g('hdfNo')});
+  const i=st.editId?S.hospitalDirectory.findIndex(x=>x.id===st.editId):-1;if(i>=0)S.hospitalDirectory[i]=n;else S.hospitalDirectory.push(n);
+  hdForm(null);changed(i>=0?'Entry updated.':'Entry added.');};
+window.hdDel=id=>{const e=S.hospitalDirectory.find(x=>x.id===id);if(!e||!confirm('Delete “'+e.name+'” from the directory?'))return;
+  S.hospitalDirectory=S.hospitalDirectory.filter(x=>x.id!==id);changed('Entry deleted.');};
+window.hdCopy=id=>{const e=S.hospitalDirectory.find(x=>x.id===id);if(!e)return;const t=H.display(e);
+  const ok=()=>toast('Copied '+t);try{navigator.clipboard.writeText(t).then(ok,()=>{throw 0;});}catch(x){const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy');ok();}catch(y){toast(t);}a.remove();}};
+window.hdLink=id=>{const e=S.hospitalDirectory.find(x=>x.id===id);if(!e||!st.link)return;const a=st.link.alias;
+  if(!(e.aliases||[]).some(x=>H.norm(x)===H.norm(a)))(e.aliases=e.aliases||[]).push(a);hdClose();save();try{render();}catch(x){}toast('Linked “'+a+'” to '+short(e)+'.');};
+window.hdBulk=()=>{const t=document.getElementById('hdBulk').value,l=H.parseBulk(t);if(!l.length){toast('Nothing to import — check the format.');return;}
+  const r=H.importEntries(S.hospitalDirectory,l);document.getElementById('hdBulk').value='';changed('Imported: '+r.added+' added, '+r.updated+' updated.');};
+window.hdSeed=()=>{const r=H.mergeSeed(S.hospitalDirectory);S.hospitalDirectory=r.dir;changed(r.added?'Added '+r.added+' missing VGH entries.':'VGH seed already loaded — nothing missing.');};
+})();
 </script>
 <script>try{render();}catch(e){console.warn("render",e);}</script>
 <script src="../../js/workflow-update.js?v=20261210q"></script>
