@@ -6801,11 +6801,12 @@ a.hdl{display:block;margin-top:3px;font-size:10.5px;color:var(--mut,#777);text-d
 const CAT=H.CAT_LABEL;
 const short=e=>String(e.name||'').replace(/\s*\(.*$/,'');
 /* header chip next to the Room box: only when a ward matches (no "Link ward #" prompt, never a broken tel: link) */
+window.hdWardDebug=function(room){const r=H.debugLocation(room==null?(curP()||{}).room:room,S.hospitalDirectory||[]);return r;};
 window.hdWardChip=function(p){try{if(!p||!p.room||!H.matchWardDirectoryEntry(p.room,S.hospitalDirectory||[],{override:p.wardOverride}))return '';return window.hdWardCell(p);}catch(e){return '';}};
 window.hdWardCell=function(p){try{
   if(!p||!p.room)return '';
   const e=H.matchWardDirectoryEntry(p.room,S.hospitalDirectory||[],{override:p.wardOverride});
-  if(!e)return (typeof isHah==='function'&&isHah(p))||p.wardOverride==='none'||!/\d/.test(String(p.room))?'':`<a href="#" class="hdl no-print" title="No ward phone matched “${esc(p.room)}” — click to link it to a ward in the directory" onclick="event.stopPropagation();hdOpen('link','${p.id}');return false">Link ward #</a>`;
+  if(!e)return (typeof isHah==='function'&&isHah(p))||p.wardOverride==='none'||!/\d/.test(String(p.room))?'':`<a href="#" class="hdl no-print" title="No ward phone matched “${esc(p.room)}” (keys tried: ${esc(H.locationKeys(p.room).join(', '))}) — click to link it to a ward in the directory" onclick="event.stopPropagation();hdOpen('link','${p.id}');return false">Link ward #</a>`;
   const h=e.ext?'tel:'+String(e.ext).replace(/[^\d]/g,''):H.telHref(e),lab=e.ext?'ext '+e.ext:esc(e.phone||'—'),tip=`${short(e)} (ward) — ${H.display(e)}${e.notes?' · '+e.notes:''}`;
   return h?`<a class="hdw" href="${esc(h)}" onclick="event.stopPropagation()" title="${esc(tip)}">📞 <span class="hdwn">${esc(short(e))} ·</span> ${lab}</a>`
     :`<span class="hdw" title="${esc(tip)}">📞 ${lab}</span>`;}catch(err){return '';}};
@@ -6828,7 +6829,7 @@ function changed(msg){save();refresh();try{if(S.view==='list')render();}catch(e)
 window.hdClose=function(){const m=document.getElementById('hdModal');if(m)m.remove();st.link=null;st.editId=null;document.removeEventListener('keydown',esck);};
 const esck=e=>{if(e.key==='Escape')hdClose();};
 window.hdOpen=function(mode,pid){ens();hdClose();st.q='';st.cat='all';st.editId=null;st.link=null;let alias='';
-  if(mode==='link'){const p=S.patients.find(x=>x.id===pid);if(p&&p.room){alias=H.wardKey(p.room).toUpperCase();st.link={pid,alias,room:p.room};st.cat='ward';}}
+  if(mode==='link'){const p=S.patients.find(x=>x.id===pid);if(p&&p.room){alias=H.linkAlias(p.room)||H.wardKey(p.room).toUpperCase();st.link={pid,alias,room:p.room};st.cat='ward';}}
   const m=document.createElement('div');m.id='hdModal';m.onclick=ev=>{if(ev.target===m)hdClose();};
   const meta=S.directoryMeta||{};
   m.innerHTML=`<div class="hdbox" role="dialog" aria-label="Hospital directory">

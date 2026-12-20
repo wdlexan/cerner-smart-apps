@@ -138,6 +138,31 @@
     }
     return undefined;
   }
+  /* Saved links (ward aliases) and lookups use the same compact key: UPPER-CASE, no spaces / dashes. */
+  function compactKey(x) { return String(x == null ? '' : x).toUpperCase().replace(/[\s\-_.]+/g, ''); }
+  /* keys tried for a location, most specific first: "N615 B" -> ["N615B", "N615", "N61", "N6"] (exact, room, wing prefix, floor prefix) */
+  function locationKeys(loc) {
+    var u = normLocation(loc), full = compactKey(String(loc == null ? '' : loc).toUpperCase().trim()), out = [];
+    var push = function (k) { if (k && out.indexOf(k) < 0) out.push(k); };
+    push(full); push(compactKey(u));
+    var g = compactKey(u.split(' ')[0].split('-')[0]).match(/^([SN]\d[A-D]?)(\d{2,3})$/);
+    if (u.split(' ')[1] && /^\d{2,3}$/.test(u.split(' ')[1])) g = (compactKey(u.split(' ')[0]).match(/^([SN]\d[A-D]?)$/) || []).length ? [0, compactKey(u.split(' ')[0]), u.split(' ')[1]] : g;
+    if (g) { push(g[1] + g[2]); for (var n = g[2].length - 1; n >= 1; n--) push(g[1] + g[2].slice(0, n)); push(g[1]); }
+    return out;
+  }
+  /* the alias saved when a row is linked by hand: the wing prefix (N615 B -> "N61", so N615 / N616 resolve together); other rooms keep their compact key */
+  function linkAlias(loc) { var k = locationKeys(loc); return k.length > 2 ? k[2] : (k[1] || k[0] || ''); }
+  function aliasEntry(loc, wards) {
+    var keys = locationKeys(loc);
+    for (var ki = 0; ki < keys.length; ki++) for (var i = 0; i < wards.length; i++) for (var a = 0; a < (wards[i].aliases || []).length; a++) { var c = compactKey(wards[i].aliases[a]); if (/\d/.test(c) && /^[A-Z]/.test(c) && c === keys[ki]) return wards[i]; }
+    return null;
+  }
+  /* console helper: HD.debugLocation('N615 B', directory) */
+  function debugLocation(loc, directory) {
+    var wards = (directory || []).filter(function (e) { return e && e.category === 'ward'; }), m = matchWardDirectoryEntry(loc, directory);
+    var r = { raw: loc, normalized: normLocation(loc), keysTried: locationKeys(loc), cernerKey: cernerWardKey(loc), alias: aliasEntry(loc, wards) && aliasEntry(loc, wards).name, match: m ? m.name + ' ext ' + m.ext : null };
+    if (typeof console !== 'undefined') console.log('[ward-link]', r); return r;
+  }
   /* opts.override = a directory entry id chosen by hand for this patient ("none" = no pill); beats every rule */
   function matchWardDirectoryEntry(locationStr, directory, opts) {
     var all = (directory || []).filter(function (e) { return e && e.category === 'ward'; });
@@ -145,6 +170,8 @@
     if (ov) { if (ov === 'none') return null; for (var oi = 0; oi < all.length; oi++) if (all[oi].id === ov) return all[oi]; }
     var pe = prefixEntry(locationStr, all);
     if (pe !== undefined) return pe;
+    var ae = aliasEntry(locationStr, all);
+    if (ae) return ae; /* manual links (exact room, room, wing prefix) win over the built-in code rules */
     var ck = cernerWardKey(locationStr);
     if (ck) {
       for (var ci = 0; ci < all.length; ci++) if (nameCore(all[ci].name) === ck) return all[ci];
@@ -207,7 +234,7 @@
   }
 
   var HD = { SEED: SEED, SEED_META: SEED_META, CATS: CATS, CAT_LABEL: CAT_LABEL, sanitize: sanitize, mergeSeed: mergeSeed, ensure: ensure, norm: norm, wardKey: wardKey,
-    matchWardDirectoryEntry: matchWardDirectoryEntry, cernerWardKey: cernerWardKey, normLocation: normLocation, PREFIX_ALIASES: PREFIX_ALIASES, WARD_CODE_ALIASES: WARD_CODE_ALIASES, telHref: telHref, display: display, filter: filter, parseBulk: parseBulk, importEntries: importEntries };
+    matchWardDirectoryEntry: matchWardDirectoryEntry, cernerWardKey: cernerWardKey, compactKey: compactKey, locationKeys: locationKeys, linkAlias: linkAlias, debugLocation: debugLocation, normLocation: normLocation, PREFIX_ALIASES: PREFIX_ALIASES, WARD_CODE_ALIASES: WARD_CODE_ALIASES, telHref: telHref, display: display, filter: filter, parseBulk: parseBulk, importEntries: importEntries };
   root.HD = HD;
   root.matchWardDirectoryEntry = matchWardDirectoryEntry;
   if (typeof module !== 'undefined' && module.exports) module.exports = HD;
