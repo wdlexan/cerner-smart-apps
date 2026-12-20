@@ -771,7 +771,7 @@ const isIVF=m=>{const t=(m.name||'')+' '+(m.dose||'');if(/flush|lock|irrigat|neb
 function ivfLine(m){const rate=(String(m.freq||'')+' '+String(m.dose||'')).match(/(\d+(?:\.\d+)?)\s*mL\s*\/\s*(?:h|hr|hour)\b/i);
   return `${(m.name||'').replace(/\s*\(([^)]*)\)\s*$/,(x,y)=>' ('+y+')')}${m.dose&&!/mL\s*\/\s*h/i.test(m.dose)&&!String(m.name||'').replace(/\s/g,'').toLowerCase().includes(String(m.dose).replace(/\s/g,'').toLowerCase())?' '+m.dose:''}${rate?' @ '+rate[1]+' mL/h':m.freq?' · '+m.freq:''}${m.prn?' PRN':''}`.replace(/\s+/g,' ').trim();}
 function tidyMeds(p){let ch=false;const ms=p.admission.meds;
-  const keep=ms.filter(m=>!NOTMED.test(m.name||''));if(keep.length!==ms.length){p.admission.meds=keep;ch=true;}
+  const keep=ms.filter(m=>!NOTMED.test(m.name||'')&&!isNonMedEntry(m));if(keep.length!==ms.length){p.admission.meds=keep;ch=true;}
   p.admission.meds.forEach(m=>{ // repair lines read before the range-dose fix: name "Hydromorphone 1-", dose "2 mg", freq "PO/SC q4h PRN pain"
     const rg=String(m.name||'').match(/^(.*\S)\s+([<>]?[\d.]+\s*[-–])$/);if(rg&&/^[\d.]+\s*(?:mg|mcg|g|units?|IntUnit|mL|mmol|mEq|%|puffs?|tabs?|drops?)\b/i.test(m.dose||'')){m.name=rg[1];m.dose=rg[2].replace(/\s+/g,'')+m.dose;if(!m.route){const r=medRouteSplit(m.freq);if(r){m.route=r[0];m.freq=r[1];}}ch=true;}});
   p.admission.meds.forEach(m=>{ // repair lines read before the 1,500 mg fix: dose "1", route "500 mg = 3 tab", freq "oral, TID"
@@ -926,16 +926,39 @@ function badgeHtml(m,extra){const seen=[],o=[];const has=t=>seen.some(x=>x===t.t
   return o.join('');}
 /* "PO/SC q4h PRN pain" -> ['PO/SC','q4h PRN pain']; null when the text does not start with a route */
 function medRouteSplit(f){const m=String(f||'').match(/^((?:PO|PR|SL|SC|SQ|SUBCUT\w*|IV|IVP|IVPB|IM|IN|INH|NG|PEG|NJ|TOP|ORAL)(?:\s*[\/,]\s*(?:PO|PR|SL|SC|SQ|IV|IM|IN|INH|NG))*)(?![A-Za-z])\s*(.*)$/i);return m&&m[2]!==undefined?[m[1].replace(/\s+/g,''),m[2]]:null;}
-function parseMeds(text){const out=[];let group='';
+/* ---- non-medication lines (labs, count headers) and Home / Inpatient section headers in pasted medication text ---- */
+const LAB_UNIT_RE=/\b(?:mmol\/L|umol\/L|mIU\/L|ng\/L|g\/L)\b/i;
+const LAB_NAMES='(?:hemoglobin|haemoglobin|hgb|glucose(?:\\s+level)?|(?:sodium|potassium|calcium|creatinine|magnesium|phosphate|chloride|bicarbonate|urea|lactate|albumin|bilirubin|platelets?|wbc|neutrophils?|lymphocytes?|hematocrit)\\s+level|thyroid\\s+stimulating\\s+hormone|tsh|e?gfr|troponin(?:\\s*[-\\w]+)?|inr|crp|c-reactive\\s+protein)';
+const LAB_ROW_RE=new RegExp('^'+LAB_NAMES+'(?:\\s+(?:random|level|fasting))*\\s*:?\\s*(?:[<>]?\\d+(?:\\.\\d+)?\\s*(?:[A-Za-z\\u00b5%*0-9^]+\\/[A-Za-z]+|%)?)?\\s*(?:\\(?(?:critical high|critical low|critical|high|low|abnormal|HH|LL|H|L|A)\\)?)?\\s*(?:\\d{1,2}[\\/-]\\d{1,2}[\\/-]\\d{2,4}.*)?$','i');
+const LAB_COLON_RE=/^(?!(?:home|inpatient|prn|scheduled|continuous|continued|discontinued|prescriptions?|documented|outpatient|medications?|meds)\b)[A-Za-z][A-Za-z0-9 \-\/()%]{1,40}:\s*(?:[<>]?\d+(?:\.\d+)?\s*(?:[A-Za-z\u00b5%*0-9^]+\/[A-Za-z]+|%)?)?\s*$/i;
+const COUNT_HDR_RE=/^(?:(PRN|Scheduled|Continuous(?:\s+infusions?)?|Stat|One[- ]time|Unscheduled)|(?:Home|Inpatient|Active|Current)?\s*(?:Medications?|Meds|Orders?))\s*:?\s*\(\d+\)\s*(?:active|inactive)?\s*:?$/i;
+const MED_SEC_RE=/^(?:(?:active|current)\s+)?(inpatient|home|bpmh|best possible medication history|pre-?\s?admission|prior to admission|outpatient|documented)(?:\s+(?:medications?|meds|medication list|orders?))?\s*(?:\([^)]*\))?\s*(?:active|inactive|all)?\s*:?\s*$/i;
+const MED_STATUS_RE=/^(?:active|inactive|home|inpatient|prn|scheduled|continuous|details|name|dose|route|frequency|status|ordered|start|stop|last dose|compliance|reconciled|unreconciled)$/i;
+/* true for a lab row / lab header / "PRN: (4)" style count header that must never be stored as a medication */
+function isNonMedLine(t){t=String(t||'').replace(/\*{2}|__/g,'').trim();if(!t)return false;
+  return LAB_UNIT_RE.test(t)||LAB_ROW_RE.test(t)||LAB_COLON_RE.test(t)||COUNT_HDR_RE.test(t);}
+/* section a header line opens: 'Home' | 'Inpatient' | '' (not a section header) */
+function medSectionOf(t){const m=String(t||'').replace(/\*{2}|__/g,'').trim().match(MED_SEC_RE);if(!m)return '';return /^inpatient/i.test(m[1])?'Inpatient':'Home';}
+/* existing saved row that is really a lab line / count header (e.g. "Hemoglobin:", "Sodium Level", "PRN: (4)") */
+function isNonMedEntry(m){const n=String(m&&m.name||'').trim();if(!n)return false;
+  const all=[m.name,m.dose,m.route,m.freq].filter(Boolean).join(', ');
+  return isNonMedLine(n)||isNonMedLine(all)||(LAB_UNIT_RE.test(all)&&!/\b(?:tab|cap|puff|inj|infusion)/i.test(n));}
+/* one-click cleanup / migration for saved patients; returns the number of rows removed */
+function removeNonMedEntries(p){const ms=(p&&p.admission&&p.admission.meds)||[];const keep=ms.filter(m=>!isNonMedEntry(m));const n=ms.length-keep.length;if(n)p.admission.meds=keep;return n;}
+function cleanNonMeds(){const p=curP();const n=removeNonMedEntries(p);if(n){save();renderMain();}toast(n?`${n} non-medication / lab entr${n===1?'y':'ies'} removed.`:'No lab or non-medication entries found.');}
+function parseMeds(text){const out=[];let group='',sec='';
   const SPLIT=/(?<!\d)\s+(?!(?:mL|mg|mcg|g|L|units?|mmol|mEq|oral|tablets?|capsules?|caplets?|injectable|injection|solution|suspension|syrup|elixir|liquid|cream|ointment|gel|patch|powder|inhaler|spray|drops|suppository|extended|delayed|release|chewable|disintegrating|film)\b)(?=(?:[a-z]|[A-Z]{2,}[a-z])[A-Za-z\-]*(?:\s[a-zA-Z][A-Za-z\-]+){0,3}\s*(?:\([^)]*\))?\s*,\s*[<>]?[\d.]+)/;
   const glue=arr=>{const o=[];let carry='';arr.forEach(f=>{const g=f.match(MEDGROUP);const body=g?f.slice(g[0].length):f;
       if(/^[a-z][A-Za-z\-]*$/.test(body.trim())){carry+=(g?g[0]:'')+body.trim()+' ';return;}o.push(carry+f);carry='';});if(carry)o.push(carry.trim());
       return o.map(x=>{const g=x.match(/^(.*?)\b(Inpatient|Home|Prescriptions?|Documented|Outpatient)\s+(.*)$/);return g&&!g[1].trim()?x:x;});};
-  String(text||'').split(/\r?\n/).map(l=>l.replace(/(\d),(\d{3})(?!\d)/g,'$1$2')).forEach(line=>glue(line.split(SPLIT)).forEach(e=>{const e0=e.replace(/\*{2}|__/g,'');e=e0.replace(/^\s*(?:[-–—•·▪◦*]+\s*|\d{1,2}[.)]\s+)+/,'').trim();const bullet=e.length<e0.trim().length;if(!e)return;   // leading indent / - * • 1. markers
+  String(text||'').split(/\r?\n/).map(l=>l.replace(/(\d),(\d{3})(?!\d)/g,'$1$2')).forEach(line=>glue(line.split(SPLIT)).forEach(e=>{const e0=e.replace(/\*{2}|__/g,'');e=e0.replace(/^\s*(?:[-–—•·▪◦*]+\s*|\d{1,2}[.)]\s+)+/,'').trim();const bullet=e.length<e0.trim().length;if(!e)return;
+    {const ns=medSectionOf(e);if(ns){sec=ns;group=ns;out.sections=true;return;}   // Home / BPMH header -> home meds until an Inpatient header; Inpatient header -> inpatient meds
+     const ch=e.match(COUNT_HDR_RE);if(ch){if(ch[1]&&!sec)group=ch[1].replace(/\b\w/g,c=>c.toUpperCase());return;}   // "PRN: (4)" / "SCHEDULED (9)": count header, not a drug, and it never switches Home / Inpatient
+     if(isNonMedLine(e))return;}   // leading indent / - * • 1. markers
     if(!MEDGROUP.test(e)){const h=medHdr(e);if(h!==null&&(/\(/.test(e)||!/^(?:medications?|meds|medication list)\s*:?$/i.test(e))){   // "BPMH:", "Current Medications:", "Pre-admission Medications (BPMH):" are headings, not drugs
       if(/^(?:bpmh|best possible|pre-?\s?admission|prior)/i.test(e))group='Home';if(h&&/\d\s*(?:mg|mcg|g|units?|mL|%)/i.test(h))e=h;else return;}}
-    const g=e.match(MEDGROUP);if(g){group=g[1];e=e.slice(g[0].length).trim();if(/^(medications?|meds|medication list|list)\s*(?:\([^)]*\))?\s*:?$/i.test(e))return;}if(!e||NOTMED.test(e))return;
-    if(!/\d/.test(e)&&!/,/.test(e)){if(bullet&&!/:$/.test(e)&&e.length<60){out.push({name:e,dose:'',route:'',freq:'',prn:false,group,cls:medClass(e),dc:'Continue'});return;}if(e.length<40&&!/[a-z]{3,}\s+[a-z]{3,}\s+[a-z]{3,}/.test(e))group=e.replace(/:$/,'');else if(e.length<60)out.push({name:e,dose:'',route:'',freq:'',prn:false,group,cls:medClass(e),dc:'Continue'});return;}
+    const g=e.match(MEDGROUP);if(g){if(sec&&/^(?:PRN medications|Scheduled|Continuous|Continued|Discontinued)$/i.test(g[1]))group=sec;else{group=g[1];if(/^(?:Home|Prescriptions?|Documented|Outpatient)$/i.test(g[1]))sec='Home';else if(/^Inpatient$/i.test(g[1]))sec='Inpatient';}e=e.slice(g[0].length).trim();if(/^(medications?|meds|medication list|list)\s*(?:\([^)]*\))?\s*:?$/i.test(e))return;}if(!e||NOTMED.test(e))return;
+    if(!/\d/.test(e)&&!/,/.test(e)){if((bullet||sec)&&!/:$/.test(e)&&e.length<60&&!MED_STATUS_RE.test(e)){out.push({name:e,dose:'',route:'',freq:'',prn:false,group,cls:medClass(e),dc:'Continue'});return;}if(e.length<40&&!/[a-z]{3,}\s+[a-z]{3,}\s+[a-z]{3,}/.test(e))group=e.replace(/:$/,'');else if(e.length<60)out.push({name:e,dose:'',route:'',freq:'',prn:false,group,cls:medClass(e),dc:'Continue'});return;}
     e=e.replace(/(\d),(\d{3})(?!\d)/g,'$1$2'); // 1,500 mg -> 1500 mg
     /* trailing clinical comments "(discontinue in acute stroke)", "(currently HELD ...)" come off before dose / route / frequency are read; kept as m.note, with m.flags ['held','discontinue'].
        A "(BID)" / "(PO)" style bracket is a frequency or route, so it stays. */
@@ -1805,7 +1828,8 @@ function parseMedsBox(){const p=curP();const as=p.admission.medsAs||'Home';
   const m=parseMeds(p.admission.medsRaw);
   if(!m.length){toast('No medications found in the pasted text.');return;}
   const ms=p.admission.meds;const homeName=(ms.find(x=>isHomeG(x.group))||{}).group||'Home',inptName=(ms.find(x=>x.group&&isInptG(x.group)&&!isHomeG(x.group))||{}).group||'Inpatient';
-  m.forEach(x=>{if(as==='Home')x.group=homeName;else if(as==='Inpatient')x.group=inptName;else if(!x.group)x.group=homeName;});
+  m.forEach(x=>{if(m.sections&&x.group&&(isHomeG(x.group)||/^inpatient/i.test(x.group))){x.group=isHomeG(x.group)?homeName:inptName;return;}   // headings in the paste decide Home vs Inpatient
+    if(as==='Home')x.group=homeName;else if(as==='Inpatient')x.group=inptName;else if(!x.group)x.group=homeName;});
   const add=m.filter(x=>!medOnList(ms,x));add.forEach(x=>{x.added=true;ms.push(x);});p.admission.medsRaw='';
   const ab=abxFromOrders(p);applyVTE(p,'');save();renderMain();renderSide();
   const where=as==='auto'?'':` to ${as==='Home'?'home':'inpatient'} meds`;
@@ -2426,7 +2450,7 @@ meds(p){tidyMeds(p);const ms=p.admission.meds;
       <div class="actions"><button class="sm pri" onmousedown="event.preventDefault()" onclick="refreshMedCompare()" title="Compare the Home and Inpatient lists again after your changes">↻ Refresh comparison</button><button class="sm" onclick="copyMedCompare()">Copy list</button>${cr.held.length?' <button class="sm" onclick="markHeldMeds()">Mark held home meds as "Held" for discharge</button>':''}
       <span class="mut">Matching is by drug name — check combination products and brand names.</span></div></div>`:(ms.length?`<div class="mcmp"><b>Home vs inpatient</b> <span class="mut">— needs a Home list and a hospital list (Inpatient / Scheduled / Continuous). Paste both into "Paste a medication list", with the "Home" heading above the home meds.</span></div>`:'');
   try{ddiAutoKick(p);}catch(e){}
-  return sec(`Medications (${ms.length})`,ddiCard(p)+(ms.length?`<div class="actions" style="justify-content:flex-end">${ms.some(m=>isHomeG(m.group))?promoBulkBtn():''}<button class="sm" style="color:#b42318;border-color:#b42318;background:#fff5f4" onclick="clearAllMeds()" title="Delete every medication on this patient's list">🗑 Clear All Meds</button></div>`+mcBar+cmp+(mcOn?ivfBlock+classBlock():(firstInpt?'':ivfBlock)+groups.map(block).join(''))
+  return sec(`Medications (${ms.length})`,ddiCard(p)+(ms.length?`<div class="actions" style="justify-content:flex-end">${ms.some(m=>isHomeG(m.group))?promoBulkBtn():''}<button class="sm" onclick="cleanNonMeds()" title="Remove lab rows (Hemoglobin:, Sodium Level …) and count headers (PRN: (4)) that were read as medications">Remove non-med / lab entries</button><button class="sm" style="color:#b42318;border-color:#b42318;background:#fff5f4" onclick="clearAllMeds()" title="Delete every medication on this patient's list">🗑 Clear All Meds</button></div>`+mcBar+cmp+(mcOn?ivfBlock+classBlock():(firstInpt?'':ivfBlock)+groups.map(block).join(''))
       +`<div class="mut" style="margin-top:6px">Click a dose, route or frequency to correct it (the comparison updates when you leave the box). Set "At discharge" for any med you stop, change, hold or start — it goes into the discharge summary's medication changes.</div>`
       :'<div class="mut">No medications listed. Press Summarize admission on the Admission tab, or paste a med list below.</div>'))
   +(noBpmh?`<div class="mcmp"><b>No home med list in the admission note</b> <span class="mut">— BPMH not completed / no home meds documented. Load the PharmaNet record below and use “+ Add to home list”.</span></div>`:'')
