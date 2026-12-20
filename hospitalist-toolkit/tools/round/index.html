@@ -202,6 +202,7 @@ table.mt tr.mchg td{background:#fdecea}
 #pmPop h4{margin:6px 0 3px;font-size:12px;text-transform:uppercase;color:#4b5563}#pmPop .pmrow{display:flex;gap:6px;align-items:flex-start;padding:2px 0;overflow-wrap:anywhere}#pmPop .pmrow label{display:flex;gap:6px;cursor:pointer;min-width:0}
 #pmPop .pmrv{color:#b45309}#pmPop input[type=search]{width:100%;box-sizing:border-box}
 .probcard .pmint{padding:0 8px;font-weight:700;line-height:1.3}
+.wardtel{display:inline-block;font-size:11.5px;font-weight:600;border:1px solid #93c5fd;background:#eff6ff;color:#1d4ed8;border-radius:999px;padding:0 8px;text-decoration:none;white-space:nowrap;vertical-align:middle}.wardtel:hover{background:#dbeafe}
 .probcard.pfold .row>.sm:not(.pmint),.probcard.pfold .row>.chip,.probcard.pfold .row>.pwpill{display:none!important}
 .probcard.pfold{white-space:normal}
 .probcard.pfold>.probplan,.probcard.pfold>.pcwrap,.probcard.pfold>.pmstrip,.probcard.nfold>.probplan,.probcard.nfold>.pcwrap{display:none!important}
@@ -315,6 +316,8 @@ body.ap-on #pearlStrip,body.ap-on .tplbar .tplpill,body.ap-on .tplbar .cihi-hint
 <script src="../../js/icu-transfer.js?v=20261210f"></script>
 <script src="../../js/lab-handoff.js?v=20261209g"></script>
 <script src="../../js/ward-o2.js?v=20261209r"></script>
+<script src="../../js/ward-phones.js?v=20261220q"></script>
+<script>document.addEventListener('input',function(e){var t=e.target;if(t&&t.getAttribute&&t.getAttribute('data-b')==='room'){var w=document.getElementById('wardTel');if(w&&window.WardPhones)w.innerHTML=WardPhones.html(t.value);}});</script>
 <script src="../../js/eow-handover.js?v=20261209f"></script>
 <script src="../../js/mrp-agreements.js?v=20261208h"></script>
 <script src="../../js/lab-reference.js?v=20261219n"></script>
@@ -2314,7 +2317,7 @@ function renderMain(){
   const tabs=[['admission','Admission'],['meds',`Meds${p.admission.meds.length?' ('+p.admission.meds.length+')':''}`],['labs',labsTabLabel(p,labGroups(p).filter(x=>isAbn(x.latest)).length)],['imaging',`Imaging${(p.imaging||[]).length?' ('+p.imaging.length+')':''}`],['consults',window.CT?CT.tabLabel(p):'Consults'],['basics','Basics'],['notes',`Daily notes${p.notes.length?' ('+p.notes.length+')':''}`],['problems',`Problems${(p.admission.problems||[]).length?' ('+probActive(p)+')':''}`],['watch',`Watch for${p.watch.length?' ('+p.watch.length+')':''}`],['tasks',`To-do${c.openTasks?' ('+c.openTasks+')':''}`],
     ['pmhx',`PMHx${pmhxList(p).length?' ('+pmhxList(p).length+')':''}`],['pending',`Tests to review${c.pend?' ('+c.pend+')':''}`],['abx',`Antibiotics${c.abxA.length?' ('+c.abxA.length+')':''}`],['discharge','Discharge'+barrierTag(p)],['fu','F/U'+fuTabN(p)],['rt',rtTabLabel(p)],['physio',physioTabLabel(p)],['summary','One-Page Summary'],['handover','Handover'+(p.handoverImport?' ✓':'')]].sort((a,b)=>PT_TAB_ORDER.indexOf(a[0])-PT_TAB_ORDER.indexOf(b[0]));
   M.innerHTML=`<div id="frmBanner">${frmBanner(p)}</div><div id="hpBanner">${hpBanner(p)}</div><div class="card"><div class="phead">
-     ${B('room',p.room,'Room','text','','size="7" data-side="1"')} ${B('name',p.name,'Name','text','','size="18" data-side="1"')}
+     ${B('room',p.room,'Room','text','','size="7" data-side="1"')}<span id="wardTel">${window.WardPhones?WardPhones.html(p.room):''}</span> ${B('name',p.name,'Name','text','','size="18" data-side="1"')}
      ${B('mrn',p.mrn,'MRN','text','','size="10"')} ${B('age',p.age,'Age','text','','size="3"')}
      <select data-b="sex">${opt([['','Sex'],'M','F','X'],p.sex)}</select>
      <label class="mut">Admitted ${B('admitDate',p.admitDate,'','date','','data-side="1"')}</label>${isHah(p)||p.hahAdmitDate?`<label class="mut" title="Hospital at Home admission date (filled from the admission note when it is written there; edit freely)">HaH Admit Date ${B('hahAdmitDate',p.hahAdmitDate,'','date','','data-side="1"')}</label><span id="hahHdr">${hahBadge(p,false)}</span>`:''}<button type="button" id="demoBtn" class="sm" onclick="demoToggle()" title="DOB, PHN, address, home phone and cell">Demographics ${DEMO_OPEN?'▾':'▸'}</button>
@@ -3692,7 +3695,7 @@ function listView(){famSyncAll();const t=todayStr(),we=S.settings.weekEnd;S.pati
       return '☐ '+esc(x.test)+(x.expected?' <i>('+esc(fmt(x.expected))+')</i>':'')+(f?' <b>'+f+'</b>':'')+(x.result?' — '+esc(trunc(x.result,80)):'');}).join('<br>');
     const plRow=`<tr class="plprint"><td colspan="14"><div class="plx"><div><b>IV / O2:</b> ${(()=>{let o='';try{o=listO2Pill(p).replace(/<[^>]+>/g,'').trim();}catch(e){}return o?(plIV==='—'?'':plIV+' · ')+'O2 '+esc(o):plIV;})()}</div><div><b>Foley:</b> ${plFoley}</div><div><b>To-Do:</b> ${plTodo||'—'}</div><div><b>Tests:</b> ${plTests||'—'}</div></div></td></tr>`;
     return `<tbody><tr>
-      <td><b>${esc(r.location||'—')}</b></td>
+      <td><b>${esc(r.location||'—')}</b>${window.WardPhones&&WardPhones.html(r.location)?'<div>'+WardPhones.html(r.location)+'</div>':''}</td>
       <td>${esc(r.age)}${r.sex?' '+esc(r.sex):''}</td>
       <td><label class="lseen no-print" title="Seen today (resets tomorrow)"><input type="checkbox" data-seen ${p.seenOn===todayStr()?'checked':''} onchange="listSeen('${p.id}',this.checked)"> Seen</label> ${dcChk(p)}<a href="#" onclick="listOpenP('${p.id}');return false"><b>${esc(r.name||'Unnamed')}</b></a> <button type="button" class="hd-mic no-print" title="Paste Heidi dictation for this patient" aria-label="Paste Heidi dictation" onclick="hdOpen('${p.id}')">🎙</button>${r.mrn?`<div class="mut">${esc(r.mrn)}</div>`:''}${ppLine(p)}<div class="lpills">${revPill(p)}${notePill(p)}</div></td>
       <td class="lacu">${acuBadge(p)}</td>
