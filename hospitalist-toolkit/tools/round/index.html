@@ -6806,7 +6806,7 @@ window.hdWardCell=function(p){try{
   if(!p||!p.room||(typeof isHah==='function'&&isHah(p)))return '';
   const e=H.matchWardDirectoryEntry(p.room,S.hospitalDirectory||[]);
   if(!e)return `<a href="#" class="hdl no-print" title="No ward phone matched “${esc(p.room)}” — click to link it to a ward in the directory" onclick="event.stopPropagation();hdOpen('link','${p.id}');return false">Link ward #</a>`;
-  const h=H.telHref(e),lab=e.ext?'ext '+e.ext:esc(e.phone||'—'),tip=`${short(e)} (ward) — ${H.display(e)}${e.notes?' · '+e.notes:''}`;
+  const h=e.ext?'tel:'+String(e.ext).replace(/[^\d]/g,''):H.telHref(e),lab=e.ext?'ext '+e.ext:esc(e.phone||'—'),tip=`${short(e)} (ward) — ${H.display(e)}${e.notes?' · '+e.notes:''}`;
   return h?`<a class="hdw" href="${esc(h)}" onclick="event.stopPropagation()" title="${esc(tip)}">📞 <span class="hdwn">${esc(short(e))} ·</span> ${lab}</a>`
     :`<span class="hdw" title="${esc(tip)}">📞 ${lab}</span>`;}catch(err){return '';}};
 
