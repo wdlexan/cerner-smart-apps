@@ -149,36 +149,14 @@
     '#rd-bar-wrap{position:fixed;top:0;left:0;width:100%;height:4px;background:rgba(148,163,184,.25);z-index:99999;pointer-events:none}',
     '#rd-bar{height:100%;width:0%;background:linear-gradient(90deg,#0284c7,#0ea5e9);transition:width .3s ease,background .3s ease}',
     '#rd-bar.rd-done{background:linear-gradient(90deg,#059669,#10b981)!important;box-shadow:0 0 8px rgba(16,185,129,.6)}',
-    '#rd-dock{position:fixed;bottom:14px;left:16px;display:flex;align-items:center;gap:6px;z-index:99998;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}',
-    '#rd-hud{display:flex;align-items:center;gap:7px;background:rgba(15,23,42,.93);color:#f8fafc;padding:6px 12px;border-radius:999px;font-size:12px;font-weight:500;box-shadow:0 4px 14px rgba(0,0,0,.22);border:1px solid rgba(255,255,255,.15);user-select:none}',
-    '#rd-dock{transition:left .3s ease,bottom .3s ease}',
-    '#rd-dock.rd-col{left:12px;bottom:12px}',
-    '#rd-dock.rd-col #rd-power{display:none}',
-    '#rd-hud{transition:padding .3s ease,gap .3s ease}',
-    '#rd-hud.rd-collapsed{padding:5px 10px 5px 7px;gap:5px;cursor:pointer}',
-    '#rd-extra{display:inline-flex;align-items:center;gap:7px;max-width:1000px;overflow:hidden;white-space:nowrap;opacity:1;transition:max-width .3s ease,opacity .2s ease}',
-    '#rd-hud.rd-collapsed #rd-extra{max-width:0;opacity:0;pointer-events:none}',
-    '#rd-mini{display:none;font-weight:700;font-variant-numeric:tabular-nums}',
-    '#rd-hud.rd-collapsed #rd-mini{display:inline}',
-    '#rd-doc-avatar{cursor:pointer}',
-    '#rd-collapse{max-width:40px;overflow:hidden;opacity:.85;padding:0 4px;font-size:16px;line-height:1;transition:max-width .3s ease,opacity .2s ease,padding .3s ease}',
-    '#rd-hud.rd-collapsed #rd-collapse{max-width:0;opacity:0;padding:0;pointer-events:none}',
     '@media (prefers-reduced-motion:reduce){#rd-dock,#rd-hud,#rd-extra,#rd-collapse{transition:none}}',
-    '#rd-power{background:rgba(15,23,42,.9);color:#f8fafc;border:1px solid rgba(255,255,255,.2);border-radius:999px;padding:6px 10px;font-size:12px;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.16)}',
-    '#rd-power.rd-off{opacity:.42}',
     '.rd-hide{display:none!important}',
-    '.rd-pill{display:inline-flex;align-items:center;gap:4px;background:rgba(255,255,255,.1);padding:3px 8px;border-radius:999px;cursor:pointer;transition:background .15s}',
-    '.rd-pill:hover{background:rgba(255,255,255,.2)}',
     '.rd-step{all:unset;box-sizing:border-box;width:14px;height:14px;line-height:13px;text-align:center;border-radius:50%;font-size:12px;font-weight:700;color:rgba(248,250,252,.55);cursor:pointer}',
     '.rd-step:hover{background:rgba(255,255,255,.22);color:#fff}',
     '.rd-lbl{cursor:default}',
     '.rd-pop{animation:rdPop .35s ease}',
     '.rd-num{font-weight:700;color:#38bdf8}',
-    '.rd-pill[data-t="hah"] .rd-num{color:#34d399}',
-    '.rd-pill[data-t="zebra"] .rd-num{color:#fbbf24}',
     '#rd-call{background:rgba(99,102,241,.3);color:#c7d2fe;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600}',
-    '.rd-btn{background:transparent;border:none;color:#cbd5e1;cursor:pointer;font-size:14px;padding:2px 5px;border-radius:6px;line-height:1}',
-    '.rd-btn:hover{color:#fff;background:rgba(255,255,255,.15)}',
     '#rd-toast{position:fixed;bottom:56px;left:16px;max-width:360px;background:rgba(15,23,42,.96);color:#f8fafc;border:1px solid rgba(56,189,248,.35);padding:10px 14px;border-radius:12px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:12.5px;line-height:1.45;box-shadow:0 10px 25px rgba(0,0,0,.28);z-index:99999;opacity:0;transform:translateY(10px);pointer-events:none;transition:opacity .25s,transform .25s}',
     '#rd-toast{cursor:pointer}#rd-toast .rd-toast-hint{margin-top:6px;font-size:10px;opacity:.55;text-align:right}',
     '#rd-toast.rd-show{opacity:1;transform:translateY(0);pointer-events:auto}',
@@ -189,30 +167,6 @@
     '#rd-banner button{background:rgba(255,255,255,.2);border:none;color:#fff;border-radius:6px;padding:2px 7px;cursor:pointer}',
     '#rd-confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:100001}',
     'body.rd-on input[type="checkbox"]:checked+label,body.rd-on input[type="checkbox"]:checked+span{text-decoration:line-through;opacity:.65}',
-    '#rd-doc-avatar{display:inline-flex;width:26px;height:26px;flex:0 0 26px;line-height:0}',
-    '#rd-doc-avatar svg{width:26px;height:26px;overflow:visible}',
-    '#rd-doc-avatar .rd-d-all,#rd-doc-avatar .rd-d-head,#rd-doc-avatar .rd-d-al,#rd-doc-avatar .rd-d-ar,#rd-doc-avatar .rd-d-ring{transform-box:view-box}',
-    '#rd-doc-avatar .rd-d-all{transform-origin:13px 24px}',
-    '#rd-doc-avatar .rd-d-head{transform-origin:13px 14px}',
-    '#rd-doc-avatar .rd-d-al,#rd-doc-avatar .rd-d-ar{transform-origin:8px 17px}',
-    '#rd-doc-avatar .rd-d-ar{transform-origin:18px 17px}',
-    '#rd-doc-avatar .rd-d-ring{transform-origin:13px 13px;opacity:0}',
-    '#rd-doc-avatar .rd-m2,#rd-doc-avatar .rd-m3{display:none}',
-    '#rd-doc-avatar.rd-doc-groove .rd-m1,#rd-doc-avatar.rd-doc-hyped .rd-m1,#rd-doc-avatar.rd-doc-dance .rd-m1{display:none}',
-    '#rd-doc-avatar.rd-doc-groove .rd-m2{display:inline}',
-    '#rd-doc-avatar.rd-doc-hyped .rd-m3,#rd-doc-avatar.rd-doc-dance .rd-m3{display:inline}',
-    '#rd-doc-avatar.rd-doc-calm .rd-d-all{animation:rdDocBreathe 2.8s ease-in-out infinite}',
-    '#rd-doc-avatar.rd-doc-groove .rd-d-all{animation:rdDocBounce 1.2s ease-in-out infinite}',
-    '#rd-doc-avatar.rd-doc-groove .rd-d-head{animation:rdDocTilt 2.4s ease-in-out infinite}',
-    '#rd-doc-avatar.rd-doc-hyped{filter:drop-shadow(0 0 3px rgba(251,191,36,.75))}',
-    '#rd-doc-avatar.rd-doc-hyped .rd-d-all{animation:rdDocHop .65s ease-in-out infinite}',
-    '#rd-doc-avatar.rd-doc-hyped .rd-d-head{animation:rdDocTilt 1.3s ease-in-out infinite}',
-    '#rd-doc-avatar.rd-doc-dance{filter:drop-shadow(0 0 4px rgba(251,191,36,.9))}',
-    '#rd-doc-avatar.rd-doc-dance .rd-d-all{animation:rdDocDance .8s ease-in-out infinite}',
-    '#rd-doc-avatar.rd-doc-dance .rd-d-head{animation:rdDocTilt .8s ease-in-out infinite}',
-    '#rd-doc-avatar.rd-doc-dance .rd-d-al{animation:rdDocArmL .4s ease-in-out infinite alternate}',
-    '#rd-doc-avatar.rd-doc-dance .rd-d-ar{animation:rdDocArmR .4s ease-in-out infinite alternate}',
-    '#rd-doc-avatar.rd-doc-dance .rd-d-ring{opacity:1;animation:rdDocSpin 2.4s linear infinite}',
     '@keyframes rdDocBreathe{0%,100%{transform:translateY(0) scaleY(1)}50%{transform:translateY(1px) scaleY(.97)}}',
     '@keyframes rdDocBounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}',
     '@keyframes rdDocTilt{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}',
@@ -526,11 +480,7 @@
   }
 
   function init() {
-    document.body.append(barWrap, dock, toast, stew, banner);
-    document.getElementById('rd-power').addEventListener('click', togglePower);
-    document.addEventListener('keydown', e => {
-      if (e.altKey && e.key.toLowerCase() === 'd') { e.preventDefault(); togglePower(); }
-    });
+    document.body.append(barWrap, toast, stew, banner);   // the floating dock (doctor avatar + 0/6 counter) is no longer added to the page
 
     dock.querySelectorAll('.rd-pill').forEach(p => {
       p.addEventListener('click', e => {
@@ -564,12 +514,13 @@
       if (lbl) { lbl.addEventListener('dblclick', reset); lbl.addEventListener('contextmenu', reset); }
     });
 
-    document.getElementById('rd-pearl').addEventListener('click', () => {
+    const pearlEl = document.getElementById('rd-pearl');   // lived in the removed dock
+    if (pearlEl) pearlEl.addEventListener('click', () => {
       { const pool = window.CIHI ? CIHI.mix(PEARLS) : PEARLS; showToast(pool[pearlIdx++ % pool.length]); }
       beep(700);
     });
 
-    document.getElementById('rd-snd').addEventListener('click', e => {
+    document.getElementById('rd-snd')?.addEventListener('click', e => {
       isMuted = !isMuted;
       localStorage.setItem(K_MUTE, String(isMuted));
       e.target.textContent = isMuted ? '🔇' : '🔊';
