@@ -335,6 +335,7 @@ body.ap-on #pearlStrip,body.ap-on .tplbar .tplpill,body.ap-on .tplbar .cihi-hint
   <button id="cloudBtn" onclick="cloudClick()" title="Save the notebook to your Google Drive folder (rounding-notebook.json); the local save continues as a fallback">☁ Save to Google Drive</button>
   <button id="mpBtn" type="button" onclick="mpOpen()" style="margin-left:-2px" title="My Pearls: your own personal clinical pearls and reminders, searchable by tool or health issue (stored only in this browser, synced in the OneDrive notebook file)">📌 My Pearls<span id="mpCount" class="mpc" hidden></span></button>
   <button id="gdPickBtn" type="button" onclick="gdPick()" title="Load a rounding notebook JSON from your Google Drive folder “hospitalist toolkit rounding” (e.g. round dec 19.json); later saves update that file">📂 Load from Drive</button>
+  <button id="gdResetBtn" type="button" onclick="gdReset()" title="Forget the saved Google sign-in and Client ID on this device, then ask for the Client ID again (use if Drive sign-in fails, e.g. on iPhone Safari)">⟲ Reset Drive auth</button>
   <a id="gdriveBtn" class="gdlink" href="https://drive.google.com/drive/folders/1bzeFDmIMtNV9EsUMprliFqBcuWTpAvBv" target="_blank" rel="noopener noreferrer" onclick="gdriveNote()" title="Open your Google Drive folder in a new tab">📁 Google Drive</a>
   <details id="adminMenu" class="ddm hdm" style="margin-left:auto"><summary title="MRP Rules, Guide, token / cost counter, Settings / backup, Field Notes">⚙ Admin &amp; Rules ▾</summary><div class="ddp">
   <button id="fnBtn" class="hidden" onclick="fnOpen()" title="Private preceptor field notes (stored only in this browser)">Field Notes</button>
@@ -434,26 +435,41 @@ async function cloudUnlink(){fh=null;fhOK=false;await kv('fh',null);cloudUI();to
    Needs your own OAuth Web client ID (asked once, kept in localStorage tk_gdrive_client_id; this page's origin must be an authorized JavaScript origin).
    Local save (browser localStorage + linked OneDrive file) and Export / Import backup are never touched: Drive is an extra copy and never reads or writes rounding-notebook-v1 except on an explicit Load. */
 const GD_FOLDER='1bzeFDmIMtNV9EsUMprliFqBcuWTpAvBv',GD_FOLDER_NAME='hospitalist toolkit rounding',GD_NAME='rounding-notebook.json',GD_SCOPE='https://www.googleapis.com/auth/drive',GD_CID='tk_gdrive_client_id',GD_FID='tk_gdrive_file_id',GD_FNAME='tk_gdrive_file_name';
-let gdTok=null,gdExp=0,gdBusy=false,gdMsg='',gdTimer=null,gdFiles=[];
+let gdWarn='',gdTok=null,gdExp=0,gdBusy=false,gdMsg='',gdTimer=null,gdFiles=[];
 function gdLoad(){return new Promise((ok,bad)=>{if(window.google&&google.accounts&&google.accounts.oauth2)return ok();const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.onload=()=>ok();s.onerror=()=>bad(new Error('Could not load Google sign-in (offline?)'));document.head.appendChild(s);});}
 setTimeout(()=>{if(navigator.onLine)gdLoad().catch(()=>{});},1500);
+/* The token request must start in the same tick as the tap (iOS Safari blocks a popup opened after an await / .then), so when Google's script is
+   already loaded everything below runs synchronously; if it is not loaded yet we start loading and ask for a second tap. */
+function gdErr(msg,code){const e=new Error(msg);e.gdCode=code||'';return e;}
 function gdToken(interactive){
   if(gdTok&&Date.now()<gdExp-60000)return Promise.resolve(gdTok);
-  if(!interactive)return Promise.reject(new Error('not signed in'));
+  if(!interactive)return Promise.reject(gdErr('not signed in','expired'));
   if(!navigator.onLine)return Promise.reject(new Error('offline'));
   let id='';try{id=localStorage.getItem(GD_CID)||'';}catch(e){}
   if(!id){const er=new Error('Google client ID needed');er.needCid=true;return Promise.reject(er);}
-  return gdLoad().then(()=>new Promise((ok,bad)=>{
+  if(!(window.google&&google.accounts&&google.accounts.oauth2)){gdLoad().catch(()=>{});return Promise.reject(gdErr('Google sign-in is still loading — tap the button again in a moment.','loading'));}
+  return new Promise((ok,bad)=>{try{
     const tc=google.accounts.oauth2.initTokenClient({client_id:id,scope:GD_SCOPE,
-      callback:r=>{if(r.error)return bad(new Error(r.error_description||r.error));gdTok=r.access_token;gdExp=Date.now()+(r.expires_in||3600)*1000;ok(gdTok);},
-      error_callback:e=>bad(new Error(e&&e.type==='popup_closed'?'sign-in window closed':(e&&(e.message||e.type))||'sign-in failed'))});
-    tc.requestAccessToken();}));}
+      callback:r=>{if(r.error)return bad(gdErr(r.error_description||r.error,r.error));gdTok=r.access_token;gdExp=Date.now()+(r.expires_in||3600)*1000;ok(gdTok);},
+      error_callback:e=>bad(gdErr((e&&(e.message||e.type))||'sign-in failed',(e&&e.type)||'failed'))});
+    tc.requestAccessToken();}catch(x){bad(gdErr(String(x&&x.message||x),'failed'));}});}
+/* plain-language reason + origin / client-ID hint for auth failures */
+function gdOriginHint(){let id='';try{id=localStorage.getItem(GD_CID)||'';}catch(e){}const o=location.origin;
+  return ' Check: this page\'s origin ('+(o==='null'?'file:// — Google sign-in does not work from a local file; open the https:// address':o)+') must be listed under “Authorized JavaScript origins” for the Client ID '+(id?'…'+id.slice(-26):'(none saved)')+' in Google Cloud Console, and the Client ID must be type “Web application”. If it is wrong, use ⟲ Reset Drive auth.';}
+function gdAuthExplain(e){const c=String((e&&e.gdCode)||'');
+  if(c==='popup_failed_to_open')return 'Safari blocked the Google sign-in window. Tap the cloud button once more (right after tapping, not later) and allow pop-ups for this site (Settings → Safari → Block Pop-ups off; private browsing and some content blockers also block it).'+gdOriginHint();
+  if(c==='popup_closed')return 'The Google sign-in window was closed before it finished. Tap the cloud button to try again.';
+  if(c==='loading')return e.message;
+  if(c==='expired')return 'Google sign-in expired — tap the cloud button to sign in again. If it keeps failing use ⟲ Reset Drive auth.';
+  if(c==='access_denied')return 'Google sign-in was declined or this Google account is not allowed to use the Client ID (OAuth consent screen in “Testing” mode needs your account listed as a test user).'+gdOriginHint();
+  if(c)return 'Google rejected the sign-in ('+c+').'+(e.message&&e.message!==c?' '+e.message:'')+gdOriginHint();
+  return '';}
 async function gdApi(url,opt){const r=await fetch(url,Object.assign({},opt,{headers:Object.assign({Authorization:'Bearer '+gdTok},(opt&&opt.headers)||{})}));
   if(r.status===401){gdTok=null;gdExp=0;}
   if(!r.ok){let m='';try{m=(await r.json()).error.message;}catch(e){}const er=new Error('Drive '+r.status+(m?': '+m:''));er.status=r.status;throw er;}
   return r.json();}
 /* plain-language reason for the status bar */
-function gdExplain(e){const st=e&&e.status,m=String((e&&e.message)||e||'');
+function gdExplain(e){const st=e&&e.status,m=String((e&&e.message)||e||'');const ax=gdAuthExplain(e);if(ax)return ax;
   if(st===401)return 'Google sign-in expired — click the cloud button to sign in again.';
   if(st===403)return 'Google Drive refused access to the folder “'+GD_FOLDER_NAME+'” ('+GD_FOLDER+'). Sign in with the Google account that owns or can edit it, and allow Drive access.';
   if(st===404)return 'The folder “'+GD_FOLDER_NAME+'” ('+GD_FOLDER+') or the linked file was not found or is not accessible with this Google account.';
@@ -481,13 +497,18 @@ function gdCidForm(after){gdAfterCid=typeof after==='function'?after:null;let cu
   setTimeout(()=>{const i=document.getElementById('gdCidIn');if(i)i.focus();},0);}
 function gdCidSave(){const i=document.getElementById('gdCidIn'),v=((i&&i.value)||'').trim();if(!v){toast('Paste the Client ID first.');return;}
   try{localStorage.setItem(GD_CID,v);}catch(e){}gdTok=null;gdExp=0;const f=gdAfterCid;gdAfterCid=null;cloudUI('Client ID saved. '+(f?'Continuing…':''));if(f)f();else setTimeout(()=>cloudUI(),1500);}
+/* clear the in-memory token (and revoke it) and the saved Client ID, then ask for the Client ID again; the linked file name is kept */
+function gdReset(){const t=gdTok;gdTok=null;gdExp=0;gdBusy=false;gdMsg='';clearTimeout(gdTimer);
+  try{if(t&&window.google&&google.accounts&&google.accounts.oauth2)google.accounts.oauth2.revoke(t,()=>{});}catch(e){}
+  try{localStorage.removeItem(GD_CID);['tk_gdrive_token','tk_gdrive_token_exp'].forEach(k=>localStorage.removeItem(k));}catch(e){}
+  gdCidForm(gdClick);toast('Drive sign-in cleared. Paste the Client ID again, then Save.');}
 async function gdClick(){if(gdBusy)return;gdBusy=true;gdMsg='☁ Saving to Google Drive…';cloudUI();
-  try{const r=await gdSave(true);gdMsg=gdOkMsg(r);cloudUI(`${esc(gdMsg)}${r.created?' (new file created)':''} <button onclick="gdPick()">📂 Load another file from this folder…</button> <button onclick="gdCidForm()" title="Paste or update the Google OAuth Client ID">🔑 Client ID</button> <button class="x" onclick="cloudUI()" title="Close">✕</button>`);}
+  try{const r=await gdSave(true);gdMsg=gdOkMsg(r);cloudUI(`${esc(gdMsg)}${r.created?' (new file created)':''} <button onclick="gdPick()">📂 Load another file from this folder…</button> <button onclick="gdCidForm()" title="Paste or update the Google OAuth Client ID">🔑 Client ID</button> <button onclick="gdReset()">⟲ Reset Drive auth</button> <button class="x" onclick="cloudUI()" title="Close">✕</button>`);}
   catch(e){if(e&&e.needCid){gdMsg='';gdBusy=false;gdCidForm(gdClick);return;}gdMsg='⚠ Google Drive failed';
-    cloudUI(`Google Drive save failed: <b>${esc(gdExplain(e))}</b> The notebook is still saved in this browser${fh&&fhOK?' and in <b>'+esc(fh.name)+'</b>':''}. <button onclick="cloudClick()">Retry</button> <button onclick="cloudClickLocal()">OneDrive / local file options…</button> <button class="x" onclick="cloudUI()" title="Close">✕</button>`,true);
+    cloudUI(`Google Drive save failed: <b>${esc(gdExplain(e))}</b> The notebook is still saved in this browser${fh&&fhOK?' and in <b>'+esc(fh.name)+'</b>':''}. <button onclick="cloudClick()">Retry</button> <button onclick="gdReset()" title="Clear the saved token and Client ID, then paste the Client ID again">⟲ Reset Drive auth</button> <button onclick="cloudClickLocal()">OneDrive / local file options…</button> <button class="x" onclick="cloudUI()" title="Close">✕</button>`,true);
     if(fh&&fhOK)cloudWrite();}
   finally{gdBusy=false;}}
-function gdSchedule(){if(!gdTok||Date.now()>=gdExp-60000)return;clearTimeout(gdTimer);gdTimer=setTimeout(async()=>{if(gdBusy)return;gdBusy=true;try{const r=await gdSave(false);gdMsg=gdOkMsg(r);}catch(e){gdMsg=e&&e.status===401?'⚠ Google sign-in expired (click to sign in)':'⚠ Google Drive sync failed (click to retry)';}finally{gdBusy=false;cloudUI();}},3000);}
+function gdSchedule(){if(!gdTok||Date.now()>=gdExp-60000)return;clearTimeout(gdTimer);gdTimer=setTimeout(async()=>{if(gdBusy)return;gdBusy=true;try{const r=await gdSave(false);gdMsg=gdOkMsg(r);}catch(e){gdMsg=e&&e.status===401?'⚠ Google sign-in expired (click to sign in)':'⚠ Google Drive sync failed (click to retry)';gdWarn=gdExplain(e)||String(e&&e.message||e);}finally{gdBusy=false;cloudUI(gdWarn?'Google Drive: <b>'+esc(gdWarn)+'</b> <button onclick="cloudClick()">Sign in / retry</button> <button onclick="gdReset()">⟲ Reset Drive auth</button> <button class="x" onclick="cloudUI()" title="Close">✕</button>':undefined,!!gdWarn);gdWarn='';}},3000);}
 /* pick an existing rounding JSON from the folder (e.g. "round dec 19.json"), load it and link it, so the next saves update that same file */
 async function gdPick(){if(gdBusy)return;gdBusy=true;
   try{await gdToken(true);const q=`'${GD_FOLDER}' in parents and trashed=false and (mimeType='application/json' or name contains '.json')`;
@@ -495,7 +516,7 @@ async function gdPick(){if(gdBusy)return;gdBusy=true;
     gdFiles=j.files||[];let linked='';try{linked=localStorage.getItem(GD_FID)||'';}catch(e){}
     cloudUI(gdFiles.length?`<b>${esc(GD_FOLDER_NAME)}</b> — choose a notebook file to load (it replaces what is in this browser; a copy is kept):<div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:4px">${gdFiles.map((f,i)=>`<button onclick="gdLoadFile(${i})">${f.id===linked?'🔗 ':''}${esc(f.name)} <span class="mut">${esc(new Date(f.modifiedTime).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))}</span></button>`).join('')}</div> <button class="x" onclick="cloudUI()" title="Close">✕</button>`
       :`No .json files in <b>${esc(GD_FOLDER_NAME)}</b> yet — click the cloud button to save the notebook there. <button class="x" onclick="cloudUI()" title="Close">✕</button>`);}
-  catch(e){if(e&&e.needCid){gdBusy=false;gdCidForm(gdPick);return;}cloudUI(`Could not list the Drive folder: <b>${esc(gdExplain(e))}</b> <button onclick="gdPick()">Retry</button> <button class="x" onclick="cloudUI()" title="Close">✕</button>`,true);}
+  catch(e){if(e&&e.needCid){gdBusy=false;gdCidForm(gdPick);return;}cloudUI(`Could not list the Drive folder: <b>${esc(gdExplain(e))}</b> <button onclick="gdPick()">Retry</button> <button onclick="gdReset()">⟲ Reset Drive auth</button> <button class="x" onclick="cloudUI()" title="Close">✕</button>`,true);}
   finally{gdBusy=false;}}
 async function gdLoadFile(i){const f=gdFiles[i];if(!f||gdBusy)return;
   if(!confirm('Load “'+f.name+'” from Google Drive? It replaces the notebook in this browser (a copy of the current one is kept as a backup).'))return;gdBusy=true;
@@ -505,7 +526,7 @@ async function gdLoadFile(i){const f=gdFiles[i];if(!f||gdBusy)return;
     pearlMerge(d);adopt(d,'Loaded '+f.name+' from Drive ('+d.patients.length+' patients).');
     try{localStorage.setItem(GD_FID,f.id);localStorage.setItem(GD_FNAME,f.name);}catch(e){}
     gdMsg='Linked to Drive: '+GD_FOLDER_NAME+' / '+f.name;cloudUI(esc(gdMsg)+' — later saves update this file. <button class="x" onclick="cloudUI()" title="Close">✕</button>');}
-  catch(e){if(e&&e.needCid){gdBusy=false;gdCidForm(()=>gdLoadFile(i));return;}cloudUI(`Could not load that file: <b>${esc(e&&e.status?gdExplain(e):(e&&e.message)||e)}</b> <button class="x" onclick="cloudUI()" title="Close">✕</button>`,true);}
+  catch(e){if(e&&e.needCid){gdBusy=false;gdCidForm(()=>gdLoadFile(i));return;}cloudUI(`Could not load that file: <b>${esc(gdExplain(e))}</b> <button class="x" onclick="cloudUI()" title="Close">✕</button>`,true);}
   finally{gdBusy=false;}}
 /* Google Drive header link: plain <a target=_blank>; only swaps the yellow OneDrive how-to banner (display only, no storage / sync state touched) */
 function gdriveNote(){const bar=document.getElementById('cloudBar');if(bar&&!bar.classList.contains('hidden')&&/OneDrive notebook file:/.test(bar.textContent))cloudUI('Google Drive folder linked — opens in a new tab <button class="x" onclick="cloudUI()" title="Dismiss">✕</button>');}
