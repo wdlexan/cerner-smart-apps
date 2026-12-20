@@ -1,0 +1,14 @@
+const PM=require('../js/problem-meds.js');let f=0;const ok=(c,m)=>{console.log((c?'ok   ':'FAIL ')+m);if(!c)f++;};
+const meds=[{name:'Glyburide',dose:'2.5 mg',freq:'BID',group:'Inpatient'},{name:'Metformin (GLUCOPHAGE)',dose:'500 mg',freq:'BID',group:'Home',dc:'Held — restart later'},{name:'Semaglutide',group:'Home'},{name:'PEG 3350',dose:'17 g',freq:'daily',group:'Inpatient'},{name:'Lisinopril',dose:'10 mg',freq:'daily',group:'Inpatient',dc:'Stop'}];
+ok(PM.ensureIds(meds)&&meds.every(m=>m.id),'ids assigned once');const id0=meds[0].id;PM.ensureIds(meds);ok(meds[0].id===id0,'ids stable');
+ok(PM.status(meds[1])==='held'&&PM.status(meds[4])==='stopped'&&PM.status(meds[0])==='active','status');
+const dm=PM.suggest('T2DM',meds).map(s=>s.med.name);ok(dm.includes('Glyburide')&&dm.includes('Semaglutide')&&!dm.includes('PEG 3350'),'DM suggestions');
+const og=PM.suggest('Ogilvie syndrome',meds);ok(og[0].med.name==='PEG 3350'&&og.some(o=>o.med.name==='Semaglutide'&&o.review),'Ogilvie: laxative first, GLP-1 flagged for review');
+const pr={text:'DM',linkedMedIds:[]};ok(PM.link(pr,meds[0])&&!PM.link(pr,meds[0]),'link once');PM.link(pr,meds[1]);
+ok(PM.line(pr,meds)==='Meds: Glyburide 2.5 mg BID, Metformin 500 mg BID (held)','line');
+ok(PM.problemsFor(meds[0],[pr])[0]===pr,'two-way lookup');
+ok(PM.merge('a\nMeds: old\nb',PM.line(pr,meds))==='a\n'+PM.line(pr,meds)+'\nb','merge replaces');
+ok(PM.lineFor(pr,meds,PM.line(pr,meds))==='','no duplicate');
+ok(PM.unlink(pr,meds[0])&&PM.line(pr,meds)==='Meds: Metformin 500 mg BID (held)','unlink');
+meds.splice(1,1);ok(PM.prune([pr],meds)&&pr.linkedMedIds.length===0,'prune deleted meds');
+console.log(f?'FAILED':'all passed');process.exit(f?1:0);
