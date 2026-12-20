@@ -189,6 +189,12 @@ table.mt tr.mchg td{background:#fdecea}
 .probcard textarea.pplan,.probcard textarea.pcourse{display:block;width:100%;max-width:100%;box-sizing:border-box;white-space:pre-wrap;overflow-wrap:anywhere;overflow-x:hidden;overflow-y:hidden;resize:vertical;min-width:0;line-height:1.45;padding:4px 6px;margin:0;font:inherit}
 .probcard textarea.pplan{min-height:56px}.probcard textarea.pcourse{min-height:150px;margin-top:6px}.probcard .pcwrap{margin-bottom:8px}
 .probcard.pmin textarea.pplan,.probcard.pmin textarea.pcourse{min-height:0;height:2.9em!important;overflow-y:hidden;resize:none;margin-top:2px}
+.pmstrip{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:2px 0 4px;min-width:0}.pmstrip .sm{padding:1px 8px}
+.pmchip{display:inline-flex;max-width:100%;align-items:center;border:1px solid #bfdbfe;background:#eff6ff;border-radius:999px;padding:1px 8px;font-size:12px;cursor:pointer;overflow-wrap:anywhere}.pmchip:hover{background:#dbeafe}
+.pmchip.held{background:#fef3c7;border-color:#fcd34d}.pmchip.stopped{background:#f3f4f6;border-color:#d1d5db;color:#6b7280;text-decoration:line-through}.pmchip .pmbadge{font-size:10px;text-transform:uppercase;margin-left:3px;text-decoration:none;display:inline-block}
+#pmPop{position:fixed;z-index:9999;background:#fff;border:1px solid #9ca3af;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.25);padding:8px 10px;overflow:auto;box-sizing:border-box;font-size:13px}
+#pmPop h4{margin:6px 0 3px;font-size:12px;text-transform:uppercase;color:#4b5563}#pmPop .pmrow{display:flex;gap:6px;align-items:flex-start;padding:2px 0;overflow-wrap:anywhere}#pmPop .pmrow label{display:flex;gap:6px;cursor:pointer;min-width:0}
+#pmPop .pmrv{color:#b45309}#pmPop input[type=search]{width:100%;box-sizing:border-box}
 .probcard .pmint{padding:0 8px;font-weight:700;line-height:1.3}
 .probplan{margin:4px 0 6px}.probplan input{width:100%}.probhd{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.probpop{font-size:12px;font-weight:600;padding:1px 8px;margin-left:auto}
 body.popmode header,body.popmode #side,body.popmode #cloudBar,body.popmode #datapanel{display:none!important}body.popmode .wrap{display:block}body.popmode main{padding:10px 14px}
@@ -291,7 +297,8 @@ body.ap-on #pearlStrip,body.ap-on .tplbar .tplpill,body.ap-on .tplbar .cihi-hint
 <script src="../../js/patient-visuals.js?v=20261212o"></script>
 <script src="../../js/acuity-matrix.js?v=20261204s"></script>
 <script src="../../js/physio-tracker.js?v=20261202g"></script>
-<script src="../../js/one-page-summary.js?v=20261220d"></script>
+<script src="../../js/problem-meds.js?v=20261220d"></script>
+<script src="../../js/one-page-summary.js?v=20261220e"></script>
 <script src="../../js/discharge-barriers.js?v=20261202h"></script>
 <script src="../../js/followup-needed.js?v=20261211a"></script>
 <script src="../../js/lab-lookback.js?v=20261217a"></script>
@@ -1700,7 +1707,7 @@ let delArm=null;
 function delPatient(){const p=curP();if(!p)return;if(delArm!==p.id){delArm=p.id;toast('Press Delete again to remove this patient permanently.');setTimeout(()=>delArm=null,4000);return;}
   S.patients=S.patients.filter(x=>x.id!==p.id);S.cur=S.patients[0]?.id||null;delArm=null;save();render();}
 function toggleDischarged(){const p=curP();p.status=p.status==='active'?'discharged':'active';save();render();}
-const TPL={'admission.meds':()=>({name:'',dose:'',route:'oral',freq:'',prn:false,group:'',cls:[],dc:'Continue',added:true}),'admission.problems':()=>({text:'',status:'Active',plan:''}),'basics.lines':()=>({type:'PIV',inserted:todayStr(),plan:''}),
+const TPL={'admission.meds':()=>({name:'',dose:'',route:'oral',freq:'',prn:false,group:'',cls:[],dc:'Continue',added:true}),'admission.problems':()=>({text:'',status:'Active',plan:'',linkedMedIds:[]}),'basics.lines':()=>({type:'PIV',inserted:todayStr(),plan:''}),
  tasks:()=>({cat:'Consult',text:'',due:todayStr(),done:false}),pending:()=>({test:'',ordered:todayStr(),expected:'',status:'Pending',result:''}),
  abx:()=>({drug:'',indication:'',route:'IV',start:todayStr(),days:7,ivpo:'',note:''}),watch:()=>({level:'High',item:'',plan:''}),
  'discharge.medChanges':()=>({type:'Started',med:'',reason:''}),'discharge.followup':()=>({type:'Family physician',what:'',when:'',status:'To book'}),
@@ -1904,6 +1911,7 @@ function probCourseLines(p){const pl=(p.admission.problems||[]).filter(x=>x.text
   const blk=x=>{const res=x.status==='Resolved',r=[`- ${x.text} [${res?'resolved'+(x.resolvedOn?' '+fmt(x.resolvedOn):''):(x.status||'Active').toLowerCase()}]`];
     if(x.admPlan)r.push('    On admission: '+x.admPlan);
     const cl=String(x.course||'').split('\n').map(l=>l.trim()).filter(Boolean);cl.forEach(l=>r.push('    '+l));
+    try{const ml=window.PM?PM.lineFor(x,p.admission.meds,[x.course,x.plan].join('\n')):'';if(ml)r.push('    '+ml);}catch(e){}
     const pn=String(x.plan||'').trim();if(pn&&(!cl.length||!cl.join(' ').includes(pn.slice(0,40))))r.push((res?'    ':'    Plan: ')+pn);return r;};
   const act=pl.filter(x=>x.status!=='Resolved'),res=pl.filter(x=>x.status==='Resolved');
   if(act.length){o.push('Active problems at discharge:');act.forEach(x=>o.push(...blk(x)));}
@@ -2625,10 +2633,43 @@ function probPopRender(){const M=document.getElementById('main'),p=curP();docume
   M.innerHTML=`<div style="font-weight:700;margin-bottom:6px">${esc((p.room?p.room+' · ':'')+(p.name||'Unnamed'))}</div>`+VP_BASE(p);}
 function gdBtn(t){const g=window.guidelineMatch&&window.guidelineMatch(t);return g?`<button class="sm no-print" type="button" title="Point-form guide: ${esc(g.title)}" style="opacity:.75" onclick="openGuideline('${g.id}')">📋 Guide</button>`:'';}
 function probMinToggle(i,btn){const p=curP();if(!p)return;const x=p.admission.problems[i];if(!x)return;x.min=!x.min;save();const c=btn.closest('.probcard');if(c){c.classList.toggle('pmin',!!x.min);btn.textContent=x.min?'+':'−';if(window.probFitAll)window.probFitAll();}}
+/* ---- Problem <-> medication links (logic: ../../js/problem-meds.js, window.PM; problem.linkedMedIds in rounding-notebook-v1) ---- */
+let pmS=null,pmLastTa=null;
+document.addEventListener('focusin',e=>{if(e.target&&e.target.matches&&e.target.matches('.probcard textarea.pplan,.probcard textarea.pcourse'))pmLastTa=e.target;});
+const pmProb=i=>{const p=curP();return p&&p.admission.problems[i];};
+function pmStripHtml(p,x,i){if(!window.PM)return '';const L=PM.linked(x,p.admission.meds);
+  const chips=L.map(m=>{const s=PM.status(m);return `<span class="pmchip ${s}" title="Click to unlink${s!=='active'?' — this med is '+s:''}" onclick="pmUnlink(${i},'${m.id}')">${esc(PM.label(m))}${s!=='active'?` <b class="pmbadge">${s==='held'?'Held':'Stopped'}</b>`:''} ✕</span>`;}).join('');
+  return `<div class="pmstrip no-print" data-pmi="${i}"><button class="sm" type="button" onclick="pmOpen(${i},this)" title="Link this problem to medications (you confirm every link)">+ Link meds</button>${chips}${L.length?`<button class="sm" type="button" onclick="pmInsert(${i},this)" title="Insert &quot;Meds: …&quot; at the cursor in the plan or Course box (replaces an existing Meds: line)">⎘ Insert</button>`:''}</div>`;}
+function pmRefresh(i){const p=curP(),x=pmProb(i),el=document.querySelector(`.pmstrip[data-pmi="${i}"]`);if(p&&x&&el)el.outerHTML=pmStripHtml(p,x,i);}
+function pmUnlink(i,id){const p=curP(),x=pmProb(i);if(!x)return;const m=p.admission.meds.find(q=>q.id===id);if(m)PM.unlink(x,m);else x.linkedMedIds=(x.linkedMedIds||[]).filter(q=>q!==id);save();pmRefresh(i);if(pmS&&pmS.i===i)pmBody();}
+function pmInsert(i,btn){const p=curP(),x=pmProb(i);if(!x)return;const line=PM.line(x,p.admission.meds);if(!line)return;
+  const card=btn.closest('.probcard');let ta=pmLastTa&&pmLastTa.isConnected&&card&&card.contains(pmLastTa)?pmLastTa:card.querySelector('textarea.pplan');
+  const v=ta.value;if(v.indexOf(line)>=0){toast('Those meds are already in that box.');return;}
+  const hasLine=/^[ \t]*Meds:.*$/m.test(v);let nv;if(hasLine)nv=PM.merge(v,line);else{const pos=Math.min(ta.selectionStart==null?v.length:ta.selectionStart,v.length);nv=v.slice(0,pos)+(pos>0&&v[pos-1]!=='\n'?'\n':'')+line+v.slice(pos);}
+  ta.value=nv;ta.dispatchEvent(new Event('input',{bubbles:true}));toast(hasLine?'Meds line updated.':'Meds line inserted.');}
+function pmClose(){const e=document.getElementById('pmPop');if(e)e.remove();pmS=null;}
+function pmOpen(i,btn){const p=curP(),x=pmProb(i);if(!x||!window.PM)return;if(pmS&&pmS.i===i){pmClose();return;}pmClose();
+  if(PM.ensureIds(p.admission.meds)||PM.prune(p.admission.problems,p.admission.meds))save();
+  pmS={i,q:''};const d=document.createElement('div');d.id='pmPop';const r=btn.getBoundingClientRect(),w=Math.min(380,innerWidth-16);
+  d.style.cssText=`width:${w}px;left:${Math.max(8,Math.min(r.left,innerWidth-w-8))}px;top:${Math.min(r.bottom+4,Math.max(8,innerHeight-200))}px;max-height:${Math.max(180,innerHeight-r.bottom-16)}px`;
+  d.innerHTML=`<div style="display:flex;gap:6px;align-items:center"><b style="flex:1;min-width:0;overflow-wrap:anywhere">Link meds: ${esc(x.text||'(untitled problem)')}</b><button class="x" type="button" title="Close" onclick="pmClose()">✕</button></div><div id="pmSug"></div><h4>All patient meds</h4><input type="search" id="pmQ" placeholder="Search meds…" oninput="pmS.q=this.value;pmBody()"><div id="pmAll"></div>`;
+  document.body.appendChild(d);pmBody();}
+function pmRow(m,x,probs,tag,rv){const s=PM.status(m),on=PM.isLinked(x,m),oth=PM.problemsFor(m,probs).filter(o=>o!==x).map(o=>o.text).filter(Boolean);
+  return `<div class="pmrow"><label><input type="checkbox" ${on?'checked':''} onchange="pmToggle('${m.id}',this.checked)"><span>${esc(PM.label(m))}${s!=='active'?` <b class="pmbadge" style="color:#b45309">${s==='held'?'Held':'Stopped'}</b>`:''}${tag?` <span class="mut${rv?' pmrv':''}">· ${esc(tag)}</span>`:''}${isHomeG(m.group)?' <span class="mut">· home</span>':''}${oth.length?` <span class="mut">· also: ${esc(oth.join('; ').slice(0,60))}</span>`:''}</span></label></div>`;}
+function pmBody(){if(!pmS)return;const p=curP(),x=pmProb(pmS.i);if(!x){pmClose();return;}const meds=p.admission.meds.filter(m=>m.name&&!NOTMED.test(m.name)),probs=p.admission.problems;
+  const sug=PM.suggest(x.text,meds),todo=sug.filter(o=>!PM.isLinked(x,o.med));
+  document.getElementById('pmSug').innerHTML=sug.length?`<h4>Suggested for ${esc(x.text)}</h4>${sug.map(o=>pmRow(o.med,x,probs,(o.review?'⚠ ':'')+o.cls,o.review)).join('')}${todo.length?`<button class="sm" type="button" style="margin-top:4px" onclick="pmLinkSug()">Link suggested (${todo.length})</button>`:'<div class="mut">All suggested meds are linked.</div>'}`:`<h4>Suggested</h4><div class="mut">No class suggestions for this problem title — pick from the list below.</div>`;
+  const q=pmS.q.trim().toLowerCase(),L=meds.filter(m=>!q||(m.name+' '+(m.dose||'')+' '+(m.cls||'')).toLowerCase().includes(q));
+  document.getElementById('pmAll').innerHTML=L.length?L.map(m=>pmRow(m,x,probs,'',false)).join(''):'<div class="mut">No medications'+(meds.length?' match.':' on this patient yet (Admission tab → medications).')+'</div>';}
+function pmToggle(id,on){const p=curP(),x=pmProb(pmS.i),m=p.admission.meds.find(q=>q.id===id);if(!x||!m)return;on?PM.link(x,m):PM.unlink(x,m);save();pmRefresh(pmS.i);pmBody();}
+function pmLinkSug(){const p=curP(),x=pmProb(pmS.i);if(!x)return;let n=0;PM.suggest(x.text,p.admission.meds.filter(m=>m.name&&!NOTMED.test(m.name))).forEach(o=>{if(PM.link(x,o.med))n++;});if(n)save();pmRefresh(pmS.i);pmBody();toast(n+' med'+(n===1?'':'s')+' linked.');}
+document.addEventListener('mousedown',e=>{if(pmS&&!e.target.closest('#pmPop')&&!e.target.closest('.pmstrip'))pmClose();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&pmS)pmClose();});
 VIEWS.problems=function(p){const pr=p.admission.problems=p.admission.problems||[];const ix=pr.map((x,i)=>({x,i}));
   const act=ix.filter(o=>o.x.status!=='Resolved'),res=ix.filter(o=>o.x.status==='Resolved');
   const row=o=>{const x=o.x,i=o.i,on=x.status!=='Resolved';return `<div class="probcard${on?' act':''}${x.min?' pmin':''}"><div class="row"><button type="button" class="sm pmint no-print" title="Minimize / expand the plan and Course boxes of this problem" onclick="probMinToggle(${i},this)">${x.min?'+':'−'}</button>${LS('admission.problems',i,'status',['Active','Improving','Watching','Resolved'],x.status)}
       ${L('admission.problems',i,'text',x.text,'Problem','text','grow',x.status==='Resolved'?'style="opacity:.6"':'')}${gdBtn(x.text)}${x.text?`<button class="sm no-print" type="button" title="Copy a de-identified question for this problem (rounded labs, generic tags) and open OpenEvidence" onclick="oeAskProblem(${i})">OE ↗</button>`:''}${x.text&&pmhxHas(p,x.text)?'<span class="chip" title="Already in the PMHx tab">✓ PMHx</span>':x.text?`<button class="sm" type="button" title="Add this to the PMHx tab (and the Patient List PMHx column)" onclick="pmhxPromote(${i})">+ PMHx</button>`:''}${X('admission.problems',i)}</div>
+    ${pmStripHtml(p,x,i)}
     <div class="probplan"><textarea class="pplan" data-l="admission.problems" data-i="${i}" data-k="plan" rows="2" placeholder="Plan / status">${esc(x.plan||'')}</textarea></div>
     <div class="pcwrap" style="margin:${on?'0':'0 0 10px 0'}">${x.admPlan?`<div class="mut">On admission: ${esc(x.admPlan)}</div>`:''}${LT('admission.problems',i,'course',x.course||'','Course: one dated line per day (Sync from daily notes fills this in; edit freely)',2).replace('<textarea ','<textarea class="pcourse" ')}</div></div>`;};
   return (POP?'':acuBar(p)+probPillBar(p))+sec(`<span class="probhd">Active problems (${act.length})${POP?'':`<button type="button" class="sm probpop no-print" title="Open the problem list in its own half-width window (edits stay in sync)" onclick="event.preventDefault();event.stopPropagation();probPopOpen()">⧉ Pop out</button>`}</span>`,act.map(row).join('')

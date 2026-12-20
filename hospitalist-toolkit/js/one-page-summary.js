@@ -38,24 +38,17 @@
     return cut.replace(/[\s.,;:\-–—]+$/, '') + '…';
   }
   const oneLiner = (x) => plain(x && x.oneLiner) || autoOneLiner(x);
-  /* linked meds: x.linkedMedIds matched against med.id, else the med's list position or lower-case name */
+  /* linked meds: problem.linkedMedIds (set by js/problem-meds.js, window.PM) matched against med.id; label/status reuse PM when loaded */
   function linkedMeds(x, meds) {
     const ids = (x && x.linkedMedIds) || [];
-    if (!ids.length) return [];
-    const keys = ids.map((i) => String(i).toLowerCase());
-    const out = [];
-    (meds || []).forEach((m, i) => {
-      if (!m || !m.name) return;
-      const byId = m.id != null && keys.indexOf(String(m.id).toLowerCase()) >= 0;
-      const byPos = m.id == null && keys.indexOf(String(i)) >= 0;
-      if (byId || byPos || keys.indexOf(String(m.name).toLowerCase()) >= 0) out.push(m);
-    });
-    return out;
+    return ids.map((id) => (meds || []).find((m) => m && m.id === id && m.name)).filter(Boolean);
   }
   function linkedMedText(x, meds) {
+    const P = root.PM;
     return linkedMeds(x, meds).map((m) => {
-      const mk = /hold|held/i.test(m.dc || '') ? ' (held)' : /stop|discontinu|dc/i.test(m.dc || '') && m.dc !== 'Continue' ? " (DC'd)" : '';
-      return plain(m.name + (m.dose ? ' ' + m.dose : '') + (m.route && !/^oral$/i.test(m.route) ? ' ' + m.route : '') + (m.freq ? ' ' + String(m.freq).replace(/,?\s*Start:.*$/i, '') : '')) + mk;
+      const st = P && P.status ? P.status(m) : /stop|discontinu|d\/c/i.test(m.dc || '') ? 'stopped' : /hold|held/i.test(m.dc || '') ? 'held' : 'active';
+      const lab = P && P.label ? P.label(m) : m.name + (m.dose ? ' ' + m.dose : '') + (m.route && !/^(oral|po)$/i.test(m.route) ? ' ' + m.route : '') + (m.freq ? ' ' + String(m.freq).replace(/,?\s*Start:.*$/i, '') : '');
+      return plain(lab) + (st === 'held' ? ' (held)' : st === 'stopped' ? " (DC'd)" : '');
     });
   }
   /* items for the Problems block: [{idx, status, title, liner, auto, meds:[text]}] (resolved problems skipped) */
