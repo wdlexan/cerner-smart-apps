@@ -66,12 +66,13 @@
 
   const clean = (s) => String(s == null ? "" : s).replace(/\s+/g, " ").trim();
   /* "Glyburide 2.5 mg BID": name without brand parentheses / manufacturer text, then dose and frequency (route only if not oral). */
-  PM.label = (m) => {
+  PM.label = (m, opt) => {
     if (!m) return "";
-    const name = clean(String(m.name || "").replace(/\(.*?\)/g, " "));
-    const dose = clean(m.dose);
+    const raw = opt && opt.raw, eq = (t) => (raw ? t : String(t == null ? "" : t).replace(/\s*=\s*\d+(?:\.\d+)?\s*(?:tabs?|caps?|tablets?|capsules?)\b/gi, ""));   // "= 1 tab" clutter off unless {raw:true}
+    const name = clean(eq(String(m.name || "")).replace(/\(.*?\)/g, " "));
+    const dose = clean(eq(m.dose));
     const hasDose = /\d\s*(mg|mcg|g|units?|ml|mmol|meq)\b/i.test(name);
-    const fr = clean(String(m.freq || "").replace(/,?\s*Start:.*$/i, "")).replace(/\bevery\b/i, "q").replace(/\bonce daily\b|\bdaily\b/i, "daily");
+    const fr = clean(eq(String(m.freq || "")).replace(/,?\s*Start:.*$/i, "")).replace(/\bevery\b/i, "q").replace(/\bonce daily\b|\bdaily\b/i, "daily");
     const route = /^(?:oral|po|)$/i.test(clean(m.route)) ? "" : clean(m.route);
     return clean([name, hasDose ? "" : dose, route, fr].filter(Boolean).join(" ")) + (m.prn && !/prn/i.test(fr) ? " PRN" : "");
   };

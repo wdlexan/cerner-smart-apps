@@ -302,7 +302,7 @@ body.ap-on #pearlStrip,body.ap-on .tplbar .tplpill,body.ap-on .tplbar .cihi-hint
 <script src="../../js/patient-visuals.js?v=20261212o"></script>
 <script src="../../js/acuity-matrix.js?v=20261204s"></script>
 <script src="../../js/physio-tracker.js?v=20261202g"></script>
-<script src="../../js/problem-meds.js?v=20261220d"></script>
+<script src="../../js/problem-meds.js?v=20261220j"></script>
 <script src="../../js/problem-watch.js?v=20261220f"></script>
 <script src="../../js/med-extract.js?v=20261220f"></script>
 <script src="../../js/one-page-summary.js?v=20261220e"></script>
@@ -946,7 +946,7 @@ function isNonMedEntry(m){const n=String(m&&m.name||'').trim();if(!n)return fals
 /* one-click cleanup / migration for saved patients; returns the number of rows removed */
 function removeNonMedEntries(p){const ms=(p&&p.admission&&p.admission.meds)||[];const keep=ms.filter(m=>!isNonMedEntry(m));const n=ms.length-keep.length;if(n)p.admission.meds=keep;return n;}
 function cleanNonMeds(){const p=curP();const n=removeNonMedEntries(p);if(n){save();renderMain();}toast(n?`${n} non-medication / lab entr${n===1?'y':'ies'} removed.`:'No lab or non-medication entries found.');}
-function parseMeds(text){const out=[];let group='',sec='';
+function parseMeds(text,opt){const out=[];let group='',sec='';const bare=!!(opt&&opt.bare);   // bare: a short line with no dose is a drug name (used by Paste meds)
   const SPLIT=/(?<!\d)\s+(?!(?:mL|mg|mcg|g|L|units?|mmol|mEq|oral|tablets?|capsules?|caplets?|injectable|injection|solution|suspension|syrup|elixir|liquid|cream|ointment|gel|patch|powder|inhaler|spray|drops|suppository|extended|delayed|release|chewable|disintegrating|film)\b)(?=(?:[a-z]|[A-Z]{2,}[a-z])[A-Za-z\-]*(?:\s[a-zA-Z][A-Za-z\-]+){0,3}\s*(?:\([^)]*\))?\s*,\s*[<>]?[\d.]+)/;
   const glue=arr=>{const o=[];let carry='';arr.forEach(f=>{const g=f.match(MEDGROUP);const body=g?f.slice(g[0].length):f;
       if(/^[a-z][A-Za-z\-]*$/.test(body.trim())){carry+=(g?g[0]:'')+body.trim()+' ';return;}o.push(carry+f);carry='';});if(carry)o.push(carry.trim());
@@ -958,7 +958,7 @@ function parseMeds(text){const out=[];let group='',sec='';
     if(!MEDGROUP.test(e)){const h=medHdr(e);if(h!==null&&(/\(/.test(e)||!/^(?:medications?|meds|medication list)\s*:?$/i.test(e))){   // "BPMH:", "Current Medications:", "Pre-admission Medications (BPMH):" are headings, not drugs
       if(/^(?:bpmh|best possible|pre-?\s?admission|prior)/i.test(e))group='Home';if(h&&/\d\s*(?:mg|mcg|g|units?|mL|%)/i.test(h))e=h;else return;}}
     const g=e.match(MEDGROUP);if(g){if(sec&&/^(?:PRN medications|Scheduled|Continuous|Continued|Discontinued)$/i.test(g[1]))group=sec;else{group=g[1];if(/^(?:Home|Prescriptions?|Documented|Outpatient)$/i.test(g[1]))sec='Home';else if(/^Inpatient$/i.test(g[1]))sec='Inpatient';}e=e.slice(g[0].length).trim();if(/^(medications?|meds|medication list|list)\s*(?:\([^)]*\))?\s*:?$/i.test(e))return;}if(!e||NOTMED.test(e))return;
-    if(!/\d/.test(e)&&!/,/.test(e)){if((bullet||sec)&&!/:$/.test(e)&&e.length<60&&!MED_STATUS_RE.test(e)){out.push({name:e,dose:'',route:'',freq:'',prn:false,group,cls:medClass(e),dc:'Continue'});return;}if(e.length<40&&!/[a-z]{3,}\s+[a-z]{3,}\s+[a-z]{3,}/.test(e))group=e.replace(/:$/,'');else if(e.length<60)out.push({name:e,dose:'',route:'',freq:'',prn:false,group,cls:medClass(e),dc:'Continue'});return;}
+    if(!/\d/.test(e)&&!/,/.test(e)){if((bullet||sec||bare)&&!/:$/.test(e)&&e.length<60&&!MED_STATUS_RE.test(e)){out.push({name:e,dose:'',route:'',freq:'',prn:false,group,cls:medClass(e),dc:'Continue'});return;}if(e.length<40&&!/[a-z]{3,}\s+[a-z]{3,}\s+[a-z]{3,}/.test(e))group=e.replace(/:$/,'');else if(e.length<60)out.push({name:e,dose:'',route:'',freq:'',prn:false,group,cls:medClass(e),dc:'Continue'});return;}
     e=e.replace(/(\d),(\d{3})(?!\d)/g,'$1$2'); // 1,500 mg -> 1500 mg
     /* trailing clinical comments "(discontinue in acute stroke)", "(currently HELD ...)" come off before dose / route / frequency are read; kept as m.note, with m.flags ['held','discontinue'].
        A "(BID)" / "(PO)" style bracket is a frequency or route, so it stays. */
@@ -2722,14 +2722,41 @@ document.addEventListener('focusin',e=>{if(e.target&&e.target.matches&&e.target.
 const pmProb=i=>{const p=curP();return p&&p.admission.problems[i];};
 function pmStripHtml(p,x,i){if(!window.PM)return '';const L=PM.linked(x,p.admission.meds);
   const chips=L.map(m=>{const s=PM.status(m);return `<span class="pmchip ${s}" title="Click to unlink${s!=='active'?' — this med is '+s:''}" onclick="pmUnlink(${i},'${m.id}')">${esc(PM.label(m))}${s!=='active'?` <b class="pmbadge">${s==='held'?'Held':'Stopped'}</b>`:''} ✕</span>`;}).join('');
-  return `<div class="pmstrip no-print" data-pmi="${i}"><button class="sm" type="button" onclick="pmOpen(${i},this)" title="Link this problem to medications (you confirm every link)">+ Link meds</button>${chips}${L.length?`<button class="sm" type="button" onclick="pmInsert(${i},this)" title="Insert &quot;Meds: …&quot; at the cursor in the plan or Course box (replaces an existing Meds: line)">⎘ Insert</button>`:''}</div>`;}
+  return `<div class="pmstrip no-print" data-pmi="${i}"><button class="sm" type="button" onclick="pmOpen(${i},this)" title="Link this problem to medications (you confirm every link)">+ Link meds</button><button class="sm" type="button" onclick="pmPasteOpen(${i},this)" title="Paste medication text and link it to this problem">Paste meds</button>${chips}${L.length?`<button class="sm" type="button" onclick="pmInsert(${i},this)" title="Insert &quot;Meds: …&quot; at the cursor in the plan or Course box (replaces an existing Meds: line)">⎘ Insert</button><button class="sm" type="button" onclick="pmCopy(${i})" title="Copy the Meds line to paste into a note">⧉ Copy</button>`:''}</div>`;}
 function pmRefresh(i){const p=curP(),x=pmProb(i),el=document.querySelector(`.pmstrip[data-pmi="${i}"]`);if(p&&x&&el)el.outerHTML=pmStripHtml(p,x,i);}
 function pmUnlink(i,id){const p=curP(),x=pmProb(i);if(!x)return;const m=p.admission.meds.find(q=>q.id===id);if(m)PM.unlink(x,m);else x.linkedMedIds=(x.linkedMedIds||[]).filter(q=>q!==id);save();pmRefresh(i);if(pmS&&pmS.i===i)pmBody();}
-function pmInsert(i,btn){const p=curP(),x=pmProb(i);if(!x)return;const line=PM.line(x,p.admission.meds);if(!line)return;
-  const card=btn.closest('.probcard');let ta=pmLastTa&&pmLastTa.isConnected&&card&&card.contains(pmLastTa)?pmLastTa:card.querySelector('textarea.pplan');
+function pmInsert(i,btn){pmInsertIn(i,btn.closest('.probcard'));}
+function pmCopy(i){const p=curP(),x=pmProb(i);if(!x)return;const line=PM.line(x,p.admission.meds);if(!line)return;if(navigator.clipboard)navigator.clipboard.writeText(line).then(()=>toast('Meds line copied.'),()=>toast('Could not copy.'));}
+function pmInsertIn(i,card){const p=curP(),x=pmProb(i);if(!x||!card)return;const line=PM.line(x,p.admission.meds);if(!line)return;
+  let ta=pmLastTa&&pmLastTa.isConnected&&card&&card.contains(pmLastTa)?pmLastTa:card.querySelector('textarea.pplan');
   const v=ta.value;if(v.indexOf(line)>=0){toast('Those meds are already in that box.');return;}
   const hasLine=/^[ \t]*Meds:.*$/m.test(v);let nv;if(hasLine)nv=PM.merge(v,line);else{const pos=Math.min(ta.selectionStart==null?v.length:ta.selectionStart,v.length);nv=v.slice(0,pos)+(pos>0&&v[pos-1]!=='\n'?'\n':'')+line+v.slice(pos);}
   ta.value=nv;ta.dispatchEvent(new Event('input',{bubbles:true}));toast(hasLine?'Meds line updated.':'Meds line inserted.');}
+/* ---- Paste meds on a problem card: parse pasted text, match / create meds, link to the problem (no duplicates) ---- */
+function pmPasteParse(text){const pieces=String(text||'').split(/\r?\n|;|[•·▪◦]/).map(t=>t.trim()).filter(Boolean);
+  return parseMeds(pieces.join('\n'),{bare:true}).filter(m=>m.name&&!NOTMED.test(m.name)&&!isNonMedLine(m.name));}
+function pmFindMed(ms,x){const k=medKeys(x.name),norm=d=>String(d||'').toLowerCase().replace(/\s+/g,'');
+  const c=ms.filter(y=>[...medKeys(y.name)].some(q=>k.has(q)));if(!c.length)return null;
+  return c.find(y=>norm(y.dose)===norm(x.dose))||c.find(y=>!norm(y.dose)||!norm(x.dose))||null;}
+/* returns {linked, created, already} */
+function pmPasteApply(p,prob,text){const ms=p.admission.meds,r={linked:0,created:0,already:0};const homeName=(ms.find(x=>isHomeG(x.group))||{}).group||'Home';
+  pmPasteParse(text).forEach(x=>{let m=pmFindMed(ms,x);if(!m){x.group=x.group&&(isHomeG(x.group)||/^inpatient/i.test(x.group))?x.group:homeName;x.added=true;ms.push(x);m=x;r.created++;}
+    if(PM.link(prob,m))r.linked++;else r.already++;});
+  if(r.created){abxFromOrders(p);applyVTE(p,'');}return r;}
+function pmPasteOpen(i,btn){const x=pmProb(i);if(!x||!window.PM)return;if(pmS&&pmS.paste===i){pmClose();return;}pmClose();
+  pmS={i,paste:i};const d=document.createElement('div');d.id='pmPop';const r=btn.getBoundingClientRect(),w=Math.min(380,innerWidth-16);
+  d.style.cssText=`width:${w}px;left:${Math.max(8,Math.min(r.left,innerWidth-w-8))}px;top:${Math.min(r.bottom+4,Math.max(8,innerHeight-260))}px`;
+  d.innerHTML=`<div style="display:flex;gap:6px;align-items:center"><b style="flex:1;min-width:0;overflow-wrap:anywhere">Paste meds: ${esc(x.text||'(untitled problem)')}</b><button class="x" type="button" title="Close" onclick="pmClose()">✕</button></div>
+  <textarea id="pmPasteTa" rows="6" style="width:100%;margin-top:6px" placeholder="Paste medications (one per line, or separated by ; or bullets). Lab lines and headers like Home Medications / PRN: are ignored."></textarea>
+  <label class="mut" style="display:block;margin:4px 0"><input type="checkbox" id="pmPasteApp"> Also append to text (Meds: line in the plan box)</label>
+  <div class="actions"><button class="sm pri" type="button" onclick="pmPasteGo(${i})">Paste &amp; link</button><button class="sm" type="button" onclick="pmClose()">Cancel</button></div>`;
+  document.body.appendChild(d);const ta=document.getElementById('pmPasteTa');ta.focus();}
+function pmPasteGo(i){const p=curP(),x=pmProb(i),ta=document.getElementById('pmPasteTa');if(!x||!ta)return;
+  if(!ta.value.trim()){toast('Paste some medication text first.');return;}
+  PM.ensureIds(p.admission.meds);const r=pmPasteApply(p,x,ta.value);PM.ensureIds(p.admission.meds);const app=document.getElementById('pmPasteApp').checked;
+  save();pmClose();pmRefresh(i);
+  if(app){const strip=document.querySelector(`.pmstrip[data-pmi="${i}"]`);if(strip)pmInsertIn(i,strip.closest('.probcard'));}
+  toast(!r.linked&&!r.created&&!r.already?'No medications found in the pasted text.':`${r.linked} linked${r.created?` (${r.created} new med${r.created===1?'':'s'} added)`:''}${r.already?`, ${r.already} already linked`:''}.`);}
 function pmClose(){const e=document.getElementById('pmPop');if(e)e.remove();pmS=null;}
 function pmOpen(i,btn){const p=curP(),x=pmProb(i);if(!x||!window.PM)return;if(pmS&&pmS.i===i){pmClose();return;}pmClose();
   if(PM.ensureIds(p.admission.meds)||PM.prune(p.admission.problems,p.admission.meds))save();
