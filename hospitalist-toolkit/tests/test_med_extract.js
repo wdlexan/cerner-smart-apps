@@ -1,0 +1,25 @@
+const MX=require('../js/med-extract.js');let f=0;const ok=(c,m)=>{console.log((c?'ok   ':'FAIL ')+m);if(!c)f++;};
+/* stand-ins for the notebook's parseMeds / medKeys (the real ones live in tools/round/index.html) */
+const parseMeds=t=>{const m=String(t).match(/^([A-Za-z\- ]+?),?\s+([\d.]+\s*(?:mg|mcg|g|units?))\s*(.*)$/i);return m?[{name:m[1].trim(),dose:m[2],route:'',freq:m[3].replace(/- stopped/i,'').trim(),prn:false,group:'',cls:[]}]:[];};
+const medKeys=n=>new Set([String(n).toLowerCase().split(/\s+/)[0]]);const deps={parseMeds,medKeys};
+const note=`HPI: she takes ramipril 5 mg PO daily and held her furosemide 40 mg PO BID.\nHome Medications (3)\nMetformin 500 mg BID\nSenna 8.6 mg HS - stopped\nHeld:\nMetoprolol 25 mg BID\n\nAssessment: pneumonia`;
+const rows=MX.extract(note,deps),by=n=>rows.find(r=>r.name.toLowerCase()===n);
+ok(by('metformin').status==='active'&&by('metformin').mode==='block'&&by('metformin').group==='Home','block row active');
+ok(by('senna').status==='stopped'&&by('senna').dc==='Stopped','stopped qualifier');
+ok(by('metoprolol').status==='held','Held: sub-heading');
+ok(by('ramipril').status==='unknown'&&by('ramipril').mode==='inline','inline row, status unclear');
+ok(by('furosemide').status==='held','"held" applies to its own clause only');
+ok(rows.every(r=>r.source==='admission-note'),'source tag');
+ok(!rows.some(r=>/assessment|pneumonia/i.test(r.name)),'block ends at next section');
+const list=[{name:'Metformin',dose:'1000 mg',freq:'BID',group:'Home',dc:'Continue',added:true,id:'x1'},{name:'Lisinopril',dose:'10 mg',group:'Home',dc:'Continue',id:'x2'}];
+const an=MX.analyze(rows,list,deps),m=an.find(r=>r.name==='Metformin');
+ok(m.match===list[0]&&m.badges.some(b=>/dose mismatch/.test(b.t)),'duplicate + dose mismatch badge');
+ok(an.find(r=>r.name==='Metoprolol').badges[0].t==='new','new badge');
+const before=JSON.stringify(list);
+const r1=MX.apply(list,an.filter(r=>r.name==='Metoprolol'||r.name==='Metformin'),'new');
+ok(list.length===3&&r1.created.length===1&&r1.matched[0]==='x1'&&JSON.stringify(list[0])===before.slice(1,before.indexOf('},{')+1),'new-only adds one, leaves the matched entry untouched');
+ok(list[2].id&&list[2].src==='admission-note'&&list[2].dc==='Held — restart later','created med has id, source, held status');
+const r2=MX.apply(list,an.filter(r=>r.name==='Metformin'),'update');
+ok(r2.updated[0]==='x1'&&list[0].dose==='500 mg'&&list[0].was.dose==='1000 mg','update changes dose, keeps old value in .was');
+ok(MX.strength({dose:'0.5 mg'})==='0.5mg'&&MX.strength({name:'Insulin 100 units/mL'})==='100unit','strength normalizer');
+console.log(f?'FAILED':'all passed');process.exit(f?1:0);
