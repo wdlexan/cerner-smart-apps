@@ -13,12 +13,12 @@ const t = PW.insertText("Plan: diurese", ["**Bold** thing", "Second"]);
 ok("insert is clean and deduped", t === "Plan: diurese\n- Bold thing\n- Second" && PW.insertText(t, ["Second"]) === t, t);
 // gating
 const body = html.match(/function pwPill[\s\S]*?(?=\nfunction pwCtx)/)[0];
-const pill = new Function("alLevel", "PW", "return (" + body.replace(/^function pwPill/, "function") + ")")(() => 3, PW);
-const pill2 = (lvl) => new Function("alLevel", "PW", "return (" + body.replace(/^function pwPill/, "function") + ")")(() => lvl, PW);
+const pill = new Function("alLevel", "window", "return (" + body.replace(/^function pwPill/, "function") + ")")(() => 3, { PW });
+const pill2 = (lvl) => new Function("alLevel", "window", "return (" + body.replace(/^function pwPill/, "function") + ")")(() => lvl, { PW });
 const x = { text: "AKI", status: "Active" };
 ok("pill shown in Full", /Watch out \/ Don't miss/.test(pill({}, x, 0)));
 ok("pill hidden in Off and Safety", pill2(1)({}, x, 0) === "" && pill2(2)({}, x, 0) === "");
 ok("acknowledged pill is dimmed", /pw-pill no-print ack/.test(pill({}, { text: "AKI", status: "Active", watchAck: 1 }, 0)));
 ok("alSet closes popover when not Full", /function alSet\(n\)\{[^\n]*if\(n!==3&&typeof pwClose==='function'\)pwClose\(\)/.test(html));
-ok("pwOpen re-checks Full; wiring + wrapping CSS", /function pwOpen[^\n]*\n[^\n]*if\(alLevel\(\)!==3\)return/.test(html) && /pwPill\(p,x,i\)/.test(html) && /#pwPop label span\{[^}]*overflow-wrap:anywhere/.test(html) && /js\/problem-watch\.js/.test(html));
+ok("pwOpen re-checks Full; wiring + wrapping CSS", /function pwOpen[^\n]*if\(alLevel\(\)!==3\)return/.test(html) && /pwPill\(p,x,i\)/.test(html) && /#pwPop label span\{[^}]*overflow-wrap:anywhere/.test(html) && /js\/problem-watch\.js/.test(html));
 console.log(bad ? bad + " FAILED" : "all passed"); process.exit(bad ? 1 : 0);
