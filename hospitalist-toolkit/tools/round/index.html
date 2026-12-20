@@ -202,6 +202,26 @@ table.mt tr.mchg td{background:#fdecea}
 #pmPop h4{margin:6px 0 3px;font-size:12px;text-transform:uppercase;color:#4b5563}#pmPop .pmrow{display:flex;gap:6px;align-items:flex-start;padding:2px 0;overflow-wrap:anywhere}#pmPop .pmrow label{display:flex;gap:6px;cursor:pointer;min-width:0}
 #pmPop .pmrv{color:#b45309}#pmPop input[type=search]{width:100%;box-sizing:border-box}
 .probcard .pmint{padding:0 8px;font-weight:700;line-height:1.3}
+.probcard.pfold .row>.sm:not(.pmint),.probcard.pfold .row>.chip,.probcard.pfold .row>.pwpill{display:none!important}
+.probcard.pfold{white-space:normal}
+.probcard.pfold>.probplan,.probcard.pfold>.pcwrap,.probcard.pfold>.pmstrip,.probcard.nfold>.probplan,.probcard.nfold>.pcwrap{display:none!important}
+/* Problem pop-out: full viewport height, pinned header, only .ppBody scrolls, tighter cards */
+html:has(body.popmode){overflow:hidden}
+body.popmode .wrap{height:100vh;height:100dvh;min-height:0;overflow:hidden}
+body.popmode main{height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden;padding:0!important}
+body.popmode .ppHead{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid var(--line);background:#fff}
+body.popmode .ppBtns{margin-left:auto;display:flex;gap:4px}
+body.popmode .ppBody{flex:1 1 auto;min-height:0;overflow-y:auto;padding:4px 8px 8px}
+body.popmode .ppBody details>summary{padding:2px 0;line-height:1.25}
+body.popmode .ppBody .db{padding-top:2px}
+body.popmode .probcard.act{padding:4px 8px!important;margin-bottom:3px!important}
+body.popmode .probcard,body.popmode .probcard.act{white-space:normal}
+body.popmode .probcard .row{gap:4px;margin-bottom:1px}
+body.popmode .probcard .probplan{margin:1px 0 2px!important}
+body.popmode .probcard textarea.pplan,body.popmode .probcard textarea.pcourse{line-height:1.3;padding:2px 5px}
+body.popmode .probcard textarea.pplan{min-height:34px}body.popmode .probcard textarea.pcourse{min-height:60px;margin-top:2px}
+body.popmode .probcard .pcwrap{margin-bottom:2px!important}
+body.popmode .pmstrip{margin:1px 0 2px;gap:3px}
 .probplan{margin:4px 0 6px}.probplan input{width:100%}.probhd{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.probpop{font-size:12px;font-weight:600;padding:1px 8px;margin-left:auto}
 body.popmode header,body.popmode #side,body.popmode #cloudBar,body.popmode #datapanel{display:none!important}body.popmode .wrap{display:block}body.popmode main{padding:10px 14px}
 .probcard.act{background:#fefce8;border:1px solid #fde68a;border-radius:8px;padding:10px 12px;margin-bottom:10px}.probcard.act input,.probcard.act textarea,.probcard.act select{background:#fff}
@@ -2701,8 +2721,15 @@ function probPopOpen(auto){const p=curP();if(!p){if(auto!==true)toast('Open a pa
 function probPopRender(){const M=document.getElementById('main'),p=curP();document.body.classList.add('popmode');
   if(!p){M.innerHTML='<div class="card">This patient is no longer in the notebook.</div>';return;}
   document.title='Active problems — '+(p.name||p.room||'patient');
-  M.innerHTML=`<div style="font-weight:700;margin-bottom:6px">${esc((p.room?p.room+' · ':'')+(p.name||'Unnamed'))}</div>`+VP_BASE(p);}
+  M.innerHTML=`<div class="ppHead"><b>${esc((p.room?p.room+' · ':'')+(p.name||'Unnamed'))}</b><span class="ppBtns"><button type="button" class="sm" onclick="probFoldAll(false)">Expand all</button><button type="button" class="sm" onclick="probFoldAll(true)">Collapse all</button></span></div><div class="ppBody">${VP_BASE(p)}</div>`;
+  /* full available screen height (only the list body scrolls); browsers may ignore resizeTo */
+  try{const sc=window.screen||{},ah=sc.availHeight;if(ah&&window.outerHeight<ah){window.resizeTo(window.outerWidth,ah);window.moveTo(window.screenX,sc.availTop||0);}}catch(e){}
+  if(window.probFitAll)setTimeout(window.probFitAll,0);}
 function gdBtn(t){const g=window.guidelineMatch&&window.guidelineMatch(t);return g?`<button class="sm no-print" type="button" title="Point-form guide: ${esc(g.title)}" style="opacity:.75" onclick="openGuideline('${g.id}')">📋 Guide</button>`:'';}
+function probFoldToggle(i,btn){const p=curP();if(!p)return;const x=p.admission.problems[i];if(!x)return;x.fold=!x.fold;save();const c=btn.closest('.probcard');if(c)c.classList.toggle('pfold',!!x.fold);btn.textContent=x.fold?'▸':'▾';btn.setAttribute('aria-expanded',x.fold?'false':'true');if(window.probFitAll)window.probFitAll();}
+function probNoteToggle(i,btn){const p=curP();if(!p)return;const x=p.admission.problems[i];if(!x)return;x.nfold=!x.nfold;save();const c=btn.closest('.probcard');if(c)c.classList.toggle('nfold',!!x.nfold);btn.textContent=x.nfold?'📝+':'📝';if(window.probFitAll)window.probFitAll();}
+/* Expand all / Collapse all: sets every problem's fold flag (text stays in the hidden boxes, so nothing unsaved is lost) and updates the cards in place */
+function probFoldAll(fold){const p=curP();if(!p)return;(p.admission.problems||[]).forEach(x=>{x.fold=!!fold;});save();document.querySelectorAll('.probcard').forEach(c=>{c.classList.toggle('pfold',!!fold);const b=c.querySelector('.pfoldb');if(b){b.textContent=fold?'▸':'▾';b.setAttribute('aria-expanded',fold?'false':'true');}});if(window.probFitAll)window.probFitAll();}
 function probMinToggle(i,btn){const p=curP();if(!p)return;const x=p.admission.problems[i];if(!x)return;x.min=!x.min;save();const c=btn.closest('.probcard');if(c){c.classList.toggle('pmin',!!x.min);btn.textContent=x.min?'+':'−';if(window.probFitAll)window.probFitAll();}}
 /* ---- Extract meds from note (logic: ../../js/med-extract.js, window.MX). Review dialog; rows only change the list when ticked and a button is pressed. ---- */
 let mxS=null;
@@ -2802,13 +2829,13 @@ document.addEventListener('mousedown',e=>{if(pmS&&!e.target.closest('#pmPop')&&!
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&pmS)pmClose();});
 VIEWS.problems=function(p){const pr=p.admission.problems=p.admission.problems||[];const ix=pr.map((x,i)=>({x,i}));
   const act=ix.filter(o=>o.x.status!=='Resolved'),res=ix.filter(o=>o.x.status==='Resolved');
-  const row=o=>{const x=o.x,i=o.i,on=x.status!=='Resolved';return `<div class="probcard${on?' act':''}${x.min?' pmin':''}"><div class="row"><button type="button" class="sm pmint no-print" title="Minimize / expand the plan and Course boxes of this problem" onclick="probMinToggle(${i},this)">${x.min?'+':'−'}</button>${LS('admission.problems',i,'status',['Active','Improving','Watching','Resolved'],x.status)}
+  const row=o=>{const x=o.x,i=o.i,on=x.status!=='Resolved';return `<div class="probcard${on?' act':''}${x.min?' pmin':''}${x.fold?' pfold':''}${x.nfold?' nfold':''}"><div class="row"><button type="button" class="sm pmint pfoldb no-print" title="Collapse / expand this whole problem (header line stays)" aria-expanded="${x.fold?'false':'true'}" onclick="probFoldToggle(${i},this)">${x.fold?'▸':'▾'}</button><button type="button" class="sm pmint pnoteb no-print" title="Show / hide the plan and Course note boxes of this problem" onclick="probNoteToggle(${i},this)">${x.nfold?'📝+':'📝'}</button><button type="button" class="sm pmint no-print" title="Minimize / expand the plan and Course boxes of this problem" onclick="probMinToggle(${i},this)">${x.min?'+':'−'}</button>${LS('admission.problems',i,'status',['Active','Improving','Watching','Resolved'],x.status)}
       ${L('admission.problems',i,'text',x.text,'Problem','text','grow',x.status==='Resolved'?'style="opacity:.6"':'')}${gdBtn(x.text)}${pwPill(p,x,i)}${x.text?`<button class="sm no-print" type="button" title="Copy a de-identified question for this problem (rounded labs, generic tags) and open OpenEvidence" onclick="oeAskProblem(${i})">OE ↗</button>`:''}${x.text&&pmhxHas(p,x.text)?'<span class="chip" title="Already in the PMHx tab">✓ PMHx</span>':x.text?`<button class="sm" type="button" title="Add this to the PMHx tab (and the Patient List PMHx column)" onclick="pmhxPromote(${i})">+ PMHx</button>`:''}${X('admission.problems',i)}</div>
     ${pmStripHtml(p,x,i)}
     <div class="probplan"><textarea class="pplan" data-l="admission.problems" data-i="${i}" data-k="plan" rows="2" placeholder="Plan / status">${esc(x.plan||'')}</textarea></div>
     <div class="pcwrap" style="margin:${on?'0':'0 0 10px 0'}">${x.admPlan?`<div class="mut">On admission: ${esc(x.admPlan)}</div>`:''}${LT('admission.problems',i,'course',x.course||'','Course: one dated line per day (Sync from daily notes fills this in; edit freely)',2).replace('<textarea ','<textarea class="pcourse" ')}</div></div>`;};
   return (POP?'':acuBar(p)+probPillBar(p))+sec(`<span class="probhd">Active problems (${act.length})${POP?'':`<button type="button" class="sm probpop no-print" title="Open the problem list in its own half-width window (edits stay in sync)" onclick="event.preventDefault();event.stopPropagation();probPopOpen()">⧉ Pop out</button>`}</span>`,act.map(row).join('')
-      +`<button class="sm" onclick="addItem('admission.problems')">+ Problem</button> <button class="sm" onclick="syncProblemsClick()" title="Reads every daily note: updates each problem's plan and course, marks resolved problems, adds new ones">Sync from daily notes</button> <button class="sm" onclick="rebuildProblems()">Rebuild problems from note</button> <button class="sm" onclick="clearProblems()">Clear all problems</button>
+      +`<button class="sm" onclick="addItem('admission.problems')">+ Problem</button> <button class="sm" onclick="probFoldAll(false)">Expand all</button> <button class="sm" onclick="probFoldAll(true)">Collapse all</button> <button class="sm" onclick="syncProblemsClick()" title="Reads every daily note: updates each problem's plan and course, marks resolved problems, adds new ones">Sync from daily notes</button> <button class="sm" onclick="rebuildProblems()">Rebuild problems from note</button> <button class="sm" onclick="clearProblems()">Clear all problems</button>
       <label class="mut" style="display:block;margin-top:6px"><input type="checkbox" data-b="autoProb" ${p.autoProb!==false?'checked':''}> Update automatically when a daily note is saved</label>
       ${POP?'':`<div class="mut" style="margin-top:4px">Problems come from the admission note (Rebuild) and from the "# Problem: plan" lines in your daily notes (Sync). A plan you type over by hand is not replaced by Sync. The Discharge summary's "Course by problem" is built from this list.</div>`}`)
     +(res.length&&!POP?sec(`Resolved problems (${res.length})`,res.map(row).join('')):'');};
