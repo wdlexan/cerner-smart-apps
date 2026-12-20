@@ -230,6 +230,7 @@ body.popmode header,body.popmode #side,body.popmode #cloudBar,body.popmode #data
 .lstat{margin-top:2px;line-height:1.5}.lpill{display:inline-block;border-radius:10px;padding:0 6px;font-size:11px;font-weight:700;margin:0 3px 2px 0;white-space:nowrap}.lpill.blue{background:#dbeafe;color:#1e40af}.lpill.amb{background:#fef3c7;color:#92400e}.lpill.red{background:#fee2e2;color:#b91c1c}
 .rtb{background:#e0f2fe;color:#075985;border-radius:10px;padding:0 6px;font-size:11px;font-weight:700}.rtb.ra{background:#f1f5f9;color:#64748b}.rtdot{color:#dc2626;font-size:12px}
 .ppills{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}.ppill{border:2px solid var(--c);color:var(--c);background:#fff;border-radius:16px;padding:4px 16px;font:inherit;font-weight:600;cursor:pointer}.ppill.on{background:var(--c);color:#fff}.ppill small{font-weight:400;opacity:.85}.psum{background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin-bottom:8px;display:flex;flex-direction:column;gap:4px}.pbadge{display:inline-block;border:1px solid;border-radius:12px;padding:0 8px;font-size:12px;font-weight:600;cursor:pointer;margin:0 4px 2px 0;white-space:nowrap}
+.vsdrop{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px;padding:6px 8px;border:1px dashed #94a3b8;border-radius:6px;font-size:12.5px;background:#f8fafc}.vsdrop:focus,#vsCard.vsdragging .vsdrop{outline:2px solid #3b82f6;background:#eff6ff}.vsst{color:#1d4ed8;font-weight:600}.vsmsg{margin-top:6px;padding:5px 8px;border-radius:6px;background:#fef3c7;color:#92400e;font-size:12.5px}.vsreview{margin-top:6px;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;background:#fff}.vsrc{display:flex;flex-wrap:wrap;gap:5px;margin:4px 0}.vsb.vsnone{opacity:.5}.vsedl{font-size:11.5px;color:#475569;display:inline-flex;flex-direction:column}.vswarn{font-size:12px;color:#92400e;margin:4px 0}.vsraw{max-height:120px;overflow:auto;white-space:pre-wrap;font-size:11.5px;background:#f1f5f9;padding:4px 6px;border-radius:4px}.vsra{display:flex;gap:6px;margin-top:6px}
 .vsstrip{display:flex;align-items:center;gap:6px;min-height:28px;margin:6px 0 4px;padding:2px 6px;border:1px solid var(--line,#dde3ea);border-radius:6px;background:var(--card,#fff);font-size:12.5px;white-space:nowrap;overflow:hidden}.vsstrip .vsi{flex:1;display:flex;gap:5px;align-items:center;overflow-x:auto;scrollbar-width:none}.vsstrip .vsi::-webkit-scrollbar{display:none}.vsb{border-radius:9px;padding:0 7px;line-height:19px;background:#f1f5f9;color:#334155;font-weight:600}.vsb.am{background:#fef3c7;color:#92400e;border:1px solid #d97706}.vsb.rd{background:#fee2e2;color:#991b1b;border:1px solid #dc2626}.vsts{color:#64748b;font-size:11.5px}.vsstrip.empty{color:#64748b;cursor:pointer}.vsstrip.empty:hover{background:#f8fafc}.vsph{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.vsph input{width:64px}
 .tbar{display:inline-flex;gap:3px;align-items:center;margin:0 4px 2px 0;vertical-align:middle}.tpill{border:1px solid #cbd5e1;background:#f8fafc;color:#64748b;border-radius:10px;padding:0 7px;font-size:11px;line-height:17px;cursor:pointer;white-space:nowrap;font-weight:600}.tpill.on{background:#dcfce7;border-color:#16a34a;color:#166534}.tpill.amb{background:#fef3c7;border-color:#d97706;color:#92400e}.tpill i{font-style:normal;font-size:9.5px;margin-left:3px;opacity:.8;border-left:1px solid currentColor;padding-left:3px}
 .icut-btn{font-size:12px;font-weight:700;border:1px solid var(--line);background:#fff;color:var(--mut);border-radius:12px;padding:0 9px;cursor:pointer;margin:0 4px 2px 0;white-space:nowrap}.icut-btn.on{background:#fff4d6;border-color:#d99a00;color:#7a4b00}.icut-btn.hi{background:#fee2e2;border-color:#dc2626;color:#991b1b}
@@ -332,6 +333,7 @@ body.ap-on #pearlStrip,body.ap-on .tplbar .tplpill,body.ap-on .tplbar .cihi-hint
 <script src="../../js/one-page-summary.js?v=20261220e"></script>
 <script src="../../js/discharge-barriers.js?v=20261202h"></script>
 <script src="../../js/followup-needed.js?v=20261211a"></script>
+<script src="../../js/vitals-parser.js?v=20261220z"></script>
 <script src="../../js/plan-gap.js?v=20261220n"></script>
 <script src="../../js/lab-lookback.js?v=20261217a"></script>
 <script src="../../js/baseline-sdoh.js?v=20261203zl"></script>
@@ -5905,7 +5907,7 @@ function vsKick(p){const c=VS_FC[p.id];if(c&&Date.now()-c.at<3e5)return;VS_FC[p.
 const vsNum=x=>{const n=parseFloat(x);return isFinite(n)?n:null;};
 function vsManual(p){const m=p.physio&&p.physio.vitals;if(!m)return null;const v={};
   const t=vsNum(m.t),hr=vsNum(m.hr),sb=vsNum(m.sbp),db=vsNum(m.dbp),rr=vsNum(m.rr),sp=vsNum(m.spo2);if(t!=null)v.tmax=t;if(hr!=null)v.hr=hr;if(sb!=null)v.sbp=sb;if(db!=null)v.dbp=db;if(rr!=null)v.rr=rr;if(sp!=null)v.spo2=sp;
-  const o=String(m.o2||'').trim();if(o){if(/^(?:ra|room air)$/i.test(o))v.o2={on:false,flow:null,device:''};else{const f=o.match(/(\d+(?:\.\d+)?)\s*L/i);v.o2={on:true,flow:f?+f[1]:null,device:o.replace(/^\d+(?:\.\d+)?\s*L(?:\/min)?\s*/i,'').trim()};}}
+  const o=String(m.o2||'').trim();if(o){if(/^(?:r\/?a|room air)$/i.test(o))v.o2={on:false,flow:null,device:''};else{const f=o.match(/(\d+(?:\.\d+)?)\s*L/i);v.o2={on:true,flow:f?+f[1]:null,device:o.replace(/^\d+(?:\.\d+)?\s*L(?:\/min)?\s*/i,'').trim()};}}
   return Object.keys(v).length?{v,t:m.at||0,src:'Physio'}:null;}
 function vsChartSet(p){const c=VS_FC[p.id];if(!c||!c.obs||!c.obs.length||!window.RW)return null;const now=Date.now(),v=RW.vitalsFromObs(c.obs,now);if(!Object.keys(v).length)return null;
   let t=0;c.obs.forEach(o=>{const x=Date.parse(o&&(o.effectiveDateTime||o.issued)||'');if(x&&now-x<=36*36e5&&((o.code&&o.code.coding)||[]).some(k=>VS_CODES.includes(String(k.code)))&&x>t)t=x;});return {v,t,src:'chart'};}
@@ -5943,8 +5945,51 @@ function vsInsert(){const p=curP(),ta=document.querySelector('[data-b="noteDraft
   toast('Vitals inserted.');}
 /* Daily notes tab (above Today's note): where vitals are typed (p.physio.vitals = {t,hr,sbp,dbp,rr,spo2,o2,at}); strip shows them on Daily notes */
 function vsPhysioBox(p){const m=(p.physio&&p.physio.vitals)||{},f=(k,ph,w)=>B('physio.vitals.'+k,m[k]||'',ph,'text','','inputmode="decimal" style="width:'+(w||58)+'px" aria-label="'+ph+'"');
-  return sec('Latest vitals',`<div class="vsph">${f('t','T °C')}${f('hr','HR')}${f('sbp','SBP')}${f('dbp','DBP')}${f('rr','RR')}${f('spo2','SpO2 %')}${f('o2','O2 (RA / 2L NP)',110)}<button type="button" class="sm" onclick="vsClear()">Clear</button></div><div class="mut" style="font-size:12px;margin-top:4px">Chart (Cerner) vitals are used automatically; type here to record a newer set. MAP is calculated.${m.at?' Updated '+esc(new Date(m.at).toLocaleString([],{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})):''}</div>`);}
+  return `<div id="vsCard">`+sec('Latest vitals',`<div class="vsph">${f('t','T °C')}${f('hr','HR')}${f('sbp','SBP')}${f('dbp','DBP')}${f('rr','RR')}${f('spo2','SpO2 %')}${f('o2','O2 (RA / 2L NP)',110)}<button type="button" class="sm" onclick="vsClear()">Clear</button></div><div class="mut" style="font-size:12px;margin-top:4px">Chart (Cerner) vitals are used automatically; type here to record a newer set. MAP is calculated.${m.at?' Updated '+esc(new Date(m.at).toLocaleString([],{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})):''}</div><div id="vsShotWrap">${vsShotHtml(p)}</div>`)+`</div>`;}
 function vsClear(){const p=curP();if(!p||!p.physio)return;delete p.physio.vitals;save();renderMain();}
+/* ---- Latest vitals: paste / drop / pick a vitals screenshot (OCR by Tesseract, loaded lazily via loadTess; parsing in ../../js/vitals-parser.js = window.VitalsParser; nothing is applied until "Apply to fields") ---- */
+const VSR={pid:null,st:'',busy:false,raw:'',f:null,warn:[],edit:false,msg:''};
+const VS_KEYS=[['t','Temp'],['hr','HR'],['sbp','SBP'],['dbp','DBP'],['rr','RR'],['spo2','SpO2'],['o2','Device']];
+function vsShotHtml(p){
+  const zone=`<div id="vsDrop" class="vsdrop" tabindex="0" title="Click here, then Ctrl+V / Cmd+V to paste a screenshot, or drop an image"><span>📷 Paste / Drop vitals screenshot</span><button type="button" class="sm" onclick="document.getElementById('vsFile').click()">Choose image…</button><input type="file" id="vsFile" accept="image/png,image/jpeg,image/webp" hidden onchange="vsShotFiles(this.files);this.value=''"><span class="mut" style="font-size:11.5px">Ctrl+V / Cmd+V anywhere in this card</span>${VSR.busy?'<span class="vsst" role="status">⏳ Reading screenshot…</span>':''}</div>`;
+  const note=VSR.msg?`<div class="vsmsg" role="status">${esc(VSR.msg)}</div>`:'';
+  if(!VSR.f||VSR.pid!==(p&&p.id))return zone+note;
+  const f=VSR.f,chips=VS_KEYS.map(([k,l])=>VSR.edit?`<label class="vsedl">${l}<input data-vsr="${k}" value="${esc(f[k]||'')}" style="width:${k==='o2'?84:52}px" inputmode="${k==='o2'?'text':'decimal'}"></label>`:`<span class="vsb ${f[k]?'':'vsnone'}">${l} ${f[k]?esc(f[k]):'—'}</span>`).join('');
+  const n=VS_KEYS.filter(([k])=>f[k]).length;
+  return zone+note+`<div class="vsreview"><div class="vsrh"><b>Review before applying</b> <span class="mut">(${n} of 7 read)</span></div><div class="vsrc">${chips}</div>${VSR.warn.length?`<div class="vswarn">${VSR.warn.map(w=>'⚠ '+esc(w)).join('<br>')}</div>`:''}<details><summary class="mut" style="font-size:12px;cursor:pointer">Raw OCR text</summary><pre class="vsraw">${esc(VSR.raw||'(empty)')}</pre></details><div class="vsra"><button type="button" class="sm" onclick="vsApplyShot()"${n?'':' disabled'}>Apply to fields</button><button type="button" class="sm" onclick="vsEditShot()">${VSR.edit?'Done editing':'Edit'}</button><button type="button" class="sm" onclick="vsDismissShot()">Dismiss</button></div></div>`;}
+function vsShotRender(){const p=curP(),w=document.getElementById('vsShotWrap');if(!w||!p)return;const had=document.activeElement&&document.activeElement.id==='vsDrop';w.innerHTML=vsShotHtml(p);if(had){const z=document.getElementById('vsDrop');if(z)z.focus();}}
+async function vsOcr(f){const bm=await createImageBitmap(f);const sc=bm.width<900?3:bm.width<1800?2:1;const cv=document.createElement('canvas');cv.width=bm.width*sc;cv.height=bm.height*sc;
+  const cx=cv.getContext('2d');cx.imageSmoothingQuality='high';cx.drawImage(bm,0,0,cv.width,cv.height);
+  const w=await Tesseract.createWorker('eng');try{const r=await w.recognize(cv);return String(r.data.text||'');}finally{try{await w.terminate();}catch(e){}}}
+async function vsShotFiles(files){
+  const p=curP();if(!p)return;if(VSR.busy)return;
+  const imgs=[...(files||[])].filter(f=>f&&/^image\/(png|jpe?g|webp)$/i.test(f.type));
+  if(!imgs.length){VSR.msg='No image found (PNG, JPG or WebP only). Copy a screenshot first (Win+Shift+S / Cmd+Shift+4), or type the vitals in manually.';VSR.f=null;vsShotRender();return;}
+  if(!window.VitalsParser){VSR.msg='The vitals reader (js/vitals-parser.js) did not load — please type the vitals in manually.';vsShotRender();return;}
+  VSR.pid=p.id;VSR.busy=true;VSR.msg='';VSR.f=null;vsShotRender();
+  try{await loadTess();const txt=await vsOcr(imgs[0]);if(!curP()||curP().id!==p.id){VSR.busy=false;return;}
+    const r=VitalsParser.parse(txt);VSR.raw=txt.trim();VSR.f=Object.assign({},r.fields);VSR.warn=r.warnings.slice();VSR.edit=false;VSR.busy=false;
+    if(!r.count){VSR.msg='Could not find vitals in that screenshot. Try a tighter crop of the vitals rows, or enter them manually.';}
+  }catch(e){VSR.busy=false;VSR.f=null;VSR.msg='Could not read the screenshot ('+((e&&e.message)||'OCR failed')+'). Please enter the vitals manually.';}
+  vsShotRender();}
+function vsShotRead(){document.querySelectorAll('[data-vsr]').forEach(i=>{if(VSR.f)VSR.f[i.dataset.vsr]=i.value.trim();});}
+function vsEditShot(){vsShotRead();VSR.edit=!VSR.edit;vsShotRender();}
+function vsDismissShot(){VSR.f=null;VSR.raw='';VSR.warn=[];VSR.edit=false;VSR.msg='';vsShotRender();}
+function vsApplyShot(){const p=curP();if(!p||!VSR.f||VSR.pid!==p.id)return;vsShotRead();
+  const f=VSR.f,bad=[];['t','hr','sbp','dbp','rr','spo2'].forEach(k=>{if(f[k]&&!isFinite(parseFloat(f[k])))bad.push(VS_KEYS.find(x=>x[0]===k)[1]);});
+  if(bad.length){VSR.msg='Not a number: '+bad.join(', ')+' — fix it with Edit or Dismiss.';vsShotRender();return;}
+  p.physio=p.physio||{};const v=p.physio.vitals=p.physio.vitals||{};let n=0;
+  VS_KEYS.forEach(([k])=>{if(f[k]!=null&&String(f[k]).trim()!==''){v[k]=String(f[k]).trim();n++;}});   // only found fields overwrite; manual values for the rest stay
+  if(!n)return;v.at=Date.now();VSR.f=null;VSR.raw='';VSR.warn=[];VSR.edit=false;VSR.msg='';save();renderMain();toast('Vitals applied ('+n+' field'+(n>1?'s':'')+').');}
+document.addEventListener('paste',e=>{const c=e.target&&e.target.closest&&e.target.closest('#vsCard');if(!c)return;
+  const items=[...((e.clipboardData||{}).items||[])].filter(i=>/^image\//.test(i.type));
+  if(items.length){e.preventDefault();vsShotFiles(items.map(i=>i.getAsFile()).filter(Boolean));return;}
+  if(e.target.id==='vsDrop'){e.preventDefault();VSR.msg='No image on the clipboard. Copy a screenshot first (Win+Shift+S / Cmd+Shift+4), or enter the vitals manually.';VSR.f=null;vsShotRender();}});
+document.addEventListener('dragover',e=>{const c=e.target&&e.target.closest&&e.target.closest('#vsCard');if(!c)return;e.preventDefault();c.classList.add('vsdragging');});
+document.addEventListener('dragleave',e=>{const c=document.getElementById('vsCard');if(c&&!c.contains(e.relatedTarget))c.classList.remove('vsdragging');});
+document.addEventListener('drop',e=>{const c=e.target&&e.target.closest&&e.target.closest('#vsCard');if(!c)return;e.preventDefault();c.classList.remove('vsdragging');vsShotFiles((e.dataTransfer||{}).files);});
+/* ---- end Latest vitals screenshot ---- */
+
 document.addEventListener('input',e=>{const t=e.target;if(!t||!t.dataset||!/^physio\.vitals\./.test(t.dataset.b||''))return;setTimeout(()=>{const p=curP();if(p&&p.physio&&p.physio.vitals){p.physio.vitals.at=Date.now();save();}const cp=curP(),e=document.getElementById('vsStrip');if(cp&&e)e.outerHTML=vsStrip(cp,true);},0);});
 /* ---- end Latest Vitals strip ---- */
 /* ---- Escalation screen (engine js/escalation-rules.js = window.ESC, shared with the ED Screen tab; UI js/escalation-ui.js = window.ESCUI) ----
