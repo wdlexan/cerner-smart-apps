@@ -302,7 +302,7 @@ body.ap-on #pearlStrip,body.ap-on .tplbar .tplpill,body.ap-on .tplbar .cihi-hint
 <script src="../../js/patient-visuals.js?v=20261212o"></script>
 <script src="../../js/acuity-matrix.js?v=20261204s"></script>
 <script src="../../js/physio-tracker.js?v=20261202g"></script>
-<script src="../../js/problem-meds.js?v=20261220l"></script>
+<script src="../../js/problem-meds.js?v=20261220m"></script>
 <script src="../../js/problem-watch.js?v=20261220f"></script>
 <script src="../../js/med-extract.js?v=20261220f"></script>
 <script src="../../js/one-page-summary.js?v=20261220e"></script>
@@ -2726,12 +2726,12 @@ function pmStripHtml(p,x,i){if(!window.PM)return '';const L=PM.linked(x,p.admiss
 function pmRefresh(i){const p=curP(),x=pmProb(i),el=document.querySelector(`.pmstrip[data-pmi="${i}"]`);if(p&&x&&el)el.outerHTML=pmStripHtml(p,x,i);}
 function pmUnlink(i,id){const p=curP(),x=pmProb(i);if(!x)return;const m=p.admission.meds.find(q=>q.id===id);if(m)PM.unlink(x,m);else x.linkedMedIds=(x.linkedMedIds||[]).filter(q=>q!==id);save();pmRefresh(i);if(pmS&&pmS.i===i)pmBody();}
 function pmInsert(i,btn){pmInsertIn(i,btn.closest('.probcard'));}
-function pmCopy(i){const p=curP(),x=pmProb(i);if(!x)return;const line=PM.line(x,p.admission.meds);if(!line)return;if(navigator.clipboard)navigator.clipboard.writeText(line).then(()=>toast('Meds line copied.'),()=>toast('Could not copy.'));}
-function pmInsertIn(i,card){const p=curP(),x=pmProb(i);if(!x||!card)return;const line=PM.line(x,p.admission.meds);if(!line)return;
-  let ta=pmLastTa&&pmLastTa.isConnected&&card&&card.contains(pmLastTa)?pmLastTa:card.querySelector('textarea.pplan');
-  const v=ta.value;if(v.indexOf(line)>=0){toast('Those meds are already in that box.');return;}
-  const hasLine=/^[ \t]*Meds:.*$/m.test(v);let nv;if(hasLine)nv=PM.merge(v,line);else{const pos=Math.min(ta.selectionStart==null?v.length:ta.selectionStart,v.length);nv=v.slice(0,pos)+(pos>0&&v[pos-1]!=='\n'?'\n':'')+line+v.slice(pos);}
-  ta.value=nv;ta.dispatchEvent(new Event('input',{bubbles:true}));toast(hasLine?'Meds line updated.':'Meds line inserted.');}
+function pmCopy(i){const p=curP(),x=pmProb(i);if(!x)return;const b=PM.block(x,p.admission.meds);if(!b)return;if(navigator.clipboard)navigator.clipboard.writeText(b).then(()=>toast('Meds block copied.'),()=>toast('Could not copy.'));}
+/* Meds block goes at the TOP of the plan (or the Course box if that was the last one clicked); an existing Meds: block is replaced in place, the narrative below is kept */
+function pmInsertIn(i,card){const p=curP(),x=pmProb(i);if(!x||!card)return;const block=PM.block(x,p.admission.meds);if(!block)return;
+  const ta=pmLastTa&&pmLastTa.isConnected&&card.contains(pmLastTa)?pmLastTa:card.querySelector('textarea.pplan');if(!ta)return;
+  const v=ta.value,nv=PM.mergeBlock(v,block);if(nv===v){toast('Those meds are already in that box.');return;}
+  const had=/^[ \t]*Meds:/m.test(v);ta.value=nv;ta.dispatchEvent(new Event('input',{bubbles:true}));save();toast(had?'Meds block updated.':'Meds block inserted.');}
 /* ---- Paste meds on a problem card: parse pasted text, match / create meds, link to the problem (no duplicates) ---- */
 function pmPasteParse(text){const pieces=String(text||'').split(/\r?\n|;|[•·▪◦]/).map(t=>t.trim()).filter(Boolean);
   return parseMeds(pieces.join('\n'),{bare:true}).filter(m=>m.name&&!NOTMED.test(m.name)&&!isNonMedLine(m.name));}

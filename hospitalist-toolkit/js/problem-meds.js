@@ -110,10 +110,31 @@
     if (typeof pos === "number" && pos >= 0 && pos <= text.length) return text.slice(0, pos) + line + text.slice(pos);
     return text + (text && !/\n$/.test(text) ? "\n" : "") + line;
   };
+  /* One medication as the chart text reads: name, dose, (route if not oral), frequency - e.g. "sennosides A & B 12 mg tab 12 mg 1 tab DAILY". */
+  PM.rawLabel = (m) => {
+    const route = /^(?:oral|po|)$/i.test(clean(m.route)) ? "" : clean(m.route);
+    const fr = clean(String(m.freq || "").replace(/,?\s*Start:.*$/i, ""));
+    return clean([m.name, m.dose, route, fr].filter(Boolean).join(" ")).replace(/[,\s]+$/, "");
+  };
+  /* "Meds:\n<med>,\n<med>,\n<last med>" - one med per line, comma after every line except the last, no trailing dash. '' when nothing linked. */
+  PM.block = (prob, meds) => {
+    const L = PM.linked(prob, meds); if (!L.length) return "";
+    return "Meds:\n" + L.map((m) => { const s = PM.status(m); return PM.rawLabel(m) + (s === "active" ? "" : s === "held" ? " (held)" : " (stopped)"); }).join(",\n");
+  };
+  /* An existing Meds: block = a header-only "Meds:" line plus the lines under it up to the first blank line, or a legacy one-line "Meds: a, b". */
+  const BLOCK_RE = /^[ \t]*Meds:[ \t]*(?:\n(?![ \t]*(?:\n|$))[^\n]*)+|^[ \t]*Meds:[^\n]*/m;
+  /* Meds block at the top of the text; an existing block is replaced in place (narrative kept), exactly one blank line before the narrative. */
+  PM.mergeBlock = (text, block) => {
+    text = String(text == null ? "" : text); if (!block) return text;
+    const m = BLOCK_RE.exec(text);
+    if (m) { const head = text.slice(0, m.index), rest = text.slice(m.index + m[0].length).replace(/^\s*\n/, "").replace(/^\n+/, ""); return head + block + (rest.trim() ? "\n\n" + rest : ""); }
+    const body = text.replace(/^\s*\n/, "");
+    return block + (body.trim() ? "\n\n" + body : "");
+  };
   /* For note / handover builders: the line, or '' if the text already carries the same meds (no stale duplicate). */
   PM.lineFor = (prob, meds, existingText) => {
     const l = PM.line(prob, meds); if (!l) return "";
-    return String(existingText || "").indexOf(l) >= 0 ? "" : l;
+    return String(existingText || "").indexOf(l) >= 0 || /^[ \t]*Meds:[ \t]*\n/m.test(String(existingText || "")) ? "" : l;
   };
 
   root.PM = PM;
