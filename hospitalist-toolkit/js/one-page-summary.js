@@ -3,7 +3,7 @@
    on the patient (p.summaryCollapsed = {meds:true,...}). The UI wiring is in tools/round/index.html (VIEWS.summary). */
 (function (root) {
   const KEYS = ['meds', 'labs', 'imaging', 'problems', 'pmhx'];
-  const TITLES = { meds: 'Medications', labs: 'Latest Labs', imaging: 'Imaging', problems: 'Problem List', pmhx: 'PMHx' };
+  const TITLES = { meds: 'Medications', labs: 'Latest Labs', imaging: 'Imaging', problems: 'Problems', pmhx: 'PMHx' };
   const MAX = { meds: 30, labs: 24, imaging: 6, problems: 15, pmhx: 20 };
   /* plain text only: no markdown symbols */
   const plain = (s) => String(s == null ? '' : s).replace(/[`*#]/g, '').replace(/\s+/g, ' ').trim();
@@ -24,15 +24,54 @@
     return (img || []).slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))).map((x) =>
       plain((x.date ? x.date + ' ' : '') + (x.exam || x.mod || 'Imaging') + ': ' + trunc(x.impression || x.text || 'no impression recorded', 200)));
   }
-  function problemLines(probs) {
-    return (probs || []).filter((x) => x && x.text && x.status !== 'Resolved').map((x) => plain(x.text) + (x.plan ? ' - ' + trunc(x.plan, 140) : ''));
+  /* One-liner: p.oneLiner wins; else the first sentence (or ~140 chars cut at a word boundary) of the problem's details (plan, then course). */
+  const LINER_MAX = 140;
+  function autoOneLiner(x) {
+    let t = plain((x && (x.plan || x.course || x.admPlan)) || '').replace(/^(plan|course)\s*:\s*/i, '');
+    if (!t) return '';
+    const m = t.match(/^.*?[.!?](?=\s|$)/);
+    if (m && m[0].length <= LINER_MAX) return m[0].replace(/[.;:,\s]+$/, '');
+    if (t.length <= LINER_MAX) return t.replace(/[.;:,\s]+$/, '');
+    let cut = t.slice(0, LINER_MAX + 1);
+    const sp = cut.lastIndexOf(' ');
+    cut = sp > 40 ? cut.slice(0, sp) : t.slice(0, LINER_MAX);
+    return cut.replace(/[\s.,;:\-–—]+$/, '') + '…';
   }
+  const oneLiner = (x) => plain(x && x.oneLiner) || autoOneLiner(x);
+  /* linked meds: problem.linkedMedIds (set by js/problem-meds.js, window.PM) matched against med.id; label/status reuse PM when loaded */
+  function linkedMeds(x, meds) {
+    const ids = (x && x.linkedMedIds) || [];
+    return ids.map((id) => (meds || []).find((m) => m && m.id === id && m.name)).filter(Boolean);
+  }
+  function linkedMedText(x, meds) {
+    const P = root.PM;
+    return linkedMeds(x, meds).map((m) => {
+      const st = P && P.status ? P.status(m) : /stop|discontinu|d\/c/i.test(m.dc || '') ? 'stopped' : /hold|held/i.test(m.dc || '') ? 'held' : 'active';
+      const lab = P && P.label ? P.label(m) : m.name + (m.dose ? ' ' + m.dose : '') + (m.route && !/^(oral|po)$/i.test(m.route) ? ' ' + m.route : '') + (m.freq ? ' ' + String(m.freq).replace(/,?\s*Start:.*$/i, '') : '');
+      return plain(lab) + (st === 'held' ? ' (held)' : st === 'stopped' ? " (DC'd)" : '');
+    });
+  }
+  /* items for the Problems block: [{idx, status, title, liner, auto, meds:[text]}] (resolved problems skipped) */
+  function problemItems(probs, meds, opts) {
+    opts = opts || {};
+    const on = opts.liners !== false;
+    const out = [];
+    (probs || []).forEach((x, idx) => {
+      if (!x || !x.text || x.status === 'Resolved') return;
+      out.push({ idx, status: plain(x.status || 'Active'), title: plain(x.text), liner: on ? oneLiner(x) : '', auto: !plain(x.oneLiner), meds: on ? linkedMedText(x, meds) : [] });
+    });
+    return out;
+  }
+  function problemLine(it) { return '[' + it.status + '] ' + it.title + (it.liner ? ' — ' + it.liner : '') + (it.meds.length ? ' | Meds: ' + it.meds.join('; ') : ''); }
+  function problemLines(probs, meds, opts) { return problemItems(probs, meds, opts).map(problemLine); }
   /* data = {meds, labs:[{text,abn}], imaging, problems, pmhx:[string]} */
   function build(data) {
     data = data || {};
-    const raw = { meds: medLines(data.meds), labs: labLines(data.labs), imaging: imagingLines(data.imaging), problems: problemLines(data.problems), pmhx: (data.pmhx || []).map(plain).filter(Boolean) };
+    const raw = { meds: medLines(data.meds), labs: labLines(data.labs), imaging: imagingLines(data.imaging), problems: problemLines(data.problems, data.meds, data.opts), pmhx: (data.pmhx || []).map(plain).filter(Boolean) };
     return KEYS.map((k) => ({ key: k, title: TITLES[k], count: raw[k].length, lines: raw[k].length ? cap(raw[k], MAX[k]) : ['None recorded'] }));
   }
+  /* toggle state: p.summaryLiners === false means off; default ON */
+  const linersOn = (p) => !(p && p.summaryLiners === false);
   function text(sections, header) {
     const out = [];
     if (header) out.push(plain(header));
@@ -42,7 +81,7 @@
   const isCollapsed = (p, k) => !!(p && p.summaryCollapsed && p.summaryCollapsed[k]);
   function toggle(p, k) { p.summaryCollapsed = p.summaryCollapsed || {}; p.summaryCollapsed[k] = !p.summaryCollapsed[k]; return p.summaryCollapsed[k]; }
   function setAll(p, collapsed) { p.summaryCollapsed = {}; KEYS.forEach((k) => { p.summaryCollapsed[k] = !!collapsed; }); }
-  const api = { KEYS, TITLES, plain, build, text, isCollapsed, toggle, setAll };
+  const api = { problemItems, problemLine, oneLiner, autoOneLiner, linkedMeds, linkedMedText, linersOn, KEYS, TITLES, plain, build, text, isCollapsed, toggle, setAll };
   root.OPS = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
