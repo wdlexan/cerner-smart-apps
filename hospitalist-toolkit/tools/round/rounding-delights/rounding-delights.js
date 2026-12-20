@@ -1,7 +1,7 @@
 /**
  * Rounding Delights Module — Complete Freeze-Proof Suite
  * Path: hospitalist-toolkit/tools/round/rounding-delights/rounding-delights.js
- * Toggle: Click ✨ in bottom-left corner or press Alt+D
+ * Toggle: press Alt+D (flag localStorage rd_enabled). The dancing doctor appears centre-bottom only while celebrating (#rd-cheer).
  */
 (function () {
   if (window.__roundingDelightsLoaded) return;
@@ -167,6 +167,33 @@
     '#rd-banner button{background:rgba(255,255,255,.2);border:none;color:#fff;border-radius:6px;padding:2px 7px;cursor:pointer}',
     '#rd-confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:100001}',
     'body.rd-on input[type="checkbox"]:checked+label,body.rd-on input[type="checkbox"]:checked+span{text-decoration:line-through;opacity:.65}',
+    '#rd-doc-avatar{cursor:pointer}',
+    '#rd-doc-avatar{display:inline-flex;width:26px;height:26px;flex:0 0 26px;line-height:0}',
+    '#rd-doc-avatar svg{width:26px;height:26px;overflow:visible}',
+    '#rd-doc-avatar .rd-d-all,#rd-doc-avatar .rd-d-head,#rd-doc-avatar .rd-d-al,#rd-doc-avatar .rd-d-ar,#rd-doc-avatar .rd-d-ring{transform-box:view-box}',
+    '#rd-doc-avatar .rd-d-all{transform-origin:13px 24px}',
+    '#rd-doc-avatar .rd-d-head{transform-origin:13px 14px}',
+    '#rd-doc-avatar .rd-d-al,#rd-doc-avatar .rd-d-ar{transform-origin:8px 17px}',
+    '#rd-doc-avatar .rd-d-ar{transform-origin:18px 17px}',
+    '#rd-doc-avatar .rd-d-ring{transform-origin:13px 13px;opacity:0}',
+    '#rd-doc-avatar .rd-m2,#rd-doc-avatar .rd-m3{display:none}',
+    '#rd-doc-avatar.rd-doc-groove .rd-m1,#rd-doc-avatar.rd-doc-hyped .rd-m1,#rd-doc-avatar.rd-doc-dance .rd-m1{display:none}',
+    '#rd-doc-avatar.rd-doc-groove .rd-m2{display:inline}',
+    '#rd-doc-avatar.rd-doc-hyped .rd-m3,#rd-doc-avatar.rd-doc-dance .rd-m3{display:inline}',
+    '#rd-doc-avatar.rd-doc-calm .rd-d-all{animation:rdDocBreathe 2.8s ease-in-out infinite}',
+    '#rd-doc-avatar.rd-doc-groove .rd-d-all{animation:rdDocBounce 1.2s ease-in-out infinite}',
+    '#rd-doc-avatar.rd-doc-groove .rd-d-head{animation:rdDocTilt 2.4s ease-in-out infinite}',
+    '#rd-doc-avatar.rd-doc-hyped{filter:drop-shadow(0 0 3px rgba(251,191,36,.75))}',
+    '#rd-doc-avatar.rd-doc-hyped .rd-d-all{animation:rdDocHop .65s ease-in-out infinite}',
+    '#rd-doc-avatar.rd-doc-hyped .rd-d-head{animation:rdDocTilt 1.3s ease-in-out infinite}',
+    '#rd-doc-avatar.rd-doc-dance{filter:drop-shadow(0 0 4px rgba(251,191,36,.9))}',
+    '#rd-doc-avatar.rd-doc-dance .rd-d-all{animation:rdDocDance .8s ease-in-out infinite}',
+    '#rd-doc-avatar.rd-doc-dance .rd-d-head{animation:rdDocTilt .8s ease-in-out infinite}',
+    '#rd-doc-avatar.rd-doc-dance .rd-d-al{animation:rdDocArmL .4s ease-in-out infinite alternate}',
+    '#rd-doc-avatar.rd-doc-dance .rd-d-ar{animation:rdDocArmR .4s ease-in-out infinite alternate}',
+    '#rd-doc-avatar.rd-doc-dance .rd-d-ring{opacity:1;animation:rdDocSpin 2.4s linear infinite}',
+    '#rd-cheer{position:fixed;left:50%;bottom:28px;z-index:100002;pointer-events:none;transform:translateX(-50%) scale(4.5);transform-origin:50% 100%;filter:drop-shadow(0 4px 10px rgba(0,0,0,.25))}',
+    '#rd-cheer #rd-doc-avatar{cursor:default}',
     '@keyframes rdDocBreathe{0%,100%{transform:translateY(0) scaleY(1)}50%{transform:translateY(1px) scaleY(.97)}}',
     '@keyframes rdDocBounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}',
     '@keyframes rdDocTilt{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}',
@@ -326,6 +353,7 @@
     localStorage.setItem(K_ON, String(isEnabled));
     syncPower();
     if (isEnabled) beep(720);
+    showToast('Rounding Delights ' + (isEnabled ? 'on' : 'off') + ' (Alt+D)', 1800);
   }
 
   function bump(type, delta = 1) {
@@ -346,8 +374,13 @@
   const docPct = { seen: 0, rev: 0 };
   let docForce = false, docTimer = null;
   function docStage() {
-    const av = document.getElementById('rd-doc-avatar');
+    const av = document.getElementById('rd-doc-avatar') || dock.querySelector('#rd-doc-avatar');   // the avatar lives in the (detached) dock element and is only shown on the cheer stage while celebrating
     if (!av) return;
+    let cheer = document.getElementById('rd-cheer');
+    if (docForce && isEnabled) {
+      if (!cheer) { cheer = document.createElement('div'); cheer.id = 'rd-cheer'; cheer.setAttribute('aria-hidden', 'true'); document.body.appendChild(cheer); }
+      if (av.parentNode !== cheer) cheer.appendChild(av);
+    } else if (cheer) { dock.querySelector('#rd-hud').insertBefore(av, dock.querySelector('#rd-hud').firstChild); cheer.remove(); }
     const pct = Math.max(docPct.seen, docPct.rev);
     const cls = (docForce || pct >= 100) ? 'rd-doc-dance' : pct >= 67 ? 'rd-doc-hyped' : pct >= 34 ? 'rd-doc-groove' : 'rd-doc-calm';
     if (av.className !== cls) av.className = cls;
@@ -416,6 +449,7 @@
     setProgress(d.reviewed, d.total, 'reviewed');
   });
 
+  let lastRev = null;
   function evalProgress() {
     if (!isEnabled) return;
     const re = /Reviewed:\s*(\d+)\s*\/\s*(\d+)/i;
@@ -427,6 +461,11 @@
     if (!bar || !lbl || !boxes.length) {
       setProgress(0, 0);
       if (!rm) { if (lbl) lbl.style.display = 'none'; if (bar) bar.style.width = '0%'; }
+      else {   // "Reviewed: X / Y" only (no Seen boxes): celebrate when the count reaches 100% during this page view
+        const rp = +rm[2] > 0 ? Math.round((+rm[1] / +rm[2]) * 100) : 0;
+        if (rp >= 100 && lastRev !== null && lastRev < 100 && !celebrated) { celebrated = true; sessionStorage.setItem(K_STATS + '_cel', 'true'); celebrate(); }
+        lastRev = rp;
+      }
       return;
     }
     const seen = boxes.filter(b => b.checked).length;
@@ -481,6 +520,9 @@
 
   function init() {
     document.body.append(barWrap, toast, stew, banner);   // the floating dock (doctor avatar + 0/6 counter) is no longer added to the page
+    document.addEventListener('keydown', e => {   // Alt+D toggles Rounding Delights (on/off flag: localStorage rd_enabled, default on)
+      if (e.altKey && e.key.toLowerCase() === 'd') { e.preventDefault(); togglePower(); }
+    });
 
     dock.querySelectorAll('.rd-pill').forEach(p => {
       p.addEventListener('click', e => {
