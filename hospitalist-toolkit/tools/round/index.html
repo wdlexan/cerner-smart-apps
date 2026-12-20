@@ -316,7 +316,6 @@ body.ap-on #pearlStrip,body.ap-on .tplbar .tplpill,body.ap-on .tplbar .cihi-hint
 <script src="../../js/icu-transfer.js?v=20261210f"></script>
 <script src="../../js/lab-handoff.js?v=20261209g"></script>
 <script src="../../js/ward-o2.js?v=20261209r"></script>
-<script src="../../js/ward-phones.js?v=20261220q"></script>
 <script>document.addEventListener('input',function(e){var t=e.target;if(t&&t.getAttribute&&t.getAttribute('data-b')==='room'){var w=document.getElementById('wardTel');if(w&&window.hdWardChip)w.innerHTML=hdWardChip({room:t.value});}});</script>
 <script src="../../js/eow-handover.js?v=20261209f"></script>
 <script src="../../js/mrp-agreements.js?v=20261208h"></script>
@@ -693,6 +692,7 @@ const HEAD={cc:['chief complaint','cc','reason for admission','reason for referr
  pmhx:['past medical history','pmhx','pmh','medical history','past history','past medical/surgical history','past medical and surgical history','past medical / surgical history','problem list/past medical history','problem list / past medical history','relevant history','relevant medical history'],
  meds:['medications & allergies','medications and allergies','meds & allergies','meds and allergies','medications','home medications','meds','medications prior to admission','current medications','outpatient medications','home meds','medication list','bpmh','best possible medication history','home medication list','pre-admission medications','preadmission medications','pre-admission meds','pre admission medications','admission medications','admission meds','prior to admission medications','medications on admission'],
  allergies:['allergies','allergy','drug allergies'],
+ imm:['immunizations','immunization','immunization history','immunisations','vaccines','vaccinations','vaccination history','demographics','patient demographics','patient information','contact information','contact info','address'],
  fam:['family history','family hx','fhx','fh'],vit:['vitals','vital signs','vitals on admission','vitals at presentation'],ros:['review of systems','ros'],surg:['surgical history','past surgical history','psh','pshx'],
  social:['social history','social hx','sh','shx','social'],func:['functional status','function','baseline function','functional history','baseline'],
  exam:['physical exam','physical examination','exam','examination','objective','pe','on examination'],
@@ -970,23 +970,59 @@ function medSectionOf(t){const m=String(t||'').replace(/\*{2}|__/g,'').trim().ma
 /* existing saved row that is really a lab line / count header (e.g. "Hemoglobin:", "Sodium Level", "PRN: (4)") */
 function isNonMedEntry(m){const n=String(m&&m.name||'').trim();if(!n)return false;
   const all=[m.name,m.dose,m.route,m.freq].filter(Boolean).join(', ');
-  return isNonMedLine(n)||isNonMedLine(all)||(LAB_UNIT_RE.test(all)&&!/\b(?:tab|cap|puff|inj|infusion)/i.test(n));}
+  return isNonMedLine(n)||isNonMedLine(all)||!!medDeny(m)||(LAB_UNIT_RE.test(all)&&!/\b(?:tab|cap|puff|inj|infusion)/i.test(n));}
 /* one-click cleanup / migration for saved patients; returns the number of rows removed */
 function removeNonMedEntries(p){const ms=(p&&p.admission&&p.admission.meds)||[];const keep=ms.filter(m=>!isNonMedEntry(m));const n=ms.length-keep.length;if(n)p.admission.meds=keep;return n;}
 function cleanNonMeds(){const p=curP();const n=removeNonMedEntries(p);if(n){save();renderMain();}toast(n?`${n} non-medication / lab entr${n===1?'y':'ies'} removed.`:'No lab or non-medication entries found.');}
-function parseMeds(text,opt){const out=[];let group='',sec='';const bare=!!(opt&&opt.bare);   // bare: a short line with no dose is a drug name (used by Paste meds)
+/* ---- Non-medication guard for every medication importer (admission summary, Add medications box, Paste meds on a problem, Extract meds) ----
+   1) SKIPHDR lines (Immunizations, Demographics, Contact / Address, Allergies, History ...) close the medication block: everything after them is skipped until a medication header ("Home Medications", "PRN: (4)", ...) reopens it.
+   2) medDeny(): PHN / DOB / Phone / MRN / address / postal code / "SURNAME, Given" name lines, "Vaccine Date Status", "No qualifying data available" and vaccine / toxoid rows are never medications
+      (a vaccine row is allowed only with a real dose + route / frequency).
+   3) medSignal(): a row is auto-added only with a known drug / salt / formulation name, or a dose with a unit. Anything else goes to out.skipped, shown in the collapsible "Skipped / non-med lines" preview
+      (MEDSKIP, in memory only: never saved or exported, because it can contain patient identifiers). Rules are unverified decision support. */
+const SKIPHDR=/^(?:(?:immuni[sz]ations?|vaccin\w+|demographics?|patient (?:information|info|demographics|details)|contacts?(?:\s+(?:information|info))?|addresses|address|allerg\w*|adverse (?:drug )?reactions?|(?:past\s+)?(?:medical|surgical|social|family)\s+history|problem list|immuni[sz]ation\s+(?:history|records?))(?:\s+(?:history|records?|list|status|date status|information|info|details|summary))?\s*(?:\(\d+\))?\s*:?\s*|(?:allerg\w*|immuni[sz]ations?|vaccin\w+|demographics?|address|contact)\s*[:\-]\s*\S.*)$/i;
+const MED_DENY=[[/^\s*(?:patient\s+)?(?:name|phn|dob|date of birth|mrn|phone|tel(?:ephone)?|fax|cell|address|email|sex|gender|age|postal(?:\s+code)?|city|province|health card)\s*[:#]/i,'identifier / demographics line'],
+ [/\b(?:PHN|DOB|MRN)\s*[:#]/i,'identifier'],[/(?:\+?1[\s.-]?)?\(?\b\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}\b/,'phone number'],[/\b[A-Za-z]\d[A-Za-z][\s-]?\d[A-Za-z]\d\b/,'postal code'],
+ [/^\s*(?:#?\d{1,5}[A-Za-z]?(?:\s*-\s*\d{1,5})?)\s+[A-Za-z0-9.'\- ]{2,40}\b(?:st|street|ave|avenue|rd|road|dr|drive|blvd|boulevard|way|lane|ln|cres|crescent|pl|place|ct|court|terr|terrace|hwy|highway|trail|close|circle)\b\.?(?:\s|,|$)/i,'street address'],
+ [/vaccine date status|date status|no qualifying data|qualifying data available|immuni[sz]ation(?:s| history| record)?\b|vaccination/i,'immunization / status line'],
+ [/^\s*[A-Z][A-Za-z'’\-]+,\s*[A-Z][A-Za-z'’\-]+(?:\s+[A-Z][A-Za-z'’\-]*\.?)?\s*$/,'patient name']];
+const MED_UNITS='mg|mcg|µg|ug|g|units?|iu|ml|mmol|meq|%|puffs?|tabs?|tablets?|caps?|capsules?|drops?|patch(?:es)?|sprays?|inhalations?';
+const DRUG_RE=new RegExp('(?:pril|sartan|olol|dipine|statin|prazole|tidine|zosin|terol|tropium|solone|sone|actone|semide|thiazide|formin|gliptin|gliflozin|glutide|gliclazide|glyburide|parin|xaban|gatran|farin|grel|cillin|cef\\w+|mycin|floxacin|cycline|oxetine|pram|triptyline|zepam|zolam|peridol|oxacin|caine|codone|morphone|morphine|codeine|fentanyl|tramadol|gabapentin|pregabalin|thyroxine|insulin|aspirin|\\bASA\\b|acetaminophen|paracetamol|ibuprofen|naproxen|celecoxib|diclofenac|ketorolac|digoxin|amiodarone|nitroglycerin|isosorbide|hydralazine|clonidine|baclofen|tizanidine|ondansetron|metoclopramide|domperidone|dimenhydrinate|loperamide|senn?a|sennosides|docusate|lactulose|polyethylene glycol|bisacodyl|psyllium|alginic acid|magnesium|calcium|vitamin|cholecalciferol|ergocalciferol|folic acid|folate|thiamine|cyanocobalamin|ferrous|\\biron\\b|potassium|bicarbonate|allopurinol|colchicine|febuxostat|tamsulosin|finasteride|oxybutynin|donepezil|memantine|levodopa|carbidopa|ropinirole|pramipexole|lithium|valpro|carbamazepine|phenytoin|lamotrigine|levetiracetam|topiramate|mirtazapine|trazodone|bupropion|venlafaxine|duloxetine|sertraline|citalopram|fluoxetine|quetiapine|olanzapine|risperidone|haloperidol|prednis|dexamethasone|hydrocortisone|methotrexate|hydroxychloroquine|azathioprine|tacrolimus|mycophenolate|cyclosporine|salbutamol|albuterol|ipratropium|fluticasone|budesonide|montelukast|loratadine|cetirizine|diphenhydramine|melatonin|zopiclone|furosemide|warfarin|heparin|enoxaparin|metformin|ezetimibe|clopidogrel|ticagrelor|sacubitril|apixaban|rivaroxaban|dabigatran|acetylcysteine|nystatin|mupirocin|eye drops|ointment|cream|inhaler|suppository)','i');
+function medStructured(o){const d=[o.dose,o.name].join(' ');return new RegExp('\\d(?:\\.\\d+)?\\s*(?:'+MED_UNITS+')\\b','i').test(d);}
+/* -> '' when the row may be a medication, else the reason it is not (denylist only: used for cleaning saved rows too) */
+function medDeny(o){const txt=[o.name,o.dose,o.route,o.freq].filter(Boolean).join(' ').replace(/\*{2}|__/g,'').trim();if(!txt)return 'empty';
+  const n=String(o.name||'').trim();
+  if(DRUG_RE.test(n)&&!/^\s*(?:phn|dob|phone|name|address)\b/i.test(n)&&!/\b(?:vaccine|toxoids?|immuni[sz]ation)\b/i.test(n))return '';
+  const structured=medStructured(o)&&(o.route||o.freq||/\b(?:po|iv|im|sc|sq|sl|pr|inh|topical|oral|daily|bid|tid|qid|qhs|prn|q\d+h|once|weekly)\b/i.test(txt));
+  if(/\b(?:vaccine|vaccin\w*|toxoids?|immuni[sz]\w*)\b/i.test(txt)&&!structured)return 'vaccine / immunization entry';
+  for(const [re,why] of MED_DENY){if(re.test(txt)||re.test(n))return why;}return '';}
+function medSignal(o){const n=String(o.name||'').trim();return DRUG_RE.test(n)||medClass(n).length>0||(medStructured(o)&&(!!o.dose||!!o.freq||!!o.route));}
+function medVerdict(o){const d=medDeny(o);if(d)return d;if(!medSignal(o))return 'no medication signal (unknown name, no dose / route / frequency)';return '';}
+/* in-memory only: lines the importers refused, per patient, for the collapsible preview */
+const MEDSKIP={pid:null,lines:[]};
+function medSkipSet(p,arr){MEDSKIP.pid=p&&p.id;MEDSKIP.lines=(arr||[]).slice(0,60);}
+function medSkipHtml(p){if(!p||MEDSKIP.pid!==p.id||!MEDSKIP.lines.length)return '';
+  return `<details class="no-print medskip" style="margin:6px 0"><summary><b>Skipped / non-med lines (${MEDSKIP.lines.length})</b> <span class="mut">— not added to the list or the discharge reconciliation; shown only here and never saved</span></summary>`
+   +MEDSKIP.lines.map((x,i)=>`<div class="row" style="gap:6px"><span class="mut" style="flex:1;overflow-wrap:anywhere">${esc(String(x.line).slice(0,120))} <i>(${esc(x.reason)})</i></span>${x.addable===false?'':`<button type="button" class="sm" onclick="medSkipAdd(${i})" title="This really is a medication: add it by name">Add as med</button>`}</div>`).join('')
+   +`<button type="button" class="sm" onclick="MEDSKIP.lines=[];renderMain()">Dismiss</button></details>`;}
+function medSkipAdd(i){const p=curP(),x=MEDSKIP.lines[i];if(!p||!x)return;const ms=p.admission.meds,g=(ms.find(q=>isHomeG(q.group))||{}).group||'Home';
+  const o={name:String(x.line).trim(),dose:'',route:'',freq:'',prn:false,group:g,cls:medClass(x.line),dc:'Continue',added:true};if(!medOnList(ms,o))ms.push(o);MEDSKIP.lines.splice(i,1);save();renderMain();}
+function parseMeds(text,opt){const out=[];out.skipped=[];let group='',sec='',skip='';const bare=!!(opt&&opt.bare);   // bare: a short line with no dose is a drug name (used by Paste meds)
   const SPLIT=/(?<!\d)\s+(?!(?:mL|mg|mcg|g|L|units?|mmol|mEq|oral|tablets?|capsules?|caplets?|injectable|injection|solution|suspension|syrup|elixir|liquid|cream|ointment|gel|patch|powder|inhaler|spray|drops|suppository|extended|delayed|release|chewable|disintegrating|film)\b)(?=(?:[a-z]|[A-Z]{2,}[a-z])[A-Za-z\-]*(?:\s[a-zA-Z][A-Za-z\-]+){0,3}\s*(?:\([^)]*\))?\s*,\s*[<>]?[\d.]+)/;
-  const glue=arr=>{const o=[];let carry='';arr.forEach(f=>{const g=f.match(MEDGROUP);const body=g?f.slice(g[0].length):f;
-      if(/^[a-z][A-Za-z\-]*$/.test(body.trim())){carry+=(g?g[0]:'')+body.trim()+' ';return;}o.push(carry+f);carry='';});if(carry)o.push(carry.trim());
+  const glue=arr=>{const o=[];let carry='';arr.forEach((f,fi)=>{const g=f.match(MEDGROUP);const body=g?f.slice(g[0].length):f;
+      if(/^[a-z][A-Za-z\-]*$/.test(body.trim())||(!g&&!carry&&fi<arr.length-1&&/^[A-Z][a-z][a-z\-]*$/.test(body.trim().replace(/^[-–—•·▪◦*\s]+/,''))&&/^[a-z]/.test(arr[fi+1]))){carry+=(g?g[0]:'')+body.trim()+' ';return;}o.push(carry+f);carry='';});if(carry)o.push(carry.trim());
       return o.map(x=>{const g=x.match(/^(.*?)\b(Inpatient|Home|Prescriptions?|Documented|Outpatient)\s+(.*)$/);return g&&!g[1].trim()?x:x;});};
+  const emit=o=>{const why=medVerdict(o);if(why){out.skipped.push({line:[o.name,o.dose,o.route,o.freq].filter(Boolean).join(', '),reason:why});return;}out.push(o);};
   String(text||'').split(/\r?\n/).map(l=>l.replace(/(\d),(\d{3})(?!\d)/g,'$1$2')).forEach(line=>glue(line.split(SPLIT)).forEach(e=>{const e0=e.replace(/\*{2}|__/g,'');e=e0.replace(/^\s*(?:[-–—•·▪◦*]+\s*|\d{1,2}[.)]\s+)+/,'').trim();const bullet=e.length<e0.trim().length;if(!e)return;
+    if(skip){if(medSectionOf(e)||COUNT_HDR_RE.test(e)||medHdr(e)!==null)skip='';else{out.skipped.push({line:e,reason:'outside a medication block ('+skip+')',addable:false});return;}}
+    {const sh=e.match(SKIPHDR);if(sh&&!/^(?:home|inpatient|prn|scheduled)\b/i.test(e)){skip=e.replace(/[:\-].*$/,'').trim().slice(0,30)||'section';out.skipped.push({line:e,reason:'section header: '+skip,addable:false});return;}}
     {const ns=medSectionOf(e);if(ns){sec=ns;group=ns;out.sections=true;return;}   // Home / BPMH header -> home meds until an Inpatient header; Inpatient header -> inpatient meds
      const ch=e.match(COUNT_HDR_RE);if(ch){if(ch[1]&&!sec)group=ch[1].replace(/\b\w/g,c=>c.toUpperCase());return;}   // "PRN: (4)" / "SCHEDULED (9)": count header, not a drug, and it never switches Home / Inpatient
      if(isNonMedLine(e))return;}   // leading indent / - * • 1. markers
     if(!MEDGROUP.test(e)){const h=medHdr(e);if(h!==null&&(/\(/.test(e)||!/^(?:medications?|meds|medication list)\s*:?$/i.test(e))){   // "BPMH:", "Current Medications:", "Pre-admission Medications (BPMH):" are headings, not drugs
       if(/^(?:bpmh|best possible|pre-?\s?admission|prior)/i.test(e))group='Home';if(h&&/\d\s*(?:mg|mcg|g|units?|mL|%)/i.test(h))e=h;else return;}}
     const g=e.match(MEDGROUP);if(g){if(sec&&/^(?:PRN medications|Scheduled|Continuous|Continued|Discontinued)$/i.test(g[1]))group=sec;else{group=g[1];if(/^(?:Home|Prescriptions?|Documented|Outpatient)$/i.test(g[1]))sec='Home';else if(/^Inpatient$/i.test(g[1]))sec='Inpatient';}e=e.slice(g[0].length).trim();if(/^(medications?|meds|medication list|list)\s*(?:\([^)]*\))?\s*:?$/i.test(e))return;}if(!e||NOTMED.test(e))return;
-    if(!/\d/.test(e)&&!/,/.test(e)){if((bullet||sec||bare)&&!/:$/.test(e)&&e.length<60&&!MED_STATUS_RE.test(e)){out.push({name:e,dose:'',route:'',freq:'',prn:false,group,cls:medClass(e),dc:'Continue'});return;}if(e.length<40&&!/[a-z]{3,}\s+[a-z]{3,}\s+[a-z]{3,}/.test(e))group=e.replace(/:$/,'');else if(e.length<60)out.push({name:e,dose:'',route:'',freq:'',prn:false,group,cls:medClass(e),dc:'Continue'});return;}
+    if(!/\d/.test(e)&&!/,/.test(e)){if((bullet||sec||bare)&&!/:$/.test(e)&&e.length<60&&!MED_STATUS_RE.test(e)){emit({name:e,dose:'',route:'',freq:'',prn:false,group,cls:medClass(e),dc:'Continue'});return;}if(e.length<40&&!/[a-z]{3,}\s+[a-z]{3,}\s+[a-z]{3,}/.test(e))group=e.replace(/:$/,'');else if(e.length<60)emit({name:e,dose:'',route:'',freq:'',prn:false,group,cls:medClass(e),dc:'Continue'});return;}
     e=e.replace(/(\d),(\d{3})(?!\d)/g,'$1$2'); // 1,500 mg -> 1500 mg
     /* trailing clinical comments "(discontinue in acute stroke)", "(currently HELD ...)" come off before dose / route / frequency are read; kept as m.note, with m.flags ['held','discontinue'].
        A "(BID)" / "(PO)" style bracket is a frequency or route, so it stays. */
@@ -995,7 +1031,7 @@ function parseMeds(text,opt){const out=[];let group='',sec='';const bare=!!(opt&
     const parts=[];{let d=0,cur='';for(const ch of e){if(ch==='(')d++;if(ch===')')d=Math.max(0,d-1);if(ch===','&&!d){parts.push(cur.trim());cur='';}else cur+=ch;}parts.push(cur.trim());} // commas inside (...) stay in the name
     let name=parts[0],dose=parts[1]||'',route=parts[2]||'',freq=parts.slice(3).join(', ');
     if(parts.length===1){const m=e.match(/^(.+?)\s+([<>]?[\d.]+(?:\s*[-–]\s*[\d.]+)?\s*(?:mg|mcg|g|units?|IntUnit|mL|mmol|mEq|%|puffs?|tabs?|drops?)\b)\s*(.*)$/i);if(m){name=m[1];dose=m[2];freq=m[3];const r=medRouteSplit(freq);if(r){route=r[0];freq=r[1];}}}
-    const o={name:name.trim(),dose:dose.trim(),route:route.trim(),freq:freq.trim(),prn:/\bPRN\b/i.test(eFull),group,cls:medClass(name),dc:'Continue'};if(note){o.note=note;if(flags.length)o.flags=flags;}out.push(o);}));
+    const o={name:name.trim(),dose:dose.trim(),route:route.trim(),freq:freq.trim(),prn:/\bPRN\b/i.test(eFull),group,cls:medClass(name),dc:'Continue'};if(note){o.note=note;if(flags.length)o.flags=flags;}emit(o);}));
   return out;}
 /* ---- lab parser (Cerner "Event Name  Result  Date/Time" rows, and similar) ---- */
 let LAB_SEX='';let LAB_CTX=null;function labCtx(p){LAB_SEX=(p&&p.sex)||'';LAB_CTX=p&&p.admitDate?{lo:addDays(p.admitDate,-7),hi:addDays(todayStr(),1)}:null;}
@@ -1767,7 +1803,7 @@ function parseNote(text,opts){
   /* a free-text note with no recognised headings (e.g. a Hospital at Home update) used to come back as "HPI: <raw prose>": make B.V.S.H.B. bullets instead (js/bvshb-summary.js); the raw note itself stays in p.admission.raw */
   if(window.BVSHB&&!['hpi','pmhx','meds','inv','cc','pl'].some(k=>(sec[k]||[]).some(x=>String(x).trim()))){const bv=BVSHB.summarize(all);if(bv.text){summary=bv.text;if(bv.oneLiner)oneLiner=trunc(bv.oneLiner,350);}}
   if(window.SOAP&&SOAP.tagPoa)problems.forEach(x=>{if(x&&x.text)x.text=SOAP.tagPoa(x.text);});   // CIHI: admission / baseline abnormalities carry [POA - Type 1]
-  return {age,sex,code,oneLiner,summary,problems,abx,meds,labs,allergies:trunc(j('allergies'),150),allergyNeg:allergyIsNegative(j('allergies')),cc:trunc(j('cc'),150),found:Object.keys(sec).filter(k=>k!=='pre'&&sec[k].length)};
+  return {age,sex,code,oneLiner,summary,problems,abx,meds,medSkipped:meds.skipped||[],labs,allergies:trunc(j('allergies'),150),allergyNeg:allergyIsNegative(j('allergies')),cc:trunc(j('cc'),150),found:Object.keys(sec).filter(k=>k!=='pre'&&sec[k].length)};
 }
 
 /* ============ actions ============ */
@@ -1856,6 +1892,7 @@ function summarizeAdmission(){const p=curP();labCtx(p);const raw=p.admission.raw
   p.basics=p.basics||{};if(!p.basics.isolation&&typeof BS!=='undefined'&&BS.isolation){const iso=BS.isolation(raw);if(iso)p.basics.isolation=iso;}
   if(!String(p.basics.contacts||'').trim()){const cl=raw.split(/\r?\n/).filter(l=>/\b(?:emergency contact|next of kin|NOK|SDM|substitute decision)\b/i.test(l)&&PHONE_RE.test(l));if(cl.length){try{const cs=parseContacts(cl.slice(0,3).join('\n'));if(cs.length)p.basics.contacts=cs.map(c=>c.line).join('\n');}catch(e){}}}
   const mm=applyMOST(p,raw);if(!p.basics.code&&r.code)p.basics.code=r.code;if(!p.basics.allergies&&r.allergies)p.basics.allergies=r.allergies;
+  medSkipSet(p,r.medSkipped);
   if(r.meds.length){const old=p.admission.meds||[],mine=old.filter(m=>m.added||m.src);p.admission.meds=r.meds.concat(mine.filter(m=>!medOnList(r.meds,m)));
     p.admission.meds.forEach(m=>{if(m.isKeyMed)return;const k=old.find(o=>o.isKeyMed&&o!==m&&medKeys(o.name).size&&[...medKeys(o.name)].some(q=>medKeys(m.name).has(q))&&(isHomeG(o.group)===isHomeG(m.group)));if(k)m.isKeyMed=true;});}   /* pins survive re-reading the admission note */const nl=mergeLabs(p,r.labs);applyVTE(p,raw);const ab=abxFromOrders(p);if(ab.length)setTimeout(()=>toast('Antibiotics recorded from the orders: '+ab.join(', ')),2600);
   const reps=imagingFromNote(raw);let ni=0;p.imaging=p.imaging||[];reps.forEach(x=>{const k=(x.date+'|'+x.impression.slice(0,80)).toLowerCase();if(!p.imaging.some(y=>(y.date+'|'+(y.impression||'').slice(0,80)).toLowerCase()===k)){p.imaging.push(x);ni++;}});
@@ -1870,8 +1907,8 @@ function medOnList(ms,x){const norm=d=>String(d||'').toLowerCase().replace(/\s+/
    same home/inpatient side) is skipped. */
 function parseMedsBox(){const p=curP();const as=p.admission.medsAs||'Home';
   const nchk=(String(p.admission.medsRaw||'').match(/⚠check/g)||[]).length;if(nchk){toast(`${nchk} line${nchk>1?'s are':' is'} marked ⚠check — fix the drug name/dose against the screenshot and delete the mark, then press Add medications.`);const ta=document.querySelector('[data-b="admission.medsRaw"]');if(ta){ta.focus();const i=ta.value.indexOf('⚠check');if(i>=0)ta.setSelectionRange(i,i+6);}return;}
-  const m=parseMeds(p.admission.medsRaw);
-  if(!m.length){toast('No medications found in the pasted text.');return;}
+  const m=parseMeds(p.admission.medsRaw);medSkipSet(p,m.skipped);
+  if(!m.length){renderMain();toast(m.skipped.length?'No medications found: '+m.skipped.length+' non-med line(s) skipped (see the Skipped preview).':'No medications found in the pasted text.');return;}
   const ms=p.admission.meds;const homeName=(ms.find(x=>isHomeG(x.group))||{}).group||'Home',inptName=(ms.find(x=>x.group&&isInptG(x.group)&&!isHomeG(x.group))||{}).group||'Inpatient';
   m.forEach(x=>{if(m.sections&&x.group&&(isHomeG(x.group)||/^inpatient/i.test(x.group))){x.group=isHomeG(x.group)?homeName:inptName;return;}   // headings in the paste decide Home vs Inpatient
     if(as==='Home')x.group=homeName;else if(as==='Inpatient')x.group=inptName;else if(!x.group)x.group=homeName;});
@@ -2499,7 +2536,7 @@ meds(p){tidyMeds(p);const ms=p.admission.meds;
       :'<div class="mut">No medications listed. Press Summarize admission on the Admission tab, or paste a med list below.</div>'))
   +(noBpmh?`<div class="mcmp"><b>No home med list in the admission note</b> <span class="mut">— BPMH not completed / no home meds documented. Load the PharmaNet record below and use “+ Add to home list”.</span></div>`:'')
   +pnSection(p)
-  +sec('Add medications (paste)',`<div class="actions" style="margin-bottom:6px"><button class="pri" type="button" onclick="mxOpen()" title="Read the admission note, summary and one-liner for medications, review them, then add or update the list">Extract meds from note</button><span class="mut">Reads the Admission tab text; you review every row before anything is added.</span></div><textarea data-b="admission.medsRaw" rows="5" placeholder="Paste home meds or inpatient meds (PowerChart Medications, med rec, BPMH, a typed list…) — choose which below">${esc(p.admission.medsRaw)}</textarea><div class="actions"><label class="mut" style="display:flex;align-items:center;gap:6px">These are <select onchange="curP().admission.medsAs=this.value;save()">${[['Home','Home meds'],['Inpatient','Inpatient meds'],['auto','Use the headings in the paste']].map(([v,t])=>`<option value="${v}" ${(p.admission.medsAs||'Home')===v?'selected':''}>${t}</option>`).join('')}</select></label><button class="pri" onclick="parseMedsBox()">Add medications</button><button onclick="document.getElementById('medShotFile').click()">📷 Read a screenshot</button><input type="file" id="medShotFile" accept="image/*" multiple style="display:none" onchange="medShotFiles(this.files);this.value=''"><span class="mut">Adds to the list above — nothing is deleted. Meds already on the list are skipped.</span></div>
+  +sec('Add medications (paste)',medSkipHtml(p)+`<div class="actions" style="margin-bottom:6px"><button class="pri" type="button" onclick="mxOpen()" title="Read the admission note, summary and one-liner for medications, review them, then add or update the list">Extract meds from note</button><span class="mut">Reads the Admission tab text; you review every row before anything is added.</span></div><textarea data-b="admission.medsRaw" rows="5" placeholder="Paste home meds or inpatient meds (PowerChart Medications, med rec, BPMH, a typed list…) — choose which below">${esc(p.admission.medsRaw)}</textarea><div class="actions"><label class="mut" style="display:flex;align-items:center;gap:6px">These are <select onchange="curP().admission.medsAs=this.value;save()">${[['Home','Home meds'],['Inpatient','Inpatient meds'],['auto','Use the headings in the paste']].map(([v,t])=>`<option value="${v}" ${(p.admission.medsAs||'Home')===v?'selected':''}>${t}</option>`).join('')}</select></label><button class="pri" onclick="parseMedsBox()">Add medications</button><button onclick="document.getElementById('medShotFile').click()">📷 Read a screenshot</button><input type="file" id="medShotFile" accept="image/*" multiple style="display:none" onchange="medShotFiles(this.files);this.value=''"><span class="mut">Adds to the list above — nothing is deleted. Meds already on the list are skipped.</span></div>
      <div tabindex="0" title="Click here, then press Ctrl+V" class="mut" style="border:2px dashed var(--line);border-radius:8px;padding:12px;text-align:center;margin-top:8px" ondragover="event.preventDefault()" ondrop="event.preventDefault();medShotFiles(event.dataTransfer.files)">📷 Or press <b>Ctrl+V</b> on this tab to paste a medication screenshot (PowerChart Medications / MAR, med rec, BPMH or a note), or drop image files here. It's read in this browser and nothing is sent anywhere. The text goes into the box above — <b>check every drug name and dose against the screenshot</b> (lines the reader was unsure of are marked ⚠check) before pressing <b>Add medications</b>.</div>`,true);
 },
 labs(p){if(p.labs.reduce((c,l)=>c+(labApplyFlag(l,p.sex)?1:0),0))save();   /* flag older unflagged labs too (same helper as the paste path) */
