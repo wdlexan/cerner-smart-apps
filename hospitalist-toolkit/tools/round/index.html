@@ -2292,7 +2292,7 @@ function renderMain(){
   try{if(p.labs.reduce((n,l)=>n+(labApplyFlag(l,p.sex)?1:0),0))save();}catch(e){}   /* flag unflagged labs from the reference ranges BEFORE the Labs (N abnormal) tab label is counted */
   const c=counts(p);const hd=p.admitDate?diff(p.admitDate,todayStr())+1:null;
   const tabs=[['admission','Admission'],['meds',`Meds${p.admission.meds.length?' ('+p.admission.meds.length+')':''}`],['labs',labsTabLabel(p,labGroups(p).filter(x=>isAbn(x.latest)).length)],['imaging',`Imaging${(p.imaging||[]).length?' ('+p.imaging.length+')':''}`],['consults',window.CT?CT.tabLabel(p):'Consults'],['basics','Basics'],['notes',`Daily notes${p.notes.length?' ('+p.notes.length+')':''}`],['problems',`Problems${(p.admission.problems||[]).length?' ('+probActive(p)+')':''}`],['watch',`Watch for${p.watch.length?' ('+p.watch.length+')':''}`],['tasks',`To-do${c.openTasks?' ('+c.openTasks+')':''}`],
-    ['pmhx',`PMHx${pmhxList(p).length?' ('+pmhxList(p).length+')':''}`],['pending',`Tests to review${c.pend?' ('+c.pend+')':''}`],['abx',`Antibiotics${c.abxA.length?' ('+c.abxA.length+')':''}`],['discharge','Discharge'+barrierTag(p)],['rt',rtTabLabel(p)],['physio',physioTabLabel(p)],['summary','One-Page Summary'],['handover','Handover'+(p.handoverImport?' ✓':'')]].sort((a,b)=>PT_TAB_ORDER.indexOf(a[0])-PT_TAB_ORDER.indexOf(b[0]));
+    ['pmhx',`PMHx${pmhxList(p).length?' ('+pmhxList(p).length+')':''}`],['pending',`Tests to review${c.pend?' ('+c.pend+')':''}`],['abx',`Antibiotics${c.abxA.length?' ('+c.abxA.length+')':''}`],['discharge','Discharge'+barrierTag(p)],['fu','F/U'+fuTabN(p)],['rt',rtTabLabel(p)],['physio',physioTabLabel(p)],['summary','One-Page Summary'],['handover','Handover'+(p.handoverImport?' ✓':'')]].sort((a,b)=>PT_TAB_ORDER.indexOf(a[0])-PT_TAB_ORDER.indexOf(b[0]));
   M.innerHTML=`<div id="frmBanner">${frmBanner(p)}</div><div id="hpBanner">${hpBanner(p)}</div><div class="card"><div class="phead">
      ${B('room',p.room,'Room','text','','size="7" data-side="1"')} ${B('name',p.name,'Name','text','','size="18" data-side="1"')}
      ${B('mrn',p.mrn,'MRN','text','','size="10"')} ${B('age',p.age,'Age','text','','size="3"')}
@@ -2549,7 +2549,7 @@ watch(p){const conds=detectConds(p);
   +sec('Suggestions for this patient',conds.length?conds.map(c=>`<div style="margin-bottom:8px"><b>${esc(c.label)}</b><div class="chips" style="margin-top:3px">${c.watch.map((w,j)=>`<button class="chip" title="${esc(w[1])}" onclick="addSuggestion('watch','${c.id}',${j})">+ ${esc(w[0])}</button>`).join('')}</div></div>`).join(''):'<div class="mut">No conditions recognized from the admission, problems or notes yet.</div>');
 },
 discharge(p){const conds=detectConds(p);const pend=p.pending.filter(x=>x.status!=='Reviewed');
-  return barrierCard(p)+fuCard(p)+sec('Course by problem (from the Problems tab)',`<div class="mut">${probActive(p)} active, ${(p.admission.problems||[]).filter(x=>x.text&&x.status==='Resolved').length} resolved. The discharge summary lists active and resolved problems apart, each with its plan and dated course. <button class="sm" onclick="setTab('problems')">Open Problems</button></div>`)
+  return barrierCard(p)+sec('Course by problem (from the Problems tab)',`<div class="mut">${probActive(p)} active, ${(p.admission.problems||[]).filter(x=>x.text&&x.status==='Resolved').length} resolved. The discharge summary lists active and resolved problems apart, each with its plan and dated course. <button class="sm" onclick="setTab('problems')">Open Problems</button></div>`)
   +sec('Discharge plan',`<div class="grid2"><label class="f">Discharge Date <span class="mut">(set in the Discharge Date card at the top)</span><span>${p.discharge.edd?esc(fmt(p.discharge.edd)):'not set'}</span></label>
       <label class="f">Going to<select data-b="discharge.dispo">${opt([['','Not decided'],'Home','Home with home care','Assisted living','Long-term care','Rehab / GR','Transitional care','Hospice','Other hospital','Other'],p.discharge.dispo)}</select></label>
       <label class="f">Discharge diagnosis ${B('discharge.diagnosis',p.discharge.diagnosis,'Main diagnosis')}</label></div>`)
@@ -2950,9 +2950,9 @@ document.addEventListener('toggle',e=>{const d=e.target;if(d&&d.dataset&&d.datas
 (function(){const w=(k,f)=>{const o=VIEWS[k];VIEWS[k]=function(p){return f(o,p);};};
   w('watch',(o,p)=>fnCard(p)+fallCard(p)+bsWatchCard(p)+nudgeCards(p)+o(p));w('pending',(o,p)=>loopChips(p)+o(p));w('basics',(o,p)=>readinessBar(p)+fallRow(p)+bsCard(p)+o(p)+gocSection(p));w('problems',(o,p)=>o(p)+scoresSection(p));})();
 /* ---- Physio / Mobility tab (logic: ../../js/physio-tracker.js, window.PT; state on p.physio, saved with the patient and in the JSON export) ---- */
-const PT_TAB_ORDER=['notes','problems','meds','abx','admission','basics','summary','pmhx','labs','imaging','rt','physio','consults','watch','tasks','pending','discharge','handover'];
+const PT_TAB_ORDER=['notes','problems','meds','abx','admission','basics','summary','pmhx','labs','imaging','rt','physio','consults','watch','tasks','pending','discharge','fu','handover'];
 const TAB_KEY=['notes','problems','meds','abx'];   /* bold, leftmost tabs */
-const TAB_ROW2=['rt','physio','consults','watch','tasks','pending','discharge'];   /* row 1 = clinical & notes, row 2 = allied, tasks & discharge; same tab keys and setTab() routing */
+const TAB_ROW2=['rt','physio','consults','watch','tasks','pending','discharge','fu'];   /* row 1 = clinical & notes, row 2 = allied, tasks & discharge; same tab keys and setTab() routing */
 
 /* ---- One-Page Summary tab (logic: ../../js/one-page-summary.js, window.OPS; collapsed state on p.summaryCollapsed, saved with the patient) ---- */
 function opsData(p){const labs=labGroups(p).map(x=>({text:labLine(x,false),abn:isAbn(x.latest)}));
@@ -3161,6 +3161,8 @@ const fuScan=p=>{const sc=FU.scan(p);if(srauHit(p,true)){sc.items=sc.items.filte
   const have=new Set(sc.items.map(x=>x.key));SRAU_FU.slice().reverse().forEach(t=>{const key=FU.norm(t);if(!have.has(key))sc.items.unshift({text:t,src:'SRAU',key});});}return sc;};
 /* the text shown: what you wrote once you have edited it, else a live scan of Problems, Daily notes, To-do and Physio */
 function fuEff(p){const d=p.discharge||{};if(!window.FU)return {edited:true,text:d.fuText||''};if(d.fuEdited===true||(d.fuText&&!d.fuAuto))return {edited:true,text:d.fuText||''};return {edited:false,text:FU.text(fuScan(p))};}
+function fuTabN(p){try{if(!window.FU)return '';const n=FU.count(fuEff(p).text);return n?' ('+n+')':'';}catch(e){return '';}}
+VIEWS.fu=function(p){p.discharge=p.discharge||{};return fuCard(p);};
 function fuTag(p){if(!window.FU)return '';const n=FU.count(fuEff(p).text);return n?` (${n} follow-up${n>1?'s':''})`:'';}
 function fuTouched(){const p=curP();if(!p||!window.FU)return;const d=p.discharge;if(d.fuEdited===true)return;d.fuEdited=true;d.fuAuto=FU.autoLines(fuScan(p));}
 function fuSet(p,text){const d=p.discharge;if(d.fuEdited!==true)d.fuAuto=FU.autoLines(fuScan(p));d.fuEdited=true;d.fuText=text;}
