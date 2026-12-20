@@ -27,6 +27,8 @@
     td.low input { background:#fff3b0; }
     tr.dc td { color:#8a96a3; } tr.dc td input { color:#8a96a3; }
     tr.off td { opacity:.45; }
+    tr.pot td { background:#fff8e1; } tr.pot td:first-child { box-shadow:inset 4px 0 0 #f0a500; } .potl { display:inline-block; font-size:9px; font-weight:700; background:#f0a500; color:#fff; border-radius:8px; padding:0 5px; }
+    th.potc, td.potc { width:34px; text-align:center; padding:2px; }
     .floor { font-weight:700; }
     .key { display:inline-block; width:12px; height:12px; background:#fff3b0; border:1px solid #e0c96a; vertical-align:-2px; margin-right:4px; }
     #thumbs img { max-height:70px; border:1px solid #dde3ea; border-radius:4px; margin-right:6px; }
@@ -259,9 +261,10 @@
     $("spare").parentElement.hidden = !!old;
     dxList = dxNb();
     const order = PList.group(rows).flatMap((g) => g.patients);
-    $("tbl").innerHTML = `<tr><th title="Put this patient in the Excel file">In</th>${COLS.map(([, h]) => `<th>${h}</th>`).join("")}<th></th></tr>` +
-      order.map((r) => { const i = rows.indexOf(r); return `<tr class="${r.discharged ? "dc" : ""} ${r.include ? "" : "off"}">
+    $("tbl").innerHTML = `<tr><th title="Put this patient in the Excel file">In</th><th class="potc" title="Potential patient: on the list but not confirmed. Highlighted, sent to the Rounding notebook as Potential and marked POTENTIAL in Excel">Pot.</th>${COLS.map(([, h]) => `<th>${h}</th>`).join("")}<th></th></tr>` +
+      order.map((r) => { const i = rows.indexOf(r); return `<tr class="${r.discharged ? "dc" : ""} ${r.include ? "" : "off"} ${r.potential && r.include ? "pot" : ""}">
         <td><input type="checkbox" data-inc="${i}" ${r.include ? "checked" : ""}>${inOld(r) ? '<div class="small muted" title="Already in your file: left as you typed it, only empty age/MRN/sex filled">in file</div>' : ""}</td>
+        <td class="potc"><input type="checkbox" data-pot="${i}" ${r.potential ? "checked" : ""} title="Potential patient">${r.potential && r.include ? '<div class="potl" title="Potential patient (not confirmed)">POTENTIAL</div>' : ""}</td>
         ${COLS.map(([k]) => `<td class="${(r.low || []).includes(LOWMAP[k] || k) ? "low" : ""} ${k === "floor" ? "floor" : ""}"><input data-i="${i}" data-k="${k}" value="${esc(r[k] == null ? "" : r[k])}" ${k === "age" || k === "los" || k === "sex" ? 'style="width:52px"' : ""}></td>`).join("")}
         <td style="white-space:nowrap">${dxCell(r, i)}<button class="ghost chart" data-open="${i}" title="Add MOST, allergy, gfr, issues, to do … from a note or chart screenshot">${r.open ? "▾" : "▸"} Chart info${filled(r) ? " ✓" + filled(r) : ""}</button>
           <button class="ghost" data-del="${i}" title="Remove" style="padding:2px 8px">✕</button></td></tr>${r.open ? detail(r, i) : ""}`; }).join("");
@@ -272,7 +275,8 @@
       r.low = (r.low || []).filter((f) => f !== (LOWMAP[k] || k));
       draw();
     }));
-    $("tbl").querySelectorAll("[data-inc]").forEach((x) => (x.onchange = () => { rows[+x.dataset.inc].include = x.checked; draw(); }));
+    $("tbl").querySelectorAll("[data-inc]").forEach((x) => (x.onchange = () => { const r = rows[+x.dataset.inc]; r.include = x.checked; if (!x.checked) r.potential = false; draw(); }));
+    $("tbl").querySelectorAll("[data-pot]").forEach((x) => (x.onchange = () => { const r = rows[+x.dataset.pot]; r.potential = x.checked; if (x.checked) r.include = true; draw(); }));
     $("tbl").querySelectorAll("[data-dxpill]").forEach((b) => (b.onclick = () => dxJump(+b.dataset.dxrow)));
     $("tbl").querySelectorAll("[data-del]").forEach((x) => (x.onclick = () => { rows.splice(+x.dataset.del, 1); draw(); }));
     $("tbl").querySelectorAll("[data-open]").forEach((x) => (x.onclick = () => { const r = rows[+x.dataset.open]; r.open = !r.open; draw(); if (r.open) { const t = document.querySelector(`[data-ctext="${x.dataset.open}"]`); if (t) t.focus(); } }));
@@ -383,9 +387,11 @@
       if (!pt) {
         pt = { id: Math.random().toString(36).slice(2, 9), name: r.name || "", room, mrn: r.mrn || "", age: r.age ? String(r.age) : "", sex: r.sex === "U" ? "" : (r.sex || ""),
                admitDate: admitOf(r) || iso(new Date()), reason: r.reason || "", status: "active", basics: { fp: r.pcp || "" } };
+        if (r.potential) pt.potential = true;
         S.patients.push(pt); add++;
       } else {
         if (room) pt.room = room; pt.status = "active";
+        if (r.potential === true) pt.potential = true; else if (r.potential === false && pt.potential) delete pt.potential; // Pot. ticked/unticked here is applied; typed notes are never touched
         ["mrn", "reason"].forEach((k) => { if (!pt[k] && r[k]) pt[k] = r[k]; });
         if (!pt.age && r.age) pt.age = String(r.age); if (!pt.sex && r.sex && r.sex !== "U") pt.sex = r.sex;
         if (!pt.admitDate && admitOf(r)) pt.admitDate = admitOf(r);
@@ -409,7 +415,7 @@
       if (!keep.length) throw new Error("no patients are ticked");
       const groups = PList.group(keep).map((g) => ({ floor: g.floor, patients: g.patients.map((r) => ({
         name: r.name, location: PList.roomOf(r.location), age: r.age, mrn: r.mrn, sex: r.sex === "U" ? "" : r.sex, admit: PList.admitText(r, taken), reason: r.reason,
-        fp: r.pcp ? "y" : r.hasPcpCol ? "n" : "", note: r.discharged ? "Discharged " + r.discharged : "", ...(r.c || {}) })) }));
+        fp: r.pcp ? "y" : r.hasPcpCol ? "n" : "", note: [r.potential ? "POTENTIAL" : "", r.discharged ? "Discharged " + r.discharged : ""].filter(Boolean).join(" · "), ...(r.c || {}) })) }));
       if (old) {
         const r = await PListXlsx.update(JSZip, old.buf.slice(0), groups, { type: "blob" });
         const a = document.createElement("a"); a.href = URL.createObjectURL(r.data); a.download = old.name;
