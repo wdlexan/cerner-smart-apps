@@ -34,9 +34,10 @@
       }
       var t = clean(ln); if (!t || !cur) return;
       if (cur === "issues") {
-        var n = t.match(/^(\d{1,2})[.)]\s*(.*)$/);
-        if (n) { issue = { n: Number(n[1]), text: clean(n[2]) }; r.issues.push(issue); }
-        else if (issue) issue.text += " " + unb(t);
+        var n = t.match(/^(\d{1,2})[.)]\s*(.*)$/), b = /^[-•·]\s+(.+):$/.exec(t);
+        if (b) { issue = { n: r.issues.length + 1, title: clean(b[1]), detail: "", text: clean(b[1]) + ":" }; r.issues.push(issue); }
+        else if (n) { issue = { n: Number(n[1]), text: clean(n[2]) }; r.issues.push(issue); }
+        else if (issue) { issue.text += " " + unb(t); if (issue.title !== undefined) issue.detail = clean(issue.detail + " " + unb(t)); }
         else r.issues.push((issue = { n: r.issues.length + 1, text: unb(t) }));
       } else if (cur === "dc") { r.followup.push(unb(t)); }
       else r[cur].push(unb(t));
@@ -69,7 +70,7 @@
   HI.format = function (h) {
     var b = function (a) { return (a && a.length ? a : ["[__]"]).map(function (x) { return "- " + x; }); };
     var o = ["Patient Overview & Course"].concat(b(h.overview), ["Current Status & Vitals"], b(h.status), ["Issues/Plan"]);
-    o = o.concat(h.issues && h.issues.length ? h.issues.map(function (i, k) { return (k + 1) + ". " + i.text; }) : ["1. [__]"]);
+    o = o.concat(h.issues && h.issues.length ? h.issues.reduce(function (a, i, k) { return a.concat(i.title !== undefined ? ["- " + i.title + ":"].concat(i.detail ? [i.detail] : []) : [(k + 1) + ". " + i.text]); }, []) : ["- [__]"]);
     o.push("Medication Changes"); o = o.concat(b(h.meds));
     o.push("Discharge & Follow-Up Plan (Target: " + (h.target || "TBD") + ")"); return o.concat(b(h.followup)).join("\n");
   };

@@ -3797,7 +3797,7 @@ function handoverText(p){const t=todayStr(),we=S.settings.weekEnd,b=p.basics,o=[
   if(vteRenalWarn(p))o.push('⚠ '+vteRenalWarn(p));const misc=[b.vte?'VTE: '+b.vte:'VTE: not addressed',b.mobility&&'Mobility: '+b.mobility+(b.mobilityNote?' ('+b.mobilityNote+')':''),b.diet&&'Diet: '+b.diet].filter(Boolean);o.push(misc.join(' | '));
   if(b.lines.length)o.push('Lines/tubes: '+b.lines.map(l=>`${l.type} day ${diff(l.inserted,t)+1}${l.plan?' ('+l.plan+')':''}`).join('; '));
   o2Lines(p).split('\n').filter(Boolean).forEach(x=>o.push(x));
-  const pr=p.admission.problems.filter(x=>x.status!=='Resolved');if(pr.length){o.push('Problems:');pr.forEach(x=>o.push(`- ${x.text}${x.plan?' — '+x.plan:''}${x.status!=='Active'?' ['+x.status+']':''}`));}
+  const pr=p.admission.problems.filter(x=>x.status!=='Resolved');if(pr.length){o.push('Problems:');pr.forEach(x=>{o.push(`- ${String(x.text||'').replace(/\*+/g,'').replace(/:+\s*$/,'')}${x.status!=='Active'?' ['+x.status+']':''}:`);if(x.plan)o.push(String(x.plan).replace(/\*+/g,'').replace(/\s*\n\s*/g,' ').trim());});}
   const cl=courseLines(p,3,400);if(cl.length){o.push('Recent course:');o.push(...cl);}
   const ab0=labGroups(p).filter(x=>isAbn(x.latest));if(ab0.length)o.push('Abnormal labs (latest): '+ab0.map(x=>labLine(x)).join('; '));
   const il=imagingLines(p,4,200);if(il.length){o.push('Imaging (latest):');o.push(...il);}

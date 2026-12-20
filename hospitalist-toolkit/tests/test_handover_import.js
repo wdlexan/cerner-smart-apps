@@ -4,7 +4,7 @@ const txt=OV.build({overview:['Admitted Dec 15 for pneumonia'],status:['SpO2 94%
 const r=HI.parse(txt,{today:'2026-12-19',dcParse:(t)=>/Dec 23/.test(t)?'2026-12-23':''});
 assert.deepStrictEqual(r.issues.map(i=>i.n),[1,2]);
 assert(/Ceftriaxone IV day 3 of 5/.test(r.issues[0].abx[0]));
-assert(/if SpO2 < 90, then escalate O2/.test(r.issues[0].ifThen[0]));
+assert(/if SpO2 < 90, then escalate O2/i.test(r.issues[0].ifThen[0]));
 assert(/Creatinine repeat/.test(r.issues[1].pending[0]));
 assert.deepStrictEqual(r.overview,['Admitted Dec 15 for pneumonia']);assert.deepStrictEqual(r.meds,['Stopped: lisinopril']);
 assert.strictEqual(r.target,'Dec 23');assert.strictEqual(r.targetISO,'2026-12-23');

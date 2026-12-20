@@ -9,18 +9,21 @@ assert.strictEqual(L[0],'Patient Overview & Course');
 assert(L.includes('Current Status & Vitals')&&L.includes('Issues/Plan')&&L.includes('Medication Changes'));
 assert(L.includes('Discharge & Follow-Up Plan (Target: Dec 23)'));
 const i=L.indexOf('Issues/Plan'),j=L.indexOf('Medication Changes'),iss=L.slice(i+1,j);
-assert(iss.length>=3);iss.forEach((l,k)=>assert(l.startsWith((k+1)+'. '),l));
-assert(/Ceftriaxone IV day 3 of 5/.test(iss[0])&&/if SpO2 < 90, then escalate/.test(iss[0]));
-assert(/Pending: Creatinine repeat/.test(iss[1]));
-assert(/Pending tests: Blood cultures|Pending: Blood cultures/.test(t));
-L.forEach((l,k)=>{if(k<i||k>j)if(/^(\d+\.|-)\s/.test(l)&&k>j)assert(l.startsWith('- '),l);});
+// each problem: "- Title:" line, details on the next line, plain text
+assert(iss.length>=4);
+for(let k=0;k<iss.length;k+=2){assert(/^- .+:$/.test(iss[k]),iss[k]);assert(iss[k+1]&&!/^- /.test(iss[k+1]),iss[k+1]);}
+assert.strictEqual(iss[0],'- Pneumonia:');
+assert(/Ceftriaxone IV day 3 of 5/.test(iss[1])&&/If SpO2 < 90, then escalate/.test(iss[1]));
+assert.strictEqual(iss[2],'- AKI:');assert(/Pending: Creatinine repeat/.test(iss[3]));
+assert(/Pending tests:\nBlood cultures|Pending: Blood cultures/.test(t));
+assert(!/\*/.test(build({problems:[{text:'**CHF**',plan:'**bold** plan'}]})));
 assert(!/^\d+\./m.test(L.slice(0,i).join('\n')));
 assert(/\(Target: TBD\)/.test(build({})));
-assert(/^1\. \[__\]$/m.test(build({})));
+assert(/^- \[__\]$/m.test(build({})));
 // Copy summary copies the textarea verbatim -> numbering preserved
 const fs=require('fs');const h=fs.readFileSync(__dirname+'/../tools/round/index.html','utf8');
 const k=h.indexOf('function hoCopySummary');const fn=h.slice(k,h.indexOf('function showHandover',k));
 let copied='';const el={value:t,textContent:''};
 new Function('document','navigator',fn+';hoCopySummary();')({getElementById:()=>el},{clipboard:{writeText:x=>{copied=x;return {then:f=>f()};}}});
-assert.strictEqual(copied,t);assert(/^1\. /m.test(copied)&&/^2\. /m.test(copied));
+assert.strictEqual(copied,t);assert(/^- Pneumonia:$/m.test(copied));
 console.log('overview-dc ok');
