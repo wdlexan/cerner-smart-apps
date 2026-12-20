@@ -204,7 +204,7 @@
      MRN / PHN matches the notebook patient, so another patient's values can never land in the note. A real Cerner chart is cached for 5 minutes (sessionStorage);
      the notebook copy is local and rebuilt on every sync, so it is read fresh. */
   window.TKFhirData = async function (nb) {
-    const none = { observations: [], meds: [], conditions: [], reports: [], practitioners: [], birthDate: "", phone: "", source: "none" };
+    const none = { observations: [], meds: [], orders: [], conditions: [], reports: [], practitioners: [], birthDate: "", phone: "", source: "none" };
     try {
       const client = window.CONSULT_CTX && window.CONSULT_CTX.client; if (!client || !client.patient || !nb) return none;
       const pid = String(client.patient.id || ""), local = /^pdfpt-nb-/.test(pid); let birthDate = "", pat0 = null;
@@ -222,9 +222,11 @@
       const CK = "tk-fhirdata:" + pid;
       if (!local) { try { const c = JSON.parse(sessionStorage.getItem(CK) || "null"); if (c && Date.now() - c.at < 5 * 60 * 1000) return c.data; } catch (e) {} }
       const get = async (u) => { try { const r = await client.request(u, { flat: true }); return Array.isArray(r) ? r : []; } catch (e) { return []; } };
-      const [vit, lab, mr, ms, cond] = await Promise.all([get("Observation?patient=" + pid + "&category=vital-signs&_count=100"), get("Observation?patient=" + pid + "&category=laboratory&_count=100"),
+      const [vit, lab, mr, ms, cond, sreq] = await Promise.all([get("Observation?patient=" + pid + "&category=vital-signs&_count=100"), get("Observation?patient=" + pid + "&category=laboratory&_count=100"),
         get("MedicationRequest?patient=" + pid + "&_count=100"), get("MedicationStatement?patient=" + pid + "&_count=100"),
-        get("Condition?patient=" + pid + "&category=problem-list-item&_count=100")]);
+        get("Condition?patient=" + pid + "&category=problem-list-item&_count=100"), get("ServiceRequest?patient=" + pid + "&_count=100")]);
+      // pending / active orders (labs, imaging, consults) for the Plan-vs-Chart Gap Detector (js/plan-gap.js); titles only
+      const orders = sreq.filter((o) => o && o.resourceType === "ServiceRequest").map((o) => ({ text: String((o.code && (o.code.text || ((o.code.coding || [])[0] || {}).display)) || (o.orderDetail || []).map((x) => x.text).join(" ") || "").trim(), status: o.status || "", category: ((o.category || [])[0] && ((o.category[0].text) || ((o.category[0].coding || [])[0] || {}).display)) || "", authoredOn: o.authoredOn || "" })).filter((o) => o.text);
       const observations = vit.concat(lab).filter((o) => o && o.valueQuantity && o.valueQuantity.value != null)
         .map((o) => ({ resourceType: "Observation", status: o.status, code: o.code, valueQuantity: o.valueQuantity, effectiveDateTime: o.effectiveDateTime, issued: o.issued }));
       const meds = mr.concat(ms).filter((m) => m && /^(active|intended)$/i.test(m.status || "active"))
@@ -266,7 +268,7 @@
         enc.forEach((e) => (e.participant || []).forEach((q) => { const ind = q.individual || {}; if (/^Practitioner/.test(ind.reference || "Practitioner")) addP(ind.display, ((q.type || [])[0] || {}).text || (((q.type || [])[0] || {}).coding || [{}])[0].display, "FHIR Encounter"); }));
         ct.forEach((c) => (c.participant || []).forEach((q) => { const m = q.member || {}; if (/^Practitioner/.test(m.reference || "Practitioner")) addP(m.display, ((q.role || [])[0] || {}).text || (((q.role || [])[0] || {}).coding || [{}])[0].display, "FHIR CareTeam"); }));
       }
-      const data = { observations, meds, conditions, reports: reports.slice(0, 10), practitioners, birthDate, phone: (function () { var ph = ((pat0 && pat0.telecom) || []).filter(function (t) { return t && t.system === "phone" && t.value; }); var t = ph.filter(function (x) { return x.use === "home"; })[0] || ph.filter(function (x) { return x.use === "mobile"; })[0] || ph[0]; return t ? String(t.value) : ""; })(), source: local ? "notebook-copy" : "cerner" };
+      const data = { observations, meds, orders, conditions, reports: reports.slice(0, 10), practitioners, birthDate, phone: (function () { var ph = ((pat0 && pat0.telecom) || []).filter(function (t) { return t && t.system === "phone" && t.value; }); var t = ph.filter(function (x) { return x.use === "home"; })[0] || ph.filter(function (x) { return x.use === "mobile"; })[0] || ph[0]; return t ? String(t.value) : ""; })(), source: local ? "notebook-copy" : "cerner" };
       if (!local) try { sessionStorage.setItem(CK, JSON.stringify({ at: Date.now(), data })); } catch (e) {}
       return data;
     } catch (e) { return none; }

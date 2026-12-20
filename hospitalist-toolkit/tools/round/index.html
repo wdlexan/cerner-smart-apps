@@ -308,6 +308,7 @@ body.ap-on #pearlStrip,body.ap-on .tplbar .tplpill,body.ap-on .tplbar .cihi-hint
 <script src="../../js/one-page-summary.js?v=20261220e"></script>
 <script src="../../js/discharge-barriers.js?v=20261202h"></script>
 <script src="../../js/followup-needed.js?v=20261211a"></script>
+<script src="../../js/plan-gap.js?v=20261220n"></script>
 <script src="../../js/lab-lookback.js?v=20261217a"></script>
 <script src="../../js/baseline-sdoh.js?v=20261203zl"></script>
 <script src="../../js/nursing-hx.js?v=20261203zk"></script>
@@ -6737,5 +6738,35 @@ document.addEventListener('input',function(e){fit(e.target);});
 window.addEventListener('resize',all);window.addEventListener('load',all);
 document.addEventListener('toggle',function(e){if(e.target&&e.target.tagName==='DETAILS')all();},true);
 var m=document.getElementById('main');if(m)new MutationObserver(function(){requestAnimationFrame(all);}).observe(m,{childList:true,subtree:true});all();})();</script>
+<script>
+/* ---- Plan-vs-Chart Gap Detector (logic in ../../js/plan-gap.js, window.PG): card at the top of the Problems tab. Compares today's plan (note draft, last note, Problems)
+   with the live chart (TKFhirData: active meds + ServiceRequest orders), the notebook meds and the Tether bar. Dismissals are stored per day in p.planGap.dismissed
+   (rounding-notebook-v1). Unverified decision support. ---- */
+(function(){
+if(!window.PG)return;
+const st=document.createElement('style');st.textContent='.pgCard{margin:0 0 10px;border:1px solid #e0c48a;background:#fffaf0;border-radius:8px;font-size:12.5px}.pgCard.pgOk{border-color:#cfe5d6;background:#f4fbf6}.pgCard>summary{cursor:pointer;padding:6px 10px;font-weight:600}.pgCard .pgB{padding:2px 10px 8px}.pgCard ul{margin:4px 0;padding:0;list-style:none}.pgCard li{padding:5px 0;border-top:1px dashed #ecd9ae}.pgCard li:first-child{border-top:0}.pgCard .pgInfo{color:#475569}.pgCard .pgAct{margin-top:3px}.pgCard .pgAct button{font-size:11.5px;margin-right:6px;padding:1px 8px}.pgCard .pgMut{color:#6b7280;font-size:11.5px}';document.head.appendChild(st);
+let last=null,seq=0;
+async function pgFhir(p){try{const w=window.parent;if(w&&w!==window&&typeof w.TKFhirData==='function')return await w.TKFhirData({id:p.id,mrn:p.mrn,phn:p.phn})||{};}catch(e){}return {source:'notebook'};}
+function pgHtml(r,p){
+  const n=r.gaps.length,hid=r.all.length-n,tag=(g)=>g.type==='unplanned'?'ℹ️':'⚠️';
+  if(r.empty)return '<details class="pgCard pgOk"><summary>Plan vs chart: '+esc(r.notes[0]||'nothing to check yet')+'</summary></details>';
+  const foot='<div class="pgMut">'+esc(r.notes.join(' '))+(r.notes.length?' ':'')+r.matched.length+' plan item'+(r.matched.length===1?'':'s')+' confirmed'+(hid?' · '+hid+' dismissed today (<a href="#" onclick="pgReset();return false">show</a>)':'')+' · keyword rules, check the chart.</div>';
+  if(!n)return '<details class="pgCard pgOk"><summary>✓ Plan vs chart: no gaps found</summary><div class="pgB">'+foot+'<div class="pgAct"><button onclick="pgRefresh(true)">Re-check chart</button></div></div></details>';
+  return '<details class="pgCard" open><summary>⚠️ Plan vs chart ('+n+' gap'+(n===1?'':'s')+')</summary><div class="pgB"><ul>'+r.gaps.map((g,i)=>'<li class="'+(g.type==='unplanned'?'pgInfo':'')+'">'+tag(g)+' <b>'+esc(g.item)+'</b>: '+esc(g.found)+(g.plan?'<div class="pgMut">Plan: “'+esc(g.plan)+'”</div>':'')+'<div class="pgMut">→ '+esc(g.action)+'</div><div class="pgAct"><button onclick="pgTodo('+i+')">+ To-do</button><button onclick="pgDismiss('+i+')">Dismiss today</button></div></li>').join('')+'</ul><div class="pgAct"><button onclick="pgCopy()">Copy list</button><button onclick="pgRefresh(true)">Re-check chart</button></div>'+foot+'</div></details>';}
+async function pgRefresh(force){
+  const box=document.getElementById('pgBox'),p=curP();if(!box||!p)return;const my=++seq;
+  if(force||!last)box.innerHTML='<div class="pgMut" style="margin:0 0 8px">Checking the plan against the chart…</div>';
+  if(force)try{Object.keys(sessionStorage).filter(k=>/^tk-fhirdata:/.test(k)).forEach(k=>sessionStorage.removeItem(k));}catch(e){}
+  const fd=await pgFhir(p);if(my!==seq||!document.getElementById('pgBox'))return;
+  try{last=PG.scan(p,fd,todayStr());box.innerHTML=pgHtml(last,p);}catch(e){box.innerHTML='';}}
+window.pgRefresh=pgRefresh;
+window.pgDismiss=function(i){const p=curP(),g=last&&last.gaps[i];if(!p||!g)return;PG.dismiss(p,g.id,todayStr());save();last=null;pgRefresh();};
+window.pgReset=function(){const p=curP();if(!p)return;PG.reset(p);save();pgRefresh();};
+window.pgTodo=function(i){const p=curP(),g=last&&last.gaps[i];if(!p||!g)return;const r=PG.addTodo(p,g,todayStr());save();toast(r.dup?'Already on the To-do list.':'Added to To-do: '+r.text);if(!r.dup)try{renderMain();}catch(e){}};
+window.pgCopy=function(){if(!last)return;const t=PG.text(last);try{navigator.clipboard.writeText(t).then(()=>toast('Copied the plan-vs-chart list.'),()=>toast('Could not copy.'));}catch(e){toast('Could not copy.');}};
+const _pv=VIEWS.problems;VIEWS.problems=function(p){last=null;setTimeout(()=>pgRefresh(),0);return '<div id="pgBox"></div>'+_pv.apply(this,arguments);};
+let t=0;document.addEventListener('input',e=>{const x=e.target;if(x&&x.dataset&&x.dataset.b==='noteDraft.text'){clearTimeout(t);t=setTimeout(()=>{if(document.getElementById('pgBox'))pgRefresh();},2500);}});
+})();
+</script>
 </body>
 </html>
