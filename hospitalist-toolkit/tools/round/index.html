@@ -59,6 +59,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--acc2);border-col
 .pitem{padding:3px 8px;border-radius:6px;cursor:pointer;margin-bottom:1px;border:1px solid transparent;font-size:12.5px}
 .pitem>div:last-child:empty{display:none}.pitem .badge{font-size:10.5px}
 .pitem:hover{background:var(--acc2)}
+.dcchk{display:inline-flex;gap:3px;align-items:center;font-size:11px;color:var(--mut,#667);cursor:pointer;white-space:nowrap}.dcchk input{margin:0}.dcline{margin:1px 0}#hoDc{display:flex}.dcrow{opacity:.62}.dcrow:hover{opacity:1}.dccount{font-weight:700}.dcrecent>summary{cursor:pointer}
 .pitem.on{background:var(--acc2);border-color:var(--acc)}
 .pitem .nm{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .nmrow{display:flex;align-items:center;gap:4px}.nmrow .nm{flex:1;min-width:0}
@@ -369,6 +370,7 @@ body.ap-on #pearlStrip,body.ap-on .tplbar .tplpill,body.ap-on .tplbar .cihi-hint
 <div id="modal" class="hidden"><div class="mbox">
   <div class="mhead"><b id="mtitle"></b><button class="x" onclick="closeModal()">✕</button></div>
   <div id="hoFmt" class="no-print" style="display:none;gap:4px;margin:4px 0"><button type="button" id="hoF1" onclick="hoSet('bvshb')">B.V.S.H.B.</button><button type="button" id="hoF2" onclick="hoSet('ovdc')">Overview &amp; DC</button></div>
+  <div id="hoDc" class="no-print" style="display:none;gap:10px;align-items:center;margin:4px 0"></div>
   <textarea id="mtext"></textarea>
   <div id="ccBox" class="no-print" style="display:none"></div>
   <div class="mbtns"><button class="pri" onclick="copyOut(false)">Copy</button><button id="hoCopy" type="button" style="display:none" onclick="hoCopySummary()">Copy summary</button><button onclick="copyOut(true)">Copy as AI prompt</button><button onclick="openGemini()" title="Copies the AI prompt and opens Gemini in a new tab — press Ctrl+V there, then Enter">Open in Gemini ↗</button><button onclick="window.print()">Print</button><span id="mmsg" class="mut"></span></div>
@@ -382,7 +384,7 @@ let S, modalAI='';
 function blank(){return {settings:{weekStart:'',weekEnd:'',first:'',full:''},patients:[],cur:null,tab:'admission'};}
 function load(){try{S=JSON.parse(localStorage.getItem(KEY))||blank();}catch(e){S=blank();}
   S.settings=Object.assign(blank().settings,S.settings||{});S.patients=(S.patients||[]).map(ensure);}
-function save(){try{(S.patients||[]).forEach(egfrSync);}catch(e){}try{if(window.LivingStatus)(S.patients||[]).forEach(p=>LivingStatus.sync(p));}catch(e){}try{const cp=S.cur&&S.patients.find(x=>x.id===S.cur);if(cp&&dcAuto(cp)){toast('Discharge Date set to '+fmt(cp.discharge.edd)+' from the notes — change it on the Discharge tab.');setTimeout(()=>{try{renderSide();}catch(e){}},0);}}catch(e){}S.savedAt=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){toast('Could not save in this browser — export a backup.');}cloudSchedule();revUpdate();}
+function save(){try{(S.patients||[]).forEach(egfrSync);}catch(e){}try{(S.patients||[]).forEach(dcNorm);}catch(e){}try{if(window.LivingStatus)(S.patients||[]).forEach(p=>LivingStatus.sync(p));}catch(e){}try{const cp=S.cur&&S.patients.find(x=>x.id===S.cur);if(cp&&dcAuto(cp)){toast('Discharge Date set to '+fmt(cp.discharge.edd)+' from the notes — change it on the Discharge tab.');setTimeout(()=>{try{renderSide();}catch(e){}},0);}}catch(e){}S.savedAt=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){toast('Could not save in this browser — export a backup.');}cloudSchedule();revUpdate();}
 
 /* ============ OneDrive (or any) file sync: File System Access API, Edge/Chrome ============ */
 const CAN_FILE='showOpenFilePicker' in window;
@@ -559,7 +561,7 @@ function toast(m){let t=document.getElementById('toast');if(!t){t=document.creat
 function firstSentence(t,max=220){t=String(t||'').replace(/^\s*(S|O|A|P|A\/P|A&P)\s*:\s*/i,'').replace(/\s+/g,' ').trim();if(!t)return '';const m=t.match(/^.*?[.!?](\s|$)/);let s=(m?m[0]:t).trim();if(s.length>max)s=s.slice(0,max-1)+'…';return s;}
 function trunc(t,n){t=String(t||'').replace(/\s+/g,' ').trim();return t.length>n?t.slice(0,n-1)+'…':t;}
 
-function template(){return {id:uid(),name:'',room:'',hahAdmitDate:'',mrn:'',age:'',sex:'',dob:'',phn:'',address:'',phone:'',cell:'',admitDate:todayStr(),reason:'',status:'active',
+function template(){return {id:uid(),name:'',room:'',hahAdmitDate:'',mrn:'',age:'',sex:'',dob:'',phn:'',address:'',phone:'',cell:'',admitDate:todayStr(),reason:'',status:'active',discharged:false,dischargedDate:null,
   admission:{raw:'',oneLiner:'',summary:'',problems:[],detected:null,meds:[],medsRaw:''},labs:[],labsRaw:'',labsAbnOnly:false,labsReviewed:false,priorHandover:{rawText:'',fromPhysician:'',handoverDate:'',importedAt:''},
   basics:{code:'',allergies:'',vte:'',diet:'',mobility:'',mobilityNote:'',isolation:'',contacts:'',fp:'',consultants:'',lines:[],sdmName:'',sdmPhone:'',codeConfirmed:'',familyLog:''},
   baseline:{raw:'',living:'',home:'',care:'',aid:'',adl:'',meds:'',cog:'',falls:'',driving:'',sdoh:{},lang:'',summary:''},tools:[],physio:{note:'',summary:null,auto:'',override:'',short:'',updated:'',summarizedNote:'',todos:[]},autoProb:true,imaging:[],imagingRaw:'',contactRaw:'',imgFilter:'',consults:[],consultRaw:'',notes:[],noteDraft:{date:todayStr(),text:'',course:''},tasks:[],pending:[],abx:[],watch:[],
@@ -1757,7 +1759,24 @@ function setTab(t){S.tab=t;save();renderMain();if(window.HTUsage)HTUsage.logTool
 let delArm=null;
 function delPatient(){const p=curP();if(!p)return;if(delArm!==p.id){delArm=p.id;toast('Press Delete again to remove this patient permanently.');setTimeout(()=>delArm=null,4000);return;}
   S.patients=S.patients.filter(x=>x.id!==p.id);S.cur=S.patients[0]?.id||null;delArm=null;save();render();}
-function toggleDischarged(){const p=curP();p.status=p.status==='active'?'discharged':'active';save();render();}
+/* ---- Discharged flag (reversible, non-destructive). p.status ('active' | 'discharged') is what every list / census / handover filter already reads;
+   p.discharged (boolean) and p.dischargedDate (ISO date or null) mirror it for rounding-notebook.json and are kept in step by dcNorm (run in save()). ---- */
+function dcNorm(p){if(!p)return;if(p.discharged===true&&p.status==='active')p.status='discharged';   // JSON that only carries discharged:true
+  p.discharged=p.status==='discharged';if(!p.discharged)p.dischargedDate=null;else if(p.dischargedDate===undefined)p.dischargedDate=null;}
+function setDischarged(id,on,keepView){const p=S.patients.find(x=>x.id===id);if(!p)return;on=!!on;if(on===(p.status==='discharged'))return;
+  p.status=on?'discharged':'active';p.discharged=on;p.dischargedDate=on?todayStr():null;save();render();dcModalSync();toast(on?(p.name||'Patient')+' moved to Discharged / Recent.':(p.name||'Patient')+' is back on your active list.');}
+function toggleDischarged(){const p=curP();if(p)setDischarged(p.id,p.status==='active');}
+const dcByRoom=(a,b)=>(a.room||'~').localeCompare(b.room||'~',undefined,{numeric:true});
+/* active census + the Discharged / Recent list (most recently discharged first) */
+function dcLists(){const pts=S.patients||[];return {act:pts.filter(p=>p.status==='active').sort(dcByRoom),dc:pts.filter(p=>p.status!=='active').sort((a,b)=>String(b.dischargedDate||'').localeCompare(String(a.dischargedDate||'')))};}
+function dcChk(p,cls){return `<label class="dcchk no-print ${cls||''}" title="${p.status==='active'?'Patient has left the service: moves to Discharged / Recent (nothing is deleted; untick to restore)':'Untick to put this patient back on your active list'}" onclick="event.stopPropagation()"><input type="checkbox" ${p.status!=='active'?'checked':''} onclick="event.stopPropagation()" onchange="setDischarged('${p.id}',this.checked)"> Discharged</label>`;}
+function dcRecentRow(p){return `<div class="pitem dcrow ${p.id===S.cur?'on':''}" onclick="${S.view==='list'?'listOpenP':'selectP'}('${p.id}')" title="Open the full note / handover (late calls, discharge summary, pending labs)"><div class="nmrow"><div class="nm">${esc(p.room||'—')} · ${esc(p.name||'Unnamed')}</div></div><div class="mut" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${p.dischargedDate?esc(fmt(p.dischargedDate)):'date not recorded'}${dcChk(p)}</div></div>`;}
+/* collapsed-by-default section; the open / closed state is not stored, so it starts collapsed after every reload */
+let DC_OPEN=false;
+function dcRecentHtml(){const dc=dcLists().dc;if(!dc.length)return '';return `<details class="dcrecent" style="margin-top:10px"${DC_OPEN?' open':''} ontoggle="DC_OPEN=this.open"><summary>Discharged / Recent <span class="badge dccount">${dc.length}</span></summary><div class="db">${dc.map(dcRecentRow).join('')}</div></details>`;}
+/* the checkbox inside the Handover summary modal (next to the Target Discharge Date) follows the patient */
+function dcModalSync(show){const b=document.getElementById('hoDc');if(!b)return;const p=curP();if(!p){b.style.display='none';return;}
+  if(!show&&b.style.display==='none')return;b.style.display='';const t=(p.discharge&&p.discharge.edd)?fmt(p.discharge.edd):'TBD';b.innerHTML=`<span class="mut">Target discharge date: <b>${esc(t)}</b></span> ${dcChk(p)}${p.status!=='active'&&p.dischargedDate?`<span class="mut">left ${esc(fmt(p.dischargedDate))}</span>`:''}`;}
 const TPL={'admission.meds':()=>({name:'',dose:'',route:'oral',freq:'',prn:false,group:'',cls:[],dc:'Continue',added:true}),'admission.problems':()=>({text:'',status:'Active',plan:'',linkedMedIds:[]}),'basics.lines':()=>({type:'PIV',inserted:todayStr(),plan:''}),
  tasks:()=>({cat:'Consult',text:'',due:todayStr(),done:false}),pending:()=>({test:'',ordered:todayStr(),expected:'',status:'Pending',result:''}),
  abx:()=>({drug:'',indication:'',route:'IV',start:todayStr(),days:7,ivpo:'',note:''}),watch:()=>({level:'High',item:'',plan:''}),
@@ -2244,18 +2263,17 @@ function sideDel(id){const p=S.patients.find(x=>x.id===id);if(!p)return;
   save();render();if(wasCur&&next){try{safetyCheck(curP(),400);}catch(e){}}toast('Deleted '+nm+'.');}
 function renderSide(){
   if(POP)return;
-  const act=S.patients.filter(p=>p.status==='active').sort((a,b)=>(a.room||'~').localeCompare(b.room||'~',undefined,{numeric:true}));
-  const dc=S.patients.filter(p=>p.status!=='active');
+  const {act,dc}=dcLists();
   const item=p=>{const c=counts(p);return `<div class="pitem ${p.id===S.cur?'on':''}" onclick="selectP('${p.id}')">
     <div class="nmrow"><div class="nm" title="${esc((p.room||'—')+' · '+(p.name||'Unnamed'))}">${esc(p.room||'—')} · ${esc(p.name||'Unnamed')}</div><button type="button" class="hd-mic no-print" title="Paste Heidi dictation for this patient" aria-label="Paste Heidi dictation" onclick="event.stopPropagation();hdOpen('${p.id}')">🎙</button>${sideDelBtn(p)}</div>
     ${ppLine(p,true)}
-    <div>${dtoSide(p)}${icutSide(p)}${c.openTasks?`<span class="badge ${c.overdueTasks?'red':''}">${c.openTasks} to-do</span>`:''}${egfrChip(p)}${vteRenalWarn(p)?`<span class="badge red" title="${esc(vteRenalWarn(p))}">LMWH + eGFR &lt;30</span>`:''}${c.pend-c.toReview>0?`<span class="badge" title="Tests ordered, result not back yet">${c.pend-c.toReview} test${c.pend-c.toReview>1?'s':''} pending</span>`:''}${c.toReview?`<span class="badge red">${c.toReview} result to review</span>`:''}${c.pendAfter?`<span class="badge amb">${c.pendAfter} test due after week</span>`:''}${c.abxA.map(o=>`<span class="badge ${o.i.left<=0?'grn':''}">${esc(o.a.drug||'abx')} d${o.i.day}/${o.a.days}</span>`).join('')}${dcBadge(p)}</div></div>`;};
+    <div class="dcline">${dcChk(p)}</div><div>${dtoSide(p)}${icutSide(p)}${c.openTasks?`<span class="badge ${c.overdueTasks?'red':''}">${c.openTasks} to-do</span>`:''}${egfrChip(p)}${vteRenalWarn(p)?`<span class="badge red" title="${esc(vteRenalWarn(p))}">LMWH + eGFR &lt;30</span>`:''}${c.pend-c.toReview>0?`<span class="badge" title="Tests ordered, result not back yet">${c.pend-c.toReview} test${c.pend-c.toReview>1?'s':''} pending</span>`:''}${c.toReview?`<span class="badge red">${c.toReview} result to review</span>`:''}${c.pendAfter?`<span class="badge amb">${c.pendAfter} test due after week</span>`:''}${c.abxA.map(o=>`<span class="badge ${o.i.left<=0?'grn':''}">${esc(o.a.drug||'abx')} d${o.i.day}/${o.a.days}</span>`).join('')}${dcBadge(p)}</div></div>`;};
   sideApply();
   document.getElementById('side').innerHTML=`<div class="sidehd"><span class="mut">Patients</span><button type="button" id="sideTg" class="sm" onclick="sideToggle()" title="Collapse / expand the patient panel" aria-label="Collapse or expand the patient panel">${SIDE_C?'»':'«'}</button></div><div class="addp"><b>Add patient</b>
     <input id="np_room" placeholder="Room (e.g. 7B-12)"><input id="np_name" placeholder="Name or initials"><label class="mut">Admit date <input id="np_admit" type="date" value="${todayStr()}"></label><button class="pri" onclick="addPatient()">Add patient</button><button type="button" class="sm" onclick="qiOpen()" title="Paste the banner and admission note from PowerChart, check the preview, create the patient">⚡ Quick-Import Cerner Patient</button></div>
     <details class="ddm" style="margin:0 0 10px"><summary>+ Import / Demo ▾</summary><div class="ddp"><button class="sm" onclick="openListReader()" title="Read a PowerChart patient-list screenshot, then press Send to Rounding notebook">📷 Add patients from a list screenshot</button><button class="sm" onclick="loadDemo()">Load made-up demo patient</button></div></details>
     <div class="mut" style="margin-bottom:4px">My patients (${act.length})</div>${act.map(item).join('')||'<div class="mut">No patients yet.</div>'}
-    ${dc.length?`<details style="margin-top:10px"><summary>Discharged (${dc.length})</summary><div class="db">${dc.map(item).join('')}</div></details>`:''}
+    ${dcRecentHtml()}
 `;
 }
 
@@ -3646,7 +3664,7 @@ function listView(){famSyncAll();const t=todayStr(),we=S.settings.weekEnd;S.pati
     return `<tbody><tr>
       <td><b>${esc(r.location||'—')}</b></td>
       <td>${esc(r.age)}${r.sex?' '+esc(r.sex):''}</td>
-      <td><label class="lseen no-print" title="Seen today (resets tomorrow)"><input type="checkbox" data-seen ${p.seenOn===todayStr()?'checked':''} onchange="listSeen('${p.id}',this.checked)"> Seen</label><a href="#" onclick="listOpenP('${p.id}');return false"><b>${esc(r.name||'Unnamed')}</b></a> <button type="button" class="hd-mic no-print" title="Paste Heidi dictation for this patient" aria-label="Paste Heidi dictation" onclick="hdOpen('${p.id}')">🎙</button>${r.mrn?`<div class="mut">${esc(r.mrn)}</div>`:''}${ppLine(p)}<div class="lpills">${revPill(p)}${notePill(p)}</div></td>
+      <td><label class="lseen no-print" title="Seen today (resets tomorrow)"><input type="checkbox" data-seen ${p.seenOn===todayStr()?'checked':''} onchange="listSeen('${p.id}',this.checked)"> Seen</label> ${dcChk(p)}<a href="#" onclick="listOpenP('${p.id}');return false"><b>${esc(r.name||'Unnamed')}</b></a> <button type="button" class="hd-mic no-print" title="Paste Heidi dictation for this patient" aria-label="Paste Heidi dictation" onclick="hdOpen('${p.id}')">🎙</button>${r.mrn?`<div class="mut">${esc(r.mrn)}</div>`:''}${ppLine(p)}<div class="lpills">${revPill(p)}${notePill(p)}</div></td>
       <td class="lacu">${acuBadge(p)}</td>
       <td class="lrn">${nurseCell(p)}</td>
       <td class="lcon no-print">${contactCell(p)}</td>
@@ -3673,7 +3691,7 @@ function listView(){famSyncAll();const t=todayStr(),we=S.settings.weekEnd;S.pati
      <div class="mut" style="margin:4px 0 8px">${nT} open to-do${nT===1?'':'s'} · ${nR} test${nR===1?'':'s'} to review. Tick a box when it's done and it disappears (it stays in the patient's chart as done / reviewed). Click a name to open the patient.</div>
      ${wdBar()}
      <div class="acubar"><b style="font-size:12px">Acuity:</b>${[['','All'],['Unstable','Unstable'],['Watcher','Watchers'],['D/C Ready','D/C Ready']].map(([v,l])=>`<button type="button" class="acuf${acuF===v?' on':''}" onclick="S.acuF='${v}';save();renderMain()">${l}</button>`).join('')}<button type="button" class="acuf${S.acuSort?' on':''}" title="Unstable → Watcher → Stable → D/C Ready (click again for room order)" onclick="S.acuSort=!S.acuSort;save();renderMain()">Sort by Acuity</button><button type="button" class="acuf${S.elosSort?' on':''}" title="Patients closest to or past their estimated length of stay first (day / ELOS)" onclick="S.elosSort=!S.elosSort;save();renderMain()">Sort by ELOS %</button></div>
-     ${act.length?`<div class="plkey"><b>Acuity:</b> S = Stable · W = Watcher · U = Unstable · D = D/C Ready</div><div class="plwrap" style="overflow-x:auto"><table class="plist plgrp ${S.listDense==='full'?'':'compact'}"><thead><tr><th>Room</th><th>Age</th><th>Patient</th><th>Acuity</th><th>RN</th><th class="no-print">Contact</th><th class="no-print">Admit</th><th class="lsm">MOST</th><th class="lsm">Allergy</th><th class="lsm">GFR</th><th class="lsm">VTEp</th><th>FP</th><th class="no-print">Admission reason</th><th>Active problems</th><th class="lsm">Isolation</th><th>PMHx</th><th>Key Meds</th><th class="pcol liv-h">IV / O2</th><th class="pcol">Foley</th>${hide.includes('t')?'':'<th class="pcol">To do</th>'}${hide.includes('r')?'':'<th class="pcol">Tests to review</th>'}</tr></thead>${rows}</table></div>`:'<div class="mut">No patients on My list yet.</div>'}</div>`;}
+     ${act.length?`<div class="plkey"><b>Acuity:</b> S = Stable · W = Watcher · U = Unstable · D = D/C Ready</div><div class="plwrap" style="overflow-x:auto"><table class="plist plgrp ${S.listDense==='full'?'':'compact'}"><thead><tr><th>Room</th><th>Age</th><th>Patient</th><th>Acuity</th><th>RN</th><th class="no-print">Contact</th><th class="no-print">Admit</th><th class="lsm">MOST</th><th class="lsm">Allergy</th><th class="lsm">GFR</th><th class="lsm">VTEp</th><th>FP</th><th class="no-print">Admission reason</th><th>Active problems</th><th class="lsm">Isolation</th><th>PMHx</th><th>Key Meds</th><th class="pcol liv-h">IV / O2</th><th class="pcol">Foley</th>${hide.includes('t')?'':'<th class="pcol">To do</th>'}${hide.includes('r')?'':'<th class="pcol">Tests to review</th>'}</tr></thead>${rows}</table></div>`:'<div class="mut">No patients on My list yet.</div>'}${dcRecentHtml()}</div>`;}
 
 /* ---- Nurse assignments: drop a screenshot of the assignment list, match each row to a patient by room (or last name) ---- */
 const normRoom=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
@@ -3819,7 +3837,7 @@ function dischargeText(p){const d=p.discharge,b=p.basics,dc=d.edd||todayStr(),o=
   return o.join('\n');}
 
 /* ============ modal ============ */
-function openModal(title,text,aiPrefix){{{const hb=document.getElementById('hoFmt'),hc=document.getElementById('hoCopy');if(hb)hb.style.display='none';if(hc)hc.style.display='none';}const cb=document.getElementById('ccBox');if(cb){cb.innerHTML='';cb.style.display='none';}}document.getElementById('mtitle').textContent=title;document.getElementById('mtext').value=text;modalAI=aiPrefix;document.getElementById('mmsg').textContent='';
+function openModal(title,text,aiPrefix){{{const hb=document.getElementById('hoFmt'),hc=document.getElementById('hoCopy'),hd=document.getElementById('hoDc');if(hd)hd.style.display='none';if(hb)hb.style.display='none';if(hc)hc.style.display='none';}const cb=document.getElementById('ccBox');if(cb){cb.innerHTML='';cb.style.display='none';}}document.getElementById('mtitle').textContent=title;document.getElementById('mtext').value=text;modalAI=aiPrefix;document.getElementById('mmsg').textContent='';
   document.querySelector('.mbtns button:nth-child(2)').style.display=aiPrefix?'':'none';document.querySelector('.mbtns button:nth-child(3)').style.display=aiPrefix?'':'none';document.getElementById('modal').classList.remove('hidden');}
 function closeModal(){document.getElementById('modal').classList.add('hidden');}
 const BOLD_H=/^(DISPOSITION|FOLLOW UP|FOLLOW-UP NEEDED|WATCH OUT FOR \(SEEK MEDICAL ATTENTION\))$/;
@@ -3892,8 +3910,8 @@ function hoCopySummary(){const t=document.getElementById('mtext').value,m=docume
   const ok=()=>{m.textContent='Summary copied.';};
   try{navigator.clipboard.writeText(t).then(ok,()=>{m.textContent='Copy failed — select the text and press Ctrl+C.';});}catch(e){m.textContent='Copy failed — select the text and press Ctrl+C.';}}
 function showHandover(){const p=curP();openModal('Handover — '+(p.name||p.room||'patient'),handoverText(p),AI_HO);
-  document.getElementById('hoFmt').style.display='flex';document.getElementById('hoCopy').style.display='';hoRender();}
-function handoverAll(){const act=S.patients.filter(p=>p.status==='active').sort((a,b)=>(a.room||'~').localeCompare(b.room||'~',undefined,{numeric:true}));
+  document.getElementById('hoFmt').style.display='flex';document.getElementById('hoCopy').style.display='';hoRender();dcModalSync(true);}
+function handoverAll(){const act=dcLists().act;
   if(!act.length){toast('No active patients.');return;}
   const hdr=`HANDOVER — ${act.length} patients — ${todayStr()}${S.settings.weekEnd?' (my week ends '+S.settings.weekEnd+')':''}`;
   openModal('Handover — all patients',hdr+'\n\n'+act.map(handoverText).join('\n\n'),AI_HO);}
