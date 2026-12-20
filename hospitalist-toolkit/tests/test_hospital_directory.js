@@ -18,4 +18,10 @@ const n0 = d.length; HD.importEntries(d, b); HD.importEntries(d, b); ok('bulk im
 ['S4B-VGH S413 P','S4B-VGH S414 A','S4B-VGH S414 B','S4B-VGH S414 C','S4B-VGH S414 D','S4B-VGH S415 A'].forEach(l => { const e = HD.matchWardDirectoryEntry(l, d); ok('cerner ' + l + ' -> 4B South tel', e && e.id === 'vgh-4b-south' && e.ext === '14433' && /14433$/.test(HD.telHref(e))); });
 ok('N4C = 4C North', m('N4C-VGH N401 A') === 'vgh-4c-north'); ok('S4A = 4A South', m('S4A-VGH S411 B') === 'vgh-4a-south');
 ok('N4A not in directory: no link', m('N4A-VGH N401 A') === null); ok('alias map', (HD.WARD_CODE_ALIASES.s9z = '4b south', m('S9Z-VGH S1 A') === 'vgh-4b-south')); delete HD.WARD_CODE_ALIASES.s9z;
+ok('N527 A -> 5 North ext 14035', (() => { const e = HD.matchWardDirectoryEntry('N527 A', d); return e && e.id === 'vgh-5-north' && e.ext === '14035'; })());
+ok('lower-case / spaced N5 27 b', m('n5 27 b') === 'vgh-5-north'); ok('N6C14 A -> 6C North', m('N6C14 A') === 'vgh-6c-north');
+ok('bed letter stripped by normLocation', HD.normLocation(' n527  a ') === 'N527');
+ok('HAH28 A unmapped (no HAH ward configured): no pill', m('HAH28 A') === null);
+const dh = d.concat([{ id: 'w-hah', name: 'HAH Unit', category: 'ward', aliases: ['HAH'], ext: '111', phone: '' }]); ok('HAH* maps when a HAH ward is configured', HD.matchWardDirectoryEntry('HAH28 A', dh).id === 'w-hah');
+ok('manual override wins / none suppresses', HD.matchWardDirectoryEntry('N527 A', d, { override: 'vgh-4b-south' }).id === 'vgh-4b-south' && HD.matchWardDirectoryEntry('N527 A', d, { override: 'none' }) === null);
 process.exit(f ? 1 : 0);

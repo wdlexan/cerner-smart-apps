@@ -108,22 +108,46 @@
   }
   function nameCore(name) { return stripVgh(norm(String(name || '').replace(/\([^)]*\)/g, ' '))); }
   function hasToken(hay, needle) { return (' ' + hay + ' ').indexOf(' ' + needle + ' ') >= 0; }
-  /* Cerner location codes: "S4B-VGH S414 C" -> ward code "S4B" (before "-VGH"; room number and bed letter ignored) -> "4b south".
-     [S|N][floor][side]: S = South, N = North. WARD_CODE_ALIASES maps any other code to an exact ward key, e.g. { s4bx: '4b south' } (lower-case). */
+  /* Normalized location: UPPER-CASE, trimmed, spaces collapsed, trailing bed letter (A/B/C/D/P...) removed. "n527 a" -> "N527", "S4B-VGH S414 C" -> "S4B-VGH S414" */
+  function normLocation(loc) {
+    var u = String(loc == null ? '' : loc).toUpperCase().replace(/\s+/g, ' ').trim();
+    return u.replace(/^(.*\d)\s+[A-Z]$/, '$1');
+  }
+  /* Cerner location codes: [S|N][floor][side A-D optional][room digits]: "S4B-VGH S414 C" -> "4b south", "N527 A" -> "5 north", "N6C14" -> "6c north".
+     S = South, N = North; the room number and bed letter never pick the ward. WARD_CODE_ALIASES maps any other code to an exact ward key (lower-case, e.g. { s9z: '4b south' }). */
   var WARD_CODE_ALIASES = {};
   function cernerWardKey(loc) {
-    var m = String(loc == null ? '' : loc).trim().match(/^([A-Za-z]\d{1,2}[A-Za-z]?)\s*-\s*[A-Za-z]{2,5}\b/) || String(loc == null ? '' : loc).trim().match(/^([SN]\d{1,2}[A-Za-z])(?=\s|$)/i);
-    if (!m) return '';
-    var code = m[1].toLowerCase();
-    if (WARD_CODE_ALIASES[code]) return WARD_CODE_ALIASES[code];
-    var g = code.match(/^([sn])(\d{1,2})([a-z])$/);
-    return g ? g[2] + g[3] + (g[1] === 's' ? ' south' : ' north') : '';
+    var u = normLocation(loc), tok = u.split(' ')[0].split('-')[0];
+    if (!tok) return '';
+    var al = WARD_CODE_ALIASES[tok.toLowerCase()];
+    if (al) return al;
+    var g = tok.match(/^([SN])(\d)([A-D])?(\d{0,3})$/);
+    if (!g) return '';
+    var nxt = u.split(' ')[1] || '';
+    if (!g[4] && u.indexOf('-') < 0 && !/^\d{2,3}$/.test(nxt)) return ''; /* a bare "N5" / "S4B" is too vague unless a site or room number follows */
+    return g[2] + (g[3] ? g[3].toLowerCase() : '') + (g[1] === 'S' ? ' south' : ' north');
   }
-  function matchWardDirectoryEntry(locationStr, directory) {
+  /* location prefixes mapped to a ward entry by alias; used only when the directory has such a ward entry ("if configured"), else no pill */
+  var PREFIX_ALIASES = { HAH: 'hah' };
+  function prefixEntry(loc, wards) {
+    var u = normLocation(loc);
+    for (var p in PREFIX_ALIASES) if (u.indexOf(p) === 0) {
+      var want = PREFIX_ALIASES[p];
+      for (var i = 0; i < wards.length; i++) for (var a = 0; a < (wards[i].aliases || []).length; a++) if (norm(wards[i].aliases[a]) === want) return wards[i];
+      return null;
+    }
+    return undefined;
+  }
+  /* opts.override = a directory entry id chosen by hand for this patient ("none" = no pill); beats every rule */
+  function matchWardDirectoryEntry(locationStr, directory, opts) {
+    var all = (directory || []).filter(function (e) { return e && e.category === 'ward'; });
+    var ov = opts && opts.override;
+    if (ov) { if (ov === 'none') return null; for (var oi = 0; oi < all.length; oi++) if (all[oi].id === ov) return all[oi]; }
+    var pe = prefixEntry(locationStr, all);
+    if (pe !== undefined) return pe;
     var ck = cernerWardKey(locationStr);
     if (ck) {
-      var cw = (directory || []).filter(function (e) { return e && e.category === 'ward'; });
-      for (var ci = 0; ci < cw.length; ci++) if (nameCore(cw[ci].name) === ck) return cw[ci];
+      for (var ci = 0; ci < all.length; ci++) if (nameCore(all[ci].name) === ck) return all[ci];
       return null; /* a Cerner ward code that is not in the directory: no link (never fall back to a looser match) */
     }
     var key = wardKey(locationStr);
@@ -183,7 +207,7 @@
   }
 
   var HD = { SEED: SEED, SEED_META: SEED_META, CATS: CATS, CAT_LABEL: CAT_LABEL, sanitize: sanitize, mergeSeed: mergeSeed, ensure: ensure, norm: norm, wardKey: wardKey,
-    matchWardDirectoryEntry: matchWardDirectoryEntry, cernerWardKey: cernerWardKey, WARD_CODE_ALIASES: WARD_CODE_ALIASES, telHref: telHref, display: display, filter: filter, parseBulk: parseBulk, importEntries: importEntries };
+    matchWardDirectoryEntry: matchWardDirectoryEntry, cernerWardKey: cernerWardKey, normLocation: normLocation, PREFIX_ALIASES: PREFIX_ALIASES, WARD_CODE_ALIASES: WARD_CODE_ALIASES, telHref: telHref, display: display, filter: filter, parseBulk: parseBulk, importEntries: importEntries };
   root.HD = HD;
   root.matchWardDirectoryEntry = matchWardDirectoryEntry;
   if (typeof module !== 'undefined' && module.exports) module.exports = HD;

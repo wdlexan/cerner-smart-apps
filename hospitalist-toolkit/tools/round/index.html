@@ -6778,7 +6778,7 @@ ens();
 {const _a=adopt;adopt=function(){const r=_a.apply(this,arguments);if(ens()){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}return r;};}
 {const _l2=load2;load2=function(){const r=_l2.apply(this,arguments);ens();return r;};}
 const css=document.createElement('style');css.textContent=`
-a.hdw{display:inline-flex;align-items:center;gap:3px;margin-top:3px;padding:1px 7px;border-radius:10px;border:1px solid #7cc4b4;background:#e6f4f1;color:#0b6b5c;font-size:11px;font-weight:600;text-decoration:none;white-space:nowrap}
+a.hdw{display:inline-flex;align-items:center;gap:3px;margin:0 0 0 5px;vertical-align:middle;padding:1px 7px;border-radius:10px;border:1px solid #7cc4b4;background:#e6f4f1;color:#0b6b5c;font-size:11px;font-weight:600;text-decoration:none;white-space:nowrap}
 a.hdw:hover{background:#d3ece6}.hdw .hdwn{font-weight:500}
 a.hdl{display:block;margin-top:3px;font-size:10.5px;color:var(--mut,#777);text-decoration:underline dotted;white-space:nowrap}
 @media (max-width:700px){.hdw .hdwn{display:none}a.hdw{padding:1px 6px}}
@@ -6801,11 +6801,11 @@ a.hdl{display:block;margin-top:3px;font-size:10.5px;color:var(--mut,#777);text-d
 const CAT=H.CAT_LABEL;
 const short=e=>String(e.name||'').replace(/\s*\(.*$/,'');
 /* header chip next to the Room box: only when a ward matches (no "Link ward #" prompt, never a broken tel: link) */
-window.hdWardChip=function(p){try{if(!p||!p.room||!H.matchWardDirectoryEntry(p.room,S.hospitalDirectory||[]))return '';return window.hdWardCell(p);}catch(e){return '';}};
+window.hdWardChip=function(p){try{if(!p||!p.room||!H.matchWardDirectoryEntry(p.room,S.hospitalDirectory||[],{override:p.wardOverride}))return '';return window.hdWardCell(p);}catch(e){return '';}};
 window.hdWardCell=function(p){try{
-  if(!p||!p.room||(typeof isHah==='function'&&isHah(p)))return '';
-  const e=H.matchWardDirectoryEntry(p.room,S.hospitalDirectory||[]);
-  if(!e)return `<a href="#" class="hdl no-print" title="No ward phone matched “${esc(p.room)}” — click to link it to a ward in the directory" onclick="event.stopPropagation();hdOpen('link','${p.id}');return false">Link ward #</a>`;
+  if(!p||!p.room)return '';
+  const e=H.matchWardDirectoryEntry(p.room,S.hospitalDirectory||[],{override:p.wardOverride});
+  if(!e)return (typeof isHah==='function'&&isHah(p))||p.wardOverride==='none'||!/\d/.test(String(p.room))?'':`<a href="#" class="hdl no-print" title="No ward phone matched “${esc(p.room)}” — click to link it to a ward in the directory" onclick="event.stopPropagation();hdOpen('link','${p.id}');return false">Link ward #</a>`;
   const h=e.ext?'tel:'+String(e.ext).replace(/[^\d]/g,''):H.telHref(e),lab=e.ext?'ext '+e.ext:esc(e.phone||'—'),tip=`${short(e)} (ward) — ${H.display(e)}${e.notes?' · '+e.notes:''}`;
   return h?`<a class="hdw" href="${esc(h)}" onclick="event.stopPropagation()" title="${esc(tip)}">📞 <span class="hdwn">${esc(short(e))} ·</span> ${lab}</a>`
     :`<span class="hdw" title="${esc(tip)}">📞 ${lab}</span>`;}catch(err){return '';}};
