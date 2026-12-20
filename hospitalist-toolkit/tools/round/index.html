@@ -105,7 +105,7 @@ details[open]>summary::before{transform:rotate(90deg)}
 .discharge-cards-grid textarea,.discharge-cards-grid select,.discharge-cards-grid input:not([type=checkbox]):not([type=radio]){max-width:100%;box-sizing:border-box}
 .discharge-cards-grid table{display:block;max-width:100%;overflow-x:auto}
 @media (max-width:900px){.discharge-cards-grid{grid-template-columns:1fr}}
-.ops-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:start}@media (max-width:900px){.ops-grid{grid-template-columns:1fr}}.ops-card{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--card);min-width:0}.ops-card h3{margin:0;font-size:14px;display:flex;align-items:center;gap:6px;cursor:pointer;user-select:none}.ops-card ul{margin:6px 0 0;padding-left:18px;font-size:12.5px}.ops-card.col ul{display:none}.ops-bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+.ops-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:start}@media (max-width:900px){.ops-grid{grid-template-columns:1fr}}.ops-card{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--card);min-width:0}.ops-card h3{margin:0;font-size:14px;display:flex;align-items:center;gap:6px;cursor:pointer;user-select:none}.ops-card ul{margin:6px 0 0;padding-left:18px;font-size:12.5px}.ops-card.col ul{display:none}.ops-card li{white-space:pre-wrap;overflow-wrap:anywhere;min-width:0}.ops-card,.ops-card ul{overflow:visible}.ops-st{color:var(--mut,#667);font-size:11.5px}.ops-pm{margin:1px 0 0 0;font-size:12px;color:var(--mut,#667);white-space:pre-wrap;overflow-wrap:anywhere}.ops-ta{display:block;width:100%;box-sizing:border-box;margin:3px 0;white-space:pre-wrap;overflow-wrap:anywhere}.ops-tg{display:inline-flex;gap:4px;align-items:center;font-size:12.5px}.ops-bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
 .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:5px 0;border-bottom:1px dashed var(--line)}
 .row:last-child{border-bottom:0}
 .row .grow{flex:1;min-width:160px}
@@ -291,7 +291,7 @@ body.ap-on #pearlStrip,body.ap-on .tplbar .tplpill,body.ap-on .tplbar .cihi-hint
 <script src="../../js/patient-visuals.js?v=20261212o"></script>
 <script src="../../js/acuity-matrix.js?v=20261204s"></script>
 <script src="../../js/physio-tracker.js?v=20261202g"></script>
-<script src="../../js/one-page-summary.js?v=20261212a"></script>
+<script src="../../js/one-page-summary.js?v=20261220d"></script>
 <script src="../../js/discharge-barriers.js?v=20261202h"></script>
 <script src="../../js/followup-needed.js?v=20261211a"></script>
 <script src="../../js/lab-lookback.js?v=20261217a"></script>
@@ -2780,12 +2780,19 @@ const TAB_ROW2=['rt','physio','consults','watch','tasks','pending','discharge'];
 
 /* ---- One-Page Summary tab (logic: ../../js/one-page-summary.js, window.OPS; collapsed state on p.summaryCollapsed, saved with the patient) ---- */
 function opsData(p){const labs=labGroups(p).map(x=>({text:labLine(x,false),abn:isAbn(x.latest)}));
-  return {meds:(p.admission&&p.admission.meds)||[],labs,imaging:p.imaging||[],problems:(p.admission&&p.admission.problems)||[],pmhx:pmhxList(p)};}
+  return {meds:(p.admission&&p.admission.meds)||[],labs,imaging:p.imaging||[],problems:(p.admission&&p.admission.problems)||[],pmhx:pmhxList(p),opts:{liners:OPS.linersOn(p)}};}
 function opsText(p){return OPS.text(OPS.build(opsData(p)),'One-Page Summary: '+(p.name||'patient')+(p.room?' ('+p.room+')':'')+(p.age?', '+p.age+(p.sex||''):'')+(p.reason?' - '+p.reason:''));}
 VIEWS.summary=function(p){if(!window.OPS)return sec('One-Page Summary','<div class="mut">The summary script (js/one-page-summary.js) did not load.</div>');
-  const secs=OPS.build(opsData(p));
-  return `<div class="ops-bar"><b>One-Page Summary</b><button type="button" class="sm" onclick="opsAll(false)">Expand All</button><button type="button" class="sm" onclick="opsAll(true)">Collapse All</button><button type="button" class="pri sm" onclick="opsCopy()">Copy One-Page Summary</button></div>
-  <div class="ops-grid" id="opsGrid">${secs.map(x=>{const c=OPS.isCollapsed(p,x.key);return `<div class="ops-card${c?' col':''}" data-ops="${x.key}"><h3 onclick="opsToggle('${x.key}')" role="button" aria-expanded="${c?'false':'true'}"><span class="ops-chev">${c?'▸':'▾'}</span>${esc(x.title)}${x.count?' ('+x.count+')':''}</h3><ul>${x.lines.map(l=>`<li${x.count?'':' class="mut"'}>${esc(l)}</li>`).join('')}</ul></div>`;}).join('')}</div>`;};
+  const secs=OPS.build(opsData(p)),lon=OPS.linersOn(p),pitems=OPS.problemItems((p.admission&&p.admission.problems)||[],(p.admission&&p.admission.meds)||[],{liners:lon});
+  const probLis=()=>pitems.length?pitems.map(it=>{if(opsEditIx===it.idx)return `<li class="ops-prob"><span class="ops-st">[${esc(it.status)}]</span> <b>${esc(it.title)}</b><textarea id="opsLinerTa" class="ops-ta" rows="2" placeholder="One-liner (leave empty to auto-derive)">${esc(OPS.plain(((p.admission.problems||[])[it.idx]||{}).oneLiner))}</textarea><button type="button" class="pri sm" onclick="opsLinerSave(${it.idx})">Save</button> <button type="button" class="sm" onclick="opsLinerEdit(-1)">Cancel</button> <button type="button" class="sm" title="Clear the override and go back to the auto one-liner" onclick="opsLinerReset(${it.idx})">Use auto</button></li>`;
+      return `<li class="ops-prob"><span class="ops-st">[${esc(it.status)}]</span> <b>${esc(it.title)}</b>${it.liner?' — <span class="ops-ln">'+esc(it.liner)+'</span>'+(it.auto?'':' <span class="mut" title="Edited by you">✎</span>'):''}${lon?` <button type="button" class="sm ops-ed no-print" onclick="opsLinerEdit(${it.idx})">Edit</button>`:''}${it.meds.length?`<div class="ops-pm">Meds: ${it.meds.map(esc).join('; ')}</div>`:''}</li>`;}).join(''):'<li class="mut">None recorded</li>';
+  return `<div class="ops-bar"><b>One-Page Summary</b><button type="button" class="sm" onclick="opsAll(false)">Expand All</button><button type="button" class="sm" onclick="opsAll(true)">Collapse All</button><label class="ops-tg" title="Show a one-liner and the linked medications under each problem (on screen and in the copied summary)"><input type="checkbox" ${lon?'checked':''} onchange="opsLiners(this.checked)"> Problem one-liners &amp; linked meds</label><button type="button" class="pri sm" onclick="opsCopy()">Copy One-Page Summary</button></div>
+  <div class="ops-grid" id="opsGrid">${secs.map(x=>{const c=OPS.isCollapsed(p,x.key);const lis=x.key==='problems'?probLis():x.lines.map(l=>`<li${x.count?'':' class="mut"'}>${esc(l)}</li>`).join('');return `<div class="ops-card${c?' col':''}" data-ops="${x.key}"><h3 onclick="opsToggle('${x.key}')" role="button" aria-expanded="${c?'false':'true'}"><span class="ops-chev">${c?'▸':'▾'}</span>${esc(x.title)}${x.count?' ('+x.count+')':''}</h3><ul>${lis}</ul></div>`;}).join('')}</div>`;};
+let opsEditIx=-1;
+function opsLiners(on){const p=curP();if(!p)return;if(on)delete p.summaryLiners;else p.summaryLiners=false;opsEditIx=-1;save();renderMain();}
+function opsLinerEdit(i){opsEditIx=i;renderMain();setTimeout(()=>{const t=document.getElementById('opsLinerTa');if(t)t.focus();},0);}
+function opsLinerSave(i){const p=curP(),x=p&&p.admission.problems[i];if(!x)return;const v=OPS.plain((document.getElementById('opsLinerTa')||{}).value);if(v)x.oneLiner=v;else delete x.oneLiner;opsEditIx=-1;save();renderMain();}
+function opsLinerReset(i){const p=curP(),x=p&&p.admission.problems[i];if(x)delete x.oneLiner;opsEditIx=-1;save();renderMain();}
 function opsToggle(k){const p=curP();if(!p)return;OPS.toggle(p,k);save();renderMain();}
 function opsAll(c){const p=curP();if(!p)return;OPS.setAll(p,c);save();renderMain();}
 function opsCopy(){const p=curP();if(!p)return;const t=opsText(p);const done=()=>toast('One-Page Summary copied (plain text).');

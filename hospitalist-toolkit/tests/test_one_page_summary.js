@@ -9,7 +9,17 @@ const data = { meds: [{ name: "**ramipril**", dose: "5 mg", route: "PO", freq: "
 const s = OPS.build(data);
 ok("5 sections in order", s.map((x) => x.key).join() === "meds,labs,imaging,problems,pmhx");
 ok("abnormal lab first", s[1].lines[0].startsWith("K 5.6"));
-ok("resolved problem skipped", s[3].lines.length === 1 && /^CAP - ceftriaxone/.test(s[3].lines[0]));
+ok("resolved problem skipped", s[3].lines.length === 1 && /^\[Active\] CAP — ceftriaxone/.test(s[3].lines[0]), s[3].lines);
+const long = "Continue IV ceftriaxone for community acquired pneumonia and reassess oxygen needs tomorrow morning before any step down to oral therapy is considered by the team";
+const al = OPS.autoOneLiner({ plan: long });
+ok("auto one-liner cut at word boundary, <=141 chars, no mid-word", al.length <= 141 && al.endsWith("…") && long.startsWith(al.slice(0, -1)) && /\s/.test(long[al.length - 1]), al);
+ok("auto one-liner uses first sentence", OPS.autoOneLiner({ plan: "Start lasix. Recheck BMP in AM." }) === "Start lasix");
+ok("manual oneLiner wins", OPS.oneLiner({ plan: "x y", oneLiner: " Mine " }) === "Mine");
+const lm = OPS.build({ meds: [{ id: "m1", name: "ceftriaxone", dose: "1 g", route: "IV", freq: "daily", dc: "Continue" }, { id: "m2", name: "metformin", dc: "Held" }], problems: [{ text: "CAP", status: "Active", plan: "abx", linkedMedIds: ["m1", "m2"] }] })[3].lines[0];
+ok("linked meds with held marker", /Meds: ceftriaxone 1 g IV daily; metformin \(held\)/.test(lm), lm);
+const off = OPS.build({ problems: [{ text: "CAP", status: "Active", plan: "abx", linkedMedIds: ["m1"] }], opts: { liners: false } })[3].lines[0];
+ok("toggle off drops one-liner and meds", off === "[Active] CAP", off);
+ok("toggle default ON", OPS.linersOn({}) && !OPS.linersOn({ summaryLiners: false }));
 ok("held med labelled", /metformin.*\(Held\)/.test(s[0].lines[1]));
 const empty = OPS.build({});
 ok("empty fields say None recorded", empty.every((x) => x.lines.length === 1 && x.lines[0] === "None recorded"));
