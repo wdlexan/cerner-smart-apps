@@ -1,0 +1,20 @@
+// Link meds picker: inpatient meds only, empty state, explicit "Show home meds". Run: node tests/test_link_meds_inpatient.js
+const fs = require("fs"), path = require("path");
+const PM = require("../js/problem-meds.js");
+const html = fs.readFileSync(path.join(__dirname, "../tools/round/index.html"), "utf8");
+let bad = 0; const ok = (n, c, x) => { console.log((c ? "ok   " : "FAIL ") + n); if (!c) { bad++; if (x !== undefined) console.log("     ", JSON.stringify(x)); } };
+const src = html.match(/function pmPool[\s\S]*?(?=\nfunction pmToggle)/)[0] + "\nreturn {pmBody,pmHome,setS:(v)=>{pmS=v;}};";
+const els = { pmSug: { innerHTML: "" }, pmAll: { innerHTML: "" }, pmHd: { textContent: "" } };
+const meds = [{ id: "a", name: "Furosemide", dose: "40 mg", group: "Inpatient" }, { id: "b", name: "Ferrous fumarate", group: "Home medications" }, { id: "c", name: "Apo-Atorvastatin", group: "BPMH" }];
+const p = { id: 1, admission: { meds, problems: [{ text: "peripheral edema" }] } };
+let pmS;
+const mk = () => new Function("curP", "pmProb", "NOTMED", "isHomeG", "PM", "document", "esc", "pmClose", "pmRow", "pmS", "window", src)(() => p, () => p.admission.problems[0], /^$/, (g) => /home|documented|prescri|outpatient|bpmh/i.test(g || ""), { suggest: () => [], isLinked: () => false }, { getElementById: (i) => els[i] }, (x) => x, () => {}, (m) => "<row>" + m.name + "</row>", null, {});
+let api = mk(); api.setS({ i: 0, q: "" }); api.pmBody();
+ok("inpatient only by default", /Furosemide/.test(els.pmAll.innerHTML) && !/Ferrous|Atorva/.test(els.pmAll.innerHTML) && els.pmHd.textContent === "Inpatient meds", els.pmAll.innerHTML);
+ok("Show home meds toggle offered with count", /Show home meds \(2\)/.test(els.pmAll.innerHTML));
+api.pmHome(true);
+ok("home meds appear only after opt-in", /Ferrous/.test(els.pmAll.innerHTML) && /Atorva/.test(els.pmAll.innerHTML) && /Hide home meds/.test(els.pmAll.innerHTML));
+p.admission.meds = [meds[1], meds[2]]; api = mk(); api.setS({ i: 0, q: "" }); api.pmBody();
+ok("empty state when no inpatient meds", /No inpatient meds recorded/.test(els.pmAll.innerHTML) && /Show home meds \(2\)/.test(els.pmAll.innerHTML) && !/Ferrous/.test(els.pmAll.innerHTML), els.pmAll.innerHTML);
+ok("heading text and search box kept", /<h4 id="pmHd">Inpatient meds<\/h4><input type="search" id="pmQ" placeholder="Search meds…"/.test(html) && !/All patient meds/.test(html));
+console.log(bad ? bad + " FAILED" : "all passed"); process.exit(bad ? 1 : 0);
