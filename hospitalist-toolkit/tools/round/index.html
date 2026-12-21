@@ -330,7 +330,8 @@ body.ap-on #pearlStrip,body.ap-on .tplbar .tplpill,body.ap-on .tplbar .cihi-hint
 <script src="../../js/acuity-matrix.js?v=20261204s"></script>
 <script src="../../js/physio-tracker.js?v=20261202g"></script>
 <script src="../../js/slp-summary.js?v=20261221c"></script>
-<script src="../../js/handover-sources.js?v=20261221g"></script>
+<script src="../../js/handover-sources.js?v=20261221h"></script>
+<script src="../../js/handover-mode.js?v=20261221h"></script>
 <script src="../../js/problem-meds.js?v=20261220m"></script>
 <script src="../../js/problem-watch.js?v=20261220f"></script>
 <script src="../../js/med-extract.js?v=20261220f"></script>
@@ -401,7 +402,7 @@ body.ap-on #pearlStrip,body.ap-on .tplbar .tplpill,body.ap-on .tplbar .cihi-hint
 
 <div id="modal" class="hidden"><div class="mbox">
   <div class="mhead"><b id="mtitle"></b><button class="x" onclick="closeModal()">✕</button></div>
-  <div id="hoFmt" class="no-print" style="display:none;gap:4px;margin:4px 0"><button type="button" id="hoF1" onclick="hoSet('bvshb')">B.V.S.H.B.</button><button type="button" id="hoF2" onclick="hoSet('ovdc')">Overview &amp; DC</button></div>
+  <div id="hoFmt" class="no-print" style="display:none;gap:4px;margin:4px 0"><button type="button" id="hoF1" onclick="hoSet('bvshb')">B.V.S.H.B.</button><button type="button" id="hoF2" onclick="hoSet('ovdc')">Overview &amp; DC</button><span role="group" aria-label="Handover detail" title="Brief = rapid verbal sign-out. Detailed = full chart-dated handover with dated diagnostics and a Discrepancies &amp; Gaps list. Remembered for every patient." style="margin-left:12px;display:inline-flex;gap:4px;align-items:center"><span class="mut">Detail:</span><button type="button" id="hoM1" onclick="hoSetMode('brief')">Brief</button><button type="button" id="hoM2" onclick="hoSetMode('detailed')">Detailed</button></span></div>
   <div id="hoDc" class="no-print" style="display:none;gap:10px;align-items:center;margin:4px 0"></div>
   <textarea id="mtext"></textarea>
   <div id="ccBox" class="no-print" style="display:none"></div>
@@ -3882,7 +3883,7 @@ function nursesView(){const act=S.patients.filter(p=>p.status==='active').sort((
   </tbody></table>
   ${um.length?`<div style="margin-top:12px"><b>Rows not matched to a patient</b> <span class="mut">— pick the patient if one belongs to yours</span>${um.map((l,i)=>`<div class="row"><span class="grow" style="font-size:12.5px">${esc(l)}</span><select onchange="if(this.value)assignLine(${i},this.value)"><option value="">Assign to…</option>${act.map(p=>`<option value="${p.id}">${esc((p.room||'—')+' · '+(p.name||'Unnamed'))}</option>`).join('')}</select></div>`).join('')}</div>`:''}</div>`;}
 
-function handoverText(p){const t=todayStr(),we=S.settings.weekEnd,b=p.basics,o=[];
+function handoverDetailed(p){const t=todayStr(),we=S.settings.weekEnd,b=p.basics,o=[];
   o.push('=== '+ptLine(p)+' ===');
   if(p.reason)o.push('Admitted for: '+p.reason);
   if(p.admission.oneLiner)o.push('Summary: '+p.admission.oneLiner);
@@ -3892,21 +3893,60 @@ function handoverText(p){const t=todayStr(),we=S.settings.weekEnd,b=p.basics,o=[
   o2Lines(p).split('\n').filter(Boolean).forEach(x=>o.push(x));
   const pr=p.admission.problems.filter(x=>x.status!=='Resolved');if(pr.length){o.push('Problems:');pr.forEach(x=>{o.push(`- ${String(x.text||'').replace(/\*+/g,'').replace(/:+\s*$/,'')}${x.status!=='Active'?' ['+x.status+']':''}:`);if(x.plan)o.push(String(x.plan).replace(/\*+/g,'').replace(/\s*\n\s*/g,' ').trim());});}
   const cl=courseLines(p,3,400);if(cl.length){o.push('Recent course:');o.push(...cl);}
-  const ab0=labGroups(p).filter(x=>isAbn(x.latest));if(ab0.length)o.push('Abnormal labs (latest): '+ab0.map(x=>labLine(x)).join('; '));
-  const il=imagingLines(p,4,200);if(il.length){o.push('Imaging (latest):');o.push(...il);}
-  if((p.consults||[]).length){o.push('Consults (open recommendations):');o.push(...consultLines(p,true));}
+  {const L=hoLabsDetailed(p);if(L.length){o.push('Labs (latest vs prior, collection dates):');o.push(...L);}}
+  const il=imagingLines(p,99,300);if(il.length){o.push('Imaging (dated):');o.push(...il);}
+  {const cu=hoCultures(p);if(cu.length){o.push('Cultures / micro:');o.push(...cu);}}
+  if((p.consults||[]).length){o.push('Consults (all, with dates):');o.push(...consultLines(p,false));}
   const ab=p.abx.map(a=>({a,i:abxInfo(a)})).filter(x=>x.i&&x.i.left>=0);
-  if(ab.length){o.push('Antibiotics:');ab.forEach(({a,i})=>o.push(`- ${a.drug} ${a.route}${a.indication?' for '+a.indication:''}: day ${i.day} of ${a.days}, last dose ${i.last}${we&&i.last>we?'  <-- ends after my week':''}${a.route==='IV'&&a.ivpo?' (IV→PO review '+a.ivpo+')':''}`));}
+  if(ab.length){o.push('Antibiotics:');ab.forEach(({a,i})=>o.push(`- ${a.drug} ${a.route}${a.indication?' for '+a.indication:''}: started ${a.start}, day ${i.day} of ${a.days}, last dose ${i.last}${we&&i.last>we?'  <-- ends after my week':''}${a.route==='IV'&&a.ivpo?' (IV→PO review '+a.ivpo+')':''}`));}
   const pe=p.pending.filter(x=>x.status!=='Reviewed');
   if(pe.length){o.push('Tests to review:');pe.forEach(x=>o.push(`- ${x.test}${x.expected?' (expected '+x.expected+')':''}${x.status!=='Pending'?' ['+x.status+']':''}${x.status==='Pending'&&we&&x.expected>we?'  <-- after my week':''}${x.status==='Pending'&&x.expected&&x.expected<t?'  <-- overdue':''}${x.result?': '+x.result:''}`));}
+  {const rv=p.pending.filter(x=>x.status==='Reviewed');if(rv.length){o.push('Completed tests (reviewed):');rv.forEach(x=>o.push(`- ${x.test}${x.ordered?' (ordered '+x.ordered+')':''}${x.reviewedOn?' reviewed '+x.reviewedOn:''}${x.result?': '+x.result:''}`));}}
   const td=p.tasks.filter(x=>!x.done);if(td.length){o.push('To do:');td.forEach(x=>o.push(`- [${x.cat}] ${x.text}${x.due?' (due '+x.due+')':''}`));}
+  {const mc=hoMedRationale(p);if(mc.length){o.push('Medication holds / changes (rationale):');o.push(...mc);}}
   if(p.watch.length){o.push('Watch for:');[...p.watch].sort((a,b)=>'HML'.indexOf(a.level[0])-'HML'.indexOf(b.level[0])).forEach(x=>o.push(`- [${x.level}] ${x.item}${x.plan?' → '+x.plan:''}`));}
   const d=p.discharge;const left=DCHK.length-counts(p).ckDone;
   o.push(`Dispo: ${d.dispo||'not decided'}${d.edd?' | EDD '+d.edd:''}${barrierPlain(p)?' | Barriers: '+barrierPlain(p):''} | Discharge checklist ${DCHK.length-left}/${DCHK.length}`);
   if(b.contacts)o.push('Contacts: '+b.contacts.replace(/\n/g,'; '));
   if(b.consultants)o.push('Consultants: '+b.consultants.replace(/\n/g,'; '));
+  {const fm=hoFamily(p);if(fm.length){o.push('Family / goals of care:');o.push(...fm);}}
   try{if(window.HS)o.push('',...HS.lines(p,{abx:ab.map(({a,i})=>({drug:a.drug,day:i.day}))}));}catch(e){}
+  {const gp=hoGaps(p);o.push('','Discrepancies & Gaps:');if(gp.length)gp.forEach(x=>o.push('- '+x));else o.push('- None found');}
   return o.join('\n');}
+/* ---- Handover Brief | Detailed (logic js/handover-mode.js, window.HM). Mode: localStorage HM.KEY, mirrored in S.settings.hoMode. handoverText(p,mode) = Brief (rapid verbal sign-out) or Detailed (the full chart-dated handover). ---- */
+function hoMode(){let m='';try{m=localStorage.getItem(HM.KEY)||'';}catch(e){}return HM.norm(m||(S.settings||{}).hoMode);}
+function hoGaps(p){let fl=[];try{if(window.HS)fl=HS.flags(p,{abx:p.abx.map(a=>({a,i:abxInfo(a)})).filter(x=>x.i&&x.i.left>=0).map(({a,i})=>({drug:a.drug,day:i.day}))});}catch(e){}return HM.gaps(p,{today:todayStr(),flags:fl});}
+/* labs: every abnormal group (or any with a prior value), latest + prior with collection dates */
+function hoLabsDetailed(p){return labGroups(p).filter(x=>isAbn(x.latest)||x.vals.length>1&&x.vals.some(isAbn)).map(x=>{const l=x.latest,pr=x.vals[1];return '- '+labLine(x)+(pr?' | prior '+pr.value+(pr.flag&&!/^normal$/i.test(pr.flag)?' '+pr.flag[0]:'')+' ('+(pr.date?fmt(pr.date):'date?')+')':' | no prior');});}
+function hoCultures(p){const re=/cultur|gram stain|\bMRSA\b|\bVRE\b|sensitiv|suscept|\bPCR\b|C\.? ?diff/i,o=[];
+  labGroups(p).filter(x=>re.test(x.name)).forEach(x=>x.vals.slice(0,3).forEach(l=>o.push(`- ${x.name}: ${l.value} (${l.date?fmt(l.date):'date?'})`)));
+  p.pending.filter(x=>re.test(x.test||'')).forEach(x=>o.push(`- ${x.test}: ${x.status==='Reviewed'?'reviewed '+(x.reviewedOn||'date?'):'pending'}${x.ordered?', ordered '+x.ordered:''}${x.expected&&x.status!=='Reviewed'?', expected '+x.expected:''}${x.result?' — '+x.result:''}`));
+  return o;}
+function hoMedRationale(p){const o=[];p.admission.meds.filter(m=>m.dc&&m.dc!=='Continue').forEach(m=>o.push(`- ${m.dc}: ${medShort(m)}${m.why?' — '+m.why:' — (no reason documented)'}`));
+  ((p.discharge||{}).medChanges||[]).forEach(x=>o.push(`- ${x.type}: ${x.med}${x.reason?' — '+x.reason:' — (no reason documented)'}`));
+  try{const h=window.RW?RW.heldReassessLine(p,{now:todayStr()}):'';if(h)o.push('- '+h);}catch(e){}return o;}
+function hoFamily(p){const b=p.basics||{},o=[];if(b.sdmName||b.sdmPhone)o.push('SDM: '+[b.sdmName,b.sdmPhone].filter(Boolean).join(' '));if(b.codeConfirmed)o.push('Code status confirmed: '+b.codeConfirmed);
+  String(b.familyLog||'').split(/\n/).map(x=>x.trim()).filter(x=>x&&!/^\w{3} \d{1,2}:\s*$/.test(x)).forEach(x=>o.push('- '+x));return o;}
+function handoverBrief(p){const t=todayStr(),we=S.settings.weekEnd,b=p.basics,o=[];const hd=p.admitDate?diff(p.admitDate,t)+1:null;
+  o.push(`=== ${p.room||'—'} | ${p.name||'Unnamed'}${p.age?', '+p.age+(p.sex||''):''}${p.mrn?' | MRN '+p.mrn:''}${hd?' | Day '+hd:''} ===`);
+  if(p.reason)o.push('Why: '+HM.one(p.reason,90));
+  o.push(`Code: ${b.code||'NOT DOCUMENTED'} | Allergies: ${b.allergies||'not recorded'}${b.isolation?' | Isolation: '+b.isolation:''}`);
+  o2Lines(p).split('\n').filter(Boolean).forEach(x=>o.push(x));
+  const pr=p.admission.problems.filter(x=>x.status!=='Resolved');if(pr.length){o.push('Active problems:');pr.forEach(x=>{const n=String(x.text||'').replace(/\*+/g,'').replace(/:+\s*$/,'');o.push(`- ${n}${x.status!=='Active'?' ['+x.status+']':''}${x.plan?': '+HM.one(x.plan,110):''}`);});}
+  const cr=labGroups(p).filter(x=>/Critical/i.test(x.latest.flag||''));if(cr.length)o.push('Critical labs: '+cr.map(x=>`${x.name} ${x.latest.value}${x.unit?' '+x.unit:''}`).join('; '));
+  const ab=p.abx.map(a=>({a,i:abxInfo(a)})).filter(x=>x.i&&x.i.left>=0);
+  if(ab.length){o.push('Antibiotics:');ab.forEach(({a,i})=>o.push(`- ${a.drug} ${a.route}: day ${i.day} of ${a.days}${we&&i.last>we?' (ends after my week)':''}`));}
+  const pe=p.pending.filter(x=>x.status!=='Reviewed');
+  if(pe.length){o.push('Pending tests:');pe.forEach(x=>o.push(`- ${x.test}${x.status==='Pending'&&x.expected&&x.expected<t?' (overdue)':''}${x.status!=='Pending'?' ['+x.status+']':''}${x.result?': '+HM.one(x.result,80):''}`));}
+  const td=p.tasks.filter(x=>!x.done);if(td.length){o.push('To do:');td.forEach(x=>o.push(`- ${x.text}${x.due&&x.due<=t?' (due '+(x.due<t?'overdue':'today')+')':''}`));}
+  const ct=[];[...p.watch].sort((a,b)=>'HML'.indexOf(a.level[0])-'HML'.indexOf(b.level[0])).forEach(x=>ct.push(`- If ${HM.one(x.item,70)}${x.plan?' → '+HM.one(x.plan,80):''}`));
+  try{if(window.RW)RW.signoutRules(p,{now:t}).forEach(r=>{if(r&&r.text&&ct.length<6)ct.push('- '+HM.one(r.text,140));});}catch(e){}
+  if(ct.length){o.push('If / Then:');o.push(...ct.slice(0,6));}
+  const d=p.discharge;o.push(`Dispo: ${d.dispo||'not decided'}${d.edd?' | EDD '+d.edd:''}`);
+  const gp=hoGaps(p);if(gp.length){o.push('Top discrepancies:');gp.slice(0,3).forEach(x=>o.push('- '+x));if(gp.length>3)o.push(`- (+${gp.length-3} more — switch to Detailed)`);}
+  return o.join('\n');}
+function handoverText(p,mode){return HM.norm(mode||hoMode())==='brief'?handoverBrief(p):handoverDetailed(p);}
+
 function dischargeText(p){const d=p.discharge,b=p.basics,dc=d.edd||todayStr(),o=[];const H=s=>{o.push('');o.push(s.toUpperCase());};
   o.push('DISCHARGE SUMMARY');
   o.push(`Patient: ${p.name||'—'}${p.age?', '+p.age+(p.sex||''):''}${p.dob?' | DOB '+p.dob:''}${p.phn?' | PHN '+p.phn:''}${p.mrn?' | MRN '+p.mrn:''}`);
@@ -4005,14 +4045,15 @@ function hiUseTarget(){const p=curP();if(!p)return;let r=HI.useTarget(p,false);i
 VIEWS.handover=function(p){return hiCard(p)+`<div class="card"><b>Outgoing handover</b><div class="mut" style="margin:2px 0 6px">Opens the handover summary (B.V.S.H.B. | Overview &amp; DC). It is generated from the chart and is not changed by the imported note.</div><div class="actions"><button class="pri" onclick="showHandover()">Open handover summary</button></div></div>`;};
 /* ---- end Handover tab ---- */
 /* ---- Handover format toggle: B.V.S.H.B. | Overview & DC (logic js/overview-dc.js, window.OVDC) ---- */
-function ovdcCtx(p){const t=todayStr(),b=p.basics||{},ov=[],st=[];
+function ovdcCtx(p,mode){mode=HM.norm(mode||hoMode());const t=todayStr(),b=p.basics||{},ov=[],st=[];
   if(p.reason)ov.push('Admitted'+(p.admitDate?' '+fmt(p.admitDate)+' (day '+(diff(p.admitDate,t)+1)+')':'')+' for '+p.reason);
   if(p.admission.oneLiner)ov.push(p.admission.oneLiner);
   courseLines(p,3,200).forEach(l=>ov.push(l.replace(/^- /,'')));
   st.push(`Code status: ${b.code||'NOT DOCUMENTED'} | Allergies: ${b.allergies||'not recorded'}`);
   o2Lines(p).split('\n').filter(Boolean).forEach(x=>st.push(x));
   try{if(window.RW){const v=RW.vitalsFromText(p.admission.summary||'',{now:t});const vs=v&&(v.line||v.text);if(vs)st.push(vs);}}catch(e){}
-  const ab=labGroups(p).filter(x=>isAbn(x.latest));if(ab.length)st.push('Abnormal labs: '+ab.map(x=>labLine(x)).join('; '));
+  if(mode==='brief'){const cr=labGroups(p).filter(x=>/Critical/i.test(x.latest.flag||''));if(cr.length)st.push('Critical labs: '+cr.map(x=>`${x.name} ${x.latest.value}`).join('; '));}
+  else{const L=hoLabsDetailed(p);if(L.length)st.push('Labs (latest vs prior): '+L.map(x=>x.slice(2)).join('; '));imagingLines(p,99,300).forEach(l=>st.push('Imaging '+l.slice(2)));hoCultures(p).forEach(l=>st.push('Micro '+l.slice(2)));}
   const d=p.discharge||{},mc=[];
   p.admission.meds.filter(m=>m.dc&&m.dc!=='Continue').forEach(m=>mc.push(`${m.dc}: ${medShort(m)}${m.why?' — '+m.why:''}`));
   (d.medChanges||[]).forEach(x=>mc.push(`${x.type}: ${x.med}${x.reason?' — '+x.reason:''}`));
@@ -4020,16 +4061,22 @@ function ovdcCtx(p){const t=todayStr(),b=p.basics||{},ov=[],st=[];
   (d.followup||[]).forEach(x=>fu.push(`${x.type}: ${x.what}${x.when?' — '+x.when:''}`));
   p.abx.forEach(a=>{const i=abxInfo(a,d.edd||t);if(i&&i.left>0)fu.push(`Complete ${a.drug} — last dose ${i.last}`);});
   p.tasks.filter(x=>!x.done).forEach(x=>fu.push(`${x.text}${x.due?' (due '+x.due+')':''}`));
+  if(mode==='brief'){ov.splice(2);mc.length=0;}else{hoMedRationale(p).forEach(x=>{if(!mc.some(m=>x.slice(2).startsWith(m.slice(0,20))))mc.push(x.slice(2));});hoFamily(p).forEach(x=>st.push('Family / GOC: '+x.replace(/^- /,'')));}
   return {overview:ov,status:st,meds:mc,followup:fu,target:d.edd?fmt(d.edd):'',
     problems:p.admission.problems.filter(x=>x.text&&x.status!=='Resolved').map(x=>({text:x.text,plan:x.plan||''})),
     abx:p.abx.map(a=>({a,i:abxInfo(a)})).filter(x=>x.i&&x.i.left>=0).map(({a,i})=>({drug:a.drug,route:a.route,day:i.day,days:a.days,last:i.last,indication:a.indication||''})),
     pending:p.pending.filter(x=>x.status!=='Reviewed').map(x=>({test:x.test,expected:x.expected,status:x.status,result:x.result})),
     watch:(p.watch||[]).map(x=>({item:x.item,plan:x.plan}))};}
-function overviewDcText(p){return window.OVDC?OVDC.build(ovdcCtx(p)):'';}
+function overviewDcText(p,mode){if(!window.OVDC)return '';mode=HM.norm(mode||hoMode());const gp=hoGaps(p),n=mode==='brief'?3:gp.length;
+  return OVDC.build(ovdcCtx(p,mode))+(gp.length?'\n\nDiscrepancies & Gaps'+(mode==='brief'?' (top '+n+')':'')+':\n'+gp.slice(0,n).map(x=>'- '+x).join('\n'):'');}
 function hoRender(){const p=curP();if(!p)return;const f=S.settings.hoFmt==='ovdc'?'ovdc':'bvshb';
-  document.getElementById('mtext').value=f==='ovdc'?overviewDcText(p):handoverText(p);
-  document.getElementById('hoF1').className=f==='bvshb'?'pri':'';document.getElementById('hoF2').className=f==='ovdc'?'pri':'';}
+  const m=hoMode(),d=new Date(),stamp=todayStr()+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+  document.getElementById('mtext').value=HM.header(m,{stamp})+'\n\n'+(f==='ovdc'?overviewDcText(p,m):handoverText(p,m));
+  modalAI=AI_HO+' Handover mode: '+HM.label(m)+(m==='brief'?'. Keep it to a rapid verbal sign-out; do not add dates or history.':'. Keep every date, timestamp and discrepancy.');
+  document.getElementById('hoF1').className=f==='bvshb'?'pri':'';document.getElementById('hoF2').className=f==='ovdc'?'pri':'';
+  document.getElementById('hoM1').className=m==='brief'?'pri':'';document.getElementById('hoM2').className=m==='detailed'?'pri':'';}
 function hoSet(f){S.settings.hoFmt=f;save();hoRender();}
+function hoSetMode(m){m=HM.norm(m);try{localStorage.setItem(HM.KEY,m);}catch(e){}S.settings.hoMode=m;save();hoRender();}
 function hoCopySummary(){const t=document.getElementById('mtext').value,m=document.getElementById('mmsg');
   const ok=()=>{m.textContent='Summary copied.';};
   try{navigator.clipboard.writeText(t).then(ok,()=>{m.textContent='Copy failed — select the text and press Ctrl+C.';});}catch(e){m.textContent='Copy failed — select the text and press Ctrl+C.';}}
@@ -4037,8 +4084,8 @@ function showHandover(){const p=curP();openModal('Handover — '+(p.name||p.room
   document.getElementById('hoFmt').style.display='flex';document.getElementById('hoCopy').style.display='';hoRender();dcModalSync(true);}
 function handoverAll(){const act=dcLists().act;
   if(!act.length){toast('No active patients.');return;}
-  const hdr=`HANDOVER — ${act.length} patients — ${todayStr()}${S.settings.weekEnd?' (my week ends '+S.settings.weekEnd+')':''}`;
-  openModal('Handover — all patients',hdr+'\n\n'+act.map(handoverText).join('\n\n'),AI_HO);}
+  const hm=hoMode(),hdr=HM.header(hm,{stamp:todayStr()})+`\nHANDOVER — ${act.length} patients — ${todayStr()}${S.settings.weekEnd?' (my week ends '+S.settings.weekEnd+')':''}`;
+  openModal('Handover — all patients',hdr+'\n\n'+act.map(x=>handoverText(x,hm)).join('\n\n'),AI_HO);}
 function showDischarge(copy){const p=curP();if(p.autoProb!==false&&syncProblemsFromNotes(p).changed)save();if(ccRefresh(p))save();openModal('Discharge summary — '+(p.name||p.room||'patient'),dischargeText(p),AI_DC);ccModalRender(p);ccFhirLoad(p);if(copy===true)copyOut(false);}
 function aiAdmission(){const p=curP();if(!p.admission.raw.trim()){toast('Paste the admission note first.');return;}
   openModal('Admission note — AI prompt',p.admission.raw,'Summarize this hospital admission note for a hospitalist: one-line summary, PMHx, home meds, allergies, code status, and a numbered problem list with the plan for each. Also list antibiotics with start dates, pending tests, and things to watch for. Do not add facts not in the note.');}
