@@ -813,6 +813,9 @@ function fillDischargeMeds(){const p=curP();const r=compareMeds(p.admission.meds
   r.newIn.filter(m=>!m.prn&&!/continuous/i.test(m.group||'')).forEach(m=>add('Started',mname(m)+' '+mdesc(m),'New in hospital — continue at discharge?'));
   save();renderMain();toast(`Refreshed: ${n} change${n===1?'':'s'} from the med lists${kept?`, ${kept} line${kept===1?'':'s'} you typed kept`:''}.`+(n?' Review each line.':' Home and inpatient lists match.'));}
 let MOPEN={};
+/* Medications section, matched DDI pairs list and each pair card: collapsed by default; what you open stays open through re-renders until the patient changes */
+let MEDK={pid:null,open:{}};
+const medkAttr=k=>`data-medk="${esc(k)}"${MEDK.open[k]?' open':''}`;
 function mcView(v){if(window.MC)MC.setMode(v);renderMain();}
 function clearAllMeds(){const p=curP();const n=(p.admission.meds||[]).length;if(!n)return;
   if(!confirm(`Are you sure you want to delete all ${n} medication${n===1?'':'s'} (home and inpatient)? This action cannot be undone.`))return;
@@ -2339,7 +2342,7 @@ const L=(path,i,k,v,ph='',type='text',cls='',extra='')=>`<input type="${type}" c
 const LS=(path,i,k,list,v)=>`<select data-l="${path}" data-i="${i}" data-k="${k}">${opt(list,v)}</select>`;
 const LT=(path,i,k,v,ph='',rows=2)=>`<textarea data-l="${path}" data-i="${i}" data-k="${k}" rows="${rows}" placeholder="${esc(ph)}">${esc(v)}</textarea>`;
 const X=(path,i)=>`<button class="x" title="Remove" onclick="delItem('${path}',${i})">✕</button>`;
-const sec=(title,body,open=true)=>`<details ${open?'open':''}><summary>${title}</summary><div class="db">${body}</div></details>`;
+const sec=(title,body,open=true,attr='')=>`<details ${attr} ${open?'open':''}><summary>${title}</summary><div class="db">${body}</div></details>`;
 
 function counts(p){const t=todayStr(),we=S.settings.weekEnd;
   const openTasks=p.tasks.filter(x=>!x.done).length;
@@ -2389,7 +2392,7 @@ const BF_VER=6;
 function renderMain(){
   if(POP){probPopRender();return;}
   const M=document.getElementById('main');if(S.view==='list'){M.innerHTML=listView();compactList(M);return;}if(S.view==='matrix'){M.innerHTML=amView();return;}if(S.view==='nurses'){M.innerHTML=nursesView();return;}if(S.view==='ovn'){M.innerHTML=ovnView();ovnBadge();return;}ovnBadge();
-  const p=curP();backfill(p);if(p&&syncAdmTests(p))save();if(p&&famSync(p))save();if(p){const lc=scanLines(p);if(lc.length)setTimeout(()=>toast('Lines from notes: '+lc.join(', ')),50);}
+  const p=curP();backfill(p);if(p&&MEDK.pid!==p.id)MEDK={pid:p.id,open:{}};if(p&&syncAdmTests(p))save();if(p&&famSync(p))save();if(p){const lc=scanLines(p);if(lc.length)setTimeout(()=>toast('Lines from notes: '+lc.join(', ')),50);}
   if(!p){M.innerHTML=`<div class="card"><h2 style="margin-top:0">Rounding Notebook</h2><p>Add a patient on the left, paste the admission note, and press <b>Summarize admission</b>. Chart a short note each day; when you are done, press <b>Handover summary</b> or <b>Discharge summary</b> to compile everything.</p><p class="mut">Set your working week in the bar at the top so pending tests and antibiotic stop dates that fall after your week are flagged for handover.</p></div>`;return;}
   try{if(p.labs.reduce((n,l)=>n+(labApplyFlag(l,p.sex)?1:0),0))save();}catch(e){}   /* flag unflagged labs from the reference ranges BEFORE the Labs (N abnormal) tab label is counted */
   const c=counts(p);const hd=p.admitDate?diff(p.admitDate,todayStr())+1:null;
@@ -2578,7 +2581,7 @@ meds(p){tidyMeds(p);const ms=p.admission.meds;
   try{ddiAutoKick(p);}catch(e){}
   return sec(`Medications (${ms.length})`,ddiCard(p)+(ms.length?`<div class="actions" style="justify-content:flex-end">${ms.some(m=>isHomeG(m.group))?promoBulkBtn():''}<button class="sm" onclick="cleanNonMeds()" title="Remove lab rows (Hemoglobin:, Sodium Level …) and count headers (PRN: (4)) that were read as medications">Remove non-med / lab entries</button><button class="sm" style="color:#b42318;border-color:#b42318;background:#fff5f4" onclick="clearAllMeds()" title="Delete every medication on this patient's list">🗑 Clear All Meds</button></div>`+mcBar+keyMedHiddenBar(p)+cmp+(mcOn?ivfBlock+classBlock():(firstInpt?'':ivfBlock)+groups.map(block).join(''))
       +`<div class="mut" style="margin-top:6px">Click a dose, route or frequency to correct it (the comparison updates when you leave the box). Set "At discharge" for any med you stop, change, hold or start — it goes into the discharge summary's medication changes.</div>`
-      :'<div class="mut">No medications listed. Press Summarize admission on the Admission tab, or paste a med list below.</div>'))
+      :'<div class="mut">No medications listed. Press Summarize admission on the Admission tab, or paste a med list below.</div>'),false,medkAttr('all'))
   +(noBpmh?`<div class="mcmp"><b>No home med list in the admission note</b> <span class="mut">— BPMH not completed / no home meds documented. Load the PharmaNet record below and use “+ Add to home list”.</span></div>`:'')
   +pnSection(p)
   +sec('Add medications (paste)',medSkipHtml(p)+`<div class="actions" style="margin-bottom:6px"><button class="pri" type="button" onclick="mxOpen()" title="Read the admission note, summary and one-liner for medications, review them, then add or update the list">Extract meds from note</button><span class="mut">Reads the Admission tab text; you review every row before anything is added.</span></div><textarea data-b="admission.medsRaw" rows="5" placeholder="Paste home meds or inpatient meds (PowerChart Medications, med rec, BPMH, a typed list…) — choose which below">${esc(p.admission.medsRaw)}</textarea><div class="actions"><label class="mut" style="display:flex;align-items:center;gap:6px">These are <select onchange="curP().admission.medsAs=this.value;save()">${[['Home','Home meds'],['Inpatient','Inpatient meds'],['auto','Use the headings in the paste']].map(([v,t])=>`<option value="${v}" ${(p.admission.medsAs||'Home')===v?'selected':''}>${t}</option>`).join('')}</select></label><button class="pri" onclick="parseMedsBox()">Add medications</button><button onclick="document.getElementById('medShotFile').click()">📷 Read a screenshot</button><input type="file" id="medShotFile" accept="image/*" multiple style="display:none" onchange="medShotFiles(this.files);this.value=''"><span class="mut">Adds to the list above — nothing is deleted. Meds already on the list are skipped.</span></div>
@@ -3063,6 +3066,7 @@ function scoreInsert(id){const p=curP();if(!p||!window.RW)return;const st=RW.sco
 function scoreReset(id){const p=curP();if(p&&p.scores)delete p.scores[id];save();renderMain();}
 document.addEventListener('change',e=>{const t=e.target;if(!t||!t.dataset||!t.dataset.sc)return;const p=curP();if(!p)return;p.scores=p.scores||{};const o=p.scores[t.dataset.sc]=p.scores[t.dataset.sc]||{};o[t.dataset.k]=t.type==='checkbox'?t.checked:t.type==='number'?t.value:+t.value;save();renderMain();});
 document.addEventListener('toggle',e=>{const d=e.target;if(d&&d.dataset&&d.dataset.scid)SC_OPEN[d.dataset.scid]=d.open;},true);
+document.addEventListener('toggle',e=>{const d=e.target;if(d&&d.isConnected&&d.dataset&&d.dataset.medk)MEDK.open[d.dataset.medk]=d.open;},true);
 /* put the pieces on the existing tabs */
 (function(){const w=(k,f)=>{const o=VIEWS[k];VIEWS[k]=function(p){return f(o,p);};};
   w('watch',(o,p)=>fnCard(p)+fallCard(p)+bsWatchCard(p)+nudgeCards(p)+o(p));w('pending',(o,p)=>loopChips(p)+o(p));w('basics',(o,p)=>readinessBar(p)+fallRow(p)+bsCard(p)+o(p)+gocSection(p));w('problems',(o,p)=>o(p)+scoresSection(p));})();
@@ -5442,10 +5446,10 @@ function ddiPasted(p){return TKDdiChecker.collectMedNames({pasted:(p.admission&&
 function ddiCard(p){if(!window.TKDdiChecker||!p)return '';const st=ddiSt(p),res=st.res,off=p.ddiOff||{},auto=TKDdiChecker.getAuto();
   const hits=res?(res.hits||[]).filter(h=>!off[TKDdiChecker.pairKey(h.a,h.b)]):[],nOff=res?(res.hits||[]).length-hits.length:0;
   const status=st.busy?'Checking RxNav + OpenFDA…':res?esc(res.message)+(nOff?` (${nOff} dismissed)`:'')+(res.checked?` · ${res.checked} of ${res.total} pairs checked${res.cachedOnly?' (cached)':''}`:''):'Not checked yet';
-  const pairs=hits.map(h=>{const k=esc(TKDdiChecker.pairKey(h.a,h.b));return `<details class="ddip" open><summary>${esc(h.a)} + ${esc(h.b)}</summary>${(h.sections||[]).map(x=>`<div class="ddisn"><i>${esc(x.section)}:</i> ${esc(x.text)}</div>`).join('')}<div class="ddif">Source: FDA label for ${esc(h.label||h.a)} (OpenFDA). Label wording, not a clinical verdict.</div>
+  const pairs=hits.map(h=>{const key=TKDdiChecker.pairKey(h.a,h.b),k=esc(key);return `<details class="ddip" ${medkAttr('pair:'+key)}><summary>${esc(h.a)} + ${esc(h.b)}</summary>${(h.sections||[]).map(x=>`<div class="ddisn"><i>${esc(x.section)}:</i> ${esc(x.text)}</div>`).join('')}<div class="ddif">Source: FDA label for ${esc(h.label||h.a)} (OpenFDA). Label wording, not a clinical verdict.</div>
     <div style="display:flex;gap:6px;margin-top:4px"><button type="button" class="sm pri" onclick="ddiSave('${k}')">+ Save as Custom Pearl</button><button type="button" class="sm" onclick="ddiDismiss('${k}')">Dismiss</button></div></details>`;}).join('');
   return `<div class="ddi-card no-print" id="ddiLive"><div class="ddih"><button type="button" class="sm pri" ${st.busy?'disabled':''} onclick="ddiRun()" title="Look up FDA label interactions for this patient's medication list (drug names only are sent to rxnav.nlm.nih.gov and api.fda.gov)">Check Live DDIs</button>
-    <label class="mut" title="Run automatically when an antimicrobial, anticoagulant, psychotropic or opioid is in the list"><input type="checkbox" ${auto?'checked':''} onchange="TKDdiChecker.setAuto(this.checked)"> auto-check high-risk meds</label><span class="ddist">${status}</span></div>${pairs?`<details open style="margin-top:4px"><summary class="mut">Matched interaction pairs (${hits.length})</summary>${pairs}</details>`:''}</div>`;}
+    <label class="mut" title="Run automatically when an antimicrobial, anticoagulant, psychotropic or opioid is in the list"><input type="checkbox" ${auto?'checked':''} onchange="TKDdiChecker.setAuto(this.checked)"> auto-check high-risk meds</label><span class="ddist">${status}</span></div>${pairs?`<details ${medkAttr('pairs')} style="margin-top:4px"><summary class="mut">Matched interaction pairs (${hits.length})</summary>${pairs}</details>`:''}</div>`;}
 function ddiPaint(){const p=curP(),el=document.getElementById('ddiLive');if(!el||!p)return;const t=document.createElement('div');t.innerHTML=ddiCard(p);el.replaceWith(t.firstChild);}
 async function ddiRun(){const p=curP();if(!p||!window.TKDdiChecker)return;const st=ddiSt(p);if(st.busy)return;st.busy=true;ddiPaint();
   let fd=null;try{fd=await tplFhirData(p);}catch(e){}
