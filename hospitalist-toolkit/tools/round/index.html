@@ -741,12 +741,12 @@ const MEDCLASS=[['Anticoagulant',/apixaban|rivaroxaban|edoxaban|dabigatran|warfa
 const medClass=n=>MEDCLASS.filter(c=>c[1].test(n)).map(c=>c[0]);
 const NOTMED=/^(No (active |current |known )?(home |outpatient )?(medications?|meds)\b|None documented|(Home )?med(ication)?s? (not|un)\w* documented|\(\d+\)$|\.?HAH Patient|Medications \(\d+\)|Medications Based on|Date BPMH|BPMH\b|Best Possible Medication|Compliance\b|Comments?\s*:|Last dose|Self-directed|Patient (is )?(taking|not taking)|Info(rmation)? source|Source\s*:|Pharmacy\s*:|Notes?\s*:)/i;
 /* ---- home vs inpatient comparison ---- */
-const MALIAS={'lomotil':'diphenoxylate','lenoltec':'acetaminophen','tylenol#3':'acetaminophen','imodium':'loperamide','loperamide':'loperamide','zofran':'ondansetron','flomax':'tamsulosin','ventolin':'salbutamol','eltroxin':'levothyroxine','acetylsalicylic':'aspirin','asa':'aspirin','lasix':'furosemide','tylenol':'acetaminophen','gravol':'dimenhydrinate','senokot':'senna','glysennid':'senna','synthroid':'levothyroxine','eltroxin':'levothyroxine','coumadin':'warfarin','eliquis':'apixaban','xarelto':'rivaroxaban','lipitor':'atorvastatin','crestor':'rosuvastatin','norvasc':'amlodipine','altace':'ramipril','lopresor':'metoprolol','glucophage':'metformin','diamicron':'gliclazide','zyloprim':'allopurinol','pantoloc':'pantoprazole','tecta':'pantoprazole','losec':'omeprazole','prevacid':'lansoprazole','neurontin':'gabapentin','lyrica':'pregabalin','lax-a-day':'polyethylene','restoralax':'polyethylene','peg':'polyethylene','colace':'docusate','lantus':'insulin glargine','basaglar':'insulin glargine','toujeo':'insulin glargine','tresiba':'insulin degludec','levemir':'insulin detemir','novorapid':'insulin aspart','humalog':'insulin lispro','jardiance':'empagliflozin','forxiga':'dapagliflozin','ozempic':'semaglutide','januvia':'sitagliptin','entresto':'sacubitril'};
+const MALIAS={'ozempic':'semaglutide','rybelsus':'semaglutide','jardiance':'empagliflozin','forxiga':'dapagliflozin','januvia':'sitagliptin','plavix':'clopidogrel','pradaxa':'dabigatran','lixiana':'edoxaban','entresto':'sacubitril','betapace':'sotalol','lomotil':'diphenoxylate','lenoltec':'acetaminophen','tylenol#3':'acetaminophen','imodium':'loperamide','loperamide':'loperamide','zofran':'ondansetron','flomax':'tamsulosin','ventolin':'salbutamol','eltroxin':'levothyroxine','acetylsalicylic':'aspirin','asa':'aspirin','lasix':'furosemide','tylenol':'acetaminophen','gravol':'dimenhydrinate','senokot':'senna','glysennid':'senna','synthroid':'levothyroxine','eltroxin':'levothyroxine','coumadin':'warfarin','eliquis':'apixaban','xarelto':'rivaroxaban','lipitor':'atorvastatin','crestor':'rosuvastatin','norvasc':'amlodipine','altace':'ramipril','lopresor':'metoprolol','glucophage':'metformin','diamicron':'gliclazide','zyloprim':'allopurinol','pantoloc':'pantoprazole','tecta':'pantoprazole','losec':'omeprazole','prevacid':'lansoprazole','neurontin':'gabapentin','lyrica':'pregabalin','lax-a-day':'polyethylene','restoralax':'polyethylene','peg':'polyethylene','colace':'docusate','lantus':'insulin glargine','basaglar':'insulin glargine','toujeo':'insulin glargine','tresiba':'insulin degludec','levemir':'insulin detemir','novorapid':'insulin aspart','humalog':'insulin lispro','jardiance':'empagliflozin','forxiga':'dapagliflozin','ozempic':'semaglutide','januvia':'sitagliptin','entresto':'sacubitril'};
 const BADW=/^(tab|tabs|tablet|cap|capsule|ec|er|sr|xl|cr|la|inj|injection|oral|topical|rectal|range|dose|adult|extra|strength|micro|kwikpen|pen|solution|susp|liquid|suppository|patch|gel|cream|ointment)$/i;
-const MFR=/^(jamp|mylan|teva|sandoz|pms|apo|mint|taro|auro|mar|aa|act|riva|sanis|pro|nat|ran|novo|dom|phl|gd|med|bio|ag|m|jamp|accel|nra|van|sivem|marcan|ratio|nu|co|rbx|priva|bmd|ach|jp|lupin|zym|vita|natco|glenmark|sun)[- ](?=[a-z])/;
-function medKeys(name){const ks=new Set();const n=String(name||'').toLowerCase().replace(MFR,'').replace(/\(([^)]*)\)/g,(x,y)=>'('+y.replace(MFR,'')+')');
+const MFR=/^(sdz|jamp|mylan|teva|sandoz|pms|apo|mint|taro|auro|mar|aa|act|riva|sanis|pro|nat|ran|novo|dom|phl|gd|med|bio|ag|m|jamp|accel|nra|van|sivem|marcan|ratio|nu|co|rbx|priva|bmd|ach|jp|lupin|zym|vita|natco|glenmark|sun)[- ](?=[a-z])/;
+function medKeys(name){const ks=new Set();const n=String(name||'').toLowerCase().replace(/\s+/g,' ').trim().replace(/=\s*[\d.]+\s*(?:tabs?|tablets?|caps?|capsules?|m[l])\b/g,' ').replace(MFR,'').replace(/\(([^)]*)\)/g,(x,y)=>'('+y.replace(MFR,'')+')');
   const add=str=>{const w=str.replace(/[^a-z0-9\- ]/g,' ').split(/\s+/).filter(x=>x&&!BADW.test(x)&&!/^\d/.test(x));if(!w.length)return;
-    let k=w[0]==='insulin'&&w[1]?'insulin '+w[1]:w[0];if(w[0]==='polyethylene')k='polyethylene';k=MALIAS[k]||MALIAS[w[0]]||k;ks.add(k);};
+    let k=/^(insulin|sodium|potassium|calcium|magnesium|vitamin)$/.test(w[0])&&w[1]?w[0]+' '+w[1]:w[0];if(w[0]==='polyethylene')k='polyethylene';k=MALIAS[k]||MALIAS[w[0]]||k;ks.add(k);};
   add(n.replace(/\(.*?\)/g,' '));(n.match(/\(([^)]*)\)/g)||[]).forEach(x=>add(x.slice(1,-1)));return ks;}
 const isHomeG=g=>/home|documented|prescri|outpatient/i.test(g||''),isInptG=g=>!!g&&!isHomeG(g);
 const MSWAP=[['PPI',/prazole/i],['statin',/statin/i],['ARB',/sartan/i],['ACE inhibitor',/pril\b/i],['beta-blocker',/olol\b|carvedilol/i],['dihydropyridine CCB',/dipine/i],['DPP-4 inhibitor',/gliptin/i],['SGLT2 inhibitor',/gliflozin/i],['H1 antihistamine',/tadine|cetirizine/i],['bisphosphonate',/dronate/i],['inhaled steroid',/sonide|ticasone|metasone/i]];
@@ -795,25 +795,36 @@ function cmpDose(h,i){const dh=dailyOf(h),di=dailyOf(i);let o;
   if(!!h.prn!==!!i.prn){if(o.kind==='same'||o.kind==='route'){o={kind:h.prn?'nowSched':'nowPrn',hd:o.hd,id:o.id};}else if(o.kind!=='verify')o.prnNote=i.prn?'now PRN only':'now scheduled';}
   return o;}
 const KLAB={lower:'lower dose',higher:'higher dose',route:'route changed, same daily total',nowPrn:'now PRN only',nowSched:'now scheduled (PRN at home)',verify:'Verify manually'};
-const kdesc=x=>x.swap?'formulary swap, same class: '+x.swap:(KLAB[x.kind]||x.kind)+(x.kind==='verify'&&x.why?' ('+x.why+')':'')+(x.kind==='route'?` (${x.from} → ${x.to}: ${fmtAmt(x.a,x.u)}/day)`:'')+((x.kind==='lower'||x.kind==='higher')?` (home ${fmtAmt(x.a,x.u)}/day → hospital ${fmtAmt(x.b,x.u)}/day)`:'')+(x.prnNote?', '+x.prnNote:'')+(x.kind!=='lower'&&x.kind!=='higher'&&x.kind!=='route'&&(x.hd||x.id)?` [home ${x.hd||'?'}; hospital ${x.id||'?'}]`:'');
-function compareMeds(ms){ms=ms.filter(m=>!NOTMED.test(m.name));const H=ms.filter(m=>isHomeG(m.group)),I=ms.filter(m=>isInptG(m.group));
-  if(!H.length||!I.length)return null;const IK=I.map(m=>({m,k:medKeys(m.name)}));const used=new Set();
+const kdesc=x=>x.alias?'brand / generic of the same drug, review'+(x.kind==='same'?' (same daily total)':': '+kdesc(Object.assign({},x,{alias:false}))):x.swap?'formulary swap, same class: '+x.swap:(KLAB[x.kind]||x.kind)+(x.kind==='verify'&&x.why?' ('+x.why+')':'')+(x.kind==='route'?` (${x.from} → ${x.to}: ${fmtAmt(x.a,x.u)}/day)`:'')+((x.kind==='lower'||x.kind==='higher')?` (home ${fmtAmt(x.a,x.u)}/day → hospital ${fmtAmt(x.b,x.u)}/day)`:'')+(x.prnNote?', '+x.prnNote:'')+(x.kind!=='lower'&&x.kind!=='higher'&&x.kind!=='route'&&(x.hd||x.id)?` [home ${x.hd||'?'}; hospital ${x.id||'?'}]`:'');
+/* rows that are not a drug yet: empty name or the input placeholder */
+const medBlank=m=>!m||!String(m.name||'').trim()||/^(?:medication(?: name)?|drug name)$/i.test(String(m.name).trim())||!medKeys(m.name).size;
+const medWord=m=>(String(m.name||'').toLowerCase().trim().replace(MFR,'').match(/[a-z][a-z0-9\-]*/)||[''])[0];   /* first word as written, before brand aliases */
+const medSig=m=>{const d=dosePer(m);return d?d.n+d.u:'';};
+const medTag=m=>(m.prn?' (PRN)':'')+(/continuous/i.test(m.group||'')?' (continuous)':'');
+function compareMeds(all){const ms=all.filter(m=>!medBlank(m)&&!NOTMED.test(m.name));const H=ms.filter(m=>isHomeG(m.group)),I=ms.filter(m=>isInptG(m.group));
+  const lost=all.filter(m=>m&&isInptG(m.group)&&!ms.includes(m)).length;if(lost&&typeof console!=='undefined')console.warn(`Med comparison: ${lost} inpatient row(s) skipped (blank, placeholder or not a medication).`);
+  if(!H.length||!I.length)return null;const IK=I.map(m=>({m,k:medKeys(m.name)}));const used=new Set(),compared=new Set();
   const r={held:[],heldPrn:[],changed:[],same:[],equiv:[],newIn:[]};
-  H.forEach(h=>{const hk=medKeys(h.name);const hit=IK.filter(o=>[...o.k].some(k=>hk.has(k)));
-    if(!hit.length){const c=mclassOf(h.name);const sw=c&&IK.find(o=>!used.has(o.m)&&mclassOf(o.m.name)===c);
+  const hitsOf=h=>{const hk=medKeys(h.name);return IK.filter(o=>[...o.k].some(k=>hk.has(k)));};
+  const HH=H.map(h=>({h,hit:hitsOf(h)}));const matched=new Set(HH.flatMap(x=>x.hit.map(o=>o.m)));   /* a class swap may only take an order no home drug matches by name */
+  HH.forEach(({h,hit})=>{
+    if(!hit.length){const c=mclassOf(h.name);const sw=c&&IK.find(o=>!used.has(o.m)&&!matched.has(o.m)&&mclassOf(o.m.name)===c);
       if(sw){used.add(sw.m);r.changed.push({h,i:sw.m,swap:c});return;}(h.prn?r.heldPrn:r.held).push(h);return;}hit.forEach(o=>used.add(o.m));
-    const cands=hit.map(o=>({i:o.m,c:cmpDose(h,o.m)}));const best=cands.find(x=>x.c.kind==='same')||cands.find(x=>!!x.i.prn===!!h.prn)||cands[0];
-    if(best.c.kind==='same'){r.same.push(h);if(best.c.info)r.equiv.push({h,i:best.i,info:best.c.info,tot:best.c.id||best.c.hd});}else r.changed.push(Object.assign({h,i:best.i},best.c));});
-  r.newIn=I.filter(m=>!used.has(m)&&!m.prn&&!/continuous/i.test(m.group||''));return r;}
+    const cands=hit.map(o=>({i:o.m,c:cmpDose(h,o.m)}));const best=cands.find(x=>x.c.kind==='same')||cands.find(x=>!!x.i.prn===!!h.prn)||cands[0];compared.add(best.i);
+    if(medWord(h)!==medWord(best.i))r.changed.push(Object.assign({h,i:best.i,alias:true},best.c));   /* brand <-> generic: shown for review */
+    else if(best.c.kind==='same'){r.same.push(h);if(best.c.info)r.equiv.push({h,i:best.i,info:best.c.info,tot:best.c.id||best.c.hd});}else r.changed.push(Object.assign({h,i:best.i},best.c));});
+  /* a further order of a home drug at a dose found neither at home nor in the compared order counts as new */
+  const extra=m=>matched.has(m)&&!compared.has(m)&&medSig(m)&&!HH.some(x=>x.hit.some(o=>o.m===m)&&(medSig(x.h)===medSig(m)||x.hit.some(o=>compared.has(o.m)&&medSig(o.m)===medSig(m))));
+  r.newIn=I.filter(m=>!used.has(m)||extra(m));return r;}
 const mdesc=m=>[m.dose,m.route,String(m.freq||'').replace(/,?\s*PRN\b/i,'').replace(/,?\s*Start:.*$/i,'')].filter(Boolean).join(' ');
 const mname=m=>String(m.name||'').replace(/\s*-\s*RANGE DOSE/i,'');
 const mtot=m=>{const d=dailyOf(m);return d.amb?'verify manually':dayTot(d);};   /* normalized daily total shown next to the raw dose string */
 function medCompareText(r){const o=[];
   o.push('Home meds held / not ordered in hospital'+(r.held.length?':':': none'));r.held.forEach(m=>o.push('- '+mname(m)+' '+mdesc(m)+(mtot(m)?' ['+mtot(m)+']':'')));
-  if(r.changed.length){o.push('Changed in hospital:');r.changed.forEach(x=>o.push('- '+mname(x.h)+': home '+mdesc(x.h)+' → hospital '+(x.swap?mname(x.i)+' ':'')+mdesc(x.i)+' — '+(x.kind==='verify'?'⚠ ':'')+kdesc(x)));}
+  if(r.changed.length){o.push('Changed in hospital:');r.changed.forEach(x=>o.push('- '+mname(x.h)+': home '+mdesc(x.h)+' → hospital '+(x.swap||x.alias?mname(x.i)+' ':'')+mdesc(x.i)+' — '+(x.kind==='verify'?'⚠ ':'')+kdesc(x)));}
   if((r.equiv||[]).length){o.push('Same total daily dose, regimen differs (no dose change):');r.equiv.forEach(e=>o.push('- '+mname(e.h)+': home '+mdesc(e.h)+' = hospital '+mdesc(e.i)+' ('+e.tot+')'));}
   if(r.heldPrn.length)o.push('Home PRN meds not ordered: '+r.heldPrn.map(mname).join(', '));
-  if(r.newIn.length)o.push('New in hospital: '+r.newIn.map(m=>mname(m)+' '+mdesc(m)).join('; '));return o.join('\n');}
+  if(r.newIn.length)o.push('New in hospital: '+r.newIn.map(m=>mname(m)+' '+mdesc(m)+medTag(m)).join('; '));return o.join('\n');}
 function refreshMedCompare(){const a=document.activeElement;if(a&&a.dataset&&a.dataset.l)a.dispatchEvent(new Event('change',{bubbles:true})); // saves a box still being typed in
   setTimeout(()=>{const p=curP();tidyMeds(p);p.admission.meds.forEach(m=>{if(m.name)m.cls=medClass(m.name);});save();renderMain();
     const r=compareMeds(p.admission.meds);toast(r?`Compared again: ${r.held.length} held, ${r.changed.length} changed, ${r.same.length} same, ${r.newIn.length} new.`:'Need both a Home and an Inpatient list.');},0);}
@@ -831,12 +842,12 @@ function fillDischargeMeds(){const p=curP();const r=compareMeds(p.admission.meds
   const add=(type,med,reason)=>{const k=(type+'|'+med).toLowerCase();if(have.has(k))return;have.add(k);L.push({type,med,reason,auto:true});n++;};
   const skip=h=>h.dc&&h.dc!=='Continue';
   r.held.forEach(h=>{if(!skip(h))add('Stopped',mname(h)+' '+mdesc(h),'Home med not ordered in hospital — confirm stop vs restart');});
-  r.changed.forEach(x=>{if(skip(x.h))return;
+  r.changed.forEach(x=>{if(skip(x.h)||(x.alias&&x.kind==='same'))return;
     if(x.swap){add('Dose changed',mname(x.h)+' '+mdesc(x.h),'Hospital formulary swap to '+mname(x.i)+' '+mdesc(x.i)+' ('+x.swap+') — usually resume home drug');return;}
     const type=x.kind==='nowPrn'?'Dose changed':'Dose changed';
     const why=(x.kind==='verify'?'Verify manually: ':x.kind==='lower'?'Lower':x.kind==='higher'?'Higher':'Changed')+(x.kind==='verify'?'':' vs home: ')+kdesc(x)+' (home '+mdesc(x.h)+')';
     add('Dose changed',mname(x.i)+' '+mdesc(x.i),why);});
-  r.newIn.forEach(m=>add('Started',mname(m)+' '+mdesc(m),'New in hospital — continue at discharge?'));
+  r.newIn.filter(m=>!m.prn&&!/continuous/i.test(m.group||'')).forEach(m=>add('Started',mname(m)+' '+mdesc(m),'New in hospital — continue at discharge?'));
   save();renderMain();toast(`Refreshed: ${n} change${n===1?'':'s'} from the med lists${kept?`, ${kept} line${kept===1?'':'s'} you typed kept`:''}.`+(n?' Review each line.':' Home and inpatient lists match.'));}
 let MOPEN={};
 function mcView(v){if(window.MC)MC.setMode(v);renderMain();}
@@ -2570,12 +2581,15 @@ meds(p){tidyMeds(p);const ms=p.admission.meds;
       <td class="md">${L('admission.meds',i,'dose',m.dose,'dose','text','med','size="13" data-r="1" title="Dose — edit if wrong"')}${L('admission.meds',i,'route',m.route,'route','text','med','size="6" data-r="1"')}${L('admission.meds',i,'freq',String(m.freq||'').replace(/,?\s*PRN\b(?!\s+[A-Za-z])/i,''),'how often','text','med','size="14" data-r="1"')}<label class="mut" style="font-size:12px;white-space:nowrap"><input type="checkbox" data-l="admission.meds" data-i="${i}" data-k="prn" ${m.prn?'checked':''}> PRN</label>${m.edited?' <span class="badge" title="You changed this line">edited</span>':''}</td>
       <td class="mx">${LS('admission.meds',i,'dc',DCO,m.dc||'Continue')}${m.dc&&m.dc!=='Continue'?L('admission.meds',i,'why',m.why||'','Reason','text','','size="14"'):''}${isHomeG(m.group)&&!isIVF(m)?promoCtl(m,i):''}${X('admission.meds',i)}</td></tr>`;
   const ivf=ms.map((m,i)=>({m,i})).filter(o=>isIVF(o.m));const ivfIdx=new Set(ivf.map(o=>o.i));
-  const ivfBlock=ivf.length?`<details class="mgrp inpt" open style="border-left:4px solid #0b6bcb"><summary class="mgh">💧 IV fluids <span class="mut">(${ivf.length}) — also shown in the IV column of the Patient list</span></summary><table class="mt">${ivf.map(o=>row(o.m,o.i)).join('')}</table></details>`:'';
   const firstInpt=groups.find(g=>!!g&&!isHomeG(g));
+  const cr=compareMeds(ms),newN=cr?cr.newIn.length:0;
+  const newPill=newN?` <span class="badge grn" title="Inpatient orders not on the Home list (see Home vs inpatient)">New (${newN})</span>`:'';
+  const pillG=groups.find(g=>!!g&&!isHomeG(g)&&ms.some((m,i)=>(m.group||'')===g&&!ivfIdx.has(i)));
+  const ivfBlock=ivf.length?`<details class="mgrp inpt" open style="border-left:4px solid #0b6bcb"><summary class="mgh">💧 IV fluids <span class="mut">(${ivf.length}) — also shown in the IV column of the Patient list</span>${pillG?'':newPill}</summary><table class="mt">${ivf.map(o=>row(o.m,o.i)).join('')}</table></details>`:'';
   const block=(g)=>{const list=ms.map((m,i)=>({m,i})).filter(o=>(o.m.group||'')===g&&!ivfIdx.has(o.i));if(!list.length)return (g===firstInpt?ivfBlock:'');const sch=list.filter(o=>!o.m.prn),prn=list.filter(o=>o.m.prn);
     const inpt=!!g&&!isHomeG(g);
     const op=MOPEN[g]!==false;
-    return (g===firstInpt?ivfBlock:'')+`<details class="mgrp ${inpt?'inpt':''}" ${op?'open':''} data-g="${esc(g)}" ontoggle="MOPEN[this.dataset.g]=this.open"><summary class="mgh">${esc(g||'Medications')} <span class="mut">(${list.length})</span>${isHomeG(g)?promoBulkBtn():''}</summary>
+    return (g===firstInpt?ivfBlock:'')+`<details class="mgrp ${inpt?'inpt':''}" ${op?'open':''} data-g="${esc(g)}" ontoggle="MOPEN[this.dataset.g]=this.open"><summary class="mgh">${esc(g||'Medications')} <span class="mut">(${list.length})</span>${isHomeG(g)?promoBulkBtn():''}${g===pillG?newPill:''}</summary>
       ${dupBanner(list.map(o=>o.m))}${sch.length?`<div class="msub">Scheduled (${sch.length})</div><table class="mt">${sch.map(o=>row(o.m,o.i)).join('')}</table>`:''}
       ${prn.length?`<div class="msub">PRN (${prn.length})</div><table class="mt">${prn.map(o=>row(o.m,o.i)).join('')}</table>`:''}
       <button class="sm" style="margin-top:4px" onclick="addMed('${esc(g)}')">+ Add ${inpt?'inpatient':g?esc(g.toLowerCase()):''} med</button></details>`;};
@@ -2587,15 +2601,15 @@ meds(p){tidyMeds(p);const ms=p.admission.meds;
       return `<details class="mgrp mgcls" ${op?'open':''} data-g="${esc(k)}" ontoggle="MOPEN[this.dataset.g]=this.open"><summary class="mgh"><span class="mgi">${MC.icon(g.id)}</span>${esc(g.label)} <span class="mut">(${g.items.length})</span>${held?` <span class="badge amb">${held} HELD</span>`:''}${dwDup.map(x=>` <span class="dupw ${x.sev}" title="${esc(x.text)}">⚠ ${esc(x.title)}</span>`).join('')}${dw.map(x=>` <span class="dupw" title="Check this is intended">⚠ ${esc(x.text)}</span>`).join('')}</summary>
         ${dupBanner(g.items.map(o=>o.m))}<div class="mgb"><table class="mt">${g.items.map(o=>row(o.m,o.i,[{t:isHomeG(o.m.group)?'Home':(o.m.group||'Inpt')},...(g.id==='oth'?[]:[{t:o.cls.sub,sub:1,title:'Drug sub-class'}])])).join('')}</table></div></details>`;}).join('')
       +`<button class="sm" style="margin-top:4px" onclick="addMed('${esc(firstInpt||groups.find(x=>!!x)||'')}')">+ Add medication</button>`;};
-  const mcBar=window.MC?`<div class="mcbar"><span class="mctog" role="group" aria-label="Medication view"><button class="${mcOn?'on':''}" onclick="mcView('class')">By Class</button><button class="${mcOn?'':'on'}" onclick="mcView('flat')">Flat List</button></span>${DUPDET?DUPDET.groups.map(x=>`<span class="dupw ${x.sev}" title="${esc(x.tip)}">⚠ ${esc(x.text)}</span>`).join(''):''}${oldDup(ms).map(x=>`<span class="dupw" title="Two drugs from the same high-risk class are active at once — check this is intended">⚠ ${esc(x.text)}</span>`).join('')}</div>`:'';
-  const cr=compareMeds(ms);const li=a=>a.map(x=>`<li>${x}</li>`).join('');
+  const mcBar=window.MC?`<div class="mcbar">${mcOn&&newN?'<span class="mut">Inpatient:</span>'+newPill:''}<span class="mctog" role="group" aria-label="Medication view"><button class="${mcOn?'on':''}" onclick="mcView('class')">By Class</button><button class="${mcOn?'':'on'}" onclick="mcView('flat')">Flat List</button></span>${DUPDET?DUPDET.groups.map(x=>`<span class="dupw ${x.sev}" title="${esc(x.tip)}">⚠ ${esc(x.text)}</span>`).join(''):''}${oldDup(ms).map(x=>`<span class="dupw" title="Two drugs from the same high-risk class are active at once — check this is intended">⚠ ${esc(x.text)}</span>`).join('')}</div>`:'';
+  const li=a=>a.map(x=>`<li>${x}</li>`).join('');
   const cmp=cr?`<div class="mcmp"><b>Home vs inpatient</b> <span class="mut">— updated automatically from the two lists</span>
       <h4>Home meds held / not ordered in hospital (${cr.held.length})</h4>${cr.held.length?`<ul>${li(cr.held.map(m=>`<b>${esc(mname(m))}</b> <span class="mut">${esc(mdesc(m))}${mtot(m)?' · '+esc(mtot(m)):''}</span>`))}</ul>`:'<div class="ok">None — every scheduled home med has an inpatient order.</div>'}
-      ${cr.changed.length?`<h4>Changed: dose, schedule, PRN or drug (${cr.changed.length})</h4><ul>${li(cr.changed.map(x=>`<b>${esc(mname(x.h))}</b>: home ${esc(mdesc(x.h))} → hospital ${x.swap?'<b>'+esc(mname(x.i))+'</b> ':''}${esc(mdesc(x.i))} ${x.kind==='verify'?'<span class="badge amb" title="'+esc(x.why||'')+'">Verify manually</span> ':''}<span class="${x.kind==='lower'||x.kind==='higher'?'kchg':'mut'}">— ${esc(kdesc(x))}</span>`))}</ul>`:''}
+      ${cr.changed.length?`<h4>Changed: dose, schedule, PRN or drug (${cr.changed.length})</h4><ul>${li(cr.changed.map(x=>`<b>${esc(mname(x.h))}</b>: home ${esc(mdesc(x.h))} → hospital ${x.swap||x.alias?'<b>'+esc(mname(x.i))+'</b> ':''}${esc(mdesc(x.i))} ${x.kind==='verify'?'<span class="badge amb" title="'+esc(x.why||'')+'">Verify manually</span> ':''}<span class="${x.kind==='lower'||x.kind==='higher'?'kchg':'mut'}">— ${esc(kdesc(x))}</span>`))}</ul>`:''}
       ${cr.same.length?`<div class="mut" style="font-size:12.5px;margin-top:4px">Same dose at home and in hospital (${cr.same.length}): ${esc(cr.same.map(m=>mname(m).replace(/\s*\(.*$/,'')).join(', '))}</div>`:''}
       ${(cr.equiv||[]).length?`<div class="mut" style="font-size:12px;margin-top:2px" title="Same total daily dose, so not flagged as a dose change">ⓘ Regimen differs, daily total the same: ${esc(cr.equiv.map(e=>mname(e.h).replace(/\s*\(.*$/,'')+' ('+e.tot+'; home '+mdesc(e.h)+' / hospital '+mdesc(e.i)+')').join('; '))}</div>`:''}
       ${cr.heldPrn.length?`<h4>Home PRN meds not ordered (${cr.heldPrn.length})</h4><div style="font-size:13px">${esc(cr.heldPrn.map(mname).join(', '))}</div>`:''}
-      ${cr.newIn.length?`<h4>New in hospital (${cr.newIn.length})</h4><div style="font-size:13px">${esc(cr.newIn.map(mname).join(', '))}</div>`:''}
+      ${cr.newIn.length?`<h4>New in hospital (${cr.newIn.length})</h4><div style="font-size:13px">${esc(cr.newIn.map(m=>mname(m)+medTag(m)).join(', '))}</div>`:''}
       <div class="actions"><button class="sm pri" onmousedown="event.preventDefault()" onclick="refreshMedCompare()" title="Compare the Home and Inpatient lists again after your changes">↻ Refresh comparison</button><button class="sm" onclick="copyMedCompare()">Copy list</button>${cr.held.length?' <button class="sm" onclick="markHeldMeds()">Mark held home meds as "Held" for discharge</button>':''}
       <span class="mut">Matching is by drug name — check combination products and brand names.</span></div></div>`:(ms.length?`<div class="mcmp"><b>Home vs inpatient</b> <span class="mut">— needs a Home list and a hospital list (Inpatient / Scheduled / Continuous). Paste both into "Paste a medication list", with the "Home" heading above the home meds.</span></div>`:'');
   try{ddiAutoKick(p);}catch(e){}
