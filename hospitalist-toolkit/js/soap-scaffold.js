@@ -57,6 +57,35 @@
     }
     return out.join("\n");
   };
+  /* put the "# problem" blocks of a note into the order of `titles` (the Problems list). Only blocks that match a title move, and only between the
+     places those blocks already hold; the header, unmatched blocks and trailing lines (Pending / To do / free text after a blank line) stay put. */
+  SOAP.reorder = function (text, titles, match) {
+    const ls = String(text || "").split("\n");
+    const TAIL = /^(?:pending|to ?do|dispo(?:sition)?|hospital day|most\b|code status)/i;
+    const found = [];
+    for (let i = 0; i < ls.length; i++) {
+      if (!HEAD.test(ls[i])) continue;
+      let j = i + 1, end = i + 1;
+      for (let gap = false; j < ls.length && !HEAD.test(ls[j]); j++) {
+        const l = ls[j];
+        if (!l.trim()) { gap = true; continue; }
+        if (TAIL.test(l) || (gap && !/^(?:\s|[-•*]|[SOAP]\s*:)/.test(l))) break;
+        gap = false; end = j + 1;
+      }
+      const hp = headParts(ls[i]);
+      found.push({ from: i, to: end, name: hp ? SOAP.split(hp.title).name.toLowerCase() : "", at: -1 });
+    }
+    const names = (titles || []).map((t) => SOAP.split(t).name.toLowerCase());
+    const taken = new Set();
+    const claim = (test) => names.forEach((n, k) => { if (!n || taken.has(k)) return; const b = found.find((x) => x.at < 0 && x.name && test(x.name, n, k)); if (b) { b.at = k; taken.add(k); } });
+    claim((h, n) => h === n);
+    if (match) claim((h, n, k) => match(h, titles[k]));
+    const slots = found.filter((b) => b.at >= 0);
+    const sorted = slots.slice().sort((a, b) => a.at - b.at).map((b) => ls.slice(b.from, b.to));
+    const out = ls.slice();
+    for (let s = slots.length - 1; s >= 0; s--) out.splice(slots[s].from, slots[s].to - slots[s].from, ...sorted[s]);
+    return out.join("\n");
+  };
   /* drop empty S/O/A/P lines; a block whose SOAP lines are all empty (A may be the untouched default) loses them all */
   SOAP.prune = function (text) {
     const ls = String(text || "").split("\n").filter((l) => !PROMPT_RE.test(l)).map((l) => l.replace(STOP_RE, "")), kill = {}; const bl = blocks(ls);
