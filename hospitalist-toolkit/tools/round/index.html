@@ -330,7 +330,7 @@ body.ap-on #pearlStrip,body.ap-on .tplbar .tplpill,body.ap-on .tplbar .cihi-hint
 <script src="../../js/acuity-matrix.js?v=20261204s"></script>
 <script src="../../js/physio-tracker.js?v=20261202g"></script>
 <script src="../../js/slp-summary.js?v=20261221c"></script>
-<script src="../../js/handover-sources.js?v=20261221e"></script>
+<script src="../../js/handover-sources.js?v=20261221f"></script>
 <script src="../../js/problem-meds.js?v=20261220m"></script>
 <script src="../../js/problem-watch.js?v=20261220f"></script>
 <script src="../../js/med-extract.js?v=20261220f"></script>
@@ -443,7 +443,7 @@ function cloudClickLocal(){
 function cloudErr(what,e){if(e&&e.name==='AbortError')return;cloudUI(`Could not ${what}: <b>${esc(e&&(e.message||e.name)||e)}</b>. If this keeps happening, open the Rounding notebook on its own page (outside the toolkit) and try again, or use Settings / backup → Export backup. <button class="x" onclick="cloudUI()">✕</button>`,true);}
 function wrap(){return JSON.stringify({app:'rounding-notebook',version:1,savedAt:S.savedAt||Date.now(),data:S,pearls:window.TKClinicalPearls?TKClinicalPearls.getCustom():[],pearlState:window.TKClinicalPearls?TKClinicalPearls.getSyncState():null});}
 function unwrap(txt){const o=JSON.parse(txt);const d=o&&o.app==='rounding-notebook'?o.data:o;if(!d||!Array.isArray(d.patients))throw new Error('not a Rounding notebook file');d.savedAt=d.savedAt||o.savedAt||0;if(o&&(o.pearlState||Array.isArray(o.pearls)))Object.defineProperty(d,'_pearls',{value:o.pearlState||o.pearls,enumerable:false});return d;}
-function cloudSchedule(){gdSchedule();if(!fh||!fhOK)return;clearTimeout(fTimer);fTimer=setTimeout(cloudWrite,1200);}
+function cloudSchedule(){gdDirty=true;gdVer++;gdSchedule();if(!fh||!fhOK)return;clearTimeout(fTimer);fTimer=setTimeout(cloudWrite,1200);}
 async function cloudWrite(){if(!fh||!fhOK||fBusy)return;fBusy=true;try{const w=await fh.createWritable();await w.write(wrap());await w.close();fLastWrite=Date.now();cloudUI();}
   catch(e){fhOK=false;cloudUI('Could not save to <b>'+esc(fh.name)+'</b> ('+esc(e.message||e)+'). Changes are still kept in this browser. <button onclick="cloudReconnect()">Reconnect</button>',true);}finally{fBusy=false;}}
 function adopt(d,why){const st=S.settings;S=d;S.settings=Object.assign(blank().settings,st,d.settings||{});S.patients=(S.patients||[]).map(ensure);
@@ -472,6 +472,10 @@ async function cloudUnlink(){fh=null;fhOK=false;await kv('fh',null);cloudUI();to
    Local save (browser localStorage + linked OneDrive file) and Export / Import backup are never touched: Drive is an extra copy and never reads or writes rounding-notebook-v1 except on an explicit Load. */
 const GD_FOLDER='1bzeFDmIMtNV9EsUMprliFqBcuWTpAvBv',GD_FOLDER_NAME='hospitalist toolkit rounding',GD_NAME='rounding-notebook.json',GD_SCOPE='https://www.googleapis.com/auth/drive',GD_CID='tk_gdrive_client_id',GD_FID='tk_gdrive_file_id',GD_FNAME='tk_gdrive_file_name';
 let gdWarn='',gdTok=null,gdExp=0,gdBusy=false,gdMsg='',gdTimer=null,gdFiles=[];
+/* Periodic Drive auto-save: gdDirty = local changes not yet in Drive (set by cloudSchedule on every save(), cleared by gdSave when nothing changed during the upload; gdVer is the change counter).
+   Every GD_AUTO_MS (10 min; override for testing: localStorage tk_gd_autosave_ms) gdAutoTick() calls the same gdSave(false) as the button / 3-s debounce, only when dirty and not busy, never prompts for sign-in. */
+let gdDirty=false,gdVer=0,gdAutoTimer=null,gdLastAuto=0;
+const GD_AUTO_MS=(()=>{let v=0;try{v=parseInt(localStorage.getItem('tk_gd_autosave_ms'),10);}catch(e){}return v>=1000?v:600000;})();
 function gdLoad(){return new Promise((ok,bad)=>{if(window.google&&google.accounts&&google.accounts.oauth2)return ok();const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.onload=()=>ok();s.onerror=()=>bad(new Error('Could not load Google sign-in (offline?)'));document.head.appendChild(s);});}
 setTimeout(()=>{if(navigator.onLine)gdLoad().catch(()=>{});},1500);
 /* The token request must start in the same tick as the tap (iOS Safari blocks a popup opened after an await / .then), so when Google's script is
@@ -515,7 +519,7 @@ const gdWhen=()=>new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digi
 async function gdFind(name){const q=`name='${String(name||GD_NAME).replace(/'/g,"\\'")}' and '${GD_FOLDER}' in parents and trashed=false`;
   const j=await gdApi('https://www.googleapis.com/drive/v3/files?spaces=drive&supportsAllDrives=true&includeItemsFromAllDrives=true&orderBy=modifiedTime%20desc&fields=files(id,name)&pageSize=1&q='+encodeURIComponent(q));return j.files&&j.files[0]?j.files[0]:null;}
 /* PATCH the linked file / create in the folder; returns {id,name,created} */
-async function gdSave(interactive){await gdToken(interactive);const body=wrap();let id='',nm='';try{id=localStorage.getItem(GD_FID)||'';nm=localStorage.getItem(GD_FNAME)||'';}catch(e){}
+async function gdSave(interactive){await gdToken(interactive);const ver=gdVer,body=wrap();let id='',nm='';try{id=localStorage.getItem(GD_FID)||'';nm=localStorage.getItem(GD_FNAME)||'';}catch(e){}
   const patch=(i)=>gdApi('https://www.googleapis.com/upload/drive/v3/files/'+i+'?uploadType=media&supportsAllDrives=true&fields=id,name',{method:'PATCH',headers:{'Content-Type':'application/json'},body});
   let f=null,created=false;
   if(id){try{f=await patch(id);}catch(e){if(e.status!==404)throw e;id='';}}
@@ -524,7 +528,16 @@ async function gdSave(interactive){await gdToken(interactive);const body=wrap();
     const mp='--'+bd+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify({name:nm||GD_NAME,parents:[GD_FOLDER],mimeType:'application/json'})+'\r\n--'+bd+'\r\nContent-Type: application/json\r\n\r\n'+body+'\r\n--'+bd+'--';
     f=await gdApi('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&supportsAllDrives=true&fields=id,name',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+bd},body:mp});}
   try{localStorage.setItem(GD_FID,f.id);localStorage.setItem(GD_FNAME,f.name||nm||GD_NAME);}catch(e){}
+  if(ver===gdVer)gdDirty=false;
   return {id:f.id,name:f.name||nm||GD_NAME,created};}
+/* every GD_AUTO_MS: save to Drive if there are unsaved changes; failures only change the button text (local copy is untouched) */
+async function gdAutoTick(){if(!gdDirty||gdBusy)return;gdBusy=true;
+  try{const r=await gdSave(false);gdLastAuto=Date.now();gdMsg='Auto-saved to Drive at '+gdWhen()+' ('+r.name+')';}
+  catch(e){gdMsg=(e&&(e.gdCode==='expired'||e.status===401))?'⚠ Auto-save paused: click to sign in to Drive':'⚠ Auto-save to Drive failed (kept in this browser) — click to retry';}
+  finally{gdBusy=false;try{cloudUI();}catch(e){}}}
+function gdAutoStart(){clearInterval(gdAutoTimer);gdAutoTimer=setInterval(()=>{gdAutoTick();},GD_AUTO_MS);}
+function gdAutoStop(){clearInterval(gdAutoTimer);gdAutoTimer=null;}
+if(window.addEventListener){gdAutoStart();window.addEventListener('pagehide',gdAutoStop);window.addEventListener('pageshow',e=>{if(e.persisted)gdAutoStart();});window.gdAutoTick=gdAutoTick;}
 const gdOkMsg=r=>'Saved to Drive: '+GD_FOLDER_NAME+' / '+r.name+' ('+gdWhen()+')';
 /* Google OAuth Client ID: inline (non-blocking) form in the status bar instead of a native prompt(). Kept in localStorage GD_CID; asked only when missing or when "Change Client ID" is pressed. */
 let gdAfterCid=null;
