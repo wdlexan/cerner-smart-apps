@@ -3738,7 +3738,7 @@ function listView(){famSyncAll();const t=todayStr(),we=S.settings.weekEnd;S.pati
       return '☐ '+esc(x.test)+(x.expected?' <i>('+esc(fmt(x.expected))+')</i>':'')+(f?' <b>'+f+'</b>':'')+(x.result?' — '+esc(trunc(x.result,80)):'');}).join('<br>');
     const plRow=`<tr class="plprint"><td colspan="14"><div class="plx"><div><b>IV / O2:</b> ${(()=>{let o='';try{o=listO2Pill(p).replace(/<[^>]+>/g,'').trim();}catch(e){}return o?(plIV==='—'?'':plIV+' · ')+'O2 '+esc(o):plIV;})()}</div><div><b>Foley:</b> ${plFoley}</div><div><b>To-Do:</b> ${plTodo||'—'}</div><div><b>Tests:</b> ${plTests||'—'}</div></div></td></tr>`;
     return `<tbody><tr class="${p.potential?'pot':''}">
-      <td><b>${esc(r.location||'—')}</b>${window.hdWardCell?hdWardCell(p):""}</td>
+      <td class="lroom"><div class="rmstack"><b>${esc(r.location||'—')}</b>${window.hdWardCell?hdWardCell(p):""}</div></td>
       <td>${esc(r.age)}${r.sex?' '+esc(r.sex):''}</td>
       <td><label class="lseen no-print" title="Seen today (resets tomorrow)"><input type="checkbox" data-seen ${p.seenOn===todayStr()?'checked':''} onchange="listSeen('${p.id}',this.checked)"> Seen</label> ${dcChk(p)}<a href="#" onclick="listOpenP('${p.id}');return false"><b>${esc(r.name||'Unnamed')}</b></a> ${potBadge(p)}<button type="button" class="hd-mic no-print" title="Paste Heidi dictation for this patient" aria-label="Paste Heidi dictation" onclick="hdOpen('${p.id}')">🎙</button>${r.mrn?`<div class="mut">${esc(r.mrn)}</div>`:''}${ppLine(p)}<div class="lpills">${revPill(p)}${notePill(p)}</div></td>
       <td class="lacu">${acuBadge(p)}</td>
@@ -6872,6 +6872,9 @@ ens();
 const css=document.createElement('style');css.textContent=`
 a.hdw{display:inline-flex;align-items:center;gap:3px;margin:0 0 0 5px;vertical-align:middle;padding:1px 7px;border-radius:10px;border:1px solid #7cc4b4;background:#e6f4f1;color:#0b6b5c;font-size:11px;font-weight:600;text-decoration:none;white-space:nowrap}
 a.hdw:hover{background:#d3ece6}.hdw .hdwn{font-weight:500}
+table.plist th:first-child,table.plist td.lroom{width:1%}
+.rmstack{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+.rmstack>b{line-height:1.25}.rmstack>a.hdw,.rmstack>span.hdw{margin:0}.rmstack>a.hdl{margin-top:0}
 a.hdl{display:block;margin-top:3px;font-size:10.5px;color:var(--mut,#777);text-decoration:underline dotted;white-space:nowrap}
 @media (max-width:700px){.hdw .hdwn{display:none}a.hdw{padding:1px 6px}}
 #hdModal{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:90;display:flex;align-items:flex-start;justify-content:center;padding:max(10px,env(safe-area-inset-top)) 10px 10px}
@@ -6974,7 +6977,7 @@ window.hdSeed=()=>{const r=H.mergeSeed(S.hospitalDirectory);S.hospitalDirectory=
 </script>
 <script>try{render();}catch(e){console.warn("render",e);}</script>
 <script src="../../js/workflow-update.js?v=20261210q"></script>
-<script src="./rounding-delights/rounding-delights.js?v=20261221a"></script>
+<script src="./rounding-delights/rounding-delights.js?v=20261221b"></script>
 <script>/* One Workflow Update entry point: when inside the toolkit shell (which has its own #wfuBtn), hide this page's copy. Standalone keeps it. */
 try{if(window.parent&&window.parent!==window&&window.parent.document.getElementById('wfuBtn')){const b=document.getElementById('wfuBtn');if(b){b.remove();}}}catch(e){}</script>
 <script>/* Context buttons moved into their sub-tabs: Create admission note (Admission), Discharge summary (Discharge). Same handlers as before. */
