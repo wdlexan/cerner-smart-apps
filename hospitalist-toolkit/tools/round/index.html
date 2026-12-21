@@ -330,6 +330,7 @@ body.ap-on #pearlStrip,body.ap-on .tplbar .tplpill,body.ap-on .tplbar .cihi-hint
 <script src="../../js/acuity-matrix.js?v=20261204s"></script>
 <script src="../../js/physio-tracker.js?v=20261202g"></script>
 <script src="../../js/slp-summary.js?v=20261221c"></script>
+<script src="../../js/handover-sources.js?v=20261221e"></script>
 <script src="../../js/problem-meds.js?v=20261220m"></script>
 <script src="../../js/problem-watch.js?v=20261220f"></script>
 <script src="../../js/med-extract.js?v=20261220f"></script>
@@ -3875,6 +3876,7 @@ function handoverText(p){const t=todayStr(),we=S.settings.weekEnd,b=p.basics,o=[
   o.push(`Dispo: ${d.dispo||'not decided'}${d.edd?' | EDD '+d.edd:''}${barrierPlain(p)?' | Barriers: '+barrierPlain(p):''} | Discharge checklist ${DCHK.length-left}/${DCHK.length}`);
   if(b.contacts)o.push('Contacts: '+b.contacts.replace(/\n/g,'; '));
   if(b.consultants)o.push('Consultants: '+b.consultants.replace(/\n/g,'; '));
+  try{if(window.HS)o.push('',...HS.lines(p,{abx:ab.map(({a,i})=>({drug:a.drug,day:i.day}))}));}catch(e){}
   return o.join('\n');}
 function dischargeText(p){const d=p.discharge,b=p.basics,dc=d.edd||todayStr(),o=[];const H=s=>{o.push('');o.push(s.toUpperCase());};
   o.push('DISCHARGE SUMMARY');
@@ -3945,7 +3947,7 @@ async function copyOut(ai){const t=document.getElementById('mtext').value;const 
       document.getElementById('mmsg').textContent='Copied — DISPOSITION, FOLLOW-UP NEEDED and WATCH OUT FOR paste in bold where the note keeps formatting.';return;}catch(e){}}
   try{await navigator.clipboard.writeText(txt);}catch(e){const ta=document.createElement('textarea');ta.value=txt;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');}catch(_){}ta.remove();}
   document.getElementById('mmsg').textContent=ai?'Copied with AI instructions.':'Copied.';}
-const AI_HO='Rewrite the hospitalist handover notes below into a concise, accurate verbal-handover style summary for the next hospitalist. Keep every pending test, to-do, antibiotic day count, code status and if/then contingency. Do not add any fact that is not in the notes. Flag anything that looks inconsistent.';
+const AI_HO='Rewrite the hospitalist handover notes below into a concise, accurate verbal-handover style summary for the next hospitalist. Keep every pending test, to-do, antibiotic day count, code status and if/then contingency. Do not add any fact that is not in the notes. The text ends with SOURCE NOTES labelled by type and date (admission note, daily notes, previous handover notes): use all three, prefer the newest dated source, and explicitly flag any conflict in dates, labs, medication changes, antibiotic day counts or code status, including those under INCONSISTENCIES TO CHECK.';
 const AI_DC='Rewrite the notes below into a concise discharge summary for the family physician (headings: diagnosis, course by problem, medication changes, pending results, then three headings in bold capitals exactly as written — **DISPOSITION** (where the patient is going, with whom/what supports, mobility and equipment, devices or lines going home), **FOLLOW-UP NEEDED** (grouped as general practitioner, outpatient labs / imaging, referrals / services; each with who and when, antibiotic stop dates, and who reviews pending results), and **WATCH OUT FOR (SEEK MEDICAL ATTENTION)** (condition-specific warning signs for this patient and whether to call the family doctor, go to the ER or call 911)). Keep every pending result, follow-up item, antibiotic stop date and medication change. Keep the patient warning signs condition-specific and plain-language. Do not add any fact that is not in the notes.';
 
 /* ---- Handover tab: Import Prior Handover (logic js/handover-import.js, window.HI) ----
