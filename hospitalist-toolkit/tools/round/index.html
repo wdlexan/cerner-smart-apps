@@ -330,7 +330,7 @@ body.ap-on #pearlStrip,body.ap-on .tplbar .tplpill,body.ap-on .tplbar .cihi-hint
 <script src="../../js/acuity-matrix.js?v=20261204s"></script>
 <script src="../../js/physio-tracker.js?v=20261202g"></script>
 <script src="../../js/slp-summary.js?v=20261221c"></script>
-<script src="../../js/handover-sources.js?v=20261221f"></script>
+<script src="../../js/handover-sources.js?v=20261221g"></script>
 <script src="../../js/problem-meds.js?v=20261220m"></script>
 <script src="../../js/problem-watch.js?v=20261220f"></script>
 <script src="../../js/med-extract.js?v=20261220f"></script>
@@ -5879,7 +5879,7 @@ if(window.ICUT){let _icT=null;const icutDeb=ms=>{clearTimeout(_icT);_icT=setTime
    it only repaints the .mrp-host divs, so typing in the note never loses focus. Data priority: chart observations (FHIR via the shell, else the notebook's pasted labs) from the last 7 days win,
    the admission note is the fallback. Nothing patient-specific is stored. "+ Insert Transfer/Consult Questions" writes the checklist into today's note draft (at the cursor if it was in the editor, else at the end). */
 if(window.MRP){(function(){
-  const SKEY='tk_mrp_site_v1';let site='VGH',cache=null,timer=null,bnOpen=true;
+  const SKEY='tk_mrp_site_v1';let site='VGH',cache=null,timer=null,bnOpen=false;
   try{site=localStorage.getItem(SKEY)==='RJH'?'RJH':'VGH';}catch(e){}
   const st=document.createElement('style');st.textContent=MRP.CSS;document.head.appendChild(st);
   function paintToggle(){['VGH','RJH'].forEach(s=>{const b=document.getElementById('mrpSite'+s);if(b)b.classList.toggle('on',site===s);});}
