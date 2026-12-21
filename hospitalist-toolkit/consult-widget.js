@@ -4,6 +4,7 @@
    Patient comes from window.CONSULT_CTX (set by the toolkit shell: { client, topic(), tabKey() }) or from the page's own SMART session.
    Inside toolkit iframes the shell shows the button, so tool pages do not. UNVERIFIED draft written by Claude. */
 (function () {
+  const SRC = typeof document !== "undefined" && document.currentScript ? document.currentScript.src : "";
   if (window.__consultWidget) return; window.__consultWidget = true;
   try { if (window.top !== window && window.top.__consultWidget) return; } catch (e) { /* cross-origin parent: show it */ }
 
@@ -102,7 +103,7 @@
         if (cN2 && (cS2 || cP2 || cE2)) { hdr = n; cN = cN2; cS = cS2; cP = cP2; } continue; }
       const r2 = rows[n]; if (!r2[cN]) continue;
       const svc = cS ? r2[cS] || "" : "";
-      out.push({ name: cleanName(r2[cN]), service: SERVICES.find((x) => x.toLowerCase().startsWith(svc.toLowerCase().trim())) || guessService(svc), cell: cP ? r2[cP] || "" : "" });
+      out.push({ name: cleanName(r2[cN]), service: svc.trim() ? SERVICES.find((x) => x.toLowerCase().startsWith(svc.toLowerCase().trim())) || guessService(svc) : "", cell: cP ? r2[cP] || "" : "" });
     }
     return out;
   }
@@ -128,6 +129,21 @@
     return out;
   }
   const contactLine = (c) => [c.name, c.service || "", c.cell].join(" | ");
+  // Specialist list -> the parts of a one-sheet .xlsx (Name | Specialty | Phone), readable by sheetContacts()
+  function xlsxParts(list) {
+    const x = (t) => String(t == null ? "" : t).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    const rows = [["Name", "Specialty", "Phone"]].concat((list || []).map((c) => [c.name, c.service, c.cell]));
+    const sheet = rows.map((r, i) => `<row r="${i + 1}">` + r.map((v, j) => (v ? `<c r="${"ABC"[j]}${i + 1}" t="inlineStr"><is><t xml:space="preserve">${x(v)}</t></is></c>` : "")).join("") + "</row>").join("");
+    const head = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>', pk = "http://schemas.openxmlformats.org/package/2006/", od = "http://schemas.openxmlformats.org/officeDocument/2006/relationships", sm = "application/vnd.openxmlformats-officedocument.spreadsheetml.";
+    return {
+      "[Content_Types].xml": `${head}<Types xmlns="${pk}content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${sm}sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="${sm}worksheet+xml"/></Types>`,
+      "_rels/.rels": `${head}<Relationships xmlns="${pk}relationships"><Relationship Id="rId1" Type="${od}/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
+      "xl/workbook.xml": `${head}<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="${od}"><sheets><sheet name="Specialists" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+      "xl/_rels/workbook.xml.rels": `${head}<Relationships xmlns="${pk}relationships"><Relationship Id="rId1" Type="${od}/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`,
+      "xl/worksheets/sheet1.xml": `${head}<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols><col min="1" max="3" width="30" customWidth="1"/></cols><sheetData>${sheet}</sheetData></worksheet>`
+    };
+  }
+
   // Patients from Wayne's VGH list Excel (tools/plist format): D room, E age, F name ("Smith, Ann"), H admit reason, O issues, pmhx rows under the name.
   // Read in the browser only; nothing from the file is saved.
   const unx = (t) => String(t).replace(/<[^>]+>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
@@ -217,7 +233,7 @@
       .map((o) => [o.valueString, o.valueCodeableConcept && (o.valueCodeableConcept.text || ((o.valueCodeableConcept.coding || [])[0] || {}).display), ...(o.note || []).map((n) => n.text), o.conclusion].filter(Boolean).join(" "))
       .filter((t) => t && !/no growth|negative|pending/i.test(t));
   }
-  window.ConsultWidget = { build, suggest, microText, summarizeLabs, labLine, shortName, PERTINENT, parseContacts, sheetContacts, smsLink, SERVICES, parseVcards, guessService, contactLine, readSheet, listPatients };
+  window.ConsultWidget = { xlsxParts, build, suggest, microText, summarizeLabs, labLine, shortName, PERTINENT, parseContacts, sheetContacts, smsLink, SERVICES, parseVcards, guessService, contactLine, readSheet, listPatients };
   if (typeof document === "undefined") return;
 
   let pt = null, probs = [], labs = [], labsLoaded = false, micro = [], probsLoaded = false, chartSaved = null, lastOv = null;
@@ -277,6 +293,8 @@
         <div class="muted" id="cw-impnote" style="margin-top:3px">On iPhone: Contacts → open the specialist → Share Contact → Save to Files, then tap 📇 From Contacts and pick the file. Check the service after importing.</div></div>
       <div class="row"><label>Service<select id="cw-svc">${SERVICES.map((s) => `<option>${s}</option>`).join("")}</select></label><label>Dr.<input id="cw-dr" placeholder="name"></label></div>
       <div class="row"><label>Patient from my Excel list<select id="cw-xp"><option value="">– choose the list file first –</option></select></label><span style="align-self:flex-end"><button type="button" class="ghost" id="cw-xbtn">📋 Excel list…</button><input type="file" id="cw-xf" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="display:none"></span></div>
+      <div class="row" style="justify-content:flex-end"><span id="cw-gnote" class="muted" role="status" style="flex:1;min-width:160px"></span><button type="button" class="ghost" id="cw-gsave" title="Save the specialist list (not patients) as specialists.xlsx in your Google Drive folder">☁ Save to Drive</button><button type="button" class="ghost" id="cw-gload" title="Add the specialists from specialists.xlsx in your Google Drive folder to this device's list">☁ Load from Drive</button></div>
+      <div class="row" id="cw-gcid" style="display:none"><label>Google OAuth Client ID (the same one the Rounding notebook uses)<input id="cw-gcidin" placeholder="123456-abc.apps.googleusercontent.com"></label><button type="button" id="cw-gcidsave" style="align-self:flex-end">Save ID</button></div>
       <div class="row"><label>Patient<input id="cw-name"></label><label style="max-width:70px;min-width:60px">Age<input id="cw-age"></label><label style="max-width:120px">MRN<input id="cw-mrn"></label>
         <label style="max-width:90px;min-width:80px">Sex<select id="cw-sex"><option value="">–</option><option value="female">F</option><option value="male">M</option></select></label></div>
       <div class="row"><label>Problem<input id="cw-prob" list="cw-probs" placeholder="e.g. ESBL pyelonephritis"><datalist id="cw-probs"></datalist></label></div>
@@ -503,6 +521,69 @@
       const t = (e.clipboardData && e.clipboardData.getData("text/plain")) || ""; if (!t.includes("\t")) return; // copied from Excel
       e.preventDefault(); addImported(parseContacts(t));
     });
+    /* ---- Specialist list <-> Google Drive: specialists.xlsx in the notebook's folder; sign-in, API helper and folder from js/gdrive-core.js ----
+       Only the specialist list goes to Drive (never the patient list). Load adds to this device's list; it removes and edits nothing. */
+    const SP_NAME = "specialists.xlsx", SP_ID = "tk_gdrive_spec_file_id", SP_AT = "tk_gdrive_spec_synced", SP_MT = "tk_gdrive_spec_mtime";
+    const XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", API = "https://www.googleapis.com/drive/v3/files", UP = "https://www.googleapis.com/upload/drive/v3/files";
+    const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem(k) || ""; localStorage.setItem(k, v); } catch (e) {} return ""; };
+    let coreP = null, gBusy = false;
+    const loadCore = () => coreP || (coreP = new Promise((ok, no) => { if (typeof gdToken === "function") return ok(); const sc = document.createElement("script");
+      sc.src = new URL("js/gdrive-core.js?v=20261221n", SRC || location.href).href; sc.onload = () => ok(); sc.onerror = () => { coreP = null; sc.remove(); no(new Error("Could not load the Drive code (offline?)")); }; document.head.appendChild(sc); }));
+    const gNote = (t, bad) => { $("cw-gnote").textContent = t; $("cw-gnote").style.color = bad ? "#d92d20" : ""; };
+    const synced = () => { const at = ls(SP_AT); gNote(at ? "Specialist list · Drive synced " + new Date(at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : ""); };
+    const readyDrive = () => loadCore().then(() => gdLoad()).catch(() => {}); // loaded before the tap, so the sign-in popup is not blocked
+    // already signed in on the Rounding notebook tab: reuse that token instead of asking again
+    const adoptToken = () => { try { const w = document.querySelector('#frames iframe[data-k="round"]').contentWindow, t = w.eval("gdTok&&Date.now()<gdExp-60000?[gdTok,gdExp]:null"); if (t) { gdTok = t[0]; gdExp = t[1]; } } catch (e) {} };
+    const findFile = async () => {
+      const id = ls(SP_ID);
+      if (id) { try { const f = await gdApi(`${API}/${encodeURIComponent(id)}?supportsAllDrives=true&fields=id,name,modifiedTime,trashed`); if (!f.trashed) return f; } catch (e) { if (e.status !== 404) throw e; } }
+      const q = `name='${SP_NAME}' and '${GD_FOLDER}' in parents and trashed=false`;
+      const j = await gdApi(`${API}?spaces=drive&supportsAllDrives=true&includeItemsFromAllDrives=true&orderBy=modifiedTime%20desc&fields=files(id,name,modifiedTime)&pageSize=1&q=${encodeURIComponent(q)}`);
+      return (j.files || [])[0] || null;
+    };
+    const remember = (f) => { ls(SP_ID, f.id); ls(SP_MT, f.modifiedTime || ""); ls(SP_AT, new Date().toISOString()); };
+    const saveDrive = async () => {
+      const list = parseContacts($("cw-list").value);
+      if (!list.length) throw new Error("the specialist list is empty, so nothing was saved");
+      const zip = new (await loadZip())(), parts = xlsxParts(list); Object.keys(parts).forEach((k) => zip.file(k, parts[k]));
+      const data = await zip.generateAsync({ type: "arraybuffer" }), old = await findFile();
+      if (old && old.modifiedTime !== ls(SP_MT) && !confirm(`${SP_NAME} in Drive was changed somewhere else since this device last synced.\n\nOK = overwrite it with this device's ${list.length} specialists.\nCancel = keep it (then use Load from Drive first).`)) return null;
+      const q = "&supportsAllDrives=true&fields=id,name,modifiedTime";
+      if (old) return { f: await gdApi(`${UP}/${old.id}?uploadType=media${q}`, { method: "PATCH", headers: { "Content-Type": XLSX_TYPE }, body: new Blob([data], { type: XLSX_TYPE }) }), n: list.length };
+      const bd = "tkgd" + Date.now(), body = new Blob([`--${bd}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name: SP_NAME, parents: [GD_FOLDER], mimeType: XLSX_TYPE })}\r\n--${bd}\r\nContent-Type: ${XLSX_TYPE}\r\n\r\n`, data, `\r\n--${bd}--`]);
+      return { f: await gdApi(`${UP}?uploadType=multipart${q}`, { method: "POST", headers: { "Content-Type": "multipart/related; boundary=" + bd }, body }), n: list.length };
+    };
+    const loadDrive = async () => {
+      const f = await findFile(); if (!f) throw new Error(`no ${SP_NAME} in the Drive folder yet – use Save to Drive first`);
+      const r = await fetch(`${API}/${encodeURIComponent(f.id)}?alt=media&supportsAllDrives=true`, { headers: { Authorization: "Bearer " + gdTok } });
+      if (!r.ok) { if (r.status === 401) { gdTok = null; gdExp = 0; } const e = new Error("Drive " + r.status); e.status = r.status; throw e; }
+      const zip = await (await loadZip()).loadAsync(await r.arrayBuffer()), sst = zip.file("xl/sharedStrings.xml") ? await zip.file("xl/sharedStrings.xml").async("string") : "";
+      let list = []; for (const k of Object.keys(zip.files).filter((n) => /^xl\/worksheets\/sheet\d+\.xml$/.test(n)).sort()) list = list.concat(sheetContacts(readSheet(await zip.file(k).async("string"), sst)));
+      if (!list.length) throw new Error(`no specialists found in ${f.name}`);
+      const before = parseContacts($("cw-list").value).length; addImported(list);
+      const added = parseContacts($("cw-list").value).length - before;
+      if (added) { ls("consult-contacts", $("cw-list").value); loadContacts(); refresh(); }
+      return { f, n: added };
+    };
+    const driveClick = async (btn, run, busy, done, msg) => {
+      if (gBusy) return;
+      if (typeof gdToken !== "function") { readyDrive(); gNote("Google sign-in is still loading – tap again in a moment.", true); return; }
+      const label = btn.textContent; gBusy = true; btn.textContent = busy; gNote("");
+      try {
+        adoptToken(); await gdToken(true); // first thing after the tap: opens the Google sign-in window if needed
+        const res = await run(); if (!res) { btn.textContent = label; synced(); return; }
+        remember(res.f); btn.textContent = done; gNote(msg(res)); setTimeout(() => { btn.textContent = label; }, 2500);
+      } catch (e) {
+        btn.textContent = label;
+        if (e && e.needCid) { $("cw-gcid").style.display = ""; gNote("Paste your Google Client ID below, then tap again.", true); $("cw-gcidin").focus(); }
+        else gNote("Drive failed: " + gdExplain(e).replace(/the cloud button/g, "the Drive button") + " (your list on this device is unchanged)", true);
+      } finally { gBusy = false; }
+    };
+    $("cw-gsave").onclick = () => driveClick($("cw-gsave"), saveDrive, "Saving…", "Saved to Drive ✓", (r) => `Saved ${r.n} specialists to ${r.f.name}.`);
+    $("cw-gload").onclick = () => driveClick($("cw-gload"), loadDrive, "Loading…", "Loaded ✓", (r) => (r.n ? `Added ${r.n} specialist${r.n === 1 ? "" : "s"} from Drive.` : "Already up to date – nothing new in Drive."));
+    $("cw-gcidsave").onclick = () => { const v = $("cw-gcidin").value.trim(); if (!v) return; ls("tk_gdrive_client_id", v); $("cw-gcid").style.display = "none"; gNote("Client ID saved – tap Save or Load again."); };
+    btn.addEventListener("click", () => { readyDrive(); synced(); });
+
     loadContacts();
     $("cw-save").onclick = () => { try { localStorage.setItem("consult-contacts", $("cw-list").value); } catch (e) {} loadContacts(); $("cw-ed").style.display = "none"; };
     $("cw-text").onclick = () => {

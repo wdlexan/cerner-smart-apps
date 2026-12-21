@@ -1,7 +1,8 @@
 // Google Drive sync in the Rounding notebook: folder 1bzeFDmIMtNV9EsUMprliFqBcuWTpAvBv, update in place, messages, load from folder. Run: node tests/test_round_gdrive.js
 const fs = require("fs"), path = require("path");
 const html = fs.readFileSync(path.join(__dirname, "../tools/round/index.html"), "utf8");
-const m = html.match(/const GD_FOLDER=[\s\S]*?(?=\/\* Google Drive header link)/); if (!m) throw new Error("Drive block not found");
+const core = fs.readFileSync(path.join(__dirname, "../js/gdrive-core.js"), "utf8");
+const m = html.match(/let gdWarn=[\s\S]*?(?=\/\* Google Drive header link)/); if (!m) throw new Error("Drive block not found");
 const FOLDER = "1bzeFDmIMtNV9EsUMprliFqBcuWTpAvBv";
 let bad = 0; const ok = (n, c, x) => { console.log((c ? "ok   " : "FAIL ") + n); if (!c) { bad++; if (x !== undefined) console.log("     ", JSON.stringify(x)); } };
 function rig(script) {   // fake Drive: files = [{id,name,parent}]; every fetch is recorded
@@ -17,7 +18,7 @@ function rig(script) {   // fake Drive: files = [{id,name,parent}]; every fetch 
     if (method === "PATCH") { const id = u.match(/files\/([^?]+)/)[1], f = files.find((x) => x.id === id); if (!f) return res(404, { error: { message: "not found" } }); return res(200, { id, name: f.name }); }
     if (method === "POST") { const meta = JSON.parse(opt.body.split("\r\n\r\n")[1].split("\r\n--")[0]); const f = { id: "new" + nextId++, name: meta.name, parents: meta.parents }; files.push(f); return res(200, { id: f.id, name: f.name }); }
   };
-  const src = m[0] + "\ngdTok='tok';gdExp=Date.now()+3e6;\nreturn {gdSave,gdClick,gdPick,gdLoadFile,gdExplain,GD_SCOPE,GD_FOLDER,setBad:()=>{gdTok=null;},msg:()=>gdMsg,files:()=>gdFiles};";
+  const src = core + m[0] + "\ngdTok='tok';gdExp=Date.now()+3e6;\nreturn {gdSave,gdClick,gdPick,gdLoadFile,gdExplain,GD_SCOPE,GD_FOLDER,setBad:()=>{gdTok=null;},msg:()=>gdMsg,files:()=>gdFiles};";
   const api = new Function("fetch", "localStorage", "navigator", "document", "window", "wrap", "cloudUI", "esc", "fh", "fhOK", "cloudWrite", "unwrap", "KEY", "S", "pearlMerge", "adopt", "toast", "confirm", "prompt", src)(
     fetch, localStorage, { onLine: true }, { createElement() {} }, {}, () => '{"app":"rounding-notebook"}', (h, w) => ui.push({ h, w }), (x) => String(x), null, false, () => {},
     (t) => JSON.parse(t).data, "rounding-notebook-v1", { patients: [] }, () => {}, (d) => { adopted = d; }, () => {}, () => true, () => "");
@@ -53,7 +54,7 @@ function rig(script) {   // fake Drive: files = [{id,name,parent}]; every fetch 
   await r.api.gdLoadFile(0);
   ok("loading adopts the notebook and links the file for later in-place saves", r.adopted() && r.adopted().patients.length === 1 && r.store.tk_gdrive_file_id === "abc" && r.store.tk_gdrive_file_name === "round dec 19.json");
   // other code paths untouched
-  ok("OAuth client id uses an inline form (no native prompt) and is kept in localStorage", /tk_gdrive_client_id/.test(m[0]) && !/prompt\('Paste your Google OAuth Client ID/.test(html) && /function gdCidForm\(/.test(html));
+  ok("OAuth client id uses an inline form (no native prompt) and is kept in localStorage", /tk_gdrive_client_id/.test(core) && !/prompt\('Paste your Google OAuth Client ID/.test(html) && /function gdCidForm\(/.test(html));
   ok("local autosave and Export / Import still present", /function exportData\(/.test(html) && /function importData\(/.test(html) && /localStorage\.setItem\(KEY,JSON\.stringify\(S\)\)/.test(html));
   console.log(bad ? bad + " FAILED" : "all passed"); process.exit(bad ? 1 : 0);
 })();
