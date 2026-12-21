@@ -26,7 +26,7 @@ table.plist.compact{font-size:11.5px;line-height:1.25}table.plist.compact td{pad
 table.plist.compact .cc{max-height:136px;overflow:hidden;position:relative}table.plist.compact .cc.more{cursor:pointer}table.plist.compact .cc.more::after{content:'⋯ more';position:absolute;bottom:0;right:0;background:linear-gradient(90deg,transparent,#fff 45%);padding-left:18px;color:var(--acc);font-size:10.5px;font-weight:600}
 table.plist.compact tr.open .cc{max-height:none}table.plist.compact tr.open .cc.more::after{content:none}
 table.plist.compact .ltodo .cc{overflow-y:auto}table.plist.compact .lchk{margin-bottom:1px;min-width:0}table.plist.compact .lchk>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-table.plist.compact .liss ul{padding:0;margin:0;list-style:none}table.plist.compact .liss li{display:inline}table.plist.compact .liss li+li::before{content:' · ';color:var(--mut)}
+table.plist .liss ul{display:flex;flex-direction:column;gap:2px;line-height:1.3}table.plist .liss li.prob-line{overflow-wrap:anywhere}table.plist.compact .liss ul{padding:0;margin:0;list-style:none}table.plist.compact .liss li.prob-line{padding-left:8px;text-indent:-8px}
 table.plist.compact .lmed .badge{font-size:9.5px;padding:0 4px}table.plist.compact .laddt{font-size:11px;padding:1px 4px}table.plist.compact .flag{font-size:10px!important}
 @page{size:letter landscape;margin:7mm}
 @media print{header,#side,.vtabs,.laddt,.plist-actions,.acubar{display:none!important}.no-print{display:none!important}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}table.plist{font-size:10.5px;width:100%!important}}
@@ -3905,7 +3905,7 @@ function listView(){famSyncAll();const t=todayStr(),we=S.settings.weekEnd;S.pati
       <td class="lsm lvte" title="${esc(b.vte||'')}">${b.vte?esc(trunc(b.vte,22)):'<span class="flag amb">?</span>'}${vteRenalWarn(p)?'<div class="flag red" style="font-size:10px" title="'+esc(vteRenalWarn(p))+'">LMWH + eGFR&lt;30</div>':''}</td>
       <td>${yesNo(r.fp)}</td>
       <td class="lrsn no-print">${esc(trunc(abbr(r.reason),140))||'<span class="mut">—</span>'}</td>
-      <td class="liss">${probs.length?'<ul>'+probs.map(x=>`<li>${esc(trunc(abbr(headOnly(x.text)),50))}${x.status!=='Active'?` <span class="mut">(${esc(x.status.toLowerCase())})</span>`:''}</li>`).join('')+'</ul>':'<span class="mut">—</span>'}</td>
+      <td class="liss">${probs.length?'<ul>'+probs.map(x=>`<li class="prob-line">${esc(trunc(abbr(headOnly(x.text)),50))}${x.status!=='Active'?` <span class="mut">(${esc(x.status.toLowerCase())})</span>`:''}</li>`).join('')+'</ul>':'<span class="mut">—</span>'}</td>
       <td class="lsm liso">${isoPills(r.isolation)}</td>
       <td class="liss lpmh">${pm.length?esc(pm.map(x=>trunc(x,40)).join(' · ')):'<span class="mut">—</span>'}</td>
       <td class="lmed">${keyMedPills(p)||'<span class="mut">—</span>'}</td>
