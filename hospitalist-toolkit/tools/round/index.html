@@ -327,6 +327,7 @@ body.ap-on #pearlStrip,body.ap-on .tplbar .tplpill,body.ap-on .tplbar .cihi-hint
 <script src="../../js/patient-visuals.js?v=20261212o"></script>
 <script src="../../js/acuity-matrix.js?v=20261204s"></script>
 <script src="../../js/physio-tracker.js?v=20261202g"></script>
+<script src="../../js/slp-summary.js?v=20261221c"></script>
 <script src="../../js/problem-meds.js?v=20261220m"></script>
 <script src="../../js/problem-watch.js?v=20261220f"></script>
 <script src="../../js/med-extract.js?v=20261220f"></script>
@@ -3152,6 +3153,20 @@ function fallCopy(){const p=curP();if(!p||!window.PT)return;const line='- '+PT.f
 document.addEventListener('paste',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.b==='physio.note')setTimeout(()=>physioSummarize(true),0);});
 document.addEventListener('focusout',e=>{const t=e.target,p=curP();if(t&&t.dataset&&t.dataset.b==='physio.note'&&p&&window.PT&&PT.needsSummary(PT.state(p)))physioSummarize(true);});
 (function(){const o=VIEWS.physio;VIEWS.physio=function(p){return bsPhysioLine(p)+o(p);};})();
+/* ---- SLP Note (paste & summarize) on the Physio tab (logic: ../../js/slp-summary.js, window.SLP; state p.slp = {note, summary, updated}, saved in rounding-notebook-v1 and the JSON export) ---- */
+function slpGrow(t){if(!t)return;t.style.height='auto';t.style.height=Math.max(120,t.scrollHeight+4)+'px';}
+function slpOutHtml(p){const f=window.SLP?SLP.state(p):null;if(!f||!(f.summary||[]).length)return f&&(f.note||'').trim()?'<div class="mut">Nothing recognised in this note.</div>':'';
+  return '<div id="slpBox" style="border:1px solid var(--line,#d6dbe3);border-radius:8px;padding:8px 10px;margin-bottom:8px">'+f.summary.map(c=>`<div style="margin:3px 0"><b>${esc(c.label)}:</b> ${c.items.map(esc).join('; ')}</div>`).join('')+`<div class="actions" style="margin-top:6px"><button type="button" class="sm" onclick="slpCopy()">Copy summary</button><span class="mut">${f.updated?'Summarized '+esc(f.updated)+'. ':''}Keyword-based: check the SLP note.</span></div></div>`;}
+VIEWS.slpCard=function(p){if(!window.SLP)return '';const f=SLP.state(p);
+  return sec('SLP Note',`<div id="slpOut">${slpOutHtml(p)}</div><textarea data-b="slp.note" rows="6" style="min-height:120px;overflow:hidden;resize:vertical" oninput="slpGrow(this)" placeholder="Paste the SLP assessment or progress note, e.g. Regular diet, thin liquids. Upright 90 degrees, small sips. Meds whole in puree. Repeat bedside swallow in 48 h.">${esc(f.note)}</textarea>
+    <div class="actions"><button type="button" class="pri" onclick="slpSummarize()">Summarize SLP Note</button><button type="button" class="sm" onclick="slpClear()">Clear</button><span class="mut">Also runs when you paste a short note.</span></div>`,!!((f.note||'').trim()||(f.summary||[]).length));};
+function slpRefresh(p){const o=document.getElementById('slpOut');if(o)o.innerHTML=slpOutHtml(p);}
+function slpSummarize(auto){const p=curP();if(!p||!window.SLP)return;if(!(SLP.state(p).note||'').trim()){if(!auto)toast('Paste an SLP note first.');return;}SLP.apply(p,todayStr());save();slpRefresh(p);if(!auto)toast(SLP.state(p).summary.length?'SLP note summarized.':'Nothing recognised in this note.');}
+function slpClear(){const p=curP();if(!p||!window.SLP)return;if(!confirmArm('slpclear'))return;const f=SLP.state(p);f.note='';f.summary=[];f.updated='';save();renderMain();toast('SLP note cleared.');}
+function slpCopy(){const p=curP();if(!p||!window.SLP)return;const t=SLP.toText(SLP.state(p).summary);try{navigator.clipboard.writeText(t).catch(()=>{});}catch(e){}toast('SLP summary copied.');}
+document.addEventListener('paste',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.b==='slp.note')setTimeout(()=>{slpGrow(t);if((t.value||'').length<=1500)slpSummarize(true);},0);});
+(function(){const o=VIEWS.physio;VIEWS.physio=function(p){setTimeout(()=>slpGrow(document.querySelector('[data-b="slp.note"]')),0);return o(p)+VIEWS.slpCard(p);};})();
+/* ---- end SLP Note ---- */
 /* ---- Baseline & Social (SDOH) card on Basics (logic in ../../js/baseline-sdoh.js, window.BS; state in p.baseline, so it is saved in localStorage 'rounding-notebook-v1' and the JSON export; a copy of the "Baseline & Social:" line goes to the chart tabs via notebook-open.js) ---- */
 const bsDone={};
 function bsCard(p){if(!window.BS)return '';const b=BS.state(p);
