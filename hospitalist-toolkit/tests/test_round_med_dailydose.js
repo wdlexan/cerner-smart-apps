@@ -1,0 +1,43 @@
+/* node tests/test_round_med_dailydose.js - Home vs inpatient comparison uses total daily dose (strength x tablets x times/day, mg/mcg/g normalised) */
+const fs = require('fs'), html = fs.readFileSync(__dirname + '/../tools/round/index.html', 'utf8');
+const a = html.indexOf('const NOTMED='), b = html.indexOf('function refreshMedCompare');
+const src = html.slice(a, b) + ';return {compareMeds,cmpDose,dailyOf,medCompareText};';
+const C = new Function('mdesc0', src.replace(/^/, ''))();
+let fail = 0; const ok = (n, c, x) => { if (!c) fail++; console.log((c ? 'ok   ' : 'FAIL ') + n + (!c && x !== undefined ? '  ' + JSON.stringify(x) : '')); };
+const H = (name, dose, freq, o) => Object.assign({ name, dose, freq, group: 'Home', route: '' }, o);
+const I = (name, dose, freq, o) => Object.assign({ name, dose, freq, group: 'Inpatient', route: '' }, o);
+const cmp = (h, i) => C.cmpDose(h, i);
+let r = cmp(H('Warfarin', '3 mg x 2 tabs', 'daily'), I('Warfarin', '6 mg', 'daily'));
+ok('warfarin 3 mg x 2 tabs = 6 mg daily: same, no mismatch', r.kind === 'same' && r.hd === '6 mg/day', r);
+ok('...with a regimen / pill-burden info note', /regimen differs/.test(r.info || ''), r);
+ok('6 mg PO daily = 6 mg/day', C.dailyOf(I('Warfarin', '6 mg', 'daily', { route: 'PO' })).tot === 6);
+ok('metoprolol 50 mg BID = 100 mg/day', C.dailyOf(H('Metoprolol', '50 mg', 'BID')).tot === 100);
+r = cmp(H('Metoprolol', '50 mg', 'BID'), I('Metoprolol', '100 mg', 'once daily'));
+ok('50 mg BID vs 100 mg daily: same total (info only)', r.kind === 'same' && !!r.info, r);
+r = cmp(H('Ramipril', '5 mg', 'daily'), I('Ramipril', '2.5 mg', 'daily'));
+ok('true discrepancy 5 -> 2.5 mg: lower with totals', r.kind === 'lower' && r.a === 5 && r.b === 2.5, r);
+r = cmp(H('Levothyroxine', '0.1 mg', 'daily'), I('Levothyroxine', '100 mcg', 'daily'));
+ok('mg vs mcg normalised', r.kind === 'same', r);
+r = cmp(H('Metformin', '1 g', 'BID'), I('Metformin', '500 mg', 'BID'));
+ok('g vs mg: 2000 -> 1000 mg/day lower', r.kind === 'lower' && r.a === 2000 && r.b === 1000, r);
+r = cmp(H('Metoprolol', '50 mg', 'BID'), I('Metoprolol', '25 mg', 'BID'));
+ok('different strength same freq flagged', r.kind === 'lower', r);
+r = cmp(H('Insulin', '10 units', 'daily'), I('Insulin', 'sliding scale', 'AC'));
+ok('sliding scale -> Verify manually', r.kind === 'verify', r);
+r = cmp(H('Prednisone', '20 mg', 'daily'), I('Prednisone', '40 mg', 'daily taper'));
+ok('taper -> Verify manually (not a false match)', r.kind === 'verify', r);
+r = cmp(H('Furosemide', '40 mg', 'BID'), I('Furosemide', 'as directed', ''));
+ok('unparseable -> Verify manually', r.kind === 'verify', r);
+r = cmp(H('Furosemide', '40 mg', 'daily', { route: 'PO' }), I('Furosemide', '20 mg', 'daily', { route: 'IV' }));
+ok('IV vs PO with different totals -> Verify manually', r.kind === 'verify', r);
+r = cmp(H('Pantoprazole', '40 mg', 'daily', { route: 'PO' }), I('Pantoprazole', '40 mg', 'daily', { route: 'IV' }));
+ok('IV vs PO same total -> route note, not a dose mismatch', r.kind === 'route', r);
+r = cmp(H('Acetaminophen', '650 mg', 'q6h', { prn: true }), I('Acetaminophen', '650 mg', 'q6h'));
+ok('PRN at home, scheduled inpatient -> flagged', r.kind === 'nowSched', r);
+const res = C.compareMeds([H('Warfarin', '3 mg x 2 tabs', 'daily'), H('Ramipril', '5 mg', 'daily'), H('Atorvastatin', '40 mg', 'daily'),
+  I('Warfarin', '6 mg', 'daily'), I('Ramipril', '10 mg', 'daily'), I('Heparin', '5000 units', 'q8h')]);
+ok('compareMeds: warfarin same (+equiv note), ramipril changed, atorvastatin held, heparin new',
+  res.same.length === 1 && res.equiv.length === 1 && res.changed.length === 1 && res.changed[0].kind === 'higher' && res.held.length === 1 && res.newIn.length === 1, res);
+const txt = C.medCompareText(res);
+ok('text export shows daily totals, held total, and the equivalent-regimen note', /5 mg\/day → 10 mg\/day|home 5 mg\/day/.test(txt) && /\[40 mg\/day\]/.test(txt) && /Same total daily dose/.test(txt), txt);
+process.exit(fail ? 1 : 0);

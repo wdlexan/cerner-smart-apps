@@ -330,8 +330,8 @@ body.ap-on #pearlStrip,body.ap-on .tplbar .tplpill,body.ap-on .tplbar .cihi-hint
 <script src="../../js/acuity-matrix.js?v=20261204s"></script>
 <script src="../../js/physio-tracker.js?v=20261202g"></script>
 <script src="../../js/slp-summary.js?v=20261221c"></script>
-<script src="../../js/handover-sources.js?v=20261221h"></script>
-<script src="../../js/handover-mode.js?v=20261221h"></script>
+<script src="../../js/handover-sources.js?v=20261221i"></script>
+<script src="../../js/handover-mode.js?v=20261221i"></script>
 <script src="../../js/problem-meds.js?v=20261220m"></script>
 <script src="../../js/problem-watch.js?v=20261220f"></script>
 <script src="../../js/med-extract.js?v=20261220f"></script>
@@ -759,28 +759,59 @@ const AMT=/(\d[\d ,]*(?:\.\d+)?)\s*(mg|mcg|g|units?|mL|mmol|mEq|tabs?|caps?|puff
 const bare=m=>String(m.name||'').replace(/\(.*?\)/g,' ');
 function doseOf(m){for(const t of [m.dose,mdesc(m),bare(m)]){const x=String(t||'').split('=')[0].match(AMT);if(x){const n=parseFloat(x[1].replace(/[ ,]/g,''));if(!isNaN(n)&&n>0)return {n,u:x[2].toLowerCase().replace(/s$/,'')};}}return null;}
 function freqN(m){const t=String(m.freq||'')+' '+mdesc(m)+' '+bare(m);const f=FREQN.find(x=>x[0].test(t));return f?f[1]:0;}
-function cmpDose(h,i){const dh=doseOf(h),di=doseOf(i),fh=freqN(h),fi=freqN(i);let o;
-  if(dh&&di&&dh.u===di.u&&fh&&fi){const a=dh.n*fh,b=di.n*fi;o=Math.abs(a-b)<1e-6*Math.max(a,1)?{kind:dh.n===di.n?'same':'split'}:{kind:b<a?'lower':'higher',a,b,u:dh.u};}
-  else if(dh&&di&&dh.u===di.u&&dh.n!==di.n)o={kind:di.n<dh.n?'lower':'higher',per:1,a:dh.n,b:di.n,u:dh.u};
-  else if(dh&&di&&dh.u===di.u&&dh.n===di.n&&(!fh||!fi||fh===fi))o={kind:'same'};
-  else o={kind:'unclear'};
-  if(!!h.prn!==!!i.prn){if(o.kind==='same'||o.kind==='split')o={kind:h.prn?'nowSched':'nowPrn'};else o.prnNote=i.prn?'now PRN only':'now scheduled';}return o;}
-const KLAB={lower:'lower dose',higher:'higher dose',split:'same daily total, schedule changed',nowPrn:'now PRN only',nowSched:'now scheduled (PRN at home)',unclear:'check by hand — could not compare'};
-const kdesc=x=>x.swap?'formulary swap, same class: '+x.swap:KLAB[x.kind]+(x.a!=null?` (${+(+x.a).toFixed(2)} → ${+(+x.b).toFixed(2)} ${x.u}${x.per?' per dose':'/day'})`:'')+(x.prnNote?', '+x.prnNote:'');
+/* ---- Total-daily-dose comparison: strength x tablets x times/day, all in one unit (g / mcg -> mg), so "3 mg x 2 tabs daily" = "6 mg daily" = 6 mg/day.
+   dailyOf(m) -> {tot,u,per,cnt,f,route,amb}; amb = sliding scale / taper / range / titrate / hold / could not read -> never matched, shown as "Verify manually". ---- */
+const D_AMBIG=/sliding scale|\bssi\b|per scale|taper|wean|titrat|per protocol|as directed|variable|range dose|\bhold\b|\bheld\b/i;
+const D_CNT='(?:tabs?|tablets?|caps?|capsules?|puffs?)';
+function dosePer(m){for(const t0 of [m.dose,mdesc(m),bare(m)]){const t=String(t0||'').split('=')[0];
+  let x=t.match(new RegExp('(\\d[\\d ,]*(?:\\.\\d+)?)\\s*(mg|mcg|g|units?|mL|mmol|mEq)\\s*(?:x|×|\\*|by)\\s*(\\d+(?:\\.\\d+)?)\\s*'+D_CNT+'\\b','i'));
+  let st,u,cnt=1;
+  if(x){st=parseFloat(x[1].replace(/[ ,]/g,''));u=x[2];cnt=parseFloat(x[3]);}
+  else{x=t.match(new RegExp('(\\d+(?:\\.\\d+)?)\\s*'+D_CNT+'\\s*(?:x|×|\\*|of|@|\\()\\s*(\\d[\\d ,]*(?:\\.\\d+)?)\\s*(mg|mcg|g|units?|mL|mmol|mEq)\\b','i'));
+    if(x){cnt=parseFloat(x[1]);st=parseFloat(x[2].replace(/[ ,]/g,''));u=x[3];}
+    else{x=t.match(AMT);if(!x)continue;st=parseFloat(x[1].replace(/[ ,]/g,''));u=x[2];}}
+  if(isNaN(st)||st<=0||isNaN(cnt)||cnt<=0)continue;
+  u=u.toLowerCase().replace(/s$/,'');let n=st*cnt;if(u==='mcg'){n/=1000;u='mg';}else if(u==='g'){n*=1000;u='mg';}
+  return {n,u,cnt,tabs:/^(?:tab|cap|puff)/i.test(u)||cnt!==1};}return null;}
+function routeOf(m){const t=' '+String(m.route||'')+' '+String(m.dose||'')+' '+String(m.freq||'')+' '+bare(m)+' ';const x=t.match(/\b(IV|IVPB|IM|SC|SQ|SUBCUT\w*|PO|ORAL|PR|SL|INH|TOP\w*|NG|PEG)\b/i);if(!x)return '';const r=x[1].toUpperCase();return r==='ORAL'?'PO':r==='IVPB'?'IV':/^SUBCUT|^SQ$/.test(r)?'SC':r.replace(/^TOP.*/,'TOP');}
+function freqD(m){let f=freqN(m);if(!f&&/\bQOD\b|every other day|alternate day/i.test(String(m.freq||'')+' '+mdesc(m)))f=0.5;return f;}
+function dailyOf(m){const txt=[m.dose,m.freq,m.route].join(' '),per=dosePer(m),f=freqD(m),amb=D_AMBIG.test(txt)||/range dose/i.test(m.name||'');
+  return {per,f,amb,route:routeOf(m),tot:per&&f?per.n*f:null,u:per?per.u:''};}
+function fmtAmt(n,u){n=+(+n).toFixed(3);if(u==='mg'&&n<1&&n>0)return +(n*1000).toFixed(2)+' mcg';return n+' '+u;}
+const dayTot=d=>d&&d.tot!=null?fmtAmt(d.tot,d.u)+'/day':'';
+function cmpDose(h,i){const dh=dailyOf(h),di=dailyOf(i);let o;
+  const ok=(d)=>d.per&&d.f&&!d.amb;
+  if(dh.amb||di.amb)o={kind:'verify',why:'sliding scale / taper / range / hold in the order'};
+  else if(dh.per&&di.per&&dh.per.u!==di.per.u)o={kind:'verify',why:'different units ('+dh.per.u+' vs '+di.per.u+')'};
+  else if(ok(dh)&&ok(di)){const a=dh.tot,b=di.tot,eq=Math.abs(a-b)<=1e-6*Math.max(a,b,1);
+    if(dh.route&&di.route&&dh.route!==di.route)o=eq?{kind:'route',a,b,u:dh.per.u,from:dh.route,to:di.route}:{kind:'verify',why:'route changed '+dh.route+' → '+di.route+' and totals differ',a,b,u:dh.per.u};
+    else if(eq){o={kind:'same',a,b,u:dh.per.u};
+      if(Math.abs(dh.per.n-di.per.n)>1e-9||dh.f!==di.f||(dh.per.cnt!==di.per.cnt))o.info=`same total, regimen differs: home ${fmtAmt(dh.per.n,dh.per.u)} × ${+dh.f.toFixed(2)}/day${dh.per.cnt!==1?' ('+dh.per.cnt+' tabs)':''} vs hospital ${fmtAmt(di.per.n,di.per.u)} × ${+di.f.toFixed(2)}/day${di.per.cnt!==1?' ('+di.per.cnt+' tabs)':''}`;}
+    else o={kind:b<a?'lower':'higher',a,b,u:dh.per.u};}
+  else if(dh.per&&di.per&&!dh.f&&!di.f&&Math.abs(dh.per.n-di.per.n)<1e-9)o={kind:'same'};   /* no frequency on either side: only the per-dose amount can be compared */
+  else o={kind:'verify',why:'dose or frequency could not be read'};
+  if(o.kind==='verify'&&!o.why)o.why='could not compare';
+  o.hd=dayTot(dh);o.id=dayTot(di);
+  if(!!h.prn!==!!i.prn){if(o.kind==='same'||o.kind==='route'){o={kind:h.prn?'nowSched':'nowPrn',hd:o.hd,id:o.id};}else if(o.kind!=='verify')o.prnNote=i.prn?'now PRN only':'now scheduled';}
+  return o;}
+const KLAB={lower:'lower dose',higher:'higher dose',route:'route changed, same daily total',nowPrn:'now PRN only',nowSched:'now scheduled (PRN at home)',verify:'Verify manually'};
+const kdesc=x=>x.swap?'formulary swap, same class: '+x.swap:(KLAB[x.kind]||x.kind)+(x.kind==='verify'&&x.why?' ('+x.why+')':'')+(x.kind==='route'?` (${x.from} → ${x.to}: ${fmtAmt(x.a,x.u)}/day)`:'')+((x.kind==='lower'||x.kind==='higher')?` (home ${fmtAmt(x.a,x.u)}/day → hospital ${fmtAmt(x.b,x.u)}/day)`:'')+(x.prnNote?', '+x.prnNote:'')+(x.kind!=='lower'&&x.kind!=='higher'&&x.kind!=='route'&&(x.hd||x.id)?` [home ${x.hd||'?'}; hospital ${x.id||'?'}]`:'');
 function compareMeds(ms){ms=ms.filter(m=>!NOTMED.test(m.name));const H=ms.filter(m=>isHomeG(m.group)),I=ms.filter(m=>isInptG(m.group));
   if(!H.length||!I.length)return null;const IK=I.map(m=>({m,k:medKeys(m.name)}));const used=new Set();
-  const r={held:[],heldPrn:[],changed:[],same:[],newIn:[]};
+  const r={held:[],heldPrn:[],changed:[],same:[],equiv:[],newIn:[]};
   H.forEach(h=>{const hk=medKeys(h.name);const hit=IK.filter(o=>[...o.k].some(k=>hk.has(k)));
     if(!hit.length){const c=mclassOf(h.name);const sw=c&&IK.find(o=>!used.has(o.m)&&mclassOf(o.m.name)===c);
       if(sw){used.add(sw.m);r.changed.push({h,i:sw.m,swap:c});return;}(h.prn?r.heldPrn:r.held).push(h);return;}hit.forEach(o=>used.add(o.m));
     const cands=hit.map(o=>({i:o.m,c:cmpDose(h,o.m)}));const best=cands.find(x=>x.c.kind==='same')||cands.find(x=>!!x.i.prn===!!h.prn)||cands[0];
-    if(best.c.kind==='same')r.same.push(h);else r.changed.push(Object.assign({h,i:best.i},best.c));});
+    if(best.c.kind==='same'){r.same.push(h);if(best.c.info)r.equiv.push({h,i:best.i,info:best.c.info,tot:best.c.id||best.c.hd});}else r.changed.push(Object.assign({h,i:best.i},best.c));});
   r.newIn=I.filter(m=>!used.has(m)&&!m.prn&&!/continuous/i.test(m.group||''));return r;}
 const mdesc=m=>[m.dose,m.route,String(m.freq||'').replace(/,?\s*PRN\b/i,'').replace(/,?\s*Start:.*$/i,'')].filter(Boolean).join(' ');
 const mname=m=>String(m.name||'').replace(/\s*-\s*RANGE DOSE/i,'');
+const mtot=m=>{const d=dailyOf(m);return d.amb?'verify manually':dayTot(d);};   /* normalized daily total shown next to the raw dose string */
 function medCompareText(r){const o=[];
-  o.push('Home meds held / not ordered in hospital'+(r.held.length?':':': none'));r.held.forEach(m=>o.push('- '+mname(m)+' '+mdesc(m)));
-  if(r.changed.length){o.push('Changed in hospital:');r.changed.forEach(x=>o.push('- '+mname(x.h)+': home '+mdesc(x.h)+' → hospital '+(x.swap?mname(x.i)+' ':'')+mdesc(x.i)+' — '+kdesc(x)));}
+  o.push('Home meds held / not ordered in hospital'+(r.held.length?':':': none'));r.held.forEach(m=>o.push('- '+mname(m)+' '+mdesc(m)+(mtot(m)?' ['+mtot(m)+']':'')));
+  if(r.changed.length){o.push('Changed in hospital:');r.changed.forEach(x=>o.push('- '+mname(x.h)+': home '+mdesc(x.h)+' → hospital '+(x.swap?mname(x.i)+' ':'')+mdesc(x.i)+' — '+(x.kind==='verify'?'⚠ ':'')+kdesc(x)));}
+  if((r.equiv||[]).length){o.push('Same total daily dose, regimen differs (no dose change):');r.equiv.forEach(e=>o.push('- '+mname(e.h)+': home '+mdesc(e.h)+' = hospital '+mdesc(e.i)+' ('+e.tot+')'));}
   if(r.heldPrn.length)o.push('Home PRN meds not ordered: '+r.heldPrn.map(mname).join(', '));
   if(r.newIn.length)o.push('New in hospital: '+r.newIn.map(m=>mname(m)+' '+mdesc(m)).join('; '));return o.join('\n');}
 function refreshMedCompare(){const a=document.activeElement;if(a&&a.dataset&&a.dataset.l)a.dispatchEvent(new Event('change',{bubbles:true})); // saves a box still being typed in
@@ -792,7 +823,7 @@ function markHeldMeds(){const p=curP();const r=compareMeds(p.admission.meds);if(
 function fillDischargeMeds(){const p=curP();const r=compareMeds(p.admission.meds);
   if(!r){toast('Need both a Home and an Inpatient medication list on the Meds tab (paste them there first).');return;}
   // Refresh: drop lines this button made before (and blank rows), keep lines you typed yourself, then compare again
-  const AUTO=/Home med not ordered in hospital|vs home:|dose than home|Same daily total|different from home|formulary swap|New in hospital — continue/i;
+  const AUTO=/Home med not ordered in hospital|Verify manually:|vs home:|dose than home|Same daily total|different from home|formulary swap|New in hospital — continue/i;
   const before=p.discharge.medChanges.length;
   p.discharge.medChanges=p.discharge.medChanges.filter(x=>!x.auto&&!AUTO.test(x.reason||'')&&!NOTMED.test(x.med||'')&&(x.med||'').trim());
   const kept=p.discharge.medChanges.length;
@@ -803,7 +834,7 @@ function fillDischargeMeds(){const p=curP();const r=compareMeds(p.admission.meds
   r.changed.forEach(x=>{if(skip(x.h))return;
     if(x.swap){add('Dose changed',mname(x.h)+' '+mdesc(x.h),'Hospital formulary swap to '+mname(x.i)+' '+mdesc(x.i)+' ('+x.swap+') — usually resume home drug');return;}
     const type=x.kind==='nowPrn'?'Dose changed':'Dose changed';
-    const why=(x.kind==='lower'?'Lower':x.kind==='higher'?'Higher':'Changed')+' vs home: '+kdesc(x)+' (home '+mdesc(x.h)+')';
+    const why=(x.kind==='verify'?'Verify manually: ':x.kind==='lower'?'Lower':x.kind==='higher'?'Higher':'Changed')+(x.kind==='verify'?'':' vs home: ')+kdesc(x)+' (home '+mdesc(x.h)+')';
     add('Dose changed',mname(x.i)+' '+mdesc(x.i),why);});
   r.newIn.forEach(m=>add('Started',mname(m)+' '+mdesc(m),'New in hospital — continue at discharge?'));
   save();renderMain();toast(`Refreshed: ${n} change${n===1?'':'s'} from the med lists${kept?`, ${kept} line${kept===1?'':'s'} you typed kept`:''}.`+(n?' Review each line.':' Home and inpatient lists match.'));}
@@ -2558,9 +2589,10 @@ meds(p){tidyMeds(p);const ms=p.admission.meds;
   const mcBar=window.MC?`<div class="mcbar"><span class="mctog" role="group" aria-label="Medication view"><button class="${mcOn?'on':''}" onclick="mcView('class')">By Class</button><button class="${mcOn?'':'on'}" onclick="mcView('flat')">Flat List</button></span>${DUPDET?DUPDET.groups.map(x=>`<span class="dupw ${x.sev}" title="${esc(x.tip)}">⚠ ${esc(x.text)}</span>`).join(''):''}${oldDup(ms).map(x=>`<span class="dupw" title="Two drugs from the same high-risk class are active at once — check this is intended">⚠ ${esc(x.text)}</span>`).join('')}</div>`:'';
   const cr=compareMeds(ms);const li=a=>a.map(x=>`<li>${x}</li>`).join('');
   const cmp=cr?`<div class="mcmp"><b>Home vs inpatient</b> <span class="mut">— updated automatically from the two lists</span>
-      <h4>Home meds held / not ordered in hospital (${cr.held.length})</h4>${cr.held.length?`<ul>${li(cr.held.map(m=>`<b>${esc(mname(m))}</b> <span class="mut">${esc(mdesc(m))}</span>`))}</ul>`:'<div class="ok">None — every scheduled home med has an inpatient order.</div>'}
-      ${cr.changed.length?`<h4>Changed: dose, schedule, PRN or drug (${cr.changed.length})</h4><ul>${li(cr.changed.map(x=>`<b>${esc(mname(x.h))}</b>: home ${esc(mdesc(x.h))} → hospital ${x.swap?'<b>'+esc(mname(x.i))+'</b> ':''}${esc(mdesc(x.i))} <span class="${x.kind==='lower'||x.kind==='higher'?'kchg':'mut'}">— ${esc(kdesc(x))}</span>`))}</ul>`:''}
+      <h4>Home meds held / not ordered in hospital (${cr.held.length})</h4>${cr.held.length?`<ul>${li(cr.held.map(m=>`<b>${esc(mname(m))}</b> <span class="mut">${esc(mdesc(m))}${mtot(m)?' · '+esc(mtot(m)):''}</span>`))}</ul>`:'<div class="ok">None — every scheduled home med has an inpatient order.</div>'}
+      ${cr.changed.length?`<h4>Changed: dose, schedule, PRN or drug (${cr.changed.length})</h4><ul>${li(cr.changed.map(x=>`<b>${esc(mname(x.h))}</b>: home ${esc(mdesc(x.h))} → hospital ${x.swap?'<b>'+esc(mname(x.i))+'</b> ':''}${esc(mdesc(x.i))} ${x.kind==='verify'?'<span class="badge amb" title="'+esc(x.why||'')+'">Verify manually</span> ':''}<span class="${x.kind==='lower'||x.kind==='higher'?'kchg':'mut'}">— ${esc(kdesc(x))}</span>`))}</ul>`:''}
       ${cr.same.length?`<div class="mut" style="font-size:12.5px;margin-top:4px">Same dose at home and in hospital (${cr.same.length}): ${esc(cr.same.map(m=>mname(m).replace(/\s*\(.*$/,'')).join(', '))}</div>`:''}
+      ${(cr.equiv||[]).length?`<div class="mut" style="font-size:12px;margin-top:2px" title="Same total daily dose, so not flagged as a dose change">ⓘ Regimen differs, daily total the same: ${esc(cr.equiv.map(e=>mname(e.h).replace(/\s*\(.*$/,'')+' ('+e.tot+'; home '+mdesc(e.h)+' / hospital '+mdesc(e.i)+')').join('; '))}</div>`:''}
       ${cr.heldPrn.length?`<h4>Home PRN meds not ordered (${cr.heldPrn.length})</h4><div style="font-size:13px">${esc(cr.heldPrn.map(mname).join(', '))}</div>`:''}
       ${cr.newIn.length?`<h4>New in hospital (${cr.newIn.length})</h4><div style="font-size:13px">${esc(cr.newIn.map(mname).join(', '))}</div>`:''}
       <div class="actions"><button class="sm pri" onmousedown="event.preventDefault()" onclick="refreshMedCompare()" title="Compare the Home and Inpatient lists again after your changes">↻ Refresh comparison</button><button class="sm" onclick="copyMedCompare()">Copy list</button>${cr.held.length?' <button class="sm" onclick="markHeldMeds()">Mark held home meds as "Held" for discharge</button>':''}
