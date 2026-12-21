@@ -357,6 +357,7 @@ body.ap-on #pearlStrip,body.ap-on .tplbar .tplpill,body.ap-on .tplbar .cihi-hint
 <script src="../../js/ddi-checker.js?v=20261210g"></script>
 <script src="../../js/stay-timeline.js?v=20261212q"></script>
 <script src="../../js/hospital-directory.js?v=20261220q"></script>
+<script src="../../js/gdrive-core.js?v=20261221n"></script>
 </head>
 <body>
 <header>
@@ -471,50 +472,12 @@ async function cloudUnlink(){fh=null;fhOK=false;await kv('fh',null);cloudUI();to
    Scope = full "drive" so a file made by hand in the folder (e.g. "round dec 19.json") can be found, listed and loaded ("📂 Load from Drive"); drive.file would only see files this page created.
    Needs your own OAuth Web client ID (asked once, kept in localStorage tk_gdrive_client_id; this page's origin must be an authorized JavaScript origin).
    Local save (browser localStorage + linked OneDrive file) and Export / Import backup are never touched: Drive is an extra copy and never reads or writes rounding-notebook-v1 except on an explicit Load. */
-const GD_FOLDER='1bzeFDmIMtNV9EsUMprliFqBcuWTpAvBv',GD_FOLDER_NAME='hospitalist toolkit rounding',GD_NAME='rounding-notebook.json',GD_SCOPE='https://www.googleapis.com/auth/drive',GD_CID='tk_gdrive_client_id',GD_FID='tk_gdrive_file_id',GD_FNAME='tk_gdrive_file_name';
-let gdWarn='',gdTok=null,gdExp=0,gdBusy=false,gdMsg='',gdTimer=null,gdFiles=[];
+let gdWarn='',gdBusy=false,gdMsg='',gdTimer=null,gdFiles=[];
 /* Periodic Drive auto-save: gdDirty = local changes not yet in Drive (set by cloudSchedule on every save(), cleared by gdSave when nothing changed during the upload; gdVer is the change counter).
    Every GD_AUTO_MS (10 min; override for testing: localStorage tk_gd_autosave_ms) gdAutoTick() calls the same gdSave(false) as the button / 3-s debounce, only when dirty and not busy, never prompts for sign-in. */
 let gdDirty=false,gdVer=0,gdAutoTimer=null,gdLastAuto=0;
 const GD_AUTO_MS=(()=>{let v=0;try{v=parseInt(localStorage.getItem('tk_gd_autosave_ms'),10);}catch(e){}return v>=1000?v:600000;})();
-function gdLoad(){return new Promise((ok,bad)=>{if(window.google&&google.accounts&&google.accounts.oauth2)return ok();const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.onload=()=>ok();s.onerror=()=>bad(new Error('Could not load Google sign-in (offline?)'));document.head.appendChild(s);});}
 setTimeout(()=>{if(navigator.onLine)gdLoad().catch(()=>{});},1500);
-/* The token request must start in the same tick as the tap (iOS Safari blocks a popup opened after an await / .then), so when Google's script is
-   already loaded everything below runs synchronously; if it is not loaded yet we start loading and ask for a second tap. */
-function gdErr(msg,code){const e=new Error(msg);e.gdCode=code||'';return e;}
-function gdToken(interactive){
-  if(gdTok&&Date.now()<gdExp-60000)return Promise.resolve(gdTok);
-  if(!interactive)return Promise.reject(gdErr('not signed in','expired'));
-  if(!navigator.onLine)return Promise.reject(new Error('offline'));
-  let id='';try{id=localStorage.getItem(GD_CID)||'';}catch(e){}
-  if(!id){const er=new Error('Google client ID needed');er.needCid=true;return Promise.reject(er);}
-  if(!(window.google&&google.accounts&&google.accounts.oauth2)){gdLoad().catch(()=>{});return Promise.reject(gdErr('Google sign-in is still loading — tap the button again in a moment.','loading'));}
-  return new Promise((ok,bad)=>{try{
-    const tc=google.accounts.oauth2.initTokenClient({client_id:id,scope:GD_SCOPE,
-      callback:r=>{if(r.error)return bad(gdErr(r.error_description||r.error,r.error));gdTok=r.access_token;gdExp=Date.now()+(r.expires_in||3600)*1000;ok(gdTok);},
-      error_callback:e=>bad(gdErr((e&&(e.message||e.type))||'sign-in failed',(e&&e.type)||'failed'))});
-    tc.requestAccessToken();}catch(x){bad(gdErr(String(x&&x.message||x),'failed'));}});}
-/* plain-language reason + origin / client-ID hint for auth failures */
-function gdOriginHint(){let id='';try{id=localStorage.getItem(GD_CID)||'';}catch(e){}const o=location.origin;
-  return ' Check: this page\'s origin ('+(o==='null'?'file:// — Google sign-in does not work from a local file; open the https:// address':o)+') must be listed under “Authorized JavaScript origins” for the Client ID '+(id?'…'+id.slice(-26):'(none saved)')+' in Google Cloud Console, and the Client ID must be type “Web application”. If it is wrong, use ⟲ Reset Drive auth.';}
-function gdAuthExplain(e){const c=String((e&&e.gdCode)||'');
-  if(c==='popup_failed_to_open')return 'Safari blocked the Google sign-in window. Tap the cloud button once more (right after tapping, not later) and allow pop-ups for this site (Settings → Safari → Block Pop-ups off; private browsing and some content blockers also block it).'+gdOriginHint();
-  if(c==='popup_closed')return 'The Google sign-in window was closed before it finished. Tap the cloud button to try again.';
-  if(c==='loading')return e.message;
-  if(c==='expired')return 'Google sign-in expired — tap the cloud button to sign in again. If it keeps failing use ⟲ Reset Drive auth.';
-  if(c==='access_denied')return 'Google sign-in was declined or this Google account is not allowed to use the Client ID (OAuth consent screen in “Testing” mode needs your account listed as a test user).'+gdOriginHint();
-  if(c)return 'Google rejected the sign-in ('+c+').'+(e.message&&e.message!==c?' '+e.message:'')+gdOriginHint();
-  return '';}
-async function gdApi(url,opt){const r=await fetch(url,Object.assign({},opt,{headers:Object.assign({Authorization:'Bearer '+gdTok},(opt&&opt.headers)||{})}));
-  if(r.status===401){gdTok=null;gdExp=0;}
-  if(!r.ok){let m='';try{m=(await r.json()).error.message;}catch(e){}const er=new Error('Drive '+r.status+(m?': '+m:''));er.status=r.status;throw er;}
-  return r.json();}
-/* plain-language reason for the status bar */
-function gdExplain(e){const st=e&&e.status,m=String((e&&e.message)||e||'');const ax=gdAuthExplain(e);if(ax)return ax;
-  if(st===401)return 'Google sign-in expired — click the cloud button to sign in again.';
-  if(st===403)return 'Google Drive refused access to the folder “'+GD_FOLDER_NAME+'” ('+GD_FOLDER+'). Sign in with the Google account that owns or can edit it, and allow Drive access.';
-  if(st===404)return 'The folder “'+GD_FOLDER_NAME+'” ('+GD_FOLDER+') or the linked file was not found or is not accessible with this Google account.';
-  return m;}
 const gdWhen=()=>new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
 /* a rounding notebook JSON in the folder: the linked name first, else rounding-notebook.json (the newest one when several) */
 async function gdFind(name){const q=`name='${String(name||GD_NAME).replace(/'/g,"\\'")}' and '${GD_FOLDER}' in parents and trashed=false`;
