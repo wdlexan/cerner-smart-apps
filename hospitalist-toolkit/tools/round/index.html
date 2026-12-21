@@ -287,7 +287,7 @@ body.ap-on #pearlStrip,body.ap-on .tplbar .tplpill,body.ap-on .tplbar .cihi-hint
 <script src="../../js/sepsis-watch.js?v=20261209r"></script>
 <script src="../../js/consult-threads.js?v=20261204y"></script>
 <script src="../../js/consult-request.js?v=20261205c"></script>
-<script src="../../js/soap-scaffold.js?v=20261211i"></script>
+<script src="../../js/soap-scaffold.js?v=20261221p"></script>
 <script src="../../js/heidi-import.js?v=20261211f"></script>
 <script src="../../js/exam-bridge.js?v=20261204l"></script>
 <script src="../../js/diagnostic-timeout.js?v=20261211g"></script>
@@ -2823,6 +2823,17 @@ function probFoldToggle(i,btn){const p=curP();if(!p)return;const x=p.admission.p
 function probNoteToggle(i,btn){const p=curP();if(!p)return;const x=p.admission.problems[i];if(!x)return;x.nfold=!x.nfold;save();const c=btn.closest('.probcard');if(c)c.classList.toggle('nfold',!!x.nfold);btn.textContent=x.nfold?'📝+':'📝';if(window.probFitAll)window.probFitAll();}
 /* Expand all / Collapse all: sets every problem's fold flag (text stays in the hidden boxes, so nothing unsaved is lost) and updates the cards in place */
 function probFoldAll(fold){const p=curP();if(!p)return;(p.admission.problems||[]).forEach(x=>{x.fold=!!fold;});save();document.querySelectorAll('.probcard').forEach(c=>{c.classList.toggle('pfold',!!fold);const b=c.querySelector('.pfoldb');if(b){b.textContent=fold?'▸':'▾';b.setAttribute('aria-expanded',fold?'false':'true');}});if(window.probFitAll)window.probFitAll();}
+/* ▲ / ▼ on a problem card: swap with its neighbour in the same section (Active or Resolved). Everything about a problem lives on its object, so it moves with it;
+   popups and editors that remember an index are closed first. Today's note draft "# problem" blocks follow the new order (saved notes are not rewritten). */
+function probNeighbour(pr,i,dir){const res=x=>x.status==='Resolved';for(let j=i+dir;j>=0&&j<pr.length;j+=dir)if(res(pr[j])===res(pr[i]))return j;return -1;}
+function probMove(i,dir){const p=curP();if(!p)return;const pr=p.admission.problems,j=pr[i]?probNeighbour(pr,i,dir):-1;if(j<0)return;
+  [pr[i],pr[j]]=[pr[j],pr[i]];
+  pmClose();pwClose();opsEditIx=-1;
+  const d=p.noteDraft;if(d&&d.text&&!d.editId&&window.SOAP){const auto=d.autoText===d.text;d.text=SOAP.reorder(d.text,pr.filter(x=>x.text).map(x=>x.text),probMatch);if(auto)d.autoText=d.text;}
+  save();
+  const box=document.querySelector('.ppBody'),top=box?box.scrollTop:0;renderMain();const nb=document.querySelector('.ppBody');if(nb)nb.scrollTop=top;
+  const b=document.querySelector(`[data-mv="${j}:${dir}"]:not([disabled])`)||document.querySelector(`[data-mv="${j}:${-dir}"]:not([disabled])`);if(b)b.focus({preventScroll:true});}
+function probMoveBtns(pr,i){return [[-1,'▲','up'],[1,'▼','down']].map(([d,c,w])=>`<button type="button" class="sm pmint no-print" data-mv="${i}:${d}" title="Move this problem ${w}" aria-label="Move problem ${w}" ${probNeighbour(pr,i,d)<0?'disabled':''} onclick="probMove(${i},${d})">${c}</button>`).join('');}
 function probMinToggle(i,btn){const p=curP();if(!p)return;const x=p.admission.problems[i];if(!x)return;x.min=!x.min;save();const c=btn.closest('.probcard');if(c){c.classList.toggle('pmin',!!x.min);btn.textContent=x.min?'+':'−';if(window.probFitAll)window.probFitAll();}}
 /* ---- Extract meds from note (logic: ../../js/med-extract.js, window.MX). Review dialog; rows only change the list when ticked and a button is pressed. ---- */
 let mxS=null;
@@ -2922,7 +2933,7 @@ document.addEventListener('mousedown',e=>{if(pmS&&!e.target.closest('#pmPop')&&!
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&pmS)pmClose();});
 VIEWS.problems=function(p){const pr=p.admission.problems=p.admission.problems||[];const ix=pr.map((x,i)=>({x,i}));
   const act=ix.filter(o=>o.x.status!=='Resolved'),res=ix.filter(o=>o.x.status==='Resolved');
-  const row=o=>{const x=o.x,i=o.i,on=x.status!=='Resolved';return `<div class="probcard${on?' act':''}${x.min?' pmin':''}${x.fold?' pfold':''}${x.nfold?' nfold':''}"><div class="row"><button type="button" class="sm pmint pfoldb no-print" title="Collapse / expand this whole problem (header line stays)" aria-expanded="${x.fold?'false':'true'}" onclick="probFoldToggle(${i},this)">${x.fold?'▸':'▾'}</button><button type="button" class="sm pmint pnoteb no-print" title="Show / hide the plan and Course note boxes of this problem" onclick="probNoteToggle(${i},this)">${x.nfold?'📝+':'📝'}</button><button type="button" class="sm pmint no-print" title="Minimize / expand the plan and Course boxes of this problem" onclick="probMinToggle(${i},this)">${x.min?'+':'−'}</button>${LS('admission.problems',i,'status',['Active','Improving','Watching','Resolved'],x.status)}
+  const row=o=>{const x=o.x,i=o.i,on=x.status!=='Resolved';return `<div class="probcard${on?' act':''}${x.min?' pmin':''}${x.fold?' pfold':''}${x.nfold?' nfold':''}"><div class="row"><button type="button" class="sm pmint pfoldb no-print" title="Collapse / expand this whole problem (header line stays)" aria-expanded="${x.fold?'false':'true'}" onclick="probFoldToggle(${i},this)">${x.fold?'▸':'▾'}</button><button type="button" class="sm pmint pnoteb no-print" title="Show / hide the plan and Course note boxes of this problem" onclick="probNoteToggle(${i},this)">${x.nfold?'📝+':'📝'}</button><button type="button" class="sm pmint no-print" title="Minimize / expand the plan and Course boxes of this problem" onclick="probMinToggle(${i},this)">${x.min?'+':'−'}</button>${probMoveBtns(pr,i)}${LS('admission.problems',i,'status',['Active','Improving','Watching','Resolved'],x.status)}
       ${L('admission.problems',i,'text',x.text,'Problem','text','grow',x.status==='Resolved'?'style="opacity:.6"':'')}${gdBtn(x.text)}${pwPill(p,x,i)}${x.text?`<button class="sm no-print" type="button" title="Copy a de-identified question for this problem (rounded labs, generic tags) and open OpenEvidence" onclick="oeAskProblem(${i})">OE ↗</button>`:''}${x.text&&pmhxHas(p,x.text)?'<span class="chip" title="Already in the PMHx tab">✓ PMHx</span>':x.text?`<button class="sm" type="button" title="Add this to the PMHx tab (and the Patient List PMHx column)" onclick="pmhxPromote(${i})">+ PMHx</button>`:''}${X('admission.problems',i)}</div>
     ${pmStripHtml(p,x,i)}
     <div class="probplan"><textarea class="pplan" data-l="admission.problems" data-i="${i}" data-k="plan" rows="2" placeholder="Plan / status">${esc(x.plan||'')}</textarea></div>
