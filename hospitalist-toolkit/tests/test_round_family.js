@@ -9,7 +9,7 @@ const P=o=>Object.assign({status:'active',admitDate:'2026-11-30',tasks:[],noteDr
 let p=P(),fam=()=>p.tasks.filter(x=>x.src==='family_update'&&!x.done);
 a(F.famSync(p));a.strictEqual(fam().length,1);a.strictEqual(fam()[0].text,'📞 Family update overdue (3d) — Smith, Mark (Spouse): 250-555-0199');
 a(!F.famSync(p),'no duplicate');a.strictEqual(fam().length,1);
-p=P({admitDate:'2026-12-01'});F.famSync(p);a.strictEqual(fam().length,0,'<3 days');
+p=P({admitDate:'2026-12-01',famFreq:3});F.famSync(p);a.strictEqual(fam().length,0,'<3 days with a 3-day frequency (default is now every 2 days)');
 p=P({contacts:[]});F.famSync(p);a(/— \[__\]: \[__\]/.test(fam()[0].text),'placeholders when no contact');
 p=P({status:'discharged'});F.famSync(p);a.strictEqual(fam().length,0,'inactive');
 // complete the To-do item -> state + note
