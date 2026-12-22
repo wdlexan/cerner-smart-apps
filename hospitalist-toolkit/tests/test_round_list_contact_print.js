@@ -1,0 +1,21 @@
+/* node tests/test_round_list_contact_print.js - printed Patient List: the Contact column content under the patient name. SYNTHETIC people only. */
+const html = require("fs").readFileSync(__dirname + "/../tools/round/index.html", "utf8");
+const line = (re) => html.match(re)[0];
+const from = html.indexOf("const PHONE_RE="), to = html.indexOf("/* ---- Family update check");
+const code = line(/const PH_ALL=.*\n/) + html.slice(from, to);
+const run = (p, status) => new Function("trunc", "esc", "window", "LivingStatus", "p", code + ";return contactPrint(p);")((t) => t, (t) => String(t).replace(/</g, "&lt;"), { LivingStatus: true }, { sync: () => status && { label: status, tip: "" } }, p);
+const text = (h) => h.replace(/<\/div>/g, "\n").replace(/<[^>]+>/g, "").trim();
+let bad = 0;
+const is = (name, got, want) => { if (got !== want) bad++; console.log((got === want ? "ok " : "FAIL ") + name + (got === want ? "" : " got " + JSON.stringify(got))); };
+const pt = (contacts, raw) => ({ basics: { contacts }, admission: { raw: raw || "" } });
+is("status label then contact", text(run(pt("Her is her son Michael White."), "Spouse")), "Spouse\nContact: Her is her son Michael White.");
+is("role and phone", text(run(pt("Ann Lee (daughter, SDM) 250-555-0102"))), "Contact: SDM · Ann Lee (daughter) ☎ 250-555-0102");
+const note = run(pt("", "NOK: wife Mary Lee 250-555-0103"));
+is("contact read from the note", /Mary Lee ☎ 250-555-0103/.test(text(note)), true);
+is("no 'from admission note' helper, no badge or link", /from admission note|badge|<a /.test(note), false);
+is("no contact renders nothing", run(pt("")), "");
+is("status without a contact renders nothing", run(pt(""), "Lives alone"), "");
+is("escaped", run(pt("<b>x</b>")).includes("&lt;b>x"), true);
+is("Contact column stays on screen, out of print", /<th class="no-print">Contact<\/th>/.test(html) && /<td class="lcon no-print">\$\{contactCell\(p\)\}<\/td>/.test(html), true);
+is("css: hidden on screen, shown in print", /\.plprint,\.plkey,\.lcprint\{display:none\}/.test(html) && /\.lcprint\{display:block!important/.test(html), true);
+process.exit(bad ? 1 : 0);
