@@ -278,6 +278,28 @@ body.al-nohl .sh-ed mark{background:transparent!important}
 body.al-1 #mdlUrgent,body.al-1 #umacPill{display:none!important}
 body.ap-on #pearlStrip,body.ap-on .tplbar .tplpill,body.ap-on .tplbar .cihi-hint{display:none!important}#apBtn{font-size:12px;padding:2px 8px;margin-left:4px}#apBtn.on{background:#fff;color:#1d2433;font-weight:700}
 #alWrap{display:inline-flex;align-items:center;gap:5px}.alseg{display:inline-flex}.alseg button{font-size:12px;padding:2px 8px;border-radius:0;margin-left:-1px}.alseg button:first-child{border-radius:5px 0 0 5px;margin-left:0}.alseg button:last-child{border-radius:0 5px 5px 0}.alseg button.on{background:#fff;color:#1d2433;font-weight:700}
+/* ---- Patient List print: Room…GFR at about half width, plus the Admit / EDD column. Columns are picked by position: 1 Room, 2 Age, 3 Patient, 4 Acuity, 5 RN, (6 Contact and 7 Admit never print), 8 MOST, 9 Allergy, 10 GFR ---- */
+.ppd{display:none}
+@media print{
+table.plist .ppd{display:table-cell!important;width:52px!important;font-size:8.5px!important;line-height:1.25;padding:2px!important;color:#000}
+table.plist .ppd b,table.plist .ppd span{display:block;white-space:nowrap}table.plist .ppd span{font-weight:700}
+table.plist .ppd span.dc-today{background:#fee2e2;color:#991b1b;border:1px solid #991b1b;border-radius:3px;padding:0 2px;width:max-content}
+table.plist .ppd span.dc-tmrw{background:#ffedd5;color:#9a3412;border:1px solid #9a3412;border-radius:3px;padding:0 2px;width:max-content}
+table.plist.plgrp thead th:nth-child(-n+10),table.plist.plgrp tbody tr:not(.plprint)>td:nth-child(-n+10){padding:2px 2px!important;font-size:8.5px!important;min-width:0!important;white-space:normal!important;overflow-wrap:anywhere;line-height:1.2}
+table.plist.plgrp thead th:nth-child(-n+10){font-size:7.5px!important;overflow-wrap:normal}
+table.plist.plgrp tr>:nth-child(1){width:60px!important;max-width:60px!important}
+table.plist.plgrp tr:not(.plprint)>:nth-child(2){width:20px!important}
+table.plist.plgrp tr:not(.plprint)>:nth-child(3){width:82px!important;max-width:82px!important}
+table.plist.plgrp tr:not(.plprint)>:nth-child(4),table.plist.plgrp tr:not(.plprint)>:nth-child(10){width:22px!important}
+table.plist.plgrp tr:not(.plprint)>:nth-child(5){width:30px!important;max-width:34px!important}
+table.plist.plgrp tr:not(.plprint)>:nth-child(8),table.plist.plgrp tr:not(.plprint)>:nth-child(9){width:24px!important}
+table.plist td.lrn{display:table-cell!important;background:transparent;color:#000;border-radius:0}
+table.plist tbody tr:not(.plprint)>td:nth-child(-n+10) .mut,table.plist tbody tr:not(.plprint)>td:nth-child(-n+10) .ppline,table.plist td.lroom .lcprint,table.plist td.lroom .hdw{font-size:8px!important}
+table.plist td.lroom .lcprint{width:auto;max-width:100%}table.plist td.lroom .hdw{display:block;white-space:normal;padding:0 2px;margin:0;border-radius:4px}
+table.plist .acu{font-size:8px!important;line-height:13px;min-width:15px;padding:0 2px;border-width:1px}
+table.plist tbody tr:not(.plprint)>td:nth-child(-n+10) .flag,table.plist tbody tr:not(.plprint)>td:nth-child(-n+10) .badge{font-size:8px!important;padding:0 2px;margin:0}
+table.plist .plprint td{padding:1px 4px 3px!important;font-size:8.5px}.plx{gap:1px 8px;line-height:1.25}.plx .flag,.plx .badge{font-size:8px!important;padding:0 2px}
+}
 </style>
 <script src="../../shared/guidelines-data.js?v=20261203zd"></script>
 <script src="../../shared/guideline-drawer.js?v=20261203zt"></script>
@@ -351,7 +373,7 @@ body.ap-on #pearlStrip,body.ap-on .tplbar .tplpill,body.ap-on .tplbar .cihi-hint
 <script src="../../js/problem-meds.js?v=20261220m"></script>
 <script src="../../js/problem-watch.js?v=20261220f"></script>
 <script src="../../js/med-extract.js?v=20261222p"></script>
-<script src="../../js/one-page-summary.js?v=20261222w"></script>
+<script src="../../js/one-page-summary.js?v=20261222x"></script>
 <script src="../../js/discharge-barriers.js?v=20261202h"></script>
 <script src="../../js/followup-needed.js?v=20261222r"></script>
 <script src="../../js/vitals-parser.js?v=20261220z"></script>
@@ -3988,6 +4010,9 @@ function wdBar(){const all=S.patients.filter(p=>p.status==='active'),f=S.wdF||''
   const chips=WD_DEF.map(([k,l,tip])=>`<button type="button" class="wdc${f===k?' on':''}" title="${esc(tip)}" onclick="wdSet('${k}')">${l}: <b>${k==='notes'?n[k]+' / '+all.length:n[k]}</b></button>`).join('');
   return `<div class="wdbar no-print"><b>Ward Dashboard</b><button type="button" class="wdt" title="Collapse / expand" onclick="S.wdCol=!S.wdCol;save();renderMain()">${S.wdCol?'▸':'▾'}</button>${S.wdCol?(f?`<span class="mut">filter: ${esc((WD_DEF.find(d=>d[0]===f)||[])[1]||'')}</span><button type="button" class="wdc wdr" onclick="wdSet('')">All Patients ✕</button>`:''):chips+(f?'<button type="button" class="wdc wdr" onclick="wdSet(\'\')">All Patients ✕</button>':'')}</div>`;}
 function wdSet(k){S.wdF=S.wdF===k?'':k;save();renderMain();}
+/* printed Patient List only: admission date and EDD beside Room…GFR (screen keeps the Admit column). EDD tone = dcTone: red on the day, orange the day before. */
+function printDates(p){const d=p.discharge&&p.discharge.edd,tone=d?dcTone(p,d).trim():'';
+  return `<td class="ppd"><div><b>Admit:</b> <span>${p.admitDate?esc(fmt(p.admitDate)):'—'}</span></div><div><b>EDD:</b> <span${tone?` class="${tone}"`:''}>${d?esc(fmt(d)):'—'}</span></div></td>`;}
 function listView(){famSyncAll();const t=todayStr(),we=S.settings.weekEnd;S.patients.filter(p=>p.status==='active').forEach(p=>scanLines(p));
   setTimeout(()=>{try{acuRefresh();}catch(e){}},0);
   const acuF=S.acuF||'',acuRank=s=>ACU_SORT.indexOf(s);
@@ -4014,7 +4039,7 @@ function listView(){famSyncAll();const t=todayStr(),we=S.settings.weekEnd;S.pati
     const plTodo=(physioBadge(p,true)||'')+tasks.map(({x})=>'☐ '+(x.cat&&x.cat!=='Other'?'<b>'+esc(x.cat)+':</b> ':'')+esc(x.text||'')+(x.due&&x.due!==t?' <i>('+(x.due<t?'overdue ':'')+esc(fmt(x.due))+')</i>':'')).join('<br>');
     const plTests=tests.map(({x})=>{const f=x.status==='Resulted – needs review'?'RESULT BACK':(x.status==='Pending'&&we&&x.expected&&x.expected>we)?'after your week':(x.status==='Pending'&&x.expected&&x.expected<t)?'overdue':'';
       return '☐ '+esc(x.test)+(x.expected?' <i>('+esc(fmt(x.expected))+')</i>':'')+(f?' <b>'+f+'</b>':'')+(x.result?' — '+esc(trunc(x.result,80)):'');}).join('<br>');
-    const plRow=`<tr class="plprint"><td colspan="14"><div class="plx"><div><b>IV / O2:</b> ${(()=>{let o='';try{o=listO2Pill(p).replace(/<[^>]+>/g,'').trim();}catch(e){}return o?(plIV==='—'?'':plIV+' · ')+'O2 '+esc(o):plIV;})()}</div><div><b>Foley:</b> ${plFoley}</div><div><b>To-Do:</b> ${plTodo||'—'}</div><div><b>Tests:</b> ${plTests||'—'}</div></div></td></tr>`;
+    const plRow=`<tr class="plprint"><td colspan="15"><div class="plx"><div><b>IV / O2:</b> ${(()=>{let o='';try{o=listO2Pill(p).replace(/<[^>]+>/g,'').trim();}catch(e){}return o?(plIV==='—'?'':plIV+' · ')+'O2 '+esc(o):plIV;})()}</div><div><b>Foley:</b> ${plFoley}</div><div><b>To-Do:</b> ${plTodo||'—'}</div><div><b>Tests:</b> ${plTests||'—'}</div></div></td></tr>`;
     return `<tbody><tr class="${p.potential?'pot':''}">
       <td class="lroom"><div class="rmstack"><b>${esc(r.location||'—')}</b>${window.hdWardCell?hdWardCell(p):""}${contactPrint(p)}</div></td>
       <td>${esc(r.age)}${r.sex?' '+esc(r.sex):''}</td>
@@ -4026,6 +4051,7 @@ function listView(){famSyncAll();const t=todayStr(),we=S.settings.weekEnd;S.pati
       <td class="lsm">${r.most?'<b>'+esc(r.most.toUpperCase())+'</b>':'<span class="flag amb">?</span>'}</td>
       <td class="lsm" title="${esc(b.allergies||'Allergies not recorded')}">${r.allergy==='y'?'<b class="flag red">Yes</b>':r.allergy==='n'?'No':'<span class="flag amb">?</span>'}</td>
       <td class="lsm">${r.gfr!==''?`<span class="${gN<30?'flag red':gN<60?'flag amb':''}">${esc(String(r.gfr))}</span>`:'<span class="mut">—</span>'}</td>
+      ${printDates(p)}
       <td class="lsm lvte" title="${esc(b.vte||'')}">${b.vte?esc(trunc(b.vte,22)):'<span class="flag amb">?</span>'}${vteRenalWarn(p)?'<div class="flag red" style="font-size:10px" title="'+esc(vteRenalWarn(p))+'">LMWH + eGFR&lt;30</div>':''}</td>
       <td>${yesNo(r.fp)}</td>
       <td class="lrsn no-print">${esc(trunc(abbr(r.reason),140))||'<span class="mut">—</span>'}</td>
@@ -4046,7 +4072,7 @@ function listView(){famSyncAll();const t=todayStr(),we=S.settings.weekEnd;S.pati
      ${wdBar()}
      ${potHiddenNote()}
      <div class="acubar"><b style="font-size:12px">Acuity:</b>${[['','All'],['Unstable','Unstable'],['Watcher','Watchers'],['D/C Ready','D/C Ready']].map(([v,l])=>`<button type="button" class="acuf${acuF===v?' on':''}" onclick="S.acuF='${v}';save();renderMain()">${l}</button>`).join('')}<button type="button" class="acuf${S.acuSort?' on':''}" title="Unstable → Watcher → Stable → D/C Ready (click again for room order)" onclick="S.acuSort=!S.acuSort;save();renderMain()">Sort by Acuity</button><button type="button" class="acuf${S.elosSort?' on':''}" title="Patients closest to or past their estimated length of stay first (day / ELOS)" onclick="S.elosSort=!S.elosSort;save();renderMain()">Sort by ELOS %</button>${potFilterBox()}</div>
-     ${act.length?`<div class="plkey"><b>Acuity:</b> S = Stable · W = Watcher · U = Unstable · D = D/C Ready</div><div class="plwrap" style="overflow-x:auto"><table class="plist plgrp ${S.listDense==='full'?'':'compact'}"><thead><tr><th>Room</th><th>Age</th><th>Patient</th><th>Acuity</th><th>RN</th><th class="no-print">Contact</th><th class="no-print">Admit</th><th class="lsm">MOST</th><th class="lsm">Allergy</th><th class="lsm">GFR</th><th class="lsm">VTEp</th><th>FP</th><th class="no-print">Admission reason</th><th>Active problems</th><th class="lsm">Isolation</th><th>PMHx</th><th>Key Meds</th><th class="pcol liv-h">IV / O2</th><th class="pcol">Foley</th>${hide.includes('t')?'':'<th class="pcol">To do</th>'}${hide.includes('r')?'':'<th class="pcol">Tests to review</th>'}</tr></thead>${rows}</table></div>`:`<div class="mut">${hidePot&&matched.length?'No patients to show: potential patients are hidden.':'No patients on My list yet.'}</div>`}${dcRecentHtml()}</div>`;}
+     ${act.length?`<div class="plkey"><b>Acuity:</b> S = Stable · W = Watcher · U = Unstable · D = D/C Ready</div><div class="plwrap" style="overflow-x:auto"><table class="plist plgrp ${S.listDense==='full'?'':'compact'}"><thead><tr><th>Room</th><th>Age</th><th>Patient</th><th>Acuity</th><th>RN</th><th class="no-print">Contact</th><th class="no-print">Admit</th><th class="lsm">MOST</th><th class="lsm">Allergy</th><th class="lsm">GFR</th><th class="ppd">Admit / EDD</th><th class="lsm">VTEp</th><th>FP</th><th class="no-print">Admission reason</th><th>Active problems</th><th class="lsm">Isolation</th><th>PMHx</th><th>Key Meds</th><th class="pcol liv-h">IV / O2</th><th class="pcol">Foley</th>${hide.includes('t')?'':'<th class="pcol">To do</th>'}${hide.includes('r')?'':'<th class="pcol">Tests to review</th>'}</tr></thead>${rows}</table></div>`:`<div class="mut">${hidePot&&matched.length?'No patients to show: potential patients are hidden.':'No patients on My list yet.'}</div>`}${dcRecentHtml()}</div>`;}
 
 /* ---- Nurse assignments: drop a screenshot of the assignment list, match each row to a patient by room (or last name) ---- */
 const normRoom=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
@@ -7394,7 +7420,7 @@ window.hdSeed=()=>{const r=H.mergeSeed(S.hospitalDirectory);S.hospitalDirectory=
 <script src="../../js/workflow-update.js?v=20261210q"></script>
 <script src="../../js/note-search.js?v=20261222q"></script>
 <script src="../../js/note-search-ui.js?v=20261222q"></script>
-<script src="./rounding-delights/rounding-delights.js?v=20261222w"></script>
+<script src="./rounding-delights/rounding-delights.js?v=20261222x"></script>
 <script>/* One Workflow Update entry point: when inside the toolkit shell (which has its own #wfuBtn), hide this page's copy. Standalone keeps it. */
 try{if(window.parent&&window.parent!==window&&window.parent.document.getElementById('wfuBtn')){const b=document.getElementById('wfuBtn');if(b){b.remove();}}}catch(e){}</script>
 <script>/* Context buttons moved into their sub-tabs: Create admission note (Admission), Discharge summary (Discharge). Same handlers as before. */
