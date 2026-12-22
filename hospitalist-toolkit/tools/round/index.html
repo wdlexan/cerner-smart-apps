@@ -145,6 +145,13 @@ label.f input,label.f select,label.f textarea{font-size:14px}
 .warn{font-size:12px;color:var(--amb);margin:6px 0 0}
 #datapanel{background:#fff;border-bottom:1px solid var(--line);padding:10px 14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 #toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#1d2a33;color:#fff;padding:8px 14px;border-radius:6px;z-index:10}
+#undoToast{position:fixed;bottom:58px;left:50%;transform:translateX(-50%);display:flex;gap:14px;align-items:center;max-width:calc(100vw - 24px);background:#1d2a33;color:#fff;padding:8px 10px 8px 14px;border-radius:6px;box-shadow:0 4px 14px rgba(0,0,0,.25);z-index:95}
+#undoToast button{margin:0;background:transparent;color:#8fd0ff;border:1px solid #8fd0ff;font-weight:700}
+#rdModal{position:fixed;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;z-index:90;padding:16px}
+.rdbox{background:#fff;color:#222;border-radius:10px;width:min(520px,100%);max-height:80vh;display:flex;flex-direction:column;padding:12px}
+.rdlist{overflow:auto}.rdrow{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid var(--line)}.rdwho{flex:1;min-width:150px;display:flex;flex-direction:column}
+.rdbtn{opacity:.75}.rdarm{color:#b00020;border-color:#b00020;font-weight:700}
+#undoToast.hidden,#rdModal.hidden{display:none}
 details.ddm{position:relative;display:inline-block}details.ddm>summary{list-style:none;cursor:pointer;display:inline-block;padding:3px 9px;border:1px solid #bbb;border-radius:5px;background:var(--card);font-size:13px;white-space:nowrap}details.ddm>summary::-webkit-details-marker{display:none}details.ddm[open]>summary{background:#eef3ff;border-color:#9cc3ec}
 .ddp{position:absolute;z-index:40;top:calc(100% + 3px);left:0;min-width:210px;background:#fff;color:#222;border:1px solid #bbb;border-radius:6px;padding:5px;box-shadow:0 4px 14px rgba(0,0,0,.22);display:flex;flex-direction:column;gap:4px;align-items:stretch}.ddp>button{text-align:left;margin:0}
 header details.ddm>summary{background:rgba(255,255,255,.15);color:#fff;border-color:rgba(255,255,255,.4)}header .ddp{left:auto;right:0;min-width:230px}header .ddp button{background:#fff;color:#222;border-color:#bbb}header .ddp #tokPill{width:100%}
@@ -344,7 +351,7 @@ body.ap-on #pearlStrip,body.ap-on .tplbar .tplpill,body.ap-on .tplbar .cihi-hint
 <script src="../../js/problem-meds.js?v=20261220m"></script>
 <script src="../../js/problem-watch.js?v=20261220f"></script>
 <script src="../../js/med-extract.js?v=20261222p"></script>
-<script src="../../js/one-page-summary.js?v=20261222s"></script>
+<script src="../../js/one-page-summary.js?v=20261222t"></script>
 <script src="../../js/discharge-barriers.js?v=20261202h"></script>
 <script src="../../js/followup-needed.js?v=20261222r"></script>
 <script src="../../js/vitals-parser.js?v=20261220z"></script>
@@ -424,9 +431,9 @@ body.ap-on #pearlStrip,body.ap-on .tplbar .tplpill,body.ap-on .tplbar .cihi-hint
 /* ============ storage & helpers ============ */
 const KEY='rounding-notebook-v1';
 let S, modalAI='';
-function blank(){return {settings:{weekStart:'',weekEnd:'',first:'',full:''},patients:[],cur:null,tab:'admission'};}
+function blank(){return {settings:{weekStart:'',weekEnd:'',first:'',full:''},patients:[],recentlyDeletedPatients:[],cur:null,tab:'admission'};}
 function load(){try{S=JSON.parse(localStorage.getItem(KEY))||blank();}catch(e){S=blank();}
-  S.settings=Object.assign(blank().settings,S.settings||{});S.patients=(S.patients||[]).map(ensure);}
+  S.settings=Object.assign(blank().settings,S.settings||{});S.patients=(S.patients||[]).map(ensure);rdList();}
 function save(){try{(S.patients||[]).forEach(egfrSync);}catch(e){}try{(S.patients||[]).forEach(dcNorm);}catch(e){}try{if(window.LivingStatus)(S.patients||[]).forEach(p=>LivingStatus.sync(p));}catch(e){}try{const cp=S.cur&&S.patients.find(x=>x.id===S.cur);if(cp&&dcAuto(cp)){toast('Discharge Date set to '+fmt(cp.discharge.edd)+' from the notes — change it on the Discharge tab.');setTimeout(()=>{try{renderSide();}catch(e){}},0);}}catch(e){}S.savedAt=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){toast('Could not save in this browser — export a backup.');}cloudSchedule();revUpdate();}
 
 /* ============ OneDrive (or any) file sync: File System Access API, Edge/Chrome ============ */
@@ -1933,8 +1940,44 @@ async function ppFhirFill(p){if(!p||p.phone||p.phoneManual||!window.PP)return;tr
 
 function setTab(t){S.tab=t;save();renderMain();if(window.HTUsage)HTUsage.logTool('round/'+t);}
 let delArm=null;
-function delPatient(){const p=curP();if(!p)return;if(delArm!==p.id){delArm=p.id;toast('Press Delete again to remove this patient permanently.');setTimeout(()=>delArm=null,4000);return;}
-  S.patients=S.patients.filter(x=>x.id!==p.id);S.cur=S.patients[0]?.id||null;delArm=null;save();render();}
+function delPatient(){const p=curP();if(!p)return;if(delArm!==p.id){delArm=p.id;toast('Press Delete again to delete this patient.');setTimeout(()=>delArm=null,4000);return;}
+  const e=rdTrash(p.id);S.cur=S.patients[0]?.id||null;delArm=null;save();render();rdToast(e);}
+/* ---- Recently deleted: S.recentlyDeletedPatients = [{patient,index,deletedAt}], newest first, at most RD_MAX. It is part of S, so it is in
+   localStorage 'rounding-notebook-v1', the JSON export and the OneDrive / Drive file. Nothing else reads it: census, handover and chart tabs only see S.patients. ---- */
+const RD_MAX=20;
+function rdList(){if(!Array.isArray(S.recentlyDeletedPatients))S.recentlyDeletedPatients=[];return S.recentlyDeletedPatients;}
+const rdName=e=>e.patient.name||e.patient.room||'patient';
+const rdKey=e=>e.patient.id+'|'+e.deletedAt;
+/* takes the patient out of S.patients and keeps a full copy; the caller saves and renders */
+function rdTrash(id){const i=S.patients.findIndex(x=>x.id===id);if(i<0)return null;const e={patient:JSON.parse(JSON.stringify(S.patients[i])),index:i,deletedAt:new Date().toISOString()};
+  S.patients.splice(i,1);S.recentlyDeletedPatients=[e,...rdList()].slice(0,RD_MAX);return e;}
+function rdRestore(key){const list=rdList(),k=list.findIndex(e=>rdKey(e)===key);if(k<0){rdHideToast();toast('That patient is no longer in Recently Deleted.');return false;}
+  const e=list[k],p=ensure(e.patient);if(S.patients.some(x=>x.id===p.id)){toast(rdName(e)+' is already in the patient list.');return false;}
+  list.splice(k,1);S.patients.splice(Math.min(Math.max(e.index|0,0),S.patients.length),0,p);S.cur=p.id;S.view='';delArm=null;
+  rdHideToast();save();render();rdRender();try{const on=document.querySelector('#side .pitem.on');if(on)on.scrollIntoView({block:'nearest'});}catch(x){}
+  try{safetyCheck(p,400);}catch(x){}toast('Restored '+rdName(e)+'.');return true;}
+/* Undo toast: its own element, so the ordinary toast() messages cannot overwrite it during the 10 seconds */
+let rdT=null;
+function rdHideToast(){clearTimeout(rdT);const t=document.getElementById('undoToast');if(t)t.classList.add('hidden');}
+function rdToast(e){if(!e)return;let t=document.getElementById('undoToast');if(!t){t=document.createElement('div');t.id='undoToast';t.className='no-print';t.setAttribute('role','status');document.body.appendChild(t);}
+  t.innerHTML=`<span>Deleted ${esc(rdName(e))}</span><button type="button" data-k="${esc(rdKey(e))}" onclick="rdRestore(this.dataset.k)">Undo</button>`;
+  t.classList.remove('hidden');clearTimeout(rdT);rdT=setTimeout(rdHideToast,10000);}
+/* Recently Deleted popup. Delete Permanently and Clear All take two taps, like the other destructive buttons here */
+let rdArm=null,rdArmT=null;
+const rdWhen=iso=>{const d=new Date(iso);return isNaN(d)?'':d.toLocaleString('en-CA',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});};
+function rdSideBtn(){const n=rdList().length;return n?`<button type="button" class="sm rdbtn no-print" title="Restore a deleted patient" onclick="rdOpen()">↩ Recently Deleted (${n})</button>`:'';}
+function rdOpen(){let m=document.getElementById('rdModal');if(!m){m=document.createElement('div');m.id='rdModal';m.className='no-print';m.onclick=ev=>{if(ev.target===m)rdClose();};document.body.appendChild(m);}
+  rdArm=null;m.classList.remove('hidden');rdRender();}
+function rdClose(){rdArm=null;const m=document.getElementById('rdModal');if(m)m.classList.add('hidden');}
+function rdRender(){const m=document.getElementById('rdModal');if(!m||m.classList.contains('hidden'))return;const list=rdList();
+  const rows=list.map(e=>{const k=esc(rdKey(e)),arm=rdArm===rdKey(e);return `<div class="rdrow"><div class="rdwho"><b>${esc((e.patient.room?e.patient.room+' · ':'')+(e.patient.name||'Unnamed'))}</b><span class="mut">Deleted ${esc(rdWhen(e.deletedAt))}</span></div><button type="button" class="sm pri" data-k="${k}" onclick="rdRestore(this.dataset.k)">Restore</button><button type="button" class="sm${arm?' rdarm':''}" data-k="${k}" onclick="rdPurge(this.dataset.k)">${arm?'Confirm delete?':'Delete Permanently'}</button></div>`;}).join('');
+  m.innerHTML=`<div class="rdbox" role="dialog" aria-label="Recently deleted patients"><div class="mhead"><b>Recently Deleted (${list.length})</b><button type="button" class="sm" onclick="rdClose()">Close</button></div>
+    <div class="rdlist">${rows||'<div class="mut">Nothing here.</div>'}</div><div class="mbtns"><button type="button" class="sm${rdArm==='*'?' rdarm':''}" ${list.length?'':'disabled'} onclick="rdClear()">${rdArm==='*'?'Confirm clear all?':'Clear All'}</button><span class="mut">Keeps the last ${RD_MAX}.</span></div></div>`;}
+function rdTwoTap(key){if(rdArm===key){rdArm=null;return true;}rdArm=key;clearTimeout(rdArmT);rdArmT=setTimeout(()=>{rdArm=null;rdRender();},4000);rdRender();return false;}
+function rdPurge(key){if(!rdTwoTap(key))return;S.recentlyDeletedPatients=rdList().filter(e=>rdKey(e)!==key);rdHideToast();save();renderSide();rdRender();}
+function rdClear(){if(!rdTwoTap('*'))return;S.recentlyDeletedPatients=[];rdHideToast();save();renderSide();rdRender();}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')rdClose();});
+/* ---- end Recently deleted ---- */
 /* ---- Discharged flag (reversible, non-destructive). p.status ('active' | 'discharged') is what every list / census / handover filter already reads;
    p.discharged (boolean) and p.dischargedDate (ISO date or null) mirror it for rounding-notebook.json and are kept in step by dcNorm (run in save()). ---- */
 function dcNorm(p){if(!p)return;if(p.discharged===true&&p.status==='active')p.status='discharged';   // JSON that only carries discharged:true
@@ -2435,13 +2478,13 @@ let SIDE_DEL=null,SIDE_DEL_T=null;
 function sideOrder(){return S.patients.filter(p=>p.status==='active'&&!(window.potHidden&&potHidden()&&p.potential)).sort((a,b)=>(a.room||'~').localeCompare(b.room||'~',undefined,{numeric:true})).concat(S.patients.filter(p=>p.status!=='active'));}
 function sideNextAfter(id){const o=sideOrder(),i=o.findIndex(p=>p.id===id);return i<0?S.cur:((o[i+1]||o[i-1]||{}).id||null);}
 function sideDelBtn(p){const arm=SIDE_DEL===p.id,nm=p.name||p.room||'this patient';
-  return `<button type="button" class="pdel no-print${arm?' arm':''}" title="${esc(arm?'Tap again to permanently delete '+nm:'Delete '+nm)}" aria-label="${esc(arm?'Confirm delete '+nm:'Delete '+nm)}" onclick="event.stopPropagation();sideDel('${p.id}')">${arm?'Confirm?':'🗑'}</button>`;}
+  return `<button type="button" class="pdel no-print${arm?' arm':''}" title="${esc(arm?'Tap again to delete '+nm:'Delete '+nm)}" aria-label="${esc(arm?'Confirm delete '+nm:'Delete '+nm)}" onclick="event.stopPropagation();sideDel('${p.id}')">${arm?'Confirm?':'🗑'}</button>`;}
 function sideDel(id){const p=S.patients.find(x=>x.id===id);if(!p)return;
   if(SIDE_DEL!==id){SIDE_DEL=id;clearTimeout(SIDE_DEL_T);SIDE_DEL_T=setTimeout(()=>{SIDE_DEL=null;renderSide();},4000);renderSide();return;}
   clearTimeout(SIDE_DEL_T);SIDE_DEL=null;const wasCur=S.cur===id,next=wasCur?sideNextAfter(id):S.cur,nm=p.name||p.room||'Patient';
-  S.patients=S.patients.filter(x=>x.id!==id);delArm=null;
+  const gone=rdTrash(id);delArm=null;
   if(wasCur){S.cur=next;if(!['list','nurses','ovn','matrix'].includes(S.view))S.view='';}
-  save();render();if(wasCur&&next){try{safetyCheck(curP(),400);}catch(e){}}toast('Deleted '+nm+'.');}
+  save();render();if(wasCur&&next){try{safetyCheck(curP(),400);}catch(e){}}rdToast(gone);}
 function renderSide(){
   if(POP)return;
   const {act,dc}=dcLists();
@@ -2455,7 +2498,7 @@ function renderSide(){
   document.getElementById('side').innerHTML=`<div class="sidehd"><span class="mut">Patients</span><button type="button" id="sideTg" class="sm" onclick="sideToggle()" title="Collapse / expand the patient panel" aria-label="Collapse or expand the patient panel">${SIDE_C?'»':'«'}</button></div><div class="addp"><b>Add patient</b>
     <input id="np_room" placeholder="Room (e.g. 7B-12)"><input id="np_name" placeholder="Name or initials"><label class="mut">Admit date <input id="np_admit" type="date" value="${todayStr()}"></label><button class="pri" onclick="addPatient()">Add patient</button><button type="button" class="sm" onclick="qiOpen()" title="Paste the banner and admission note from PowerChart, check the preview, create the patient">⚡ Quick-Import Cerner Patient</button></div>
     <details class="ddm" style="margin:0 0 10px"><summary>+ Import / Demo ▾</summary><div class="ddp"><button class="sm" onclick="openListReader()" title="Read a PowerChart patient-list screenshot, then press Send to Rounding notebook">📷 Add patients from a list screenshot</button><button class="sm" onclick="loadDemo()">Load made-up demo patient</button></div></details>
-    <div class="mut" style="margin-bottom:4px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px">My patients (${shown.length}${nHid?` · ${nHid} hidden`:''})<span style="display:inline-flex;flex-wrap:wrap;gap:4px;margin-left:auto">${window.potSideBtn?potSideBtn():''}<button type="button" class="sm medsearch-btn" title="Which patients are on a medication or drug class" onclick="msOpen()">💊 Med Search</button></span></div>${shown.map(item).join('')||`<div class="mut">${nHid?'Only potential patients, all hidden.':'No patients yet.'}</div>`}
+    <div class="mut" style="margin-bottom:4px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px">My patients (${shown.length}${nHid?` · ${nHid} hidden`:''})<span style="display:inline-flex;flex-wrap:wrap;gap:4px;margin-left:auto">${window.potSideBtn?potSideBtn():''}${rdSideBtn()}<button type="button" class="sm medsearch-btn" title="Which patients are on a medication or drug class" onclick="msOpen()">💊 Med Search</button></span></div>${shown.map(item).join('')||`<div class="mut">${nHid?'Only potential patients, all hidden.':'No patients yet.'}</div>`}
     ${dcRecentHtml()}
 `;
 }
@@ -4499,7 +4542,7 @@ function importData(inp){const f=inp.files[0];if(!f)return;const r=new FileReade
 function load2(){S.settings=Object.assign(blank().settings,S.settings||{});S.patients=S.patients.map(ensure);syncSettings();}
 let clearArm=false;
 function clearAll(){const b=document.getElementById('clearBtn');if(!clearArm){clearArm=true;b.textContent='Click again to erase everything';setTimeout(()=>{clearArm=false;b.textContent='Clear all patients';},4000);return;}
-  const st=S.settings;S=blank();S.settings=st;clearArm=false;b.textContent='Clear all patients';save();render();toast('All patients cleared from this browser.');}
+  const st=S.settings;S=blank();S.settings=st;clearArm=false;rdHideToast();b.textContent='Clear all patients';save();render();toast('All patients cleared from this browser.');}
 function syncSettings(){['weekStart','weekEnd'].forEach(k=>document.getElementById(k==='weekStart'?'wkStart':'wkEnd').value=S.settings[k]||'');
   document.getElementById('setFirst').value=S.settings.first||'';document.getElementById('setFull').value=S.settings.full||'';}
 function loadDemo(){S.view="";const p=template();p.room='7B-12';p.name='TEST, Demo (made-up)';p.mrn='0000000';p.admitDate=addDays(todayStr(),-4);

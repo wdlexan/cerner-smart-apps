@@ -9,9 +9,9 @@ const stub = () => new Proxy(function () {}, { get: (t, k) => k === Symbol.toPri
 const el = () => { const o = { innerHTML: "" }; return new Proxy(o, { get: (t, k) => k in t ? t[k] : stub(), set: (t, k, v) => (t[k] = v, true) }); };
 const els = {}, store = new Map(), timers = [];
 const doc = new Proxy({}, { get: (t, k) => k === "getElementById" ? (id => (els[id] = els[id] || el())) : stub() });
-const ctx = { console, setTimeout: (f) => timers.push(f), clearTimeout() {}, setInterval: () => 0, document: doc, navigator: stub(), location: { href: "", search: "", hash: "", pathname: "" }, history: stub(),
+const ctx = { console, setTimeout: (f) => timers.push(f), clearTimeout() {}, setInterval: () => 0, clearInterval() {}, MutationObserver: function () { return { observe() {} }; }, document: doc, navigator: stub(), location: { href: "", search: "", hash: "", pathname: "" }, history: stub(),
   localStorage: { getItem: k => store.has(k) ? store.get(k) : null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) }, sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
-  fetch: () => Promise.reject(new Error("x")), addEventListener() {}, Promise, JSON, Math, Date, RegExp, Array, Object, String, Number, Set, Map, Error, URL, parseFloat, parseInt, isNaN, encodeURIComponent, decodeURIComponent, Intl, Symbol, Blob: function () {}, FileReader: function () {}, Image: function () {}, XMLHttpRequest: function () {}, requestAnimationFrame: () => 0, confirm: () => true, alert() {}, prompt: () => "" };
+  fetch: () => Promise.reject(new Error("x")), addEventListener() {}, Promise, JSON, Math, Date, RegExp, Array, Object, String, Number, Set, Map, Error, URL: function () { return stub(); }, parseFloat, parseInt, isNaN, encodeURIComponent, decodeURIComponent, Intl, Symbol, Blob: function () {}, FileReader: function () {}, Image: function () {}, XMLHttpRequest: function () {}, requestAnimationFrame: () => 0, confirm: () => true, alert() {}, prompt: () => "" };
 ctx.window = ctx; ctx.self = ctx; ctx.parent = ctx; ctx.globalThis = ctx; vm.createContext(ctx);
 srcs.forEach(f => { try { vm.runInContext(fs.readFileSync(path.join(root, f), "utf8"), ctx, { filename: f }); } catch (e) {} });
 vm.runInContext(scripts.join("\n;\n") + "\n;globalThis.__x={renderSide,sideDel,sideOrder,template,get S(){return S},KEY};", ctx, { filename: "round" });
@@ -27,7 +27,8 @@ const tap = (id) => { timers.length = 0; X.sideDel(id); };
 reset("a");
 // 1. every row has a Delete button on the right of the row, labelled with the patient name, that does not bubble to selectP
 const rows = side().split('<div class="pitem').slice(1);
-assert.strictEqual(rows.length, 4, "4 rows");
+assert.strictEqual(rows.length, 4, "3 active rows + 1 discharged row");
+rows.pop();   // discharged patients sit in "Discharged / Recent", which has no delete button
 rows.forEach(r => {
   assert.ok(/class="nmrow">.*<button type="button" class="pdel no-print"[^>]*>🗑<\/button><\/div>/s.test(r), "delete button is the last item of the name row");
   assert.ok(/aria-label="Delete [A-Z]+, [A-Z]"/.test(r) && /title="Delete [A-Z]+, [A-Z]"/.test(r), "aria-label and title name the patient");
@@ -37,7 +38,7 @@ assert.ok(rows.every(r => /onclick="selectP\('[a-d]'\)"/.test(r)), "row still se
 assert.ok(rows[0].indexOf("hd-mic") < rows[0].indexOf("pdel"), "Delete sits after the Heidi button (right side)");
 // 2. first tap only arms (no deletion, nothing written), button turns into Confirm?
 tap("c"); assert.strictEqual(ids(), "abcd"); assert.ok(/class="pdel no-print arm"[^>]*>Confirm\?<\/button>/.test(side())); assert.strictEqual((side().match(/Confirm\?/g) || []).length, 1);
-assert.ok(/Tap again to permanently delete CHARLIE, C/.test(side())); assert.ok(!store.has(X.KEY), "nothing persisted by the first tap");
+assert.ok(/Tap again to delete CHARLIE, C/.test(side())); assert.ok(!store.has(X.KEY), "nothing persisted by the first tap");
 // arming another row moves the confirmation; the first one is back to the trash icon
 tap("b"); assert.strictEqual(ids(), "abcd"); assert.ok(/aria-label="Confirm delete BETA, B"/.test(side()) && /aria-label="Delete CHARLIE, C"/.test(side()));
 // the arm expires on its own
@@ -45,7 +46,7 @@ timers.forEach(f => f()); assert.ok(!/Confirm\?/.test(side()), "arm resets after
 // 3. second tap deletes a NON-active patient: list, storage updated, active patient untouched
 tap("c"); X.sideDel("c"); assert.strictEqual(ids(), "abd"); assert.strictEqual(X.S.cur, "a", "active patient unchanged");
 assert.ok(!/CHARLIE/.test(side()) && /ALPHA/.test(side())); assert.deepStrictEqual(saved().patients.map(p => p.id).sort(), ["a", "b", "d"]); assert.strictEqual(saved().cur, "a");
-assert.ok(toasts.some(t => /Deleted CHARLIE, C/.test(t)));
+assert.ok(/Deleted CHARLIE, C/.test(els.undoToast.innerHTML) && />Undo</.test(els.undoToast.innerHTML));
 // 4. deleting the ACTIVE patient opens the next row in the list order (7B-3 b, 7B-12 a, 8N-1 c, then discharged d)
 reset("a"); tap("a"); X.sideDel("a"); assert.strictEqual(ids(), "bcd"); assert.strictEqual(X.S.cur, "c", "next row (8N-1) becomes active"); assert.strictEqual(saved().cur, "c");
 // last active row -> next is the discharged one; last row overall -> previous
