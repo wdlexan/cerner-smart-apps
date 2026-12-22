@@ -449,7 +449,6 @@
     setProgress(d.reviewed, d.total, 'reviewed');
   });
 
-  let lastRev = null;
   function evalProgress() {
     if (!isEnabled) return;
     const re = /Reviewed:\s*(\d+)\s*\/\s*(\d+)/i;
@@ -458,23 +457,16 @@
     if (rm) setProgress(+rm[1], +rm[2], 'reviewed');   // also fills "Rounded: X/Y" when there are no Seen boxes
     const bar = document.getElementById('rd-bar');
     const lbl = document.getElementById('rd-seen');
-    if (!bar || !lbl || !boxes.length) {
+    if (!boxes.length) {   // nothing to tick here. The "Reviewed: X / Y" celebration belongs to the notebook (revCelebrate), so none is started from this file
       setProgress(0, 0);
       if (!rm) { if (lbl) lbl.style.display = 'none'; if (bar) bar.style.width = '0%'; }
-      else {   // "Reviewed: X / Y" only (no Seen boxes): celebrate when the count reaches 100% during this page view
-        const rp = +rm[2] > 0 ? Math.round((+rm[1] / +rm[2]) * 100) : 0;
-        if (rp >= 100 && lastRev !== null && lastRev < 100 && !celebrated) { celebrated = true; sessionStorage.setItem(K_STATS + '_cel', 'true'); celebrate(); }
-        lastRev = rp;
-      }
       return;
     }
     const seen = boxes.filter(b => b.checked).length;
-    lbl.style.display = 'inline';
-    lbl.textContent = 'Rounded: ' + seen + '/' + boxes.length;
+    if (lbl) { lbl.style.display = 'inline'; lbl.textContent = 'Rounded: ' + seen + '/' + boxes.length; }   // the counter lived in the removed dock: never required
     const pct = Math.round((seen / boxes.length) * 100);
     setProgress(seen, boxes.length);
-    bar.style.width = pct + '%';
-    bar.classList.toggle('rd-done', pct === 100);
+    if (bar) { bar.style.width = pct + '%'; bar.classList.toggle('rd-done', pct === 100); }
     if (pct === 100 && !celebrated) {
       celebrated = true;
       sessionStorage.setItem(K_STATS + '_cel', 'true');
