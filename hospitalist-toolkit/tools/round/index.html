@@ -1031,6 +1031,29 @@ function medDeny(o){const txt=[o.name,o.dose,o.route,o.freq].filter(Boolean).joi
   for(const [re,why] of MED_DENY){if(re.test(txt)||re.test(n))return why;}return '';}
 function medSignal(o){const n=String(o.name||'').trim();return DRUG_RE.test(n)||medClass(n).length>0||(medStructured(o)&&(!!o.dose||!!o.freq||!!o.route));}
 function medVerdict(o){const d=medDeny(o);if(d)return d;if(!medSignal(o))return 'no medication signal (unknown name, no dose / route / frequency)';return '';}
+/* pasted notes often carry non-breaking / exotic spaces (U+00A0, U+2000-200A, U+202F, U+205F, U+3000) and zero-width marks: make them plain spaces before any heading / field regex runs */
+function normNoteWs(t){return String(t==null?'':t).replace(/[\u2028\u2029]/g,'\n').replace(/[\u200B-\u200D\u2060\uFEFF]/g,'').replace(/[\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]/g,' ');}
+/* ---- PowerChart medication blocks: "Home Medications (14) Active" / "Medications (13) Active" headers, one order per line ---- */
+const CERNER_HOME_RE=/^\s*Home Medications(?:\s*\(\d+\))?(?:\s+Active)?\s*$/i;
+const CERNER_INPT_RE=/^\s*(?:Inpatient\s+)?Medications(?:\s*\(\d+\))?(?:\s+Active)?\s*$/i;
+/* -> 'Home' | 'Inpatient' | ''. A bare "Medications" (no count / Active) is Inpatient only below a Home Medications header; on its own it keeps its usual meaning. */
+function cernerMedHdr(L,sawHome){const t=String(L||'').replace(/\*{2}|__/g,'').trim();if(CERNER_HOME_RE.test(t))return 'Home';
+  return CERNER_INPT_RE.test(t)&&(sawHome||/\(\d+\)|\bActive$|^Inpatient/i.test(t))?'Inpatient':'';}
+/* true for the first line after a PowerChart medication block: problems, allergies, a lab table / lab row, or (after a blank line) narrative text */
+function cernerMedEnd(t,afterBlank){t=String(t||'').trim();if(!t||COUNT_HDR_RE.test(t)||CERNER_HOME_RE.test(t)||CERNER_INPT_RE.test(t))return false;
+  if(/^(?:(?:active )?problems?(?: list)?(?:\s*\(\d+\))?(?:\s+active)?\s*:?$|allerg\w*\b|event name\b|labs?\b|lab results\b)/i.test(t))return true;
+  if(new RegExp('^'+LAB_NAMES+'(?:\\s+(?:random|level|fasting))*\\s*:','i').test(t)||LAB_ROW_RE.test(t)&&/\d/.test(t))return true;
+  if(!afterBlank)return false;
+  return !(new RegExp('\\d\\s*(?:'+MED_UNITS+'|intunit|intl units?)(?![A-Za-z])','i').test(t)||DRUG_RE.test(t)&&t.split(/\s+/).length<=4);}
+/* "apixaban 2.5 mg oral tablet 2.5 mg = 1 tab, oral, BID" (home) or "apixaban 2.5 mg tab 2.5 mg 1 tab, oral, BID" (inpatient)
+   -> {name,dose,route,freq}; null for any other shape. parts = the line split on commas. */
+const ORDER_ROUTE_RE=/^(?:oral(?:ly)?|po|iv|iv push|iv piggyback|ivpb|intravenous|subcut\w*|sub-?q|sc|sq|im|sl|sublingual|pr|rectal|inhal\w*|inh|neb\w*|nasal|topical|transdermal|ophth\w*|(?:left |right |both )?(?:eye|eyes|ear|ears)|ng(?: tube)?|peg|g-?tube|feeding tube|buccal|vaginal)$/i;
+const ORDER_AMT='[\\d.]+(?:\\s*[-–]\\s*[\\d.]+)?\\s*';
+const ORDER_UNIT='(?:mg|mcg|microgram|g|intl units?|IntUnit|units?|mmol|mEq|mL|%|puffs?|tabs?|caps?|drops?|sprays?|patch(?:es)?|supp|packets?|application)';
+const ORDER_RE=new RegExp('^(.*?[A-Za-z%).].*?)\\s+('+ORDER_AMT+ORDER_UNIT+')(?![A-Za-z/])(?:\\s*=?\\s*'+ORDER_AMT+'(?:tabs?|caps?|mL|puffs?|drops?|sprays?|patch(?:es)?|supp|packets?|application|EA))?$','i');
+function cernerOrder(parts){const i=parts.findIndex((x,n)=>n>0&&ORDER_ROUTE_RE.test(x));if(i<0)return null;
+  const m=parts.slice(0,i).join(', ').match(ORDER_RE);if(!m||/,$/.test(m[1]))return null;   // "name, dose, route, freq" is already split correctly
+  return {name:m[1],dose:m[2],route:parts[i],freq:parts.slice(i+1).join(', ')};}
 /* in-memory only: lines the importers refused, per patient, for the collapsible preview */
 const MEDSKIP={pid:null,lines:[]};
 function medSkipSet(p,arr){MEDSKIP.pid=p&&p.id;MEDSKIP.lines=(arr||[]).slice(0,60);}
@@ -1040,14 +1063,16 @@ function medSkipHtml(p){if(!p||MEDSKIP.pid!==p.id||!MEDSKIP.lines.length)return 
    +`<button type="button" class="sm" onclick="MEDSKIP.lines=[];renderMain()">Dismiss</button></details>`;}
 function medSkipAdd(i){const p=curP(),x=MEDSKIP.lines[i];if(!p||!x)return;const ms=p.admission.meds,g=(ms.find(q=>isHomeG(q.group))||{}).group||'Home';
   const o={name:String(x.line).trim(),dose:'',route:'',freq:'',prn:false,group:g,cls:medClass(x.line),dc:'Continue',added:true};if(!medOnList(ms,o))ms.push(o);MEDSKIP.lines.splice(i,1);save();renderMain();}
-function parseMeds(text,opt){const out=[];out.skipped=[];let group='',sec='',skip='';const bare=!!(opt&&opt.bare);   // bare: a short line with no dose is a drug name (used by Paste meds)
+function parseMeds(text,opt){const out=[];out.skipped=[];let group='',sec='',skip='',cerner=false,from=0,sawHome=false,blank=false;text=normNoteWs(text);const bare=!!(opt&&opt.bare);   // bare: a short line with no dose is a drug name (used by Paste meds)
   const SPLIT=/(?<!\d)\s+(?!(?:mL|mg|mcg|g|L|units?|mmol|mEq|oral|tablets?|capsules?|caplets?|injectable|injection|solution|suspension|syrup|elixir|liquid|cream|ointment|gel|patch|powder|inhaler|spray|drops|suppository|extended|delayed|release|chewable|disintegrating|film)\b)(?=(?:[a-z]|[A-Z]{2,}[a-z])[A-Za-z\-]*(?:\s[a-zA-Z][A-Za-z\-]+){0,3}\s*(?:\([^)]*\))?\s*,\s*[<>]?[\d.]+)/;
   const glue=arr=>{const o=[];let carry='';arr.forEach((f,fi)=>{const g=f.match(MEDGROUP);const body=g?f.slice(g[0].length):f;
       if(/^[a-z][A-Za-z\-]*$/.test(body.trim())||(!g&&!carry&&fi<arr.length-1&&/^[A-Z][a-z][a-z\-]*$/.test(body.trim().replace(/^[-–—•·▪◦*\s]+/,''))&&/^[a-z]/.test(arr[fi+1]))){carry+=(g?g[0]:'')+body.trim()+' ';return;}o.push(carry+f);carry='';});if(carry)o.push(carry.trim());
       return o.map(x=>{const g=x.match(/^(.*?)\b(Inpatient|Home|Prescriptions?|Documented|Outpatient)\s+(.*)$/);return g&&!g[1].trim()?x:x;});};
   const emit=o=>{const why=medVerdict(o);if(why){out.skipped.push({line:[o.name,o.dose,o.route,o.freq].filter(Boolean).join(', '),reason:why});return;}out.push(o);};
-  String(text||'').split(/\r?\n/).map(l=>l.replace(/(\d),(\d{3})(?!\d)/g,'$1$2')).forEach(line=>glue(line.split(SPLIT)).forEach(e=>{const e0=e.replace(/\*{2}|__/g,'');e=e0.replace(/^\s*(?:[-–—•·▪◦*]+\s*|\d{1,2}[.)]\s+)+/,'').trim();const bullet=e.length<e0.trim().length;if(!e)return;
+  String(text||'').split(/\r?\n/).map(l=>l.replace(/(\d),(\d{3})(?!\d)/g,'$1$2')).forEach(line=>{if(!line.trim()){blank=true;return;}const afterBlank=blank;blank=false;glue(line.split(SPLIT)).forEach(e=>{const e0=e.replace(/\*{2}|__/g,'');e=e0.replace(/^\s*(?:[-–—•·▪◦*]+\s*|\d{1,2}[.)]\s+)+/,'').trim();const bullet=e.length<e0.trim().length;if(!e)return;
     if(skip){if(medSectionOf(e)||COUNT_HDR_RE.test(e)||medHdr(e)!==null)skip='';else{out.skipped.push({line:e,reason:'outside a medication block ('+skip+')',addable:false});return;}}
+    {const cs=cernerMedHdr(e,sawHome);if(cs){cerner=true;from=out.length;if(cs==='Home')sawHome=true;sec=cs;group=cs;out.sections=true;return;}
+     if(cerner&&out.length>from&&cernerMedEnd(e,afterBlank)){cerner=false;skip='next section';out.skipped.push({line:e,reason:'end of the medication list',addable:false});return;}}
     {const sh=e.match(SKIPHDR);if(sh&&!/^(?:home|inpatient|prn|scheduled)\b/i.test(e)){skip=e.replace(/[:\-].*$/,'').trim().slice(0,30)||'section';out.skipped.push({line:e,reason:'section header: '+skip,addable:false});return;}}
     {const ns=medSectionOf(e);if(ns){sec=ns;group=ns;out.sections=true;return;}   // Home / BPMH header -> home meds until an Inpatient header; Inpatient header -> inpatient meds
      const ch=e.match(COUNT_HDR_RE);if(ch){if(ch[1]&&!sec)group=ch[1].replace(/\b\w/g,c=>c.toUpperCase());return;}   // "PRN: (4)" / "SCHEDULED (9)": count header, not a drug, and it never switches Home / Inpatient
@@ -1064,7 +1089,8 @@ function parseMeds(text,opt){const out=[];out.skipped=[];let group='',sec='',ski
     const parts=[];{let d=0,cur='';for(const ch of e){if(ch==='(')d++;if(ch===')')d=Math.max(0,d-1);if(ch===','&&!d){parts.push(cur.trim());cur='';}else cur+=ch;}parts.push(cur.trim());} // commas inside (...) stay in the name
     let name=parts[0],dose=parts[1]||'',route=parts[2]||'',freq=parts.slice(3).join(', ');
     if(parts.length===1){const m=e.match(/^(.+?)\s+([<>]?[\d.]+(?:\s*[-–]\s*[\d.]+)?\s*(?:mg|mcg|g|units?|IntUnit|mL|mmol|mEq|%|puffs?|tabs?|drops?)\b)\s*(.*)$/i);if(m){name=m[1];dose=m[2];freq=m[3];const r=medRouteSplit(freq);if(r){route=r[0];freq=r[1];}}}
-    const o={name:name.trim(),dose:dose.trim(),route:route.trim(),freq:freq.trim(),prn:/\bPRN\b/i.test(eFull),group,cls:medClass(name),dc:'Continue'};if(note){o.note=note;if(flags.length)o.flags=flags;}emit(o);}));
+    const ord=cernerOrder(parts);if(ord)({name,dose,route,freq}=ord);
+    const o={name:name.trim(),dose:dose.trim(),route:route.trim(),freq:freq.trim(),prn:/\bPRN\b/i.test(eFull),group,cls:medClass(name),dc:'Continue'};if(note){o.note=note;if(flags.length)o.flags=flags;}emit(o);});});
   return out;}
 /* ---- lab parser (Cerner "Event Name  Result  Date/Time" rows, and similar) ---- */
 let LAB_SEX='';let LAB_CTX=null;function labCtx(p){LAB_SEX=(p&&p.sex)||'';LAB_CTX=p&&p.admitDate?{lo:addDays(p.admitDate,-7),hi:addDays(todayStr(),1)}:null;}
@@ -1804,17 +1830,18 @@ function imagingFromNote(raw){const ls=String(raw||'').split(/\r?\n/);const out=
     if(!cur)return;if(/^\[\d+\]\s/.test(t)){end();return;}
     if(/^(assessment|plan|assessment\s*(?:and|&|\/)\s*plan|impression\s*(?:and|&|\/)\s*plan|physical exam|medications|allergies|labs?|lab results|a\/p)\b\s*:?/i.test(t)&&!/^impression\s*:?\s*$/i.test(t)){end();return;}
     cur.lines.push(l);});end();return out;}
-/* pasted notes often carry non-breaking / exotic spaces (U+00A0, U+2000-200A, U+202F, U+205F, U+3000) and zero-width marks: make them plain spaces before any heading / field regex runs */
-function normNoteWs(t){return String(t==null?'':t).replace(/[\u2028\u2029]/g,'\n').replace(/[\u200B-\u200D\u2060\uFEFF]/g,'').replace(/[\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]/g,' ');}
 /* "No Known Allergies", NKA, NKDA, "No Known Drug Allergies", None / Nil, in any case: a documented allergy STATUS (not a missing field) */
 const ALLERGY_NEG=/^\s*(?:[-•*]\s*)?(?:no\s+known\s+(?:drug\s+)?allergi?e?s?|nkda|nka|nkfa|none(?:\s+known)?|nil)\s*[.;]*\s*$/i;
 function allergyIsNegative(s){return ALLERGY_NEG.test(normNoteWs(s).replace(/\s+/g,' ').trim());}
 function parseNote(text,opts){
   text=normNoteWs(text);
-  const sec={};let curK='pre';sec.pre=[];let sinceRep=99;
+  const sec={};let curK='pre';sec.pre=[];let sinceRep=99,cerner=false,got=false,sawHome=false,blank=false;
   String(text||'').split(/\r?\n/).forEach(line=>{
-    const L=line.trim();if(!L){if(curK==='allergies'&&(sec.allergies||[]).some(x=>String(x).trim())){curK='other';sec.other=sec.other||[];}   /* Allergies ends at the first blank line after its text */
+    const L=line.trim();if(!L){blank=true;if(curK==='allergies'&&(sec.allergies||[]).some(x=>String(x).trim())){curK='other';sec.other=sec.other||[];}   /* Allergies ends at the first blank line after its text */
       (sec[curK]=sec[curK]||[]).push('');return;}
+    const afterBlank=blank;blank=false;
+    {const cs=cernerMedHdr(L,sawHome);if(cs){curK='meds';cerner=true;got=false;if(cs==='Home')sawHome=true;(sec.meds=sec.meds||[]).push(L);return;}}   // header line is kept so parseMeds can tell Home from Inpatient
+    if(curK==='meds'&&cerner){const ender=got&&cernerMedEnd(L,afterBlank);if(/\d\s*(?:mg|mcg|g|units?|mL|mmol|mEq|%|puffs?|tabs?|caps?)(?![A-Za-z])/i.test(L))got=true;if(ender){cerner=false;curK='other';sec.other=sec.other||[];}else if(afterBlank)sec.meds.push('');}
     /* medication section ends at any standard header, even when formatted "**Physical Exam:**" or "- Labs:" (strip bullets/asterisks first) */
     if(curK==='meds'){const hb=L.replace(/^[\s*\-•]+|\*+/g,'').trim();const hh=hb.match(/^(Allergies|Allergy|Physical Exam(?:ination)?|Vitals?(?: Signs)?|Labs?|Lab Results|Investigations?|Results?|Diagnostics?|Microbiology|Imaging|Clinical Scores?|Assessment(?:\s*(?:and|&|\/)\s*Plan)?|Plan|Impression)\s*(?:\([^)]*\))?\s*(?::|-{1,2}|–|—|$)\s*(.*)$/i);   // optional "(qualifier)" after the heading
       if(hh){const k=/^(?:allerg)/i.test(hh[1])?'allergies':/^(?:physical)/i.test(hh[1])?'exam':/^vital/i.test(hh[1])?'vit':/^(?:lab|diagnos|micro|imaging|investig|result)/i.test(hh[1])?'inv':/^(?:clinical|plan)/i.test(hh[1])?'ap':'ap';
