@@ -327,6 +327,7 @@ body.ap-on #pearlStrip,body.ap-on .tplbar .tplpill,body.ap-on .tplbar .cihi-hint
 <script src="../../js/bcx-stewardship.js?v=20261206c"></script>
 <script src="../../js/elos.js?v=20261204g"></script>
 <script src="../../js/cvc-screen.js?v=20261222a"></script>
+<script src="../../js/med-search.js?v=20261222b"></script>
 <script src="../../js/patient-visuals.js?v=20261212o"></script>
 <script src="../../js/acuity-matrix.js?v=20261204s"></script>
 <script src="../../js/physio-tracker.js?v=20261202g"></script>
@@ -2379,7 +2380,7 @@ function renderSide(){
   document.getElementById('side').innerHTML=`<div class="sidehd"><span class="mut">Patients</span><button type="button" id="sideTg" class="sm" onclick="sideToggle()" title="Collapse / expand the patient panel" aria-label="Collapse or expand the patient panel">${SIDE_C?'»':'«'}</button></div><div class="addp"><b>Add patient</b>
     <input id="np_room" placeholder="Room (e.g. 7B-12)"><input id="np_name" placeholder="Name or initials"><label class="mut">Admit date <input id="np_admit" type="date" value="${todayStr()}"></label><button class="pri" onclick="addPatient()">Add patient</button><button type="button" class="sm" onclick="qiOpen()" title="Paste the banner and admission note from PowerChart, check the preview, create the patient">⚡ Quick-Import Cerner Patient</button></div>
     <details class="ddm" style="margin:0 0 10px"><summary>+ Import / Demo ▾</summary><div class="ddp"><button class="sm" onclick="openListReader()" title="Read a PowerChart patient-list screenshot, then press Send to Rounding notebook">📷 Add patients from a list screenshot</button><button class="sm" onclick="loadDemo()">Load made-up demo patient</button></div></details>
-    <div class="mut" style="margin-bottom:4px">My patients (${act.length})</div>${act.map(item).join('')||'<div class="mut">No patients yet.</div>'}
+    <div class="mut" style="margin-bottom:4px;display:flex;justify-content:space-between;align-items:center">My patients (${act.length})<button type="button" class="sm medsearch-btn" title="Which patients are on a medication or drug class" onclick="msOpen()">💊 Med Search</button></div>${act.map(item).join('')||'<div class="mut">No patients yet.</div>'}
     ${dcRecentHtml()}
 `;
 }
@@ -3931,7 +3932,7 @@ function listView(){famSyncAll();const t=todayStr(),we=S.settings.weekEnd;S.pati
       ${hide.includes('r')?'':`<td class="ltodo pcol">${testHtml}</td>`}</tr>${plRow}</tbody>`;}).join('');
   const nT=act.reduce((a,p)=>a+p.tasks.filter(x=>!x.done).length,0),nR=act.reduce((a,p)=>a+p.pending.filter(x=>x.status!=='Reviewed').length,0);
   return `<div class="card"><div class="phead" style="justify-content:space-between"><h2 style="margin:0">My patient list (${act.length})</h2>
-     <div class="actions plist-actions" style="margin:0"><button type="button" class="pri" onclick="qiOpen()" title="Paste the banner and admission note from PowerChart, check the preview, create the patient">⚡ Quick-Import Cerner Patient</button><button type="button" class="acuf${S.todoOnly?' on':''}" title="Only patients with an open to-do" onclick="S.todoOnly=!S.todoOnly;save();renderMain()">Show to-dos only</button><select title="Row size" onchange="S.listDense=this.value;save();renderMain()">${opt([['','Compact rows (~4 cm)'],['full','Full rows']],S.listDense||'')}</select><select onchange="S.listHide=this.value;save();renderMain()">${opt([['','Show to-dos and tests'],['r','Show to-dos only'],['t','Show tests only'],['tr','Hide both']],hide)}</select>
+     <div class="actions plist-actions" style="margin:0"><button type="button" class="pri" onclick="qiOpen()" title="Paste the banner and admission note from PowerChart, check the preview, create the patient">⚡ Quick-Import Cerner Patient</button><button type="button" class="acuf${S.todoOnly?' on':''}" title="Only patients with an open to-do" onclick="S.todoOnly=!S.todoOnly;save();renderMain()">Show to-dos only</button><button type="button" class="medsearch-btn" title="Which patients are on a medication or drug class" onclick="msOpen()">💊 Med Search</button><select title="Row size" onchange="S.listDense=this.value;save();renderMain()">${opt([['','Compact rows (~4 cm)'],['full','Full rows']],S.listDense||'')}</select><select onchange="S.listHide=this.value;save();renderMain()">${opt([['','Show to-dos and tests'],['r','Show to-dos only'],['t','Show tests only'],['tr','Hide both']],hide)}</select>
      ${LIST_UNDO?'<button onclick="listUndo()">↶ Undo last tick</button>':''}<button onclick="window.print()">🖨 Print</button><button onclick="exportList()" title="Download as an Excel file in your VGH list format">📄 Excel</button><button class="pri" onclick="closeList()">Close list</button></div></div>
      <div class="mut" style="margin:4px 0 8px">${nT} open to-do${nT===1?'':'s'} · ${nR} test${nR===1?'':'s'} to review. Tick a box when it's done and it disappears (it stays in the patient's chart as done / reviewed). Click a name to open the patient.</div>
      ${wdBar()}
@@ -5676,6 +5677,34 @@ function phApply(){const p=curP();if(!p)return;const m=document.getElementById('
   const n=PH.apply(p,sel,{today:todayStr()});m.remove();save();render();const tot=Object.values(n).reduce((a,b)=>a+b,0);toast(tot?`Added ${tot} item${tot>1?'s':''} from the handover (${[['pending','test'],['task','to-do'],['watch','watch item'],['abx','antibiotic'],['dc','discharge date'],['code','code status']].filter(x=>n[x[0]]).map(x=>n[x[0]]+' '+x[1]).join(', ')}).`:'Nothing new to add.');}
 (function(){['admission','summary','notes'].forEach(k=>{const o=VIEWS[k];if(!o)return;VIEWS[k]=function(p){const r=o.apply(this,arguments);return (k==='admission'?phCard(p):phAccordion(p))+r;};});})();
 /* ---- end Previous Handover ---- */
+/* ---- Med Search: which patients are on a drug or class (logic ../../js/med-search.js). Read-only: nothing here changes or saves a patient. ---- */
+const MSQ={text:'',preset:'',hidden:false};
+const msResult=()=>MEDS.search(S.patients,MSQ,{hidePotential:!!(window.potHidden&&potHidden())&&!MSQ.hidden});
+function msClose(){const m=document.getElementById('msModal');if(m)m.remove();document.removeEventListener('keydown',msKey,true);}
+function msKey(e){if(e.key==='Escape'){e.stopPropagation();msClose();}}
+function msOpen(){if(!window.MEDS)return;msClose();const hiding=!!(window.potHidden&&potHidden());const m=document.createElement('div');m.id='msModal';m.className='no-print';
+  m.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:60;display:flex;align-items:flex-start;justify-content:center;padding:max(10px,env(safe-area-inset-top)) 10px 10px';m.onclick=e=>{if(e.target===m)msClose();};
+  m.innerHTML=`<div class="card" role="dialog" aria-label="Medication search" style="width:min(720px,100%);max-height:calc(100vh - 24px);display:flex;flex-direction:column;gap:8px;margin:0">
+    <div style="display:flex;gap:8px;align-items:center"><b style="flex:none">💊 Med Search</b><input type="search" id="msQ" placeholder="Drug name, generic or brand…" autocomplete="off" autocapitalize="off" value="${esc(MSQ.text)}" oninput="msType(this.value)" style="flex:1;min-width:0;font-size:16px"><button type="button" onclick="msClose()" aria-label="Close">✕</button></div>
+    <div id="msChips" style="display:flex;gap:6px;flex-wrap:wrap">${MEDS.PRESETS.map(x=>`<button type="button" class="chip" data-ms="${x.id}" aria-pressed="false" onclick="msPreset('${x.id}')">${esc(x.label)}</button>`).join('')}</div>
+    <label class="mut" title="${hiding?'':'“Hide potential” is off, so potential patients are already included'}"><input type="checkbox" ${MSQ.hidden||!hiding?'checked':''} ${hiding?'':'disabled'} onchange="MSQ.hidden=this.checked;msRender()"> Include hidden potential patients</label>
+    <div id="msOut" style="overflow:auto;flex:1;min-height:80px"></div></div>`;
+  document.body.appendChild(m);document.addEventListener('keydown',msKey,true);msRender();const q=document.getElementById('msQ');if(q)q.focus();}
+function msType(v){MSQ.text=v;MSQ.preset='';msRender();}
+function msPreset(id){MSQ.preset=MSQ.preset===id?'':id;MSQ.text='';const q=document.getElementById('msQ');if(q)q.value='';msRender();}
+function msGo(id){msClose();listOpenP(id);}
+function msRender(){const o=document.getElementById('msOut');if(!o)return;
+  document.querySelectorAll('#msChips [data-ms]').forEach(b=>{const on=b.dataset.ms===MSQ.preset;b.setAttribute('aria-pressed',on);b.style.background=on?'#1d4ed8':'';b.style.color=on?'#fff':'';});
+  if(!MEDS.matcher(MSQ)){o.innerHTML='<div class="mut">Type at least 2 letters, or pick a class.</div>';return;}
+  const r=msResult();
+  const rows=list=>list.map(p=>`<div style="padding:6px 0;border-bottom:1px solid #e5e7eb"><a href="#" onclick="msGo('${esc(p.id)}');return false"><b>${esc(p.room)} · ${esc(p.name)}</b></a>${p.potential?' <span class="badge amb">potential</span>':''}
+    <ul style="margin:3px 0 0;padding-left:20px">${p.meds.map(e=>`<li>${e.note?`<span class="mut">${esc(e.text)}</span> <span class="badge amb">${esc(e.note)}</span>`:`<mark>${esc(e.text)}</mark>${e.tag?` <span class="badge">${esc(e.tag)}</span>`:''}`}</li>`).join('')}</ul></div>`).join('');
+  o.innerHTML=`<div style="display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap"><b>${esc(MEDS.summary(r,MSQ))}</b>${r.hits.length||r.other.length?'<button type="button" class="pri" onclick="msCopy()">Copy List</button>':''}</div>
+    ${r.hiddenPotential?`<div class="mut">${r.hiddenPotential} hidden potential patient${r.hiddenPotential===1?' also matches':'s also match'}.</div>`:''}${rows(r.hits)}
+    ${r.other.length?`<div class="mut" style="margin-top:10px"><b>Not counted</b> (held, stopped or home list only)</div>${rows(r.other)}`:''}
+    <div class="mut" style="font-size:11.5px;margin-top:8px">Searches the medication lists saved in this notebook, not live orders. Check the MAR before acting.</div>`;}
+async function msCopy(){const t=MEDS.text(msResult(),MSQ);try{await navigator.clipboard.writeText(t);}catch(e){const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');}catch(_){}ta.remove();}toast('Medication search list copied.');}
+/* ---- end Med Search ---- */
 /* ---- Community Virtual Care (CVC) screening drawer on the Discharge tab (rules in ../../js/cvc-screen.js). Ticks are kept in p.cvc, so they are saved with the notebook (localStorage, JSON export, Google Drive file). Screening aid only. ---- */
 let CVC_OPEN=false;const CVC_FHIR={};
 function cvcResult(p){const fd=CVC_FHIR[p.id]||{},a=p.admission||{};
