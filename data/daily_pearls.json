@@ -1,5 +1,23 @@
 [
   {
+    "id": "pearl-2026-12-22",
+    "date": "2026-12-22",
+    "pmid": "43222217",
+    "doi": "10.1001/jamainternmed.2026.6666",
+    "status": "draft",
+    "category": "Hematology",
+    "headline": "Decitabine Plus Dexamethasone for Adults With Newly Diagnosed Immune Thrombocytopenia: A Randomized",
+    "takeaway": "Findings of this phase 3 randomized clinical trial demonstrate that the addition of decitabine to high-dose dexamethasone for first-line treatment of newly diagnosed ITP resulted in greater sustained response and was well tolerated.",
+    "population": "This multicenter, open-label, phase 3 randomized clinical trial enrolled adults 18 years and older with newly diagnosed ITP and platelet counts less than 30 × 103/µL across 19 tertiary medical centers.",
+    "guardrails": [
+      "Applies only to patients who match the study population above; do not extend to children, pregnancy or other excluded groups without reading the full text.",
+      "Check the full text for the exclusion criteria and contraindications before acting, and do not apply it when the patient is excluded or the intervention is contraindicated.",
+      "A single trial is not a protocol change by itself; confirm against local guidelines and consult the relevant service."
+    ],
+    "source": "JAMA Intern Med (2026) • PMID: 43222217",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/43222217/"
+  },
+  {
     "id": "pearl-2026-12-19",
     "date": "2026-12-19",
     "pmid": "43198583",
