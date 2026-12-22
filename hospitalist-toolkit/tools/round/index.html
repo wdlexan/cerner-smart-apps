@@ -6408,13 +6408,13 @@ window.addEventListener('message',e=>{if(e.origin===location.origin&&e.data&&e.d
 setTimeout(examApplyPending,0);
 /* ---- Diagnostic Time-Out (logic js/diagnostic-timeout.js, window.DTO) ----
    Badge "⏸ Time-Out" (side list, patient header, Daily notes toolbar) shows when the patient is on day 3+ without a discharge-ready mark, has an active 24h Decline Watch trigger (DW.results),
-   or the Time-Out was opened by hand today. "Completed today" / "Snooze" hide it until tomorrow. Entries live on p.dto in 'rounding-notebook-v1' (so in the JSON export; TKSyncNotebook reads that store).
+   or the Time-Out was opened by hand today. "Completed today" / "Snooze" hide it until tomorrow. The side-list badge is drawn only when the Assistant level is Full (alSet redraws the list); the header and toolbar badges are hidden only in Off. Entries live on p.dto in 'rounding-notebook-v1' (so in the JSON export; TKSyncNotebook reads that store).
    dtoOpen(pid?) opens the 4-step modal; Insert into Daily Note puts one "Diagnostic Time-Out:" line under A/P (an earlier one is replaced), saves the entry and marks it completed today. */
 function dtoStatus(p){try{if(!window.DTO||!p||p.status!=='active')return {show:false,reasons:[],why:''};let ready=false;try{ready=(acuState(p)==='D/C Ready')||!!(p.matrix&&p.matrix.ready==='ready');}catch(e){}
   let dw=[];try{dw=(window.DW&&DW.results)?DW.results(p).map(x=>x.rule&&x.rule.title).filter(Boolean):[];}catch(e){}
   return DTO.status(p,{today:todayStr(),dcReady:ready,declineTitles:dw});}catch(e){return {show:false,reasons:[],why:''};}}
 function dtoBadge(p){if(alLevel()===1)return '';const st=dtoStatus(p);if(!st.show)return '';return `<button type="button" class="dtoB" onclick="event.stopPropagation();dtoOpen('${p.id}')" title="${esc('Diagnostic Time-Out suggested: '+st.why+'. Click to open.')}">⏸ Time-Out</button>`;}
-function dtoSide(p){if(alLevel()===1)return '';const st=dtoStatus(p);return st.show?`<span class="badge dtoS" title="${esc('Diagnostic Time-Out suggested: '+st.why)}" onclick="event.stopPropagation();dtoOpen('${p.id}')">⏸ Time-Out</span>`:'';}
+function dtoSide(p){if(alLevel()!==3)return '';const st=dtoStatus(p);return st.show?`<span class="badge dtoS" title="${esc('Diagnostic Time-Out suggested: '+st.why)}" onclick="event.stopPropagation();dtoOpen('${p.id}')">⏸ Time-Out</span>`:'';}
 function dtoRefresh(){try{renderSide();}catch(e){}const p=curP(),h=document.getElementById('dtoHdr');if(h&&p)h.innerHTML=dtoBadge(p);document.querySelectorAll('.dtoTb').forEach(e=>{if(p)e.innerHTML=dtoBadge(p);});}
 let DTO_STEP=0;
 function dtoText(p){return [p.reason||'',...((p.admission&&p.admission.problems)||[]).filter(x=>x&&x.text&&x.status!=='Resolved').map(x=>x.text)].join('\n');}
