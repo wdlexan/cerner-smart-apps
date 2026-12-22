@@ -566,6 +566,7 @@ function dnum(s){if(!s)return null;const a=String(s).split('-').map(Number);if(!
 function addDays(s,n){const v=dnum(s);if(v==null)return '';return new Date((v+n)*864e5).toISOString().slice(0,10);}
 function diff(a,b){const x=dnum(a),y=dnum(b);return(x==null||y==null)?null:y-x;}
 function fmt(s){const v=dnum(s);if(v==null)return '';return new Date(v*864e5).toLocaleDateString('en-CA',{month:'short',day:'numeric',timeZone:'UTC'});}
+function fmtY(s){const v=dnum(s);if(v==null)return '';return new Date(v*864e5).toLocaleDateString('en-CA',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});}
 function getP(o,path){return path.split('.').reduce((a,k)=>a==null?a:a[k],o);}
 function setP(o,path,v){const ks=path.split('.');let a=o;ks.slice(0,-1).forEach(k=>{if(a[k]==null||typeof a[k]!=='object')a[k]={};a=a[k];});a[ks[ks.length-1]]=v;}
 function toast(m){let t=document.getElementById('toast');if(!t){t=document.createElement('div');t.id='toast';document.body.appendChild(t);}t.textContent=m;t.classList.remove('hidden');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.add('hidden'),2600);}
@@ -1066,14 +1067,20 @@ function parseMeds(text,opt){const out=[];out.skipped=[];let group='',sec='',ski
   return out;}
 /* ---- lab parser (Cerner "Event Name  Result  Date/Time" rows, and similar) ---- */
 let LAB_SEX='';let LAB_CTX=null;function labCtx(p){LAB_SEX=(p&&p.sex)||'';LAB_CTX=p&&p.admitDate?{lo:addDays(p.admitDate,-7),hi:addDays(todayStr(),1)}:null;}
-function labDate(d,t){const m=d.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{2,4})$/);if(!m)return {iso:'',t:t||''};let [_,a,b,y]=m;if(y.length===2)y='20'+y;
-  let day=+a,mon=+b;if(mon>12&&day<=12){const x=day;day=mon;mon=x;} // assumes dd/mm/yy unless impossible
-  else if(day<=12&&mon<=12&&day!==mon&&LAB_CTX){ // both readings possible: use the one inside this admission (admit − 7 days … today)
-    const iso=(dd,mm)=>`${y}-${String(mm).padStart(2,'0')}-${String(dd).padStart(2,'0')}`;const ok=x=>x>=LAB_CTX.lo&&x<=LAB_CTX.hi;
-    if(!ok(iso(day,mon))&&ok(iso(mon,day))){const x=day;day=mon;mon=x;}}
+/* Lab dates are always day first: DD/MM/YY or DD/MM/YYYY (2-digit year = 20YY). Swapped only when the second number cannot be a month. */
+function labDate(d,t){const m=d.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4}|\d{2})$/);if(!m)return {iso:'',t:t||''};let [_,a,b,y]=m;if(y.length===2)y='20'+y;
+  let day=+a,mon=+b;if(mon>12&&day<=12){const x=day;day=mon;mon=x;}
   return {iso:`${y}-${String(mon).padStart(2,'0')}-${String(day).padStart(2,'0')}`,t:(t||'').slice(0,5)};}
+/* one clean-up step for every lab parser: HTML table rows and "a | b | c" rows -> tab-separated, 22-Dec-2026 -> 22/12/2026, time-zone tags (PST/PDT) dropped. */
+function labNorm(text){let t=String(text||'');
+  if(/<(?:table|tr)\b/i.test(t))t=t.replace(/\r?\n/g,' ').replace(/<\/t[dh]>\s*(?=<t[dh]\b)/gi,'\t').replace(/<\/tr>|<br\s*\/?>/gi,'\n').replace(/<[^>]*>/g,'')
+    .replace(/&nbsp;/gi,' ').replace(/&lt;/gi,'<').replace(/&gt;/gi,'>').replace(/&amp;/gi,'&').replace(/^ +| +$/gm,'');
+  t=t.replace(/^.*\|.*$/gm,l=>/\d{1,2}[\/-](?:\d{1,2}|[A-Za-z]{3,9})[\/-]\d{2,4}|\d{4}-\d{2}-\d{2}|Date\/Time/i.test(l)?l.replace(/^\s*\||\|\s*$/g,'').split('|').map(c=>c.trim()).join('\t'):l);
+  t=t.replace(/\b(\d{1,2})(?:-(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*-(\d{4}|\d{2})| (jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]* (\d{4}))\b/gi,
+    (_,d,m1,y1,m2,y2)=>`${d.padStart(2,'0')}/${String('janfebmaraprmayjunjulaugsepoctnovdec'.indexOf((m1||m2).toLowerCase())/3+1).padStart(2,'0')}/${(y1||y2).length===2?'20'+(y1||y2):y1||y2}`);
+  return t.replace(/(\d{1,2}\/\d{1,2}\/\d{2,4}|\d{4}-\d{2}-\d{2})((?:[ T]+\d{1,2}:\d{2}(?::\d{2})?)?)[ \t]*\b(?:PST|PDT|MST|MDT|CST|CDT|EST|EDT|UTC|GMT)\b/g,'$1$2');}
 function parseLabs(text){const out=[];
-  let t=String(text||'').replace(/Labs\s*\(Last[^)]*\)|Event Name|Event Result|Result Date\/Time|Date\/Time|Normal Low|Normal High|Reference Range/gi,' ')
+  let t=labNorm(text).replace(/Labs\s*\(Last[^)]*\)|Event Name|Event Result|Result Date\/Time|Date\/Time|Normal Low|Normal High|Reference Range/gi,' ')
     .replace(/\/\s*1\.73\s*(?:sq\.?\s*m|m\s*(?:2|²|sq))\b/gi,'/1.73m2').replace(/\((Critical High|Critical Low|Critical|High|Low|Abnormal|HH|LL|H|L|A)\)/g,' $1 ').replace(/\s+/g,' ');
   const RE=/([A-Za-z][A-Za-z0-9\-\/%()+.]*(?:\s[A-Za-z(][A-Za-z0-9\-\/%()+.,]*){0,4}?)\s+([<>]?\d+(?:\.\d+)?(?![\d\/\-:])|Positive|Negative|Detected|Not Detected|Pending)\s*((?:x?10\*\d+\/L|[A-Za-zµ%\/\*\d.]+(?:\/[A-Za-z\d.]+)?)?)\s*(Critical High|Critical Low|Critical|High|Low|Abnormal|HH|LL|H|L|A)?\s*(\d{1,2}[\/-]\d{1,2}[\/-]\d{2,4})\s*(\d{1,2}:\d{2}(?::\d{2})?)?/g;
   let m;while((m=RE.exec(t))){let name=m[1].trim().replace(/^(and|the|of|with|on)\s+/i,'').replace(/^(?:(?:Critical High|Critical Low|Critical|High|Low|Abnormal|Normal)\s+)+/,'');
@@ -1234,7 +1241,7 @@ function slTail(rest){let range=null,flag='',unit='';rest=String(rest||'');const
 function spacedLabs(text,nowIso,nowT){const out=[];let undated=0,stamp=null;const rest=[];
   const put=(name,value,unit,flag,range,st)=>{const d=st||stamp,def=!d;const dt=d||{iso:nowIso,t:nowT||''};if(def)undated++;
     const v=slNum(value);const l={name:slCanon(name),value:v,unit:unit||'',flag:flag||(range?slRangeFlag(v,range[0],range[1]):''),date:dt.iso,time:dt.t||''};if(range)l.rng=range;out.push(l);};
-  String(text||'').split(/\r?\n/).forEach(raw=>{const line=raw.replace(/\s+$/,'');if(!line.trim())return;
+  labNorm(text).split(/\r?\n/).forEach(raw=>{const line=raw.replace(/\s+$/,'');if(!line.trim())return;
     // 1. cells split on a tab or 2+ spaces: name, then date / value(+flag/unit) / unit / range / flag in any order
     const cells=line.trim().split(/\t+| {2,}/).map(c=>c.trim()).filter(Boolean);
     if(cells.length>=2&&/^[A-Za-z]/.test(cells[0])&&!SL_VITALS.test(cells[0])){let date=null,unit='',flag='',range=null;const vals=[];
@@ -1651,7 +1658,7 @@ function fsDate(d,t){d=String(d||'').trim();let m=d.match(/^(\d{4})-(\d{2})-(\d{
 const FS_VAL=/^([<>]?\d+(?:\.\d+)?)\s*(?:\(?\s*(HH|LL|H|L|A|C)\s*\)?)?/;
 const FS_FLAG={H:'High',L:'Low',HH:'Critical High',LL:'Critical Low',A:'Abnormal',C:'Critical'};
 function flowsheetLabs(text){const out=[];let hdr=null;
-  String(text||'').split(/\r?\n/).forEach(raw=>{const line=raw.replace(/\s+$/,'');if(!line.trim())return;
+  labNorm(text).split(/\r?\n/).forEach(raw=>{const line=raw.replace(/\s+$/,'');if(!line.trim())return;
     if(line.includes('\t')){const cells=line.split('\t').map(c=>c.trim());
       const ds=cells.map(c=>{const m=c.match(FS_DATE);return m&&m[0].length>=c.length-2?fsDate(m[1],m[2]||''):null;});
       if(ds.filter(Boolean).length>=1&&ds.slice(1).every((d,k)=>d||!cells[k+1])){hdr=ds;return;}
@@ -1970,7 +1977,7 @@ function gasRowsFor(p,text,date,time,box){if(!window.TKLabHandoff||!text)return 
 function noteGasToLabs(p,text,date){const rows=gasRowsFor(p,text,date||todayStr(),'',false);if(!rows.length)return 0;const n=mergeLabs(p,rows);if(n)save();return n;}
 function readLabsBox(){const p=curP();labCtx(p);let l=parseLabs(p.labsRaw);const fl=flowsheetLabs(p.labsRaw);if(fl.length>l.length)l=fl;let undated=false;{const nw=new Date(),sp=spacedLabs(p.labsRaw,todayStr(),String(nw.getHours()).padStart(2,'0')+':'+String(nw.getMinutes()).padStart(2,'0'));
     if(sp.length&&(sp.length>l.length||l.every(x=>x.date<'2015-01-01'))){l=sp;undated=sp.undated>0;}}   // space-aligned / colon / shorthand pastes (Cerner parsers win ties)
-  if(!l.length){l=freeLabs(p.labsRaw,todayStr());undated=l.length>0;}{const gr=gasRowsFor(p,p.labsRaw,todayStr(),nowHM(),true).filter(r=>!l.some(x=>GAS_NAME.test(String(x.name))&&x.date===r.date));if(gr.length){if(!l.length)undated=true;l=l.concat(gr);}}if(!l.length){toast('No lab results found — paste rows like "Sodium 128 mmol/L Low 23/11/26 04:25".');return;}const n=mergeLabs(p,l);p.labsRaw='';save();renderMain();toast(`${l.length} results read, ${n} new.`+(undated?' No dates in the paste: dated today, check them.':''));}
+  if(!l.length){l=freeLabs(labNorm(p.labsRaw),todayStr());undated=l.length>0;}{const gr=gasRowsFor(p,p.labsRaw,todayStr(),nowHM(),true).filter(r=>!l.some(x=>GAS_NAME.test(String(x.name))&&x.date===r.date));if(gr.length){if(!l.length)undated=true;l=l.concat(gr);}}if(!l.length){toast('No lab results found — paste rows like "Sodium 128 mmol/L Low 23/11/26 04:25".');return;}const n=mergeLabs(p,l);p.labsRaw='';save();renderMain();toast(`${l.length} results read, ${n} new.`+(undated?' No dates in the paste: dated today, check them.':''));}
 function clearDcMeds(){const p=curP();if(!confirmArm('dcmeds'))return;p.discharge.medChanges=[];save();renderMain();}
 /* The toolkit's Consult button asks the open tab for its patient: give it the Rounding notebook's current patient, not the Cerner one */
 /* labs -> Observation-like rows for the Consult message drawer, oldest->newest per test with strictly increasing times so "latest" and "prev" can never swap
@@ -2597,8 +2604,8 @@ labs(p){if(p.labs.reduce((c,l)=>c+(labApplyFlag(l,p.sex)?1:0),0))save();   /* fl
   const ix=l=>p.labs.indexOf(l);
   const eb=l=>l.edited?` <span class="badge amb" title="${esc('Edited by you'+(l.orig?' (was '+l.orig.value+(l.orig.flag?' '+l.orig.flag[0]:'')+')':'')+'. '+(l.flagNote?l.flagNote+', so the H/L flag was cleared.':'H/L re-checked against typical adult ranges.'))}">edited</span><button class="x" style="font-size:13px;padding:0 3px" title="Restore the original value" aria-label="Restore the original value" onclick="labReset(${ix(l)})">↺</button>`:'';
   const arrow=x=>{if(x.vals.length<2)return '';const pr=x.vals[1],a=parseFloat(pr.value),b=parseFloat(x.latest.value);if(isNaN(a)||isNaN(b))return '';const d=Math.round((b-a)*1000)/1000,tip=` title="${esc((d>0?'+':'')+d+' since '+fmt(pr.date))}"`;return `<span${tip}>${a===b?'→':b>a?'↑':'↓'}</span>`;};   /* trend = latest vs the most recent earlier value */
-  const rowOf=x=>`<tr style="border-top:1px solid var(--line)"><td class="lbn" style="padding:4px" title="${esc(x.name+(x.unit?' ('+x.unit+')':''))}">${isAbn(x.latest)?`<input type="checkbox" class="labprob" data-labp="${esc(x.name)}" ${labProbIdx(p,x.name).length?'checked':''} title="Add to Problems" aria-label="${esc('Add '+x.name+' to Problems')}" onchange="labProbToggle(this)"> `:''}<b>${esc(x.name)}</b> <span class="mut">${esc(x.unit||'')}</span></td><td><span class="labv" data-lab="${ix(x.latest)}" data-f="value" tabindex="0" role="button" title="Click to edit this value (to override it or test an alert)">${cell(x.latest)}</span>${eb(x.latest)}</td><td>${arrow(x)}</td><td class="mut"><span class="labv" data-lab="${ix(x.latest)}" data-f="date" tabindex="0" role="button" title="Click to edit the date">${fmt(x.latest.date)}</span> ${esc(x.latest.time)}${x.latest.src==='note'?' <span class="badge" title="No date was written with this result: the admission date (admission note) or the day it was pasted (Labs box) is used. Check it.">date from note</span>':''}</td>
-        <td class="lbe">${x.vals.slice(1,6).map(l=>`<span style="white-space:nowrap">${cell(l)} <span class="mut">${fmt(l.date)}</span></span>`).join(' · ')}</td></tr>`;
+  const rowOf=x=>`<tr style="border-top:1px solid var(--line)"><td class="lbn" style="padding:4px" title="${esc(x.name+(x.unit?' ('+x.unit+')':''))}">${isAbn(x.latest)?`<input type="checkbox" class="labprob" data-labp="${esc(x.name)}" ${labProbIdx(p,x.name).length?'checked':''} title="Add to Problems" aria-label="${esc('Add '+x.name+' to Problems')}" onchange="labProbToggle(this)"> `:''}<b>${esc(x.name)}</b> <span class="mut">${esc(x.unit||'')}</span></td><td><span class="labv" data-lab="${ix(x.latest)}" data-f="value" tabindex="0" role="button" title="Click to edit this value (to override it or test an alert)">${cell(x.latest)}</span>${eb(x.latest)}</td><td>${arrow(x)}</td><td class="mut"><span class="labv" data-lab="${ix(x.latest)}" data-f="date" tabindex="0" role="button" title="Click to edit the date">${fmtY(x.latest.date)}</span> ${esc(x.latest.time)}${x.latest.src==='note'?' <span class="badge" title="No date was written with this result: the admission date (admission note) or the day it was pasted (Labs box) is used. Check it.">date from note</span>':''}</td>
+        <td class="lbe">${x.vals.slice(1,6).map(l=>`<span style="white-space:nowrap">${cell(l)} <span class="mut">${fmtY(l.date)}</span></span>`).join(' · ')}</td></tr>`;
   const body=p.labsByPanel?LAB_PANEL_ORDER.map(pn=>{const r=show.filter(x=>labPanelOf(x.name)===pn);return r.length?`<tr><td colspan="5" style="padding:6px 4px 2px;background:var(--acc2,#eef3fb);font-weight:600">${esc(pn)} <span class="mut">(${r.length})</span></td></tr>`+r.map(rowOf).join(''):'';}).join(''):show.map(rowOf).join('');
   return sec(`Lab results (${gs.length} tests)`,gs.length?`<label class="mut"><input type="checkbox" data-b="labsAbnOnly" ${p.labsAbnOnly?'checked':''}> Abnormal only</label> <label class="mut" style="margin-left:12px" title="Show only tests whose latest result is inside this window">Show <select data-b="labsRecency">${LAB_RECENCY.map(([v,t])=>`<option value="${v}" ${(p.labsRecency||'all')===v?'selected':''}>${t}</option>`).join('')}</select></label> <label class="mut" style="margin-left:12px" title="Group the tests under CBC, Coags, Renal / Electrolytes, Liver, Endocrine / POC, Other"><input type="checkbox" data-b="labsByPanel" ${p.labsByPanel?'checked':''}> Group by panel</label> <label class="mut" style="margin-left:12px" title="Tick when you have looked at the current labs. Clears itself if a lab is added, edited or cleared."><input type="checkbox" id="labsRev" ${p.labsReviewed?'checked':''} onchange="labsReviewToggle(this.checked)"> Labs reviewed</label>
       <style>table.labt{border-collapse:collapse;width:100%;table-layout:fixed;margin-top:6px;font-size:13px}table.labt td.lbn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}table.labt td.lbe{overflow-wrap:anywhere}table.labt td,table.labt th{vertical-align:top;padding:4px 4px}</style>
