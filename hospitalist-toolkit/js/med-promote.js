@@ -48,7 +48,7 @@
         now = dup.med; now.name = d.name; now.dose = d.dose; now.route = d.route; now.freq = d.freq; now.prn = !!d.prn; now.cls = cls; now.group = now.group || target; now.promotedFrom = today; out.replaced++;
       } else if (dup && dec !== "add") { out.skipped++; return; }
       else {
-        now = { name: d.name, dose: d.dose, route: d.route, freq: d.freq, prn: !!d.prn, group: target, cls: cls, dc: "Continue", added: true, nameSet: true, src: "home", promotedFrom: today };
+        now = { name: d.name, dose: d.dose, route: d.route, freq: d.freq, prn: !!d.prn, group: target, cls: cls, dc: "Continue", added: true, nameSet: true, src: "home", promotedFrom: today, startDate: today };
         ms.push(now); out.added++;
       }
       h.inptStarted = true; h.inptStartedOn = today;   // Home item stays; the row shows "Started inpatient"

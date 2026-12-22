@@ -184,6 +184,12 @@ table.mt td.mn{width:34%}table.mt td.md{color:var(--mut)}table.mt td.mx{text-ali
 table.mt select,table.mt input{font-size:12px;padding:1px 4px}
 table.mt .badge{font-size:10px;margin:0 0 0 3px}
 table.mt tr.mchg td{background:#fdecea}
+.mstart{display:inline-flex;align-items:center;gap:1px;margin-left:4px;white-space:nowrap;font-size:11.5px;color:var(--mut);vertical-align:middle}
+.mstart .mschip{position:relative;padding:0 6px;border:1px solid var(--line);border-radius:10px;line-height:16px}
+.mstart.empty .mschip{border-style:dashed;opacity:.6}.mstart .mschip:hover,.mstart .mschip:focus-within{opacity:1;border-color:var(--acc)}
+table.mt .mstart input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;padding:0;margin:0;border:0}
+.mstart .msx{border:0;background:none;color:var(--mut);cursor:pointer;font-size:10px;padding:0 2px;opacity:.5}.mstart .msx:hover{opacity:1}
+@media print{.mstart.empty{display:none}}
 @media print{header,aside,.tabs,.actions,#datapanel{display:none}}
 .tpldd-i{padding:6px 10px;cursor:pointer;font-size:13px;white-space:nowrap}.tpldd-i.on,.tpldd-i:hover{background:#e6f4f6}.tplbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:2px 0 6px}.tplpill{display:inline-flex;border:1px solid #bfdfe4;border-radius:14px;overflow:hidden;background:var(--acc2)}.tplpill button{border:0;background:transparent;color:var(--acc);font-size:12px;padding:3px 9px;cursor:pointer}.tplpill .tplcp{border-left:1px solid #bfdfe4;padding:3px 7px}.tplpill button:hover{background:#d4ebef}
 .probcard{min-width:0;max-width:100%;box-sizing:border-box}.probcard .row{gap:6px;min-width:0;margin-bottom:2px}.probcard .row>*{min-width:0}.probcard.act{padding:8px 10px!important;margin-bottom:6px!important}.probplan{margin:2px 0 3px!important;min-width:0}
@@ -279,7 +285,7 @@ body.ap-on #pearlStrip,body.ap-on .tplbar .tplpill,body.ap-on .tplbar .cihi-hint
 <script src="../../js/hah-pathways.js?v=20261207l"></script>
 <script src="../../js/round-workflow.js?v=20261209r"></script>
 <script src="../../js/prior-handover.js?v=20261219p"></script>
-<script src="../../js/med-promote.js?v=20261219q"></script>
+<script src="../../js/med-promote.js?v=20261222o"></script>
 <script src="../../js/overview-dc.js?v=20261219s"></script>
 <script src="../../js/living-status.js?v=20261220a"></script>
 <script src="../../js/patient-phone.js?v=20261220a"></script>
@@ -337,7 +343,7 @@ body.ap-on #pearlStrip,body.ap-on .tplbar .tplpill,body.ap-on .tplbar .cihi-hint
 <script src="../../js/handover-mode.js?v=20261221i"></script>
 <script src="../../js/problem-meds.js?v=20261220m"></script>
 <script src="../../js/problem-watch.js?v=20261220f"></script>
-<script src="../../js/med-extract.js?v=20261220f"></script>
+<script src="../../js/med-extract.js?v=20261222o"></script>
 <script src="../../js/one-page-summary.js?v=20261220e"></script>
 <script src="../../js/discharge-barriers.js?v=20261202h"></script>
 <script src="../../js/followup-needed.js?v=20261211a"></script>
@@ -824,7 +830,7 @@ function mcView(v){if(window.MC)MC.setMode(v);renderMain();}
 function clearAllMeds(){const p=curP();const n=(p.admission.meds||[]).length;if(!n)return;
   if(!confirm(`Are you sure you want to delete all ${n} medication${n===1?'':'s'} (home and inpatient)? This action cannot be undone.`))return;
   p.admission.meds=[];save();renderMain();toast('All medications cleared.');}
-function addMed(g){const p=curP();const m=TPL['admission.meds']();m.group=g;p.admission.meds.push(m);save();renderMain();
+function addMed(g){const p=curP();const m=TPL['admission.meds']();m.group=g;if(isInptG(g))m.startDate=todayStr();p.admission.meds.push(m);save();renderMain();
   const el=document.querySelector(`[data-l="admission.meds"][data-i="${p.admission.meds.length-1}"][data-k="name"]`);if(el)el.focus();}
 /* IV fluids: normal saline, RL, D5W, Plasma-Lyte, 2/3-1/3, KCl in NS, bicarb drip … (not flushes / locks) */
 const IVF_RE=/\b(?:normal saline|(?:0\.9|0\.45)\s*%?\s*(?:sodium chloride|nacl|ns)|sodium chloride\s*(?:0\.9|0\.45)|half[- ]normal|ringer'?s|lactated|plasma-?lyte|D5W|D10W|D5\s*(?:NS|1\/2\s*NS|0\.45|W)|dextrose\s*\d+\s*%|2\/3\s*[-–]?\s*1\/3|two[- ]thirds|maintenance (?:IV )?fluids?|IV fluids?|IVF|bolus)\b|\bNS\b|\bRL\b|\bLR\b|\bKCl\b.*\b(?:in|\/)\s*(?:NS|D5W|sodium chloride|normal saline)|sodium bicarbonate.*(?:infusion|drip|150\s*mmol)/i;
@@ -1063,6 +1069,21 @@ function medSkipHtml(p){if(!p||MEDSKIP.pid!==p.id||!MEDSKIP.lines.length)return 
    +`<button type="button" class="sm" onclick="MEDSKIP.lines=[];renderMain()">Dismiss</button></details>`;}
 function medSkipAdd(i){const p=curP(),x=MEDSKIP.lines[i];if(!p||!x)return;const ms=p.admission.meds,g=(ms.find(q=>isHomeG(q.group))||{}).group||'Home';
   const o={name:String(x.line).trim(),dose:'',route:'',freq:'',prn:false,group:g,cls:medClass(x.line),dc:'Continue',added:true};if(!medOnList(ms,o))ms.push(o);MEDSKIP.lines.splice(i,1);save();renderMain();}
+/* Start date written on a med line ("Start: 16-Dec-2026", "since Dec 16", "16/12/26" = day first) -> {date, text with the date removed}.
+   Dates that mean something else (stop, last dose, held, until, review ...) are left alone. No year = the latest such day that is not in the future. */
+const MEDMON='(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
+const MEDDATE=new RegExp('(\\b(?:start(?:ed|ing)?(?:\\s+date)?(?:\\s+on)?|since|from|initiated|begun|began)\\b\\s*[:=]?\\s*)?(?<![\\w\\/.-])(?:(20\\d\\d)-(\\d\\d)-(\\d\\d)|(\\d{1,2})\\/(\\d{1,2})\\/(20\\d\\d|\\d\\d)|(\\d{1,2})[- ]('+MEDMON+')\\b\\.?(?:-(20\\d\\d|\\d\\d)|,?\\s*(20\\d\\d))?|('+MEDMON+')\\b\\.?[ -]?(\\d{1,2})(?:st|nd|rd|th)?(?:(?:,\\s*|[ -])(20\\d\\d))?(?!\\s*(?:mg|mcg|g|units?|mL|tabs?|caps?|puffs?|x)\\b))(?![\\w\\/])(?!\\.\\d)(\\s+\\d{1,2}:\\d\\d(?::\\d\\d)?(?:\\s*(?:PST|PDT))?)?','gi');
+const MEDNOTSTART=/\b(?:stop\w*|end\w*|until|till|last|h[eo]ld\w*|discontinu\w*|d\/c|complet\w*|review|reassess|expir\w*|through|to|next|due|given|resume|restart)\b[^,;()]{0,15}$/i;
+function medLineStart(line,today){const s=String(line||'');today=today||(typeof todayStr==='function'?todayStr():new Date().toISOString().slice(0,10));let m;MEDDATE.lastIndex=0;
+  while((m=MEDDATE.exec(s))){if(MEDNOTSTART.test(s.slice(0,m.index)))continue;
+    const mon=n=>'janfebmaraprmayjunjulaugsepoctnovdec'.indexOf(n.slice(0,3).toLowerCase())/3+1;
+    let y=m[2],mo=+m[3],d=+m[4];if(m[5]){d=+m[5];mo=+m[6];y=m[7];}else if(m[8]){d=+m[8];mo=mon(m[9]);y=m[10]||m[11];}else if(m[12]){mo=mon(m[12]);d=+m[13];y=m[14];}
+    const iso=yy=>yy+'-'+String(mo).padStart(2,'0')+'-'+String(d).padStart(2,'0'),ok=v=>{const t=new Date(v+'T00:00:00Z');return !isNaN(t)&&t.toISOString().slice(0,10)===v;};
+    let date;if(y)date=iso(y.length===2?'20'+y:y);else{const Y=+today.slice(0,4);date=iso(Y);if(date>today)date=iso(Y-1);}
+    if(!ok(date))continue;
+    const text=(s.slice(0,m.index)+s.slice(m.index+m[0].length)).replace(/\(\s*\)|\[\s*\]/g,'').replace(/\s*,(?:\s*,)+/g,',').replace(/\s{2,}/g,' ').replace(/[\s,;:–-]+$/,'').trim();
+    return {date,text};}
+  return {date:'',text:s};}
 function parseMeds(text,opt){const out=[];out.skipped=[];let group='',sec='',skip='',cerner=false,from=0,sawHome=false,blank=false;text=normNoteWs(text);const bare=!!(opt&&opt.bare);   // bare: a short line with no dose is a drug name (used by Paste meds)
   const SPLIT=/(?<!\d)\s+(?!(?:mL|mg|mcg|g|L|units?|mmol|mEq|oral|tablets?|capsules?|caplets?|injectable|injection|solution|suspension|syrup|elixir|liquid|cream|ointment|gel|patch|powder|inhaler|spray|drops|suppository|extended|delayed|release|chewable|disintegrating|film)\b)(?=(?:[a-z]|[A-Z]{2,}[a-z])[A-Za-z\-]*(?:\s[a-zA-Z][A-Za-z\-]+){0,3}\s*(?:\([^)]*\))?\s*,\s*[<>]?[\d.]+)/;
   const glue=arr=>{const o=[];let carry='';arr.forEach((f,fi)=>{const g=f.match(MEDGROUP);const body=g?f.slice(g[0].length):f;
@@ -1082,6 +1103,7 @@ function parseMeds(text,opt){const out=[];out.skipped=[];let group='',sec='',ski
     const g=e.match(MEDGROUP);if(g){if(sec&&/^(?:PRN medications|Scheduled|Continuous|Continued|Discontinued)$/i.test(g[1]))group=sec;else{group=g[1];if(/^(?:Home|Prescriptions?|Documented|Outpatient)$/i.test(g[1]))sec='Home';else if(/^Inpatient$/i.test(g[1]))sec='Inpatient';}e=e.slice(g[0].length).trim();if(/^(medications?|meds|medication list|list)\s*(?:\([^)]*\))?\s*:?$/i.test(e))return;}if(!e||NOTMED.test(e))return;
     if(!/\d/.test(e)&&!/,/.test(e)){if((bullet||sec||bare)&&!/:$/.test(e)&&e.length<60&&!MED_STATUS_RE.test(e)){emit({name:e,dose:'',route:'',freq:'',prn:false,group,cls:medClass(e),dc:'Continue'});return;}if(e.length<40&&!/[a-z]{3,}\s+[a-z]{3,}\s+[a-z]{3,}/.test(e))group=e.replace(/:$/,'');else if(e.length<60)emit({name:e,dose:'',route:'',freq:'',prn:false,group,cls:medClass(e),dc:'Continue'});return;}
     e=e.replace(/(\d),(\d{3})(?!\d)/g,'$1$2'); // 1,500 mg -> 1500 mg
+    const st=medLineStart(e);e=st.text;if(!e)return;
     /* trailing clinical comments "(discontinue in acute stroke)", "(currently HELD ...)" come off before dose / route / frequency are read; kept as m.note, with m.flags ['held','discontinue'].
        A "(BID)" / "(PO)" style bracket is a frequency or route, so it stays. */
     const eFull=e;let note='';for(let k=0;k<3;k++){const tm=e.match(/^(.*?\S)\s*\(([^()]*)\)[\s.;]*$/);if(!tm||!/\d/.test(tm[1])||/^(?:\d*x\/?\s*(?:day|daily)|daily|bid|tid|qid|q\d+h|qhs|hs|od|qd|prn|qam|qpm|mane|nocte|weekly|monthly|po|iv|sc|sq|im|sl|pr)\b/i.test(tm[2].trim()))break;e=tm[1].replace(/[,\s]+$/,'');note=note?tm[2].trim()+'; '+note:tm[2].trim();}
@@ -1090,7 +1112,7 @@ function parseMeds(text,opt){const out=[];out.skipped=[];let group='',sec='',ski
     let name=parts[0],dose=parts[1]||'',route=parts[2]||'',freq=parts.slice(3).join(', ');
     if(parts.length===1){const m=e.match(/^(.+?)\s+([<>]?[\d.]+(?:\s*[-–]\s*[\d.]+)?\s*(?:mg|mcg|g|units?|IntUnit|mL|mmol|mEq|%|puffs?|tabs?|drops?)\b)\s*(.*)$/i);if(m){name=m[1];dose=m[2];freq=m[3];const r=medRouteSplit(freq);if(r){route=r[0];freq=r[1];}}}
     const ord=cernerOrder(parts);if(ord)({name,dose,route,freq}=ord);
-    const o={name:name.trim(),dose:dose.trim(),route:route.trim(),freq:freq.trim(),prn:/\bPRN\b/i.test(eFull),group,cls:medClass(name),dc:'Continue'};if(note){o.note=note;if(flags.length)o.flags=flags;}emit(o);});});
+    const o={name:name.trim(),dose:dose.trim(),route:route.trim(),freq:freq.trim(),prn:/\bPRN\b/i.test(eFull),group,cls:medClass(name),dc:'Continue'};if(st.date)o.startDate=st.date;if(note){o.note=note;if(flags.length)o.flags=flags;}emit(o);});});
   return out;}
 /* ---- lab parser (Cerner "Event Name  Result  Date/Time" rows, and similar) ---- */
 let LAB_SEX='';let LAB_CTX=null;function labCtx(p){LAB_SEX=(p&&p.sex)||'';LAB_CTX=p&&p.admitDate?{lo:addDays(p.admitDate,-7),hi:addDays(todayStr(),1)}:null;}
@@ -1665,7 +1687,7 @@ function readVTENow(){const p=curP();const old=p.basics.vte;p.basics.vte='';cons
   p.basics.vte=v.level;p.basics.vteDetail=v.detail;save();renderMain();renderSide();toast('VTE prophylaxis: '+v.level+(vteRenalWarn(p)?' — eGFR below 30, needs changing':''));}
 /* ---- Antibiotics on the hospital orders → antibiotic tracker (kept as a record, with start date) ---- */
 const MON3={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
-function medStart(m){const t=[m.name,m.dose,m.route,m.freq].join(' ');let x=t.match(/Start\s*:?\s*(\d{1,2})[\/\- ]([A-Za-z]{3})[A-Za-z]*[\/\- ](\d{4})/i);
+function medStart(m){if(m.startDate)return m.startDate;if(m.startSet)return '';const t=[m.name,m.dose,m.route,m.freq].join(' ');let x=t.match(/Start\s*:?\s*(\d{1,2})[\/\- ]([A-Za-z]{3})[A-Za-z]*[\/\- ](\d{4})/i);
   if(x&&MON3[x[2].toLowerCase()])return `${x[3]}-${String(MON3[x[2].toLowerCase()]).padStart(2,'0')}-${x[1].padStart(2,'0')}`;
   x=t.match(/Start\s*:?\s*(\d{4})-(\d{2})-(\d{2})/i);if(x)return `${x[1]}-${x[2]}-${x[3]}`;return '';}
 function abxFromOrders(p){const out=[];if(!p.abxSeen)p.abxSeen=[];
@@ -1986,12 +2008,15 @@ function summarizeAdmission(){const p=curP();labCtx(p);const raw=p.admission.raw
   const mm=applyMOST(p,raw);if(!p.basics.code&&r.code)p.basics.code=r.code;if(!p.basics.allergies&&r.allergies)p.basics.allergies=r.allergies;
   medSkipSet(p,r.medSkipped);
   if(r.meds.length){const old=p.admission.meds||[],mine=old.filter(m=>m.added||m.src);p.admission.meds=r.meds.concat(mine.filter(m=>!medOnList(r.meds,m)));
-    p.admission.meds.forEach(m=>{if(typeof m.isKeyMed==='boolean')return;const k=old.find(o=>typeof o.isKeyMed==='boolean'&&o!==m&&medKeys(o.name).size&&[...medKeys(o.name)].some(q=>medKeys(m.name).has(q))&&(isHomeG(o.group)===isHomeG(m.group)));if(k)m.isKeyMed=k.isKeyMed;});}   /* pins survive re-reading the admission note */const nl=mergeLabs(p,r.labs);applyVTE(p,raw);const ab=abxFromOrders(p);if(ab.length)setTimeout(()=>toast('Antibiotics recorded from the orders: '+ab.join(', ')),2600);
+    p.admission.meds.forEach(m=>{if(typeof m.isKeyMed==='boolean')return;const k=old.find(o=>typeof o.isKeyMed==='boolean'&&o!==m&&medKeys(o.name).size&&[...medKeys(o.name)].some(q=>medKeys(m.name).has(q))&&(isHomeG(o.group)===isHomeG(m.group)));if(k)m.isKeyMed=k.isKeyMed;});medKeepStart(p.admission.meds,old);}   /* pins survive re-reading the admission note */const nl=mergeLabs(p,r.labs);applyVTE(p,raw);const ab=abxFromOrders(p);if(ab.length)setTimeout(()=>toast('Antibiotics recorded from the orders: '+ab.join(', ')),2600);
   const reps=imagingFromNote(raw);let ni=0;p.imaging=p.imaging||[];reps.forEach(x=>{const k=(x.date+'|'+x.impression.slice(0,80)).toLowerCase();if(!p.imaging.some(y=>(y.date+'|'+(y.impression||'').slice(0,80)).toLowerCase()===k)){p.imaging.push(x);ni++;}});
   if(reps.length&&!/\nImaging:/.test(p.admission.summary))p.admission.summary+='\nImaging:\n'+reps.map(x=>`- ${x.exam} (${x.date}): ${trunc(x.impression.replace(/\s*\n\s*/g,' '),260)}`).join('\n');
   p.admission.summaryText=p.admission.summary;p.admission.summaryHtml=window.SH?SH.toHtml(p.admission.summary):'';   // fresh parse: auto-highlight the new summary
   p.admission.detected={abx:r.abx,found:r.found};const nAdmT=syncAdmTests(p);if(nAdmT)setTimeout(()=>toast('Added to Tests to review: '+syncAdmTests.last.join(', ')),5200);save();render();toast(`Summary made — ${r.meds.length} meds, ${nl} lab results read`+(reps.length?`, ${reps.length} imaging report${reps.length>1?'s':''} found${ni?' → Imaging tab':''}`:'')+(Object.keys(dm).length?', '+Object.keys(dm).map(k=>k.toUpperCase()).join('/')+' found':'')+'. Edit anything that is wrong.');}
 /* same drug, same dose and route, same side (home vs inpatient) already on the list */
+/* re-reading the note keeps each med's start date: a hand edit (startSet, even cleared) wins, otherwise a date on the new line, otherwise the old one */
+function medKeepStart(ms,old){ms.forEach(m=>{const k=medKeys(m.name),c=old.filter(o=>o!==m&&(o.startSet||o.startDate)&&isHomeG(o.group)===isHomeG(m.group)&&[...medKeys(o.name)].some(q=>k.has(q)));
+  const o=c.find(x=>x.dose===m.dose)||c[0];if(!o)return;if(o.startSet){m.startDate=o.startDate||'';m.startSet=true;}else if(!m.startDate)m.startDate=o.startDate;});}
 function medOnList(ms,x){const norm=d=>String(d||'').toLowerCase().replace(/\s+/g,'');const side=g=>isHomeG(g)?'h':'i';const k=medKeys(x.name);
   return ms.some(y=>y!==x&&side(y.group)===side(x.group)&&[...medKeys(y.name)].some(q=>k.has(q))&&norm(y.dose)===norm(x.dose)&&norm(y.route)===norm(x.route));}
 /* Paste box adds to the list (never replaces it). "Home" / "Inpatient" puts every pasted med under that heading;
@@ -2004,6 +2029,7 @@ function parseMedsBox(){const p=curP();const as=p.admission.medsAs||'Home';
   const ms=p.admission.meds;const homeName=(ms.find(x=>isHomeG(x.group))||{}).group||'Home',inptName=(ms.find(x=>x.group&&isInptG(x.group)&&!isHomeG(x.group))||{}).group||'Inpatient';
   m.forEach(x=>{if(m.sections&&x.group&&(isHomeG(x.group)||/^inpatient/i.test(x.group))){x.group=isHomeG(x.group)?homeName:inptName;return;}   // headings in the paste decide Home vs Inpatient
     if(as==='Home')x.group=homeName;else if(as==='Inpatient')x.group=inptName;else if(!x.group)x.group=homeName;});
+  m.forEach(x=>{if(x.startDate){const k=medKeys(x.name);medFillStart(ms.find(y=>isHomeG(y.group)===isHomeG(x.group)&&[...medKeys(y.name)].some(q=>k.has(q))),x);}});
   const add=m.filter(x=>!medOnList(ms,x));add.forEach(x=>{x.added=true;ms.push(x);});p.admission.medsRaw='';
   const ab=abxFromOrders(p);applyVTE(p,'');save();renderMain();renderSide();
   const where=as==='auto'?'':` to ${as==='Home'?'home':'inpatient'} meds`;
@@ -2573,6 +2599,10 @@ function suggestConsultDismiss(svc){const p=curP();p.consultDismiss=[...new Set(
 function consultSuggestBox(p){const ss=consultSuggestions(p).filter(s=>!s.have);if(!ss.length)return '';
   return `<div class="card" style="border-left:4px solid var(--acc);padding:8px 12px;margin-bottom:8px"><b>Suggested consult${ss.length>1?'s':''}</b> <span class="mut">— from "complex …" in your notes</span>
     <div class="chips" style="margin-top:6px">${ss.map(s=>`<span style="display:inline-flex;gap:2px;align-items:center"><button class="chip" style="background:var(--acc2);border-color:var(--acc)" title="${esc(s.sent)}" onclick="suggestConsultAdd('${s.svc}')">+ Consult ${esc(s.svc)} <span class="mut">(“${esc(s.phrase)}”${s.draft?', today’s note':', '+esc(fmt(s.date))})</span></button><button class="x" title="Not needed — hide this suggestion" onclick="suggestConsultDismiss('${s.svc}')">✕</button></span>`).join('')}</div></div>`;}
+/* Inpatient med start date: a muted chip ("Start: 22-Dec" / "+ Start") with the native date input laid over it */
+function medStartLabel(s){const m=String(s||'').match(/^(\d{4})-(\d\d)-(\d\d)$/);if(!m)return '';return +m[3]+'-'+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m[2]-1]+(m[1]===todayStr().slice(0,4)?'':'-'+m[1].slice(2));}
+function medStartCtl(m,i){const v=medStart(m),t=medStartLabel(v);return ` <span class="mstart${t?'':' empty'}"><span class="mschip">${t?'Start: '+t:'+ Start'}<input type="date" data-l="admission.meds" data-i="${i}" data-k="startDate" value="${t?v:''}" title="Start date" aria-label="Start date for ${esc(m.name||'medication')}" onclick="try{this.showPicker()}catch(e){}"></span>${t?`<button type="button" class="msx no-print" title="Clear start date" aria-label="Clear start date" onclick="medStartClear(${i})">✕</button>`:''}</span>`;}
+function medStartClear(i){const p=curP(),m=p&&p.admission.meds[i];if(!m)return;m.startDate='';m.startSet=true;save();renderMain();}
 const VIEWS={
 admission(p){const d=p.admission.detected;const conds=detectConds(p);
   return sec('Paste admission note',`<textarea data-b="admission.raw" rows="9" placeholder="Paste the admission H&P / consult note here">${esc(p.admission.raw)}</textarea>
@@ -2594,7 +2624,7 @@ meds(p){tidyMeds(p);const ms=p.admission.meds;
   const dupBanner=list=>{const gs=DUPDET?DUPDET.groups.filter(g=>g.members.some(x=>list.indexOf(x.med)>=0)):[];return gs.map(g=>`<div class="dupban ${g.sev}" role="alert"><b>⚠ ${esc(g.title)}</b> — ${esc(g.detail)}<span class="dtip">${esc(g.tip)}</span></div>`).join('');};
   const oldDup=a=>(window.MC?MC.dupWarnings(a,abxN,isInptG):[]).filter(x=>!MC.DUP_COVERED[x.cls]);
   const kmShown=new Set(keyMeds(p).map(e=>e.key));
-  const row=(m,i,tag)=>`<tr class="${m.dc&&m.dc!=='Continue'?'mchg':''}"><td class="mkc">${keyMedStar(p,m,i,kmShown)}</td><td class="mn">${m.added&&!m.nameSet?L('admission.meds',i,'name',m.name,'Medication name','text','med grow','size="26" data-r="1"'):`<b>${esc(m.name.replace(/\s*\((.*?)\)/,(x,y)=>' ('+y+')'))}</b>`}${badgeHtml(m,tag)}${dupBadge(m)}</td>
+  const row=(m,i,tag)=>`<tr class="${m.dc&&m.dc!=='Continue'?'mchg':''}"><td class="mkc">${keyMedStar(p,m,i,kmShown)}</td><td class="mn">${m.added&&!m.nameSet?L('admission.meds',i,'name',m.name,'Medication name','text','med grow','size="26" data-r="1"'):`<b>${esc(m.name.replace(/\s*\((.*?)\)/,(x,y)=>' ('+y+')'))}</b>`}${badgeHtml(m,tag)}${dupBadge(m)}${isInptG(m.group)?medStartCtl(m,i):''}</td>
       <td class="md">${L('admission.meds',i,'dose',m.dose,'dose','text','med','size="13" data-r="1" title="Dose — edit if wrong"')}${L('admission.meds',i,'route',m.route,'route','text','med','size="6" data-r="1"')}${L('admission.meds',i,'freq',String(m.freq||'').replace(/,?\s*PRN\b(?!\s+[A-Za-z])/i,''),'how often','text','med','size="14" data-r="1"')}<label class="mut" style="font-size:12px;white-space:nowrap"><input type="checkbox" data-l="admission.meds" data-i="${i}" data-k="prn" ${m.prn?'checked':''}> PRN</label>${m.edited?' <span class="badge" title="You changed this line">edited</span>':''}</td>
       <td class="mx">${LS('admission.meds',i,'dc',DCO,m.dc||'Continue')}${m.dc&&m.dc!=='Continue'?L('admission.meds',i,'why',m.why||'','Reason','text','','size="14"'):''}${isHomeG(m.group)&&!isIVF(m)?promoCtl(m,i):''}${X('admission.meds',i)}</td></tr>`;
   const ivf=ms.map((m,i)=>({m,i})).filter(o=>isIVF(o.m));const ivfIdx=new Set(ivf.map(o=>o.i));
@@ -2938,12 +2968,14 @@ function pmInsertIn(i,card){const p=curP(),x=pmProb(i);if(!x||!card)return;const
 /* ---- Paste meds on a problem card: parse pasted text, match / create meds, link to the problem (no duplicates) ---- */
 function pmPasteParse(text){const pieces=String(text||'').split(/\r?\n|;|[•·▪◦]/).map(t=>t.trim()).filter(Boolean);
   return parseMeds(pieces.join('\n'),{bare:true}).filter(m=>m.name&&!NOTMED.test(m.name)&&!isNonMedLine(m.name));}
+/* a pasted line that is already on the list can still supply a missing start date */
+function medFillStart(y,x){if(y&&y!==x&&x.startDate&&!y.startDate&&!y.startSet){y.startDate=x.startDate;return true;}return false;}
 function pmFindMed(ms,x){const k=medKeys(x.name),norm=d=>String(d||'').toLowerCase().replace(/\s+/g,'');
   const c=ms.filter(y=>[...medKeys(y.name)].some(q=>k.has(q)));if(!c.length)return null;
   return c.find(y=>norm(y.dose)===norm(x.dose))||c.find(y=>!norm(y.dose)||!norm(x.dose))||null;}
 /* returns {linked, created, already} */
 function pmPasteApply(p,prob,text){const ms=p.admission.meds,r={linked:0,created:0,already:0};const homeName=(ms.find(x=>isHomeG(x.group))||{}).group||'Home';
-  pmPasteParse(text).forEach(x=>{let m=pmFindMed(ms,x);if(!m){x.group=x.group&&(isHomeG(x.group)||/^inpatient/i.test(x.group))?x.group:homeName;x.added=true;ms.push(x);m=x;r.created++;}
+  pmPasteParse(text).forEach(x=>{let m=pmFindMed(ms,x);if(!m){x.group=x.group&&(isHomeG(x.group)||/^inpatient/i.test(x.group))?x.group:homeName;x.added=true;ms.push(x);m=x;r.created++;}else medFillStart(m,x);
     if(PM.link(prob,m))r.linked++;else r.already++;});
   if(r.created){abxFromOrders(p);applyVTE(p,'');}return r;}
 function pmPasteOpen(i,btn){const x=pmProb(i);if(!x||!window.PM)return;if(pmS&&pmS.paste===i){pmClose();return;}pmClose();
@@ -4501,6 +4533,7 @@ function onEdit(e,isChange){const t=e.target;if(!t.closest('#main'))return;const
   else if(t.dataset.l){const arr=getP(p,t.dataset.l);const it=arr&&arr[+t.dataset.i];if(!it)return;it[t.dataset.k]=t.type==='number'?(v===''?'':Number(v)):v;}
   else return;
   if(t.dataset.l==='admission.meds'){const it=p.admission.meds[+t.dataset.i];if(it){if(/dose|route|freq|prn/.test(t.dataset.k)&&!it.added)it.edited=true;
+    if(t.dataset.k==='startDate')it.startSet=true;
     if(t.dataset.k==='name'){it.cls=medClass(it.name);if(it.name.trim())it.nameSet=true;}}}
   if(t.dataset.b==='dob'&&p.dob){const a=ageFrom(p.dob);if(a)p.age=a;}
   if(/^baseline\./.test(t.dataset.b||'')&&window.BS)BS.refresh(p);

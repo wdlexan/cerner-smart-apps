@@ -151,6 +151,7 @@
           res.ids.push(m.id);
         } else {
           const m = { name: r.name, dose: r.dose, route: r.route || "oral", freq: r.freq, prn: !!r.prn, group: opts.group || r.group || "Home", cls: r.cls || [], dc: r.dc, added: true, src: MX.SOURCE, status: r.status };
+          if (r.startDate) m.startDate = r.startDate;
           if (r.note) m.note = r.note;
           meds.push(m); res.created.push(ensure(m)); res.ids.push(m.id);
         }
