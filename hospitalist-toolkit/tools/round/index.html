@@ -1232,7 +1232,13 @@ function slStamp(str){let m=String(str).match(/(\d{4})-(\d{2})-(\d{2})(?:[ T]+(\
   m=String(str).match(/(\d{1,2}[\/-]\d{1,2}[\/-]\d{2,4})(?:\s+(\d{1,2}:\d{2}))?/);if(m){const d=labDate(m[1],m[2]);return d.iso?d:null;}return null;}
 /* strip EHR display prefixes ("PST Hemoglobin", "Test Name Test Result WBC") so one test is one row */
 function labStrip(n){let s=String(n==null?'':n).replace(/\s+/g,' ').trim(),o;do{o=s;s=s.replace(/^(?:test name test result|test name|test result|pst)\s+(?=\S)/i,'');}while(s!==o);return s;}
-function slCanon(n){n=String(n).replace(/\s+/g,' ').trim();for(let o;o!==n;){o=n;n=n.replace(/^(?:test name test result|test name|test result|pst)\s+(?=\S)/i,'');}if(typeof gfrAlias==='function'&&gfrAlias(n))return 'eGFR';const d=FREE_LABS.find(x=>new RegExp('^(?:'+x[0].source+')$','i').test(n));return d?d[1]:n;}
+/* One name per test, whatever table or note it came from: drops "PST " / "Test Name" prefixes, a trailing " Level" and stray punctuation, then maps synonyms to one display label
+   ("Sodium Level" -> Sodium, "eGlomerular Filtration Rate" -> eGFR, "Platelets" -> Platelet Count, "Phosphorus Level" -> Phosphate). Used when labs are imported and when saved labs are grouped. */
+function normalizeLabName(name){let n=labStrip(String(name==null?'':name).replace(/_/g,' ')).replace(/[\s:;,.*\-]+$/,''),o;
+  do{o=n;n=n.replace(/[\s,\-]+(?:levels?|lvl|\(level\))$/i,'').replace(/[\s:;,.*\-]+$/,'');}while(n!==o);
+  if(typeof gfrAlias==='function'&&gfrAlias(n))return 'eGFR';const d=FREE_LABS.find(x=>new RegExp('^(?:'+x[0].source+')$','i').test(n));return d?d[1]:n;}
+function normalizeLabKey(name){return normalizeLabName(name).toLowerCase();}
+function slCanon(n){return normalizeLabName(n);}
 function slNum(v){return String(v).replace(/\s+/g,'').replace('≤','<').replace('≥','>');}
 function slRangeFlag(v,lo,hi){const n=parseFloat(String(v).replace(/[<>]/,''));if(isNaN(n)||lo==null||hi==null)return '';return n<lo?'Low':n>hi?'High':'';}
 const SL_RANGE=/\(?\s*(\d+(?:\.\d+)?)\s*[-–]\s*(\d+(?:\.\d+)?)\s*\)?/;
@@ -1440,7 +1446,7 @@ function safetyCopyAll(){const p=curP();if(!p||!SAF_CUR.length)return;const line
    The edit is stored on the lab itself in p.labs (so it is saved per patient in localStorage and carried by TKSyncNotebook / notebook-open.js, which copy p.labs to the
    chart tabs): l.orig keeps the original value / flag / date / time, l.edited marks it. H/L is re-checked against typical adult ranges (FREE_LABS; UNVERIFIED);
    a test with no range or an unrecognised unit has its flag cleared. Reset restores l.orig. */
-function labSame(x,l){return x.name.toLowerCase()===l.name.toLowerCase()&&((x.date===l.date&&x.time===l.time&&x.value===l.value)||(!!x.orig&&x.orig.date===l.date&&x.orig.time===l.time&&x.orig.value===l.value));}
+function labSame(x,l){return normalizeLabKey(x.name)===normalizeLabKey(l.name)&&((x.date===l.date&&x.time===l.time&&x.value===l.value)||(!!x.orig&&x.orig.date===l.date&&x.orig.time===l.time&&x.orig.value===l.value));}
 function labReflag(l){const nm=String(l.name||''),rule=FREE_LABS.find(r=>r[0].test(nm)&&!(r[1]==='Hemoglobin'&&/a1c/i.test(nm)));if(!rule)return {flag:'',note:'No reference range on file'};   /* "Hemoglobin A1c" is not Hb */
   let v=parseFloat(String(l.value).replace(/^[<>]=?/,''));if(isNaN(v))return {flag:'',note:'Not a number'};
   const lu=String(l.unit||'').toLowerCase().replace(/\s+/g,''),ru=String(rule[2]).toLowerCase().replace(/\s+/g,'');
@@ -1469,8 +1475,14 @@ function labEditStart(el){const p=curP(),idx=+el.dataset.lab,f=el.dataset.f,l=p&
   el.replaceWith(inp);inp.focus();if(f!=='date'&&inp.select)inp.select();}
 document.addEventListener('click',e=>{const el=e.target.closest&&e.target.closest('[data-lab]');if(el&&el.closest('#main'))labEditStart(el);});
 document.addEventListener('keydown',e=>{const t=e.target;if((e.key==='Enter'||e.key===' ')&&t&&t.matches&&t.matches('span[data-lab]')){e.preventDefault();labEditStart(t);}});
-function labGroups(p){const g={};p.labs.forEach(l=>{let nm=String(l.name==null?'':l.name).replace(/\s+/g,' ').trim();for(let o;o!==nm;){o=nm;nm=nm.replace(/^(?:test name test result|test name|test result|pst)\s+(?=\S)/i,'');}const ga=typeof gfrAlias==='function'&&gfrAlias(nm),np=!ga&&typeof window!=='undefined'&&window.LabRef&&/^(?:nt_probnp|bnp)$/.test(window.LabRef.keyOf(nm))?window.LabRef.keyOf(nm):'',k=ga?'egfr':np||nm.toLowerCase();(g[k]=g[k]||{name:ga?'eGFR':np==='nt_probnp'?'NT-proBNP':np==='bnp'?'BNP':nm,unit:l.unit,vals:[]}).vals.push(l);});
-  return Object.values(g).map(x=>{x.vals.sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time));x.latest=x.vals[0];x.first=x.vals[x.vals.length-1];return x;});}
+/* Same value at the same date/time = one reading. Keeps the copy you edited, else the flagged one, else the one with a unit; the pre-edit copy of an edited reading is hidden too.
+   Display only: nothing is removed from p.labs. */
+function labDedupe(vals){const key=l=>{const v=String(l.value==null?'':l.value).trim(),t=String(l.time||'').replace(/^(\d):/,'0$1:');return (l.date||'')+'|'+t+'|'+(v!==''&&isFinite(Number(v))?Number(v):v.toLowerCase());};
+  const score=l=>(l.edited?4:0)+(l.flag?2:0)+(l.unit?1:0),replaced=new Set(vals.filter(l=>l.edited&&l.orig).map(l=>key(l.orig))),best=new Map();
+  vals.forEach(l=>{const k=key(l);if(!l.edited&&replaced.has(k))return;const b=best.get(k);if(!b||score(l)>score(b))best.set(k,l);});
+  return [...best.values()];}
+function labGroups(p){const g={};p.labs.forEach(l=>{const nm=normalizeLabName(l.name),np=typeof window!=='undefined'&&window.LabRef&&/^(?:nt_probnp|bnp)$/.test(window.LabRef.keyOf(nm))?window.LabRef.keyOf(nm):'',k=np||nm.toLowerCase();(g[k]=g[k]||{name:np==='nt_probnp'?'NT-proBNP':np==='bnp'?'BNP':nm,vals:[]}).vals.push(l);});
+  return Object.values(g).map(x=>{x.vals=labDedupe(x.vals).sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time));x.latest=x.vals[0];x.first=x.vals[x.vals.length-1];x.unit=x.latest.unit||(x.vals.find(l=>l.unit)||{}).unit||'';return x;});}
 const isAbn=l=>!!l.flag&&!/^normal$/i.test(l.flag);
 /* ---- Labs table: recency filter, panel grouping, newest-first order ---- */
 function labTs(l){const d=String(l&&l.date||''),m=String(l&&l.time||'').match(/(\d{1,2})\s*:?\s*(\d{2})/),t=m?String(m[1]).padStart(2,'0')+':'+m[2]:'23:59';const v=Date.parse(d+'T'+t);return isNaN(v)?0:v;}   /* date-only results count as end of that day */
@@ -1505,10 +1517,10 @@ function egfrChip(p){const e=egfrOf(p);if(!e)return '';const sev=e.num<30?'red':
    A lab on the Problem List is an entry with src:'lab' + labKey (lower-case test name); older hand-typed "Hemoglobin 113 ..." lines are matched by name too. */
 function labProbText(x,fm){const l=x.latest,f=String(l.flag||''),fl=/Critical/.test(f)?(/Low/i.test(f)?'LL':'HH'):f.charAt(0).toUpperCase();
   return String(x.name)+' '+l.value+(x.unit?' '+String(x.unit).replace(/1\.73\s*m2$/i,'1.73m²'):'')+(fl?' ('+fl+')':'')+(fm(l.date)?' — '+fm(l.date):'');}
-function labProbIdx(p,name){const ga=gfrAlias(name),k=ga?'egfr':String(name).toLowerCase().trim(),esc2=k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),re=ga?/^(?:e\s*glomerular filtration rate|glomerular filtration rate|estimated e?gfr|e?gfr)\s*[:\d<>]/i:new RegExp('^'+esc2+'\\s*[:\\d<>]','i');
-  return (p.admission.problems||[]).map((q,i)=>(q&&(q.labKey===k||(q.text&&re.test(String(q.text).trim()))))?i:-1).filter(i=>i>=0);}
+function labProbIdx(p,name){const ga=gfrAlias(name),k=ga?'egfr':normalizeLabKey(name),esc2=k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),re=ga?/^(?:e\s*glomerular filtration rate|glomerular filtration rate|estimated e?gfr|e?gfr)\s*[:\d<>]/i:new RegExp('^(?:pst\\s+)?'+esc2+'(?:\\s+level)?\\s*[:\\d<>]','i');
+  return (p.admission.problems||[]).map((q,i)=>(q&&((q.labKey&&(q.labKey===k||normalizeLabKey(q.labKey)===k))||(q.text&&re.test(String(q.text).trim()))))?i:-1).filter(i=>i>=0);}
 function labProbSet(p,x,on,fm){p.admission.problems=p.admission.problems||[];const ix=labProbIdx(p,x.name);
-  const key=gfrAlias(x.name)?'egfr':String(x.name).toLowerCase().trim();
+  const key=gfrAlias(x.name)?'egfr':normalizeLabKey(x.name);
   if(on){if(ix.length){const q=p.admission.problems[ix[0]],t=labProbText(x,fm);if(q&&q.src==='lab'&&q.text!==t){q.text=t;return true;}return false;}p.admission.problems.push({text:labProbText(x,fm),status:'Active',plan:'',course:'',src:'lab',labKey:key});return true;}
   if(!ix.length)return false;p.admission.problems=p.admission.problems.filter((q,i)=>!ix.includes(i));return true;}
 function labsUnreview(p){if(p&&p.labsReviewed)p.labsReviewed=false;}

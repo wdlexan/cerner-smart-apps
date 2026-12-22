@@ -4,8 +4,8 @@ const html = fs.readFileSync(path.join(__dirname, "../tools/round/index.html"), 
 const LabRef = require("../js/lab-reference.js");
 const f0 = html.indexOf("const FREE_LABS=["), f1 = html.indexOf("]];", f0) + 3;
 const cut = (a, b) => html.slice(html.indexOf(a), html.indexOf(b));
-const src = html.slice(f0, f1) + "\n" + html.slice(html.indexOf("function slCanon("), html.indexOf("\n", html.indexOf("function slCanon(")))
-  + "\n" + cut("function labGroups(", "function labLine(") + cut("function labReflag(", "function labRestore(")
+const src = html.slice(f0, f1) + "\n" + html.slice(html.indexOf("function labStrip("), html.indexOf("function slNum("))
+  + "\n" + cut("function labDedupe(", "function labLine(") + cut("function labReflag(", "function labRestore(")
   + cut("/* ---- eGFR: every spelling", "function egfrOf(") + html.slice(html.indexOf("function labAutoFlag("), html.indexOf("function mergeLabs("));
 const A = new Function("window", "LabRef", "fmt", src + "\nreturn {slCanon,labGroups,isAbn,labAutoFlag,labApplyFlag};")({ LabRef }, LabRef, (d) => d);
 const lab = (o) => Object.assign({ name: "NT proBNP", unit: "ng/L", value: "8149", flag: "", date: "2026-12-17", time: "04:41" }, o);

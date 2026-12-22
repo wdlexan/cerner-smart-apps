@@ -3,8 +3,8 @@ const fs = require("fs"), path = require("path"), assert = require("assert");
 const html = fs.readFileSync(path.join(__dirname, "../tools/round/index.html"), "utf8");
 const cut = (a, b) => { const i = html.indexOf(a); assert(i >= 0, a); return html.slice(i, html.indexOf(b, i)); };
 const f0 = html.indexOf("const FREE_LABS=["), f1 = html.indexOf("]];", f0) + 3;
-const src = html.slice(f0, f1) + "\n" + html.slice(html.indexOf("function slCanon("), html.indexOf("\n", html.indexOf("function slCanon(")))
-  + "\n" + cut("function labGroups(", "function labLine(") + cut("function labReflag(", "function labRestore(") + cut("/* ---- eGFR: every spelling", "function labProbToggle(");
+const src = html.slice(f0, f1) + "\n" + html.slice(html.indexOf("function labStrip("), html.indexOf("function slNum("))
+  + "\n" + cut("function labDedupe(", "function labLine(") + cut("function labReflag(", "function labRestore(") + cut("/* ---- eGFR: every spelling", "function labProbToggle(");
 const fmt = (d) => ({ "2026-12-18": "Dec 18" }[d] || "");
 const A = new Function("fmt", "esc", src + "\nreturn {slCanon,gfrAlias,egfrOf,egfrSync,egfrChip,labGroups,isAbn,labProbText,labProbIdx,labProbSet,labReflag};")(fmt, (x) => String(x));
 const row = () => ({ name: "eGlomerular Filtration Rate", unit: "mL/min/1.73m2", value: "19", flag: "Low", date: "2026-12-18", time: "12:43" });
