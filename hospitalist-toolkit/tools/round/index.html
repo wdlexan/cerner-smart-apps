@@ -326,6 +326,7 @@ body.ap-on #pearlStrip,body.ap-on .tplbar .tplpill,body.ap-on .tplbar .cihi-hint
 <script src="../../js/lab-reference.js?v=20261219n"></script>
 <script src="../../js/bcx-stewardship.js?v=20261206c"></script>
 <script src="../../js/elos.js?v=20261204g"></script>
+<script src="../../js/cvc-screen.js?v=20261222a"></script>
 <script src="../../js/patient-visuals.js?v=20261212o"></script>
 <script src="../../js/acuity-matrix.js?v=20261204s"></script>
 <script src="../../js/physio-tracker.js?v=20261202g"></script>
@@ -574,7 +575,7 @@ function template(){return {id:uid(),name:'',room:'',hahAdmitDate:'',mrn:'',age:
   admission:{raw:'',oneLiner:'',summary:'',problems:[],detected:null,meds:[],medsRaw:''},labs:[],labsRaw:'',labsAbnOnly:false,labsRecency:'all',labsByPanel:false,labsReviewed:false,priorHandover:{rawText:'',fromPhysician:'',handoverDate:'',importedAt:''},
   basics:{code:'',allergies:'',vte:'',diet:'',mobility:'',mobilityNote:'',isolation:'',contacts:'',fp:'',consultants:'',lines:[],sdmName:'',sdmPhone:'',codeConfirmed:'',familyLog:''},
   baseline:{raw:'',living:'',home:'',care:'',aid:'',adl:'',meds:'',cog:'',falls:'',driving:'',sdoh:{},lang:'',summary:''},tools:[],physio:{note:'',summary:null,auto:'',override:'',short:'',updated:'',summarizedNote:'',todos:[]},autoProb:true,imaging:[],imagingRaw:'',contactRaw:'',imgFilter:'',consults:[],consultRaw:'',notes:[],noteDraft:{date:todayStr(),text:'',course:''},tasks:[],pending:[],abx:[],watch:[],
-  dcrit:{ov:{}},icuTransfer:{manual:false,off:false,done:{}},forms:{},discharge:{edd:'',dispo:'',barriers:'',diagnosis:'',checklist:{},custom:[],medChanges:[],followup:[],ptWatch:[]}};}
+  dcrit:{ov:{}},cvc:{},icuTransfer:{manual:false,off:false,done:{}},forms:{},discharge:{edd:'',dispo:'',barriers:'',diagnosis:'',checklist:{},custom:[],medChanges:[],followup:[],ptWatch:[]}};}
 function ensure(p){const t=template();(function merge(a,b){for(const k in b){if(a[k]===undefined)a[k]=b[k];else if(b[k]&&typeof b[k]==='object'&&!Array.isArray(b[k])&&a[k]&&typeof a[k]==='object')merge(a[k],b[k]);}})(p,t);return p;}
 const POP=(()=>{try{const q=new URLSearchParams(location.search);return q.get('pop')==='problems'?q.get('pid'):null;}catch(e){return null;}})();   // pop-out window: Active problems of one patient
 const curP=()=>S.patients.find(p=>p.id===(POP||S.cur));
@@ -5675,6 +5676,26 @@ function phApply(){const p=curP();if(!p)return;const m=document.getElementById('
   const n=PH.apply(p,sel,{today:todayStr()});m.remove();save();render();const tot=Object.values(n).reduce((a,b)=>a+b,0);toast(tot?`Added ${tot} item${tot>1?'s':''} from the handover (${[['pending','test'],['task','to-do'],['watch','watch item'],['abx','antibiotic'],['dc','discharge date'],['code','code status']].filter(x=>n[x[0]]).map(x=>n[x[0]]+' '+x[1]).join(', ')}).`:'Nothing new to add.');}
 (function(){['admission','summary','notes'].forEach(k=>{const o=VIEWS[k];if(!o)return;VIEWS[k]=function(p){const r=o.apply(this,arguments);return (k==='admission'?phCard(p):phAccordion(p))+r;};});})();
 /* ---- end Previous Handover ---- */
+/* ---- Community Virtual Care (CVC) screening drawer on the Discharge tab (rules in ../../js/cvc-screen.js). Ticks are kept in p.cvc, so they are saved with the notebook (localStorage, JSON export, Google Drive file). Screening aid only. ---- */
+let CVC_OPEN=false;const CVC_FHIR={};
+function cvcResult(p){const fd=CVC_FHIR[p.id]||{},a=p.admission||{};
+  const dx=(a.problems||[]).filter(x=>x&&x.text).map(x=>({text:x.text,resolved:x.status==='Resolved'})).concat([p.reason,p.discharge&&p.discharge.diagnosis].concat(pmhxList(p),(fd.conditions||[]).map(c=>c&&c.text)).filter(Boolean).map(text=>({text})));
+  return CVC.evaluate({age:p.age,dx,labs:(fd.labs||[]).concat(p.labs||[]),context:[a.raw,p.noteDraft&&p.noteDraft.text].concat((p.notes||[]).map(n=>n.text)).filter(Boolean).join('\n'),checks:p.cvc||{}});}
+/* live Cerner labs and problem-list conditions, read once per patient; the drawer is redrawn only if the chart has any */
+async function cvcLoad(p){if(CVC_FHIR[p.id])return;CVC_FHIR[p.id]={};let fd=null;try{fd=await tplFhirData(p);}catch(e){}
+  const x={labs:safFhirLabs(fd),conditions:(fd&&fd.conditions)||[]};if(!x.labs.length&&!x.conditions.length)return;CVC_FHIR[p.id]=x;if(curP()===p&&S.tab==='discharge'&&!S.view)renderMain();}
+function cvcSet(k,v){const p=curP();if(!p)return;p.cvc=p.cvc||{};if(v)p.cvc[k]=v;else delete p.cvc[k];CVC_OPEN=true;save();renderMain();}
+async function cvcCopy(){const p=curP();if(!p)return;const t=CVC.referralText(cvcResult(p),p.cvc);try{await navigator.clipboard.writeText(t);}catch(e){const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');}catch(_){}ta.remove();}toast('CVC referral note copied.');}
+function cvcCard(p){if(!window.CVC||!p)return '';cvcLoad(p);const r=cvcResult(p),c=p.cvc||{},pill=CVC.pill(r);
+  const box=(k,l)=>`<label style="display:flex;gap:6px;align-items:flex-start;margin:3px 0"><input type="checkbox" ${c[k]?'checked':''} onchange="cvcSet('${k}',this.checked)"><span>${esc(l)}</span></label>`;
+  const rows=r.matches.map(m=>`<div style="margin-bottom:6px"><span class="flag ${m.pri==='CA1'?'amb':'grn'}">${m.pri}</span> <b>${esc(m.name)}</b><div class="mut">${esc(m.why.join('; '))}${m.note?'<br>'+esc(m.note):''}</div>${m.flags.map(f=>`<div style="color:#92400e;font-size:12px">⚠ ${esc(f)}</div>`).join('')}</div>`).join('');
+  const kcc=r.hasCkd?`<label class="f" style="margin:4px 0">Kidney Care Clinic / Home Dialysis<select onchange="cvcSet('kcc',this.value)"><option value="">${r.kccFound?'Mentioned in chart: CKD excluded':'Not yet confirmed'}</option><option value="off" ${c.kcc==='off'?'selected':''}>Not on KCC or Home Dialysis (confirmed)</option><option value="on" ${c.kcc==='on'?'selected':''}>On KCC or Home Dialysis (exclude CKD)</option></select></label>`:'';
+  return `<details class="card cvc-card no-print" ${CVC_OPEN?'open':''} ontoggle="CVC_OPEN=this.open"><summary><b>CVC Eligibility Check</b>${pill?` <span class="flag ${r.priorities[0]==='CA1'?'amb':'grn'}">${pill}</span>`:''}</summary><div style="margin-top:6px">
+    ${rows||'<div class="mut">No program matched from age, problems / PMHx or A1C / fasting glucose.</div>'}${r.excluded.map(x=>`<div class="mut">✕ ${esc(x.name)}: ${esc(x.why)}</div>`).join('')}
+    <div style="margin-top:6px"><b>Suitability</b>${CVC.criteria(r).map(x=>box(x[0],x[1])).join('')}${kcc}${box('caregiver','Caregiver Program: caregiver for a person needing senior-type services')}</div>
+    <div class="actions"><button type="button" class="pri" onclick="cvcCopy()">Copy CVC Referral Note</button></div><div class="mut" style="font-size:11.5px">Screening aid after the Island Health CVC Eligibility &amp; Suitability Guide (Oct 2025). Keyword rules are unverified; confirm against the guide.</div></div></details>`;}
+(function(){const o=VIEWS.discharge;if(o)VIEWS.discharge=function(p){return o(p)+cvcCard(p);};})();
+/* ---- end CVC screening ---- */
 (function(){const o=VIEWS.discharge;if(o)VIEWS.discharge=function(p){return `<div class="discharge-cards-grid"><div class="dcfull dgbar no-print"><button type="button" class="pri" onclick="dgCopy()">📋 Copy D/C Summary Draft</button><button type="button" class="chip" onclick="dgReset()" title="Restore card order and expand all cards">Reset layout</button></div>${o(p)}</div>`;};
   const rm=renderMain;renderMain=function(){const r=rm.apply(this,arguments);try{if(S.tab==='discharge'&&!S.view)dgEnhance();}catch(e){console.error(e);}return r;};})();
 /* ---- end UMAC referral suggestion ---- */
