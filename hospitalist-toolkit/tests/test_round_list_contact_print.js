@@ -1,4 +1,4 @@
-/* node tests/test_round_list_contact_print.js - printed Patient List: the Contact column content under the patient name. SYNTHETIC people only. */
+/* node tests/test_round_list_contact_print.js - printed Patient List: the Contact column content under the room / ward phone. SYNTHETIC people only. */
 const html = require("fs").readFileSync(__dirname + "/../tools/round/index.html", "utf8");
 const line = (re) => html.match(re)[0];
 const from = html.indexOf("const PHONE_RE="), to = html.indexOf("/* ---- Family update check");
@@ -18,4 +18,5 @@ is("status without a contact renders nothing", run(pt(""), "Lives alone"), "");
 is("escaped", run(pt("<b>x</b>")).includes("&lt;b>x"), true);
 is("Contact column stays on screen, out of print", /<th class="no-print">Contact<\/th>/.test(html) && /<td class="lcon no-print">\$\{contactCell\(p\)\}<\/td>/.test(html), true);
 is("css: hidden on screen, shown in print", /\.plprint,\.plkey,\.lcprint\{display:none\}/.test(html) && /\.lcprint\{display:block!important/.test(html), true);
+is("printed under the room / ward phone, not under the name", /hdWardCell\(p\):""\}\$\{contactPrint\(p\)\}<\/div><\/td>/.test(html) && html.split("${contactPrint(p)}").length === 2, true);
 process.exit(bad ? 1 : 0);
