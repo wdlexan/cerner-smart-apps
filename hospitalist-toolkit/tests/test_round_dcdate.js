@@ -35,6 +35,10 @@ assert.strictEqual(D.dcAuto(q), false); assert.strictEqual(q.discharge.edd, "202
 // badge + input
 assert.strictEqual(D.dcBadge(mk()), "");
 assert(/>DC Dec 23</.test(D.dcBadge(mk({ discharge: { edd: "2026-12-23" } }))));
+// colour: today red, tomorrow orange, later gray, overdue red only while still admitted (T is today)
+{ const day = (n) => { const d = new Date(T + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+  const tone = (n, status) => (D.dcBadge(mk({ status, discharge: { edd: day(n) } })).match(/dc-(today|tmrw)/) || ["", "gray"])[1];
+  assert.deepStrictEqual([tone(0, "active"), tone(1, "active"), tone(2, "active"), tone(9, "active"), tone(-1, "active"), tone(-1, "discharged")], ["today", "tmrw", "gray", "gray", "today", "gray"]); }
 assert(/type="date"[^>]*value="2026-12-23"/.test(D.dcInput(mk({ discharge: { edd: "2026-12-23" } }))));
 // persistence: JSON round trip (localStorage, export / import, Drive file) keeps every field; a patient with no date still loads
 const rt = JSON.parse(JSON.stringify({ patients: [p, q, mk()] })); assert.strictEqual(rt.patients[0].discharge.edd, "2026-12-30"); assert.strictEqual(rt.patients[0].discharge.eddManual, true);
