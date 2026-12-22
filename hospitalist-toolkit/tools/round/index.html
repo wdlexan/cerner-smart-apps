@@ -333,7 +333,7 @@ body.ap-on #pearlStrip,body.ap-on .tplbar .tplpill,body.ap-on .tplbar .cihi-hint
 <script src="../../js/lab-reference.js?v=20261219n"></script>
 <script src="../../js/bcx-stewardship.js?v=20261206c"></script>
 <script src="../../js/elos.js?v=20261204g"></script>
-<script src="../../js/cvc-screen.js?v=20261222a"></script>
+<script src="../../js/cvc-screen.js?v=20261222r"></script>
 <script src="../../js/med-search.js?v=20261222b"></script>
 <script src="../../js/patient-visuals.js?v=20261212o"></script>
 <script src="../../js/acuity-matrix.js?v=20261204s"></script>
@@ -346,7 +346,7 @@ body.ap-on #pearlStrip,body.ap-on .tplbar .tplpill,body.ap-on .tplbar .cihi-hint
 <script src="../../js/med-extract.js?v=20261222p"></script>
 <script src="../../js/one-page-summary.js?v=20261220e"></script>
 <script src="../../js/discharge-barriers.js?v=20261202h"></script>
-<script src="../../js/followup-needed.js?v=20261211a"></script>
+<script src="../../js/followup-needed.js?v=20261222r"></script>
 <script src="../../js/vitals-parser.js?v=20261220z"></script>
 <script src="../../js/plan-gap.js?v=20261220n"></script>
 <script src="../../js/lab-lookback.js?v=20261217a"></script>
@@ -2121,7 +2121,7 @@ function notesProblems(text){const out=[];let cur=null;
     if(m||h){flush();cur={text:(m||h)[1],plan:m&&m[2].trim()&&!/\[_+\]/.test(m[2])?[m[2].trim()]:[]};return;}
     if(!cur)return;const t=l.trim();
     if(!t||/^(?:S|O|A\/P|Pending|To do)\s*:/i.test(t)||/^(?:hospital day|most\b|dispo)/i.test(t)){flush();return;}
-    if(/\[_+\]/.test(t)||tplStaticLine(t)||/^[-•*]?\s*\[ \]/.test(t))return;cur.plan.push(t.replace(/^[-•*]\s*/,'').replace(/\s*\[Stop Date: ___ \| Day _\/_\]/g,''));});flush();
+    if(/\[_+\]/.test(t)||tplStaticLine(t)||(window.CVC&&CVC.isVcare(t))||/^[-•*]?\s*\[ \]/.test(t))return;cur.plan.push(t.replace(/^[-•*]\s*/,'').replace(/\s*\[Stop Date: ___ \| Day _\/_\]/g,''));});flush();
   if(out.length||typeof parseNote!=='function')return out;
   try{return parseNote(text).problems.filter(x=>x&&x.text&&!/^(?:yesterday|plan\b|pending|to do|hospital day|dispo)/i.test(x.text)).map(x=>({text:x.text,plan:cleanProbPlan(x.plan)}));}catch(e){return [];}}
 const PROB_ABBR=[[/\b(?:aki|arf)\b/g,'kidney injury'],[/\b(?:chf|hf|hfref|hfpef)\b/g,'heart failure'],[/\b(?:cap|hap|vap)\b/g,'pneumonia'],[/\buti\b/g,'urinary tract infection'],[/\b(?:htn)\b/g,'hypertension'],[/\b(?:t2dm|t1dm|dm2|dm)\b/g,'diabetes'],[/\b(?:afib|a fib|af)\b/g,'atrial fibrillation'],[/\bckd\b/g,'chronic kidney disease'],[/\bcopd\b/g,'chronic obstructive pulmonary disease'],[/\bgib\b/g,'gi bleed'],[/\bdvt\b/g,'deep vein thrombosis'],[/\b(?:ards)\b/g,'respiratory distress']];
@@ -2283,12 +2283,12 @@ function addSuggestion(kind,ci,ii){const c=COND.find(x=>x.id===ci);if(!c)return;
   if(kind==='pt'){addItem('discharge.ptWatch',{text:c.pt[ii]});}
   if(kind==='fu'){const f=c.fu[ii];addItem('discharge.followup',{type:f[0],what:f[1],when:f[2]});}
   toast('Added.');}
-function addNote(){const p=curP();const d=p.noteDraft;if(window.SOAP)d.text=SOAP.prune(d.text);if(!d.text.trim()){toast('Write the note first.');return;}try{noteGasToLabs(p,d.text,d.date||todayStr());}catch(e){}try{lbScan('saved',d.text);setTimeout(()=>lbScan('probs',lbProbText(curP())),600);}catch(e){}clearTimeout(ntT);const ntN=syncPrefixTests(p,d.text,'note'),ntNames=syncPrefixTests.last.slice();if(ntN)setTimeout(()=>toast('Added to Tests to review: '+ntNames.join(', ')),400);clearTimeout(cxT);try{cxCheck(p.id+'|draft',d.text,true);}catch(e){}delete cxSeen[p.id+'|draft'];
+function addNote(){const p=curP();const d=p.noteDraft;if(window.SOAP)d.text=SOAP.prune(d.text);if(noteBlank(d.text)){toast('Write the note first.');return;}try{noteGasToLabs(p,d.text,d.date||todayStr());}catch(e){}try{lbScan('saved',d.text);setTimeout(()=>lbScan('probs',lbProbText(curP())),600);}catch(e){}clearTimeout(ntT);const ntN=syncPrefixTests(p,d.text,'note'),ntNames=syncPrefixTests.last.slice();if(ntN)setTimeout(()=>toast('Added to Tests to review: '+ntNames.join(', ')),400);clearTimeout(cxT);try{cxCheck(p.id+'|draft',d.text,true);}catch(e){}delete cxSeen[p.id+'|draft'];
   const ei=d.editId?p.notes.findIndex(n=>n.id===d.editId):-1;
   if(ei>=0)Object.assign(p.notes[ei],{date:d.date||p.notes[ei].date,text:d.text,course:d.course,edited:Date.now()});else p.notes.push({id:uid(),date:d.date||todayStr(),text:d.text,course:d.course});
   const mm=[applyMOST(p,d.text),applyVTE(p,d.text)].filter(Boolean).join('; ');p.noteDraft={date:todayStr(),text:'',course:''};const lc=scanLines(p);const sp=p.autoProb!==false?syncProblemsFromNotes(p):null;save();renderMain();try{safetyCheck(p);}catch(e){}const f=testsInNotes(p).length;toast((ei>=0?'Note updated':'Note saved')+(sp&&sp.changed?' — Problems: '+probSyncText(sp):'')+(mm?' — '+mm:'')+(lc.length?' — Lines: '+lc.join(', '):'')+(()=>{const cs=consultSuggestions(p).filter(x=>!x.have);return cs.length?' — Suggested consult: '+cs.map(x=>x.svc).join(', ')+' (see top of this tab)':'';})()+(f?' — '+f+' ordered test'+(f>1?'s':'')+' found: add them on Tests to review.':'.'));}
 function editNote(i){const p=curP();const n=p.notes[i];if(!n)return;if(!n.id)n.id=uid();
-  if(p.noteDraft.text.trim()&&p.noteDraft.editId!==n.id&&!confirmArm('editnote')){toast('Today’s note has unsaved text — press Edit again to replace it with this note.');return;}
+  if(!noteBlank(p.noteDraft.text)&&p.noteDraft.editId!==n.id&&!confirmArm('editnote')){toast('Today’s note has unsaved text — press Edit again to replace it with this note.');return;}
   p.noteDraft={date:n.date,text:n.text,course:n.course||'',editId:n.id};save();renderMain();
   const t=document.querySelector('[data-b="noteDraft.text"]');if(t){t.scrollIntoView({block:'center'});t.focus();}}
 function cancelEdit(){const p=curP();p.noteDraft={date:todayStr(),text:'',course:''};save();renderMain();toast('Edit cancelled — the saved note is unchanged.');}
@@ -2337,7 +2337,7 @@ function draftFromLast(force){const p=curP();const d=p.noteDraft;const last=[...
   if(d.text.trim()&&d.autoText!==d.text&&!confirmArm('predict')){toast('Today’s note has text — press again to replace it with a draft from the last note.');return;}
   d.text=predictNote(p,last,d.date||todayStr());d.autoFrom=last.id;d.autoText=d.text;save();renderMain();toast('Drafted from the '+fmt(last.date)+' note — edit before saving.');}
 /* open the Notes tab on a new day with an empty draft: pre-fill it from the most recent earlier note (once) */
-function autoDraft(p){const d=p.noteDraft;if(d.editId||d.text.trim())return;const t=todayStr();if(!d.date||d.date<t)d.date=t;
+function autoDraft(p){const d=p.noteDraft;if(d.editId||!noteBlank(d.text))return;const t=todayStr();if(!d.date||d.date<t)d.date=t;
   const last=[...p.notes].filter(n=>n.date<d.date).sort((a,b)=>a.date<b.date?1:-1)[0];if(!last||d.autoFrom===last.id||p.notes.some(n=>n.date===d.date))return;
   d.text=predictNote(p,last,d.date);d.autoFrom=last.id;d.autoText=d.text;save();}
 function soapTemplate(){const p=curP();const hd=p.admitDate?diff(p.admitDate,p.noteDraft.date||todayStr())+1:'';
@@ -2704,7 +2704,7 @@ basics(p){const b='basics.';
      <label class="f">Family physician<textarea data-b="basics.fp" rows="2" placeholder="Dr. name / none (unattached)">${esc(p.basics.fp)}</textarea></label>
      <label class="f">Consultants following<textarea data-b="basics.consultants" rows="2" placeholder="e.g. Cardiology, Ortho">${esc(p.basics.consultants)}</textarea></label></div>`);
 },
-notes(p){autoDraft(p);famCarry(p);const d=p.noteDraft;const sorted=p.notes.map((n,i)=>({n,i})).sort((a,b)=>a.n.date<b.n.date?1:-1);
+notes(p){autoDraft(p);famCarry(p);cvcDaily(p);const d=p.noteDraft;const sorted=p.notes.map((n,i)=>({n,i})).sort((a,b)=>a.n.date<b.n.date?1:-1);
   return consultSuggestBox(p)+vsPhysioBox(p)+sec('Today’s note'+neBtn(p),`<div id="neCard" class="${neMin(p)?'ne-min':''}"><div class="phead ne-hide"><label class="mut">Date ${B('noteDraft.date',d.date,'','date')}</label><button type="button" class="sm" id="notePopBtn" onclick="notePopOut()" title="Open this Daily Note in its own window, half the screen wide, kept in sync with this page" aria-label="Pop out the Daily Note in a half-width window">⧉ Pop out</button><button class="sm" onclick="soapTemplate()">Insert SOAP + problem list</button><button class="sm" onclick="soapAdd()" title="Add missing S: / O: / A: / P: lines under every # Problem heading (Alt+S). Filled text is never changed.">+ SOAP</button><button class="sm" onclick="hdQuick()" title="Reads the clipboard: a Heidi dictation is cleaned and merged into today's note straight away (with Undo and Review Diff). If the clipboard is blocked or empty, the paste window opens instead.">🎙 Paste Heidi</button><button class="sm" onclick="soapCopy()" title="Copy the note with empty SOAP lines removed">📋 Copy note</button><button class="sm" onclick="dtoOpen()" title="Cognitive debiasing check: fresh-eyes re-frame, discordant findings, must-not-miss mimics, actions">⏸ Diagnostic Time-Out</button><span class="dtoTb">${dtoBadge(p)}</span><details class="ddm actmenu no-print" id="neMore"><summary title="Less-used drafting, cleanup and insert actions">More ▾</summary><div class="ddp"><button class="sm" onclick="soapClean()" title="Remove empty S/O/A/P lines (and fully empty SOAP blocks). Also happens automatically on save, copy and export.">Clean Empty SOAP</button><button class="sm" onclick="draftFromLast()" title="Draft today's note from the last saved note: yesterday's numbers with today's labs, yesterday's plan as things to check">✨ Draft from last note</button><button class="sm" onclick="carryForward()">Copy last note forward</button><button class="sm" onclick="insert24h()" title="Prepends an Overnight / 24h Changes summary: new fever, Hb drop, Cr rise, new O2, medication changes">Insert 24h Changes</button><button class="sm" onclick="examOpen()" title="Open the Physical Exam tab for this patient; Insert into Daily Note brings the exam back here (Alt+P)">🩺 Exam</button><button class="sm" onclick="genSignout()" title="Drafts If / Then contingencies from the problems, labs and Watch for list and copies the hand-off block">Generate Sign-Out</button></div></details>${famBox(p)}${p.watch.length?`<button class="sm" onclick="watchToNote()" title="Add the Watch for items (${p.watch.length}) to this note">+ Watch-for list (${p.watch.length})</button>`:''}</div>
       ${d.autoFrom&&d.text===d.autoText?'<div class="mut ne-hide" style="margin-top:6px;font-size:12.5px">✨ Drafted from the last note — yesterday\'s numbers carried forward (→ __ = today\'s value to fill in), yesterday\'s plan as things to check. Edit every line before saving.</div>':''}${tplBar(p)}${vsStrip(p)}<textarea class="ne-hide" data-b="noteDraft.text" rows="14" style="margin-top:6px" placeholder="S / O / A&P …">${esc(d.text)}</textarea><div id="tsWrap">${tsPanel(p)}</div><div id="txWrap">${window.TX?txPanel(p):''}</div>
       <label class="f ne-hide" style="margin-top:6px">One line for the hospital course (used in handover and discharge summary)${B('noteDraft.course',d.course,'e.g. Febrile overnight; switched ceftriaxone → pip-tazo; CT shows small effusion','text','','style="width:100%"')}</label>
@@ -4191,12 +4191,12 @@ function dischargeText(p){const d=p.discharge,b=p.basics,dc=d.edd||todayStr(),o=
   (p.consults||[]).forEach(c=>{if(!c||!c.followup)return;const sv=String(c.service||'').toLowerCase();if(d.followup.some(x=>String(x.what||'').toLowerCase().includes(sv)))return;fu.push(`Specialist: ${c.service}${c.consultant?' ('+c.consultant+')':''} — ${c.followup}`);});
   p.abx.forEach(a=>{const i=abxInfo(a,dc);if(i&&i.left>0)fu.push(`Complete ${a.drug} — last dose ${i.last}`);});
   if(window.FU)FU.lines(fuEff(p).text).forEach(l=>fu.push(l));
+  const vc=!!(window.CVC&&p.cvc&&p.cvc.vcare);if(vc)o.push('- '+CVC.VCARE);
   if(window.PT&&PT.fallRisk(p).on)fu.push(PT.FALL_DISCHARGE);
-  const fuI=fu.map(t=>({text:t}));
+  const fuI=fu.filter(t=>!(vc&&CVC.isVcare(t))).map(t=>({text:t}));
   if(pe.length)fuI.push({text:'Family physician: review the pending results listed above',kind:'gp'});
   if(b.fp)fuI.unshift({text:`Family physician: ${b.fp}`,kind:'gp'});
-  o.push(...(window.FU&&fuI.length?FU.format(fuI):fuI.length?fuI.map(x=>'- '+x.text):['- None documented']));
-  if(!fuI.length)o.push('- None documented');
+  o.push(...(window.FU&&fuI.length?FU.format(fuI):fuI.length?fuI.map(x=>'- '+x.text):vc?[]:['- None documented']));
   H('Watch out for (seek medical attention)');
   if(d.ptWatch.length)o.push(...d.ptWatch.map(x=>'- '+x.text));
   else{const cs=detectConds(p);if(cs.length){cs.forEach(c=>c.pt.forEach(t=>o.push('- '+t)));}else o.push('- None documented');}
@@ -5672,6 +5672,7 @@ function dgDraft(p){const o=[],pl=((p.admission&&p.admission.problems)||[]).filt
   const fu=[];try{if(window.FU){fuEff(p).text.split('\n').forEach(l=>{const t=l.trim();if(t&&!/^[^-•*\s][^\n]*:\s*$/.test(t))fu.push('- '+t.replace(/^[-•*]\s*/,''));});}}catch(e){}
   (p.pending||[]).forEach(x=>{if(x&&(x.test||'').trim()&&!/^(?:Reviewed)$/.test(x.status||''))fu.push('- Pending test: '+x.test.trim());});
   {const hl=window.RW?RW.heldReassessLine(p,{now:(p.discharge&&p.discharge.edd)||todayStr()}):'';if(hl)o.push('',hl);}
+  if(window.CVC&&p.cvc&&p.cvc.vcare){for(let i=fu.length-1;i>=0;i--)if(CVC.isVcare(fu[i]))fu.splice(i,1);fu.unshift('- '+CVC.VCARE);}
   o.push('','Pending follow-ups:',...(fu.length?fu.filter((l,i)=>fu.indexOf(l)===i):['- [__]']));
   const cc=window.CCD?CCD.format(p.ccDoctors):'';o.push('',cc||'CC: [__]');return o.join('\n');}
 async function dgCopy(){const p=curP();if(!p)return;const t=dgDraft(p);try{await navigator.clipboard.writeText(t);}catch(e){const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');}catch(_){}ta.remove();}toast('D/C summary draft copied.');}
@@ -5816,7 +5817,7 @@ function cvcResult(p){const fd=CVC_FHIR[p.id]||{},a=p.admission||{};
 /* live Cerner labs and problem-list conditions, read once per patient; the drawer is redrawn only if the chart has any */
 async function cvcLoad(p){if(CVC_FHIR[p.id])return;CVC_FHIR[p.id]={};let fd=null;try{fd=await tplFhirData(p);}catch(e){}
   const x={labs:safFhirLabs(fd),conditions:(fd&&fd.conditions)||[]};if(!x.labs.length&&!x.conditions.length)return;CVC_FHIR[p.id]=x;if(curP()===p&&S.tab==='discharge'&&!S.view)renderMain();}
-function cvcSet(k,v){const p=curP();if(!p)return;p.cvc=p.cvc||{};if(v)p.cvc[k]=v;else delete p.cvc[k];CVC_OPEN=true;save();renderMain();}
+function cvcSet(k,v){const p=curP();if(!p)return;p.cvc=p.cvc||{};if(v)p.cvc[k]=v;else if(k==='vcare')p.cvc[k]=false;else delete p.cvc[k];if(k==='vcare')cvcNoteToggle(p,v);CVC_OPEN=true;save();renderMain();}
 async function cvcCopy(){const p=curP();if(!p)return;const t=CVC.referralText(cvcResult(p),p.cvc);try{await navigator.clipboard.writeText(t);}catch(e){const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');}catch(_){}ta.remove();}toast('CVC referral note copied.');}
 function cvcCard(p){if(!window.CVC||!p)return '';cvcLoad(p);const r=cvcResult(p),c=p.cvc||{},pill=CVC.pill(r);
   const box=(k,l)=>`<label style="display:flex;gap:6px;align-items:flex-start;margin:3px 0"><input type="checkbox" ${c[k]?'checked':''} onchange="cvcSet('${k}',this.checked)"><span>${esc(l)}</span></label>`;
@@ -5824,8 +5825,18 @@ function cvcCard(p){if(!window.CVC||!p)return '';cvcLoad(p);const r=cvcResult(p)
   const kcc=r.hasCkd?`<label class="f" style="margin:4px 0">Kidney Care Clinic / Home Dialysis<select onchange="cvcSet('kcc',this.value)"><option value="">${r.kccFound?'Mentioned in chart: CKD excluded':'Not yet confirmed'}</option><option value="off" ${c.kcc==='off'?'selected':''}>Not on KCC or Home Dialysis (confirmed)</option><option value="on" ${c.kcc==='on'?'selected':''}>On KCC or Home Dialysis (exclude CKD)</option></select></label>`:'';
   return `<details class="card cvc-card dcfull no-print" ${CVC_OPEN?'open':''} ontoggle="CVC_OPEN=this.open"><summary><b>CVC Eligibility Check</b>${pill?` <span class="flag ${r.priorities[0]==='CA1'?'amb':'grn'}">${pill}</span>`:''}</summary><div style="margin-top:6px">
     ${rows||'<div class="mut">No program matched from age, problems / PMHx or A1C / fasting glucose.</div>'}${r.excluded.map(x=>`<div class="mut">✕ ${esc(x.name)}: ${esc(x.why)}</div>`).join('')}
-    <div style="margin-top:6px"><b>Suitability</b>${CVC.criteria(r).map(x=>box(x[0],x[1])).join('')}${kcc}${box('caregiver','Caregiver Program: caregiver for a person needing senior-type services')}</div>
+    <div style="margin-top:6px"><b>Suitability</b>${CVC.criteria(r).map(x=>box(x[0],x[1])).join('')}${kcc}${box('caregiver','Caregiver Program: caregiver for a person needing senior-type services')}${box('vcare',CVC.VCARE)}</div>
     <div class="actions"><button type="button" class="pri" onclick="cvcCopy()">Copy CVC Referral Note</button></div><div class="mut" style="font-size:11.5px">Screening aid after the Island Health CVC Eligibility &amp; Suitability Guide (Oct 2025). Keyword rules are unverified; confirm against the guide.</div></div></details>`;}
+/* The vcare tick in the Daily note. p.cvc.vcare: true = include, false = was unticked (remove), unset = never touched, so a hand-typed line is left alone.
+   Past days' saved notes are never changed. */
+const noteBlank=t=>window.CVC?CVC.isBlank(t):!String(t||'').trim();
+function cvcDaily(p){const d=p.noteDraft,v=p.cvc&&p.cvc.vcare,t=todayStr();if(!window.CVC||!d||v===undefined||(d.editId&&d.date!==t))return;
+  const saved=!d.editId&&CVC.isBlank(d.text)&&p.notes.some(n=>n.date===t&&CVC.hasVcare(n.text));   // already in today's saved note: do not start a new draft with it
+  const nv=CVC.withVcare(d.text,v&&!saved);if(nv===d.text)return;
+  const auto=d.autoText&&d.text===d.autoText;if(CVC.isBlank(d.text))d.date=t;d.text=nv;if(auto)d.autoText=nv;save();}
+function cvcNoteToggle(p,on){const t=todayStr();p.noteDraft=p.noteDraft||{date:t,text:'',course:''};
+  p.notes.filter(n=>n.date===t).forEach(n=>{const nv=CVC.withVcare(n.text,on);if(nv!==n.text){n.text=nv;n.edited=Date.now();}});
+  cvcDaily(p);}
 /* ---- end CVC screening ---- */
 (function(){const o=VIEWS.discharge;if(o)VIEWS.discharge=function(p){return `<div class="discharge-cards-grid"><div class="dcfull dgbar no-print"><button type="button" class="pri" onclick="dgCopy()">📋 Copy D/C Summary Draft</button><button type="button" class="chip" onclick="dgReset()" title="Restore card order and expand all cards">Reset layout</button></div>${o(p)}</div>`;};
   const rm=renderMain;renderMain=function(){const r=rm.apply(this,arguments);try{if(S.tab==='discharge'&&!S.view)dgEnhance();}catch(e){console.error(e);}return r;};})();
