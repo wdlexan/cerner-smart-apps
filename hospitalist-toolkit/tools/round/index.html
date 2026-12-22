@@ -3492,10 +3492,11 @@ function listAddTask(pid,el){const v=(el.value||'').trim();if(!v)return;const p=
 /* key meds for the list: antibiotic countdown + insulin, anticoagulant, opioid, benzo, antipsychotic, steroid (not stopped) */
 function abbrIVF(t){return String(t||'').replace(/normal saline|sodium chloride 0\.9\s*%|0\.9\s*%\s*(?:sodium chloride|nacl)/ig,'NS').replace(/ringer'?s lactate|lactated ringer'?s/ig,'RL').replace(/\s*\((?:NS|RL)\s*([\d.]+\s*m?L)\)/i,' $1').replace(/\s*\((?:NS|RL)\)/i,'').replace(/\s+/g,' ').trim();}
 /* "Key Meds" (Patient List column). m.isKeyMed: true = always shown, false = always hidden, undefined = automatic (kmAuto). The star on the Medications tab and the × in the list only set this flag
+   Inpatient meds only: Home meds have no star, are never key meds, and any old flag on one is ignored.
    (p.abx[i].isKeyMed for a tracked antibiotic); the stored medication text is never changed. True pins also go into the End-of-Week Handover. */
 function keyMedText(m){const nm=String(m.name||'').replace(/\s*\(.*?\)\s*/g,' ').replace(/\s+/g,' ').trim(),fr=String(m.freq||'').trim();
   return [nm,m.dose,m.route,fr,m.prn&&!/\bPRN\b/i.test(fr)?'PRN':''].map(x=>String(x||'').trim()).filter(Boolean).join(' ');}
-function pinnedMeds(p){return ((p&&p.admission&&p.admission.meds)||[]).filter(m=>m&&m.isKeyMed===true&&m.name);}
+function pinnedMeds(p){return ((p&&p.admission&&p.admission.meds)||[]).filter(m=>m&&m.isKeyMed===true&&m.name&&!isHomeG(m.group));}
 /* display clean-up only: manufacturer prefix, dosage-form words, "= 1 tab" */
 const KM_MFR=/\b(?:apo|teva|pms|novo|jamp|mylan|sandoz|mint|taro|auro|mar|act|riva|sanis|ran|nat|pro|dom|phl|accel|nra|marcan|ratio|priva|zym|nu|gd|ag)-(?=[a-z])/gi;
 const KM_EQUIV=/=\s*[\d.,\/ ]+\s*(?:tabs?|tablets?|caps?|capsules?|caplets?|mL|puffs?|vials?|syringes?|pens?|patch(?:es)?|supp\w*|packets?|drops?|amp\w*)\b\.?/gi;
@@ -3532,33 +3533,32 @@ function kmAuto(m){if(/^Stopped|^Held/.test(m.dc||'')||/discontinu/i.test(m.grou
   if(has('Benzodiazepine'))return ['Benzo',true];
   if(has('Antipsychotic'))return ['Antipsych',false];
   return null;}
-const kmMeds=p=>((p&&p.admission&&p.admission.meds)||[]).filter(m=>m&&m.name&&!NOTMED.test(m.name));
+const kmMeds=p=>((p&&p.admission&&p.admission.meds)||[]).filter(m=>m&&m.name&&!NOTMED.test(m.name)&&!isHomeG(m.group));
 const kmAbxMatch=(a,m)=>{const hit=ABX.find(x=>x[0]===a.drug||x[1].test(a.drug||''));return hit?hit[1].test(m.name||''):String(m.name||'').toLowerCase().includes(String(a.drug||'').split(/\s/)[0].toLowerCase()||'\u0000');};
 const kmAbxKey=(p,a)=>{const m=kmMeds(p).find(x=>kmAbxMatch(a,x));return m?kmKey(m):kmName(a.drug).toLowerCase();};
 function keyMeds(p){const out=[],groups=new Map(),held=m=>!!(window.MC&&MC.isHeld(m));
   kmMeds(p).forEach(m=>{const k=kmKey(m);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(m);});
   const over=ms=>ms.some(m=>m.isKeyMed===true)?true:ms.some(m=>m.isKeyMed===false)?false:undefined;
-  /* one drug on both lists: the hospital order wins over the home entry */
-  const prefer=ms=>{const i=ms.filter(m=>!isHomeG(m.group));return i.length?i:ms;};
   const done=new Set();
   (p.abx||[]).forEach(a=>{const i=abxInfo(a);if(i&&i.left<0)return;const k=kmAbxKey(p,a),ms=groups.get(k)||[],o=over(ms);done.add(k);
     if(a.isKeyMed===false||(o===false&&a.isKeyMed!==true))return;
-    const m=prefer(ms.filter(x=>x.dc!=='Stopped'))[0],day=i?` d${i.day}/${a.days}`:'';
+    const m=ms.filter(x=>x.dc!=='Stopped')[0],day=i?` d${i.day}/${a.days}`:'';
     const txt=m?kmPretty(Object.assign({},m,{route:a.route||m.route})):[kmName(a.drug),a.route].filter(Boolean).join(' ');
     out.push({key:k,cls:'Abx',red:false,txt:txt+day,full:(m?keyMedText(m):a.drug)+day,held:!!m&&held(m)});});
   groups.forEach((ms,k)=>{if(done.has(k))return;const o=over(ms);if(o===false)return;
-    const show=o===true?prefer(ms.some(m=>!isHomeG(m.group))?ms:ms.filter(m=>m.isKeyMed===true)):prefer(ms.filter(m=>kmAuto(m)));
+    const show=o===true?ms:ms.filter(m=>kmAuto(m));
     const seen=new Set();show.forEach(m=>{const txt=kmPretty(m);if(seen.has(txt))return;seen.add(txt);const c=kmAuto(m)||['',false];
       out.push({key:k,cls:c[0],red:c[1],txt,full:keyMedText(m),held:held(m)});});});
   const rank=e=>{const n=['Abx','Anticoag','Insulin','Steroid','Loop','Rate','IV','Opioid','Benzo','Antipsych'].indexOf(e.cls);return n<0?99:n;};
   return out.sort((x,y)=>rank(x)-rank(y));}
 const kmArg=k=>encodeURIComponent(k).replace(/'/g,'%27');
 function keyMedPills(p){return keyMeds(p).map(e=>`<div class="kmrow"><span class="kmpill${e.held?' held':''}" title="${esc(e.full+(e.held?' (held)':''))}">${e.cls?`<span class="badge ${e.red?'red':''}">${esc(e.cls)}</span> `:''}${esc(trunc(e.txt,48))}${e.held?' · held':''}</span><button type="button" class="kmx no-print" title="Hide from Key Meds (stays on the medication list)" aria-label="Hide ${esc(e.txt)} from Key Meds" onclick="event.stopPropagation();keyMedSet('${p.id}','${kmArg(e.key)}',false)">×</button></div>`).join('');}
-/* v: true = pin, false = hide, null = back to automatic. Applies to the home and hospital entries of the same drug. */
+/* v: true = pin, false = hide, null = back to automatic. Applies to the hospital entries of the same drug, never the Home ones. */
 function keyMedSet(pid,key,v){const p=S.patients.find(x=>x.id===pid);if(!p)return;const k=decodeURIComponent(key);
   const hit=kmMeds(p).filter(m=>kmKey(m)===k).concat((p.abx||[]).filter(a=>kmAbxKey(p,a)===k));
   hit.forEach(x=>{if(typeof v==='boolean')x.isKeyMed=v;else delete x.isKeyMed;});save();renderMain();}
-function keyMedStar(p,m,i,shown){const on=shown.has(kmKey(m)),man=typeof m.isKeyMed==='boolean';
+function keyMedStar(p,m,i,shown){if(isHomeG(m.group))return '<span class="kmstar" style="display:inline-block;visibility:hidden" aria-hidden="true">☆</span>';   /* same-width spacer keeps rows aligned */
+  const on=shown.has(kmKey(m)),man=typeof m.isKeyMed==='boolean';
   return `<button type="button" class="kmstar${on?' on':''}" aria-pressed="${on}" title="${on?'In Key Meds':'Not in Key Meds'} (${man?'set by you':'automatic'}). Click to ${on?'hide':'pin'}." aria-label="${on?'Hide':'Pin'} ${esc(m.name)} ${on?'from':'to'} Key Meds" onclick="keyMedSet('${p.id}','${kmArg(kmKey(m))}',${!on})">${on?'★':'☆'}</button>`;}
 function keyMedHiddenBar(p){const h=new Map();kmMeds(p).filter(m=>m.isKeyMed===false).forEach(m=>h.set(kmKey(m),kmName(m.name)||m.name));
   (p.abx||[]).filter(a=>a.isKeyMed===false).forEach(a=>h.set(kmAbxKey(p,a),kmName(a.drug)||a.drug));

@@ -23,7 +23,7 @@ const auto=P([med('Apo-Atorvastatin 10 mg oral tablet',{dose:'10 mg'}),med('ferr
 eq(ctx.keyMeds(auto).map(e=>e.cls),['Anticoag','Insulin','Steroid','Loop','Rate','IV'],'auto categories only');
 // overrides
 const p=P([med('Apo-Atorvastatin 10 mg oral tablet',{dose:'10 mg = 1 tab',isKeyMed:true}),med('apixaban',{dose:'5 mg',isKeyMed:false}),med('apixaban',{dose:'5 mg',group:'Home'}),med('warfarin',{dose:'2 mg',dc:'Held',isKeyMed:true})]);
-eq(txt(p).sort(),['atorvastatin 10 mg PO','warfarin 2 mg'],'pin shows, hide wins over auto on both lists');
+eq(txt(p).sort(),['atorvastatin 10 mg PO','warfarin 2 mg'],'pin shows, hide wins over auto');
 const h=ctx.keyMedPills(p);eq((h.match(/class="kmpill/g)||[]).length,2,'2 pills');eq(/kmpill held/.test(h)&&/warfarin 2 mg · held/.test(h),true,'held styled');eq((h.match(/class="kmx/g)||[]).length,2,'× on each');
 eq(p.admission.meds[0].name,'Apo-Atorvastatin 10 mg oral tablet','stored text untouched');
 // antibiotics: day count, one pill, hideable
@@ -32,6 +32,12 @@ eq(txt(ab),['Abx: cefTRIAXone 2 g IV d2/7'],'abx day count, not duplicated');
 ctx.S={patients:[ab]};ctx.save=()=>{};ctx.renderMain=()=>{};ctx.keyMedSet('x',ctx.keyMeds(ab)[0].key,false);
 eq([txt(ab),ab.abx[0].isKeyMed,ab.admission.meds.length],[[],false,1],'× hides, nothing deleted');
 ctx.keyMedSet('x','ceftriaxone',null);eq(txt(ab).length,1,'back to automatic');
+// Home meds: no star, never a key med (even with an old pin), untouched by the star / ×
+const hm=P([med('warfarin',{dose:'2 mg',group:'Home',isKeyMed:true}),med('apixaban',{dose:'5 mg',group:'Home',prn:true}),med('furosemide',{dose:'40 mg'})]);
+eq([txt(hm),ctx.pinnedMeds(hm)],[['Loop: furosemide 40 mg'],[]],'home meds never listed or handed over');
+eq(/<button|onclick/.test(ctx.keyMedStar(hm,hm.admission.meds[0],0,new Set(['warfarin']))),false,'no star button on home meds');
+ctx.S={patients:[hm]};ctx.keyMedSet('x','apixaban',true);eq(hm.admission.meds[1].isKeyMed,undefined,'home med cannot be pinned');
+eq(/<button/.test(ctx.keyMedStar(hm,med('furosemide',{prn:true}),2,new Set())),true,'inpatient PRN keeps the star');
 // wiring
 eq(/<td class="mkc">\$\{keyMedStar\(p,m,i,kmShown\)\}<\/td>/.test(s),true,'star left of each row');
 eq(/<td class="lmed">\$\{keyMedPills\(p\)\|\|/.test(s)&&/<th>Key Meds<\/th>/.test(s),true,'Key Meds column');
