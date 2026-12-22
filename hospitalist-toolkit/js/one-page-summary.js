@@ -1,9 +1,9 @@
 /* One-Page Summary tab logic (classic script, no DOM): window.OPS + module.exports.
-   Turns already-extracted notebook data into 5 plain-text topic sections and keeps the per-card collapsed state
+   Turns already-extracted notebook data into 5 plain-text topic sections (Problems first) and keeps the per-card collapsed state
    on the patient (p.summaryCollapsed = {meds:true,...}). The UI wiring is in tools/round/index.html (VIEWS.summary). */
 (function (root) {
-  const KEYS = ['meds', 'labs', 'imaging', 'problems', 'pmhx'];
-  const TITLES = { meds: 'Medications', labs: 'Latest Labs', imaging: 'Imaging', problems: 'Problems', pmhx: 'PMHx' };
+  const KEYS = ['problems', 'meds', 'labs', 'imaging', 'pmhx'];
+  const TITLES = { meds: 'Inpatient Medications', labs: 'Latest Labs', imaging: 'Imaging', problems: 'Problems', pmhx: 'PMHx' };
   const MAX = { meds: 30, labs: 24, imaging: 6, problems: 15, pmhx: 20 };
   /* plain text only: no markdown symbols */
   const plain = (s) => String(s == null ? '' : s).replace(/[`*#]/g, '').replace(/\s+/g, ' ').trim();
