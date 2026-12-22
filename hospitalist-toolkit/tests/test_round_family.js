@@ -5,13 +5,14 @@ let TODAY='2026-12-03';const dn=s=>Math.floor(Date.parse(s+'T00:00:00Z')/864e5);
 const env={todayStr:()=>TODAY,diff:(x,y)=>(x&&y)?dn(y)-dn(x):null,S:{patients:[]},save(){},esc:s=>String(s),fmt:s=>s,toast(){},curP:()=>null,renderMain(){},
   contactItems:p=>p.contacts||[]};
 const F=new Function(...Object.keys(env),code+';return {famSync,famSet,famCarry,famStrip,famNok};')(...Object.values(env));
-const P=o=>Object.assign({status:'active',admitDate:'2026-11-30',tasks:[],noteDraft:{date:TODAY,text:'S: ok',course:''},contacts:[{who:'Smith, Mark (Spouse)',phone:'250-555-0199',role:''}]},o);
+const P=o=>Object.assign({status:'active',famFreq:2,admitDate:'2026-11-30',tasks:[],noteDraft:{date:TODAY,text:'S: ok',course:''},contacts:[{who:'Smith, Mark (Spouse)',phone:'250-555-0199',role:''}]},o);
 let p=P(),fam=()=>p.tasks.filter(x=>x.src==='family_update'&&!x.done);
 a(F.famSync(p));a.strictEqual(fam().length,1);a.strictEqual(fam()[0].text,'📞 Family update overdue (3d) — Smith, Mark (Spouse): 250-555-0199');
 a(!F.famSync(p),'no duplicate');a.strictEqual(fam().length,1);
 p=P({admitDate:'2026-12-01',famFreq:3});F.famSync(p);a.strictEqual(fam().length,0,'<3 days with a 3-day frequency (default is now every 2 days)');
 p=P({contacts:[]});F.famSync(p);a(/— \[__\]: \[__\]/.test(fam()[0].text),'placeholders when no contact');
 p=P({status:'discharged'});F.famSync(p);a.strictEqual(fam().length,0,'inactive');
+p=P({famFreq:undefined,tasks:[{cat:'Call family',text:'old',done:false,src:'family_update'}]});F.famSync(p);a.strictEqual(fam().length,0,'no saved setting = Off, old auto to-do removed');
 // complete the To-do item -> state + note
 p=P();F.famSync(p);F.famSet(p,true);F.famSync(p);
 a.strictEqual(fam().length,0);a(p.familyUpdatedChecked&&p.familyUpdateCarryForward);a.strictEqual(p.lastFamilyUpdateDate,'2026-12-03');

@@ -9,7 +9,8 @@ const src = 'const dnum=' + '(s)=>{const m=/^\\d{4}-\\d{2}-\\d{2}/.exec(s||"");r
 let bad = 0; const ok = (c, m) => { if (!c) { bad++; console.log('FAIL', m); } else console.log('ok  ', m); };
 const T = '2026-12-21';
 const A = new Function('todayStr', 'fmt', src + '\nreturn {famFreqOf,famDue};')(() => T, (d) => d);
-ok(A.famFreqOf({}) === 2, 'default every 2 days');
+ok(A.famFreqOf({}) === 0 && A.famDue({ status: 'active', admitDate: '2026-12-01' }).off, 'default Off / as needed, never overdue');
+ok(A.famFreqOf({ famFreq: 2 }) === 2, 'saved interval kept');
 ok(A.famFreqOf({ famFreq: 0 }) === 0 && A.famDue({ status: 'active', famFreq: 0 }).off, 'Off = no reminder');
 let d = A.famDue({ status: 'active', famFreq: 2, lastFamilyUpdateDate: '2026-12-21' }); ok(d.late === -2 && d.cls === '' && /Next family call/.test(d.text), 'called today -> next in 2 days');
 d = A.famDue({ status: 'active', famFreq: 2, lastFamilyUpdateDate: '2026-12-19' }); ok(d.late === 0 && d.cls === 'amb' && d.text === 'Family call due today', 'due today = amber');
