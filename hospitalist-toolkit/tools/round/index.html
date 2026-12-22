@@ -285,7 +285,7 @@ body.ap-on #pearlStrip,body.ap-on .tplbar .tplpill,body.ap-on .tplbar .cihi-hint
 <script src="../../js/hah-pathways.js?v=20261207l"></script>
 <script src="../../js/round-workflow.js?v=20261209r"></script>
 <script src="../../js/prior-handover.js?v=20261219p"></script>
-<script src="../../js/med-promote.js?v=20261222o"></script>
+<script src="../../js/med-promote.js?v=20261222p"></script>
 <script src="../../js/overview-dc.js?v=20261219s"></script>
 <script src="../../js/living-status.js?v=20261220a"></script>
 <script src="../../js/patient-phone.js?v=20261220a"></script>
@@ -343,7 +343,7 @@ body.ap-on #pearlStrip,body.ap-on .tplbar .tplpill,body.ap-on .tplbar .cihi-hint
 <script src="../../js/handover-mode.js?v=20261221i"></script>
 <script src="../../js/problem-meds.js?v=20261220m"></script>
 <script src="../../js/problem-watch.js?v=20261220f"></script>
-<script src="../../js/med-extract.js?v=20261222o"></script>
+<script src="../../js/med-extract.js?v=20261222p"></script>
 <script src="../../js/one-page-summary.js?v=20261220e"></script>
 <script src="../../js/discharge-barriers.js?v=20261202h"></script>
 <script src="../../js/followup-needed.js?v=20261211a"></script>
@@ -584,7 +584,7 @@ function template(){return {id:uid(),name:'',room:'',hahAdmitDate:'',mrn:'',age:
   admission:{raw:'',oneLiner:'',summary:'',problems:[],detected:null,meds:[],medsRaw:''},labs:[],labsRaw:'',labsAbnOnly:false,labsRecency:'all',labsByPanel:false,labsReviewed:false,priorHandover:{rawText:'',fromPhysician:'',handoverDate:'',importedAt:''},
   basics:{code:'',allergies:'',vte:'',diet:'',mobility:'',mobilityNote:'',isolation:'',contacts:'',fp:'',consultants:'',lines:[],sdmName:'',sdmPhone:'',codeConfirmed:'',familyLog:''},
   baseline:{raw:'',living:'',home:'',care:'',aid:'',adl:'',meds:'',cog:'',falls:'',driving:'',sdoh:{},lang:'',summary:''},tools:[],physio:{note:'',summary:null,auto:'',override:'',short:'',updated:'',summarizedNote:'',todos:[]},autoProb:true,imaging:[],imagingRaw:'',contactRaw:'',imgFilter:'',consults:[],consultRaw:'',notes:[],noteDraft:{date:todayStr(),text:'',course:''},tasks:[],pending:[],abx:[],watch:[],
-  dcrit:{ov:{}},cvc:{},icuTransfer:{manual:false,off:false,done:{}},forms:{},discharge:{edd:'',dispo:'',barriers:'',diagnosis:'',checklist:{},custom:[],medChanges:[],followup:[],ptWatch:[]}};}
+  dcrit:{ov:{}},cvc:{},blister:{status:'Not needed',note:''},icuTransfer:{manual:false,off:false,done:{}},forms:{},discharge:{edd:'',dispo:'',barriers:'',diagnosis:'',checklist:{},custom:[],medChanges:[],followup:[],ptWatch:[]}};}
 function ensure(p){const t=template();(function merge(a,b){for(const k in b){if(a[k]===undefined)a[k]=b[k];else if(b[k]&&typeof b[k]==='object'&&!Array.isArray(b[k])&&a[k]&&typeof a[k]==='object')merge(a[k],b[k]);}})(p,t);return p;}
 const POP=(()=>{try{const q=new URLSearchParams(location.search);return q.get('pop')==='problems'?q.get('pid'):null;}catch(e){return null;}})();   // pop-out window: Active problems of one patient
 const curP=()=>S.patients.find(p=>p.id===(POP||S.cur));
@@ -5711,8 +5711,23 @@ function dcInput(p){return `<input type="date" id="dcDateIn" value="${esc((p.dis
 function dcDateSet(v){const p=curP();if(!p)return;p.discharge.edd=String(v||'');p.discharge.eddManual=true;delete p.discharge.eddAuto;save();render();toast(v?'Discharge Date set to '+fmt(v)+'.':'Discharge Date cleared (the notes will not refill it until you press Re-read from notes).');}
 function dcDateReread(){const p=curP();if(!p)return;p.discharge.eddManual=false;p.discharge.edd='';delete p.discharge.eddAuto;p._dcKey='';const ch=dcAuto(p);save();render();toast(ch?'Discharge Date read from the notes: '+fmt(p.discharge.edd)+'.':'No discharge date found in the notes.');}
 function dcCard(p){const d=p.discharge||{};return `<div class="card dcfull dc-date-card" style="order:-2"><h3 style="margin:0 0 6px">Discharge Date</h3><div class="actions"><label class="f" style="display:inline-flex;align-items:center;gap:6px">Planned / target discharge ${dcInput(p)}</label>${d.edd?`<button class="sm" onclick="dcDateSet('')">Clear</button>`:''}<button class="sm" onclick="dcDateReread()" title="Look for a plan such as 'planning for DC Wed Dec 23' in the notes">↻ Re-read from notes</button>${dcBadge(p)}</div><div class="mut" style="margin-top:4px">${d.eddManual?'Set by you.':(d.eddAuto&&d.eddAuto===d.edd?'Read from the notes — change it any time.':'Type a date, or write “planning for DC Wed Dec 23” in a note.')}</div></div>`;}
+/* ---- Blister pack / compliance packaging: p.blister = {status, note} (saved by save(), so it is in localStorage, the JSON export and the Drive file).
+   Reminder when still Considering / Requested and the planned discharge is today, tomorrow or past on an active patient. ---- */
+const BP_STATUS=['Not needed','Considering','Requested','Confirmed'];
+function bpStatus(p){const s=p&&p.blister&&p.blister.status;return BP_STATUS.includes(s)?s:'Not needed';}
+function bpDue(p){const s=bpStatus(p),d=p&&p.discharge&&p.discharge.edd;if((s!=='Considering'&&s!=='Requested')||!d||p.status!=='active')return '';
+  const n=Math.round((Date.parse(d+'T00:00Z')-Date.parse(todayStr()+'T00:00Z'))/864e5);if(!(n<=1))return '';
+  return 'Blister pack '+(s==='Requested'?'requested, not yet confirmed':'still being considered')+' — discharge '+(n===1?'tomorrow':n===0?'today':'date has passed');}
+function bpBadge(p){const t=bpDue(p);return t?`<span class="flag amb">${esc(t)}</span>`:'';}
+function bpSet(k,v){const p=curP();if(!p)return;p.blister=p.blister||{status:'Not needed',note:''};p.blister[k]=String(v||'');save();if(k==='status')renderMain();}
+function bpRow(p){const s=bpStatus(p);return `<div class="dcfull bp-row no-print" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><label class="mut" style="display:inline-flex;gap:6px;align-items:center">Blister pack / compliance packaging <select id="bpStatus" onchange="bpSet('status',this.value)">${BP_STATUS.map(o=>`<option${o===s?' selected':''}>${o}</option>`).join('')}</select></label>${s==='Not needed'?'':`<input type="text" id="bpNote" aria-label="Pharmacy name / notes" placeholder="Pharmacy name / notes (phone, fax)" value="${esc((p.blister&&p.blister.note)||'')}" oninput="bpSet('note',this.value)" style="flex:1;min-width:180px">`}${bpBadge(p)}</div>`;}
+(function(){const o=VIEWS.tasks;if(o)VIEWS.tasks=function(p){const t=bpDue(p),n=(p.blister&&p.blister.note)||'';
+  return (t?`<div class="row bp-todo"><span class="flag amb">Blister pack</span> <span>${esc(t.replace(/^Blister pack /,''))}${n?' · '+esc(n):''}</span></div>`:'')+o.apply(this,arguments);};})();
+/* ---- end Blister pack ---- */
 /* CVC drawer (below): wrapped before the Discharge Date card so it sits between that card and the CMG+ bar */
 (function(){const o=VIEWS.discharge;if(o)VIEWS.discharge=function(p){return cvcCard(p)+o(p);};})();
+/* directly under the Discharge Date card: wrapped before it */
+(function(){const o=VIEWS.discharge;if(o)VIEWS.discharge=function(p){return bpRow(p)+o(p);};})();
 (function(){const o=VIEWS.discharge;if(o)VIEWS.discharge=function(p){return dcCard(p)+o(p);};})();
 /* ---- end Discharge Date ---- */
 /* ---- Move a Home medication to Inpatient (logic js/med-promote.js, window.MP) ----
