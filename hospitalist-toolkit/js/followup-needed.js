@@ -23,7 +23,7 @@
   const INPATIENT = /\b(?:tomorrow|today|tonight|this (?:morning|afternoon|evening)|overnight|daily|TID|BID|QID|q\d+h|in \d+\s*(?:hours?|hrs?|h)\b|in (?:the )?(?:AM|morning)|am labs?)\b/i;
 
   function fragments(text) {
-    const out = []; String(text || "").split(/\n/).forEach((line) => { const l = line.replace(/^\s*(?:[-•*#]|\d+[.)])\s*/, "").trim(); if (!l || /^(?:Overnight \/ 24h Changes|SIGN-OUT|If \/ Then)/i.test(l)) return;
+    const out = []; String(text || "").split(/\n/).forEach((line) => { const l = line.replace(/^\s*(?:[-•*#]|\d+[.)])\s*/, "").trim(); if (!l || (root.CVC && root.CVC.isVcare(l)) || /^(?:Overnight \/ 24h Changes|SIGN-OUT|If \/ Then)/i.test(l)) return;
       l.split(/(?<=[.;!?])\s+|;\s*/).forEach((f) => { f = f.replace(/^[A-Za-z /&-]{2,40}:\s+(?=F\/U|follow|refer|repeat|recheck)/i, "").trim(); if (f) out.push(f); }); });
     return out;
   }

@@ -140,6 +140,23 @@
       .concat(has("vpsc") ? [["pps", "PPS ≥ 60%"]] : [])
       .concat(has("acute") ? [["mild", "Symptomatic now, mild to moderate"]] : []);
   }
+  /* "Will refer to community virtual care" tick (checks.vcare): the one line it adds to the Daily note, discharge summary and referral note */
+  const VCARE = "Will refer to community virtual care: have entered into Powercharts";
+  const isVcare = l => /^\s*(?:[-•*]\s*)?will refer to community virtual care: have entered into powercharts\s*\.?\s*$/i.test(String(l || ""));
+  const hasVcare = t => String(t || "").split("\n").some(isVcare);
+  const isBlank = t => !String(t || "").split("\n").some(l => l.trim() && !isVcare(l));
+  /* on: the line is added once, after a blank line so it is not read as part of the last problem. off: it is removed with that blank line. */
+  function withVcare(text, on) {
+    const t = String(text || "");
+    if (on) return hasVcare(t) ? t : (t.trim() ? t.replace(/\s+$/, "") + "\n\n" : "") + VCARE;
+    if (!hasVcare(t)) return t;
+    const out = [], lines = t.split("\n");
+    for (let i = 0; i < lines.length; i++) {
+      if (!isVcare(lines[i])) { out.push(lines[i]); continue; }
+      if (out.length && !out[out.length - 1].trim() && !String(lines[i + 1] || "").trim()) out.pop();
+    }
+    return out.join("\n").replace(/^\n+|\n+$/g, "");
+  }
   /* no patient identifiers: the clinician pastes this into their own referral */
   function referralText(r, checks) {
     const c = checks || {}, o = ["Community Virtual Care (CVC) referral screen"];
@@ -150,9 +167,10 @@
     const yes = crit.filter(x => ok(x[0])).map(x => x[1]), no = crit.filter(x => !ok(x[0])).map(x => x[1]);
     o.push("Confirmed: " + (yes.join("; ") || "none"));
     if (no.length) o.push("Not yet confirmed: " + no.join("; "));
+    if (c.vcare) o.push(VCARE);
     return o.join("\n");
   }
-  const api = { evaluate: evaluate, pill: pill, criteria: criteria, referralText: referralText };
+  const api = { evaluate: evaluate, pill: pill, criteria: criteria, referralText: referralText, VCARE: VCARE, isVcare: isVcare, hasVcare: hasVcare, isBlank: isBlank, withVcare: withVcare };
   root.CVC = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

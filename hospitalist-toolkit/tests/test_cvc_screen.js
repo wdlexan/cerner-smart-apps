@@ -37,4 +37,22 @@ assert.strictEqual(CVC.pill(run({})), "");
 r = run({ dx: ["Metastatic lung cancer"] });
 const t = CVC.referralText(r, { chs: true, pps: true });
 assert.ok(/Palliative.*CA1/.test(t) && /Confirmed: CHS eligible; PPS ≥ 60%/.test(t) && /Not yet confirmed: Able to use a phone/.test(t));
+// community virtual care tick
+const V = "Will refer to community virtual care: have entered into Powercharts";
+assert.strictEqual(CVC.VCARE, V);
+assert.ok(CVC.referralText(run({}), { vcare: true }).endsWith("\n" + V));
+assert.ok(!CVC.referralText(run({}), { vcare: false }).includes(V));
+["", "# CHF: diuresing", "# CHF\n- diurese\n\n# AKI: better", "a\n"].forEach((t) => {
+  const on = CVC.withVcare(t, true);
+  assert.strictEqual(CVC.withVcare(on, true), on);
+  assert.strictEqual(on.split(V).length, 2);
+  assert.strictEqual(CVC.withVcare(on, false), t.replace(/\n+$/, ""));
+});
+assert.strictEqual(CVC.withVcare("a\n\n" + V + "\n\nb", false), "a\n\nb");
+assert.ok(CVC.isBlank("\n" + V) && !CVC.isBlank("x\n" + V));
+const SOAP = require("../js/soap-scaffold.js");
+assert.ok(SOAP.prune(CVC.withVcare("# CHF: diuresing", true)).includes("\n\n" + V));
+globalThis.CVC = CVC;
+const FU = require("../js/followup-needed.js");
+assert.strictEqual(FU.scan({ notes: [{ date: "2026-12-22", text: V }], noteDraft: { text: "- " + V } }).items.length, 0);
 console.log("test_cvc_screen: all passed");
