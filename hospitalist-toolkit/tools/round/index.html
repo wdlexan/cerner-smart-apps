@@ -2359,7 +2359,7 @@ function counts(p){const t=todayStr(),we=S.settings.weekEnd;
 /* Side-list Delete (two taps): first tap arms the row ("Confirm?", resets after 4 s), second tap removes the patient from S.patients and saves.
    If it was the open patient, the next row in the list (else the previous one, else nothing) is opened. Global views (list / nurses / ovn / matrix) are kept. */
 let SIDE_DEL=null,SIDE_DEL_T=null;
-function sideOrder(){return S.patients.filter(p=>p.status==='active').sort((a,b)=>(a.room||'~').localeCompare(b.room||'~',undefined,{numeric:true})).concat(S.patients.filter(p=>p.status!=='active'));}
+function sideOrder(){return S.patients.filter(p=>p.status==='active'&&!(window.potHidden&&potHidden()&&p.potential)).sort((a,b)=>(a.room||'~').localeCompare(b.room||'~',undefined,{numeric:true})).concat(S.patients.filter(p=>p.status!=='active'));}
 function sideNextAfter(id){const o=sideOrder(),i=o.findIndex(p=>p.id===id);return i<0?S.cur:((o[i+1]||o[i-1]||{}).id||null);}
 function sideDelBtn(p){const arm=SIDE_DEL===p.id,nm=p.name||p.room||'this patient';
   return `<button type="button" class="pdel no-print${arm?' arm':''}" title="${esc(arm?'Tap again to permanently delete '+nm:'Delete '+nm)}" aria-label="${esc(arm?'Confirm delete '+nm:'Delete '+nm)}" onclick="event.stopPropagation();sideDel('${p.id}')">${arm?'Confirm?':'🗑'}</button>`;}
@@ -2372,6 +2372,8 @@ function sideDel(id){const p=S.patients.find(x=>x.id===id);if(!p)return;
 function renderSide(){
   if(POP)return;
   const {act,dc}=dcLists();
+  /* Hide potential is display only: S.patients, counts, Drive sync and the open patient are left alone. */
+  const shown=window.potHidden&&potHidden()?act.filter(p=>!p.potential):act,nHid=act.length-shown.length;
   const item=p=>{const c=counts(p);return `<div class="pitem ${p.id===S.cur?'on':''} ${p.potential?'pot':''}" onclick="selectP('${p.id}')">
     <div class="nmrow"><div class="nm" title="${esc((p.room||'—')+' · '+(p.name||'Unnamed'))}">${esc(p.room||'—')} · ${esc(p.name||'Unnamed')}</div>${potBadge(p)}<button type="button" class="hd-mic no-print" title="Paste Heidi dictation for this patient" aria-label="Paste Heidi dictation" onclick="event.stopPropagation();hdOpen('${p.id}')">🎙</button>${sideDelBtn(p)}</div>
     ${ppLine(p,true)}
@@ -2380,7 +2382,7 @@ function renderSide(){
   document.getElementById('side').innerHTML=`<div class="sidehd"><span class="mut">Patients</span><button type="button" id="sideTg" class="sm" onclick="sideToggle()" title="Collapse / expand the patient panel" aria-label="Collapse or expand the patient panel">${SIDE_C?'»':'«'}</button></div><div class="addp"><b>Add patient</b>
     <input id="np_room" placeholder="Room (e.g. 7B-12)"><input id="np_name" placeholder="Name or initials"><label class="mut">Admit date <input id="np_admit" type="date" value="${todayStr()}"></label><button class="pri" onclick="addPatient()">Add patient</button><button type="button" class="sm" onclick="qiOpen()" title="Paste the banner and admission note from PowerChart, check the preview, create the patient">⚡ Quick-Import Cerner Patient</button></div>
     <details class="ddm" style="margin:0 0 10px"><summary>+ Import / Demo ▾</summary><div class="ddp"><button class="sm" onclick="openListReader()" title="Read a PowerChart patient-list screenshot, then press Send to Rounding notebook">📷 Add patients from a list screenshot</button><button class="sm" onclick="loadDemo()">Load made-up demo patient</button></div></details>
-    <div class="mut" style="margin-bottom:4px;display:flex;justify-content:space-between;align-items:center">My patients (${act.length})<button type="button" class="sm medsearch-btn" title="Which patients are on a medication or drug class" onclick="msOpen()">💊 Med Search</button></div>${act.map(item).join('')||'<div class="mut">No patients yet.</div>'}
+    <div class="mut" style="margin-bottom:4px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px">My patients (${shown.length}${nHid?` · ${nHid} hidden`:''})<span style="display:inline-flex;flex-wrap:wrap;gap:4px;margin-left:auto">${window.potSideBtn?potSideBtn():''}<button type="button" class="sm medsearch-btn" title="Which patients are on a medication or drug class" onclick="msOpen()">💊 Med Search</button></span></div>${shown.map(item).join('')||`<div class="mut">${nHid?'Only potential patients, all hidden.':'No patients yet.'}</div>`}
     ${dcRecentHtml()}
 `;
 }
@@ -7119,6 +7121,7 @@ document.addEventListener('paste',e=>{const t=e.target;if(t&&t.dataset&&t.datase
 <script>/* ---- Potential patients: p.potential (bool, saved in rounding-notebook-v1 and its export / Drive file). Set by "Pot." in the Patient list importer (tools/plist) or the header checkbox; clearing it = promote to active. ---- */
 (function(){const css=document.createElement('style');css.textContent=`.pitem.pot{background:#fff8e1;border-left:4px solid #f0a500}table.plist tbody tr.pot td{background:#fff8e1}table.plist tbody tr.pot td:first-child{box-shadow:inset 4px 0 0 #f0a500}
 .potb{display:inline-block;font-size:9.5px;font-weight:700;letter-spacing:.3px;padding:0 6px;border-radius:9px;background:#f0a500;color:#fff;border:0;cursor:pointer;margin:0 4px 0 0;line-height:15px;vertical-align:middle}.potb:hover{background:#c98600}
+.potside:disabled{opacity:.5;cursor:default}
 .pothd{border:1px solid #f0a500;border-radius:9px;padding:0 7px;font-size:12px;background:#fff8e1}`;document.head.appendChild(css);
 window.potBadge=p=>p&&p.potential?`<button type="button" class="potb no-print" title="Potential patient (not confirmed). Click to make active." onclick="event.stopPropagation();potToggle('${p.id}')">POTENTIAL</button>`:'';
 window.potHdr=p=>`<label class="mut pothd" title="Potential = on the list but not yet a confirmed patient. Untick to promote to active."><input type="checkbox" ${p.potential?'checked':''} onchange="potToggle('${p.id}',this.checked)"> Potential</label>`;
@@ -7126,10 +7129,12 @@ window.potHdr=p=>`<label class="mut pothd" title="Potential = on the list but no
 const HIDE_POT='hidePotentialPatients';let hidePot=false;try{hidePot=localStorage.getItem(HIDE_POT)==='true';}catch(e){}
 const potCount=()=>S.patients.filter(p=>p.status==='active'&&p.potential).length;
 window.potHidden=()=>hidePot;
-window.potHide=v=>{hidePot=!!v;try{localStorage.setItem(HIDE_POT,String(hidePot));}catch(e){}renderMain();};
+window.potHide=v=>{hidePot=!!v;try{localStorage.setItem(HIDE_POT,String(hidePot));}catch(e){}render();};
+window.potSideBtn=()=>{const n=potCount();return `<button type="button" id="potSideBtn" class="sm potside no-print" ${n?'':'disabled'} aria-pressed="${hidePot}" title="${n?'Hide or show potential patients in this list and the Patient list. Nothing is deleted.':'No potential patients'}" onclick="potHide(${!hidePot})">${hidePot&&n?'Show':'Hide'} potential (${n})</button>`;};
 window.potFilterBox=()=>{const n=potCount();return `<label class="mut pothd no-print" title="Leave potential patients out of this list. Nothing is deleted."><input type="checkbox" id="potHideChk" ${hidePot?'checked':''} onchange="potHide(this.checked)"> Hide potential${n?' ('+n+')':''}</label>`;};
 window.potHiddenNote=()=>{const n=potCount();return hidePot&&n?`<div class="pothd mut no-print" style="display:inline-block;margin:0 0 6px">${n} potential patient${n===1?'':'s'} hidden · <a href="#" onclick="potHide(false);return false">Show</a></div>`:'';};
 window.potToggle=(id,v)=>{const p=S.patients.find(x=>x.id===id);if(!p)return;p.potential=typeof v==='boolean'?v:!p.potential;if(!p.potential)delete p.potential;save();render();toast(p.potential?'Marked as potential.':'Promoted to active patient.');};
+try{renderSide();}catch(e){}
 })();</script>
 <script>/* ---- Hospital Directory (logic + VGH seed: ../../js/hospital-directory.js, window.HD). State S.hospitalDirectory / S.directoryMeta live in the notebook state, so they are in
    localStorage 'rounding-notebook-v1', the JSON export and the Google Drive file (rounding-notebook.json). Every change calls save(), which marks the notebook dirty for Drive sync.
