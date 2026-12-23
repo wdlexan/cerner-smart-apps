@@ -2588,7 +2588,8 @@ function watchToNote(i){const p=curP();const items=(i==null?[...p.watch].sort((a
 const LINE_T=[
  ['PIV',/\b(?:PIV|peripheral (?:IV|line|cannula)|(?:placed|inserted|started|re-?sited|new|second|2nd|another|has an?|with an?)\s+(?:an?\s+)?(?:PIV|IV)|IV\s+(?:placed|inserted|started|re-?sited|in situ|access|site|cannula|catheter|line|in place)|saline lock|hep(?:arin)?[- ]lock|IV cannula)\b/i],
  ['PICC',/\bPICC\b/i],
- ['Central line',/\b(?:central (?:venous )?(?:line|catheter)|CVC|CVL|triple[- ]lumen|(?:IJ|internal jugular|femoral|subclavian) (?:line|CVC|catheter)|hickman|port-?a-?cath)\b/i],
+ ['Midline',/\bmidline (?:catheter|IV|line)\b|\b(?:has|with|placed|inserted)\s+(?:an?\s+)?(?:(?:right|left|[RL])\s+)?midline\b(?!\s+(?:incision|laparotomy|abdom|shift|structure|scar|wound))/i],
+ ['Central line',/\b(?:central (?:venous )?(?:line|catheter)|CVC|CVL|triple[- ]lumen|(?:IJ|internal jugular|femoral|subclavian) (?:line|CVC|catheter)|hickman|port-?a-?cath|(?:implanted|chest) port|port accessed|accessed port)\b/i],
  ['Foley',/\b(?:foley|indwelling (?:urinary )?cath(?:eter)?|IDC|urinary catheter)\b/i],
  ['NG tube',/\b(?:NG ?tube|NGT|nasogastric(?: tube)?|NJ tube|dob+hoff|feeding tube)\b/i],
  ['Chest tube',/\b(?:chest tube|chest drain|pigtail(?: catheter| drain)?|pleurx|intercostal drain)\b/i],
@@ -2596,21 +2597,38 @@ const LINE_T=[
 const LINE_RM=/\b(?:removed|remove|pulled|d\/c'?d|dc'?d|d\/c|discontinued|taken out|came out|fell out|dislodged|tissued|infiltrated|lost|out)\b/i;
 const LINE_NEG=/\b(?:no|not|without|declin\w*|refus\w*|plan\w*|consider\w*|request\w*|book\w*|order\w*|will|would|needs?|need for|await\w*|pending|if|possibl\w*|may|might|could|unable|unsuccessful|failed|difficult|avoid\w*|hold off|tomorrow|tmrw|once|when)\b/i;
 function lineHash(t){t=String(t||'');let h=0;for(let i=0;i<t.length;i++)h=(h*31+t.charCodeAt(i))|0;return h+':'+t.length;}
-function linesFromText(text){const out=[];String(text||'').split(/(?<=[.;!?])\s+|\n+/).forEach(sn=>{const s=sn.trim();if(!s)return;
+/* History is not a current line: drop PMHx / past-history style sections (until the next current-care heading) before reading */
+const LINE_SKIP_H=/^[\s#*•\-]*(?:PMH(?:x)?|PSH(?:x)?|past (?:medical|surgical)(?: (?:and|&) surgical)? history|past history|medical history|surgical history|history of (?:the )?present(?:ing)? illness|HPI|history|family (?:history|hx)|FHx|social (?:history|hx)|SHx|(?:home |admission )?med(?:ication)?s(?: (?:prior to|on) admission)?|allergies|previous admissions?)\s*(?:\([^)]*\))?\s*(?::|[-–](?=\s)|$)/i;
+const LINE_CUR_H=/^[\s#*•\-]*(?:(?:current |active )?(?:issues?|problems?)(?: list)?|impression|assessment(?: (?:and|&) plan| ?\/ ?plan)?|A ?[\/&] ?P|plan|(?:physical )?exam(?:ination)?|on exam(?:ination)?|O\/E|objective|subjective|[SOAP](?=\s*:)|(?:active )?(?:lines?|devices|LDAs?)(?: ?(?:and|&|\/|,) ?(?:lines?|tubes?|drains?|devices))*|nursing(?: note)?|(?:daily |progress )note|vitals?(?: signs)?|labs?|investigations|imaging|(?:hospital |ED )?course|dispo(?:sition)?|code status|chief complaint|reason for admission|current status|today)\b[^:\n]{0,30}(?::|$)/i;
+function lineSections(text){let skip=false,inline=false;return String(text||'').split('\n').filter(l=>{const h=l.match(LINE_SKIP_H);
+  if(h){skip=true;inline=!!l.slice(h[0].length).trim();return false;}
+  if(skip&&(LINE_CUR_H.test(l)||/^\s*#/.test(l)||(inline&&!l.trim())))skip=false;return !skip;}).join('\n');}
+const LINE_PAST=/\b(?:h\/o|hx of|history of|previous(?:ly)?|prior|past|remote|old|s\/p|status post)(?:\s+(?!(?:with|and|now|has|new)\b)[\w\/'-]+){0,2}\s*$/i;
+const LINE_PAST_AFTER=/^[^,;]{0,25}\b(?:(?:in|during|from) (?:a |the |his |her |their )?(?:previous|prior|last) (?:admission|year|visit)|in (?:19|20)\d\d)\b/i;
+/* a PICC is itself a central line: a second "Central line" needs a different site or type named */
+const LINE_OTHER_CVC=/\b(?:IJ|internal jugular|jugular|subclavian|femoral|hickman|port-?a-?cath|(?:implanted|chest|accessed) port|port accessed|tunn?elled(?! PICC)|dialysis (?:line|catheter))\b/i;
+const linePiccDup=(l,all)=>l.type==='Central line'&&l.auto&&!LINE_OTHER_CVC.test(l.why||'')&&all.some(x=>x.type==='PICC');
+function linesFromText(text){const out=[];lineSections(text).split(/(?<=[.;!?])\s+|\n+/).forEach(sn=>{const s=sn.trim();if(!s)return;
   LINE_T.forEach(([type,re])=>{let m=s.match(re);
     if(!m&&type==='PIV'&&LINE_RM.test(s))m=s.match(/\b(?:PIV|IV)\b(?!\s*(?:antibiotic|abx|fluid|ceftriaxone|vanc|pip|meropenem|cefazolin|lasix|furosemide|iron|pantoprazole|metoprolol|steroid|methylpred|dex))/i);
     if(!m)return;if(type==='Foley'&&/\bin[- ]?(?:and[- ])?out\b/i.test(s))return;
     const before=s.slice(0,m.index),after=s.slice(m.index+m[0].length);
     if(LINE_RM.test(before+' '+after.slice(0,40))){if(!/\b(?:plan\w*|will|consider\w*|if|tomorrow|tmrw|once|when|aim|ok to|can)\b/i.test(s)){out.push({type,act:'rm',text:s});if(/\b(?:re-?sited|replaced|new (?:one|line|IV|PIV)|re-?inserted|exchanged)\b/i.test(s))out.push({type,act:'add',text:s});}return;}
+    if(LINE_PAST.test(before)||(LINE_PAST_AFTER.test(after)&&!/\b(?:still|in situ|remains)\b/i.test(after)))return;
     if(LINE_NEG.test(before)||/\b(?:unsuccessful|failed|unable)\b/i.test(s))return;
     out.push({type,act:'add',text:s});});});return out;}
 function scanLines(p,force){if(!p||!p.basics)return [];p._lineScan=p._lineScan||{};const ch=[];
   const src=[{k:'adm',date:p.admitDate,text:(p.admission||{}).raw,lab:'admission note'}].concat((p.notes||[]).map(n=>({k:n.id,date:n.date,text:(n.text||'')+'\n'+(n.course||''),lab:'note '+fmt(n.date)})))
     .filter(x=>String(x.text||'').trim()).sort((a,b)=>(a.date||'').localeCompare(b.date||''));
+  /* once per patient: drop auto lines the older reader took from history / PMHx (hand-entered lines and ones with a plan stay) */
+  if(p._lineRules!==2){p._lineRules=2;const found=new Set([].concat(...src.map(x=>linesFromText(x.text))).filter(f=>f.act==='add').map(f=>f.type));
+    p.basics.lines=(p.basics.lines||[]).filter(l=>{const bad=l.auto&&!l.plan&&l.why&&!found.has(l.type)&&src.some(x=>x.text.includes(l.why));if(bad)ch.push(`${l.type} removed (history only)`);return !bad;});}
   src.forEach(x=>{const h=lineHash(x.text);if(!force&&p._lineScan[x.k]===h)return;p._lineScan[x.k]=h;
     linesFromText(x.text).forEach(f=>{const L=p.basics.lines;
       if(f.act==='rm'){const i=L.findIndex(l=>l.type===f.type&&(!l.inserted||!x.date||l.inserted<=x.date));if(i>=0){L.splice(i,1);ch.push(`${f.type} removed (${x.lab})`);}}
+      else if(f.type==='Central line'&&LINE_OTHER_CVC.test(f.text)&&L.some(l=>l.type===f.type&&l.auto&&!LINE_OTHER_CVC.test(l.why||''))){L.find(l=>l.type===f.type).why=trunc(f.text,120);}
       else if(!L.some(l=>l.type===f.type)){L.push({type:f.type,inserted:x.date||todayStr(),plan:'',auto:true,src:x.lab,why:trunc(f.text,120)});ch.push(`${f.type} (${x.lab})`);}});});
+  for(let i=p.basics.lines.length-1;i>=0;i--)if(linePiccDup(p.basics.lines[i],p.basics.lines)){p.basics.lines.splice(i,1);for(let j=ch.length-1;j>=0;j--)if(/^Central line \(/.test(ch[j]))ch.splice(j,1);}
   if(ch.length)save();return ch;}
 /* ---- "complex X" / "complicated X" in a note → suggest a consult to the matching service ---- */
 const CX_MAP=[['Neurology',/^(?:neuro\w*|stroke|tia|seizure\w*|epilep\w*|neuromuscular|movement|parkinson\w*|headache|ms\b|myasthenia)/i],
@@ -2764,7 +2782,7 @@ basics(p){const b='basics.';
      <label class="f">Mobility<select data-b="basics.mobility">${opt([['','Not assessed'],'Independent','Walker / cane','1 assist','2 assist','Lift / bed-bound','PT assessing'],p.basics.mobility)}</select></label>
      <label class="f">Mobility notes ${B(b+'mobilityNote',p.basics.mobilityNote,'e.g. PT: needs 4WW, stairs at home')}</label>
    </div>`)
-  +sec('Lines, tubes and catheters',p.basics.lines.map((x,i)=>{const d=diff(x.inserted,todayStr());return `<div class="row">${LS('basics.lines',i,'type',['PIV','PICC','Central line','Foley','NG tube','Chest tube','Surgical drain','Other'],x.type)}
+  +sec('Lines, tubes and catheters',p.basics.lines.map((x,i)=>{const d=diff(x.inserted,todayStr());return `<div class="row">${LS('basics.lines',i,'type',['PIV','PICC','Midline','Central line','Foley','NG tube','Chest tube','Surgical drain','Other'],x.type)}
       <label class="mut">Inserted ${L('basics.lines',i,'inserted',x.inserted,'','date','','data-r="1"')}</label>${d!=null?`<span class="flag ${x.type==='Foley'&&d>=3?'amb':'grn'}">Day ${d+1}</span>`:''}
       ${x.auto?`<span class="badge" title="${esc(x.why||'')}">from ${esc(x.src||'note')}</span>`:''}${L('basics.lines',i,'plan',x.plan,'Indication / plan to remove','text','grow')}${X('basics.lines',i)}</div>`}).join('')+`<button class="sm" onclick="addItem('basics.lines')">+ Line / tube</button> <button class="sm" onclick="const c=scanLines(curP(),true);renderMain();toast(c.length?'Found: '+c.join(', '):'Nothing new found in the notes.')" title="Read the admission note and all daily notes again for IV, PICC, central line, Foley, NG, chest tube, drains">Re-read notes for lines</button><div class="mut" style="margin-top:4px">Lines and tubes mentioned in the admission note or daily notes (e.g. "placed IV", "Foley inserted", "PICC R arm") are added automatically with that note's date, and taken off when a note says removed / pulled / d/c'd. Foley day 3 or later is flagged — review whether it is still needed.</div>`)
   +sec('People',`<div class="grid2"><label class="f">Family / SDM contacts<textarea data-b="basics.contacts" rows="2" placeholder="Name, relationship, phone">${esc(p.basics.contacts)}</textarea></label>
