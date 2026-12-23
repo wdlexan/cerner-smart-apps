@@ -124,7 +124,8 @@ label.f input,label.f select,label.f textarea{font-size:14px}
 @media print{.iso{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 /* Patient List print: landscape; IV / O2, Foley, To-Do and Tests print as a labelled second row under each patient (the 4 wide columns are hidden in print); nothing clipped; a patient's rows stay on one page */
 @page{size:landscape;margin:7mm}
-.plprint,.plkey,.lcprint,.potprint{display:none}
+.plprint,.plkey,.lcprint{display:none}
+.potprint{display:none}
 @media print{table.plist .potprint{display:block;font-size:8px;line-height:1.1;margin:0;font-style:italic;font-weight:700;color:#000}}
 @media print{.lcprint{display:block!important;font-size:9px;line-height:1.2;width:15ch;max-width:15ch;overflow-wrap:anywhere;color:#444;font-weight:400;white-space:normal}.plprint{display:table-row!important}.plkey{display:block!important;font-size:10px;margin:0 0 4px}.pcol{display:none!important}.plwrap{overflow:visible!important}
  table.plist{font-size:10px!important}table.plist th{position:static!important}table.plist thead{display:table-header-group}table.plist tbody{break-inside:avoid;page-break-inside:avoid}
