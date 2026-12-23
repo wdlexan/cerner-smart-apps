@@ -51,11 +51,11 @@
   const shortName = (n) => { const h = LAB_SHORT.find(([re]) => re.test(n || "")); return h ? h[1] : null; };
   const fmtV = (v) => (Math.abs(v) >= 100 ? Math.round(v) : +(+v).toFixed(Math.abs(v) < 10 ? 2 : 1)).toString().replace(/\.0+$/, "");
   /* observations -> [{key, label, v, prev, unit, t, flag}] latest per short name, newest first */
-  function summarizeLabs(obs) {
+  function summarizeLabs(obs, all) {
     const by = {};
     (obs || []).forEach((o) => {
       if (!o || !o.valueQuantity || o.valueQuantity.value == null || /entered-in-error|cancelled/.test(o.status || "")) return;
-      const name = (o.code && (o.code.text || ((o.code.coding || [])[0] || {}).display)) || "", key = shortName(name);
+      const name = (o.code && (o.code.text || ((o.code.coding || [])[0] || {}).display)) || "", key = shortName(name) || (all ? name.trim() : "");
       if (!key || /urine|fluid|csf|ascit|pleural/i.test(name)) return;
       const t = new Date(o.effectiveDateTime || o.issued || 0).getTime(); if (!t) return;
       const interp = ((o.interpretation || [])[0] || {}), code = ((interp.coding || [])[0] || {}).code || interp.text || "";
@@ -65,6 +65,29 @@
       return { key, v: a[0].v, unit: a[0].unit, t: a[0].t, flag: a[0].flag, prev: a.length > 1 ? a[1].v : null, min: Math.min(...vs), max: Math.max(...vs), n: a.length }; }).sort((x, y) => y.t - x.t);
   }
   function labLine(labs) { return labs.length ? "Labs: " + labs.map((l) => `${l.key} ${fmtV(l.v)}${l.prev != null && fmtV(l.prev) !== fmtV(l.v) ? ` (prev ${fmtV(l.prev)})` : ""}`).join(", ") + "." : ""; }
+
+  /* Change only the Labs part of a message the user wrote or edited. prev = the Labs text last put there; line = "Labs: ...." or "" */
+  function setLabsLine(text, line, prev) {
+    text = String(text || "");
+    const own = /^[ \t]*Labs:.*$/m, inline = /Labs: [^\n]*?\.(?=\s|$)/;
+    const old = prev && text.includes(prev) ? prev : (text.match(own) || text.match(inline) || [""])[0];
+    if (old) {
+      if (line) return text.replace(old, () => line);
+      const cut = [old + "\n\n", old + "\n", " " + old, old + " "].find((x) => text.includes(x)) || old;
+      return text.replace(cut, "");
+    }
+    if (!line) return text;
+    const m = text.match(/^(Your help is much appreciated|Thanks,|Contact for call-back:)/m);
+    if (!m) return text.replace(/\s*$/, "") + "\n" + line;
+    const head = text.slice(0, m.index);
+    return head + line + (/\n\n$/.test(head) ? "\n\n" : "\n") + text.slice(m.index);
+  }
+  /* "Hello Dr. X," at the top of a saved draft: filled in, or added if the draft has no greeting */
+  function setGreeting(text, dr) {
+    const re = /^\s*Hello Dr\.[ \t]*[^,\n]*,/, name = String(dr || "").replace(/^dr\.?\s+/i, "").trim();
+    if (re.test(text)) return name ? text.replace(re, () => `Hello Dr. ${name},`) : text;
+    return `Hello Dr. ${name || "___"},\n\n${text}`;
+  }
 
   /* Pure builder (also used by tests): o = { dr, service, name, age, sex, mrn, problem, hx, why } */
   function build(o) {
@@ -233,7 +256,7 @@
       .map((o) => [o.valueString, o.valueCodeableConcept && (o.valueCodeableConcept.text || ((o.valueCodeableConcept.coding || [])[0] || {}).display), ...(o.note || []).map((n) => n.text), o.conclusion].filter(Boolean).join(" "))
       .filter((t) => t && !/no growth|negative|pending/i.test(t));
   }
-  window.ConsultWidget = { xlsxParts, build, suggest, microText, summarizeLabs, labLine, shortName, PERTINENT, parseContacts, sheetContacts, smsLink, SERVICES, parseVcards, guessService, contactLine, readSheet, listPatients };
+  window.ConsultWidget = { setLabsLine, setGreeting, xlsxParts, build, suggest, microText, summarizeLabs, labLine, shortName, PERTINENT, parseContacts, sheetContacts, smsLink, SERVICES, parseVcards, guessService, contactLine, readSheet, listPatients };
   if (typeof document === "undefined") return;
 
   let pt = null, probs = [], labs = [], labsLoaded = false, micro = [], probsLoaded = false, chartSaved = null, lastOv = null;
@@ -243,12 +266,12 @@
     if (!client && window.FHIR && (location.search.includes("code=") || sessionStorage.getItem("SMART_KEY"))) { try { client = await FHIR.oauth2.ready(); } catch (e) {} }
     if (ctx.patient) pt = ctx.patient;
     else if (client) { try { pt = await client.patient.read(); } catch (e) {} }
-    if (ctx.labs && !labsLoaded) { labs = summarizeLabs(ctx.labs); micro = microText(ctx.labs); labsLoaded = true; }
+    if (ctx.labs && !labsLoaded) { labs = summarizeLabs(ctx.labs, true); micro = microText(ctx.labs); labsLoaded = true; }
     if (client && !labsLoaded) {
       try {
         const since = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
         const obs = await client.request(`Observation?patient=${client.patient.id}&category=laboratory&date=ge${since}&_count=200`, { pageLimit: 3, flat: true });
-        labs = summarizeLabs(obs); micro = microText(obs); labsLoaded = true;
+        labs = summarizeLabs(obs, true); micro = microText(obs); labsLoaded = true;
       } catch (e) { labsLoaded = true; }
     }
     if (client && !probsLoaded) { probsLoaded = true;
@@ -301,26 +324,38 @@
       <div class="row"><label>Brief history (1–2 key facts)<input id="cw-hx" placeholder="e.g. Febrile on day 3 of ceftriaxone, creatinine rising."></label></div>
       <div class="row"><label>Why you need their help<input id="cw-why" placeholder="e.g. antibiotic choice and duration / drainage / dialysis"></label></div>
       <div class="row" style="flex-direction:column;align-items:stretch"><label style="flex:none">Labs to include <span id="cw-labnote"></span></label>
-        <div id="cw-labs" style="display:flex;flex-wrap:wrap;gap:3px 10px;font-size:12.5px;max-height:120px;overflow:auto"></div>
-        <div style="display:flex;gap:8px;align-items:center;margin-top:3px"><a href="#" id="cw-laball" style="font-size:12px;color:#0b6bcb">show all results</a><input id="cw-labx" placeholder="other results to add, e.g. CT: 4 cm abscess" style="flex:1"></div></div>
+        <div style="display:flex;gap:8px;align-items:center"><input id="cw-labq" type="search" placeholder="search labs…" autocomplete="off" style="flex:1"><a href="#" id="cw-lball" style="font-size:12px;color:#0b6bcb;white-space:nowrap">Select all</a><a href="#" id="cw-lbnone" style="font-size:12px;color:#0b6bcb;white-space:nowrap">Clear all</a></div>
+        <div id="cw-labs" style="display:flex;flex-wrap:wrap;gap:3px 10px;font-size:12.5px;max-height:160px;overflow:auto;margin:4px 0"></div>
+        <input id="cw-labx" placeholder="other results to add, e.g. CT: 4 cm abscess"></div>
       <div class="row"><label>Sign-off line under "Thanks, Wayne" <span class="muted">(saved on this computer only – not in the app code)</span><input id="cw-sig" placeholder="e.g. Dr. Wayne Dong · MSP ##### · cell ###-###-####"></label></div>
       <textarea id="cw-msg"></textarea>
+      <div style="text-align:right;font-size:12px"><a href="#" id="cw-tpl" style="color:#0b6bcb" title="Replace the text with the default message built from the fields above">Reset to template</a></div>
       <div id="cw-qr" style="display:none;text-align:center;margin:8px 0;padding:8px;border:1px solid #cfd6df;border-radius:8px">
         <div style="font-weight:600;margin-bottom:4px">Scan with your iPhone camera</div><div id="cw-qrimg" style="background:#fff;display:inline-block;padding:6px;border-radius:6px"></div>
         <div class="muted" style="margin-top:4px">Messages opens on your phone with the number and message filled in – tap Send.<br><a href="#" id="cw-sms-here" style="color:#0b6bcb">or open this computer's messaging app</a> · <a href="#" id="cw-qrx" style="color:#0b6bcb">hide</a></div></div>
       <div class="acts"><span id="cw-words" class="muted"></span><span><button class="ghost" id="cw-close" type="button">Close</button> <button class="ghost" id="cw-copy" type="button">Copy</button> <button class="ghost" id="cw-logc" type="button" style="display:none" title="Log this consult request under the patient's Consults tab">💾 Save to Patient Consults</button> <button id="cw-text" type="button">💬 Text</button></span></div>`);
     document.body.appendChild(btn); document.body.appendChild(pan);
     const $ = (id) => pan.querySelector("#" + id);
-    let edited = false, showAll = false, picked = null; // picked: Set of lab keys the user ticked (null = use the service defaults)
-    const pickedLabs = () => labs.filter((l) => (picked || new Set(PERTINENT[$("cw-svc").value] || [])).has(l.key));
-    const drawLabs = () => {
-      const pert = new Set(PERTINENT[$("cw-svc").value] || []), sel = picked || pert;
-      const list = showAll ? labs : labs.filter((l) => pert.has(l.key) || sel.has(l.key));
-      $("cw-labnote").textContent = labs.length ? `(last 7 days; ticked = usual for ${$("cw-svc").value})` : "(no lab results read – type them below)";
-      $("cw-labs").innerHTML = list.map((l) => `<label style="flex-direction:row;align-items:center;gap:3px;min-width:0;flex:none;color:inherit"><input type="checkbox" data-k="${l.key}" style="width:auto"${sel.has(l.key) ? " checked" : ""}>${l.key} <b${l.flag ? ' style="color:#b42318"' : ""}>${fmtV(l.v)}</b>${l.prev != null ? ` <span class="muted">(${fmtV(l.prev)})</span>` : ""}</label>`).join("") || '<span class="muted">none for this service – "show all results"</span>';
-      $("cw-labs").querySelectorAll("input").forEach((x) => (x.onchange = () => { picked = picked || new Set(sel); x.checked ? picked.add(x.dataset.k) : picked.delete(x.dataset.k); edited = false; refresh(); }));
-      $("cw-laball").textContent = showAll ? "show usual only" : `show all results (${labs.length})`;
+    let edited = false, picked = null; // picked: Set of lab keys the user ticked (null = use the service defaults)
+    let draft = false, lastDr = "", lastSeg = "", draftLabx = ""; // draft: the text is a saved Stage 1 request, so fields never rebuild it
+    const recentLabs = () => { const since = Date.parse(new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10)); return labs.filter((l) => l.t >= since); };
+    const usual = () => new Set(PERTINENT[$("cw-svc").value] || []);
+    const pickedLabs = () => recentLabs().filter((l) => (picked || usual()).has(l.key));
+    const labSeg = () => [labLine(pickedLabs()).replace(/\.$/, ""), $("cw-labx").value.trim()].filter(Boolean).join("; ").replace(/^(?!Labs:)(.)/, "Labs: $1").replace(/([^.])$/, "$1.");
+    const labsChanged = () => {
+      if (!draft && !edited) return refresh();
+      const seg = labSeg(); $("cw-msg").value = setLabsLine($("cw-msg").value, seg, lastSeg); lastSeg = seg;
     };
+    const esc = (t) => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+    const shownLabs = () => { const q = $("cw-labq").value.trim().toLowerCase(), u = usual(); return recentLabs().filter((l) => l.key.toLowerCase().includes(q)).sort((x, y) => u.has(y.key) - u.has(x.key)); };
+    const drawLabs = () => {
+      const sel = picked || usual(), all = recentLabs(), list = shownLabs(), old = labs.length - all.length;
+      $("cw-labnote").textContent = (all.length ? `(${all.length} from the last 7 days; ${all.filter((l) => sel.has(l.key)).length} ticked)` : "(no lab results in the last 7 days – type them below)") + (old ? ` – ${old} older not shown` : "");
+      $("cw-labs").innerHTML = list.map((l) => `<label style="flex-direction:row;align-items:center;gap:3px;min-width:0;flex:none;color:inherit"><input type="checkbox" data-k="${esc(l.key)}" style="width:auto"${sel.has(l.key) ? " checked" : ""}>${esc(l.key)} <b${l.flag ? ' style="color:#b42318"' : ""}>${fmtV(l.v)}</b>${l.prev != null ? ` <span class="muted">(${fmtV(l.prev)})</span>` : ""}</label>`).join("") || (all.length ? '<span class="muted">no lab matches that search</span>' : "");
+      $("cw-labs").querySelectorAll("input").forEach((x) => (x.onchange = () => { picked = picked || new Set(sel); x.checked ? picked.add(x.dataset.k) : picked.delete(x.dataset.k); drawLabs(); labsChanged(); }));
+    };
+    // Select all / Clear all act on what the search shows
+    const tickShown = (on) => (e) => { e.preventDefault(); picked = new Set(picked || usual()); shownLabs().forEach((l) => (on ? picked.add(l.key) : picked.delete(l.key))); drawLabs(); labsChanged(); };
     // suggested consults from the chart: click one to fill in service, problem, why and the labs
     let sugs = [], curOv = null, lastLogged = "", curLink = null;   // curLink: the Consults-tab card this message was opened from { cid, svc, sync(fields) }
     const drawSug = () => {
@@ -342,17 +377,26 @@
       }));
     };
     const refresh = () => {
+      if (draft) { const d = $("cw-dr").value.trim(); if (d !== lastDr) { lastDr = d; $("cw-msg").value = setGreeting($("cw-msg").value, d || "___"); } return; }
       if (edited) return;
       const m = build({ dr: $("cw-dr").value.trim(), service: $("cw-svc").value, name: $("cw-name").value.trim(), age: $("cw-age").value.trim(), sex: $("cw-sex").value, mrn: $("cw-mrn").value.trim(), problem: $("cw-prob").value, hx: $("cw-hx").value, why: $("cw-why").value,
         sig: $("cw-sig").value,
-        labs: [labLine(pickedLabs()).replace(/\.$/, ""), $("cw-labx").value.trim()].filter(Boolean).join("; ") });
+        labs: lastSeg = labSeg() });
       $("cw-msg").value = m.text; $("cw-words").textContent = `~${m.words} words` + (m.words > 60 ? " – a bit long, trim the history" : "");
     };
-    ["cw-svc", "cw-dr", "cw-name", "cw-age", "cw-mrn", "cw-sex", "cw-prob", "cw-hx", "cw-why", "cw-labx"].forEach((id) => { $(id).addEventListener("input", () => { edited = false; refresh(); }); $(id).addEventListener("change", () => { edited = false; refresh(); }); });
+    $("cw-svc").addEventListener("change", () => { draft = false; });   // another service = another consult (must run before the listeners below)
+    ["cw-svc", "cw-dr", "cw-name", "cw-age", "cw-mrn", "cw-sex", "cw-prob", "cw-hx", "cw-why"].forEach((id) => { $(id).addEventListener("input", () => { edited = false; refresh(); }); $(id).addEventListener("change", () => { edited = false; refresh(); }); });
     $("cw-svc").addEventListener("change", () => { picked = null; drawLabs(); refresh(); });
     try { $("cw-sig").value = localStorage.getItem("consult-signoff") || ""; } catch (e) {}
     $("cw-sig").addEventListener("input", () => { try { localStorage.setItem("consult-signoff", $("cw-sig").value); } catch (e) {} edited = false; refresh(); });
-    $("cw-laball").onclick = (e) => { e.preventDefault(); showAll = !showAll; drawLabs(); };
+    $("cw-labx").addEventListener("input", labsChanged);
+    $("cw-labq").addEventListener("input", drawLabs);
+    $("cw-lball").onclick = tickShown(true);
+    $("cw-lbnone").onclick = tickShown(false);
+    $("cw-tpl").onclick = (e) => {
+      e.preventDefault(); if (draft && !$("cw-labx").value) $("cw-labx").value = draftLabx;
+      draft = false; edited = false; picked = null; drawLabs(); refresh();
+    };
     $("cw-msg").addEventListener("input", () => { edited = true; $("cw-words").textContent = "edited by hand"; });
     const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
     const MAC = !IOS && /Macintosh|Mac OS X/.test(navigator.userAgent);   // Mac Messages (iMessage + iPhone text forwarding)
@@ -364,7 +408,7 @@
       $("cw-qr").style.display = "block"; $("cw-qrimg").textContent = "Making QR code…";
       try { const qrcode = await loadQr(); const q = qrcode(0, "L"); q.addData(link); q.make();
         const cell = Math.max(2, Math.min(5, Math.floor(260 / q.getModuleCount()))); $("cw-qrimg").innerHTML = q.createSvgTag(cell, 8);
-      } catch (e) { $("cw-qrimg").textContent = "Couldn't load the QR maker (no internet?). Use Copy instead."; }
+      } catch (e) { $("cw-qrimg").textContent = link.length > 2500 ? "Message is too long for a QR code. Use Copy instead." : "Couldn't load the QR maker (no internet?). Use Copy instead."; }
       $("cw-sms-here").onclick = (ev) => { ev.preventDefault(); window.location.href = hereLink || link; };
     };
     let xPts = [], zipLib = null;
@@ -400,6 +444,7 @@
       $("cw-name").value = p.name; $("cw-age").value = p.age; $("cw-mrn").value = p.mrn; $("cw-sex").value = p.sex;
       $("cw-prob").value = p.reason;
       const hx = [p.issues.join("; "), p.pmhx.length ? "PMHx " + p.pmhx.join(", ") : ""].filter(Boolean).join(". ");
+      draft = false;
       $("cw-hx").value = hx.length > 160 ? hx.slice(0, 157).replace(/[,;\s]+\S*$/, "") + "…" : hx;
       edited = false; refresh();
       if (!p.mrn) $("cw-words").textContent = "MRN and sex aren't in the list – type them in.";
@@ -447,7 +492,7 @@
     const resetRecipient = () => { $("cw-q").value = ""; $("cw-who").value = ""; $("cw-cell").value = ""; $("cw-dr").value = ""; chosen = null; $("cw-qr").style.display = "none"; drawWho(); };
     $("cw-svc").addEventListener("change", () => { if (curLink && mapSvc(curLink.svc) !== $("cw-svc").value) curLink = null; resetRecipient(); picked = null; if (curOv) applyOv(); drawLabs(); edited = false; refresh(); });
     $("cw-reset").onclick = () => {
-      curLink = null; resetRecipient(); ["cw-prob", "cw-hx", "cw-why", "cw-labx"].forEach((id) => ($(id).value = "")); $("cw-xp").value = ""; picked = null; lastLogged = "";
+      draft = false; curLink = null; resetRecipient(); ["cw-prob", "cw-hx", "cw-why", "cw-labx"].forEach((id) => ($(id).value = "")); $("cw-xp").value = ""; picked = null; lastLogged = "";
       if (curOv) applyOv(); drawLabs(); edited = false; refresh();
       $("cw-words").textContent = curOv ? `Reset – recipient cleared, text rebuilt from the chart for ${$("cw-svc").value}.` : "Reset – recipient and message text cleared."; $("cw-q").focus();
     };
@@ -613,11 +658,11 @@
       await loadPatient();
       // A tab with its own patient (Rounding notebook) can hand over that patient instead of the Cerner/test one
       let ov = null; try { ov = window.CONSULT_CTX && window.CONSULT_CTX.override && window.CONSULT_CTX.override(); } catch (e) {}
-      curOv = ov || null; if (ov) { if (!chartSaved) chartSaved = { labs, micro, probs }; labs = summarizeLabs(ov.labs || []); micro = []; probs = ov.problems || []; }
+      curOv = ov || null; if (ov) { if (!chartSaved) chartSaved = { labs, micro, probs }; labs = summarizeLabs(ov.labs || [], true); micro = []; probs = ov.problems || []; }
       else if (chartSaved) { ({ labs, micro, probs } = chartSaved); chartSaved = null; }
       const newPt = !!(ov && ov.key !== lastOv);
-      if (newPt) { lastOv = ov.key; ["cw-prob", "cw-hx", "cw-why"].forEach((id) => ($(id).value = "")); $("cw-xp").value = ""; picked = null; }
-      if (!ov && lastOv) { lastOv = null; ["cw-prob", "cw-hx", "cw-why"].forEach((id) => ($(id).value = "")); }
+      if (newPt) { draft = false; lastOv = ov.key; ["cw-prob", "cw-hx", "cw-why"].forEach((id) => ($(id).value = "")); $("cw-xp").value = ""; picked = null; }
+      if (!ov && lastOv) { draft = false; lastOv = null; ["cw-prob", "cw-hx", "cw-why"].forEach((id) => ($(id).value = "")); }
       const f = ov ? { name: ov.name, age: ov.age, sex: ov.sex, mrn: ov.mrn } : patientFields();
       if (ov) { $("cw-name").value = f.name || ""; $("cw-age").value = f.age || ""; $("cw-mrn").value = f.mrn || ""; $("cw-sex").value = f.sex || "";
         if (!$("cw-prob").value && ov.problem) $("cw-prob").value = ov.problem; if (!$("cw-hx").value && ov.hx) $("cw-hx").value = ov.hx; }
@@ -627,7 +672,7 @@
       const t = topic().replace(/\s*\b(check|tab|review|by site|follow-?up|toolkit|calculator|summary|chooser|flowsheet|screen|monitor|app|pathway|matrix|tracker)\b.*$/i, "").trim();
       if (!$("cw-prob").value && t && !/^(rounding|patient list|today|notes|labs|forms|meds|physical exam|infections|antibiotic|what changed|ai|diagnosis|choosing wisely|consult|mobility|watch)/i.test(t)) $("cw-prob").value = t;
       $("cw-prob").placeholder = probs.length ? "pick from the problem list or type" : "e.g. ESBL pyelonephritis";
-      if (!$("cw-dr").value) { $("cw-svc").value = defaultService(); picked = null; if (ov && newPt) applyOv(); drawLabs(); } drawWho(); edited = false; refresh();
+      if (!draft && !$("cw-dr").value) { $("cw-svc").value = defaultService(); picked = null; if (ov && newPt) applyOv(); drawLabs(); } drawWho(); edited = false; refresh();
       $("cw-logc").style.display = ov && ov.save ? "" : "none";
       if (ov) $("cw-words").textContent = "Patient from the Rounding notebook" + (ov.mrn ? "" : " – no MRN saved there, type it in") + ".";
       else if (!pt) $("cw-words").textContent = "No chart patient (demo or not launched) – type name, age and MRN.";
@@ -638,6 +683,7 @@
       const alias = { "infectious diseases": "Infectious diseases", "oncology": "Medical oncology", "hepatology": "Gastroenterology", "icu / critical care": "ICU", "critical care": "ICU", "palliative care": "Palliative care", "general surgery": "General surgery", "vascular surgery": "Vascular surgery", "thoracic surgery": "Thoracic surgery", "stroke": "Neurology", "thrombosis": "Hematology", "icu / outreach": "ICU", "ccu": "Cardiology", "cardiac surgery": "Cardiac surgery" };
       return alias[x] || SERVICES.find((s) => s.toLowerCase() === x) || SERVICES.find((s) => s.toLowerCase().startsWith(x.split(/\s+/)[0])) || "Other"; };
     window.ConsultWidget.open = async (o) => { o = o || {};
+      draft = false; $("cw-labq").value = "";
       if (pan.style.display !== "block") await btn.onclick();
       const sv = mapSvc(o.service); curLink = o.link || null;
       if (sv) { $("cw-svc").value = sv; resetRecipient(); picked = null; if (curOv && !$("cw-xp").value) applyOv(); }   // clears the last specialist's name / cell; the notebook patient's own data for this service
@@ -649,6 +695,15 @@
       if (o.labx != null) $("cw-labx").value = o.labx;
       if (Array.isArray(o.labs)) { const have = new Set(labs.map((l) => l.key)); picked = new Set(o.labs.filter((k) => have.has(k))); }
       drawLabs(); drawWho(); edited = false; refresh();
+      const saved = String(o.draft || "").trim();
+      if (saved) {   // show the Stage 1 draft as written; only a Labs line it already has starts out ticked
+        const [had, ...extra] = ((saved.match(/Labs:[ \t]*([^\n]*)/) || [])[1] || "").replace(/\.$/, "").split("; ");
+        draft = true; draftLabx = $("cw-labx").value; $("cw-labx").value = extra.join("; ");
+        picked = new Set(recentLabs().filter((l) => (", " + had).includes(`, ${l.key} `)).map((l) => l.key));
+        lastDr = $("cw-dr").value.trim(); lastSeg = ""; $("cw-msg").value = setGreeting(saved, lastDr); drawLabs();
+        $("cw-words").textContent = "Your Stage 1 draft – ticking labs only changes its Labs line.";
+        return;
+      }
       if (o.note) $("cw-words").textContent = o.note; };
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
