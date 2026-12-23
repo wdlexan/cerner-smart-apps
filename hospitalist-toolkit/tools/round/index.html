@@ -126,6 +126,7 @@ label.f input,label.f select,label.f textarea{font-size:14px}
 @page{size:landscape;margin:7mm}
 .plprint,.plkey,.lcprint{display:none}
 .potprint{display:none}
+.drivepill{display:inline-block;font-size:12px;font-weight:600;white-space:nowrap;padding:1px 9px;border-radius:11px;border:1px solid #93c5fd;background:#eff6ff;color:#1d4ed8;text-decoration:none}.drivepill:hover{background:#dbeafe}
 @media print{table.plist .potprint{display:block;font-size:8px;line-height:1.1;margin:0;font-style:italic;font-weight:700;color:#000}}
 @media print{.lcprint{display:block!important;font-size:9px;line-height:1.2;width:15ch;max-width:15ch;overflow-wrap:anywhere;color:#444;font-weight:400;white-space:normal}.plprint{display:table-row!important}.plkey{display:block!important;font-size:10px;margin:0 0 4px}.pcol{display:none!important}.plwrap{overflow:visible!important}
  table.plist{font-size:10px!important}table.plist th{position:static!important}table.plist thead{display:table-header-group}table.plist tbody{break-inside:avoid;page-break-inside:avoid}
@@ -324,6 +325,7 @@ table.plist .plprint .plx>div:last-child{font-size:11px;line-height:1.15} /* Tes
 <script src="../../js/living-status.js?v=20261220a"></script>
 <script src="../../js/patient-phone.js?v=20261220a"></script>
 <script src="../../js/patient-address.js?v=20261220b"></script>
+<script src="../../js/drive-time.js?v=20261223g"></script>
 <script src="../../js/handover-import.js?v=20261219s"></script>
 <script src="../../js/sepsis-watch.js?v=20261209r"></script>
 <script src="../../js/consult-threads.js?v=20261204y"></script>
@@ -1960,7 +1962,7 @@ function selectP(id){S.cur=id;S.view='';save();render();try{safetyCheck(curP(),4
 /* ---- Patient phone (logic js/patient-phone.js, window.PP): p.phone, shown under the name in the list and sidebar ---- */
 function ppLine(p,side){if(!window.PP)return '';let h='';try{h=PP.html(p,esc,side?'':"ppEdit('"+p.id+"')");}catch(e){return '';}return side&&!p.phone?'':h.replace('class="ppline"','class="ppline" '+(side?'style="margin:-1px 0 2px"':''));}
 function ppEdit(id){const p=S.patients.find(x=>x.id===id);if(!p)return;const r=prompt('Patient phone number:',p.phone?PP.format(p.phone):'');if(r===null)return;p.phone=PP.format(r);p.phoneManual=true;save();renderSide();render();}
-document.addEventListener('input',e=>{const t=e.target;if(!t||!t.dataset||t.dataset.b!=='address'||!window.PA)return;const m=document.getElementById('addrMap');if(m)m.innerHTML=PA.html(t.value,esc);});   // refresh the Google Maps link as the address is typed (display only; the normal data-b handler still saves)
+document.addEventListener('input',e=>{const t=e.target;if(!t||!t.dataset||t.dataset.b!=='address'||!window.PA)return;const m=document.getElementById('addrMap');if(m)m.innerHTML=PA.html(t.value,esc);const d=document.getElementById('addrDrive');if(d)d.innerHTML='';});   // refresh the Google Maps link as the address is typed (display only; the normal data-b handler still saves)
 document.addEventListener('change',e=>{const t=e.target;if(!t||!t.dataset||t.dataset.b!=='phone')return;const p=curP();if(!p)return;p.phone=PP.format(t.value);t.value=p.phone;p.phoneManual=true;save();renderSide();});
 async function ppFhirFill(p){if(!p||p.phone||p.phoneManual||!window.PP)return;try{const w=window.parent;if(!w||w===window||typeof w.TKFhirData!=='function')return;const fd=await w.TKFhirData({id:p.id,mrn:p.mrn,phn:p.phn});const v=fd&&fd.phone;if(v&&!p.phone&&!p.phoneManual){p.phone=PP.format(v);save();renderSide();render();}}catch(e){}}
 /* ---- end Patient phone ---- */
@@ -2552,7 +2554,7 @@ function renderMain(){
      <label class="mut">Admitted ${B('admitDate',p.admitDate,'','date','','data-side="1"')}</label>${isHah(p)||p.hahAdmitDate?`<label class="mut" title="Hospital at Home admission date (filled from the admission note when it is written there; edit freely)">HaH Admit Date ${B('hahAdmitDate',p.hahAdmitDate,'','date','','data-side="1"')}</label><span id="hahHdr">${hahBadge(p,false)}</span>`:''}<button type="button" id="demoBtn" class="sm" onclick="demoToggle()" title="DOB, PHN, address, home phone and cell">Demographics ${DEMO_OPEN?'▾':'▸'}</button>
      ${potHdr(p)}${hd!=null?`<span class="flag grn">Hospital day ${hd}</span>`:''}${dcBadge(p)}${loPop(p)}<span id="icutHdr">${icutPill(p)}</span>${p.status!=='active'?'<span class="flag amb">Discharged</span>':''}<span id="dtoHdr">${dtoBadge(p)}</span><span id="physioHdr">${physioHdrHtml(p)}</span><span id="escBar">${window.ESCUI?ESCUI.pill(p):''}</span>${revPill(p)}${drHdr(p)}${p.nurse&&p.nurse.name?`<span class="flag ${nurseStale(p.nurse)?'amb':''}" title="${esc('Nurse from '+fmt(p.nurse.date)+' '+p.nurse.shift+' shift — edit on the Nurses tab')}" style="cursor:pointer" onclick="S.view='nurses';save();render()">RN: ${esc(p.nurse.name)}${p.nurse.phone?' ☎ '+esc(p.nurse.phone):''}</span>`:''}</div><div class="phead${DEMO_OPEN?'':' dnone'}" id="demoRow" style="margin-top:6px">
      <label class="mut">DOB ${B('dob',p.dob,'','date','','data-r="1"')}</label> ${B('phn',p.phn,'PHN (10 digits)','text','','size="13" inputmode="numeric"')}
-     <span id="addrWrap" style="display:inline-flex;align-items:center;gap:4px;flex:1;min-width:280px">${B('address',p.address,'Address: street, city, BC postal code','text','grow','style="flex:1;min-width:0"')}<span id="addrMap">${window.PA?PA.html(p.address,esc):''}</span></span> ${B('phone',window.PP&&p.phone?PP.format(p.phone):p.phone,'Phone, e.g. (250) 555-0199','text','','size="13" inputmode="tel"')} ${B('cell',p.cell,'Cell','text','','size="13" inputmode="tel"')}${p.phn&&!/^9\d{9}$/.test(String(p.phn).replace(/\D/g,''))?'<span class="flag amb">PHN should be 10 digits starting with 9</span>':''}
+     <span id="addrWrap" style="display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px;flex:1;min-width:280px">${B('address',p.address,'Address: street, city, BC postal code','text','','style="flex:0 1 360px;min-width:180px;max-width:360px"')}<span id="addrDrive">${driveBadge(p)}</span><span id="addrMap">${window.PA?PA.html(p.address,esc):''}</span></span> ${B('phone',window.PP&&p.phone?PP.format(p.phone):p.phone,'Phone, e.g. (250) 555-0199','text','','size="13" inputmode="tel"')} ${B('cell',p.cell,'Cell','text','','size="13" inputmode="tel"')}${p.phn&&!/^9\d{9}$/.test(String(p.phn).replace(/\D/g,''))?'<span class="flag amb">PHN should be 10 digits starting with 9</span>':''}
    </div>
    <div style="margin-top:6px">${B('reason',p.reason,'Reason for admission / working diagnosis','text','','style="width:100%"')}</div>
    <div class="actions"><button class="pri" onclick="showHandover()">Handover summary</button><button type="button" class="no-print" title="Day-by-day medications and trajectory for this stay (opens a side panel; nothing is added to the note)" onclick="stlOpen()">Stay timeline</button>${toolBar(p)}${famBox(p)}${frmMenu(p)}<details class="ddm actmenu no-print"><summary>Actions ▾</summary><div class="ddp"><button class="pri" onclick="tmOpen()" title="Save a de-identified copy of this case to your teaching / M&amp;M archive">🎓 Save for Teaching / M&amp;M</button>${isHah(p)?'':`<button class="pri" onclick="hpOpen()" title="Diagnosis-driven Hospital at Home screen: investigations, 4-point check, referral text">🏠 HaH Screen</button>`}<button onclick="toggleDischarged()">${p.status==='active'?'Mark discharged':'Move back to my list'}</button><button onclick="delPatient()">Delete</button></div></details></div></div>
@@ -2571,7 +2573,12 @@ function wkPillUpdate(){const b=document.getElementById('wkPill');if(b)b.textCon
 function wkToggle(){WK_OPEN=!WK_OPEN;const w=document.getElementById('wkInputs');if(w)w.classList.toggle('dnone',!WK_OPEN);wkPillUpdate();}
 function sideApply(){const w=document.querySelector('.wrap');if(w)w.classList.toggle('sidec',SIDE_C);}
 function sideToggle(){SIDE_C=!SIDE_C;try{localStorage.setItem('tk_side_collapsed',SIDE_C?'1':'0');}catch(e){}sideApply();const b=document.getElementById('sideTg');if(b)b.textContent=SIDE_C?'»':'«';}
-function demoShow(on){DEMO_OPEN=!!on;const r=document.getElementById('demoRow'),b=document.getElementById('demoBtn');if(r)r.classList.toggle('dnone',!DEMO_OPEN);if(b)b.textContent='Demographics '+(DEMO_OPEN?'▾':'▸');}
+function demoShow(on){DEMO_OPEN=!!on;const r=document.getElementById('demoRow'),b=document.getElementById('demoBtn');if(r)r.classList.toggle('dnone',!DEMO_OPEN);if(b)b.textContent='Demographics '+(DEMO_OPEN?'▾':'▸');if(DEMO_OPEN)driveRefresh();}
+/* VGH driving-time badge. The address goes to the public map services only while the Demographics row is open. */
+function driveBadge(p){if(!window.DT||!p)return '';const v=DT.cached(p.address);if(!v&&DEMO_OPEN)setTimeout(driveRefresh,0);return DT.html(p.address,v,esc);}
+function driveRefresh(){const p=curP();if(!window.DT||!p||!DEMO_OPEN)return;const a=p.address,put=v=>{const el=document.getElementById('addrDrive');if(el&&curP()===p&&p.address===a)el.innerHTML=DT.html(a,v,esc);};
+  const c=DT.cached(a);put(c);if(!c&&DT.usable(a))DT.lookup(a).then(put);}
+document.addEventListener('change',e=>{if(e.target&&e.target.dataset&&e.target.dataset.b==='address')setTimeout(driveRefresh,0);});
 function demoToggle(){demoShow(!DEMO_OPEN);}
 function demoMissing(p){return !!p&&(!p.dob||!p.phn||!p.address||(!p.phone&&!p.cell));}
 /* Forms and the HaH Screen read these boxes: open the drawer when any is blank */
