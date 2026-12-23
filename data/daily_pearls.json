@@ -1,5 +1,23 @@
 [
   {
+    "id": "pearl-2026-12-23",
+    "date": "2026-12-23",
+    "pmid": "43228260",
+    "doi": "10.1016/j.chest.2026.12.016",
+    "status": "draft",
+    "category": "Hematology",
+    "headline": "Catheter-Directed Thrombolysis for Acute Intermediate-Risk Pulmonary Embolism: An Evidence-Stratified Meta-analysis",
+    "takeaway": "CDT probably reduces cardiorespiratory decompensation, but randomized bleeding effects remain uncertain, and no survival benefit is established. Broader IHR-enriched evidence suggests increased bleeding.",
+    "population": "in intermediate-risk PE across evidence strata?",
+    "guardrails": [
+      "Applies only to patients who match the study population above; do not extend to children, pregnancy or other excluded groups without reading the full text.",
+      "Check the full text for the exclusion criteria and contraindications before acting, and do not apply it when the patient is excluded or the intervention is contraindicated.",
+      "A single trial is not a protocol change by itself; confirm against local guidelines and consult the relevant service."
+    ],
+    "source": "Chest (2026) • PMID: 43228260",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/43228260/"
+  },
+  {
     "id": "pearl-2026-12-22",
     "date": "2026-12-22",
     "pmid": "43222217",
