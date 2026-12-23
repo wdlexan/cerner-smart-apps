@@ -67,4 +67,16 @@ const S0 = W.suggest({ labs: W.summarizeLabs([].concat(lab("Potassium", [4.1, 4.
 ok("suggest: nothing for a stable patient (Hb fall alone, normal trop rise, negative culture)", S0.length === 0, S0);
 ok("suggest: g/dL and mg/dL converted", W.suggest({ labs: W.summarizeLabs([].concat(lab("Creatinine", [0.9, 3.2], "mg/dL"))), probs: [] }).some((x) => /AKI/.test(x.problem)));
 ok("suggest: problem-list triggers", ["Cauda equina syndrome", "Myasthenia gravis", "Small bowel obstruction"].map((p) => W.suggest({ labs: [], probs: [p] })[0].service).join() === "Neurosurgery,Neurology,General surgery");
+const req = "CONSULT REQUEST — Cardiology\nQuestion: rate control?\nContact for call-back: [__]";
+const g = W.setGreeting(req, "Dr. Singh");
+ok("draft: greeting added above the Stage 1 text", g === "Hello Dr. Singh,\n\n" + req, g);
+ok("draft: blank greeting filled, not doubled", W.setGreeting("Hello Dr. ___, please see.", "Lee") === "Hello Dr. Lee, please see.");
+const l1 = W.setLabsLine(g, "Labs: K 5.1.", "");
+ok("draft: Labs line inserted before call-back, rest untouched", l1 === g.replace("Contact", "Labs: K 5.1.\nContact"), l1);
+const l2 = W.setLabsLine(l1, "Labs: K 5.1, Cr 150.", "Labs: K 5.1.");
+ok("draft: Labs line updated in place", l2 === l1.replace("K 5.1.", "K 5.1, Cr 150."), l2);
+ok("draft: Labs line removed cleanly", W.setLabsLine(l2, "", "Labs: K 5.1, Cr 150.") === g);
+ok("edited template: inline Labs replaced, typed text kept", W.setLabsLine("a man with AKI. Labs: pH 7.3. MY NOTE. Could you see him?", "Labs: K 4.", "") === "a man with AKI. Labs: K 4. MY NOTE. Could you see him?");
+const cl = W.summarizeLabs([{ code: { text: "Chloride" }, valueQuantity: { value: 101 }, effectiveDateTime: "2026-12-01" }], true);
+ok("unrecognised labs kept when listing all", cl.length === 1 && cl[0].key === "Chloride");
 console.log(fail ? `\n${fail} FAILED` : "\nall passed"); process.exit(fail ? 1 : 0);

@@ -3572,7 +3572,8 @@ function consultSendToMessage(i){const p=curP(),c=p&&p.consults[i];if(!c||!windo
   const ctx=crCtx(p,CRQ.fhId===p.id?CRQ.fh:null),f=CR.extract((c.request&&c.request.text)||c.question||'',CR.specId(c.service),ctx),cell=(((c.request&&c.request.to)||'').match(/\d{3}[-. ]?\d{3}[-. ]?\d{4}/)||[''])[0];
   let nm=String(p.name||'').trim();if(/,/.test(nm))nm=nm.split(',').map(x=>x.trim()).filter(Boolean).reverse().join(' ');
   const cid=c.id;
-  w.ConsultWidget.open({service:c.service,dr:String(c.consultant||'').replace(/^dr\.?\s*/i,''),cell,problem:f.problem,hx:f.hx,why:f.why,labx:f.labx,full:true,
+  const who=c.consultant||String((c.request&&c.request.to)||'').split('·')[0].replace(/[\d()+][\d() .+x-]*/g,' ');
+  w.ConsultWidget.open({service:c.service,draft:(c.request&&c.request.text)||'',dr:String(who).replace(/^\s*dr\b\.?\s*/i,'').trim(),cell,problem:f.problem,hx:f.hx,why:f.why,labx:f.labx,full:true,
     patient:{name:nm,age:p.age||'',sex:/^f/i.test(p.sex||'')?'female':/^m/i.test(p.sex||'')?'male':'',mrn:p.mrn||''},
     note:`From the ${c.service} consult card – check the fields, then Text or Copy.`,
     link:{cid,svc:c.service,sync:o=>{const q=curP(),k=q&&(q.consults||[]).find(x=>x.id===cid);if(!k)return {ok:false};k.request=k.request||{text:'',via:'sms'};
