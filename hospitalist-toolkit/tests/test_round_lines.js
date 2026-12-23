@@ -18,4 +18,17 @@ eq("IV tissued and resited", F("IV tissued overnight, resited L hand."), ["rm:PI
 eq("in-out cath not foley", F("In and out cath for 600 mL."), []);
 eq("NG and chest tube", F("NG tube placed, CXR confirms position. Chest tube to suction."), ["add:NG tube", "add:Chest tube"]);
 eq("unable to place IV", F("Unable to place IV, US-guided attempt pending."), []);
+eq("PMHx line ignored", F("PMHx: HTN, PICC for osteomyelitis, chronic Foley\nIssues:\n1. Pneumonia, PIV in situ"), ["add:PIV"]);
+eq("PMHx list ignored up to the exam", F("Past Medical History\n- PICC 2024\n- urinary catheter\n\n- central line\nPhysical Exam:\nFoley draining clear urine."), ["add:Foley"]);
+eq("HPI ignored, plan read", F("HPI: came with a PICC\nstill talking\nPlan:\nNG tube to suction."), ["add:NG tube"]);
+eq("history wording", [F("Hx of PICC."), F("Previous central line."), F("Prior Foley."), F("s/p PICC"), F("PICC in 2024 for abx.")], [[], [], [], [], []]);
+eq("history word about something else", F("s/p ORIF, now with PICC."), ["add:PICC"]);
+eq("removed still removes", F("PICC removed."), ["rm:PICC"]);
+eq("midline line vs midline incision", [F("Has a right midline for abx."), F("Midline incision clean."), F("No midline shift.")], [["add:Midline"], [], []]);
+const sc = new Function("function trunc(t,n){return String(t||'').slice(0,n);}const fmt=d=>d,todayStr=()=>'2026-12-23',save=()=>{};" + s.slice(a, s.indexOf("/* ---- \"complex X\"")) + "; return scanLines;")();
+const lines = (raw, extra) => { const p = Object.assign({ admitDate: "2026-12-20", admission: { raw }, notes: [], basics: { lines: [] } }, extra); sc(p); return p.basics.lines.map(l => l.type); };
+eq("PICC called a central line shows once", lines("PICC R arm. Central line dressing changed."), ["PICC"]);
+eq("separate IJ line kept", lines("PICC R arm. Central line care.\nLeft IJ central line in situ."), ["PICC", "Central line"]);
+eq("central line without PICC kept", lines("Central line in situ."), ["Central line"]);
+eq("old PMHx line cleared once, hand-entered kept", lines("PMHx: Foley\nPlan: mobilise.", { _lineScan: {}, basics: { lines: [{ type: "Foley", auto: true, why: "PMHx: Foley", plan: "" }, { type: "PIV" }] } }), ["PIV"]);
 console.log(fail ? fail + " FAILED" : "all passed"); process.exit(fail ? 1 : 0);
