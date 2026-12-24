@@ -1,0 +1,32 @@
+[
+  {
+    "id": "bcrenal-sglt2i",
+    "title": "BC Renal – SGLT-2 Inhibitors Patient Handout (Dapagliflozin, Canagliflozin, or Empagliflozin)",
+    "category": "Medications",
+    "tags": ["dapagliflozin", "Forxiga", "empagliflozin", "Jardiance", "canagliflozin", "Invokana", "SGLT2", "SGLT2i", "CKD", "kidney", "heart failure", "CHF", "diabetes"],
+    "source": "BC Renal",
+    "url": "https://www.bcrenal.ca/resource-gallery/Documents/SGLT2i%20_patient_handout.pdf",
+    "summary_blurb": "- Take your SGLT2 inhibitor once a day, in the morning.\n- Stay well hydrated (follow any fluid limit you have been given). Keep the genital area clean and dry, and see your doctor or pharmacist for burning when you pee, needing to pee often, fever, or genital itching, redness or discharge.\n- Sick days and surgery: pause it if you are vomiting, have diarrhea, or cannot eat or drink normally, and restart once you are eating and drinking again. Stop it 3 days before planned surgery, or as your surgical team tells you.\n- Get emergency care (call 911) for nausea, vomiting, stomach pain, unusual tiredness, deep or difficult breathing, or fruity-smelling breath. Ketoacidosis can happen even when blood sugar is normal.",
+    "last_verified": ""
+  },
+  {
+    "id": "cfp-sick-day-sadmans",
+    "title": "Diabetes Canada / CFP – Type 2 Diabetes and Sick Days: Medications to Pause (SADMANS)",
+    "category": "Sick-Day / Discharge",
+    "tags": ["SADMANS", "sick day", "pause", "hold", "diabetes", "SGLT2i", "ACEi", "ARB", "diuretic", "metformin", "dehydration", "vomiting", "diarrhea"],
+    "source": "Diabetes Canada / CFP",
+    "url": "https://www.cfp.ca/highwire/filestream/35490/field_highwire_adjunct_files/2/341_Sick_Day_Handout.pdf",
+    "summary_blurb": "",
+    "last_verified": ""
+  },
+  {
+    "id": "diabetescanada-sglt2-sheet",
+    "title": "Diabetes Canada – SGLT2 Inhibitors Medication Fact Sheet",
+    "category": "Medications",
+    "tags": ["dapagliflozin", "Forxiga", "empagliflozin", "canagliflozin", "SGLT2", "SGLT2i", "diabetes", "medication sheet"],
+    "source": "Diabetes Canada",
+    "url": "https://www.diabetes.ca/getContentAsset/336a315a-a0a3-4f8c-8232-53d5469fba54/0f6cf596-933c-4f74-b36a-77091c512445/Medication-Sheet-SGLT2.pdf?language=en",
+    "summary_blurb": "",
+    "last_verified": ""
+  }
+]
