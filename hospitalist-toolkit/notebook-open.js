@@ -204,7 +204,7 @@
      MRN / PHN matches the notebook patient, so another patient's values can never land in the note. A real Cerner chart is cached for 5 minutes (sessionStorage);
      the notebook copy is local and rebuilt on every sync, so it is read fresh. */
   window.TKFhirData = async function (nb) {
-    const none = { observations: [], meds: [], orders: [], conditions: [], reports: [], practitioners: [], birthDate: "", phone: "", source: "none" };
+    const none = { observations: [], bp: [], meds: [], orders: [], conditions: [], reports: [], practitioners: [], birthDate: "", phone: "", source: "none" };
     try {
       const client = window.CONSULT_CTX && window.CONSULT_CTX.client; if (!client || !client.patient || !nb) return none;
       const pid = String(client.patient.id || ""), local = /^pdfpt-nb-/.test(pid); let birthDate = "", pat0 = null;
@@ -229,6 +229,8 @@
       const orders = sreq.filter((o) => o && o.resourceType === "ServiceRequest").map((o) => ({ text: String((o.code && (o.code.text || ((o.code.coding || [])[0] || {}).display)) || (o.orderDetail || []).map((x) => x.text).join(" ") || "").trim(), status: o.status || "", category: ((o.category || [])[0] && ((o.category[0].text) || ((o.category[0].coding || [])[0] || {}).display)) || "", authoredOn: o.authoredOn || "" })).filter((o) => o.text);
       const observations = vit.concat(lab).filter((o) => o && o.valueQuantity && o.valueQuantity.value != null)
         .map((o) => ({ resourceType: "Observation", status: o.status, code: o.code, valueQuantity: o.valueQuantity, effectiveDateTime: o.effectiveDateTime, issued: o.issued }));
+      // blood pressure arrives as a panel with components and no valueQuantity of its own (js/gdmt-checker.js)
+      const bp = vit.filter((o) => o && o.component && o.component.length).map((o) => ({ code: o.code, component: o.component, effectiveDateTime: o.effectiveDateTime }));
       const meds = mr.concat(ms).filter((m) => m && /^(active|intended)$/i.test(m.status || "active"))
         .map((m) => ({ resourceType: m.resourceType, status: m.status, medicationCodeableConcept: m.medicationCodeableConcept, medicationReference: m.medicationReference, contained: m.contained, dosageInstruction: m.dosageInstruction, dosage: m.dosage }));
       // active problem-list Conditions (names only): the Rounding notebook's PMHx tab merges them with the pasted admission note
@@ -268,7 +270,7 @@
         enc.forEach((e) => (e.participant || []).forEach((q) => { const ind = q.individual || {}; if (/^Practitioner/.test(ind.reference || "Practitioner")) addP(ind.display, ((q.type || [])[0] || {}).text || (((q.type || [])[0] || {}).coding || [{}])[0].display, "FHIR Encounter"); }));
         ct.forEach((c) => (c.participant || []).forEach((q) => { const m = q.member || {}; if (/^Practitioner/.test(m.reference || "Practitioner")) addP(m.display, ((q.role || [])[0] || {}).text || (((q.role || [])[0] || {}).coding || [{}])[0].display, "FHIR CareTeam"); }));
       }
-      const data = { observations, meds, orders, conditions, reports: reports.slice(0, 10), practitioners, birthDate, phone: (function () { var ph = ((pat0 && pat0.telecom) || []).filter(function (t) { return t && t.system === "phone" && t.value; }); var t = ph.filter(function (x) { return x.use === "home"; })[0] || ph.filter(function (x) { return x.use === "mobile"; })[0] || ph[0]; return t ? String(t.value) : ""; })(), source: local ? "notebook-copy" : "cerner" };
+      const data = { observations, bp, meds, orders, conditions, reports: reports.slice(0, 10), practitioners, birthDate, phone: (function () { var ph = ((pat0 && pat0.telecom) || []).filter(function (t) { return t && t.system === "phone" && t.value; }); var t = ph.filter(function (x) { return x.use === "home"; })[0] || ph.filter(function (x) { return x.use === "mobile"; })[0] || ph[0]; return t ? String(t.value) : ""; })(), source: local ? "notebook-copy" : "cerner" };
       if (!local) try { sessionStorage.setItem(CK, JSON.stringify({ at: Date.now(), data })); } catch (e) {}
       return data;
     } catch (e) { return none; }

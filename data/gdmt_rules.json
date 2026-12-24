@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "note": "Deterministic decision support. Not clinically validated: check against current CCS / local guidance. Add a condition by appending to conditions[].",
+  "conditions": [
+    {
+      "id": "chf",
+      "title": "CHF / HFrEF (Heart Failure with Reduced Ejection Fraction)",
+      "short": "CHF",
+      "diagnosis_aliases": ["chf", "heart failure", "hfref", "hfmref", "hfpef", "congestive heart failure", "reduced ejection fraction", "systolic heart failure"],
+      "ef": { "reduced_max": 40, "preserved_min": 50 },
+      "preserved_aliases": ["hfpef", "preserved ejection fraction", "preserved ef", "diastolic heart failure"],
+      "pillars": [
+        {
+          "id": "raas",
+          "label": "ARNI / ACEi / ARB",
+          "short": "ARNI/ACEi/ARB",
+          "aliases": ["sacubitril", "valsartan", "Entresto", "ramipril", "perindopril", "lisinopril", "enalapril", "candesartan", "losartan", "telmisartan"],
+          "class_terms": ["ACEi", "ACE inhibitor", "ARB", "ARNI", "angiotensin receptor blocker"],
+          "safety_checks": ["Check eGFR / Cr stability", "Check K+ (< 5.0–5.2 mmol/L)", "Check SBP (> 90–100 mmHg)", "Screen for prior angioedema or 36-hour ACEi washout before ARNI"],
+          "values": ["egfr", "cr", "k", "sbp"],
+          "limits": { "k": { "below": 5.0 }, "sbp": { "atLeast": 100 } },
+          "contraindications": ["angioedema", "angio-edema", "hyperkalemia", "hyperkalaemia", "hypotension"]
+        },
+        {
+          "id": "bb",
+          "label": "Evidence-based beta-blocker",
+          "short": "beta-blocker",
+          "aliases": ["bisoprolol", "carvedilol", "metoprolol succinate", "Toprol"],
+          "unconfirmed_aliases": [{ "term": "metoprolol", "note": "Metoprolol documented without the salt: confirm it is succinate (tartrate does not count)." }],
+          "class_terms": ["beta blocker", "beta-blocker", "betablocker", "BB"],
+          "safety_checks": ["Ensure euvolemic (no acute decompensated edema/shock)", "Check HR (> 55–60 bpm) and SBP"],
+          "values": ["hr", "sbp"],
+          "limits": { "hr": { "atLeast": 60 }, "sbp": { "atLeast": 90 } },
+          "contraindications": ["bradycardia", "heart block", "hypotension"]
+        },
+        {
+          "id": "mra",
+          "label": "MRA (mineralocorticoid receptor antagonist)",
+          "short": "MRA",
+          "aliases": ["spironolactone", "eplerenone"],
+          "class_terms": ["MRA", "mineralocorticoid receptor antagonist"],
+          "safety_checks": ["Check K+ (< 5.0 mmol/L)", "Check eGFR (>= 30 mL/min/1.73m2)"],
+          "values": ["k", "egfr"],
+          "limits": { "k": { "below": 5.0 }, "egfr": { "atLeast": 30 } },
+          "contraindications": ["hyperkalemia", "hyperkalaemia"]
+        },
+        {
+          "id": "sglt2",
+          "label": "SGLT2 inhibitor",
+          "short": "SGLT2i",
+          "aliases": ["dapagliflozin", "Forxiga", "empagliflozin", "Jardiance", "canagliflozin", "Invokana"],
+          "class_terms": ["SGLT2", "SGLT2i", "SGLT2 inhibitor", "SGLT-2 inhibitor"],
+          "safety_checks": ["Check eGFR (>= 20 mL/min/1.73m2)", "No active DKA, sepsis, or prolonged fasting (3-day pre-op hold)"],
+          "values": ["egfr"],
+          "limits": { "egfr": { "atLeast": 20 } },
+          "contraindications": ["ketoacidosis", "DKA"],
+          "handout_tag": "SGLT2i"
+        }
+      ]
+    }
+  ]
+}
