@@ -22,4 +22,12 @@ assert(found("", "Sick-Day / Discharge").every((id) => id === "cfp-sick-day-sadm
 for (const bad of ["javascript:alert(1)", "handouts/../secret.pdf", "data:text/html,x", ""]) assert(!R.safeUrl(bad), "unsafe " + bad);
 const text = R.copyText({ title: "T", summary_blurb: "- a", url: "handouts/x.pdf" }, "https://example.org/app/");
 assert.strictEqual(text, "T\n- a\nFull handout: https://example.org/app/handouts/x.pdf");
+assert.strictEqual(R.fileName("Gout & Diet.PDF"), "gout-diet.pdf");
+assert.strictEqual(R.fileName("x.pdf", ["x.pdf"]), "x-2.pdf");
+const out = R.exportList(list, [{ id: "user-a", title: "A", category: "C", url: "", file: {}, fileName: "My File.pdf", mine: true }, Object.assign({}, list[0])]);
+assert.strictEqual(out.list.length, list.length + 1, "repo ids are not exported twice");
+const added = out.list[out.list.length - 1];
+assert.deepStrictEqual(Object.keys(added), ["id", "title", "category", "tags", "source", "url", "summary_blurb", "last_verified"]);
+assert.strictEqual(added.url, "handouts/my-file.pdf");
+assert(R.safeUrl(added.url));
 console.log("ok: handouts,", list.length, "entries");
