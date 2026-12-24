@@ -1,0 +1,55 @@
+/* Cerner formulary lookup (classic script, no DOM): window.FormularyCatalog + module.exports.
+   Data: tools/round/data/cerner-formulary.json (built by scripts/build_formulary_json.py), lazy-loaded from the same site, never sent anywhere.
+   With no catalog loaded every lookup returns nothing, so the notebook behaves as before.
+   Unverified decision support: confirm formulary status with pharmacy. */
+(function(root){
+'use strict';
+var ING=new Map(),ALIAS=new Map(),state='none';
+var SALT=/^(tartrate|succinate|hydrochloride|hcl|besylate|maleate|mesylate|bisulfate|hydrobromide|sodium|calcium|potassium)$/;
+var MFR=/^(sandoz|sdz|apo|teva|pms|jamp|mylan|mint|taro|auro|mar|act|riva|sanis|pro|nat|ran|novo|accel|nra|van|sivem|marcan|ratio)[- ]+(?=[a-z])/;
+var REL=/\b(er|sr|cr|dr|ec|xl|xr|cd|xc|la)\b/g;
+function nameOnly(s){return String(s||'').toLowerCase().replace(/\s+/g,' ').trim().replace(MFR,'').split(/\s*\b\d/)[0].replace(/[()\[\],]/g,' ').replace(/\s+/g,' ').trim();}
+function load(data){ING=new Map();ALIAS=new Map();var clash=new Set();
+  ((data&&data.rows)||[]).forEach(function(r){var k=String(r.genericKey||'').split('|'),ing=k[0];if(!ing)return;
+    var row={label:r.label,brand:r.brand||'',status:r.status,strength:mg(k[1]||''),form:k[2]||'',mod:(k[3]||'').split(' ').filter(function(x){return x&&x!=='half'&&x!=='quarter';}).join(' ')};
+    if(!ING.has(ing))ING.set(ing,[]);ING.get(ing).push(row);
+    var b=nameOnly(r.brand).replace(/\s+(half|quarter|tab|tabs|cap|vial|inj)\b.*$/,'');if(!b||b===ing)return;if(ALIAS.has(b)&&ALIAS.get(b)!==ing)clash.add(b);ALIAS.set(b,ing);});
+  clash.forEach(function(b){ALIAS.delete(b);});state=ING.size?'ready':'none';return ING.size;}
+function ready(){return state==='ready';}
+/* lazy load, once; cb runs only after a successful load */
+function ensure(url,cb){if(state!=='none'||!root.fetch)return;state='loading';
+  root.fetch(url).then(function(r){if(!r.ok)throw 0;return r.json();}).then(function(d){if(load(d)&&cb)cb();else if(!ready())state='missing';}).catch(function(){state='missing';});}
+function one(n){if(!n)return '';if(ING.has(n))return n;if(ALIAS.has(n))return ALIAS.get(n);
+  var w=n.split(' ');while(w.length>1){var last=w.pop();var s=w.join(' ');if(ALIAS.has(s))return ALIAS.get(s);if(!SALT.test(last)&&!/^(tab|tabs|tablet|cap|capsule|inj|injection|oral|vial|er|sr|xl|cr|dr|ec|cd|xc|la|half|quarter)$/.test(last))return '';if(ING.has(s))return s;}return '';}
+/* brand or generic as written -> catalog ingredient ('' when unknown) */
+function resolve(name){if(!ready())return '';var s=String(name||'').toLowerCase();var out=one(nameOnly(s.replace(/\([^)]*\)/g,' ')));if(out)return out;
+  var p=s.match(/\(([^)]*)\)/g)||[];for(var i=0;i<p.length;i++){out=one(nameOnly(p[i].slice(1,-1)));if(out)return out;}return '';}
+/* "8 mg" -> 8, "1 g" -> 1000, "100 mcg" -> 0.1; concentrations and combinations -> null */
+function mg(s){var m=String(s||'').toLowerCase().replace(/,/g,'').match(/^\s*(\d+(?:\.\d+)?)\s*(mg|mcg|g|units?)\s*$/);if(!m)return null;var n=parseFloat(m[1]);return m[2]==='mcg'?n/1000:m[2]==='g'?n*1000:n;}
+function mods(t){return (String(t||'').toLowerCase().match(REL)||[]).filter(function(v,i,a){return a.indexOf(v)===i;}).sort().join(' ');}
+function sameProduct(a,b){var x=resolve(a&&a.name),y=resolve(b&&b.name);return !!x&&x===y&&mods(a.name)===mods(b.name);}
+function hasTab(name,strength){return (ING.get(resolve(name))||[]).some(function(r){return r.form==='tab'&&r.strength===strength;});}
+var ORAL=/^(tab|cap|liquid)$/,INJ=/^(vial|inj|bag|syringe|amp)$/;
+function statusOf(rows){var s=rows.map(function(r){return r.status;}).filter(function(v,i,a){return a.indexOf(v)===i;});
+  if(s.length>1)s=s.filter(function(v){return v!=='Stores';});return s.length===1?s[0]:'Mixed';}
+/* q = {name, mg (per dose, or null), route}. -> {ingredient,status,match:'strength'|'ingredient',formOnly} or null */
+function lookup(q){var ing=resolve(q&&q.name);if(!ing)return null;var all=ING.get(ing),rows=all;
+  var route=String(q.route||'').toUpperCase(),m=mods(q.name);
+  var want=/^(PO|NG|PEG)$/.test(route)?ORAL:/^(IV|IM|SC)$/.test(route)?INJ:null;
+  if(want){var f=rows.filter(function(r){return !r.form||want.test(r.form);});if(f.length)rows=f;}
+  var f2=rows.filter(function(r){return r.mod===m||(!!m&&r.mod&&m===r.mod);});if(f2.length)rows=f2;
+  var dose=q.mg;
+  if(dose){var tiers=[[1],[0.5,0.25],[2,3,4]];
+    for(var t=0;t<tiers.length;t++){var hit=rows.filter(function(r){return r.strength&&tiers[t].some(function(k){return Math.abs(r.strength*k-dose)<1e-9&&(k===1||r.form==='tab'||r.form==='cap'&&k>1||r.form==='vial');});});
+      if(hit.length)return {ingredient:ing,status:statusOf(hit),match:'strength'};}
+    /* strength not stocked: only claim "NF form" when every strength of the drug could be read */
+    if(all.every(function(r){return r.strength!=null;})&&all.some(function(r){return r.status==='Formulary';}))return {ingredient:ing,status:'Non-Formulary',match:'ingredient',formOnly:true};}
+  return {ingredient:ing,status:statusOf(all),match:'ingredient'};}
+var BADGE={'Formulary':['ok','Formulary'],'Non-Formulary':['nf','Non-Formulary'],'SAP':['sap','SAP'],'Investigational':['inv','Investigational'],'Stores':['ok','Stores'],'Mixed':['nf','Formulary status varies by form']};
+function badge(q){var h=lookup(q);if(!h)return '';var b=BADGE[h.status];if(!b)return '';
+  var text=h.formOnly?'NF form — check alternative':b[1];
+  var tip=(h.match==='strength'?'Matched on drug and strength':'Matched on drug only')+' in the Cerner catalog ('+h.ingredient+'). '+(h.status==='Non-Formulary'?'Check therapeutic interchange or own supply. ':'')+'Confirm with pharmacy.';
+  return ' <span class="fbadge '+b[0]+'" title="'+tip.replace(/"/g,'&quot;')+'">'+text+'</span>';}
+var api={load:load,ensure:ensure,ready:ready,resolve:resolve,lookup:lookup,badge:badge,sameProduct:sameProduct,hasTab:hasTab};
+root.FormularyCatalog=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
+})(typeof window!=='undefined'?window:globalThis);
