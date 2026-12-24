@@ -201,7 +201,7 @@
     return out;
   }
 
-  const api = { clauses, parseEf, detect, evaluate, summary, values, handoutFor, pillarsHtml };
+  const api = { clauses, affirmed, clauseStatus, parseEf, detect, evaluate, summary, values, handoutFor, pillarsHtml };
   root.GDMT = api;
   if (typeof module !== 'undefined') module.exports = api;
 
@@ -241,8 +241,8 @@
     const input = inputFor(p, fd);
     results = rules.conditions.map((c) => evaluate(c, input));
     const found = results.filter((r) => r.detected), state = p.gdmt || {};
-    const paste = '<details' + (force ? ' open' : '') + '><summary>Paste Admission Note / Echo / Med List</summary><textarea id="gdmtPaste" placeholder="Paste text here. It is checked in this browser.">' + h(state.paste || '') + '</textarea>' +
-      '<div><button type="button" class="pri sm" onclick="gdmtRun()">Check</button> <button type="button" class="sm" onclick="gdmtClear()">Clear</button></div></details>';
+    const paste = '<details class="gdmt"' + (force ? ' open' : '') + '><summary>Paste Admission Note / Echo / Med List</summary><div class="gdmt-b"><textarea id="gdmtPaste" placeholder="Paste text here. It is checked in this browser.">' + h(state.paste || '') + '</textarea>' +
+      '<div><button type="button" class="pri sm" onclick="gdmtRun()">Check</button> <button type="button" class="sm" onclick="gdmtClear()">Clear</button></div></div></details>';
     const src = fd.source && fd.source !== 'none' ? 'Chart + notebook text' : 'Notebook text only (no chart data)';
     if (!found.length) { box.innerHTML = '<details class="gdmt"' + (force ? ' open' : '') + '><summary>GDMT Check: no CHF detected</summary><div class="gdmt-b">' + paste + '</div></details>'; return; }
     box.innerHTML = found.map((r) => {

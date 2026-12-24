@@ -1,0 +1,40 @@
+[
+  {
+    "id": "chf-hfref",
+    "diagnosis": "CHF / HFrEF",
+    "aliases": ["CHF", "heart failure", "congestive heart failure", "HFrEF", "HFmrEF", "reduced ejection fraction", "systolic heart failure"],
+    "tests": [
+      { "label": "Echo / LVEF", "aliases": ["echo", "echocardiogram", "TTE", "LVEF", "EF"] },
+      { "label": "BNP or NT-proBNP", "aliases": ["BNP", "NT-proBNP", "NTproBNP", "natriuretic"] },
+      { "label": "CBC", "aliases": ["CBC", "hemoglobin", "Hb", "Hgb", "WBC", "platelets", "complete blood count"] },
+      { "label": "Creatinine / eGFR", "aliases": ["creatinine", "Cr", "eGFR"] },
+      { "label": "Electrolytes (Na, K)", "aliases": ["electrolytes", "lytes", "sodium", "Na", "potassium", "K+"] },
+      { "label": "Ferritin / TSAT", "aliases": ["ferritin", "TSAT", "transferrin saturation", "iron studies"] }
+    ],
+    "treatments": [
+      { "label": "ARNI / ACEi / ARB", "aliases": ["sacubitril", "valsartan", "Entresto", "ramipril", "perindopril", "lisinopril", "enalapril", "candesartan", "losartan", "telmisartan"] },
+      { "label": "Evidence-based Beta-Blocker", "aliases": ["bisoprolol", "carvedilol", "metoprolol succinate", "Toprol"] },
+      { "label": "MRA (spironolactone/eplerenone)", "aliases": ["spironolactone", "eplerenone"] },
+      { "label": "SGLT2i (dapagliflozin/empagliflozin)", "aliases": ["dapagliflozin", "Forxiga", "empagliflozin", "Jardiance", "canagliflozin", "Invokana"] }
+    ],
+    "notes": ""
+  },
+  {
+    "id": "cap",
+    "diagnosis": "Community-Acquired Pneumonia (CAP)",
+    "aliases": ["CAP", "community-acquired pneumonia", "community acquired pneumonia", "pneumonia"],
+    "tests": [
+      { "label": "Chest X-Ray", "aliases": ["chest x-ray", "chest xray", "CXR", "chest radiograph"] },
+      { "label": "CBC", "aliases": ["CBC", "hemoglobin", "Hb", "Hgb", "WBC", "platelets", "complete blood count"] },
+      { "label": "Creatinine / eGFR", "aliases": ["creatinine", "Cr", "eGFR"] },
+      { "label": "Blood cultures (if severe)", "aliases": ["blood cultures", "blood culture", "BCx"] },
+      { "label": "SpO2 / Vitals", "aliases": ["SpO2", "O2 sat", "sats", "vitals", "oxygen saturation"] }
+    ],
+    "treatments": [
+      { "label": "Beta-lactam (ceftriaxone/amoxicillin)", "aliases": ["ceftriaxone", "amoxicillin", "amoxicillin-clavulanate", "amox-clav", "Clavulin", "cefuroxime", "cefotaxime", "piperacillin", "pip-tazo"] },
+      { "label": "Atypical coverage (azithromycin/doxycycline)", "aliases": ["azithromycin", "doxycycline", "clarithromycin", "levofloxacin", "moxifloxacin"] },
+      { "label": "Oxygen if SpO2 low", "aliases": ["oxygen", "supplemental O2", "on O2", "O2 via", "nasal prongs", "high flow"] }
+    ],
+    "notes": ""
+  }
+]
