@@ -91,8 +91,10 @@ const nb = { patients: [
   P({ id: "7", room: "307", name: "Test, E", noteDraft: { text: "not yet medically ready for discharge" } }),
 ] };
 const got = B.fromNotebook(nb, now);
-ok(got.length === 5 && got.skippedHah === 1, "active ward patients only: " + got.length);
-ok(got.map((p) => p.category).join() === "dx,tx,consult,logistics,ready", "notebook categories: " + got.map((p) => p.category));
+const home = got.find((p) => p.onHah);
+ok(got.length === 6 && home.bed === "HaH 2" && B.hahScreen(home, null, now).status === "no", "HaH patients come in, not screened as candidates: " + got.length);
+ok(B.escalation(home, [], "Charge Nurse", now).includes("Hospital at Home bed occupied"), "HaH escalation wording");
+ok(got.map((p) => p.category).join() === "dx,tx,consult,logistics,ready,ready", "notebook categories: " + got.map((p) => p.category));
 ok(got[0].detail === "Echo" && B.daysStuck(got[0], now) === 2 && !Object.keys(got[0].vitals).length, "pending test dates the blocker; old admission vitals ignored");
 ok(got[1].vitals.hr === 80 && B.onTrack(got[1], now) && B.hahScreen(got[1], null, now).status === "candidate", "IV course + today's vitals");
 ok(got[2].secondary.length === 0 && got[4].uncertain, "outpatient ideas are not blockers; 'not yet ready' is not ready");
@@ -100,6 +102,6 @@ ok(B.fromNotebook(nb, now, { 1: [{ code: { coding: [{ code: "8867-4" }] }, value
 const s2 = { patients: [], actions: [], log: [] };
 B.merge(s2, got, now); B.resolve(s2, s2.patients[0].id, "Blocker cleared", 0, now);
 nb.patients[0].room = "310"; B.merge(s2, B.fromNotebook(nb, now), now);
-ok(s2.patients.length === 5 && s2.patients[0].bed === "310" && s2.patients[0].cleared && s2.log.length === 1, "re-import: same patient after a room move, resolved stays resolved");
+ok(s2.patients.length === 6 && s2.patients[0].bed === "310" && s2.patients[0].cleared && s2.log.length === 1, "re-import: same patient after a room move, resolved stays resolved");
 
 console.log("test_bedflow.js: " + n + " checks passed");

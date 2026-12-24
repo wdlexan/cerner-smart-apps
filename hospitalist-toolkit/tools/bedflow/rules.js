@@ -279,11 +279,10 @@
   function fromNotebook(nb, now, vitalsByPatient) {
     now = now || Date.now();
     const out = [];
-    let hah = 0;
     ((nb && nb.patients) || []).forEach((n) => {
       if (!n || n.status === "discharged" || n.discharged || n.potential) return;
       if (!n.name && !n.room) return;
-      if (/hah/i.test(n.room || "")) { hah++; return; } // already home: not occupying a bed
+      const onHah = /hah/i.test(n.room || ""); // same test the notebook uses
       const adm = n.admission || {}, draftNote = n.noteDraft || {};
       const last = (n.notes || []).slice().sort((a, b) => String(b.date).localeCompare(String(a.date)))[0] || {};
       const note = String(draftNote.text || "").trim() ? draftNote : last;
@@ -328,7 +327,7 @@
       const evidence = uniq((readyHit && isReady ? ["Note says: " + readyHit[0]] : []).concat(items.map((i) => i.evidence)));
       evidence.push(Object.keys(chart).length ? "Vitals: chart" : Object.keys(fromText).length ? "Vitals: " + (fromText === fromNote ? "latest daily note" : "admission note") : "Vitals: none current");
       out.push({
-        nbid: n.id, bed: n.room || "", label: n.name || "", age: String(n.age || ""), sex: String(n.sex || "").toUpperCase().slice(0, 1),
+        nbid: n.id, onHah, bed: n.room || "", label: n.name || "", age: String(n.age || ""), sex: String(n.sex || "").toUpperCase().slice(0, 1),
         dx: n.reason || problems.map((x) => x.text).join(", "), admit: day(n.admitDate), text: items.map((i) => i.term).join("; "), allText,
         source: "Rounding notebook", since: starts.length ? Math.min(...starts) : null, sinceKnown: starts.length > 0, vitals,
         home: homeFrom([(n.baseline || {}).summary, (n.baseline || {}).raw, noteText].join(" ")), course: primary === "tx" ? course : null,
@@ -336,7 +335,6 @@
         detail: uniq(mine.map((i) => i.term)).join(", "), evidence, pending: pending.map((t) => t.test),
       });
     });
-    out.skippedHah = hah;
     return out;
   }
 
@@ -367,6 +365,7 @@
   function hahScreen(p, cfg, now) {
     cfg = Object.assign({}, DEFAULT_CONFIG, cfg || {});
     const checks = [], add = (key, label, state, note) => checks.push({ key, label, state, note });
+    if (p.onHah) return { status: "no", checks, rationale: "Already on Hospital at Home" };
     const v = p.vitals || {};
     if (cfg.stable) {
       const bad = [], miss = [];
@@ -453,7 +452,7 @@
       "\n\nBlocker: " + CATS[p.category] + " - " + (p.detail || BLANK) +
       "\nDelayed: " + (p.sinceKnown ? d + " day" + (d === 1 ? "" : "s") + " / " + Math.max(0, Math.floor((now - p.since) / HOUR)) + " hours (since " + fmtDate(p.since) + " " + fmtTime(p.since) + ")" : "start not recorded " + BLANK) +
       "\n" + lines.join("\n") +
-      "\n\nRequest: please help get this cleared today, or tell me who can. Impact: acute bed occupied.\nFrom: " + BLANK + ", callback " + BLANK;
+      "\n\nRequest: please help get this cleared today, or tell me who can. Impact: " + (p.onHah ? "Hospital at Home" : "acute") + " bed occupied.\nFrom: " + BLANK + ", callback " + BLANK;
   }
 
   /* ---------- census merge and bed-day log ---------- */
