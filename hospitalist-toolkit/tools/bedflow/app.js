@@ -7,7 +7,7 @@
   const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { toast("Could not save in this browser."); } };
 
-  const ui = { mode: load("bedflow-mode", "demo"), phase: new Date().getHours() >= 14 ? "pm" : "am", tab: "", cat: "", sev: "", open: {}, drawer: null };
+  const ui = { mode: load("bedflow-mode", "demo"), phase: new Date().getHours() >= 14 ? "pm" : "am", tab: "", cat: "", sev: "", where: "", open: {}, drawer: null };
   const cfg = Object.assign({}, B.DEFAULT_CONFIG, load("bedflow-config", {}));
   const storeKey = () => "bedflow-v1-" + ui.mode; // practice and live data never mix
   let st;
@@ -31,6 +31,7 @@
   const catChip = (p) => `<span class="chip cat">${esc(B.CATS[p.category])}</span>`;
   const hahOf = (p) => B.hahScreen(p, cfg);
   function hahChip(p) {
+    if (p.onHah) return `<span class="chip cat">On HaH</span>`;
     if (p.hahDismissed) return "";
     const h = hahOf(p);
     return h.status === "candidate" ? `<span class="chip hah">HaH Candidate</span>` : h.status === "check" ? `<span class="chip check">HaH: needs check</span>` : "";
@@ -71,9 +72,9 @@
 
   const views = {
     board() {
-      const list = sorted(active()).filter((p) => (!ui.cat || p.category === ui.cat) && (!ui.sev || B.severity(p).level === ui.sev));
+      const list = sorted(active()).filter((p) => (!ui.cat || p.category === ui.cat) && (!ui.sev || B.severity(p).level === ui.sev) && (!ui.where || !!p.onHah === (ui.where === "hah")));
       const off = st.patients.filter((p) => p.offCensus && !p.cleared), done = st.patients.filter((p) => p.cleared && !p.offCensus);
-      let html = tiles() + `<div class="row"><select data-filter="cat" aria-label="Filter by blocker">${opts([["", "All blockers"]].concat(Object.entries(B.CATS)), ui.cat)}</select>
+      let html = tiles() + `<div class="row"><select data-filter="where" aria-label="Ward or Hospital at Home">${opts([["", "Ward and Hospital at Home"], ["ward", "Ward only"], ["hah", "Hospital at Home only"]], ui.where)}</select><select data-filter="cat" aria-label="Filter by blocker">${opts([["", "All blockers"]].concat(Object.entries(B.CATS)), ui.cat)}</select>
         <select data-filter="sev" aria-label="Filter by severity">${opts([["", "All severities"], ["red", "Red: 2+ days"], ["amber", "Amber: 1 day"], ["green", "Green: on track"]], ui.sev)}</select></div>`;
       html += list.length ? list.map(patientCard).join("") : `<p class="muted">No patients to show. Add a census first.</p>`;
       if (done.length) html += card("cleared", "", `<span class="who">Cleared (${done.length})</span>`, `<ul class="plain">${done.map((p) => `<li>${esc(name(p))}: ${esc(p.clearedOutcome)}</li>`).join("")}</ul>`, false);
@@ -97,7 +98,7 @@
            ${live ? '<button type="button" class="primary" data-do="chart">Add the open chart patient</button>' : '<button type="button" data-do="samplefhir">Show a made-up bundle</button>'}<span id="chartmsg" class="muted small"></span></div>`, true);
     },
     hah() {
-      const list = sorted(active()).map((p) => ({ p, h: hahOf(p) }));
+      const list = sorted(active().filter((p) => !p.onHah)).map((p) => ({ p, h: hahOf(p) }));
       const item = ({ p, h }) => card("hah-" + p.id, B.severity(p).level,
         `<span class="who">${esc(name(p))} <span class="muted small">${esc(h.rationale)}</span></span>${p.hahDismissed ? '<span class="chip cat">Dismissed</span>' : hahChip(p)}`,
         `<ul class="plain">${h.checks.map((c) => `<li>${c.state === "pass" ? "✅" : c.state === "fail" ? "❌" : "❔"} <b>${esc(c.label)}</b>: ${esc(c.note)}</li>`).join("")}</ul>
@@ -223,7 +224,9 @@
     others.forEach(([p, was]) => { if (st.patients.includes(p)) p.offCensus = was; });
     st.patients.forEach((p) => { if (p.nbid && !list.some((n) => n.nbid === p.nbid)) p.offCensus = true; });
     persist(); ui.tab = "board"; render();
-    toast(list.length + " brought in from the Rounding notebook" + (list.skippedHah ? "; " + list.skippedHah + " already on Hospital at Home left out" : "") + ".");
+    const hah = list.filter((p) => p.onHah).length;
+    ui.where = "";
+    toast(list.length + " brought in from the Rounding notebook" + (hah ? ", " + hah + " on Hospital at Home" : "") + ".");
   }
 
   /* ---------- events ---------- */
