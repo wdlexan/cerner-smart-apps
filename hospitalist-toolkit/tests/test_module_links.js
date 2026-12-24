@@ -20,7 +20,14 @@ Object.keys(core).forEach((k) => ok(ids("admitted with " + k).includes(core[k]),
 ok(ids("adrenal crisis").includes("onc-adrenal"), "adrenal crisis");
 // negation safety
 ["no PE", "No evidence of PE", "negative for DKA", "denies cord compression", "PE ruled out", "r/o PE, ruled out", "without hypercalcemia", "TLS excluded", "no fever, no neutropenic fever", "CT negative for pulmonary embolism"].forEach((t) => ok(ids(t).length === 0, "negated: " + t + " -> " + ids(t)));
-ok(ids("r/o PE").includes("gl-pe"), "r/o alone still suggests the work-up");
+ok(!ids("r/o PE").includes("gl-pe"), "r/o PE is an order, not a finding");
+// PE: study titles and negated results never trigger
+const DT = require("../js/diagnosis-templates.js"), peTpl = DT.DIAGNOSIS_TEMPLATES.find((t) => t.id === "pe");
+const snippet = "CT Chest for PE w/ Contrast (2026-12-21): 1. No pulmonary embolus.";
+const peFires = (t) => ids(t).includes("gl-pe") || DT.templateMentioned(peTpl, t);
+[snippet, "CTPA ordered", "R/O PE", "?PE", "CT PE protocol pending", "negative for pulmonary embolism", "PE ruled out", "ruled out PE", "absence of PE", "without evidence of PE", "PE not seen",
+  "no evidence of acute or chronic pulmonary embolism", "CTPA: no filling defects"].forEach((t) => ok(!peFires(t), "PE must not fire: " + t));
+["CT Chest for PE: acute right lower lobe pulmonary embolus.", "R/O PE. PE confirmed on CTPA", "CTPA: bilateral segmental filling defects", "saddle embolus", "history of PE on apixaban"].forEach((t) => ok(peFires(t), "PE fires: " + t));
 ok(ids("no cough but new PE on CT").includes("gl-pe"), "'but' starts a new clause");
 ok(ids("Denies chest pain. PE confirmed on CTPA").includes("gl-pe"), "negation stops at the sentence");
 ok(ids("known DKA; no TLS").includes("gl-dka") && !ids("known DKA; no TLS").includes("onc-tls"), "only the non-negated one (DKA also opens Acid-base)");
@@ -33,6 +40,6 @@ ok(ML.scan("DKA and febrile neutropenia")[0].link.urgent, "urgent first");
 const pcl = ML.byId("tool-pc"); ok(pcl && pcl.tool === "pc" && pcl.tpl === "peritoneal_carcinomatosis" && !pcl.urgent, "pc link target + template");
 ["No peritoneal carcinomatosis on CT", "rule out peritoneal carcinomatosis", "r/o omental caking", "? malignant ascites", "without peritoneal metastases", "peritoneal carcinomatosis was ruled out", "Plan: rule out peritoneal carcinomatosis."].forEach((t) => ok(!ids(t).includes("tool-pc"), "pc negated: " + t));
 ok(ids("PMHx: no peritoneal carcinomatosis.\nA&P: 1. Peritoneal carcinomatosis, for paracentesis").includes("tool-pc"), "negated in one section, confirmed in another");
-ok(ids("r/o PE").includes("gl-pe"), "strict negation is per link: r/o PE still suggests PE");
+ok(ids("r/o DVT").includes("gl-pe"), "strict negation is per link: r/o DVT still suggests the guideline");
 ok(ML.MODULE_DEEP_LINKS.every((l) => l.id && l.label && l.tool && l.kw.length), "registry shape");
 console.log("test_module_links.js: " + n + " checks passed (" + ML.MODULE_DEEP_LINKS.length + " links)");
