@@ -38,5 +38,16 @@ if (fs.existsSync(real)) {
   [['candesartan', 4, 'Formulary'], ['Atacand', 4, 'Formulary'], ['irbesartan', 150, 'Non-Formulary'], ['Avapro', 150, 'Non-Formulary'], ['apixaban', 5, 'Formulary'], ['Eliquis', 5, 'Formulary'],
     ['aztreonam 1 g vial', 1000, 'SAP'], ['HYDROmorphone', 1, 'Formulary'], ['Dilaudid', 1, 'Formulary']].forEach(([n, mg, want]) => {
     const h = F.lookup({ name: n, mg, route: /vial/.test(n) ? 'IV' : 'PO' }); ok('real catalog: ' + n + ' = ' + want, h && h.status === want, h); });
+  const s = (q, o) => F.search(q, Object.assign({ formularyOnly: true }, o));
+  const top = s('antihistamine').slice(0, 5).map(r => r.label);
+  ok('search "antihistamine": the five common ones first', top.join('|') === 'cetirizine 10 mg tab|loratadine 10 mg tab|diphenhydrAMINE 25 mg cap|diphenhydrAMINE 50 mg/mL vial - 1 mL|hydrOXYzine 25 mg cap', top);
+  ok('search by brand', s('reactine').some(r => r.label === 'cetirizine 10 mg tab') && s('claritin').length > 0 && s('atarax').length > 0 && s('benadryl iv').some(r => /vial/.test(r.label)));
+  ok('non-formulary hidden until the toggle is off', !s('desloratadine').length && s('desloratadine', { formularyOnly: false })[0].status === 'Non-Formulary');
+  ok('search by class', ['anticoagulant', 'antiseizure', 'PPI', 'diuretic'].every(c => s(c).length > 0));
+  const MC = require('../js/med-classes.js'), m = n => ({ name: n, dose: '1 mg', route: 'PO', freq: 'Q4H', group: 'Inpatient' }), inpt = g => g === 'Inpatient';
+  const two = [m('HYDROmorphone'), m('Dilaudid')];
+  ok('brand + generic: one "Duplicate hydromorphone"', MC.dupDetect(two, { isInpt: inpt }).groups.map(g => g.title).join() === 'Duplicate hydromorphone');
+  ok('...and no "2 opioids" warning', !MC.dupWarnings(two, [], inpt).length);
+  ok('two different opioids still warned', MC.dupWarnings([m('Dilaudid'), m('morphine')], [], inpt).length === 1);
 } else console.log('skip real catalog checks (no cerner-formulary.json)');
 console.log(fail ? fail + ' FAILED' : 'all passed'); process.exit(fail ? 1 : 0);
