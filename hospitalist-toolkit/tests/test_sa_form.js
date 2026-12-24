@@ -1,0 +1,24 @@
+// node tests/test_sa_form.js
+const assert = require('assert'), fs = require('fs'), path = require('path');
+const SA = require('../js/sa-form.js');
+let n = 0; const eq = (a, b) => { assert.deepStrictEqual(a, b); n++; };
+eq(SA.ymd('1950-3-7'), '1950/03/07');
+eq(SA.splitName('TEST, Jane Q'), { family: 'TEST', given: 'Jane Q' }); eq(SA.splitName('Jane Test'), { family: 'Test', given: 'Jane' });
+eq(SA.splitMed('pantoprazole 40 mg PO daily'), { name: 'pantoprazole', regimen: '40 mg PO daily' });
+eq(SA.regimenFor('Breztri', [{ name: 'Breztri', dose: '2 puffs', route: 'inh', freq: 'BID' }]), '2 puffs inh BID');
+eq(SA.filename("O'Té st", 'budesonide/formoterol', '2026/12/24'), 'SA_O-Te-st_budesonide-formoterol_20261224.pdf');
+const mem = { v: null, getItem() { return this.v; }, setItem(k, v) { this.v = v; } };
+SA.saveProfile({ licenseNumber: '00000', mailConfirmation: true, other: 1 }, mem);
+eq(SA.profile(mem).college, 'CPSBC'); eq(SA.profile(mem).licenseNumber, '00000'); eq(SA.profile(mem).mailConfirmation, true);
+let PDFLib; for (const p of ['pdf-lib', '/opt/npm-tools/node_modules/pdf-lib', process.env.PDFLIB_PATH]) { try { PDFLib = require(p); break; } catch (e) {} }
+if (!PDFLib) { console.log('sa-form: ' + n + ' checks passed (PDF fill skipped: pdf-lib not installed)'); process.exit(0); }
+(async () => {
+  const blank = fs.readFileSync(path.join(__dirname, '../assets/forms/hlth-5328-sa.pdf'));
+  const d = { family: 'TEST', given: 'Pat', dob: '1950-01-02', phn: '9000 000 000', date: '2026/12/24', med: 'rabeprazole', dose: '20 mg daily', renewal: true,
+    diagnosis: 'GERD ≥ 1 year', tried: '', contra: '', hasDiagnosis: true, profile: { prescriberNameAddress: 'Dr. Example\n1 Test St', college: 'CRNBC', licenseNumber: '00000' } };
+  const out = await SA.fill(PDFLib, blank, d); eq(out.pages, 1);
+  eq((await PDFLib.PDFDocument.load(out.bytes)).getForm().getFields().length, 0);
+  eq((await SA.fill(PDFLib, blank, Object.assign({}, d, { tried: 'Long history of therapy. '.repeat(120), hasTried: true }))).pages, 2);
+  if (process.env.SA_OUT) fs.writeFileSync(process.env.SA_OUT, out.bytes);
+  console.log('sa-form: ' + n + ' checks passed');
+})().catch((e) => { console.error(e); process.exit(1); });

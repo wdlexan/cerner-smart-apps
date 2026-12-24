@@ -451,6 +451,7 @@ table.plist .plprint .plx>div:last-child{font-size:11px;line-height:1.15} /* Tes
   <label class="f" style="flex-direction:row;gap:6px;align-items:center"><input type="checkbox" id="setCihi" onchange="if(window.CIHI){CIHI.setEnabled(this.checked);toast(this.checked?'CIHI pearls shown.':'CIHI pearls hidden.');}"> Show CIHI Hospital Harm pearls (tidbits, badges, template hints)</label>
   <label class="f">Your first name (consult messages)<input id="setFirst" placeholder="e.g. Wayne"></label>
   <label class="f">Name on summaries<input id="setFull" placeholder="e.g. Dr. W. Dong"></label>
+  <details id="saProfile" style="flex-basis:100%" ontoggle="if(this.open&&window.SAForm)SAForm.mountProfile(document.getElementById('saProfileBody'))"><summary><b>Prescriber Profile</b> <span class="mut">(Special Authority forms · this browser only, not in backups)</span></summary><div id="saProfileBody"></div></details>
   <button onclick="exportData()">Export backup (.json)</button>
   <label class="f">Import backup<input type="file" id="importFile" accept=".json" onchange="importData(this)"></label>
   <button id="clearBtn" onclick="clearAll()">Clear all patients</button>
@@ -7506,7 +7507,8 @@ window.hdSeed=()=>{const r=H.mergeSeed(S.hospitalDirectory);S.hospitalDirectory=
 })();
 </script>
 <script>try{render();}catch(e){console.warn("render",e);}</script>
-<script src="../../js/bc-sa.js?v=20261225i"></script>
+<script src="../../js/bc-sa.js?v=20261226a"></script>
+<script src="../../js/sa-form.js?v=20261226a"></script>
 <script>if(window.BCSA&&BCSA.onReady)BCSA.onReady(()=>{const a=document.activeElement;if((S.tab==='meds'||S.tab==='discharge')&&!S.view&&(!a||!/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)))renderMain();});</script>
 <script src="../../js/workflow-update.js?v=20261210q"></script>
 <script src="../../js/note-search.js?v=20261222q"></script>

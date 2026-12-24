@@ -39,7 +39,7 @@
       const name = String(n.text || [(n.given || []).join(" "), n.family].filter(Boolean).join(" ")).replace(/\s+/g, " ").trim();
       const ids = pat.identifier || [], kind = (i) => String(((i.type || {}).coding || [{}])[0].code || (i.type || {}).text || "") + " " + String(i.system || "");
       const mrn = (ids.find((i) => /\bMR\b|MRN|medical record/i.test(kind(i))) || {}).value || "", phn = (ids.find((i) => /\bPHN\b|JHN|health\s*number/i.test(kind(i))) || {}).value || "";
-      cpCache = { id, name, dob: pat.birthDate || "", mrn: String(mrn || ""), phn: String(phn || ""), sex: /^f/i.test(pat.gender || "") ? "F" : /^m/i.test(pat.gender || "") ? "M" : "" };
+      cpCache = { id, name, family: String(n.family || ""), given: (n.given || []).join(" "), dob: pat.birthDate || "", mrn: String(mrn || ""), phn: String(phn || ""), sex: /^f/i.test(pat.gender || "") ? "F" : /^m/i.test(pat.gender || "") ? "M" : "" };
       return cpCache;
     } catch (e) { return null; }
   };
