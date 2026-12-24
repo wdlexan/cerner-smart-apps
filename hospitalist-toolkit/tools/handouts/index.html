@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Patient handouts – Hospitalist Toolkit</title>
+<style>
+  body{margin:0;font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f6f8fa;color:#1f2933}
+  header{background:#0b6e99;color:#fff;padding:.7rem 1rem} header h1{margin:0;font-size:1.15rem}
+  main{padding:1rem;max-width:900px;margin:auto}
+  input,select{font:inherit;padding:.4rem;border:1px solid #d9e0e7;border-radius:6px}
+  #q{flex:1;min-width:200px}
+  .row{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center;margin:.4rem 0}
+  details{margin:0 0 .7rem} summary{cursor:pointer;font-weight:700;padding:.4rem 0}
+  article{background:#fff;border:1px solid #d9e0e7;border-radius:8px;padding:.6rem .8rem;margin:0 0 .5rem}
+  h3{margin:0;font-size:1rem}
+  .meta{color:#5f6b7a;font-size:.85rem} .warn{color:#a15c00;font-weight:600}
+  pre{font:inherit;font-size:.9rem;white-space:pre-wrap;background:#f6f8fa;border-radius:6px;padding:.5rem;margin:.4rem 0}
+  .btn,button{font:inherit;font-size:.88rem;border:1px solid #d9e0e7;background:#fff;color:#1f2933;padding:.35rem .7rem;border-radius:6px;cursor:pointer;text-decoration:none}
+  .btn{background:#0b6e99;border-color:#0b6e99;color:#fff}
+  #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#1f2933;color:#fff;padding:.5rem .9rem;border-radius:6px}
+  #toast[hidden]{display:none}
+  #sheet{display:none}
+  @media print{header,main,#toast{display:none!important} body{background:#fff} #sheet{display:block;padding:1rem} #sheet p{overflow-wrap:anywhere}}
+</style>
+</head>
+<body>
+<header><h1>Patient handouts</h1></header>
+<main>
+  <div class="row">
+    <input id="q" type="search" placeholder="Search drug, brand or condition (e.g. Jardiance, sick day)" aria-label="Search handouts" autocomplete="off">
+    <select id="cat" aria-label="Category"><option value="">All categories</option></select>
+    <span id="count" class="meta"></span>
+  </div>
+  <div id="list"><p class="meta">Loading…</p></div>
+</main>
+<div id="sheet"></div>
+<div id="toast" role="status" hidden></div>
+<script src="rules.js?v=20261224n"></script>
+<script src="app.js?v=20261224n"></script>
+</body>
+</html>
