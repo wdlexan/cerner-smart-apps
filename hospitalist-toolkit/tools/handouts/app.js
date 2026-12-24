@@ -129,4 +129,5 @@
       merge();
     })
     .catch((e) => { $("list").innerHTML = `<p class="warn">Could not load the handout list (${esc(e.message)}).</p>`; $("export").disabled = true; });
+  if (location.hash === "#q") $("q").focus(); // opened from the notebook's "Patient Handouts" button
 })();

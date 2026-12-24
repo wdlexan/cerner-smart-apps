@@ -4863,6 +4863,10 @@ const stoTyping=()=>{const a=document.activeElement;return !!(a&&/^(INPUT|TEXTAR
 function stoApply(){load();syncSettings();if(stoTyping()){stoPend=true;return;}stoPend=false;render();if(!POP){cloudInit();toast('Patient list updated.');}}   // another window (e.g. the problems pop-out) saved: never redraw under the cursor
 window.addEventListener('storage',e=>{if(e.key!==KEY||e.newValue===e.oldValue)return;clearTimeout(stoT);stoT=setTimeout(stoApply,400);});
 document.addEventListener('focusout',()=>{if(stoPend)setTimeout(()=>{if(!stoTyping())stoApply();},60);});
+/* Discharge toolbar: the shell's Patient handouts tab with the cursor in its search box; a new tab when the notebook is opened on its own */
+function openHandouts(){try{const P=window.parent;if(P!==window&&typeof P.showAt==='function'){P.showAt('handouts','q');
+    let n=0;const t=setInterval(()=>{let q=null;try{const f=P.document.querySelector('#frames iframe[data-k="handouts"]');q=f&&f.contentDocument.getElementById('q');if(q){f.contentWindow.focus();q.focus();}}catch(e){}if(q||++n>40)clearInterval(t);},150);return;}}catch(e){}
+  window.open('../handouts/index.html#q','_blank');}
 function openHfHandout(){try{if(window.parent!==window&&typeof window.parent.showAt==='function'){window.parent.showAt('chf','handout-card','dc');return;}}catch(e){}
   window.open((location.pathname.includes('/tools/round/')?'../chf/index.html':'../hospitalist-toolkit/tools/chf/index.html')+'#handout','_blank','noopener');}
 /* ---- My list -> Excel in the VGH list format, using the Patient list tab's template and writer (tools/plist) ---- */
@@ -5969,7 +5973,7 @@ function cvcNoteToggle(p,on){const t=todayStr();p.noteDraft=p.noteDraft||{date:t
   p.notes.filter(n=>n.date===t).forEach(n=>{const nv=CVC.withVcare(n.text,on);if(nv!==n.text){n.text=nv;n.edited=Date.now();}});
   cvcDaily(p);}
 /* ---- end CVC screening ---- */
-(function(){const o=VIEWS.discharge;if(o)VIEWS.discharge=function(p){return `<div class="discharge-cards-grid"><div class="dcfull dgbar no-print"><button type="button" class="pri" onclick="dgCopy()">📋 Copy D/C Summary Draft</button><button type="button" class="chip" onclick="dgReset()" title="Restore card order and expand all cards">Reset layout</button></div>${o(p)}</div>`;};
+(function(){const o=VIEWS.discharge;if(o)VIEWS.discharge=function(p){return `<div class="discharge-cards-grid"><div class="dcfull dgbar no-print"><button type="button" class="pri" onclick="dgCopy()">📋 Copy D/C Summary Draft</button><button type="button" class="chip" onclick="dgReset()" title="Restore card order and expand all cards">Reset layout</button><button type="button" class="chip" onclick="openHandouts()" title="Open the Patient handouts tab and search">📄 Patient Handouts</button></div>${o(p)}</div>`;};
   const rm=renderMain;renderMain=function(){const r=rm.apply(this,arguments);try{if(S.tab==='discharge'&&!S.view)dgEnhance();}catch(e){console.error(e);}return r;};})();
 /* ---- end UMAC referral suggestion ---- */
 load();syncSettings();try{render();}catch(e){}   /* later script blocks define more helpers; the final render() runs after the last one */
