@@ -4,7 +4,7 @@
    A tab is only loaded the first time you open it, and stays loaded when you switch away. */
 
 // To add a tool: put its files in tools/<folder>/ and add a line here.
-const TOOL_V = "20261224i"; // bump this whenever a tool changes, so browsers do not show a stale cached tab
+const TOOL_V = "20261224j"; // bump this whenever a tool changes, so browsers do not show a stale cached tab
 const TOOLS = [
   { key: "today", label: "Today (what changed)", tags: "what changed daily trends vitals overnight summary", path: "tools/today/index.html" },
   { key: "plist", label: "Patient list (screenshot)", tags: "patient list screenshot excel spreadsheet rounding list census floor ward ocr", path: "tools/plist/index.html" },
@@ -56,6 +56,7 @@ const TOOLS = [
   { key: "sbo",   label: "Small bowel obstruction (SBO)", tags: "sbo small bowel obstruction bowel obstruction ileus lbo large bowel obstruction volvulus ogilvie pseudo-obstruction adhesions hernia incarcerated strangulated closed loop whirl ischemia perforation free air pneumoperitoneum lactate gastrografin water-soluble contrast ng tube nasogastric npo malignant bowel obstruction octreotide vomiting distension", path: "tools/sbo/index.html" },
   { key: "hypona", label: "Sodium (hypo / hyper)", tags: "hyponatremia hypernatremia sodium low high na siadh diabetes insipidus free water deficit", path: "tools/hypona/index.html" },
   { key: "hip",   label: "Hip fracture", tags: "hip fracture fragility orthopedics ortho",         path: "tools/hip/index.html" },
+  { key: "transition", label: "Transition & Safety", tags: "transition safety discharge agent med rec medication reconciliation duplicate therapy qt potassium magnesium pending results preliminary cultures pathology imaging closing the loop discharge packet", path: "tools/transition/index.html" },
   { key: "consult", label: "Consult summary", tags: "consult summary",    path: "tools/consult/index.html" },
   { key: "mobility", label: "Mobility & discharge", tags: "mobility discharge pt ot function planning", path: "tools/mobility/index.html" },
   { key: "discharge", label: "Discharge note", tags: "discharge summary note instructions what changed medication reconciliation pending results incidental findings follow-up family physician fp return precautions 911 when to call handout", path: "tools/discharge/index.html" },
@@ -173,7 +174,7 @@ const GROUPS = [
   { name: "Infection", keys: ["abx", "abxmap", "hahabx", "inf", "covid", "fever", "fuo", "asplenia"] },
   { name: "Onc & heme", keys: ["onc", "tox", "bsab", "pc", "rbc", "smear", "g6pd", "sero"] },
   { name: "Safety", keys: ["det", "ddi", "supp", "deprx", "meds", "opioid", "withdrawal", "pain", "risk", "wound", "cw", "dx"] },
-  { name: "Admit & discharge", keys: ["bedflow", "ed", "hah", "hip", "consult", "mobility", "discharge", "dcclinic", "forms"] }];
+  { name: "Admit & discharge", keys: ["bedflow", "ed", "hah", "hip", "consult", "mobility", "discharge", "transition", "dcclinic", "forms"] }];
 const short = (label) => label.replace(/\s*\(.*?\)\s*/g, " ").trim();
 function buildNav() {
   const nav = $("tabs"), have = new Set(TOOLS.map((t) => t.key)), lab = (k) => (TOOLS.find((t) => t.key === k) || {}).label || k;
