@@ -4,7 +4,7 @@
    A tab is only loaded the first time you open it, and stays loaded when you switch away. */
 
 // To add a tool: put its files in tools/<folder>/ and add a line here.
-const TOOL_V = "20261224m"; // bump this whenever a tool changes, so browsers do not show a stale cached tab
+const TOOL_V = "20261224n"; // bump this whenever a tool changes, so browsers do not show a stale cached tab
 const TOOLS = [
   { key: "today", label: "Today (what changed)", tags: "what changed daily trends vitals overnight summary", path: "tools/today/index.html" },
   { key: "plist", label: "Patient list (screenshot)", tags: "patient list screenshot excel spreadsheet rounding list census floor ward ocr", path: "tools/plist/index.html" },
@@ -83,11 +83,12 @@ const TOOLS = [
   { key: "edr",   label: "Eating disorder (ED)", tags: "eating disorder anorexia bulimia refeeding", path: "tools/edr/index.html", keepHeader: true }, // its header holds the Look back control
   { key: "sero",  label: "Autoimmune serology", tags: "autoimmune serology which test to order rheumatology pbc ama celiac myasthenia ana ena dsdna anca pr3 mpo rf ccp rheumatoid factor complement c3 c4 lupus sle vasculitis gpa mpa egpa sjogren scleroderma myositis antiphospholipid aps cryoglobulin anti-gbm", path: "tools/serology/index.html" },
   { key: "ae",    label: "Autoimmune encephalitis", tags: "autoimmune encephalitis nmda", path: "tools/ae/index.html", keepHeader: true }, // its header holds the tool's own tabs
+  { key: "handouts", label: "Patient handouts", tags: "patient handouts handout education discharge instructions blurb pdf print medication sheet sick day sadmans sglt2 jardiance forxiga", path: "tools/handouts/index.html" },
   { key: "forms", label: "Forms", tags: "forms referral requisition pdf form 4.1 bc cancer pulse gi heart function umac acute neurology neuro clinic first seizure clinic rjh headache migraine complex headache clinic edith expected death in the home funeral home hlth 3987 palliative end of life",                path: "tools/forms/index.html" }
 ];
 
 // POCKET MODE (index.html?pocket=1, the iPhone home-screen app; see pocket.js): no Cerner connection, so hide the tabs that only read the chart.
-const POCKET_HIDE = ["today", "plist", "labs", "crit", "notes", "ai", "forms", "consult", "ed", "hah", "risk", "watch", "dx", "cw", "mobility", "discharge"];
+const POCKET_HIDE = ["today", "plist", "labs", "crit", "notes", "ai", "forms", "consult", "ed", "hah", "risk", "watch", "dx", "cw", "mobility", "discharge", "handouts"];
 const POCKET = window.TK_POCKET === true;
 if (POCKET) for (let i = TOOLS.length - 1; i >= 0; i--) if (POCKET_HIDE.includes(TOOLS[i].key)) TOOLS.splice(i, 1);
 const TAB_KEY = POCKET ? "pocket-tab" : "toolkit-tab";
@@ -174,7 +175,7 @@ const GROUPS = [
   { name: "Infection", keys: ["abx", "abxmap", "hahabx", "inf", "covid", "fever", "fuo", "asplenia"] },
   { name: "Onc & heme", keys: ["onc", "tox", "bsab", "pc", "rbc", "smear", "g6pd", "sero"] },
   { name: "Safety", keys: ["det", "ddi", "supp", "deprx", "meds", "opioid", "withdrawal", "pain", "risk", "wound", "cw", "dx"] },
-  { name: "Admit & discharge", keys: ["bedflow", "ed", "hah", "hip", "consult", "mobility", "discharge", "transition", "dcclinic", "forms"] }];
+  { name: "Admit & discharge", keys: ["bedflow", "ed", "hah", "hip", "consult", "mobility", "discharge", "transition", "dcclinic", "handouts", "forms"] }];
 const short = (label) => label.replace(/\s*\(.*?\)\s*/g, " ").trim();
 function buildNav() {
   const nav = $("tabs"), have = new Set(TOOLS.map((t) => t.key)), lab = (k) => (TOOLS.find((t) => t.key === k) || {}).label || k;
