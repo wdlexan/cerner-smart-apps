@@ -84,6 +84,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--acc2);border-col
 .badge.red{background:var(--redbg);color:var(--red)}
 .badge.amb{background:var(--ambbg);color:var(--amb)}
 .badge.grn{background:var(--grnbg);color:var(--grn)}
+.pending-test-badge,[data-badge="pending-tests"]{display:inline-block;font-size:11px;line-height:1.4;padding:0 6px;margin-left:3px;border-radius:9px;color:#8b1111;background-color:#fde8e8;border:1px solid #e59898;font-weight:600}
 .card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-bottom:10px}
 .phead{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .phead input{width:auto}
@@ -2469,7 +2470,8 @@ function syncPrefixTests(p,text,src,names){const out=names||[];syncPrefixTests.l
     if(p.pending.some(x=>TestsLines.same(x.test,f.name)))return;
     p.pending.push({test:f.name,ordered:src==='adm'?(p.admitDate||todayStr()):todayStr(),expected:'',status:'Pending',result:'',src:src==='adm'?'adm':'note'});n++;out.push(f.name);});
   return n;}
-function pendTabLabel(p){const c=p.pending.filter(x=>x.status!=='Reviewed').length;const b=[...document.querySelectorAll('.tabs .tab')].find(x=>/setTab\('pending'\)/.test(x.getAttribute('onclick')||''));if(b)b.textContent='Tests to review ('+c+')';}
+function pendTabLabel(p){const c=p.pending.filter(x=>x.status!=='Reviewed').length;const b=[...document.querySelectorAll('.tabs .tab')].find(x=>/setTab\('pending'\)/.test(x.getAttribute('onclick')||''));if(b)b.innerHTML=pendTabText(c);}
+function pendTabText(c){return 'Tests to review'+(c?` <span class="pending-test-badge" data-badge="pending-tests">${c}</span>`:'');}
 let ntT=null;
 function ntRun(live){const p=curP(),ta=document.querySelector('[data-b="noteDraft.text"]');if(!p||!ta)return;let txt=ta.value;
   if(live&&document.activeElement===ta){const ls=txt.split('\n'),ci=txt.slice(0,ta.selectionStart).split('\n').length-1;ls[ci]=ls[ci].replace(/[^,;]*$/,'');txt=ls.join('\n');}   // while typing, only finished items on the caret's line
@@ -2547,7 +2549,7 @@ function renderMain(){
   try{if(p.labs.reduce((n,l)=>n+(labApplyFlag(l,p.sex)?1:0),0))save();}catch(e){}   /* flag unflagged labs from the reference ranges BEFORE the Labs (N abnormal) tab label is counted */
   const c=counts(p);const hd=p.admitDate?diff(p.admitDate,todayStr())+1:null;
   const tabs=[['admission','Admission'],['meds',`Meds${p.admission.meds.length?' ('+p.admission.meds.length+')':''}`],['labs',labsTabLabel(p,labGroups(p).filter(x=>isAbn(x.latest)).length)],['imaging',`Imaging${(p.imaging||[]).length?' ('+p.imaging.length+')':''}`],['consults',window.CT?CT.tabLabel(p):'Consults'],['basics','Basics'],['notes',`Daily notes${p.notes.length?' ('+p.notes.length+')':''}`],['problems',`Problems${(p.admission.problems||[]).length?' ('+probActive(p)+')':''}`],['watch',`Watch for${p.watch.length?' ('+p.watch.length+')':''}`],['tasks',`To-do${c.openTasks?' ('+c.openTasks+')':''}`],
-    ['pmhx',`PMHx${pmhxList(p).length?' ('+pmhxList(p).length+')':''}`],['pending',`Tests to review${c.pend?' ('+c.pend+')':''}`],['abx',`Antibiotics${c.abxA.length?' ('+c.abxA.length+')':''}`],['discharge','Discharge'+barrierTag(p)],['fu','F/U'+fuTabN(p)],['rt',rtTabLabel(p)],['physio',physioTabLabel(p)],['summary','One-Page Summary'],['handover','Handover'+(p.handoverImport?' ✓':'')]].sort((a,b)=>PT_TAB_ORDER.indexOf(a[0])-PT_TAB_ORDER.indexOf(b[0]));
+    ['pmhx',`PMHx${pmhxList(p).length?' ('+pmhxList(p).length+')':''}`],['pending',pendTabText(c.pend)],['abx',`Antibiotics${c.abxA.length?' ('+c.abxA.length+')':''}`],['discharge','Discharge'+barrierTag(p)],['fu','F/U'+fuTabN(p)],['rt',rtTabLabel(p)],['physio',physioTabLabel(p)],['summary','One-Page Summary'],['handover','Handover'+(p.handoverImport?' ✓':'')]].sort((a,b)=>PT_TAB_ORDER.indexOf(a[0])-PT_TAB_ORDER.indexOf(b[0]));
   M.innerHTML=`<div id="frmBanner">${frmBanner(p)}</div><div id="hpBanner">${hpBanner(p)}</div><div class="card"><div class="phead">
      ${B('room',p.room,'Room','text','','size="7" data-side="1"')}<span id="wardTel">${window.hdWardChip?hdWardChip(p):''}</span> ${B('name',p.name,'Name','text','','size="18" data-side="1"')}
      ${B('mrn',p.mrn,'MRN','text','','size="10"')} ${B('age',p.age,'Age','text','','size="3"')}
