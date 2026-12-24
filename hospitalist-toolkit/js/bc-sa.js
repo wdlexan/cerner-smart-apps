@@ -59,13 +59,14 @@ function open(medName,extra){close();var e=medName?lookupBCSpecialAuthority(medN
       +'<p><b>Category:</b> '+esc(e.category)+'<br><b>Special Authority:</b> '+(e.auto_adjudicate?'auto-adjudicated*':e.sa_required?'required':'not required')+'</p>'
       +'<p><b>Criteria / notes</b></p><ul>'+e.indications.map(function(x){return '<li>'+esc(x)+'</li>';}).join('')+'</ul>'
       +'<p><b>Practitioner exemptions:</b> '+esc(e.practitioner_exemptions||'None listed')+'<br><b>Last updated:</b> '+esc(e.last_updated)+'</p>'
+      +(e.sa_required&&root.SAForm?'<p><button type="button" class="pri bcsa-gen">Generate SA Form (HLTH 5328)</button></p>':'')
       +(e.criteria_url?'<p><a href="'+esc(e.criteria_url)+'" target="_blank" rel="noopener noreferrer">Official criteria (gov.bc.ca) ↗</a></p>':'')
     :'<h3>BC Special Authority list</h3>';
   box.innerHTML='<div class="bcsa-card" role="dialog" aria-modal="true" aria-label="BC PharmaCare coverage"><button type="button" class="bcsa-x" aria-label="Close">✕</button>'+body
     +'<div class="bcsa-foot"><span class="mut">List in use: '+esc(source||'none')+(data?' · '+data.drugs.length+' drugs · '+esc(data.last_updated):'')+'</span>'
     +'<span><button type="button" class="chip bcsa-imp">⬆ Import list (.json)</button>'+(source==='imported'?' <button type="button" class="chip bcsa-reset">Use built-in list</button>':'')+'</span><input type="file" accept=".json,application/json" hidden><div class="bcsa-msg" role="status"></div></div></div>';
   document.body.appendChild(box);var file=box.querySelector('input[type=file]'),say=function(t){if(box)box.querySelector('.bcsa-msg').textContent=t;};
-  box.addEventListener('click',function(ev){if(ev.target===box||ev.target.closest('.bcsa-x'))close();else if(ev.target.closest('.bcsa-imp'))file.click();
+  box.addEventListener('click',function(ev){if(ev.target===box||ev.target.closest('.bcsa-x'))close();else if(ev.target.closest('.bcsa-gen')){close();root.SAForm.open(e,medName);}else if(ev.target.closest('.bcsa-imp'))file.click();
     else if(ev.target.closest('.bcsa-reset')){root.localStorage.removeItem(KEY_IMPORT);data=null;map=new Map();source='';start();close();}});
   file.addEventListener('change',function(ev){ev.stopPropagation();importFile(file.files[0],say);file.value='';});
   box.querySelector('.bcsa-x').focus();}
