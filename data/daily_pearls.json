@@ -1,5 +1,23 @@
 [
   {
+    "id": "pearl-2026-12-24",
+    "date": "2026-12-24",
+    "pmid": "43228259",
+    "doi": "10.1016/j.chest.2026.11.048",
+    "status": "draft",
+    "category": "Hematology",
+    "headline": "Management of Serious/Life-threatening Bleeding and Urgent Surgery in Patients Taking Oral Anticoagulant",
+    "takeaway": "Despite considerable study, conclusive evidence for the management of patients taking anticoagulants who develop major bleeding or require urgent/emergency surgery is limited. Additional studies are needed to inform best practices in this clinical domain.",
+    "population": "in Patients taking Oral Anticoagulant Therapy addresses 8 Patient, Intervention, Comparator, Outcome (PICO) questions relating to the management of such patients",
+    "guardrails": [
+      "Applies only to patients who match the study population above; do not extend to children, pregnancy or other excluded groups without reading the full text.",
+      "Check the full text for the exclusion criteria and contraindications before acting, and do not apply it when the patient is excluded or the intervention is contraindicated.",
+      "A single guideline is not a protocol change by itself; confirm against local guidelines and consult the relevant service."
+    ],
+    "source": "Chest (2026) • PMID: 43228259",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/43228259/"
+  },
+  {
     "id": "pearl-2026-12-23",
     "date": "2026-12-23",
     "pmid": "43228260",
