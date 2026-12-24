@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Discharge blockers and bed flow</title>
+  <style>
+    :root { --bg:#f5f7fa; --card:#fff; --ink:#1f2933; --muted:#5f6c7b; --accent:#0b6bcb; --line:#dde3ea;
+            --r-bg:#fde8e8; --r-ink:#9b1c1c; --a-bg:#fff1d6; --a-ink:#8a5200; --b-bg:#e3eefc; --b-ink:#0b4a99; --g-bg:#e4f4ea; --g-ink:#1d6b3a; --warn-bg:#fff4e5; --warn-line:#f0c27b; }
+    @media (prefers-color-scheme: dark) { :root { --bg:#111418; --card:#1a1f26; --ink:#e8edf2; --muted:#9aa7b5; --accent:#6aa9ff; --line:#2b333d;
+            --r-bg:#4a1d1d; --r-ink:#ffb3b3; --a-bg:#4a3511; --a-ink:#ffd38a; --b-bg:#14325c; --b-ink:#a9cdff; --g-bg:#16361f; --g-ink:#9be0b1; --warn-bg:#3a2e15; --warn-line:#6b5420; } }
+    * { box-sizing:border-box; } [hidden] { display:none !important; }
+    body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); font-size:13.5px; }
+    header { padding:12px 20px; border-bottom:1px solid var(--line); background:var(--card); display:flex; flex-wrap:wrap; gap:10px 18px; align-items:center; }
+    header h1 { margin:0; font-size:19px; flex:1 1 260px; }
+    main { max-width:1100px; margin:14px auto 40px; padding:0 16px; display:grid; gap:12px; }
+    .banner { background:var(--warn-bg); border:1px solid var(--warn-line); border-radius:8px; padding:9px 14px; font-size:13px; }
+    select, input, button, textarea { font:inherit; font-size:13px; padding:5px 9px; border:1px solid var(--line); border-radius:6px; background:var(--card); color:var(--ink); }
+    button { cursor:pointer; } button.primary { border-color:var(--accent); background:var(--accent); color:#fff; }
+    textarea { width:100%; }
+    .seg { display:inline-flex; } .seg button { border-radius:0; } .seg button:first-child { border-radius:6px 0 0 6px; } .seg button:last-child { border-radius:0 6px 6px 0; }
+    .seg button.on, nav button.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+    nav { display:flex; flex-wrap:wrap; gap:6px; }
+    .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:8px 0; }
+    .muted { color:var(--muted); } .small { font-size:12px; }
+    .tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; }
+    .tile { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:9px 13px; }
+    .tile .k { font-size:11.5px; color:var(--muted); text-transform:uppercase; letter-spacing:.03em; } .tile .big { font-size:24px; font-weight:700; }
+    details.card { background:var(--card); border:1px solid var(--line); border-radius:10px; }
+    details.card > summary { padding:9px 14px; cursor:pointer; font-weight:700; font-size:14.5px; display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+    details.card > summary .who { flex:1 1 220px; }
+    details.card > .body { padding:0 14px 12px; }
+    .red { border-left:5px solid #d0342c !important; } .amber { border-left:5px solid #e0a020 !important; } .green { border-left:5px solid #2f9e57 !important; }
+    .chip { display:inline-block; padding:1px 9px; border-radius:10px; font-size:12px; font-weight:600; }
+    .chip.red { background:var(--r-bg); color:var(--r-ink); border:0 !important; } .chip.amber { background:var(--a-bg); color:var(--a-ink); border:0 !important; }
+    .chip.green { background:var(--g-bg); color:var(--g-ink); border:0 !important; } .chip.cat { background:var(--b-bg); color:var(--b-ink); }
+    .chip.hah { background:var(--g-ink); color:var(--card); } .chip.check { border:1px dashed var(--g-ink); color:var(--g-ink); }
+    ul.plain { margin:4px 0; padding-left:18px; }
+    table { border-collapse:collapse; width:100%; } th, td { border-bottom:1px solid var(--line); padding:5px 8px; text-align:left; vertical-align:top; }
+    td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; } .scroll { overflow-x:auto; }
+    .bar { height:10px; border-radius:0 4px 4px 0; background:var(--accent); min-width:2px; }
+    #drawer { position:fixed; top:0; right:0; bottom:0; width:min(560px,100%); background:var(--card); border-left:1px solid var(--line); box-shadow:-8px 0 30px rgba(0,0,0,.25); padding:14px 16px; overflow:auto; z-index:50; }
+    #drawer h2 { font-size:16px; margin:0 0 6px; }
+    #toast { position:fixed; bottom:14px; left:50%; transform:translateX(-50%); background:var(--ink); color:var(--card); border-radius:8px; padding:7px 14px; z-index:60; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Discharge blockers and bed flow</h1>
+    <div class="seg" id="phase" role="group" aria-label="Phase"><button type="button" data-phase="am">Morning</button><button type="button" data-phase="pm">Afternoon (14:00 check)</button></div>
+    <label>Data <select id="mode"><option value="demo">Practice (made-up)</option><option value="live">Live (FHIR R4 / real list)</option></select></label>
+  </header>
+  <main>
+    <div class="banner" id="banner"></div>
+    <nav id="nav" aria-label="Sections"></nav>
+    <div id="view"></div>
+  </main>
+  <aside id="drawer" hidden aria-label="Action draft"></aside>
+  <div id="toast" hidden role="status"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/fhirclient@2.5.2/build/fhir-client.js"></script>
+  <script src="../../pdf-overlay.js?v=20261129a"></script>
+  <script src="rules.js?v=20261224a"></script>
+  <script src="samples.js?v=20261224a"></script>
+  <script src="chart.js?v=20261224a"></script>
+  <script src="app.js?v=20261224a"></script>
+</body>
+</html>
