@@ -18,7 +18,26 @@
     const link = resolve(h.url, siteRoot);
     return [h.title, String(h.summary_blurb || "").trim(), link ? "Full handout: " + link : ""].filter(Boolean).join("\n");
   }
-  const api = { search, categories, safeUrl, resolve, copyText };
+  /* ---- entries added in this browser ({..., file?: Blob}) ---- */
+  const fileName = (name, taken) => {
+    const base = String(name || "").replace(/\.pdf$/i, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "handout";
+    let out = base + ".pdf", n = 2;
+    while ((taken || []).includes(out)) out = base + "-" + n++ + ".pdf";
+    return out;
+  };
+  const FIELDS = ["id", "title", "category", "tags", "source", "url", "summary_blurb", "last_verified"];
+  /* Repo entries plus added ones in the data/patient_handouts.json schema. An uploaded PDF gets the path it must be copied to. */
+  function exportList(repo, added) {
+    const taken = (repo || []).map((h) => String(h.url).replace(/^handouts\//, "")), files = [];
+    const ids = new Set((repo || []).map((h) => h.id));
+    const mine = (added || []).filter((h) => !ids.has(h.id)).map((h) => {
+      const o = {}; FIELDS.forEach((k) => (o[k] = h[k] === undefined ? (k === "tags" ? [] : "") : h[k]));
+      if (h.file) { const n = fileName(h.fileName || h.title, taken); taken.push(n); o.url = "handouts/" + n; files.push({ id: h.id, name: n }); }
+      return o;
+    });
+    return { list: (repo || []).concat(mine), files };
+  }
+  const api = { search, categories, safeUrl, resolve, copyText, fileName, exportList };
   root.HandoutRules = api;
   if (typeof module !== "undefined") module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

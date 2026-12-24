@@ -21,6 +21,13 @@
   #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#1f2933;color:#fff;padding:.5rem .9rem;border-radius:6px}
   #toast[hidden]{display:none}
   #sheet{display:none}
+  #addform{background:#fff;border:1px solid #d9e0e7;border-radius:8px;padding:.8rem;margin:0 0 .7rem}
+  #addform[hidden]{display:none}
+  #addform label{display:block;margin:.4rem 0;font-size:.85rem;font-weight:600}
+  #addform label input,#addform textarea{display:block;width:100%;box-sizing:border-box;font:inherit;font-weight:400;padding:.4rem;border:1px solid #d9e0e7;border-radius:6px}
+  .two{display:flex;gap:.6rem;flex-wrap:wrap}.two label{flex:1;min-width:180px}
+  #drop{border:2px dashed #9bb3c2;border-radius:8px;padding:1rem;text-align:center;cursor:pointer}
+  #drop.over{border-color:#0b6e99;background:#e8f4fb}
   @media print{header,main,#toast{display:none!important} body{background:#fff} #sheet{display:block;padding:1rem} #sheet p{overflow-wrap:anywhere}}
 </style>
 </head>
@@ -30,13 +37,28 @@
   <div class="row">
     <input id="q" type="search" placeholder="Search drug, brand or condition (e.g. Jardiance, sick day)" aria-label="Search handouts" autocomplete="off">
     <select id="cat" aria-label="Category"><option value="">All categories</option></select>
+    <button type="button" id="addbtn" class="btn" aria-expanded="false" aria-controls="addform">+ Add handout</button>
     <span id="count" class="meta"></span>
+    <button type="button" id="export">Export JSON</button>
   </div>
+  <form id="addform" hidden autocomplete="off">
+    <div id="drop" tabindex="0" role="button">Drop a PDF here, or click to choose one<div id="picked" class="meta"></div></div>
+    <input type="file" id="file" accept=".pdf,application/pdf" hidden>
+    <label>…or paste a link<input id="url" type="url" placeholder="https://"></label>
+    <label>Title<input id="title" required></label>
+    <div class="two"><label>Category<input id="category" list="cats" required></label><label>Source<input id="source" placeholder="e.g. BC Renal"></label></div>
+    <datalist id="cats"></datalist>
+    <label>Tags / aliases (comma separated)<input id="tags" placeholder="brand, generic, condition"></label>
+    <label>Summary blurb (optional)<textarea id="blurb" rows="4" placeholder="- one point per line"></textarea></label>
+    <p class="meta">Saved in this browser only. No patient information: an exported handout ends up on a public site.</p>
+    <p id="err" class="warn" role="alert"></p>
+    <div class="row"><button type="submit" class="btn">Save handout</button><button type="button" id="cancel">Cancel</button></div>
+  </form>
   <div id="list"><p class="meta">Loading…</p></div>
 </main>
 <div id="sheet"></div>
 <div id="toast" role="status" hidden></div>
-<script src="rules.js?v=20261224n"></script>
-<script src="app.js?v=20261224n"></script>
+<script src="rules.js?v=20261225c"></script>
+<script src="app.js?v=20261225c"></script>
 </body>
 </html>
