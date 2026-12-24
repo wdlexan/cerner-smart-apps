@@ -38,6 +38,12 @@ if (fs.existsSync(real)) {
   [['candesartan', 4, 'Formulary'], ['Atacand', 4, 'Formulary'], ['irbesartan', 150, 'Non-Formulary'], ['Avapro', 150, 'Non-Formulary'], ['apixaban', 5, 'Formulary'], ['Eliquis', 5, 'Formulary'],
     ['aztreonam 1 g vial', 1000, 'SAP'], ['HYDROmorphone', 1, 'Formulary'], ['Dilaudid', 1, 'Formulary']].forEach(([n, mg, want]) => {
     const h = F.lookup({ name: n, mg, route: /vial/.test(n) ? 'IV' : 'PO' }); ok('real catalog: ' + n + ' = ' + want, h && h.status === want, h); });
+  /* the requested cases through the Med-Rec comparison itself */
+  const half = C.compareMeds([H('candesartan', '4 mg', 'daily'), I('Atacand', '8 mg (0.5 tab)', 'daily')]);
+  ok('real catalog: candesartan 4 mg = Atacand 8 mg (0.5 tab), badge Formulary', half.same.length === 1 && !half.changed.length && !half.newIn.length && />Formulary</.test(C.fbadge(I('Atacand', '8 mg (0.5 tab)', 'daily'))), half);
+  [['Avapro', 'irbesartan', '150 mg'], ['Eliquis', 'apixaban', '5 mg'], ['Dilaudid', 'HYDROmorphone', '1 mg']].forEach(([b, g, d]) => {
+    const x = C.compareMeds([H(b, d, 'daily'), I(g, d, 'daily')]);
+    ok('real catalog: ' + b + ' at home, ' + g + ' in hospital: same drug', x.same.length === 1 && !x.changed.length && !x.newIn.length && !x.held.length, x); });
   const s = (q, o) => F.search(q, Object.assign({ formularyOnly: true }, o));
   const top = s('antihistamine').slice(0, 5).map(r => r.label);
   ok('search "antihistamine": the five common ones first', top.join('|') === 'cetirizine 10 mg tab|loratadine 10 mg tab|diphenhydrAMINE 25 mg cap|diphenhydrAMINE 50 mg/mL vial - 1 mL|hydrOXYzine 25 mg cap', top);
