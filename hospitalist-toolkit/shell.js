@@ -4,7 +4,7 @@
    A tab is only loaded the first time you open it, and stays loaded when you switch away. */
 
 // To add a tool: put its files in tools/<folder>/ and add a line here.
-const TOOL_V = "20261224a"; // bump this whenever a tool changes, so browsers do not show a stale cached tab
+const TOOL_V = "20261224b"; // bump this whenever a tool changes, so browsers do not show a stale cached tab
 const TOOLS = [
   { key: "today", label: "Today (what changed)", tags: "what changed daily trends vitals overnight summary", path: "tools/today/index.html" },
   { key: "plist", label: "Patient list (screenshot)", tags: "patient list screenshot excel spreadsheet rounding list census floor ward ocr", path: "tools/plist/index.html" },
@@ -265,7 +265,7 @@ function attachMyPearls(f, tool) {
     const d = f.contentDocument, w = f.contentWindow; if (!d || !d.head || !w || w.TKMyPearlsUI) return;
     w.__tkToolKey = tool.key; w.__tkToolLabel = short(tool.label);
     const add = (src, next) => { const s = d.createElement("script"); s.src = new URL(src + "?v=" + TOOL_V, location.href).href; if (next) s.onload = next; d.head.appendChild(s); };
-    add("js/my-pearls.js", () => add("js/my-pearls-ui.js"));
+    add("js/assist-prefs.js", () => add("js/my-pearls.js", () => add("js/my-pearls-ui.js")));
   } catch (e) { /* cross-origin frame: leave it */ }
 }
 function attachNoteBridge(f, key) {
