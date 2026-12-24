@@ -75,7 +75,7 @@ if(typeof document==='undefined')return;
 var FORM_URL=new URL('../../assets/forms/hlth-5328-sa.pdf',root.location.href).href;
 var LIB='https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js';
 var css=document.createElement('style');
-css.textContent='.saf-ov{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:110;display:flex;align-items:flex-start;justify-content:center;padding:16px;overflow:auto}'
+css.textContent='.saf-card [hidden]{display:none!important}.saf-ov{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:110;display:flex;align-items:flex-start;justify-content:center;padding:16px;overflow:auto}'
  +'.saf-card{position:relative;background:#fff;color:#0f172a;border-radius:12px;padding:16px 18px;max-width:640px;width:100%;font-size:14px}.saf-card h3{margin:0 28px 8px 0}.saf-card h4{margin:12px 0 4px}'
  +'.saf-x{position:absolute;top:8px;right:8px}.saf-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}@media(max-width:560px){.saf-grid{grid-template-columns:1fr}}'
  +'.saf-card label{display:flex;flex-direction:column;gap:2px;font-size:12px;font-weight:600}.saf-card label.saf-line{flex-direction:row;align-items:center;gap:6px}'
