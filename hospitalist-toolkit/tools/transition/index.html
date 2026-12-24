@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Transition &amp; Safety</title>
+  <style>
+    :root { --bg:#f5f7fa; --card:#fff; --ink:#1f2933; --muted:#5f6c7b; --accent:#0b6bcb; --line:#dde3ea; --r-bg:#fde8e8; --r-ink:#9b1c1c; --a-bg:#fff1d6; --a-ink:#8a5200; }
+    @media (prefers-color-scheme: dark) { :root { --bg:#111418; --card:#1a1f26; --ink:#e8edf2; --muted:#9aa7b5; --accent:#6aa9ff; --line:#2b333d; --r-bg:#4a1d1d; --r-ink:#ffb3b3; --a-bg:#4a3511; --a-ink:#ffd38a; } }
+    * { box-sizing:border-box; } body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); }
+    main { max-width:980px; margin:12px auto 60px; padding:0 14px; display:grid; gap:12px; }
+    .bar { position:sticky; top:0; z-index:5; display:flex; flex-wrap:wrap; gap:8px; align-items:center; background:var(--bg); padding:8px 0; border-bottom:1px solid var(--line); }
+    button { font:inherit; font-size:13.5px; padding:6px 12px; border:1px solid var(--line); border-radius:6px; background:var(--card); color:var(--ink); cursor:pointer; }
+    button.primary { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; } button:disabled { opacity:.45; cursor:default; } button.small { font-size:12px; padding:2px 8px; }
+    .mode { font-size:12.5px; font-weight:700; border-radius:12px; padding:3px 10px; border:1px solid var(--line); background:var(--card); }
+    .muted { color:var(--muted); font-size:13px; } .warn { background:var(--a-bg); color:var(--a-ink); border-radius:8px; padding:8px 12px; font-size:13px; }
+    details.card { background:var(--card); border:1px solid var(--line); border-radius:10px; font-size:13.5px; } details.card > summary { padding:10px 14px; font-weight:700; font-size:15px; cursor:pointer; }
+    details.card > div { padding:0 14px 12px; }
+    .flag { border-left:4px solid; border-radius:6px; padding:8px 10px; margin:8px 0; } .flag.red { background:var(--r-bg); color:var(--r-ink); } .flag.amber { background:var(--a-bg); color:var(--a-ink); }
+    .flag.done { opacity:.55; } .badge { display:inline-block; font-size:11px; font-weight:800; border:1px solid currentColor; border-radius:10px; padding:0 7px; margin-right:6px; }
+    .flag p { margin:4px 0; } .item { display:flex; gap:8px; align-items:flex-start; border-bottom:1px solid var(--line); padding:7px 0; } .item.flagged b { color:var(--r-ink); }
+    pre { white-space:pre-wrap; background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:8px; font-size:12px; }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="bar">
+      <button type="button" class="primary" id="run">Run Agent</button>
+      <span class="mode" id="mode"></span>
+      <button type="button" id="copy" disabled>Copy Discharge Packet</button>
+      <span class="muted" id="status" role="status">Idle. Nothing is read until you press Run Agent.</span>
+    </div>
+    <div class="muted">Decision support only, unverified. Runs entirely in this browser and orders nothing. Drug and wording rules are not exhaustive.</div>
+    <div id="errs"></div>
+    <details class="card" open><summary>1. Med-Rec &amp; Safety Diff <span class="muted" id="n1"></span></summary><div id="m1" class="muted">Not run.</div></details>
+    <details class="card" open><summary>2. Pending Results &amp; Closing the Loop <span class="muted" id="n2"></span></summary><div id="m2" class="muted">Not run.</div></details>
+    <details class="card"><summary>3. Module 3 (not built)</summary><div class="muted">Waiting for the description of this module.</div></details>
+    <details class="card"><summary>4. Module 4 (not built)</summary><div class="muted">Waiting for the description of this module.</div></details>
+    <details class="card" id="pvcard" hidden><summary>Packet preview</summary><div><pre id="pv"></pre></div></details>
+  </main>
+  <script src="https://cdn.jsdelivr.net/npm/fhirclient@2.5.2/build/fhir-client.js"></script>
+  <script src="../../pdf-overlay.js?v=20261224j"></script>
+  <script src="../../js/assist-prefs.js?v=20261224j"></script>
+  <script src="../ddi/rules.js?v=20261224j"></script>
+  <script src="../../js/transition-safety.js?v=20261224j"></script>
+  <script src="app.js?v=20261224j"></script>
+<script src="../../js/return-pill.js?v=20261224j"></script>
+</body>
+</html>
