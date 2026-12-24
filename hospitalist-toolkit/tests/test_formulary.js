@@ -31,4 +31,12 @@ r = C.compareMeds([H('Eliquis', '5 mg', 'BID'), I('apixaban', '2.5 mg', 'BID')])
 ok('apixaban 5 vs 2.5 mg: dose change, not a new drug', r.changed.length === 1 && r.changed[0].kind === 'lower' && !r.changed[0].alias && !r.newIn.length, r);
 r = C.compareMeds([H('Atacand', '8 mg', 'daily'), I('candesartan', '8 mg', 'daily')]);
 ok('brand vs generic at the same dose: not flagged', r.same.length === 1 && !r.changed.length, r);
+/* the same checks against the real catalog, when it has been generated (or FORMULARY_JSON points at it) */
+const real = process.env.FORMULARY_JSON || __dirname + '/../tools/round/data/cerner-formulary.json';
+if (fs.existsSync(real)) {
+  F.load(JSON.parse(fs.readFileSync(real, 'utf8')));
+  [['candesartan', 4, 'Formulary'], ['Atacand', 4, 'Formulary'], ['irbesartan', 150, 'Non-Formulary'], ['Avapro', 150, 'Non-Formulary'], ['apixaban', 5, 'Formulary'], ['Eliquis', 5, 'Formulary'],
+    ['aztreonam 1 g vial', 1000, 'SAP'], ['HYDROmorphone', 1, 'Formulary'], ['Dilaudid', 1, 'Formulary']].forEach(([n, mg, want]) => {
+    const h = F.lookup({ name: n, mg, route: /vial/.test(n) ? 'IV' : 'PO' }); ok('real catalog: ' + n + ' = ' + want, h && h.status === want, h); });
+} else console.log('skip real catalog checks (no cerner-formulary.json)');
 console.log(fail ? fail + ' FAILED' : 'all passed'); process.exit(fail ? 1 : 0);

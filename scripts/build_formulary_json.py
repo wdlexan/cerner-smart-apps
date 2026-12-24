@@ -23,8 +23,14 @@ FORMS = {"tab": "tab", "tabs": "tab", "tablet": "tab", "cap": "cap", "capsule": 
 MODS = {"er", "sr", "cr", "dr", "ec", "xl", "xr", "cd", "xc", "la"}
 SALTS = {"tartrate", "succinate", "hydrochloride", "hcl", "besylate", "maleate", "mesylate", "bisulfate", "hydrobromide"}
 CATIONS = {"sodium", "calcium", "potassium"}
+# the ingredient name ends at the first of these words
+STOP = set(FORMS) | MODS | {"half", "quarter", "powder", "soln", "syr", "cadd", "ml", "oral", "rectal", "ophthalmic", "otic", "nasal",
+                            "topical", "chew", "elixir", "enema", "gel", "lotion", "sachet", "packet", "iv", "additive", "epidural",
+                            "neb", "nebule", "nebules", "cartridge", "kwikpen", "pen", "lozenge", "premix", "in"}
+INSULIN = re.compile(r"^insulin (aspart|lispro|glargine|detemir|degludec|regular|nph|glulisine|icodec)(-[a-z]+)?\b")
+SECOND = re.compile(r"^\s*[/+\-]\s*([a-z][a-z\-]{2,})\s+\d")   # "600 mg/lamivudine 300 mg"
 NUM = r"\d[\d,]*(?:\.\d+)?"
-STRENGTH = re.compile(rf"({NUM}(?:\s*[-+/]\s*{NUM})*)\s*(mg|mcg|g|units?|mmol|meq|%)(?![a-z])(\s*/\s*(?:{NUM}\s*)?(?:ml|l|g|actuation|dose|h|hr)\b)?", re.I)
+STRENGTH = re.compile(rf"({NUM}(?:\s*[-+/]\s*{NUM})*)\s*(mg|mcg|g|int ?units?|units?|mmol|meq|%)(?![a-z])(\s*/\s*(?:{NUM}\s*)?(?:ml|l|g|actuation|dose|h|hr)\b)?", re.I)
 
 
 def clean(text):
@@ -35,18 +41,33 @@ def clean(text):
     return re.sub(r"\s+", " ", t).strip()
 
 
-def generic_key(label):
+def generic_key(label, brand=""):
     """ingredient|strength|form|modifiers, lower case (Tall Man lettering folds away)."""
     low = clean(label).lower()
     m = STRENGTH.search(low)
     strength = ""
     if m:
-        strength = f"{m.group(1).replace(',', '')} {m.group(2)}{(m.group(3) or '').replace(' ', '')}"
+        strength = f"{m.group(1).replace(',', '')} {re.sub(r'^int ?', '', m.group(2))}{(m.group(3) or '').replace(' ', '')}"
     head = low[:m.start()] if m else low
     words = re.findall(r"[a-z][a-z\-']*", head)
-    ing = [w for w in words if w not in FORMS and w not in MODS and w not in {"half", "quarter", "oral", "the"}]
+    ing = []
+    for w in words:
+        if w in STOP and ing:
+            break
+        if w not in STOP:
+            ing.append(w.rstrip("-"))
     while len(ing) > 1 and (ing[-1] in SALTS or (ing[-1] in CATIONS and ing[0] not in CATIONS)):
         ing.pop()
+    name = " ".join(ing)
+    ins = INSULIN.match(name)
+    if ins:
+        name = ins.group(0)
+    lead = next(iter(re.findall(r"[a-z]+", brand.lower())), "")   # "semaglutide Ozempic ..." -> semaglutide
+    if lead and f" {lead}" in name:
+        name = name.split(f" {lead}")[0]
+    second = SECOND.match(low[m.end():]) if m else None
+    if second and second.group(1) not in STOP:
+        name, strength = f"{name}-{second.group(1)}", ""
     all_words = re.findall(r"[a-z]+", low)
     form = next((FORMS[w] for w in all_words if w in FORMS), "")
     mods = sorted({w for w in all_words if w in MODS})
@@ -56,7 +77,7 @@ def generic_key(label):
     if re.search(r"quarter[ -]?tab|\b1/4 tab", low):
         mods.append("quarter")
         form = "tab"
-    return "|".join([" ".join(ing), strength, form, " ".join(mods)])
+    return "|".join([name, strength, form, " ".join(mods)])
 
 
 def visual_lines(page):
@@ -124,7 +145,7 @@ def build(raw):
         label, brand = clean(r["label"]), clean(r["brand"])
         rx = clean(r["rxDevice1"])
         status = STATUSES.get(re.sub(r"[^a-z]", "", r["status"].lower()))
-        key = generic_key(label)
+        key = generic_key(label, brand)
         if not status or not label or key.startswith("|") or "$" in label or "\ufffd" in label or "(cid:" in label:
             bad.append(f"p{r['page']}: label={label!r} status={r['status']!r}")
         if status and label:

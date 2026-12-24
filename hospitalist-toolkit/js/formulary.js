@@ -4,23 +4,26 @@
    Unverified decision support: confirm formulary status with pharmacy. */
 (function(root){
 'use strict';
-var ING=new Map(),ALIAS=new Map(),state='none';
+var SYN={aspirin:'asa','acetylsalicylic acid':'asa'},ING=new Map(),ALIAS=new Map(),state='none';
 var SALT=/^(tartrate|succinate|hydrochloride|hcl|besylate|maleate|mesylate|bisulfate|hydrobromide|sodium|calcium|potassium)$/;
 var MFR=/^(sandoz|sdz|apo|teva|pms|jamp|mylan|mint|taro|auro|mar|act|riva|sanis|pro|nat|ran|novo|accel|nra|van|sivem|marcan|ratio)[- ]+(?=[a-z])/;
 var REL=/\b(er|sr|cr|dr|ec|xl|xr|cd|xc|la)\b/g;
 function nameOnly(s){return String(s||'').toLowerCase().replace(/\s+/g,' ').trim().replace(MFR,'').split(/\s*\b\d/)[0].replace(/[()\[\],]/g,' ').replace(/\s+/g,' ').trim();}
-function load(data){ING=new Map();ALIAS=new Map();var clash=new Set();
+function load(data){ING=new Map();ALIAS=new Map();var seen=new Map();
   ((data&&data.rows)||[]).forEach(function(r){var k=String(r.genericKey||'').split('|'),ing=k[0];if(!ing)return;
     var row={label:r.label,brand:r.brand||'',status:r.status,strength:mg(k[1]||''),form:k[2]||'',mod:(k[3]||'').split(' ').filter(function(x){return x&&x!=='half'&&x!=='quarter';}).join(' ')};
     if(!ING.has(ing))ING.set(ing,[]);ING.get(ing).push(row);
-    var b=nameOnly(r.brand).replace(/\s+(half|quarter|tab|tabs|cap|vial|inj)\b.*$/,'');if(!b||b===ing)return;if(ALIAS.has(b)&&ALIAS.get(b)!==ing)clash.add(b);ALIAS.set(b,ing);});
-  clash.forEach(function(b){ALIAS.delete(b);});state=ING.size?'ready':'none';return ING.size;}
+    var b=nameOnly(r.brand).replace(/\s+(half|quarter|tab|tabs|cap|vial|inj|take home|cartridge|solostar|kwikpen|penfill|flextouch)\b.*$/,'');if(!b||b===ing)return;
+    var c=seen.get(b)||{};c[ing]=(c[ing]||0)+1;seen.set(b,c);});
+  /* a brand maps to a drug only when at least 80% of its catalog rows agree */
+  seen.forEach(function(c,b){var n=0,best='';Object.keys(c).forEach(function(k){n+=c[k];if(!best||c[k]>c[best])best=k;});if(c[best]>=0.8*n)ALIAS.set(b,best);});
+  state=ING.size?'ready':'none';return ING.size;}
 function ready(){return state==='ready';}
 /* lazy load, once; cb runs only after a successful load */
 function ensure(url,cb){if(state!=='none'||!root.fetch)return;state='loading';
   root.fetch(url).then(function(r){if(!r.ok)throw 0;return r.json();}).then(function(d){if(load(d)&&cb)cb();else if(!ready())state='missing';}).catch(function(){state='missing';});}
-function one(n){if(!n)return '';if(ING.has(n))return n;if(ALIAS.has(n))return ALIAS.get(n);
-  var w=n.split(' ');while(w.length>1){var last=w.pop();var s=w.join(' ');if(ALIAS.has(s))return ALIAS.get(s);if(!SALT.test(last)&&!/^(tab|tabs|tablet|cap|capsule|inj|injection|oral|vial|er|sr|xl|cr|dr|ec|cd|xc|la|half|quarter)$/.test(last))return '';if(ING.has(s))return s;}return '';}
+function one(n){if(!n)return '';n=n.replace(/\s*\/\s*/g,'-');if(SYN[n]&&ING.has(SYN[n]))return SYN[n];if(ING.has(n))return n;if(ALIAS.has(n))return ALIAS.get(n);
+  var w=n.split(' ');if(w.length>1&&ALIAS.has(w[0])&&/^(cartridge|solostar|kwikpen|penfill|flextouch|vial)$/.test(w[w.length-1]))return ALIAS.get(w[0]);while(w.length>1){var last=w.pop();var s=w.join(' ');if(ALIAS.has(s))return ALIAS.get(s);if(!SALT.test(last)&&!/^(tab|tabs|tablet|cap|capsule|inj|injection|oral|vial|er|sr|xl|cr|dr|ec|cd|xc|la|half|quarter)$/.test(last))return '';if(ING.has(s))return s;}return '';}
 /* brand or generic as written -> catalog ingredient ('' when unknown) */
 function resolve(name){if(!ready())return '';var s=String(name||'').toLowerCase();var out=one(nameOnly(s.replace(/\([^)]*\)/g,' ')));if(out)return out;
   var p=s.match(/\(([^)]*)\)/g)||[];for(var i=0;i<p.length;i++){out=one(nameOnly(p[i].slice(1,-1)));if(out)return out;}return '';}
@@ -44,7 +47,10 @@ function lookup(q){var ing=resolve(q&&q.name);if(!ing)return null;var all=ING.ge
       if(hit.length)return {ingredient:ing,status:statusOf(hit),match:'strength'};}
     /* strength not stocked: only claim "NF form" when every strength of the drug could be read */
     if(all.every(function(r){return r.strength!=null;})&&all.some(function(r){return r.status==='Formulary';}))return {ingredient:ing,status:'Non-Formulary',match:'ingredient',formOnly:true};}
-  return {ingredient:ing,status:statusOf(all),match:'ingredient'};}
+  /* no usable strength (insulin units, inhalers, pens): narrow to the brand as written, e.g. Lantus not Toujeo */
+  var w=nameOnly(String(q.name||'').replace(/\([^)]*\)/g,' ')).split(' ').filter(function(x){return ALIAS.get(x)===ing;})[0];
+  var own=w?all.filter(function(r){return r.brand.toLowerCase().indexOf(w)===0;}):[];
+  return {ingredient:ing,status:statusOf(own.length?own:all),match:'ingredient'};}
 var BADGE={'Formulary':['ok','Formulary'],'Non-Formulary':['nf','Non-Formulary'],'SAP':['sap','SAP'],'Investigational':['inv','Investigational'],'Stores':['ok','Stores'],'Mixed':['nf','Formulary status varies by form']};
 function badge(q){var h=lookup(q);if(!h)return '';var b=BADGE[h.status];if(!b)return '';
   var text=h.formOnly?'NF form — check alternative':b[1];
