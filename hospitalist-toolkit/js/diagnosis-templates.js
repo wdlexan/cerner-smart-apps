@@ -142,7 +142,8 @@
         "- [ ] PPI check: if a PPI is listed without a GI bleed / ulcer indication, stop or de-prescribe"].join("\n") },
     { id: "pe", title: "Pulmonary Embolism (2026 AHA/ACC category A-E + R)", category: "Respiratory",
       referenceLabel: "2026 AHA/ACC PE Categories (A\u2013E)", referenceUrl: "./pe-categories.html",
-      keywords: ["pulmonary embolism", "pulmonary embolus", "pulmonary emboli", "ctpa", "saddle embolus"],
+      keywords: ["pulmonary embolism", "pulmonary embolus", "pulmonary emboli", "saddle embolus"],
+      negationAware: true,   // PE has its own matcher (HTModuleLinks.peMentioned): study titles and negated results do not count
       body: [
         "- 2026 AHA/ACC category: [A / B1 / B2 / C1-C3 / D1-D2 / E1-E2] | R modifier: [R if hypoxemic / on O2] | Auto-sPESI [__]",
         "- sPESI inputs: age [__] (>80), cancer [__], CHF / COPD / chronic lung disease [__], HR [__] (>=110), SBP [__] (<100), SpO2 [__] (<90%)",
@@ -263,6 +264,10 @@
   const TPL_NEG = /(?:\b(?:no|not|nil|without|denies|denied|negative|r\/o|rule[sd]?[- ]?out|ruled[- ]out|exclude[sd]?|excluding|absence|unlikely|resolved)\b|\?)[:\s-]*(?:[\w\/-]+\s+){0,3}$/i;
   function templateMentioned(t, text) {
     text = String(text || ""); if (!t || !t.keywords) return false;
+    if (t.id === "pe") {
+      const ML = root.HTModuleLinks || (typeof require === "function" ? require("./module-deep-links.js") : null);
+      if (ML && ML.peMentioned) return !!ML.peMentioned(text);
+    }
     return t.keywords.some((k) => {
       const re = new RegExp("\\b" + String(k).trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b", "gi"); let m;
       while ((m = re.exec(text))) { const pre = text.slice(Math.max(0, m.index - 80), m.index).split(/[.;,\n]/).pop(); if (!TPL_NEG.test(pre)) return true; }

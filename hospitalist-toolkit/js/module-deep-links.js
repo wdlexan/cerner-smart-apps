@@ -183,8 +183,47 @@
     return false;
   }
 
+  /* ---- PE trigger: study / order titles never count; only a PE mention or positive finding that is not negated ---- */
+  var PE_WORD = "(?:PE|[Pp]ulmonary\\s+[Ee]mbol(?:us|ism|i)|PULMONARY\\s+EMBOL(?:US|ISM|I))(?![A-Za-z0-9])";
+  var PE_ASK = "(?:r\\/o|rule[- ]?out|to\\s+exclude|query|evaluat(?:e|ion)\\s+for|assess(?:ment)?\\s+for|\\?)";
+  var PE_TITLE = [   // blanked out before looking for PE: "CT Chest for PE", "CT PE protocol", "PE study", "R/O PE"
+    "\\b(?:CTA?|CTPA|V\\/Q|VQ)\\b[^.:;\\n(]{0,40}?\\b(?:for|" + PE_ASK + ")\\s*(?:an?\\s+)?(?:acute\\s+)?" + PE_WORD,
+    "\\bCTA?\\s+(?:(?:chest|thorax)\\s+)?" + PE_WORD + "(?:\\s+(?:protocol|study))?",
+    "\\b" + PE_WORD + "\\s+(?:protocol|study)\\b",
+    "(?:\\b|(?=\\?))" + PE_ASK + "\\s*(?:an?\\s+)?(?:acute\\s+)?" + PE_WORD
+  ].map(function (s) { return new RegExp(s, "gi"); });
+  var PE_FOUND = [
+    /(?<![A-Za-z0-9])PE(?![A-Za-z0-9])/g,   // exact case: "pe" is physical exam
+    /\bpulmonary\s+embol(?:us|ism|i)\b/gi,
+    /\bsaddle\s+embol(?:us|i)\b/gi,
+    /\bfilling\s+defects?\b(?=[^.\n]{0,60}\bpulmonary\s+arter)/gi,
+    /\b(?:CTPA|for\s+PE|PE\s+protocol)\b[^\n]{0,80}?\b(?:filling\s+defects?|positive)\b/gi
+  ];
+  var PE_WINDOW = /\b(?:no|negative for|ruled out|absence of|without|not seen|no evidence of)\b/i;
+  function peNegated(text, start, end) {
+    var pre = text.slice(Math.max(0, start - 80), start).split(/[.;:\n!?]|\b(?:but|however|although|except|though)\b/i).pop();
+    var last5 = pre.split(/\s+/).filter(Boolean).slice(-5).join(" ");
+    return PE_WINDOW.test(last5) || negated(text, start, end);
+  }
+  // peMentioned(text) -> the matched words, or "" when PE appears only in a study title / order, or negated
+  function peMentioned(text) {
+    text = String(text == null ? "" : text);
+    var clean = text;   // same length as text, so positions line up
+    PE_TITLE.forEach(function (re) { clean = clean.replace(re, function (m) { return m.replace(/[^\n]/g, "_"); }); });
+    for (var i = 0; i < PE_FOUND.length; i++) {
+      var re = PE_FOUND[i], src = i === PE_FOUND.length - 1 ? text : clean, m; re.lastIndex = 0;   // the last pattern reads the title itself
+      while ((m = re.exec(src))) {
+        var e = m.index + m[0].length, at = i === PE_FOUND.length - 1 ? e - /(?:filling\s+defects?|positive)$/i.exec(m[0])[0].length : m.index;
+        if (!peNegated(src, at, e)) { re.lastIndex = 0; return m[0]; }
+      }
+    }
+    return "";
+  }
+
   function hit(text, link) {
+    if (link.match) { var found = link.match(text); if (found) return found; }
     for (var i = 0; i < link.kw.length; i++) {
+      if (link.match && /^(?:PE|pulmonary embol\w+)$/i.test(link.kw[i])) continue;   // PE words are decided by link.match only
       var re = rxFor(link.kw[i]), m;
       re.lastIndex = 0;
       while ((m = re.exec(text))) {
@@ -219,9 +258,10 @@
     Object.keys(TRIGGERS).forEach(function (k) { var h = hit(text, { kw: TRIGGERS[k].kw, rx: TRIGGERS[k].rx, strict: TRIGGERS[k].strict }); if (h) out[k] = h; });
     return out;
   }
+  MODULE_DEEP_LINKS.forEach(function (l) { if (l.id === "gl-pe") l.match = peMentioned; });
   var byId = function (id) { return MODULE_DEEP_LINKS.filter(function (l) { return l.id === id; })[0] || null; };
 
-  var api = { MODULE_DEEP_LINKS: MODULE_DEEP_LINKS, TRIGGERS: TRIGGERS, UTILITY_TABS: UTILITY_TABS, addTrigger: addTrigger, triggerHits: triggerHits, scan: scan, byId: byId, negated: negated };
+  var api = { MODULE_DEEP_LINKS: MODULE_DEEP_LINKS, TRIGGERS: TRIGGERS, UTILITY_TABS: UTILITY_TABS, addTrigger: addTrigger, triggerHits: triggerHits, scan: scan, byId: byId, negated: negated, peMentioned: peMentioned };
   root.MODULE_DEEP_LINKS = MODULE_DEEP_LINKS; root.HTModuleLinks = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);
