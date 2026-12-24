@@ -73,16 +73,21 @@
       '<div class="mp-hint">' + esc(MP.PHI_NOTICE) + '</div><div class="mp-m"><label>Site <input class="mp-s" type="text" list="mpSites" maxlength="24" value="' + esc(n.siteTag || 'All') + '"></label>' +
       '<button type="button" class="mp-b2" data-act="save">Save</button><button type="button" class="mp-b2" data-act="cancel">Cancel</button></div></div>';
   }
+  /* Assistant switches (js/assist-prefs.js): Off hides the banner; "addPearl" unticked hides the add buttons only */
+  function off() { return !!root.TKAssist && root.TKAssist.level() === 1; }
+  function canAdd() { return !root.TKAssist || root.TKAssist.has('addPearl'); }
+  var ADD_EMPTY = '+ Add My Pearl';
   function bannerHtml(h) {
     var st = h._mp, t = st.target, list = MP.forTarget(t.targetType, t.targetId), open = !uiGet().collapsed || !uiGet().collapsed[tkey(t)];
-    if (!list.length && !st.adding) return '<div class="mp mp-empty"><button type="button" class="mp-add" data-act="add" title="Add a personal pearl for ' + esc(t.targetLabel) + '">+ Add My Pearl</button></div>';
+    if (off()) return '';
+    if (!list.length && !st.adding) return !canAdd() ? '' : '<div class="mp mp-empty"><button type="button" class="mp-add" data-act="add" title="Add a personal pearl for ' + esc(t.targetLabel) + '">' + ADD_EMPTY + '</button></div>';
     var body = list.map(function (n) {
       if (st.editing === n.id) return editor(n);
       return '<div class="mp-n" data-id="' + esc(n.id) + '"><div class="mp-t">' + esc(n.text) + '</div><div class="mp-m"><span class="mp-site">' + esc(n.siteTag) + '</span><span>' + esc(dateOf(n.updatedAt)) + '</span>' +
         '<button type="button" class="mp-b2" data-act="edit">Edit</button><button type="button" class="mp-b2" data-act="del">Delete</button></div></div>';
     }).join('') + (st.adding ? editor({}) : '');
     return '<div class="mp"><div class="mp-h"><button type="button" class="mp-tog" data-act="tog" aria-expanded="' + open + '">' + (open ? '\u25BE' : '\u25B8') + ' \uD83D\uDCDD My Pearls' + (t.targetLabel ? ' \u2014 ' + esc(t.targetLabel) : '') + ' (' + list.length + ')</button>' +
-      '<span class="mp-badge" title="Your own note, not guideline content">Personal note</span><button type="button" class="mp-add" data-act="add">+ Add</button></div>' + (open || st.adding ? '<div class="mp-body">' + body + '</div>' : '') + '</div>';
+      '<span class="mp-badge" title="Your own note, not guideline content">Personal note</span>' + (canAdd() ? '<button type="button" class="mp-add" data-act="add">+ Add</button>' : '') + '</div>' + (open || st.adding ? '<div class="mp-body">' + body + '</div>' : '') + '</div>';
   }
   function mountBanner(host, target) {
     css(); host._mp = { target: target, adding: false, editing: '' };
@@ -117,7 +122,8 @@
     hosts.forEach(function (h) { if (h._mp && !h._mp.adding && !h._mp.editing && h._mpRender) h._mpRender(); });
   }
   MP.onChange(refreshHosts);
-  try { root.addEventListener('storage', function (e) { if (e.key === MP.KEY) { MP.reload(); refreshHosts(); if (root.__mpTabRender) root.__mpTabRender(); } }); } catch (e) {}
+  try { root.addEventListener('storage', function (e) { if (e.key === MP.KEY) { MP.reload(); refreshHosts(); if (root.__mpTabRender) root.__mpTabRender(); }
+    else if (root.TKAssist && /^tk_assist/.test(e.key || '')) refreshHosts(); }); } catch (e) {}
 
   function autoMount() {
     var key = root.__tkToolKey; if (!key || key === 'mypearls' || doc.getElementById('tkMyPearls') || !doc.body) return;
@@ -126,9 +132,29 @@
   }
   /* Rounding notebook: one banner per diagnosis (template) that matches the active problems. */
   function mountConditions(host, texts) {
-    css(); var found = MP.matchConditions(texts); host.innerHTML = '';
-    found.forEach(function (c) { var d = doc.createElement('div'); host.appendChild(d); mountBanner(d, c); });
+    css(); var found = MP.matchConditions(texts), empty = []; host.innerHTML = '';
+    function slot() { var d = doc.createElement('div'); host.appendChild(d); return d; }
+    found.forEach(function (c) { if (MP.forTarget(c.targetType, c.targetId).length) mountBanner(slot(), c); else empty.push(c); });
+    if (empty.length === 1) mountBanner(slot(), empty[0]); else if (empty.length) mountPicker(slot(), empty);
     return found.length;
+  }
+  /* several diagnoses with no pearl yet share ONE "+ Add My Pearl" button, which then asks which one */
+  function mountPicker(box, list) {
+    var open = false;
+    box._mp = { adding: false, editing: '' };
+    box._mpRender = function () {
+      box.innerHTML = off() || !canAdd() ? '' : '<div class="mp mp-empty"><button type="button" class="mp-add" data-pick="open" aria-expanded="' + open + '">' + ADD_EMPTY + '</button>' +
+        (open ? list.map(function (c, i) { return ' <button type="button" class="mp-add" data-pick="' + i + '">' + esc(c.targetLabel) + '</button>'; }).join('') : '') + '</div>';
+    };
+    box.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('[data-pick]'); if (!b) return; e.stopPropagation();
+      var v = b.getAttribute('data-pick');
+      if (v === 'open') { open = !open; box._mpRender(); return; }
+      var d = doc.createElement('div'); box.parentNode.insertBefore(d, box); mountBanner(d, list.splice(+v, 1)[0]);
+      var add = d.querySelector('[data-act="add"]'); if (add) add.click();
+      open = false; if (list.length) box._mpRender(); else box.remove();
+    });
+    hosts.push(box); box._mpRender();
   }
 
   /* ---- central tab ---- */
