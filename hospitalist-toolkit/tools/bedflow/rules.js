@@ -209,6 +209,17 @@
     })(input);
     return out;
   }
+  function vitalsFromObs(list) {
+    const vit = {}, seen = {};
+      (list || []).map((o) => ({ o, t: time(o.effectiveDateTime || o.issued) || 0 })).sort((a, b) => b.t - a.t).forEach(({ o }) => {
+        const codes = ((o.code && o.code.coding) || []).map((c) => c.code).join(" ") + " " + ccText(o.code);
+        const set = (k, re, q) => { if (!seen[k] && q && typeof q.value === "number" && re.test(codes)) { vit[k] = q.value; seen[k] = 1; } };
+        set("temp", /8310-5|temperature/i, o.valueQuantity); set("hr", /8867-4|heart rate/i, o.valueQuantity); set("rr", /9279-1|respiratory rate/i, o.valueQuantity);
+        set("spo2", /59408-5|2708-6|oxygen saturation|spo2/i, o.valueQuantity); set("sbp", /8480-6|systolic/i, o.valueQuantity); set("o2", /3151-8|oxygen flow/i, o.valueQuantity);
+        (o.component || []).forEach((c) => { if (!seen.sbp && c.valueQuantity && /8480-6|systolic/i.test(((c.code && c.code.coding) || []).map((x) => x.code).join(" ") + ccText(c.code))) { vit.sbp = c.valueQuantity.value; seen.sbp = 1; } });
+      });
+    return vit;
+  }
   function fromFhir(input, now) {
     now = now || Date.now();
     const all = resourcesOf(input).filter((r) => r.resourceType !== "OperationOutcome" && !/entered-in-error/.test(r.status || ""));
@@ -245,14 +256,7 @@
         if (end != null && (!course || end > course.end)) course = { end, over: startOfDay(end) < startOfDay(now) };
       });
       const conds = of("Condition").filter((c) => !/resolved|inactive|remission/.test(ccText(c.clinicalStatus))).map((c) => ccText(c.code)).filter(Boolean);
-      const vit = {}, seen = {};
-      of("Observation").map((o) => ({ o, t: time(o.effectiveDateTime || o.issued) || 0 })).sort((a, b) => b.t - a.t).forEach(({ o }) => {
-        const codes = ((o.code && o.code.coding) || []).map((c) => c.code).join(" ") + " " + ccText(o.code);
-        const set = (k, re, q) => { if (!seen[k] && q && typeof q.value === "number" && re.test(codes)) { vit[k] = q.value; seen[k] = 1; } };
-        set("temp", /8310-5|temperature/i, o.valueQuantity); set("hr", /8867-4|heart rate/i, o.valueQuantity); set("rr", /9279-1|respiratory rate/i, o.valueQuantity);
-        set("spo2", /59408-5|2708-6|oxygen saturation|spo2/i, o.valueQuantity); set("sbp", /8480-6|systolic/i, o.valueQuantity); set("o2", /3151-8|oxygen flow/i, o.valueQuantity);
-        (o.component || []).forEach((c) => { if (!seen.sbp && c.valueQuantity && /8480-6|systolic/i.test(((c.code && c.code.coding) || []).map((x) => x.code).join(" ") + ccText(c.code))) { vit.sbp = c.valueQuantity.value; seen.sbp = 1; } });
-      });
+      const vit = vitalsFromObs(of("Observation"));
       const cats = CAT_ORDER.filter((c) => items.some((i) => i.cat === c));
       const primary = cats[0] || "ready";
       const mineItems = items.filter((i) => i.cat === primary);
@@ -269,8 +273,75 @@
     });
   }
 
+  /* ---------- the toolkit's Rounding notebook (localStorage 'rounding-notebook-v1') ---------- */
+  const MAYBE = /\b(?:if|consider|outpatient|as an outpatient|follow[- ]?up|f\/u|after discharge)\b|\[_+\]/i; // not holding the patient in hospital
+  // vitalsByPatient: { <notebook id>: FHIR Observations } for patients matched to a chart (chart first, then note text)
+  function fromNotebook(nb, now, vitalsByPatient) {
+    now = now || Date.now();
+    const out = [];
+    let hah = 0;
+    ((nb && nb.patients) || []).forEach((n) => {
+      if (!n || n.status === "discharged" || n.discharged || n.potential) return;
+      if (!n.name && !n.room) return;
+      if (/hah/i.test(n.room || "")) { hah++; return; } // already home: not occupying a bed
+      const adm = n.admission || {}, draftNote = n.noteDraft || {};
+      const last = (n.notes || []).slice().sort((a, b) => String(b.date).localeCompare(String(a.date)))[0] || {};
+      const note = String(draftNote.text || "").trim() ? draftNote : last;
+      const problems = (adm.problems || []).filter((x) => x && x.text && x.status !== "Resolved");
+      const items = [];
+      const day = (s) => (s ? parseDate(s, now) : null);
+      const add = (cat, term, since, evidence) => items.push({ cat, term: String(term).trim(), since, evidence });
+      const pending = (n.pending || []).filter((t) => t && t.test && t.status !== "Reviewed" && t.src !== "crit");
+      pending.filter((t) => t.status !== "Resulted – needs review").forEach((t) => add("dx", t.test, day(t.ordered), "Tests to review: " + t.test + " (" + (t.status || "pending") + ")"));
+      (n.consults || []).filter((c) => c && c.service && /request|await|pending/i.test(c.status || "")).forEach((c) => add("consult", c.service, day(c.date || c.added), "Consults: " + c.service + " (" + c.status + ")"));
+      (n.tasks || []).filter((t) => t && t.text && !t.done).forEach((t) => {
+        if (MAYBE.test(t.text)) return;
+        const found = findTerms(t.text), cat = t.cat === "Consult" ? "consult" : found.length ? CAT_ORDER.find((c) => found.some((x) => x.cat === c)) : null;
+        if (cat) add(cat, cat === "consult" && t.cat === "Consult" ? t.text.split(" — ")[0].replace(/\s+consult$/i, "") : found.find((x) => x.cat === cat).term, null, "To-do: " + t.text);
+      });
+      problems.forEach((x) => String(x.plan || "").split(/\n|;/).forEach((line) => {
+        if (!line.trim() || MAYBE.test(line)) return;
+        findTerms(line).forEach((f) => add(f.cat, f.term, null, "Plan for " + x.text + ": " + line.trim()));
+      }));
+      let course = null;
+      (n.abx || []).filter((a) => a && a.drug && a.route === "IV").forEach((a) => {
+        const start = day(a.start), end = start != null && +a.days ? start + (+a.days - 1) * DAY + 12 * HOUR : null;
+        if (end != null && startOfDay(end) < startOfDay(now) && !items.some((i) => i.cat === "tx")) return; // finished course
+        add("tx", "IV " + a.drug, start, "Antibiotics: IV " + a.drug + (+a.days ? " for " + a.days + " days from " + a.start : ""));
+        if (end != null && (!course || end > course.end)) course = { end, over: startOfDay(end) < startOfDay(now) };
+      });
+      const noteText = String(note.text || "");
+      const readyText = [noteText, (n.discharge || {}).dispo].concat(problems.map((x) => x.plan)).filter(Boolean).join("\n");
+      const readyHit = READY.exec(readyText);
+      const isReady = !!readyHit && !/\b(?:not|not yet|once|when|until)\s+$/i.test(readyText.slice(0, readyHit.index));
+      const cats = CAT_ORDER.filter((c) => items.some((i) => i.cat === c));
+      const primary = isReady ? (cats.includes("logistics") ? "logistics" : "ready") : cats[0] || "ready";
+      const mine = items.filter((i) => i.cat === primary);
+      const uniq = (a) => a.filter((x, k) => x && a.findIndex((y) => y.toLowerCase() === x.toLowerCase()) === k);
+      const starts = mine.map((i) => i.since).filter((t) => t != null);
+      // vitals: chart, else today's note; admission-note vitals only on the day of admission (older ones say nothing about today)
+      const admitToday = n.admitDate && day(n.admitDate) != null && startOfDay(day(n.admitDate)) >= startOfDay(now);
+      const fromNote = vitalsFrom(noteText), chart = vitalsFromObs(vitalsByPatient && vitalsByPatient[n.id]);
+      const fromText = Object.keys(fromNote).length ? fromNote : admitToday ? vitalsFrom(adm.raw) : {};
+      const vitals = Object.assign({}, fromText, chart);
+      const allText = problems.map((x) => x.text + "; " + (x.plan || "")).concat(noteText).join("\n");
+      const evidence = uniq((readyHit && isReady ? ["Note says: " + readyHit[0]] : []).concat(items.map((i) => i.evidence)));
+      evidence.push(Object.keys(chart).length ? "Vitals: chart" : Object.keys(fromText).length ? "Vitals: " + (fromText === fromNote ? "latest daily note" : "admission note") : "Vitals: none current");
+      out.push({
+        nbid: n.id, bed: n.room || "", label: n.name || "", age: String(n.age || ""), sex: String(n.sex || "").toUpperCase().slice(0, 1),
+        dx: n.reason || problems.map((x) => x.text).join(", "), admit: day(n.admitDate), text: items.map((i) => i.term).join("; "), allText,
+        source: "Rounding notebook", since: starts.length ? Math.min(...starts) : null, sinceKnown: starts.length > 0, vitals,
+        home: homeFrom([(n.baseline || {}).summary, (n.baseline || {}).raw, noteText].join(" ")), course: primary === "tx" ? course : null,
+        category: primary, uncertain: !cats.length && !isReady, secondary: cats.filter((c) => c !== primary),
+        detail: uniq(mine.map((i) => i.term)).join(", "), evidence, pending: pending.map((t) => t.test),
+      });
+    });
+    out.skippedHah = hah;
+    return out;
+  }
+
   /* ---------- days stuck / severity ---------- */
-  const keyOf = (p) => (String(p.bed || "") + "|" + String(p.label || "")).toLowerCase().replace(/[^a-z0-9|]/g, "");
+  const keyOf = (p) => (p.nbid ? "nb:" + p.nbid : (String(p.bed || "") + "|" + String(p.label || "")).toLowerCase().replace(/[^a-z0-9|]/g, ""));
   const daysStuck = (p, now) => (p.since == null ? 0 : dayDiff(p.since, now || Date.now()));
   const onTrack = (p, now) => p.category === "tx" && !!p.course && !p.course.over && p.course.end >= startOfDay(now || Date.now());
   function severity(p, now) {
@@ -411,7 +482,8 @@
         }
       }
       if (p.since == null) p.since = now; // first seen today; the clinician can correct it
-      p.cleared = false; p.offCensus = false;
+      // a notebook re-import repeats old entries: an unchanged blocker you already resolved stays resolved
+      p.cleared = !!(old && old.cleared && n.nbid && old.category === p.category && old.detail === p.detail); p.offCensus = false;
       if (old) state.patients[state.patients.indexOf(old)] = p; else state.patients.push(p);
       byKey[key] = p;
     });
@@ -441,7 +513,7 @@
     .concat(log.map((e) => [new Date(e.at).toISOString().slice(0, 10), e.bed, e.label, CATS[e.category], e.detail, e.lost, e.freed, e.outcome]))
     .map((r) => r.map(csvCell).join(",")).join("\n");
 
-  const api = { DAY, HOUR, BLANK, CATS, CAT_ORDER, RECIPIENTS, DEFAULT_CONFIG, DRAFT_TYPES, parseDate, classify, parseCensus, fromFhir, resourcesOf, vitalsFrom, triggersIn,
+  const api = { DAY, HOUR, BLANK, CATS, CAT_ORDER, RECIPIENTS, DEFAULT_CONFIG, DRAFT_TYPES, parseDate, classify, parseCensus, fromNotebook, fromFhir, resourcesOf, vitalsFrom, triggersIn,
     keyOf, daysStuck, onTrack, severity, bedDaysLost, hahScreen, draft, defaultDraft, escalation, merge, resolve, analytics, logCsv, fmtDate, fmtTime };
   root.BedFlow = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

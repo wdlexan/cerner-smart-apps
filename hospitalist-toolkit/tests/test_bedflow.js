@@ -78,4 +78,28 @@ const a = B.analytics(st, now + B.DAY);
 ok(a.lost === 9 && a.freed === 2 && a.rows.find((r) => r.category === "logistics").lost === 5, "totals by category");
 ok(B.logCsv([Object.assign({}, st.log[0], { detail: '=cmd,"x"' })]).includes('"\'=cmd,""x"""'), "CSV is escaped");
 
+// Rounding notebook import
+const iso = (d) => new Date(now - d * B.DAY).toISOString().slice(0, 10);
+const P = (o) => Object.assign({ status: "active", admitDate: iso(3), admission: { raw: "T 39.0 HR 130", problems: [] }, noteDraft: { text: "" }, notes: [], pending: [], consults: [], tasks: [], abx: [] }, o);
+const nb = { patients: [
+  P({ id: "1", room: "301", name: "Test, A", pending: [{ test: "Echo", status: "Pending", ordered: iso(2) }, { test: "Old CT", status: "Reviewed" }] }),
+  P({ id: "2", room: "302", name: "Test, B", noteDraft: { text: "HR 80 BP 120/70 RR 16 SpO2 96% on RA T 36.8" }, abx: [{ drug: "ceftriaxone", route: "IV", start: iso(1), days: 5 }] }),
+  P({ id: "3", room: "303", name: "Test, C", consults: [{ service: "GI", status: "Requested", date: iso(1) }], admission: { raw: "", problems: [{ text: "Anemia", plan: "consider MRI as outpatient" }] } }),
+  P({ id: "4", room: "304", name: "Test, D", noteDraft: { text: "Medically ready for discharge" }, tasks: [{ cat: "Other", text: "order walker", done: false }] }),
+  P({ id: "5", room: "305", name: "Gone", status: "discharged" }),
+  P({ id: "6", room: "HaH 2", name: "Home" }),
+  P({ id: "7", room: "307", name: "Test, E", noteDraft: { text: "not yet medically ready for discharge" } }),
+] };
+const got = B.fromNotebook(nb, now);
+ok(got.length === 5 && got.skippedHah === 1, "active ward patients only: " + got.length);
+ok(got.map((p) => p.category).join() === "dx,tx,consult,logistics,ready", "notebook categories: " + got.map((p) => p.category));
+ok(got[0].detail === "Echo" && B.daysStuck(got[0], now) === 2 && !Object.keys(got[0].vitals).length, "pending test dates the blocker; old admission vitals ignored");
+ok(got[1].vitals.hr === 80 && B.onTrack(got[1], now) && B.hahScreen(got[1], null, now).status === "candidate", "IV course + today's vitals");
+ok(got[2].secondary.length === 0 && got[4].uncertain, "outpatient ideas are not blockers; 'not yet ready' is not ready");
+ok(B.fromNotebook(nb, now, { 1: [{ code: { coding: [{ code: "8867-4" }] }, valueQuantity: { value: 77 }, effectiveDateTime: iso(0) }] })[0].vitals.hr === 77, "chart vitals used when matched");
+const s2 = { patients: [], actions: [], log: [] };
+B.merge(s2, got, now); B.resolve(s2, s2.patients[0].id, "Blocker cleared", 0, now);
+nb.patients[0].room = "310"; B.merge(s2, B.fromNotebook(nb, now), now);
+ok(s2.patients.length === 5 && s2.patients[0].bed === "310" && s2.patients[0].cleared && s2.log.length === 1, "re-import: same patient after a room move, resolved stays resolved");
+
 console.log("test_bedflow.js: " + n + " checks passed");

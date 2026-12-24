@@ -82,7 +82,10 @@
     },
     intake() {
       const live = ui.mode === "live";
-      return card("in-text", "", `<span class="who">Paste a rounding list (text or CSV)</span>`,
+      return card("in-nb", "", `<span class="who">My patients in the Rounding notebook</span>`,
+        `<p class="small muted">Reads your active patients: tests to review, consult requests, open to-dos, problem plans and IV antibiotics. Press it again after rounds to refresh.${live ? "" : " Switches to Live data."}</p>
+         <div class="row"><button type="button" class="primary" data-do="notebook">Bring in my notebook patients</button></div>`, true) +
+        card("in-text", "", `<span class="who">Paste a rounding list (text or CSV)</span>`,
         `<p class="small muted">One patient per line, starting with the bed: <code>412 AB 78M CHF; IV furosemide; awaiting echo since Dec 22; HR 80 BP 120/70</code>. Or CSV with a header row: bed, patient, age, sex, admit, diagnosis, blocker, since, vitals, home.</p>
          <textarea id="census" rows="9" placeholder="Paste here"></textarea>
          <div class="row"><button type="button" class="primary" data-do="ingest">Read census</button><label>File <input type="file" id="file" accept=".csv,.txt,.json"></label>
@@ -196,6 +199,33 @@
     } catch (e) { msg("Could not read the chart: " + (e.message || e)); }
   }
 
+  /* ---------- Rounding notebook ---------- */
+  // chart vitals where the toolkit's chart matches the notebook patient (TKFhirData returns nothing otherwise)
+  async function chartVitals(patients) {
+    const out = {};
+    let fn = null;
+    try { fn = window.parent !== window && window.parent.TKFhirData; } catch (e) {}
+    if (!fn) return out;
+    for (const p of patients) {
+      try { const r = await fn({ id: p.id, mrn: p.mrn, phn: p.phn }); if (r && r.observations) out[p.id] = r.observations; } catch (e) {}
+    }
+    return out;
+  }
+  async function readNotebook() {
+    const nb = load("rounding-notebook-v1", null);
+    if (!nb || !(nb.patients || []).length) return toast("No patients in the Rounding notebook on this device and browser.");
+    const vit = await chartVitals(nb.patients);
+    const list = B.fromNotebook(nb, Date.now(), vit);
+    if (ui.mode !== "live") { ui.mode = "live"; save("bedflow-mode", ui.mode); ui.open = {}; readState(); } // real patients never go in the practice store
+    const others = st.patients.filter((p) => !p.nbid).map((p) => [p, p.offCensus]);
+    st.patients.filter((p) => p.nbid).forEach((p) => (p.offCensus = true)); // discharged or removed in the notebook
+    B.merge(st, list);
+    others.forEach(([p, was]) => { if (st.patients.includes(p)) p.offCensus = was; });
+    st.patients.forEach((p) => { if (p.nbid && !list.some((n) => n.nbid === p.nbid)) p.offCensus = true; });
+    persist(); ui.tab = "board"; render();
+    toast(list.length + " brought in from the Rounding notebook" + (list.skippedHah ? "; " + list.skippedHah + " already on Hospital at Home left out" : "") + ".");
+  }
+
   /* ---------- events ---------- */
   const byId = (id) => st.patients.find((p) => p.id === id);
   const q = (sel) => document.querySelector(sel);
@@ -224,6 +254,7 @@
       openActions(id).forEach((a) => { a.escalatedAt = Date.now(); a.escalatedTo = to; });
       persist(); render(); toast("Recorded. Nothing was sent by this page.");
     },
+    notebook() { readNotebook(); },
     ingest() { addPatients(B.parseCensus($("census").value)); },
     sample() { $("census").value = S.census(); },
     samplefhir() { $("bundle").value = JSON.stringify(S.bundle(), null, 1); },
