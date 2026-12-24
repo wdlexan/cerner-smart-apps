@@ -181,7 +181,19 @@
     var rank = { red: 0, amber: 1 };
     flags.sort(function (a, b) { return rank[a.level] - rank[b.level]; });
     var unknown = inpt.concat(home).filter(function (m) { return !m.ing.length; }).map(function (m) { return m.line; });
-    return { flags: flags, counts: { inpatient: inpt.length, home: home.length }, compared: compared, unknown: unknown.filter(function (x, i) { return unknown.indexOf(x) === i; }), lytes: lytes };
+    var changes = { started: [], changed: [], stopped: [], notRestarted: [] };
+    if (compared) {
+      var homeKeys = home.reduce(function (a, h) { return a.concat(h.keys); }, []);
+      inpt.forEach(function (m) { if (!m.keys.some(function (x) { return homeKeys.indexOf(x) >= 0; }) && changes.started.indexOf(m.line) < 0) changes.started.push(m.line); });
+      flags.forEach(function (f) { if (f.type === "dose") changes.changed.push(f.title.replace(/:.*$/, "") + " - " + f.why.replace(/ Could not compare automatically\./, "")); });
+      var seenC = {};
+      home.forEach(function (h) {
+        var key = h.keys.join("+"); if (seenC[key]) return; seenC[key] = 1;
+        var on = inpt.some(function (m) { return m.keys.some(function (x) { return h.keys.indexOf(x) >= 0; }); });
+        if (/stop|discontinu/i.test(h.held)) changes.stopped.push(h.line); else if (!on) changes.notRestarted.push(h.line + (h.held ? " (" + h.held + ")" : ""));
+      });
+    }
+    return { changes: changes, flags: flags, counts: { inpatient: inpt.length, home: home.length }, compared: compared, unknown: unknown.filter(function (x, i) { return unknown.indexOf(x) === i; }), lytes: lytes };
   }
 
   /* ---------------- negation-aware text screen ---------------- */
@@ -289,7 +301,7 @@
     return o.join("\n");
   }
 
-  var api = { ingredients: ingredients, parseMed: parseMed, medsFromLines: medsFromLines, latestLab: latestLab, medRec: medRec, screen: screen, kindOf: kindOf, openResults: openResults, itemLine: itemLine, packet: packet };
+  var api = { NEG_BEFORE: NEG_BEFORE, ingredients: ingredients, parseMed: parseMed, medsFromLines: medsFromLines, latestLab: latestLab, medRec: medRec, screen: screen, kindOf: kindOf, openResults: openResults, itemLine: itemLine, packet: packet };
   root.TransitionSafety = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);
