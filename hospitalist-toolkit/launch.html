@@ -35,7 +35,8 @@
                "patient/MedicationRequest.read patient/Medication.read patient/Condition.read " +
                "patient/DocumentReference.read patient/Binary.read patient/AllergyIntolerance.read " +
                "patient/Encounter.read patient/MedicationAdministration.read patient/DiagnosticReport.read " +
-               "patient/ServiceRequest.read patient/Procedure.read",
+               "patient/ServiceRequest.read patient/Procedure.read patient/MedicationStatement.read " +
+               "patient/CareTeam.read patient/Practitioner.read patient/PractitionerRole.read",
         redirectUri: "index.html"
       }).catch((err) => fail("Launch failed: " + (err && err.message ? err.message : err) + "\n\nUsing your own Code Console app? Check the client ID on setup.html."));
     }
