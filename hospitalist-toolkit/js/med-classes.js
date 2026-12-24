@@ -53,6 +53,7 @@ var S=[
  ['gi','H2 blocker / antacid',/\b(famotidine|ranitidine|cimetidine|nizatidine|pepcid|sucralfate|antacid|maalox|gaviscon|misoprostol|tums)\b/i],
  ['gi','Antiemetic',/\b(ondansetron|metoclopramide|prochlorperazine|domperidone|dimenhydrinate|gravol|maxeran|zofran|stemetil|granisetron|aprepitant|promethazine|scopolamine|nabilone|droperidol)\b/i],
  ['gi','Bowel regimen / GI',/\b(senna|sennosides|lactulose|polyethylene\s*glycol|PEG\s*3350|peg-?lax|lax-?a-?day|restoralax|docusate|colace|bisacodyl|dulcolax|glycerin|psyllium|metamucil|loperamide|imodium|ursodiol|mesalamine|mesalazine|5-?ASA|sulfasalazine|simethicone|pancrelipase|creon|fleet|enema|sennokot|senokot|pegylyte|picosulfate|prucalopride)\b/i],
+ ['resp','Antihistamine',/\b(cetirizine|loratadine|desloratadine|fexofenadine|diphenhydramine|hydroxyzine|bilastine|rupatadine|reactine|claritin|benadryl|atarax|aerius|allegra)\b/i],
  ['gi','Potassium / magnesium / calcium / phosphate',/\b(potassium|K-?dur|slow-?k|klor|kcl|magnesium|mag-?ox|mgso4|calcium|caltrate|tums|phosphate|phos-?lo|k-?phos|sodium\s*bicarbonate|sodium\s*chloride\s*tab|sevelamer|calcitriol|alfacalcidol|cinacalcet|sodium\s*polystyrene|kayexalate|patiromer|veltassa|lokelma)\b/i],
  ['gi','Vitamin / iron / supplement',/\b(vitamin|vit\.?\s*[a-kA-K]\d*|cholecalciferol|ergocalciferol|d3|folic|folate|thiamine|cyanocobalamin|B-?12|B-?complex|multivit\w*|iron|ferrous|ferric|venofer|monoferric|ferritin|zinc|vitamin\s*c|ascorbic|omega-?3|fish\s*oil|pyridoxine|nicotinamide|phytonadione|melatonin|oral\s*nutrition)\b/i],
 ];
@@ -75,13 +76,15 @@ function groupMeds(items,abxNames){
   items.forEach(function(it){var m=it&&it.m?it.m:it;var c=classify(m&&m.name,abxNames);by[c.group].items.push(it&&it.m?{m:it.m,i:it.i,cls:c}:{m:m,cls:c});});
   return G.map(function(g){return by[g.id];}).filter(function(g){return g.items.length;});
 }
+/* generic ingredient from the formulary catalog (js/formulary.js), '' when it is not loaded or does not know the name */
+function catalogName(m){var F=root.FormularyCatalog;return F&&F.ready()?F.resolve(cleanName(m)):'';}
 /* duplicate-class warnings among ACTIVE meds (not stopped / held); only distinct drugs within a high-risk sub-class count */
 function dupWarnings(meds,abxNames,isInpt){
   var act=(meds||[]).filter(function(m){return m&&m.name&&!isStopped(m)&&!isHeld(m);});
   var inpt=isInpt?act.filter(function(m){return isInpt(m.group);}):[];
   if(inpt.length)act=inpt; // compare against what is actually ordered in hospital when there is an inpatient list
   var by={};
-  act.forEach(function(m){var c=classify(m.name,abxNames);if(!c.dup)return;var k=c.dup,d=c.key;(by[k]=by[k]||{}) [d]=m.name;});
+  act.forEach(function(m){var c=classify(m.name,abxNames);if(!c.dup)return;var k=c.dup,d=catalogName(m)||c.key;   /* brand and generic count as one drug */(by[k]=by[k]||{}) [d]=m.name;});
   var out=[];Object.keys(by).forEach(function(k){var names=Object.keys(by[k]).map(function(d){return norm(by[k][d]).replace(/\s*\(.*?\)\s*/g,' ').trim();});
     if(names.length>1)out.push({cls:k,names:names,text:'Duplicate class: '+names.length+' '+k+' ('+names.join(' + ')+')'});});
   return out;
@@ -199,6 +202,7 @@ function ingredientsOf(m){
     if(fl.indexOf('t')>=0&&(TOPIC.test(txt)||rc==='t'))return;
     if(k==='heparin'&&/\b(flush|lock|hep-?lock|picc|catheter|cvc)\b/i.test(txt))return;
     keys.push(k);});
+  if(!keys.length){var g=catalogName(m);if(g&&!GEN_EXEMPT.test(g.split(/[ -]/)[0])){var parts=g.split('-').filter(function(x){return ING_BY[x];});if(parts.length)return parts;keys.push('g:'+g);}}
   if(!keys.length){var f=cleanName(m).toLowerCase().match(/[a-z][a-z-]{3,}/);if(f&&!GEN_EXEMPT.test(f[0]))keys.push('g:'+f[0]);}
   return keys;
 }

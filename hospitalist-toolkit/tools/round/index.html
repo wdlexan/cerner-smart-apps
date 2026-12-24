@@ -307,13 +307,18 @@ table.plist .plprint td{padding:1px 4px 3px!important;font-size:8.5px}.plx{gap:1
 table.plist .iso{font-size:8.5px!important;font-weight:700;line-height:1.2;padding:0 3px;margin:0 1px 1px 0;border-radius:5px}
 table.plist .plprint .plx>div:last-child{font-size:11px;line-height:1.15} /* Tests: 1.3x the row text; the ☐ boxes are text, so they scale with it */
 }
+.medac{position:absolute;z-index:60;background:#fff;border:1px solid #cbd5e1;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18);font-size:13px;color:#0f172a}
+.medac .ach{display:flex;gap:6px;align-items:center;padding:6px 10px;border-bottom:1px solid #e2e8f0;font-size:12px;cursor:pointer}.medac .ach input{width:auto;margin:0}
+.medac .acl{max-height:300px;overflow:auto}.medac .acm{padding:8px 10px;color:#64748b}
+.medac .aci{display:flex;gap:6px;align-items:center;padding:5px 10px;cursor:pointer}.medac .aci .acn{flex:1;min-width:0}.medac .aci.on,.medac .aci:hover{background:#e0f2fe}
 .fbadge{display:inline-block;font-size:11px;font-weight:600;border-radius:999px;padding:1px 7px;vertical-align:middle;border:1px solid transparent}
 .fbadge.ok{color:#64748b;border-color:#cbd5e1;font-weight:400}.fbadge.nf{background:#fef3c7;color:#92400e;border-color:#f59e0b}
 .fbadge.sap{background:#4c1d95;color:#fff}.fbadge.inv{background:#dbeafe;color:#1e40af;border-color:#60a5fa}
 </style>
 <script src="../../shared/guidelines-data.js?v=20261203zd"></script>
 <script src="../../shared/guideline-drawer.js?v=20261203zt"></script>
-<script src="../../js/formulary.js?v=20261224z"></script>
+<script src="../../js/formulary.js?v=20261225c"></script>
+<script src="../../js/med-autocomplete.js?v=20261225c"></script>
 <script src="../../js/diagnosis-templates.js?v=20261224i"></script>
 <script src="../../js/nb-bridge.js?v=20261209a"></script>
 <script src="../smear/rules.js?v=20261209a"></script>
@@ -344,7 +349,7 @@ table.plist .plprint .plx>div:last-child{font-size:11px;line-height:1.15} /* Tes
 <script src="../dx/dx.js?v=20261212g"></script>
 <script src="../../js/dx-notebook.js?v=20261204n"></script>
 <script src="../../js/cmg-proxy.js?v=20261204g"></script>
-<script src="../../js/med-classes.js?v=20261205j"></script>
+<script src="../../js/med-classes.js?v=20261225c"></script>
 <script src="../acidbase/rules.js?v=20261209r"></script>
 <script src="../../js/acid-base-engine.js?v=20261207k"></script>
 <script src="../../js/test-suggest.js?v=20261207n"></script>
@@ -752,6 +757,7 @@ const MEDCLASS=[['Anticoagulant',/apixaban|rivaroxaban|edoxaban|dabigatran|warfa
  ['Antibiotic',/cillin|cef|ceph|penem|mycin|floxacin|cycline|metronidazole|sulfamethoxazole|trimethoprim|nitrofurantoin|fosfomycin|linezolid|daptomycin|vancomycin|tazobactam|clavulan/i],
  ['Diuretic',/furosemide|hydrochlorothiazide|chlorthalidone|indapamide|spironolactone|eplerenone|metolazone|bumetanide/i],
  ['BP / heart',/pril\b|sartan\b|olol\b|dipine\b|diltiazem|verapamil|digoxin|amiodarone|hydralazine|nitrate|isosorbide|sacubitril/i],
+ ['Antihistamine',/cetirizine|loratadine|fexofenadine|diphenhydramine|hydroxyzine|bilastine|rupatadine|reactine|claritin|benadryl|atarax|aerius|allegra/i],
  ['Anticholinergic',/oxybutynin|tolterodine|diphenhydramine|dimenhydrinate|hydroxyzine|amitriptyline|nortriptyline|benztropine|scopolamine|paroxetine/i]];
 const medClass=n=>MEDCLASS.filter(c=>c[1].test(n)).map(c=>c[0]);
 const NOTMED=/^(No (active |current |known )?(home |outpatient )?(medications?|meds)\b|None documented|(Home )?med(ication)?s? (not|un)\w* documented|\(\d+\)$|\.?HAH Patient|Medications \(\d+\)|Medications Based on|Date BPMH|BPMH\b|Best Possible Medication|Compliance\b|Comments?\s*:|Last dose|Self-directed|Patient (is )?(taking|not taking)|Info(rmation)? source|Source\s*:|Pharmacy\s*:|Notes?\s*:)/i;
@@ -841,7 +847,7 @@ function compareMeds(all){const ms=all.filter(m=>!medBlank(m)&&!NOTMED.test(m.na
   /* a further order of a home drug at a dose found neither at home nor in the compared order counts as new */
   const extra=m=>matched.has(m)&&!compared.has(m)&&medSig(m)&&!HH.some(x=>x.hit.some(o=>o.m===m)&&(medSig(x.h)===medSig(m)||x.hit.some(o=>compared.has(o.m)&&medSig(o.m)===medSig(m))));
   r.newIn=I.filter(m=>!used.has(m)||extra(m));return r;}
-const fbadge=m=>{const F=fcat();if(!F||!m)return '';const d=splitOf(m)||dosePer(m);return F.badge({name:m.name,mg:d&&d.u==='mg'?d.n:null,route:routeOf(m)});};
+const fbadge=m=>{const F=fcat();if(!F||!m)return '';if(m.cat&&m.cat.name===m.name&&!m.dose)return F.statusBadge(m.cat.status,'Picked from the Cerner catalog: '+m.cat.label+'. Confirm with pharmacy.');const d=splitOf(m)||dosePer(m);return F.badge({name:m.name,mg:d&&d.u==='mg'?d.n:null,route:routeOf(m)});};
 const mdesc=m=>[m.dose,m.route,String(m.freq||'').replace(/,?\s*PRN\b/i,'').replace(/,?\s*Start:.*$/i,'')].filter(Boolean).join(' ');
 const mname=m=>String(m.name||'').replace(/\s*-\s*RANGE DOSE/i,'');
 const mtot=m=>{const d=dailyOf(m);return d.amb?'verify manually':dayTot(d);};   /* normalized daily total shown next to the raw dose string */
@@ -883,6 +889,12 @@ function mcView(v){if(window.MC)MC.setMode(v);renderMain();}
 function clearAllMeds(){const p=curP();const n=(p.admission.meds||[]).length;if(!n)return;
   if(!confirm(`Are you sure you want to delete all ${n} medication${n===1?'':'s'} (home and inpatient)? This action cannot be undone.`))return;
   p.admission.meds=[];save();renderMain();toast('All medications cleared.');}
+/* "+ Add inpatient med" name box: formulary autocomplete (js/med-autocomplete.js). Picking fills the generic name only; dose and frequency stay for the prescriber. */
+if(typeof window!=='undefined'&&window.MedAC)MedAC.init({
+  isInpatient:i=>{const p=curP(),m=p&&p.admission.meds[i];return !!m&&isInptG(m.group);},
+  load:cb=>{if(typeof FormularyCatalog!=='undefined'){if(FormularyCatalog.ready())return;FormularyCatalog.ensure('data/cerner-formulary.json',cb);}},
+  pick:(i,r)=>{const p=curP(),m=p&&p.admission.meds[i];if(!m)return;m.name=r.name;m.cat={name:r.name,label:r.label,status:r.status};m.cls=medClass(r.name);m.nameSet=true;save();render();
+    const el=document.querySelector(`[data-l="admission.meds"][data-i="${i}"][data-k="dose"]`);if(el)el.focus();}});
 function addMed(g){const p=curP();const m=TPL['admission.meds']();m.group=g;if(isInptG(g))m.startDate=todayStr();p.admission.meds.push(m);save();renderMain();
   const el=document.querySelector(`[data-l="admission.meds"][data-i="${p.admission.meds.length-1}"][data-k="name"]`);if(el)el.focus();}
 /* IV fluids: normal saline, RL, D5W, Plasma-Lyte, 2/3-1/3, KCl in NS, bicarb drip … (not flushes / locks) */
