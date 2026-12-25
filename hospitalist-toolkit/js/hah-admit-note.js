@@ -81,6 +81,18 @@
       .split(/(?<=[.!?])\s+(?=[A-Z0-9(])|\s*;\s+/).map(function (x) { return x.replace(/\u0001/g, ".").trim(); }).filter(Boolean);
   }
 
+  /* signature blocks and forwarding boilerplate are not clinical content */
+  var SIGN = /\b(?:this (?:document|note|report|message|fax) (?:is being|has been|was|will be) (?:forwarded|sent|faxed|copied)|(?:electronically |digitally )?signed (?:by|on)|dictated (?:by|but not)|transcribed by)\b|^\s*(?:[-•*]\s*)?(?:(?:family|internal|emergency) medicine\s*,?\s*(?:R\s?\d|PGY[- ]?\d|resident)\b[^.]{0,40}|(?:R|PGY[- ]?)\d\b[^.]{0,40}(?:medicine|resident)|(?:cc|copies to|copy to)\s*:.*|Dr\.? [A-Z][\w'-]+(?: [A-Z][\w'-]+)?(?:,? (?:MD|CCFP|FRCPC))?)\.?\s*$/i;
+  /* "WBC 6.1": a bare lab result (never a diagnosis) */
+  var LAB_ITEM = new RegExp("^(?:wbc|wcc|ha?emoglobin|hgb|hb|hg|platelets?|plts?|sodium|na|potassium|k|creatinine|cr|urea|crp|inr|lactate|glucose|egfr)\\s*[:=]?\\s*[<>]?\\d+(?:\\.\\d+)?(?:\\s*[LH])?" + "(?:" + UNIT + ")?\\s*(?:\\([^)]*\\))?\\.?$", "i");
+  function unsign(text) {
+    return String(text || "").replace(/(?<!\d)(?:'{2,}|"{2,})|[‘’]{2,}|[“”]{2,}/g, "").split("\n").map(function (line) {
+      return line.split(/;\s*/).filter(function (x) { return !SIGN.test(x.replace(/\bDr\./g, "Dr")); }).join("; ");
+    }).join("\n");
+  }
+  /* "No Known Allergies No Known Allergies" -> once */
+  function once(v) { return String(v).replace(/\b(no known (?:drug )?allergies|nkda|nka)\b(?:[\s,;.]*\1\b)+/gi, "$1").replace(/^(.{3,}?)(?:[\s,;.]+\1)+[\s.]*$/i, "$1"); }
+
   var LABELS = [["cc", /^reason for admission|^chief complaint|^cc$/i], ["hpi", /^hpi|^history of present(?:ing)? illness/i], ["pmhx", /^pmhx|^past (?:medical )?history/i], ["meds", /^medications(?: \(\d+\))?$|^home meds/i], ["allergies", /^allerg/i], ["social", /^social/i], ["results", /^abnormal results|^key results|^labs?$|^results$|^investigations$/i], ["code", /^code status/i], ["ap", /^impression ?\/ ?plan|^impression|^assessment(?: and plan| ?\/ ?plan| & plan)?|^a\/p$|^issues ?\/ ?plan|^plan$/i], ["dispo", /^disposition/i], ["imaging", /^imaging/i], ["er", /^(?:course in (?:the )?(?:er|ed|emergency(?: department)?)|e[dr] course|emergency (?:department )?course)/i], ["hosp", /^(?:course in (?:the )?hospital|hospital course|(?:course )?since admission|interval history)/i]];
   function sections(text) {
     var out = {}, cur = "hpi";
@@ -118,6 +130,14 @@
     found.sort(function (a, b) { return a.start.localeCompare(b.start); });
     return found.length ? shortDate(found[0].start) : "";
   }
+  var DONE = /\b(?:complet\w*|finish\w*|outpatient|as an? out-?patient|prior to (?:admission|arrival)|previous(?:ly)?|recent(?:ly)?|was (?:on|given|prescribed|treated)|had been|treated with|failed)\b/i;
+  function finished(line, at, hit, d) {
+    var clause = function (s) { return String(s).split(/[.;]\s+|\bnow\b|\bthen\b|\bswitched to\b/i); };
+    var here = clause(line.slice(0, at + hit.length)).pop() + clause(line.slice(at + hit.length))[0];
+    if (DONE.test(here)) return true;
+    var drug = abxList(d).filter(function (a) { return a[1].test(hit); }).map(function (a) { return a[1]; });
+    return clause(String(d.raw || "").replace(/\n+/g, ". ")).some(function (c) { return drug.some(function (re) { return re.test(c); }) && /\b(?:complet\w*|finish\w*|outpatient)\b/i.test(c); });
+  }
   /* "(Start: Mon d)" after the drug and its dose / route / frequency; used = drugs already dated in this note */
   function antibiotics(line, d, seen) {
     if (/allerg/i.test(line)) return line;
@@ -130,6 +150,7 @@
       var st = abxStart(d, name), key = name.toLowerCase();
       if (!st) { var inl = all.match(/(?:start(?:ed)?|since)(?: on)?\s*:?\s*\((\w{3} \d{1,2})\)/i); st = inl ? inl[1] : ""; }
       if (seen[key]) return a;
+      if (!st && finished(all, at, a, d)) return a;
       seen[key] = 1;
       return a + " (Start: " + (st || "[__]") + ")";
     });
@@ -165,7 +186,7 @@
 
   function build(d) {
     d = d || {};
-    var clean = function (s) { return scrub(String(s || ""), d); };
+    var clean = function (s) { return unsign(scrub(String(s || ""), d)); };
     var sec = sections(clean(d.summary)), raw = clean(d.raw), seen = {};
     var join = function (k) { return (sec[k] || []).join(" ").replace(/\s+/g, " ").trim(); };
     var hpi = join("hpi");
@@ -181,17 +202,28 @@
     var story = sentences(hpi);
     if (!er.length) { var inEr = /\b(?:in (?:the )?(?:ED|ER|emergency(?: department| room)?)|(?:ED|ER) (?:course|team|physician)|on arrival to (?:the )?(?:ED|ER|emergency))\b/i; er = story.filter(function (s) { return inEr.test(s); }); story = story.filter(function (s) { return er.indexOf(s) < 0; }); }
 
+    /* a PMHx list that ran on into the lab lines: keep the conditions, move the results to the labs */
+    var strayLabs = [];
+    var pm = join("pmhx").replace(/\.$/, "").split(/;\s*/).reduce(function (keep, item) {
+      var at = item.search(/\s(?=(?:WBC|Hgb|Hb|Plt|Na|K|Cr|CRP)\s*[:=]?\s*\d)/i);
+      (at > 0 && LAB_ITEM.test(item.slice(at + 1).trim()) ? [item.slice(0, at), item.slice(at + 1)] : [item]).forEach(function (x) {
+        x = x.trim(); if (x) (LAB_ITEM.test(x) ? strayLabs : keep).push(x);
+      });
+      return keep;
+    }, []).join("; ");
     var age = String(d.age || "").trim(), sex = /^f/i.test(d.sex || "") ? "F" : /^m/i.test(d.sex || "") ? "M" : "";
     var one = [];
     if (!/\b\d{1,3} YO\b/.test(abbreviate(story.join(" "))) && age) one.push("The patient is a " + age + " YO" + (sex ? " " + sex : ""));
     if (join("cc")) one.push("The reason for admission is " + join("cc").replace(/\.$/, ""));
     var tail = [["pmhx", "The past medical history includes "], ["meds", "Medications include "], ["allergies", "Allergies: "], ["social", "Social and functional history: "], ["code", "Code status is "]]
-      .map(function (x) { var v = join(x[0]).replace(/\.$/, ""); return v ? x[1] + v : ""; }).filter(Boolean);
+      .map(function (x) { var v = (x[0] === "pmhx" ? pm : x[0] === "allergies" ? once(join(x[0])) : join(x[0])).replace(/\.$/, ""); return v ? x[1] + v : ""; }).filter(Boolean);
     var history = one.concat(story, tail);
 
     var labs = labBullets(d, sec);
     var each = function (arr) { var o = []; arr.forEach(function (l) { sentences(l.replace(/^\s*[-•*▪]\s*/, "")).forEach(function (s) { o.push(s); }); }); return o; };
     var erOut = each(er), hospOut = each(hosp);
+    /* stray results the Labs tab does not already hold */
+    if (strayLabs.length && !labs.er.length && !labs.hosp.length) labs.er = ["Laboratory results show " + strayLabs.join("; ") + "."];
     var img = each(sec.imaging || []).map(function (s) { return s.replace(/^(.+?\([^)]*\))\s*:\s*/, "$1 showed "); });
     erOut = erOut.concat(labs.er, img);
     hospOut = hospOut.concat(labs.hosp);
@@ -248,10 +280,19 @@
     "- Frequency & Workflow: q6h (every 6 hours), F/U (follow up)",
     "",
     "Use only facts in the note. Write [__] where something is not given; do not guess.",
+    "The note is the raw pasted chart text: merge duplicated or repeated text so each fact appears once, and leave out signatures, forwarding lines, author titles and other non-clinical boilerplate.",
+    "Do not add a start date placeholder to an outpatient antibiotic course that is already completed.",
     "",
     "NOTE:"
   ].join("\n");
-  function geminiPrompt(d) { d = d || {}; return PROMPT + "\n" + scrub(String(d.summary || ""), d).trim(); }
+  /* d.note = the full pasted admission note; nothing is shortened, only patient identifiers are removed */
+  function geminiPrompt(d) {
+    d = d || {};
+    var note = scrub(String(d.note || ""), d)
+      .replace(/^[ \t]*(?:home )?address\s*:.*$/gim, "").replace(/\b[A-Z]\d[A-Z][ -]?\d[A-Z]\d\b/g, "")
+      .replace(/(?:\+?1[ .-]?)?(?:\(\d{3}\)\s?|\b\d{3}[ .-])\d{3}[ .-]\d{4}\b/g, "").replace(/\b9\d{3}[ -]?\d{3}[ -]?\d{3}\b/g, "");
+    return PROMPT + "\n" + note.trim();
+  }
 
   var API = { geminiPrompt: geminiPrompt, build: build, abbreviate: abbreviate, dates: dates, sections: sections, headings: [H1, H2, H3, H4] };
   root.HAHNote = API;
