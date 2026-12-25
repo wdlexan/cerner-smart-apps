@@ -396,6 +396,7 @@ table.plist .plprint .plx>div:last-child{font-size:11px;line-height:1.15} /* Tes
 <script src="../../js/problem-meds.js?v=20261220m"></script>
 <script src="../../js/problem-watch.js?v=20261220f"></script>
 <script src="../../js/med-extract.js?v=20261222p"></script>
+<script src="../../js/hah-admit-note.js?v=20261226c"></script>
 <script src="../../js/one-page-summary.js?v=20261222x"></script>
 <script src="../../js/discharge-barriers.js?v=20261202h"></script>
 <script src="../../js/followup-needed.js?v=20261222r"></script>
@@ -2212,7 +2213,7 @@ function hahText(p){const h=p.hah||{ans:{}},cg=h.caregiver==='yes',o=[];
 function showHah(){const p=curP();if(!p.hah||!p.hah.caregiver){toast('Answer: is a caregiver involved?');return;}
   openModal('Hospital at Home admission note — '+(p.name||p.room||'patient'),hahText(p),'Tidy this Hospital at Home admission note for the chart. Keep the eligibility criteria block exactly as written (each line "Yes-" or "No-"). Keep every problem and plan. Do not add any fact that is not in the notes.');}
 function clearAdmission(){const p=curP();if(!p)return;if(!confirmArm('adm')){toast('Press "Clear admission info" again to erase the note, summary, problems and medications for this patient.');return;}
-  const a=p.admission;a.raw='';a.oneLiner='';a.summary='';a.problems=[];a.detected=null;a.meds=[];a.medsRaw='';save();render();
+  const a=p.admission;delete p.hahAdmit;a.raw='';a.oneLiner='';a.summary='';a.problems=[];a.detected=null;a.meds=[];a.medsRaw='';save();render();
   toast('Admission info cleared.'+(p.labs.length?' Labs read from the note are still on the Labs tab — use "Clear all labs" there if they belong to another patient.':''));}
 function clearProblems(){const p=curP();if(!p||!p.admission.problems.length)return;if(!confirmArm('problems'))return;p.admission.problems=[];p.admission.probPills=[];save();renderMain();toast('All problems cleared for this patient.');}
 
@@ -2743,7 +2744,7 @@ admission(p){const d=p.admission.detected;const conds=detectConds(p);
      <div class="actions"><button class="pri" onclick="addContactsFromBox()">Add contacts</button><button onclick="document.getElementById('conInfoShot').click()">📷 Read a screenshot</button><input type="file" id="conInfoShot" accept="image/*" multiple style="display:none" onchange="contactShotFiles(this.files);this.value=''"><span class="mut">Ctrl+V a screenshot into the box, or drop one on this section. Name, relationship, SDM / NOK / POA and phone numbers are pulled out; duplicates are skipped.</span></div>
      <label class="f" style="margin-top:8px">Saved contacts (shown on the Patient list; one per line, edit freely)<textarea data-b="basics.contacts" rows="3" placeholder="Name (relationship, SDM) cell 250-555-0123">${esc(p.basics.contacts||'')}</textarea></label></div>`,!(p.basics.contacts||'').trim())
   +sec('Admission summary (edit freely)',`<label class="f" style="min-width:0">One-liner <textarea class="adm-fit" data-b="admission.oneLiner" rows="2" placeholder="e.g. 84M with CHF and CKD3 admitted with RLL pneumonia">${esc(p.admission.oneLiner||'')}</textarea></label>
-     <div class="f shwrap" style="margin-top:6px;min-width:0"><div class="shhead"><span>Summary</span>${shBar()}</div><div id="admSum" class="sh-ed${shS.mode&&alLevel()===3?' sh-mode':''}" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Admission summary" spellcheck="true">${shHtmlFor(p)}</div></div><div class="actions no-print" style="margin-top:6px"><button type="button" onclick="mxOpen()" title="Pull medications out of the admission note / summary / one-liner and review them">Extract meds from note</button></div>`)
+     <div class="f shwrap" style="margin-top:6px;min-width:0"><div class="shhead"><span>Summary</span>${shBar()}</div><div id="admSum" class="sh-ed${shS.mode&&alLevel()===3?' sh-mode':''}" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Admission summary" spellcheck="true">${shHtmlFor(p)}</div></div><div class="actions no-print" style="margin-top:6px"><button type="button" onclick="mxOpen()" title="Pull medications out of the admission note / summary / one-liner and review them">Extract meds from note</button><button type="button" onclick="hahAdmitMake()" title="Build a structured Hospital at Home admission summary from the Summary box (runs in this browser only)">HaH admission note</button></div>${hahAdmitPanel(p)}`)
   +(alLevel()<3?'':sec('Found in the note',`${d&&d.abx.length?`<div class="mut">Antibiotics mentioned — add to the countdown:</div><div class="chips" style="margin:4px 0 10px">${d.abx.map(a=>`<button class="chip" onclick="addAbx('${a}')">+ ${esc(a)}</button>`).join('')}</div>`:''}
       ${conds.length?`<div class="mut">Conditions recognized: ${conds.map(c=>esc(c.label)).join(', ')}. Suggestions are on the Watch for and Discharge tabs.</div>`:'<div class="mut">Nothing recognized yet — press Summarize admission.</div>'}
       ${d&&d.found.length?`<div class="mut" style="margin-top:6px">Note sections read: ${d.found.join(', ')}</div>`:''}`,!!d));   /* Assistant Off / Safety: no "Found in the note" */
@@ -3052,6 +3053,25 @@ function probMove(i,dir){const p=curP();if(!p)return;const pr=p.admission.proble
   const b=document.querySelector(`[data-mv="${j}:${dir}"]:not([disabled])`)||document.querySelector(`[data-mv="${j}:${-dir}"]:not([disabled])`);if(b)b.focus({preventScroll:true});}
 function probMoveBtns(pr,i){return [[-1,'▲','up'],[1,'▼','down']].map(([d,c,w])=>`<button type="button" class="sm pmint no-print" data-mv="${i}:${d}" title="Move this problem ${w}" aria-label="Move problem ${w}" ${probNeighbour(pr,i,d)<0?'disabled':''} onclick="probMove(${i},${d})">${c}</button>`).join('');}
 function probMinToggle(i,btn){const p=curP();if(!p)return;const x=p.admission.problems[i];if(!x)return;x.min=!x.min;save();const c=btn.closest('.probcard');if(c){c.classList.toggle('pmin',!!x.min);btn.textContent=x.min?'+':'−';if(window.probFitAll)window.probFitAll();}}
+/* ---- HaH admission note from the Summary (logic: ../../js/hah-admit-note.js, window.HAHNote). Kept as plain text + heading lines in p.hahAdmit, so no stored HTML is ever rendered. ---- */
+const hahAdmitHtml=n=>{const b=new Set(n.bold||[]);return String(n.text||'').split('\n').map(l=>b.has(l)?'<b>'+esc(l)+'</b>':esc(l)).join('\n');};
+function hahAdmitPanel(p){const n=p.hahAdmit;if(!n)return '';
+  return `<div class="no-print" style="margin-top:8px"><div id="hahAdmitBox" contenteditable="true" role="textbox" aria-multiline="true" aria-label="HaH admission note" oninput="hahAdmitEdit(this)" onpaste="event.preventDefault();document.execCommand('insertText',false,event.clipboardData.getData('text/plain'))" style="white-space:pre-wrap;border:1px solid #b9d4f0;background:#fff;color:#111;border-radius:8px;padding:10px;max-height:60vh;overflow:auto">${hahAdmitHtml(n)}</div>
+    <div class="actions" style="margin-top:6px"><button type="button" class="pri" onclick="hahAdmitCopy(this)">Copy to clipboard</button><button type="button" onclick="hahAdmitClose()">Close</button><span class="mut">Built by fixed rules in this browser — check every line. Press the HaH button again to rebuild (replaces your edits).</span></div></div>`;}
+function hahAdmitMake(){const p=curP();if(!window.HAHNote){toast('The HaH note script did not load — reload the page.');return;}
+  if(!String(p.admission.summary||'').trim()){toast('The Summary is empty — paste the admission note and press Summarize admission first.');return;}
+  const abx=(p.abx||[]).map(a=>({drug:a.drug,start:a.start})).concat((p.admission.meds||[]).map(m=>({drug:m.name,start:medStart(m)})));
+  p.hahAdmit=HAHNote.build({summary:p.admission.summary,raw:p.admission.raw,age:p.age||ageFrom(p.dob),sex:p.sex,names:[p.name],dob:p.dob,labs:p.labs,abx,abxRe:ABX,problems:p.admission.problems,admitDate:p.admitDate});
+  save();renderMain();const el=document.getElementById('hahAdmitBox');if(el)el.scrollIntoView({block:'nearest'});}
+function hahAdmitEdit(el){const p=curP();if(!p||!p.hahAdmit)return;p.hahAdmit.text=el.innerText.replace(/\u00a0/g,' ');save();}
+async function hahAdmitCopy(btn){const p=curP();if(!p||!p.hahAdmit)return;const t=p.hahAdmit.text;
+  const html='<div style="font-family:Arial,sans-serif;font-size:11pt">'+hahAdmitHtml(p.hahAdmit).split('\n').join('<br>')+'</div>';
+  try{await navigator.clipboard.write([new ClipboardItem({'text/plain':new Blob([t],{type:'text/plain'}),'text/html':new Blob([html],{type:'text/html'})})]);}
+  catch(e){try{await navigator.clipboard.writeText(t);}catch(_){const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');}catch(x){}ta.remove();}}
+  copyAllFlash(btn,'Copied ✓');}
+function hahAdmitClose(){const p=curP();delete p.hahAdmit;save();renderMain();}
+/* ---- end HaH admission note ---- */
+
 /* ---- Extract meds from note (logic: ../../js/med-extract.js, window.MX). Review dialog; rows only change the list when ticked and a button is pressed. ---- */
 let mxS=null;
 const mxDeps=()=>({parseMeds,medKeys});
