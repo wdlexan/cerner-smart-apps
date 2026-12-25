@@ -219,7 +219,41 @@
     return { text: lines.join("\n"), bold: bold };
   }
 
-  var API = { build: build, abbreviate: abbreviate, dates: dates, sections: sections, headings: [H1, H2, H3, H4] };
+  /* the prompt copied for "Summarize in Gemini": the same rules the local note follows, then the Summary (name, DOB, PHN, MRN removed) */
+  var PROMPT = [
+    "Summarize the clinical note below as a Hospital at Home (HaH) admission summary. Follow these rules strictly.",
+    "",
+    "1. Structure & Formatting Rules",
+    "- Tone & style: Write in full sentences using point form throughout.",
+    "- Required headings (use these exact titles):",
+    "  - " + H1,
+    "  - " + H2,
+    "  - " + H3,
+    "  - " + H4,
+    "- Issues/plan layout: Give each issue its own bold heading, with the plan listed as full-sentence bullet points underneath it.",
+    "",
+    "2. Content & Date Rules",
+    "- Patient identifiers: Omit the patient's name and date of birth (DOB) from the history.",
+    "- Age/sex format: Abbreviate age and sex (e.g., 78 YO M, 78 YO F).",
+    "- Lab results: Include all provided laboratory values, and omit units (e.g., plts 110 instead of platelets of 110 × 10⁹/L).",
+    "- Dates: Omit the year; use abbreviated months inside brackets (e.g., CXR (Dec 22), hg 107 (Dec 25)).",
+    "- Antibiotics: Include the start date in brackets beside any antibiotic (e.g., Pip/Tax 3.375 g IV q6h (Start: Dec 22)).",
+    "",
+    "3. Approved Abbreviations (apply consistently)",
+    "- Demographics: YO (year old), M (male), F (female)",
+    "- Vitals: HR (heart rate), RR (respiratory rate), BP (blood pressure), O2 sat (oxygen saturation)",
+    "- Symptoms & Conditions: SOB (shortness of breath), V (vomiting), D (diarrhea), uti (urinary tract infection), met (metastatic)",
+    "- Labs & Studies: hg (hemoglobin), plts (platelets), Na (sodium), K (potassium), cr (creatinine), vit b12 (vitamin B12), leuks (leukocyte esterase), U/A (urinalysis), UC (urine cultures), BC (blood cultures)",
+    "- Medications & Fluids: Pip/Tax (piperacillin-tazobactam), LR (lactated Ringer's)",
+    "- Frequency & Workflow: q6h (every 6 hours), F/U (follow up)",
+    "",
+    "Use only facts in the note. Write [__] where something is not given; do not guess.",
+    "",
+    "NOTE:"
+  ].join("\n");
+  function geminiPrompt(d) { d = d || {}; return PROMPT + "\n" + scrub(String(d.summary || ""), d).trim(); }
+
+  var API = { geminiPrompt: geminiPrompt, build: build, abbreviate: abbreviate, dates: dates, sections: sections, headings: [H1, H2, H3, H4] };
   root.HAHNote = API;
   if (typeof module !== "undefined" && module.exports) module.exports = API;
 })(typeof window !== "undefined" ? window : globalThis);

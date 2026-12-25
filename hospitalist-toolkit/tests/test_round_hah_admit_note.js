@@ -37,4 +37,9 @@ assert(e.includes('Ceftriaxone 1 g IV daily (Start: [__])'), e);
 assert(e.includes('- [__]') && !/undefined|null|NaN/.test(e), e);
 /* course written in the pasted note */
 assert(HN.build({ summary: 'HPI: Cough.', raw: 'ED Course:\nGiven fluids.\n\nHospital course: Now afebrile.\nAssessment:\nCAP' }).text.includes('- Now afebrile.'));
+/* Gemini prompt: all the rules, then the summary without identifiers */
+const g = HN.geminiPrompt({ summary: 'HPI: John Smith, DOB: 1948-03-02, MRN 1234567, has cough.', names: ['Smith, John'] });
+HN.headings.forEach(h => assert(g.includes('  - ' + h), h));
+['Omit the patient', 'omit units', 'Pip/Tax 3.375 g IV q6h (Start: Dec 22)', 'leuks (leukocyte esterase)', 'F/U (follow up)', 'has cough.'].forEach(s => assert(g.includes(s), s));
+assert(!/John|Smith|1948|1234567/.test(g), g);
 console.log('HaH admission note tests passed');
