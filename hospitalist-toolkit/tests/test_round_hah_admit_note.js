@@ -37,9 +37,21 @@ assert(e.includes('Ceftriaxone 1 g IV daily (Start: [__])'), e);
 assert(e.includes('- [__]') && !/undefined|null|NaN/.test(e), e);
 /* course written in the pasted note */
 assert(HN.build({ summary: 'HPI: Cough.', raw: 'ED Course:\nGiven fluids.\n\nHospital course: Now afebrile.\nAssessment:\nCAP' }).text.includes('- Now afebrile.'));
-/* Gemini prompt: all the rules, then the summary without identifiers */
-const g = HN.geminiPrompt({ summary: 'HPI: John Smith, DOB: 1948-03-02, MRN 1234567, has cough.', names: ['Smith, John'] });
+/* parser bugs: repeated allergy text, signature lines, PMHx running into labs, doubled quotes, completed antibiotics */
+const bug = HN.build({
+  summary: ["HPI: Completed a course of cefixime as an outpatient. ''Feeling weak''.", 'PMHx: CAD (coronary artery disease); HTN; WBC 6.1', 'Medications (1): cefixime',
+    'Allergies: No Known Allergies No Known Allergies', 'Impression / plan:', '- UTI — ceftriaxone 1 g IV daily; Family Medicine R2; This document is being forwarded to Dr. X'].join('\n'),
+  raw: 'Completed a course of cefixime as an outpatient.',
+}).text;
+assert.strictEqual(bug.match(/No Known Allergies/g).length, 1, bug);
+assert(!/forwarded|Family Medicine|''|Dr\. X/.test(bug), bug);
+assert(bug.includes('CAD (coronary artery disease); HTN.') && bug.includes('- Laboratory results show WBC 6.1.'), bug);
+assert(!/cefixime[^.\n]*\(Start/i.test(bug), bug);
+assert(bug.includes('Ceftriaxone 1 g IV daily (Start: [__])'), 'an active antibiotic still gets the placeholder\n' + bug);
+/* Gemini prompt: all the rules, then the whole raw note without identifiers */
+const long = 'HPI: John Smith, DOB: 1948-03-02, MRN 1234567, PHN 9123 456 789, phone (250) 555-0199, has cough. ' + 'More history. '.repeat(200) + 'LAST LINE';
+const g = HN.geminiPrompt({ note: long, summary: 'SHORT SUMMARY', names: ['Smith, John'] });
 HN.headings.forEach(h => assert(g.includes('  - ' + h), h));
-['Omit the patient', 'omit units', 'Pip/Tax 3.375 g IV q6h (Start: Dec 22)', 'leuks (leukocyte esterase)', 'F/U (follow up)', 'has cough.'].forEach(s => assert(g.includes(s), s));
-assert(!/John|Smith|1948|1234567/.test(g), g);
+['Omit the patient', 'omit units', 'Pip/Tax 3.375 g IV q6h (Start: Dec 22)', 'leuks (leukocyte esterase)', 'F/U (follow up)', 'has cough.', 'LAST LINE', 'merge duplicated'].forEach(s => assert(g.includes(s), s));
+assert(!/John|Smith|1948|1234567|9123|555-0199|SHORT SUMMARY|…/.test(g), g);
 console.log('HaH admission note tests passed');
