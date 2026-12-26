@@ -1,6 +1,7 @@
 /* Dx Plan tab: UI + chart reading (read-only). Logic is in ../../js/dx-plan.js, guideline data in ../../data/guidelines.json. */
 (function () {
   "use strict";
+  var VER = String((document.currentScript || {}).src || "").split("?")[1] || "";   // same version as this script, so a cached older data file is never paired with newer code
   var DP = window.DxPlan, NB_KEY = "rounding-notebook-v1";
   var $ = function (s) { return document.querySelector(s); };
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); };
@@ -52,13 +53,14 @@
       (st === "listed" ? ' <span class="tag">already in notebook</span>' : "") + "</span></label></li>";
   }
   function boxes(g, kind, items) { return '<ul class="pick">' + (items || []).map(function (x) { return box(g, kind, x); }).join("") + "</ul>"; }
-  function testSec(g, key, title, items) {
-    var all = ctx.patient ? '<div class="all"><button type="button" data-all="1" data-g="' + esc(g.id) + '" data-list="' + key + '">Check all</button> <button type="button" data-all="0" data-g="' + esc(g.id) + '" data-list="' + key + '">Clear all</button></div>' : "";
+  function testSec(g, key, title) {
+    var items = DP.options(g, key);
+    var all = ctx.patient && items.length ? '<div class="all"><button type="button" data-all="1" data-g="' + esc(g.id) + '" data-list="' + key + '">Check all</button> <button type="button" data-all="0" data-g="' + esc(g.id) + '" data-list="' + key + '">Clear all</button></div>' : "";
     return sec(g, key, title, all + boxes(g, "test", items), true);
   }
   function branch(g, b, i) {
-    var warn = ctx.allergy.level === "warn", safe = b.allergy_safe_options || [];
-    var first = '<div class="sub">' + (warn && safe.length ? "Standard first line, check allergy" : "First line") + "</div>" + boxes(g, "therapy", b.first_line_options);
+    var warn = ctx.allergy.level === "warn", safe = DP.options(b, "allergy_safe_options");
+    var first = '<div class="sub">' + (warn && safe.length ? "Standard first line, check allergy" : "First line") + "</div>" + boxes(g, "therapy", DP.options(b, "first_line_options"));
     var alt = !safe.length ? "" : '<div class="' + (warn ? "safe" : "") + '"><div class="sub">' + (warn ? '<span class="tag beta">Beta-lactam allergy: choose from these first</span>' : "Options if beta-lactam allergy") + "</div>" + boxes(g, "therapy", safe) + "</div>";
     return sec(g, "b" + i, "Empiric Antibiotics / Therapy: " + b.label, (warn ? alt + first : first + alt) + '<div class="src">Duration: ' + esc(b.duration) + "</div>", true);
   }
@@ -71,7 +73,7 @@
     return '<details class="g" data-k="' + esc(g.id) + '"' + (o ? " open" : "") + "><summary>" + esc(g.name) + ' <span class="badge">' + esc(DP.BADGE) + "</span>" +
       (m ? '<span class="why">Matched ' + esc(m.source) + " problem: " + esc(m.problem) + "</span>" : "") + '</summary><div class="body">' + checks +
       (g.severity_branches || []).map(function (b, i) { return branch(g, b, i); }).join("") +
-      (DP.testsOn() ? testSec(g, "workup_immediate", "Immediate Workup Tests", g.workup_immediate) + testSec(g, "follow_up_tests", "Follow-Up / Repeat Tests", g.follow_up_tests) : "") +
+      (DP.testsOn() ? testSec(g, "workup_immediate", "Immediate Workup Tests") + testSec(g, "follow_up_tests", "Follow-Up / Repeat Tests") : "") +
       sec(g, "m", "Monitoring", ul(g.monitoring), false) + sec(g, "d", "Discharge readiness", ul(g.discharge_criteria), false) + sec(g, "r", "Renal notes", ul([g.renal_notes]), false) +
       '<div class="actions"><button type="button" class="act" data-copy="' + esc(g.id) + '">Copy Plan to Clipboard</button>' +
       '<button type="button" data-oe="' + esc(g.id) + '">Copy De-Identified Prompt for OpenEvidence</button></div>' +
@@ -153,7 +155,7 @@
     var find = byGuide;
     var on = DP.active();
     var all = b.getAttribute("data-all");
-    if (all !== null) { var g = byGuide(b.getAttribute("data-g")); apply(g, "test", g[b.getAttribute("data-list")], all === "1"); return; }
+    if (all !== null) { var g = byGuide(b.getAttribute("data-g")); apply(g, "test", DP.options(g, b.getAttribute("data-list")), all === "1"); return; }
     if (id) copy(DP.planText(find(id), on ? { allergy: ctx.allergy, renal: ctx.renal } : null));
     else if (oe !== null) copy(DP.oePrompt({ term: oe ? find(oe).name : $("#q").value, meta: ctx.meta, age: on ? ctx.who.age : null, eGFR: on ? ctx.renal.value : null, betaLactam: on && ctx.allergy.hits.length > 0 }));
   });
@@ -189,7 +191,7 @@
 
   takeQuery();
   render();
-  fetch("../../data/guidelines.json").then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+  fetch("../../data/guidelines.json?" + VER).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
     .then(function (d) { list = d; render(); }, function () { loadError = "Could not load the local guideline file."; render(); });
   loadChart();
 })();

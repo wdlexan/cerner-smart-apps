@@ -2,6 +2,7 @@
    Needs js/dx-plan.js. Clicking one opens the Dx Plan pop-out window (js/dx-plan-popout.js) with that guideline searched. */
 (function () {
   "use strict";
+  var VER = String((document.currentScript || {}).src || "").split("?")[1] || "";   // data file versioned with this script
   var DP = window.DxPlan, list = null, timer = 0;
   if (!DP || !document.body) return;
   function decorate() {
@@ -30,5 +31,5 @@
   new MutationObserver(later).observe(document.body, { childList: true, subtree: true });
   document.addEventListener("input", later);
   window.addEventListener("storage", function (e) { if (/^tk_assist/.test(e.key || "")) later(); });
-  fetch("../../data/guidelines.json").then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (d) { list = d; later(); }, function () {});
+  fetch("../../data/guidelines.json?" + VER).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (d) { list = d; later(); }, function () {});
 })();
