@@ -8,6 +8,9 @@
   button{font:inherit;cursor:pointer;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink);padding:5px 11px}
   #toggle{font-weight:700;min-width:120px}
   #toggle[aria-checked="true"]{background:var(--brand);border-color:var(--brand);color:#fff}
+  .route{display:inline-block;font-size:12px;font-weight:600;color:var(--brand);background:#e8f0f6;border-radius:12px;padding:2px 10px;margin:0 0 8px}
+  .meta.head .route{margin:0}
+  .route[hidden]{display:none}
   .searchRow{position:relative}
   #q{width:100%;font:inherit;font-size:15px;padding:10px 40px 10px 12px;border:1px solid var(--line);border-radius:8px}
   #clear{position:absolute;right:6px;top:6px;border:0;background:transparent;font-size:18px;line-height:1;padding:6px 9px;color:var(--mute)}
