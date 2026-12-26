@@ -21,13 +21,17 @@ assert.ok(!A.has("visualChips") && A.has("addPearl") && A.has("planVsChart"), "S
 A.setLevel(2); assert.ok(!A.has("addPearl") && !A.isCustom(), "pressing Safety restores its defaults");
 A.setLevel(3); A.reset(); assert.ok(A.has("visualChips") && !A.isCustom(), "reset");
 A.setFeature("urgentOnly", true); assert.ok(A.chip(true) && !A.chip(false), "urgent filter in Full");
-// Time-Out + Dx Plan Agent switches
-const both = () => [A.has("timeOut"), A.has("dxPlanAgent")];
-A.setLevel(2); assert.deepStrictEqual(both(), [false, false], "Safety: both off");
-A.setLevel(3); assert.deepStrictEqual(both(), [true, true], "Full: both on");
-A.setFeature("dxPlanAgent", false); assert.deepStrictEqual(both(), [true, false]); assert.ok(A.isCustom(), "Time-Out only = Custom");
-A.setLevel(1); assert.deepStrictEqual(both(), [false, false], "Off: both off");
-A.setLevel(3); A.reset(); A.setFeature("dxPlanAgent", false); A.setLevel(3); assert.ok(both()[0] && both()[1] && !A.isCustom(), "pressing Full turns both back on");
-A.setLevel(1); A.setFeature("timeOut", true);
-assert.ok(A.level() === 2 && A.has("timeOut") && !A.has("dxPlanAgent") && A.isCustom(), "turning one on while Off = Safety + Custom");
+// section switches: each flips alone, presets move all four together
+const SEC = ["timeOut", "dxPlanAgent", "templates", "suggestedTests"], state = () => SEC.map(k => A.has(k));
+assert.deepStrictEqual(A.PRESET_KEYS, SEC);
+A.setLevel(2); assert.deepStrictEqual(state(), [false, false, false, false], "Safety: all off");
+A.setLevel(3); A.reset();   // drop the earlier urgentOnly edit so "Full" means untouched
+SEC.forEach((k, i) => {
+  A.setLevel(2); A.setFeature(k, true);
+  assert.deepStrictEqual(state(), SEC.map((x, j) => i === j), k + " alone on"); assert.ok(A.isCustom());
+  A.setLevel(3); assert.deepStrictEqual(state(), [true, true, true, true]); assert.ok(!A.isCustom(), "Full: all on");
+  A.setFeature(k, false); assert.deepStrictEqual(state(), SEC.map((x, j) => i !== j), k + " alone off"); assert.ok(A.isCustom());
+  A.setLevel(1); assert.deepStrictEqual(state(), [false, false, false, false], "Off: all off");
+  A.setFeature(k, true); assert.ok(A.level() === 2 && A.isCustom() && A.has(k), "on while Off = Safety + Custom");
+});
 console.log("test_assist_prefs: all passed");
