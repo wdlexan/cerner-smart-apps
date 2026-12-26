@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dx Plan</title>
+<style>
+  :root{--bg:#f6f7f9;--card:#fff;--ink:#1d2330;--mute:#5d6676;--line:#dde1e7;--brand:#1f5f8b}
+  *{box-sizing:border-box}
+  body{margin:0;font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+  main{padding:12px 16px 40px;max-width:1000px;margin:0 auto}
+  .top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:8px}
+  .top h1{font-size:18px;margin:0;flex:1}
+  button{font:inherit;cursor:pointer;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink);padding:5px 11px}
+  #toggle{font-weight:700;min-width:120px}
+  #toggle[aria-checked="true"]{background:var(--brand);border-color:var(--brand);color:#fff}
+  .searchRow{position:relative}
+  #q{width:100%;font:inherit;font-size:15px;padding:10px 40px 10px 12px;border:1px solid var(--line);border-radius:8px}
+  #clear{position:absolute;right:6px;top:6px;border:0;background:transparent;font-size:18px;line-height:1;padding:6px 9px;color:var(--mute)}
+  .meta{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;color:var(--mute);font-size:12.5px;margin:6px 0}
+  #chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+  #chips[hidden],#clear[hidden]{display:none}
+  #chips button{border-radius:14px;color:var(--brand)}
+  details.g{background:var(--card);border:1px solid var(--line);border-radius:8px;margin:10px 0}
+  details.g>summary{cursor:pointer;padding:10px 12px;font-weight:700;font-size:15px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .badge{font-size:11px;font-weight:700;background:#fff1d6;color:#8a5200;border-radius:10px;padding:1px 8px}
+  .why{font-size:12px;font-weight:400;color:var(--mute);width:100%}
+  .body{padding:0 14px 12px}
+  .chk{border-radius:6px;padding:7px 10px;margin:6px 0;font-size:13px;border:1px solid var(--line);background:#fafbfc}
+  .chk.warn{background:#fde8e8;border-color:#f5b5b5;color:#9b1c1c;font-weight:600}
+  .chk.unknown{background:#fff8e6;border-color:#f3d9a4;color:#7a4b00}
+  details.s{border-top:1px solid var(--line);padding:4px 0}
+  details.s>summary{cursor:pointer;font-weight:600;padding:3px 0}
+  ul{margin:4px 0 6px;padding-left:20px}
+  .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+  .act{background:var(--brand);border-color:var(--brand);color:#fff}
+  .src{font-size:11.5px;color:var(--mute);margin-top:8px}
+  .empty{padding:14px 0;color:var(--mute)}
+  #preview{width:100%;min-height:90px;font:12.5px ui-monospace,Consolas,monospace;margin-top:8px}
+  #previewBox{margin-top:12px}
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <h1>Dx Plan</h1>
+    <button type="button" id="toggle" role="switch" aria-checked="false">Dx Plan: OFF</button>
+  </div>
+  <div class="searchRow">
+    <input id="q" type="text" autocomplete="off" aria-label="Search guidelines" placeholder="Search guidelines (e.g., pneumonia, CAP, COPD, UTI, ceftriaxone)...">
+    <button type="button" id="clear" title="Clear search" aria-label="Clear search" hidden>&#10005;</button>
+  </div>
+  <div class="meta"><span id="count" role="status"></span><span id="who"></span></div>
+  <div id="chips"></div>
+  <div id="notice" class="meta"></div>
+  <div id="cards"></div>
+  <div id="previewBox" hidden><div id="copied" class="meta" role="status"></div><textarea id="preview" readonly aria-label="Copied text"></textarea></div>
+  <p class="src">Local summaries for decision support only. Not verified against the current source editions: check the cited guideline, local stewardship policy and pharmacy before ordering.</p>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/fhirclient@2.5.2/build/fhir-client.js"></script>
+<script src="../../pdf-overlay.js?v=20261129a"></script>
+<script src="../../js/oe-handoff.js?v=20261226f"></script>
+<script src="../../js/dx-plan.js?v=20261226f"></script>
+<script src="app.js?v=20261226f"></script>
+<script src="../../js/return-pill.js?v=20261204a"></script>
+</body>
+</html>

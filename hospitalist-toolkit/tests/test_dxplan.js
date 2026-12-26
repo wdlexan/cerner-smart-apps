@@ -1,0 +1,56 @@
+// Node test for js/dx-plan.js and data/guidelines.json. Run from hospitalist-toolkit/: node tests/test_dxplan.js
+const assert = require("assert"), fs = require("fs"), path = require("path");
+const DP = require("../js/dx-plan.js");
+const G = JSON.parse(fs.readFileSync(path.join(__dirname, "../data/guidelines.json"), "utf8"));
+let n = 0; const ok = (c, m) => { assert(c, m); n++; };
+
+ok(G.length === 12, "12 guidelines");
+G.forEach((g) => {
+  ["id", "name", "aliases", "source", "last_reviewed", "severity_branches", "renal_notes", "workup", "monitoring", "discharge_criteria"].forEach((k) => ok(g[k] && g[k].length, g.id + " has " + k));
+  g.severity_branches.forEach((b) => ok(["label", "first_line", "allergy_alternatives", "duration"].every((k) => b[k]), g.id + " branch fields"));
+  const t = DP.planText(g, { allergy: DP.allergyCheck({ chart: ["Penicillin"], notebook: [] }), renal: DP.renal({ observations: [], notebook: { labs: [{ name: "eGFR", value: "30" }] } }) });
+  ok(!/\*|\(|\)|Treat:/.test(t), g.id + " plan is plain text");
+  ok(t.includes(DP.BADGE) && t.includes("Renal dosing:"), g.id + " plan has badge and renal note");
+});
+
+const ids = (q) => DP.search(G, q).map((g) => g.id);
+ok(ids("CAP")[0] === "cap" && ids("copd")[0] === "aecopd" && ids("uti")[0] === "cuti" && ids("vte")[0] === "vte" && ids("AFib")[0] === "afrvr", "exact alias ranks first");
+DP.CHIPS.forEach((c) => ok(ids(c).length, "chip " + c));
+ok(ids("ceftriaxone").includes("cap") && ids("pneumonia vancomycin").includes("hap"), "drug and multi-word search");
+ok(ids("zzzz").length === 0 && ids("").length === 12, "none / all");
+
+const m = (t) => DP.match(G, [{ text: t, source: "notebook" }]).map((x) => x.id).join(",");
+["no pulmonary embolus", "no pneumonia on CXR", "negative for DVT", "PE ruled out", "Ruled out PE", "without pneumonia", "resolved AKI", "AKI resolved", "no evidence of cellulitis",
+  "DVT prophylaxis", "Chest pain, no PE", "no fever, cough or pneumonia", "history of DVT", "delirium precautions", "cap refill normal", "rule out UTI", "COPD without exacerbation", "r/o PE"]
+  .forEach((t) => ok(m(t) === "", "no match: " + t + " -> " + m(t)));
+ok(m("CAP") === "cap" && m("cap") === "cap" && m("Hospital-acquired pneumonia") === "hap" && m("Community acquired pneumonia") === "cap", "pneumonia kinds");
+ok(m("AKI resolved, CAP") === "cap" && m("No PE but has DVT") === "vte", "negation stops at the clause");
+ok(m("Acute PE") === "vte" && m("AECOPD") === "aecopd" && m("Afib with RVR") === "afrvr" && m("Upper GI bleed") === "ugib" && m("Hyponatremia") === "hyponatremia", "matches");
+
+const cond = (text, st, v) => ({ resourceType: "Condition", code: { text }, clinicalStatus: { coding: [{ code: st }] }, verificationStatus: { coding: [{ code: v || "confirmed" }] } });
+ok(DP.conditionsToProblems([cond("CAP", "active"), cond("AKI", "resolved"), cond("PE", "active", "refuted")]).map((p) => p.text).join() === "CAP", "only active conditions");
+
+const al = (text, st) => ({ resourceType: "AllergyIntolerance", code: { text }, clinicalStatus: st ? { coding: [{ code: st }] } : undefined });
+ok(DP.allergyCheck({ chart: DP.fhirAllergies([al("Amoxicillin")]), notebook: [] }).level === "warn", "amoxicillin warns");
+ok(DP.allergyCheck({ chart: DP.fhirAllergies([al("Cefazolin"), al("Penicillin", "inactive")]), notebook: [] }).hits.join() === "Cefazolin", "cephalosporin warns, inactive ignored");
+ok(DP.allergyCheck({ chart: [], notebook: ["NKDA"] }).level === "ok" && DP.allergyCheck({ chart: null, notebook: [] }).level === "unknown", "NKDA vs unknown");
+ok(DP.notebookAllergies({ admission: { raw: "Allergies: penicillin (rash)\nMeds:\nx" } }).join() === "penicillin (rash)", "note fallback");
+
+const ob = (name, value, when, unit) => ({ resourceType: "Observation", code: { text: name }, valueQuantity: { value, unit }, effectiveDateTime: when });
+ok(DP.renal({ observations: [ob("eGFR", 80, "2026-12-01"), ob("eGFR", 42, "2026-12-03")] }).level === "warn", "latest eGFR wins");
+ok(DP.renal({ observations: [ob("eGFR", 42, "2026-12-01"), ob("eGFR", 70, "2026-12-03")] }).level === "ok", "recovered");
+ok(DP.renal({ observations: [ob("Creatinine", 220, "2026-12-03", "umol/L")], who: { age: 75, sex: "male" } }).value < 50, "calculated from creatinine");
+ok(DP.renal({ observations: [], notebook: { admission: { raw: "eGFR 28" } } }).value === 28 && DP.renal({ observations: [] }).level === "unknown", "fallback / unknown");
+
+ok(DP.samePatient({ id: "a", mrn: "1234567" }, "99", { identifier: [{ value: "1234567" }] }) && !DP.samePatient({ id: "a", mrn: "1234567" }, "99", { identifier: [{ value: "7654321" }] }), "patient guard");
+
+const q = DP.oePrompt({ term: "pneumonia for John Smith MRN 1234567 DOB 1950-02-03 admitted Dec 5 2026", meta: { name: "John Smith", mrn: "1234567", dob: "1950-02-03" }, age: 76, eGFR: 33, betaLactam: true });
+ok(!/John|Smith|1234567|1950|Dec 5|2026|REDACTED|\*/.test(q), "no identifiers: " + q);
+ok(/in their 70s/.test(q) && /eGFR about 35/.test(q) && /beta-lactam/.test(q), "coarse context kept");
+
+const store = {}; global.localStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } };
+ok(!DP.isOn() && !DP.active(), "default off");
+DP.setOn(true); ok(DP.active(), "on");
+store.tk_assistant_level = "1"; ok(!DP.active(), "Assistant Off overrides");
+delete global.localStorage;
+console.log("test_dxplan: " + n + " checks passed");
