@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dx Plan</title>
-<link rel="stylesheet" href="dxplan.css?v=20261226z">
+<link rel="stylesheet" href="dxplan.css?v=20261227d">
 <style>
   /* pop-out: white like the Daily note window; the patient stays in view while scrolling */
   html{color-scheme:only light}
@@ -24,7 +24,7 @@
     <input id="q" type="text" autocomplete="off" aria-label="Search guidelines" placeholder="Search guidelines (e.g., pneumonia, CAP, COPD, UTI, ceftriaxone)...">
     <button type="button" id="clear" title="Clear search" aria-label="Clear search" hidden>&#10005;</button>
   </div>
-  <div class="meta head"><span id="count" role="status"></span><span id="who"></span></div>
+  <div class="meta head"><span id="count" role="status"></span><span id="route" class="route" role="status" hidden></span><span id="who"></span></div>
   <div id="chips"></div>
   <div id="notice" class="meta"></div>
   <div id="cards"></div>
@@ -34,8 +34,8 @@
 <script src="https://cdn.jsdelivr.net/npm/fhirclient@2.5.2/build/fhir-client.js"></script>
 <script src="../../pdf-overlay.js?v=20261129a"></script>
 <script src="../../js/oe-handoff.js?v=20261226z"></script>
-<script src="../../js/assist-prefs.js?v=20261226z"></script>
-<script src="../../js/dx-plan.js?v=20261227a"></script>
-<script src="app.js?v=20261227a"></script>
+<script src="../../js/assist-prefs.js?v=20261227d"></script>
+<script src="../../js/dx-plan.js?v=20261227d"></script>
+<script src="app.js?v=20261227d"></script>
 </body>
 </html>

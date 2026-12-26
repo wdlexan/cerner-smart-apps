@@ -80,6 +80,7 @@
       '<div class="src">' + esc(g.source) + " · reviewed " + esc(g.last_reviewed) + "</div></div></details>";
   }
 
+  function localToday() { return new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10); }
   function byGuide(id) { return list.filter(function (g) { return g.id === id; })[0]; }
   /* The notebook page that can save for us: this tab's parent (toolkit) or the window that opened the pop-out, either the notebook itself or the toolkit holding it */
   function notebookWindow() {
@@ -100,18 +101,22 @@
   function apply(g, kind, items, on) {
     if (!DP.active() || !ctx.patient) return;
     var id = ctx.patient.id, frame = notebookWindow();
-    var ops = items.map(function (item) { return { g: { id: g.id, aliases: g.aliases }, kind: kind, item: item, on: on, betaLactam: ctx.allergy.hits.length > 0, eGFR: ctx.renal.level === "warn" ? ctx.renal.value : null }; });
+    var ops = items.map(function (item) { return { g: { id: g.id, name: g.name, aliases: g.aliases }, kind: kind, item: item, on: on, betaLactam: ctx.allergy.hits.length > 0, eGFR: ctx.renal.level === "warn" ? ctx.renal.value : null }; });
     var saved = true;
     if (frame) ops.forEach(function (op) { saved = frame.dxPlanApply(id, op) && saved; });
     else {
       try {
-        var S = JSON.parse(localStorage.getItem(NB_KEY)), p = S.patients.filter(function (x) { return x.id === id; })[0], today = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+        var S = JSON.parse(localStorage.getItem(NB_KEY)), p = S.patients.filter(function (x) { return x.id === id; })[0], today = localToday();
         if (!p) saved = false;
-        else if (ops.filter(function (op) { return DP.setItem(p, op, today); }).length) { S.savedAt = Date.now(); localStorage.setItem(NB_KEY, JSON.stringify(S)); }
+        else {
+          var done = ops.map(function (op) { return DP.setItem(p, op, today); });
+          if (done.indexOf("blocked") >= 0) saved = false;
+          if (done.indexOf("added") >= 0 || done.indexOf("removed") >= 0) { S.savedAt = Date.now(); localStorage.setItem(NB_KEY, JSON.stringify(S)); }
+        }
       } catch (e) { saved = false; }
     }
     render();
-    if (!saved) $("#notice").textContent = "Could not save to the Rounding notebook. Nothing was changed there.";
+    if (!saved) $("#notice").textContent = "Could not save to the Rounding notebook. If a saved daily note is open for editing there, save or cancel it, then tick again.";
   }
 
   function render() {
@@ -120,6 +125,7 @@
     var pid = ctx.patient ? ctx.patient.id : null;   // another patient: drop the last patient's search so their card is not ticked by mistake
     if (lastPid && pid !== lastPid && q) { $("#q").value = q = ""; openState = {}; }
     lastPid = pid;
+    var rt = $("#route"); rt.hidden = !(on && ctx.patient); rt.textContent = rt.hidden ? "" : DP.routeLabel(ctx.patient, localToday());
     var t = $("#toggle");
     t.textContent = "Dx Plan: " + (on ? "ON" : "OFF"); t.setAttribute("aria-checked", String(on)); t.disabled = lvlOff;
     $("#notice").textContent = loadError || (lvlOff ? "The Assistant level is Off, so Dx Plan cards are hidden. Change the level to use it."

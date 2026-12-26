@@ -21,4 +21,11 @@ assert.ok(/function dtoBadge\(p\)\{if\(!alHas\('timeOut'\)\)return ''/.test(s) &
 assert.ok(/function shBar\(\)\{if\(alLevel\(\)<3\)return ''/.test(s) && /\|\|alLevel\(\)<3\)return;/.test(s), "highlight toolbar + auto-highlight only in Full");
 assert.ok(/\+\(alLevel\(\)<3\?'':sec\('Found in the note'/.test(s), "Found in the note only in Full");
 assert.ok(/body\.al-nohl \.sh-ed mark\{background:transparent!important\}/.test(s), "inline highlights drawn only in Full");
+assert.ok(/\$\{alHas\('quiz'\)\?`<button[^`]*quizOpen\('pearl'/.test(s), "pearl Quiz button follows the Quiz switch");
+assert.ok(/\$\{alHas\('quiz'\)\?`<button[^`]*quizOpen\('bedside'\)/.test(s), "Quick Bedside Question follows the Quiz switch");
+assert.ok(/function quizOpen\(kind,id\)\{if\(!alHas\('quiz'\)\)/.test(s) && /if\(!alHas\('quiz'\)&&window\.QG\)QG\.close\(\)/.test(s), "quiz drawer blocked / closed with Quiz off");
+{ const D = require("../js/diagnostic-timeout.js");
+  global.TKAssist = { has: () => false }; assert.ok(!/Test Bias/.test(D.biasHtml({}, true)), "no Test Bias with Quiz off");
+  global.TKAssist = { has: () => true }; assert.ok(/Test Bias/.test(D.biasHtml({}, true))); delete global.TKAssist; }
+assert.ok(!/alLevel\(\)[^;]*tsPanelBody/.test(s), "tests panel is not tied to the level");
 console.log("test_assistant_level: all passed");
