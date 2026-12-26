@@ -1,0 +1,302 @@
+[
+  {
+    "id": "cap",
+    "name": "Community-Acquired Pneumonia",
+    "aliases": ["cap", "pna", "pneumonia", "community acquired pneumonia", "aspiration pneumonia", "lobar pneumonia"],
+    "source": "Bugs & Drugs; ATS/IDSA CAP 2019 with ATS 2025 update",
+    "last_reviewed": "2026-12",
+    "severity_branches": [
+      {
+        "label": "Non-severe, inpatient ward",
+        "first_line": "Ceftriaxone 1 g IV q24h. Add doxycycline 100 mg PO BID or azithromycin 500 mg PO daily if atypical organisms are suspected",
+        "allergy_alternatives": "Non-severe or remote penicillin rash: ceftriaxone is usually still appropriate. Severe beta-lactam allergy: levofloxacin 750 mg PO or IV daily",
+        "duration": "5 days if clinically stable by day 3; 7 days if slow to respond"
+      },
+      {
+        "label": "Severe or ICU",
+        "first_line": "Ceftriaxone 2 g IV q24h plus azithromycin 500 mg IV daily. Add vancomycin if MRSA risk. Consider hydrocortisone 200 mg per day for severe CAP unless influenza or a contraindication",
+        "allergy_alternatives": "Severe beta-lactam allergy: levofloxacin 750 mg IV daily plus vancomycin, and discuss with ID",
+        "duration": "5 to 7 days; longer for S. aureus, Legionella, empyema or abscess"
+      }
+    ],
+    "renal_notes": "Ceftriaxone, azithromycin and doxycycline need no renal adjustment. Levofloxacin: 750 mg then q48h for CrCl 20 to 49; dose vancomycin by levels",
+    "workup": ["CXR", "CBC, electrolytes, urea, creatinine", "Blood cultures x2 if severe or MRSA or Pseudomonas risk", "Sputum culture if productive", "COVID and influenza testing in season", "Legionella urine antigen if severe", "CURB-65 or PSI severity score"],
+    "monitoring": ["Temperature, HR, RR, BP, SpO2 and O2 requirement", "WBC and CRP at 48 to 72 h", "Reassess at 48 to 72 h and narrow or switch IV to PO", "Repeat imaging if not improving"],
+    "discharge_criteria": ["Temperature 37.8 C or less", "HR 100 or less", "RR 24 or less", "SBP 90 or more", "SpO2 90% or more on room air or at baseline", "Eating and taking oral medications", "Mental status at baseline"]
+  },
+  {
+    "id": "hap",
+    "name": "Hospital-Acquired Pneumonia",
+    "aliases": ["hap", "vap", "hospital acquired pneumonia", "nosocomial pneumonia", "ventilator associated pneumonia"],
+    "source": "Bugs & Drugs; AMMI Canada; IDSA/ATS HAP/VAP 2016",
+    "last_reviewed": "2026-12",
+    "severity_branches": [
+      {
+        "label": "Non-severe, low resistance risk",
+        "first_line": "Ceftriaxone 1 g IV q24h, or amoxicillin-clavulanate 875/125 mg PO BID if able to take oral",
+        "allergy_alternatives": "Severe beta-lactam allergy: levofloxacin 750 mg PO or IV daily",
+        "duration": "7 days"
+      },
+      {
+        "label": "Severe, ICU or resistance risk",
+        "first_line": "Piperacillin-tazobactam 4.5 g IV q6h. Add vancomycin if MRSA risk",
+        "allergy_alternatives": "Severe beta-lactam allergy: meropenem after allergy assessment, or ciprofloxacin 400 mg IV q8h plus vancomycin with ID advice",
+        "duration": "7 days; longer for S. aureus bacteremia, empyema or abscess"
+      }
+    ],
+    "renal_notes": "Reduce piperacillin-tazobactam for CrCl 40 or less, levofloxacin and ciprofloxacin and meropenem for CrCl under 50; dose vancomycin by levels",
+    "workup": ["CXR", "CBC, electrolytes, urea, creatinine", "Blood cultures x2", "Sputum or endotracheal culture before antibiotics if possible", "MRSA screen", "Review prior cultures and recent antibiotics", "Swallow assessment if aspiration possible"],
+    "monitoring": ["Vitals and O2 requirement", "Culture results at 48 to 72 h and narrow", "Stop vancomycin if MRSA not isolated", "CBC and creatinine every 48 h"],
+    "discharge_criteria": ["Afebrile for 48 h", "Hemodynamically stable", "Stable or baseline O2 requirement", "Oral step-down or home IV plan in place", "Swallow plan in place if aspiration"]
+  },
+  {
+    "id": "aecopd",
+    "name": "Acute Exacerbation of COPD",
+    "aliases": ["aecopd", "copd", "copd exacerbation", "exacerbation of copd", "chronic obstructive pulmonary disease"],
+    "source": "GOLD 2026; Canadian Thoracic Society",
+    "last_reviewed": "2026-12",
+    "severity_branches": [
+      {
+        "label": "Non-severe, inpatient ward",
+        "first_line": "Salbutamol plus ipratropium q4h and PRN; prednisone 40 mg PO daily; amoxicillin 1 g PO TID or doxycycline 100 mg PO BID if sputum more purulent with more dyspnea or volume; O2 target SpO2 88 to 92%",
+        "allergy_alternatives": "Penicillin allergy: doxycycline 100 mg PO BID, or trimethoprim-sulfamethoxazole 1 DS PO BID",
+        "duration": "Prednisone 5 days with no taper; antibiotic 5 days"
+      },
+      {
+        "label": "Severe, acidemic or ICU",
+        "first_line": "BiPAP if pH under 7.35 with pCO2 over 45; nebulized bronchodilators; prednisone 40 mg PO or methylprednisolone IV; ceftriaxone 1 g IV q24h",
+        "allergy_alternatives": "Severe beta-lactam allergy: levofloxacin 750 mg IV or PO daily",
+        "duration": "Steroid 5 days; antibiotic 5 to 7 days"
+      }
+    ],
+    "renal_notes": "Adjust amoxicillin, trimethoprim-sulfamethoxazole and levofloxacin for reduced eGFR; watch K with trimethoprim-sulfamethoxazole",
+    "workup": ["VBG or ABG", "CXR", "ECG", "CBC with eosinophils, electrolytes, creatinine", "Troponin and BNP if cardiac cause possible", "Viral swab", "Sputum culture if purulent and severe", "Consider PE if unexplained"],
+    "monitoring": ["SpO2 and RR", "Repeat blood gas 1 to 2 h after starting BiPAP", "Glucose while on steroid", "Work of breathing and mental status"],
+    "discharge_criteria": ["Bronchodilator need q4h or less often", "Stable off BiPAP for 24 h", "SpO2 at target on baseline O2 or home O2 assessed", "Walking at baseline", "Inhaler technique checked and maintenance therapy prescribed", "Smoking cessation offered", "Follow-up arranged"]
+  },
+  {
+    "id": "cuti",
+    "name": "Complicated UTI and Acute Pyelonephritis",
+    "aliases": ["uti", "cuti", "complicated uti", "urinary tract infection", "pyelonephritis", "pyelo", "urosepsis"],
+    "source": "Bugs & Drugs; IDSA complicated UTI 2025; AMMI Canada",
+    "last_reviewed": "2026-12",
+    "severity_branches": [
+      {
+        "label": "Non-severe, inpatient ward",
+        "first_line": "Ceftriaxone 1 g IV q24h, then oral step-down by culture",
+        "allergy_alternatives": "Severe beta-lactam allergy: ciprofloxacin 500 mg PO BID, or gentamicin 5 mg/kg IV q24h with monitoring",
+        "duration": "7 days if prompt response; 10 to 14 days if slow response, prostatitis or oral beta-lactam step-down"
+      },
+      {
+        "label": "Severe sepsis or ESBL risk",
+        "first_line": "Meropenem 1 g IV q8h, or ertapenem 1 g IV q24h if ESBL and hemodynamically stable",
+        "allergy_alternatives": "Anaphylaxis to carbapenem: amikacin or ciprofloxacin guided by cultures, with ID advice",
+        "duration": "7 to 14 days by source control and response"
+      }
+    ],
+    "renal_notes": "Adjust ciprofloxacin, meropenem and ertapenem; avoid or level-dose aminoglycosides; nitrofurantoin does not treat upper tract infection",
+    "workup": ["Urinalysis and urine culture before antibiotics", "Blood cultures x2 if febrile or septic", "CBC, electrolytes, creatinine", "Post-void residual", "Renal ultrasound or CT if obstruction suspected or no response by 72 h", "Change long-term catheter before culture"],
+    "monitoring": ["Temperature and hemodynamics", "Culture and sensitivities at 48 to 72 h", "Creatinine and urine output", "Catheter removal as soon as possible"],
+    "discharge_criteria": ["Afebrile for 24 to 48 h", "Hemodynamically stable", "Oral option matched to culture, or home IV plan", "Voiding or catheter plan", "Eating and drinking"]
+  },
+  {
+    "id": "cellulitis",
+    "name": "Cellulitis and Non-Purulent SSTI",
+    "aliases": ["cellulitis", "non purulent ssti", "ssti", "erysipelas", "soft tissue infection"],
+    "source": "Bugs & Drugs; IDSA SSTI 2014",
+    "last_reviewed": "2026-12",
+    "severity_branches": [
+      {
+        "label": "Non-severe, inpatient ward",
+        "first_line": "Cefazolin 2 g IV q8h; step down to cephalexin 500 to 1000 mg PO QID",
+        "allergy_alternatives": "Severe beta-lactam allergy: clindamycin 450 mg PO TID or 600 mg IV q8h. MRSA risk: add trimethoprim-sulfamethoxazole or use vancomycin",
+        "duration": "5 days; extend to 10 days if not improved"
+      },
+      {
+        "label": "Severe or possible necrotizing infection",
+        "first_line": "Emergency surgical consult; piperacillin-tazobactam 4.5 g IV q6h plus vancomycin plus clindamycin 900 mg IV q8h",
+        "allergy_alternatives": "Severe beta-lactam allergy: meropenem after allergy assessment, or ciprofloxacin plus vancomycin plus clindamycin",
+        "duration": "Until debridement complete and stable for 48 to 72 h, then reassess"
+      }
+    ],
+    "renal_notes": "Adjust cefazolin, cephalexin and piperacillin-tazobactam; dose vancomycin by levels; clindamycin needs no adjustment",
+    "workup": ["Outline the erythema and date it", "CBC, electrolytes, creatinine, CRP", "Blood cultures if febrile or immunocompromised", "CK and lactate if severe", "Ultrasound if abscess or DVT possible", "Check feet for tinea and portal of entry"],
+    "monitoring": ["Margin of erythema daily", "Temperature and HR", "Pain out of proportion", "Creatinine while on IV therapy"],
+    "discharge_criteria": ["Erythema stable or receding", "Afebrile for 24 h", "Oral or home IV plan", "Pain controlled and able to mobilize", "Limb elevation and skin care taught"]
+  },
+  {
+    "id": "adhf",
+    "name": "Acute Decompensated Heart Failure",
+    "aliases": ["adhf", "chf", "heart failure", "congestive heart failure", "hfref", "hfpef", "chf exacerbation", "pulmonary edema"],
+    "source": "CCS/CHFS Heart Failure Guidelines 2017 and 2021 updates",
+    "last_reviewed": "2026-12",
+    "severity_branches": [
+      {
+        "label": "Congested with adequate perfusion",
+        "first_line": "Furosemide IV at 1 to 2.5 times the home oral dose, or 40 mg IV if diuretic naive, q12h; fluid limit 1.5 to 2 L; continue GDMT if stable",
+        "allergy_alternatives": "Sulfonamide antibiotic allergy does not usually preclude loop diuretics; ethacrynic acid if true loop intolerance",
+        "duration": "IV diuresis until euvolemic, then oral dose for 24 h before discharge"
+      },
+      {
+        "label": "Hypoxemic or hypoperfused",
+        "first_line": "BiPAP for respiratory distress; IV nitroglycerin if hypertensive; CCU or ICU and inotrope if hypoperfused; hold or reduce beta-blocker",
+        "allergy_alternatives": "No nitrates after recent PDE5 inhibitor or with severe aortic stenosis",
+        "duration": "Until perfusion and oxygenation recover"
+      }
+    ],
+    "renal_notes": "Loop diuretics often need higher doses; review MRA, ACEi, ARB, ARNI and SGLT2 inhibitor thresholds and follow K and creatinine daily",
+    "workup": ["CBC, electrolytes, urea, creatinine, Mg", "BNP or NT-proBNP", "Troponin", "ECG", "CXR", "Echocardiogram if new or changed", "TSH and iron studies", "Look for the precipitant"],
+    "monitoring": ["Daily standing weight", "Intake and output", "BP, HR and SpO2", "K, Mg, creatinine daily", "JVP, crackles and edema"],
+    "discharge_criteria": ["Euvolemic with dry weight recorded", "Stable on oral diuretic for 24 h", "SpO2 at baseline on room air or home O2", "Creatinine and K stable", "GDMT started or planned", "Daily weights and action plan taught", "Follow-up within 2 weeks"]
+  },
+  {
+    "id": "afrvr",
+    "name": "Atrial Fibrillation and Flutter with RVR",
+    "aliases": ["afib", "af", "a fib", "atrial fibrillation", "atrial flutter", "rvr", "af with rvr"],
+    "source": "CCS/CHRS Atrial Fibrillation Guidelines 2020",
+    "last_reviewed": "2026-12",
+    "severity_branches": [
+      {
+        "label": "Hemodynamically stable",
+        "first_line": "Treat the trigger; metoprolol 25 mg PO BID and titrate, or diltiazem 30 mg PO QID if LVEF over 40%; anticoagulate by CHADS-65",
+        "allergy_alternatives": "Beta-blocker or calcium-channel blocker not suitable: digoxin, or amiodarone with anticoagulation reviewed",
+        "duration": "Rate target under 100 at rest; review anticoagulation at discharge"
+      },
+      {
+        "label": "Unstable",
+        "first_line": "Urgent synchronized cardioversion with sedation; anticoagulate as soon as safe",
+        "allergy_alternatives": "Amiodarone IV if cardioversion not possible or unsuccessful",
+        "duration": "Anticoagulation at least 4 weeks after cardioversion"
+      }
+    ],
+    "renal_notes": "Dose DOAC by CrCl, age and weight; reduce digoxin dose and follow levels",
+    "workup": ["12-lead ECG", "CBC, electrolytes, Mg, creatinine", "TSH", "Troponin if ischemia suspected", "Echocardiogram", "Look for sepsis, hypovolemia, PE, alcohol and withdrawal"],
+    "monitoring": ["Telemetry", "HR and BP", "K over 4 and Mg over 0.8", "Bleeding and hemoglobin on anticoagulant"],
+    "discharge_criteria": ["Resting HR under 100", "Hemodynamically stable off IV agents", "Anticoagulation decision documented", "Trigger addressed", "Follow-up arranged"]
+  },
+  {
+    "id": "vte",
+    "name": "Acute Venous Thromboembolism",
+    "aliases": ["vte", "dvt", "pe", "pulmonary embolism", "pulmonary embolus", "deep vein thrombosis", "deep venous thrombosis"],
+    "source": "Thrombosis Canada Clinical Guides; CHEST 2021",
+    "last_reviewed": "2026-12",
+    "severity_branches": [
+      {
+        "label": "Hemodynamically stable",
+        "first_line": "Apixaban 10 mg PO BID for 7 days then 5 mg BID, or rivaroxaban 15 mg PO BID for 21 days then 20 mg daily",
+        "allergy_alternatives": "DOAC not suitable: dalteparin 200 units/kg SC daily. History of HIT: fondaparinux and hematology advice",
+        "duration": "At least 3 months; consider indefinite if unprovoked or active cancer"
+      },
+      {
+        "label": "Massive or high-risk PE",
+        "first_line": "Unfractionated heparin infusion; systemic thrombolysis with alteplase 100 mg over 2 h if shock and no contraindication; ICU and PE response team",
+        "allergy_alternatives": "HIT: argatroban or bivalirudin with hematology advice",
+        "duration": "Transition to oral anticoagulant once stable"
+      }
+    ],
+    "renal_notes": "Check CrCl with actual weight; avoid apixaban and rivaroxaban below CrCl 15 to 30 without specialist advice; prefer unfractionated heparin if CrCl under 30",
+    "workup": ["CBC, platelets, creatinine", "INR and aPTT", "CTPA or V/Q, or leg Doppler", "Troponin, BNP and RV assessment if PE", "Bleeding risk review", "Age-appropriate cancer screening if unprovoked"],
+    "monitoring": ["HR, BP, SpO2 and RR", "Hemoglobin and platelets", "Signs of bleeding", "Creatinine"],
+    "discharge_criteria": ["Hemodynamically stable", "Low-risk PE score or RV function normal", "SpO2 at baseline", "No active bleeding", "Anticoagulant covered by drug plan and taught", "Duration and follow-up documented"]
+  },
+  {
+    "id": "aki",
+    "name": "Acute Kidney Injury",
+    "aliases": ["aki", "acute kidney injury", "acute renal failure", "arf", "acute on chronic kidney disease"],
+    "source": "KDIGO AKI 2012; Canadian Society of Nephrology commentary",
+    "last_reviewed": "2026-12",
+    "severity_branches": [
+      {
+        "label": "KDIGO stage 1 to 2",
+        "first_line": "Isotonic fluid 500 mL boluses if hypovolemic and reassess; hold NSAIDs, ACEi, ARB, diuretics, SGLT2 inhibitor and metformin; relieve obstruction",
+        "allergy_alternatives": "Not applicable",
+        "duration": "Until creatinine returns toward baseline; restart held medicines in stages"
+      },
+      {
+        "label": "Stage 3 or complications",
+        "first_line": "Nephrology consult; manage hyperkalemia; urgent dialysis for refractory acidosis, hyperkalemia or overload, uremic complications or dialyzable toxin",
+        "allergy_alternatives": "Not applicable",
+        "duration": "Daily reassessment of dialysis need"
+      }
+    ],
+    "renal_notes": "eGFR is unreliable while creatinine is changing; review every renally cleared drug and dose",
+    "workup": ["Creatinine against baseline", "Electrolytes, bicarbonate, urea, phosphate", "Urinalysis and microscopy", "Urine ACR or PCR", "Bladder scan", "Renal ultrasound", "CK if rhabdomyolysis possible", "Medication and contrast review"],
+    "monitoring": ["Creatinine and electrolytes daily", "Urine output and daily weight", "Volume status", "K and ECG if elevated"],
+    "discharge_criteria": ["Creatinine improving or stable", "K and bicarbonate acceptable", "Adequate intake and urine output", "Held medicines have a restart plan", "Repeat creatinine ordered within 1 week"]
+  },
+  {
+    "id": "delirium",
+    "name": "Delirium",
+    "aliases": ["delirium", "acute confusion", "acute confusional state", "hyperactive delirium", "hypoactive delirium"],
+    "source": "Canadian Coalition for Seniors' Mental Health delirium guideline; Island Health norms",
+    "last_reviewed": "2026-12",
+    "severity_branches": [
+      {
+        "label": "Without dangerous agitation",
+        "first_line": "Find and correct causes; reorient, glasses and hearing aids, mobilize, protect sleep, avoid restraints and catheters, involve family",
+        "allergy_alternatives": "Not applicable",
+        "duration": "Screen each shift until resolved"
+      },
+      {
+        "label": "Severe distress or safety risk",
+        "first_line": "Haloperidol 0.25 to 0.5 mg PO or SC, repeat cautiously, lowest dose",
+        "allergy_alternatives": "Parkinson disease or Lewy body dementia: quetiapine 12.5 mg PO instead. Alcohol or benzodiazepine withdrawal: use the withdrawal protocol",
+        "duration": "Review daily and stop as soon as settled"
+      }
+    ],
+    "renal_notes": "Review opioids, gabapentinoids, baclofen and antibiotics such as cefepime for renal accumulation",
+    "workup": ["CAM or 4AT", "Medication review including anticholinergics and sedatives", "Glucose, electrolytes, Ca, creatinine", "CBC and infection screen", "Urinary retention and constipation check", "Pain assessment", "TSH and B12", "CT head if focal signs, fall or anticoagulant"],
+    "monitoring": ["4AT or CAM daily", "Sleep, intake and bowel function", "QTc if on antipsychotic", "Falls risk"],
+    "discharge_criteria": ["Back to baseline or safe plan for persisting deficit", "Cause treated", "Antipsychotic stopped or taper plan", "Caregiver informed", "Safe supervision at home"]
+  },
+  {
+    "id": "ugib",
+    "name": "Upper Gastrointestinal Bleed",
+    "aliases": ["ugib", "upper gi bleed", "gi bleed", "gib", "upper gastrointestinal bleed", "upper gastrointestinal bleeding", "melena", "hematemesis", "variceal bleed"],
+    "source": "Canadian Association of Gastroenterology consensus; ACG 2021; Baveno VII",
+    "last_reviewed": "2026-12",
+    "severity_branches": [
+      {
+        "label": "Non-variceal",
+        "first_line": "Resuscitate; pantoprazole 80 mg IV then 8 mg/h; transfuse for Hb under 70, or under 80 with cardiac disease; endoscopy within 24 h",
+        "allergy_alternatives": "PPI allergy: discuss with GI",
+        "duration": "High-dose PPI 72 h after endoscopic therapy, then oral"
+      },
+      {
+        "label": "Suspected variceal or cirrhosis",
+        "first_line": "Octreotide 50 mcg IV then 50 mcg/h; ceftriaxone 1 g IV q24h; restrictive transfusion; urgent endoscopy within 12 h",
+        "allergy_alternatives": "Severe beta-lactam allergy: ciprofloxacin 400 mg IV q12h",
+        "duration": "Octreotide 2 to 5 days; antibiotic up to 7 days"
+      }
+    ],
+    "renal_notes": "Pantoprazole and octreotide need no adjustment; avoid NSAIDs and review anticoagulant dosing",
+    "workup": ["CBC q6h initially", "INR, electrolytes, urea, creatinine", "Group and screen", "Liver panel", "Glasgow-Blatchford score", "ECG if older or cardiac history", "H. pylori testing"],
+    "monitoring": ["HR, BP and orthostatics", "Hemoglobin trend", "Stool and emesis", "Mental status if cirrhosis"],
+    "discharge_criteria": ["Hemodynamically stable for 24 h", "Hemoglobin stable on two checks", "Diet tolerated", "PPI prescribed", "Anticoagulant and antiplatelet restart plan", "GI follow-up and repeat endoscopy arranged if needed"]
+  },
+  {
+    "id": "hyponatremia",
+    "name": "Hyponatremia",
+    "aliases": ["hyponatremia", "hyponatraemia", "low sodium", "siadh"],
+    "source": "European Clinical Practice Guideline on hyponatremia 2014; US expert panel 2013",
+    "last_reviewed": "2026-12",
+    "severity_branches": [
+      {
+        "label": "Mild or moderate symptoms",
+        "first_line": "Classify by volume status: isotonic saline if hypovolemic; fluid restriction if SIADH; diuresis if overloaded; stop thiazides and offending drugs",
+        "allergy_alternatives": "Not applicable",
+        "duration": "Correct no more than 8 mmol/L in 24 h"
+      },
+      {
+        "label": "Severe symptoms",
+        "first_line": "3% saline 150 mL IV over 20 min, repeat until Na up 5 mmol/L or symptoms improve; ICU or high-acuity bed",
+        "allergy_alternatives": "Not applicable",
+        "duration": "Limit 8 to 10 mmol/L in 24 h, 8 if high demyelination risk; desmopressin if overcorrecting"
+      }
+    ],
+    "renal_notes": "Impaired free water excretion with low eGFR; consult nephrology and avoid tolvaptan if anuric",
+    "workup": ["Serum osmolality", "Urine osmolality and urine sodium", "Glucose", "TSH and morning cortisol", "Electrolytes and creatinine", "Medication and intake review", "Volume assessment"],
+    "monitoring": ["Sodium q2h to q4h while correcting actively, then q6h to q12h", "Urine output", "Neurologic status", "K replacement counted toward correction"],
+    "discharge_criteria": ["Na stable and improving for 24 h, ideally 130 or more", "Symptoms resolved", "Cause identified and managed", "Fluid plan taught", "Repeat sodium ordered within 1 week"]
+  }
+]

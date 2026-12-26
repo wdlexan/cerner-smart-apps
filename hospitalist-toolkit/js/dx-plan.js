@@ -1,0 +1,224 @@
+/* Dx Plan logic (classic script, no DOM: window.DxPlan + module.exports). Data lives in ../data/guidelines.json.
+   Search, negation-aware diagnosis matching, allergy / eGFR checks, plain-text plan and de-identified OpenEvidence prompt.
+   Nothing here touches the network. Unverified decision support. */
+(function (root) {
+  "use strict";
+  var ON_KEY = "tk_dxplan_on", QUERY_KEY = "tk_dxplan_query";
+  var BADGE = "Suggested Plan - Clinician Review Required";
+  var CHIPS = ["CAP", "HAP", "AECOPD", "UTI", "Cellulitis", "ADHF", "AFib", "VTE"];
+
+  /* ---------- ON / OFF (default OFF); Assistant level Off (1) overrides ---------- */
+  function isOn() { try { return root.localStorage.getItem(ON_KEY) === "1"; } catch (e) { return false; } }
+  function setOn(v) { try { root.localStorage.setItem(ON_KEY, v ? "1" : "0"); } catch (e) {} }
+  function level() { try { var v = parseInt(root.localStorage.getItem("tk_assistant_level"), 10); return v === 1 || v === 3 ? v : 2; } catch (e) { return 2; } }
+  function active() { return isOn() && level() !== 1; }
+
+  /* ---------- search ---------- */
+  function norm(s) { return String(s == null ? "" : s).toLowerCase().replace(/[^a-z0-9%]+/g, " ").trim(); }
+  function branchText(g) { return (g.severity_branches || []).map(function (b) { return Object.keys(b).map(function (k) { return b[k]; }).join(" "); }).join(" "); }
+  function hay(g) { return " " + norm([g.id, g.name, (g.aliases || []).join(" "), g.source, (g.workup || []).join(" "), (g.monitoring || []).join(" "), (g.discharge_criteria || []).join(" "), branchText(g)].join(" ")); }
+  function score(g, q) {
+    var names = [g.id, g.name].concat(g.aliases || []).map(norm), h = hay(g), toks = q.split(" ");
+    if (!toks.every(function (t) { return h.indexOf(" " + t) >= 0; })) return 0;   // every word, matched at the start of a word
+    var s = 1;
+    if (names.indexOf(q) >= 0) s += 1000;
+    else if (names.some(function (n) { return n.indexOf(q) === 0; })) s += 500;
+    else if (names.some(function (n) { return (" " + n).indexOf(" " + q) >= 0; })) s += 250;
+    toks.forEach(function (t) { if (names.some(function (n) { return (" " + n).indexOf(" " + t) >= 0; })) s += 20; });
+    return s;
+  }
+  function search(list, query) {
+    var q = norm(query); if (!q) return (list || []).slice();
+    return (list || []).map(function (g, i) { return { g: g, s: score(g, q), i: i }; }).filter(function (x) { return x.s > 0; })
+      .sort(function (a, b) { return b.s - a.s || a.i - b.i; }).map(function (x) { return x.g; });
+  }
+
+  /* ---------- negation-aware matching of problem titles ---------- */
+  var PRE_NEG = /(?:^|[^a-z])(?:no evidence of|no signs? of|negative for|neg for|ruled out|rule out|r\/o|without|resolved|no|not|denies|denied|absence of|history of|hx of|h\/o|prior|previous|remote|family history of|stable|risk of|at risk for)\s+[^.;:\n]*$/i;
+  var POST_NEG = /^\s*(?:[,(\-–]\s*)?(?:(?:is|was|has been|now)\s+)?(?:ruled out|excluded|resolved|negative|unlikely|not (?:present|found|suspected|likely)|prophylaxis|ppx|precautions|prevention|screen(?:ing)?\b|risk\b|without (?:acute )?exacerbation|history\b)/i;
+  var UPPER_ONLY = { cap: 1, pe: 1, hap: 1, af: 1, vap: 1, arf: 1, gib: 1 };   // ordinary words or units in lower case
+  function clauses(text) {
+    return String(text || "").replace(/\b(resolved|ruled out|excluded|negative)\b\s*,/gi, "$1;")
+      .split(/[.;\n:!]+|\b(?:but|however|although|except)\b/i).filter(function (c) { return c && c.trim(); });
+  }
+  function aliasRx(a) { return new RegExp("(^|[^A-Za-z0-9])(" + a.trim().split(/[\s\-]+/).map(function (w) { return w.replace(/[.*+?^${}()|[\]\\\/]/g, "\\$&"); }).join("[\\s\\-]+") + ")(?![A-Za-z0-9])", "gi"); }
+  function hitsIn(clause, list, whole) {
+    var found = [];
+    list.forEach(function (g) {
+      (g.aliases || []).concat([g.name]).forEach(function (a) {
+        var re = aliasRx(a), m;
+        while ((m = re.exec(clause))) {
+          var s = m.index + m[1].length, e = s + m[2].length, k = a.toLowerCase();
+          if (UPPER_ONLY[k] && m[2] !== m[2].toUpperCase() && norm(whole) !== k) continue;
+          if (PRE_NEG.test(clause.slice(0, s)) || POST_NEG.test(clause.slice(e))) continue;
+          found.push({ id: g.id, s: s, e: e });
+        }
+      });
+    });
+    // "hospital acquired pneumonia" must not also count as plain "pneumonia": a match inside another guide's longer match is dropped
+    return found.filter(function (f) { return !found.some(function (o) { return o.id !== f.id && o.s <= f.s && o.e >= f.e && o.e - o.s > f.e - f.s; }); });
+  }
+  /* problems: [{ text, source }] -> [{ id, problem, source }] in guideline order */
+  function match(list, problems) {
+    var out = {};
+    (problems || []).forEach(function (p) {
+      clauses(p.text).forEach(function (c) {
+        hitsIn(c, list, p.text).forEach(function (h) {
+          var o = out[h.id] || (out[h.id] = { id: h.id, problem: String(p.text).trim(), source: p.source });
+          if (o.source !== p.source && o.source.indexOf(p.source) < 0) o.source += " + " + p.source;
+        });
+      });
+    });
+    return list.filter(function (g) { return out[g.id]; }).map(function (g) { return out[g.id]; });
+  }
+
+  /* ---------- problem lists ---------- */
+  function ccText(c) { return (c && (c.text || (c.coding || []).map(function (x) { return x.display; }).filter(Boolean)[0])) || ""; }
+  function statusCode(c) { return String((c && c.coding && c.coding[0] && c.coding[0].code) || (c && c.text) || (typeof c === "string" ? c : "")).toLowerCase(); }
+  function conditionsToProblems(conds) {
+    return (conds || []).filter(function (c) {
+      if (!c || c.resourceType !== "Condition" || c.abatementDateTime) return false;
+      var cs = statusCode(c.clinicalStatus), vs = statusCode(c.verificationStatus);
+      return !(cs && !/^(active|recurrence|relapse)$/.test(cs)) && !/refuted|entered-in-error/.test(vs);
+    }).map(function (c) { return { text: ccText(c.code), source: "chart" }; }).filter(function (p) { return p.text; });
+  }
+  function notebookProblems(p) {
+    return ((p && p.admission && p.admission.problems) || []).filter(function (x) { return x && x.text && x.status !== "Resolved"; })
+      .map(function (x) { return { text: x.text, source: "notebook" }; });
+  }
+  /* is the notebook patient the same person as the chart patient? */
+  function samePatient(nb, chartId, chartPatient) {
+    if (!nb) return false;
+    if (String(chartId) === "pdfpt-nb-" + nb.id || (nb.fhirPatientId && String(nb.fhirPatientId) === String(chartId))) return true;
+    var dig = function (x) { return String(x || "").replace(/\D/g, ""); };
+    var mine = [nb.mrn, nb.phn].map(dig).filter(function (x) { return x.length >= 5; });
+    return ((chartPatient && chartPatient.identifier) || []).some(function (i) { return mine.indexOf(dig(i.value)) >= 0; });
+  }
+
+  /* ---------- allergies ---------- */
+  var BETA = /penicill|amoxi|ampicillin|piperacillin|cloxacillin|amox[\s\-]?clav|clavulin|tazocin|pip[\s\-]?tazo|beta[\s\-]?lactam|cephalosporin|\bcef[a-z]+|\bceph[a-z]+|carbapenem|meropenem|ertapenem|imipenem|\bpcn\b/i;
+  var NKA = /^(?:no known(?: drug)? allerg\w*|nkda|nka|none(?: known)?|nil|no allerg\w*)\.?$/i;
+  function fhirAllergies(res) {
+    return (res || []).filter(function (a) {
+      if (!a || a.resourceType !== "AllergyIntolerance") return false;
+      return !/inactive|resolved/.test(statusCode(a.clinicalStatus)) && !/refuted|entered-in-error/.test(statusCode(a.verificationStatus));
+    }).map(function (a) { return ccText(a.code); }).filter(Boolean);
+  }
+  /* notebook fallback: the Allergies field, else the "Allergies:" section of the pasted admission note */
+  function notebookAllergies(p) {
+    var t = String((p && p.basics && p.basics.allergies) || "").trim();
+    if (!t) {
+      var ls = String((p && p.admission && p.admission.raw) || "").split(/\r?\n/);
+      for (var i = 0; i < ls.length && !t; i++) {
+        var m = /^\s*(?:#+\s*)?(?:drug )?allerg(?:y|ies)\b\s*[:\-]?\s*(.*)$/i.exec(ls[i]); if (!m) continue;
+        var got = [m[1].trim()];
+        for (var j = i + 1; j < ls.length && ls[j].trim() && !/:\s*$|^\s*[A-Z][A-Za-z ]{2,30}:/.test(ls[j]); j++) got.push(ls[j].trim());
+        t = got.filter(Boolean).join("; ");
+      }
+    }
+    return t.split(/[;,\n]+/).map(function (x) { return x.replace(/^[\s\-•*]+/, "").trim(); }).filter(Boolean);
+  }
+  /* o: { chart: [names] | null (not readable), notebook: [names] } */
+  function allergyCheck(o) {
+    var all = [], src = [];
+    if (o.chart && o.chart.length) { all = all.concat(o.chart); src.push("chart"); }
+    if (o.notebook && o.notebook.length) { all = all.concat(o.notebook); src.push("notebook"); }
+    var hits = all.filter(function (a) { return BETA.test(a) && !/\bno\b[^,;]*(?:penicill|beta)/i.test(a); });
+    hits = hits.filter(function (a, i) { return hits.map(function (x) { return x.toLowerCase(); }).indexOf(a.toLowerCase()) === i; });
+    var from = src.join(" + ");
+    if (hits.length) return { level: "warn", hits: hits, text: "Beta-lactam allergy recorded: " + hits.map(clean).join(", ") + ". Confirm the reaction before using a penicillin, cephalosporin or carbapenem." };
+    if (!all.length) return { level: "unknown", hits: [], text: "No allergy information found. Verify allergies before prescribing." };
+    if (all.every(function (a) { return NKA.test(a); })) return { level: "ok", hits: [], text: "No known drug allergies recorded in the " + from + "." };
+    return { level: "ok", hits: [], text: "No beta-lactam allergy found among the allergies in the " + from + "." };
+  }
+
+  /* ---------- eGFR ---------- */
+  var EGFR_LOINC = ["33914-3", "48642-3", "48643-1", "62238-1", "69405-9", "98979-8", "50044-7", "88293-6", "88294-4"];
+  var CR_LOINC = ["2160-0", "14682-9", "38483-4"];
+  function obsKind(o) {
+    var codes = ((o.code && o.code.coding) || []).map(function (c) { return c.code; }), n = ccText(o.code);
+    if (codes.some(function (c) { return EGFR_LOINC.indexOf(c) >= 0; }) || /\be-?gfr\b|glomerular filtration/i.test(n)) return "egfr";
+    if (codes.some(function (c) { return CR_LOINC.indexOf(c) >= 0; }) || (/^creatinine\b/i.test(n) && !/urine|clear|ratio|fluid/i.test(n))) return "cr";
+    return "";
+  }
+  function ckdEpi(crUmol, age, sex) {
+    if (!(crUmol > 0) || !(age >= 18) || !/^(m|f)/i.test(sex || "")) return null;
+    var f = /^f/i.test(sex), s = crUmol / 88.4 / (f ? 0.7 : 0.9);
+    return Math.round(142 * Math.pow(Math.min(s, 1), f ? -0.241 : -0.302) * Math.pow(Math.max(s, 1), -1.2) * Math.pow(0.9938, age) * (f ? 1.012 : 1));
+  }
+  function toUmol(v, u) { return /mg\s*\/\s*dl/i.test(u || "") ? v * 88.4 : v; }
+  function latestFromRows(rows, who) {   // rows: [{kind, v, unit, when}] -> newest eGFR / creatinine result
+    var sorted = rows.filter(function (r) { return r.kind && isFinite(r.v); }).sort(function (a, b) { return String(b.when).localeCompare(String(a.when)); });
+    var e = sorted.filter(function (r) { return r.kind === "egfr"; })[0], c = sorted.filter(function (r) { return r.kind === "cr"; })[0];
+    if (c && (!e || String(c.when).slice(0, 10) > String(e.when).slice(0, 10))) {   // a newer creatinine than the last eGFR
+      var calc = ckdEpi(toUmol(c.v, c.unit), who && who.age, who && who.sex);
+      if (calc != null) return { value: calc, how: "calculated from creatinine", when: c.when };
+    }
+    if (e) return { value: e.v, how: "eGFR", when: e.when };
+    return c ? { value: null, creatinine: Math.round(toUmol(c.v, c.unit)), when: c.when } : null;
+  }
+  function fhirRows(obs) {
+    return (obs || []).filter(function (o) { return o && o.resourceType === "Observation" && !/entered-in-error|cancelled/.test(o.status || "") && o.valueQuantity; })
+      .map(function (o) { return { kind: obsKind(o), v: Number(o.valueQuantity.value), unit: o.valueQuantity.unit || "", when: o.effectiveDateTime || o.issued || "" }; });
+  }
+  function notebookRows(p) {
+    var rows = ((p && p.labs) || []).map(function (l) {
+      var n = String((l && l.name) || "");
+      return { kind: /\be-?gfr\b|glomerular filtration/i.test(n) ? "egfr" : /^(?:creatinine|cr)\b/i.test(n) && !/urine|clear|ratio/i.test(n) ? "cr" : "", v: parseFloat(String(l && l.value).replace(/[<>\s]/g, "")), unit: (l && l.unit) || "", when: ((l && l.date) || "") + " " + ((l && l.time) || "") };
+    });
+    if (!rows.some(function (r) { return r.kind; })) {
+      var t = String((p && p.admission && p.admission.raw) || ""), m;
+      var re = /\begfr\b\s*[:=]?\s*(?:of|is|was)?\s*[<>]?\s*(\d{1,3})\b/gi; while ((m = re.exec(t))) rows.push({ kind: "egfr", v: +m[1], unit: "", when: "" });
+      if (rows.length && rows.some(function (r) { return r.kind === "egfr"; })) { var low = Math.min.apply(null, rows.filter(function (r) { return r.kind === "egfr"; }).map(function (r) { return r.v; })); rows = [{ kind: "egfr", v: low, unit: "", when: "" }]; }   // lowest value in the note
+    }
+    return rows;
+  }
+  /* chart first, pasted notebook values only when the chart has none */
+  function renal(o) {
+    var who = o.who || {}, r = latestFromRows(fhirRows(o.observations), who), src = "chart";
+    if (!r) { r = latestFromRows(notebookRows(o.notebook), who); src = "notebook"; }
+    if (!r) return { level: "unknown", value: null, text: "eGFR not available. Check renal function before dosing." };
+    var when = String(r.when || "").slice(0, 10), tail = " from " + src + (when.trim() ? ", " + when.trim() : "");
+    if (r.value == null) return { level: "unknown", value: null, text: "Creatinine " + r.creatinine + " umol/L" + tail + "; eGFR not available. Check renal function before dosing." };
+    return { level: r.value < 50 ? "warn" : "ok", value: r.value, text: "eGFR " + Math.round(r.value) + tail + (r.how === "eGFR" ? "" : ", " + r.how) + "." };
+  }
+
+  /* ---------- plain text ---------- */
+  function clean(s) {
+    return String(s == null ? "" : s).replace(/\*+/g, "").replace(/(^|\n)\s*treat(?:ment)?\s*:\s*/gi, "$1").replace(/\s*\(([^()]*)\)/g, function (m, i) { return /\d/.test(i) ? ", " + i : ""; }).replace(/[()]/g, "").replace(/[ \t]{2,}/g, " ").trim();
+  }
+  function bullets(a) { return (a || []).map(function (x) { return "- " + clean(x); }); }
+  function planText(g, checks) {
+    var out = [clean(g.name) + " - " + BADGE, ""];
+    if (checks) {
+      out.push("Safety checks");
+      out.push("- " + clean(checks.allergy.text), "- " + clean(checks.renal.text));
+      if (checks.renal.level === "warn") out.push("- Renal dosing: " + clean(g.renal_notes));
+      out.push("");
+    } else out.push("Allergies and renal function not checked. Verify before ordering.", "");
+    (g.severity_branches || []).forEach(function (b) {
+      out.push(clean(b.label), "- First line: " + clean(b.first_line), "- Allergy alternative: " + clean(b.allergy_alternatives), "- Duration: " + clean(b.duration), "");
+    });
+    out = out.concat("Workup", bullets(g.workup), "", "Monitoring", bullets(g.monitoring), "", "Discharge readiness", bullets(g.discharge_criteria), "", "Source: " + clean(g.source) + ". Reviewed " + g.last_reviewed + ".");
+    return out.join("\n");
+  }
+  /* De-identified question. Built only from the guideline name (or the typed search term, scrubbed) and coarse flags: no name, MRN, DOB or dates.
+     o: { term, age, eGFR, betaLactam, meta (identifiers to strip from a typed term) } */
+  function oePrompt(o) {
+    var term = String(o.term || ""), oe = root.HTOE || (typeof require === "function" ? require("./oe-handoff.js") : null);
+    if (oe && oe.scrubText) term = oe.scrubText(term, o.meta || {});
+    term = term.replace(/\[REDACTED\]/g, "").replace(/\b\d{5,}\b/g, "").replace(/\*+/g, "").replace(/\s{2,}/g, " ").trim();
+    var age = parseInt(o.age, 10), ctx = [];
+    var who = isFinite(age) && age >= 18 ? "an adult inpatient in their " + Math.min(90, Math.floor(age / 10) * 10) + "s" : "an adult inpatient";
+    if (typeof o.eGFR === "number" && isFinite(o.eGFR)) ctx.push("eGFR about " + Math.round(o.eGFR / 5) * 5);
+    if (o.betaLactam) ctx.push("a recorded beta-lactam allergy");
+    return "What is the current Canadian guideline-based inpatient management of " + (term || "[condition]") + " in " + who + (ctx.length ? " with " + ctx.join(" and ") : "") +
+      "? Please cover first-line therapy by severity, allergy alternatives, duration, renal dosing, monitoring and discharge readiness.";
+  }
+
+  var api = { ON_KEY: ON_KEY, QUERY_KEY: QUERY_KEY, BADGE: BADGE, CHIPS: CHIPS, isOn: isOn, setOn: setOn, level: level, active: active, norm: norm, search: search, match: match,
+    conditionsToProblems: conditionsToProblems, notebookProblems: notebookProblems, samePatient: samePatient, fhirAllergies: fhirAllergies, notebookAllergies: notebookAllergies,
+    allergyCheck: allergyCheck, renal: renal, ckdEpi: ckdEpi, clean: clean, planText: planText, oePrompt: oePrompt };
+  root.DxPlan = api;
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+})(typeof window !== "undefined" ? window : globalThis);

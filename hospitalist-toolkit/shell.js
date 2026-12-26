@@ -4,12 +4,13 @@
    A tab is only loaded the first time you open it, and stays loaded when you switch away. */
 
 // To add a tool: put its files in tools/<folder>/ and add a line here.
-const TOOL_V = "20261226e"; // bump this whenever a tool changes, so browsers do not show a stale cached tab
+const TOOL_V = "20261226f"; // bump this whenever a tool changes, so browsers do not show a stale cached tab
 const TOOLS = [
   { key: "today", label: "Today (what changed)", tags: "what changed daily trends vitals overnight summary", path: "tools/today/index.html" },
   { key: "plist", label: "Patient list (screenshot)", tags: "patient list screenshot excel spreadsheet rounding list census floor ward ocr", path: "tools/plist/index.html" },
   { key: "bedflow", label: "Discharge blockers & bed flow", tags: "discharge blocker bed flow barriers census rounding list escalation delay bed days alc hospital at home hah candidate afternoon 14:00 follow-up charge nurse flow coordinator", path: "tools/bedflow/index.html" },
   { key: "round", label: "Rounding notebook", tags: "rounding notebook daily notes handover handoff sign out to do pending tests antibiotic countdown watch for discharge summary follow-up admission summary paste", path: "tools/round/index.html", keepHeader: true }, // its header holds My week, Handover all, OneDrive and Settings
+  { key: "dxplan", label: "Dx Plan", tags: "dx plan diagnosis guidelines suggested plan order set cap hap pneumonia aecopd copd uti pyelonephritis cellulitis adhf heart failure afib atrial fibrillation vte dvt pe aki delirium ugib gi bleed hyponatremia openevidence", path: "tools/dxplan/index.html" },
   { key: "labs",  label: "Labs", tags: "lab results cbc lytes electrolytes chemistry blood work",                 path: "tools/labs/index.html" },
   { key: "crit",  label: "Critical labs → MRP", tags: "critical lab alert mrp teams page message",  path: "tools/critical/index.html" },
   { key: "notes", label: "Notes", tags: "notes documents progress note discharge summary compile",                path: "tools/notes/index.html" },
@@ -165,7 +166,7 @@ async function start(client) {
 // ---- Tool menus: a few pinned tools, then pull-down menus by topic (desktop). The phone keeps one scrolling row.
 // Every tool also has a (hidden) plain button in #tabs, so search results and links like #tabs button[data-k="…"] keep working.
 window.TK_TOOLS = TOOLS; // read by js/my-pearls-ui.js (tool picker + jump) from the tab frames
-const PINNED = ["today", "plist", "round"];
+const PINNED = ["today", "plist", "round", "dxplan"];
 const GROUPS = [
   { name: "Chart", keys: ["labs", "crit", "notes", "exam", "watch", "ai", "calc", "quiz", "mypearls"] },
   { name: "Heart & lung", keys: ["ecg", "acls", "acs", "chf", "as", "echo", "af", "ild", "pleural", "copd"] },
