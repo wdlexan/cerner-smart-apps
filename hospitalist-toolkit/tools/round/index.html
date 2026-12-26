@@ -5426,15 +5426,15 @@ function tsCtx(p){const ta=document.querySelector('[data-b="noteDraft.text"]');c
   const gcl=[];((p.admission&&p.admission.meds)||[]).forEach(m=>{if(m&&m.name)gcl.push(m.name);});((fd&&fd.meds)||[]).forEach(r=>{const cc=r&&r.medicationCodeableConcept;const n=cc&&(cc.text||((cc.coding||[])[0]||{}).display)||(r&&r.medicationReference&&r.medicationReference.display);if(n)gcl.push(n);});   // every med incl. held / stopped: a held steroid is itself a trigger
   return {labs,vitals:vit,abManual:(window.AcidBase&&AcidBase.loadManual())||null,text:note+'\n'+probs,pmhx:pm,meds:names,abx:(p.abx||[]).map(a=>a.drug),nms,gcHist:gcl.join('\n')+'\n'+pm+'\n'+((p.admission&&p.admission.raw)||'')};}
 /* ---- Suggestion switches: "Investigations" (Suggested tests & workup) and "Treatment" (Suggested treatments & orders). Two independent pill switches above the panels; global (not per patient), saved in localStorage
-   tk_suggest_investigations / tk_suggest_treatment ('0' = off, default on). Off = that panel is not computed or rendered; on = it is rendered again at once for the open patient. Manual "+ Note" / "+ Daily Note" buttons
+   tk_suggest_treatment ('0' = off, default on). "Investigations" is the Assistant "Suggested Tests & Workup" switch (js/assist-prefs.js, key suggestedTests: any level, not tied to Dx Plan Agent). Off = that panel is not computed or rendered; on = it is rendered again at once for the open patient. Manual "+ Note" / "+ Daily Note" buttons
    in the tool tabs, and notes / tests you typed yourself, are not touched. ---- */
-const SUG_KEY={inv:'tk_suggest_investigations',tx:'tk_suggest_treatment',interp:'tk_suggest_interpretation'};
-function sugOn(k){try{return localStorage.getItem(SUG_KEY[k])!=='0';}catch(e){return true;}}
-function sugSet(k,on){try{localStorage.setItem(SUG_KEY[k],on?'1':'0');}catch(e){}tsRefresh();}
+const SUG_KEY={tx:'tk_suggest_treatment',interp:'tk_suggest_interpretation'};
+function sugOn(k){if(k==='inv')return alHas('suggestedTests');try{return localStorage.getItem(SUG_KEY[k])!=='0';}catch(e){return true;}}
+function sugSet(k,on){if(k==='inv'){if(window.TKAssist){TKAssist.setFeature('suggestedTests',on);alSet();}return;}try{localStorage.setItem(SUG_KEY[k],on?'1':'0');}catch(e){}tsRefresh();}
 function sugBar(){const sw=(k,l,t)=>`<button type="button" role="switch" class="sugsw${sugOn(k)?' on':''}" aria-checked="${sugOn(k)}" title="${esc(t)}" onclick="sugSet('${k}',${!sugOn(k)})"><i></i>${l}</button>`;
   return `<div class="sugbar no-print">${sw('interp','Interpretation','Blood gas interpretation, step by step: on / off')}${sw('inv','Investigations','Auto-suggested tests & workup: on / off')}${sw('tx','Treatment','Auto-suggested treatments & orders: on / off')}</div>`;}
-function tsPanel(p){if(alLevel()<3){TS_CUR=[];TS_GRP=[];return pearlStrip(p);}   /* Assistant Off / Safety: no interpretation card, filter pills or suggested-tests panel; pearlStrip itself keeps only critical + warning at Safety */
-  if(!sugOn('inv')){TS_CUR=[];TS_GRP=[];}return interpCard(p)+sugBar()+(sugOn('inv')?tsPanelBody(p):'')+pearlStrip(p);}
+function tsPanel(p){const full=alLevel()===3,inv=sugOn('inv');   /* the suggested-tests panel follows its own switch at every level; the interpretation card and filter pills are Full only; pearlStrip keeps only critical + warning at Safety */
+  if(!inv){TS_CUR=[];TS_GRP=[];}return (full?interpCard(p)+sugBar():'')+(inv?tsPanelBody(p):'')+pearlStrip(p);}
 /* ---- "Interpretation, step by step" card above the Investigations / Treatment pills (same logic as the Acid-Base tab: tools/acidbase/rules.js, window.AcidBaseRules).
    Shown when a blood gas (pH + pCO2, HCO3 measured or calculated) is found: live Cerner Observations first, then the Labs list / box, today's note, daily notes and the admission note (TKLabHandoff.fromPatient).
    "+ Daily Note" appends ONE plain line (AcidBaseRules.summaryLine: no "Treat:" prefix, no parentheses) to today's note, the same line the Acid-Base tab sends. Switch: pill "Interpretation" (localStorage tk_suggest_interpretation). ---- */
@@ -6941,7 +6941,7 @@ async function mdlLoadTemplate(id){if(typeof alHas==='function'&&!alHas('templat
   if(first&&cur.indexOf(first)>=0)return;
   if(ta&&ta.isConnected){await tplInsert(id);return;}
   const b=await tplBodyFor(t,p);p.noteDraft=p.noteDraft||{date:todayStr(),text:'',course:''};const t0=(p.noteDraft.text||'').replace(/\s+$/,'');
-  p.noteDraft.text=(t0?t0+'\n\n':'')+'# '+tplLabel(t)+':\n'+b.body;save();toast('Added the '+tplLabel(t)+' template to today\u2019s note draft; its suggested workup is in Suggested tests & workup.');}
+  p.noteDraft.text=(t0?t0+'\n\n':'')+'# '+tplLabel(t)+':\n'+b.body;save();toast('Added the '+tplLabel(t)+' template to today\u2019s note draft'+(typeof sugOn==='function'&&sugOn('inv')?'; its suggested workup is in Suggested tests & workup.':'.'));}
 function mdlOpen(id){const l=window.HTModuleLinks&&HTModuleLinks.byId(id);if(!l)return;if(window.HTUsage)HTUsage.logSearchPick('mdl:'+id);
   if(l.tpl&&typeof mdlLoadTemplate==='function'){try{mdlLoadTemplate(l.tpl);}catch(e){console.error(e);}}
   if(l.action==='guideline'&&typeof openGuideline==='function'){openGuideline(l.arg);return;}   // the guideline drawer lives in this page

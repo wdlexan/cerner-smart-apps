@@ -24,7 +24,7 @@ ctx.p.admission.raw='';ctx.p.labs=[{name:'pH (venous)',value:'7.29',unit:'',date
 eq(/Respiratory acidosis/.test(ctx.interpCard(ctx.p)),true,'card from labs list');
 ctx.interpAdd();eq(ctx.app&&ctx.app[1],'Blood gas interpretation: Primary respiratory acidosis, acute-on-chronic compensation, pH 7.29, pCO2 64, HCO3 30.','+ Daily Note line');eq(ctx.app[2],'Blood gas interpretation:','replace prefix');
 // wiring
-eq(/sw\('interp','Interpretation'/.test(s)&&/return interpCard\(p\)\+sugBar\(\)/.test(s),true,'pill + card above the pill bar');
+eq(/sw\('interp','Interpretation'/.test(s)&&/return \(full\?interpCard\(p\)\+sugBar\(\)/.test(s),true,'pill + card above the pill bar');
 const ai=fs.readFileSync(__dirname+'/../tools/acidbase/app.js','utf8'),ih=fs.readFileSync(__dirname+'/../tools/acidbase/index.html','utf8'),sh=fs.readFileSync(__dirname+'/../shell.js','utf8');
 eq(/intDnBtn/.test(ih)&&/summaryLine\(L\.m\.v, L\.out\)/.test(ai)&&/HT_APPEND_DAILY_NOTE/.test(ai),true,'Acid-Base tab button posts the line');
 eq(/replacePrefix/.test(sh),true,'shell replaces the earlier line');

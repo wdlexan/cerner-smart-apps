@@ -5,7 +5,12 @@ assert.ok(/data-al="1"[^>]*>Off<[\s\S]*data-al="2"[^>]*>Safety<[\s\S]*data-al="3
 assert.ok(/l===1\?\[\]:l===3\?a:a\.filter\(x=>pearlSev\(x\)!=='info'\)/.test(s), "pearl gating");
 assert.ok(/on=alHas\('templates'\),m=on\?mAll:\[\]/.test(s), "template pills follow the Templates switch");
 assert.ok(/p\.pearlsOff\[id\]=dx\?pearlSig\(dx\):true/.test(s), "dismissal keeps trigger signature");
-assert.ok(/function tsPanel\(p\)\{if\(alLevel\(\)<3\)\{TS_CUR=\[\];TS_GRP=\[\];return pearlStrip\(p\);\}/.test(s), "tests panel / pills / interpretation only in Full");
+assert.ok(/return \(full\?interpCard\(p\)\+sugBar\(\):''\)\+\(inv\?tsPanelBody\(p\):''\)\+pearlStrip\(p\);/.test(s), "pills / interpretation only in Full; tests panel on its own switch");
+assert.ok(/if\(k==='inv'\)return alHas\('suggestedTests'\)/.test(s) && !/tk_suggest_investigations/.test(s), "one switch for suggested tests");
+{ const line = s.split("\n").find(l => l.startsWith("  if(!inv){TS_CUR=[]")), head = s.split("\n").find(l => l.startsWith("function tsPanel(p)"));
+  const run = (lvl, inv) => new Function("alLevel", "sugOn", "interpCard", "sugBar", "tsPanelBody", "pearlStrip", "let TS_CUR, TS_GRP; " + head + "\n" + line + " return tsPanel({});")(() => lvl, () => inv, () => "I ", () => "B ", () => "T ", () => "P");
+  assert.strictEqual(run(2, true), "T P", "Safety + switch on: tests only"); assert.strictEqual(run(2, false), "P");
+  assert.strictEqual(run(3, true), "I B T P"); assert.strictEqual(run(3, false), "I B P", "Full + switch off: no tests"); }
 assert.ok(/if\(!alHas\('templates'\)\)return h\.replace\('<div class="tplbar" id="tplbar">'/.test(s), "no Templates (n) header with Templates off");
 assert.ok(/acuBar=function\(p\)\{if\(alLevel\(\)===1\)return _acu\(p\);/.test(s), "24h Watch-Out hidden when Off");
 assert.ok(/aOff\?'Auto':'Auto \(suggested'/.test(s), "no suggested stability when Off");
