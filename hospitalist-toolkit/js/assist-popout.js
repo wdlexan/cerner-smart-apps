@@ -43,7 +43,7 @@
       out.warnings.push({ key: "pl:" + (x.id || x.title), kind: "Pearl", title: clean(x.title), sev: /high|critical/.test(sv) ? "high" : info ? "info" : "watch", detail: clean(x.pearl || x.detail), action: clean(x.action), line: warnLine(x.title, x.action || x.pearl) });
     });
     out.warnings.sort(function (a, b) { var r = { high: 0, watch: 1, info: 2 }; return r[a.sev] - r[b.sev]; });
-    if (level === 3) (src.tpls || []).forEach(function (x) { if (x && x.id) out.templates.push({ id: String(x.id), label: clean(x.title), src: clean(x.src) }); });
+    if (meta.templates == null ? level === 3 : meta.templates) (src.tpls || []).forEach(function (x) { if (x && x.id) out.templates.push({ id: String(x.id), label: clean(x.title), src: clean(x.src) }); });
     out.empty = !out.warnings.length && !out.templates.length;
     return out;
   }
@@ -181,7 +181,7 @@
       $("mode").textContent = "Assistant: " + (s.level === 1 ? "Off" : s.level === 2 ? "Safety Only" : "Full");
       if (!s.on) { st.textContent = "Warnings & Templates is off."; return; }
       if (s.empty || !s.pid) { st.textContent = s.level === 1 ? "Assistant is Off: no warnings, suggestions or templates." : s.pid ? "Nothing to flag for this patient." : "Open a patient in the notebook."; return; }
-      st.textContent = s.level === 2 ? "Safety Only: warnings, no template suggestions." : "Full: warnings and suggested templates.";
+      st.textContent = s.templates.length ? "Warnings and suggested templates." : s.level === 2 ? "Safety Only: warnings, no template suggestions." : "Full: warnings and suggested templates.";
       var hasW = Array.isArray(s.watch), wk = hasW ? s.watch : [], warns = hasW ? s.warnings.filter(function (w) { return String(w.key).indexOf("dw:") !== 0; }) : s.warnings;   // the Watch-Out stack replaces the plain Decline Watch cards
       var cssEl = $("dwCss"); if (cssEl && s.css && cssEl.textContent !== s.css) cssEl.textContent = s.css;
       var items = wk.map(function (w) { return { key: w.key, sec: "dw:banner", red: w.sev === "high" }; }).concat(warns.map(function (w) { return { key: w.key, sec: "sec:warn", red: w.sev === "high" }; })).concat(s.templates.map(function (t) { return { key: "tpl:" + t.id, sec: "sec:tpl", red: !!t.urgent }; }));
