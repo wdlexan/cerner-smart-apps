@@ -5337,7 +5337,7 @@ window.copdApply=function(id,payload,inputs){const p=S.patients.find(x=>x.id===i
   toast('Synced COPD plan to Rounding Notebook');const t=document.getElementById('toast');if(t){t.style.background='#1d6b3a';t.style.color='#fff';clearTimeout(window.__copdT);window.__copdT=setTimeout(()=>{t.style.background='';t.style.color='';},2700);}return true;};
 window.copdPlanApply=function(id,one){const p=S.patients.find(x=>x.id===id);if(!p||!window.CopdPlan)return false;CopdPlan.applyLine(p,one);save();if(!S.view)renderMain();return true;};
 /* ---- Dx Plan tab checkboxes -> Problem List plan (Day 1) or today's Daily note (Day 2+), tests also to Tests to review (logic: ../../js/dx-plan.js setItem; the tab calls window.dxPlanApply). ---- */
-window.dxPlanApply=function(id,op){const p=S.patients.find(x=>x.id===id);if(!p||!window.DxPlan)return false;const r=DxPlan.setItem(p,op,todayStr());if(r==='blocked')return false;if(r){save();if(!S.view)renderMain();}return true;};
+window.dxPlanApply=function(id,op){const p=S.patients.find(x=>x.id===id);if(!p||!window.DxPlan)return false;const r=DxPlan.setItem(p,op,todayStr());if(r==='blocked')return false;if(r){(p.admission.meds||[]).forEach(m=>{if(m.source==='dx-plan'&&!(m.cls||[]).length)m.cls=medClass(m.name);});save();renderSide();if(!S.view)renderMain();}return true;};
 /* ---- Toolkit tabs -> today's Daily note (js/nb-bridge.js insertPlan; tabs call window.nbPlanApply through the notebook frame). Plain bullets under the matching "# Problem:" heading; lines already in the note are skipped. ---- */
 window.nbPlanApply=function(id,spec){const p=S.patients.find(x=>x.id===id);if(!p||!window.NBBridge)return {ok:false,added:[],skipped:[],reason:'Notebook patient not found.'};
   p.noteDraft=p.noteDraft||{date:todayStr(),text:'',course:''};if(p.noteDraft.editId)return {ok:false,added:[],skipped:[],reason:'A saved note is open for editing in the notebook. Save or cancel it first.'};
@@ -7641,8 +7641,8 @@ let t=0;document.addEventListener('input',e=>{const x=e.target;if(x&&x.dataset&&
 </script>
 <script src="../../js/gdmt-checker.js?v=20261225b"></script>
 <script src="../../js/dx-comparator.js?v=20261225b"></script>
-<script src="../../js/dx-plan.js?v=20261227d"></script>
-<script src="../../js/dx-plan-popout.js?v=20261227d"></script>
-<script src="../../js/dx-plan-links.js?v=20261227d"></script>
+<script src="../../js/dx-plan.js?v=20261227g"></script>
+<script src="../../js/dx-plan-popout.js?v=20261227g"></script>
+<script src="../../js/dx-plan-links.js?v=20261227g"></script>
 </body>
 </html>
