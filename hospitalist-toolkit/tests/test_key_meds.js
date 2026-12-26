@@ -42,7 +42,7 @@ eq(/<button/.test(ctx.keyMedStar(hm,med('furosemide',{prn:true}),2,new Set())),t
 eq(/<td class="mkc">\$\{keyMedStar\(p,m,i,kmShown\)\}<\/td>/.test(s),true,'star left of each row');
 eq(/<td class="lmed">\$\{keyMedPills\(p\)\|\|/.test(s)&&/<th>Key Meds<\/th>/.test(s),true,'Key Meds column');
 eq(/keyMeds:pinnedMeds\(p\)\.map\(keyMedText\)/.test(s),true,'handover facts');
-eq(/if\(typeof m\.isKeyMed==='boolean'\)return;const k=old\.find/.test(s),true,'pins and hides survive re-summarize');
+eq([/medImportPending\(p,r\.meds\)/.test(s),/p\.admission\.meds=r\.meds/.test(s)],[true,false],'pins and hides survive re-summarize: the list is never replaced');
 // handover
 const E=require('../js/eow-handover.js');const base={name:'T',problems:[],abx:[],anticoag:['apixaban 5 mg BID'],vte:'',lines:[],keyMeds:['Apixaban 5 mg BID','Ceftriaxone 2 g IV']};
 const out=E.format?E.format(base,{}):'';eq(/- Key meds pinned: Apixaban 5 mg BID; Ceftriaxone 2 g IV/.test(out),true,'handover line');
