@@ -1,5 +1,5 @@
 /* Inline "Dx Plan" links beside matched problems on the Rounding notebook's Problems tab. Shown only while the Assistant "Dx Plan Agent" switch is on.
-   Needs js/dx-plan.js. Clicking one opens the Dx Plan tab with that guideline searched. */
+   Needs js/dx-plan.js. Clicking one opens the Dx Plan pop-out window (js/dx-plan-popout.js) with that guideline searched. */
 (function () {
   "use strict";
   var DP = window.DxPlan, list = null, timer = 0;
@@ -18,9 +18,9 @@
         var g = list.filter(function (x) { return x.id === h.id; })[0], b = document.createElement("button");
         b.type = "button"; b.className = "sm dxplink no-print"; b.textContent = "Dx Plan: " + g.aliases[0].toUpperCase(); b.title = "Open the suggested plan for " + g.name;
         b.onclick = function () {
-          try { localStorage.setItem(DP.QUERY_KEY, g.name); } catch (e) {}
-          if (window.parent !== window) window.parent.postMessage({ type: "HT_OPEN_MODULE_LINK", tool: "dxplan" }, location.origin);
-          else location.href = "../dxplan/index.html";
+          var S = null; try { S = JSON.parse(localStorage.getItem("rounding-notebook-v1")); } catch (e) {}
+          var pid = (typeof curP === "function" && curP() && curP().id) || (S && S.cur) || "";   // a problems pop-out shows its own patient
+          window.DxPop.open({ base: "../../", q: g.name, pid: pid });
         };
         row.appendChild(b);
       });

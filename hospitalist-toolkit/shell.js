@@ -4,7 +4,7 @@
    A tab is only loaded the first time you open it, and stays loaded when you switch away. */
 
 // To add a tool: put its files in tools/<folder>/ and add a line here.
-const TOOL_V = "20261226k"; // bump this whenever a tool changes, so browsers do not show a stale cached tab
+const TOOL_V = "20261226l"; // bump this whenever a tool changes, so browsers do not show a stale cached tab
 const TOOLS = [
   { key: "today", label: "Today (what changed)", tags: "what changed daily trends vitals overnight summary", path: "tools/today/index.html" },
   { key: "plist", label: "Patient list (screenshot)", tags: "patient list screenshot excel spreadsheet rounding list census floor ward ocr", path: "tools/plist/index.html" },
@@ -178,10 +178,15 @@ const GROUPS = [
   { name: "Safety", keys: ["det", "ddi", "supp", "deprx", "meds", "opioid", "withdrawal", "pain", "risk", "wound", "cw", "dx"] },
   { name: "Admit & discharge", keys: ["bedflow", "ed", "hah", "hip", "consult", "mobility", "discharge", "transition", "dcclinic", "handouts", "forms"] }];
 const short = (label) => label.replace(/\s*\(.*?\)\s*/g, " ").trim();
+// A click on the Dx Plan tab opens its own half-width window and leaves the current tab showing (not on the iPhone pocket app, which has no windows).
+function pick(key) {
+  if (key === "dxplan" && !POCKET && window.DxPop) window.DxPop.open({ base: "" });
+  else show(key);
+}
 function buildNav() {
   const nav = $("tabs"), have = new Set(TOOLS.map((t) => t.key)), lab = (k) => (TOOLS.find((t) => t.key === k) || {}).label || k;
   const flat = TOOLS.map((t) => `<button data-k="${t.key}">${esc(t.label)}</button>`).join("");
-  if (POCKET) { nav.innerHTML = flat; nav.querySelectorAll("button[data-k]").forEach((b) => (b.onclick = () => show(b.dataset.k))); return; }
+  if (POCKET) { nav.innerHTML = flat; nav.querySelectorAll("button[data-k]").forEach((b) => (b.onclick = () => pick(b.dataset.k))); return; }
   const used = new Set(PINNED.concat(GROUPS.flatMap((g) => g.keys)));
   const groups = GROUPS.map((g) => ({ name: g.name, keys: g.keys.filter((k) => have.has(k)) })).concat([{ name: "More", keys: TOOLS.map((t) => t.key).filter((k) => !used.has(k)) }]).filter((g) => g.keys.length);
   nav.classList.add("menus-on");
@@ -189,7 +194,7 @@ function buildNav() {
   nav.innerHTML = `<span class="menus">${PINNED.filter((k) => have.has(k)).map((k) => `<button data-k="${k}" title="${esc(lab(k))}">${esc(PIN_LABEL[k] || lab(k))}</button>`).join("")}` +
     groups.map((g, i) => `<button class="gbtn" data-g="${i}" aria-haspopup="menu" aria-expanded="false">${esc(g.name)} <span class="caret">▾</span><span class="gcur"></span></button>`).join("") +
     `</span><span class="flat">${flat}</span>`;
-  nav.querySelectorAll("button[data-k]").forEach((b) => (b.onclick = () => show(b.dataset.k)));
+  nav.querySelectorAll("button[data-k]").forEach((b) => (b.onclick = () => pick(b.dataset.k)));
   let menu = document.getElementById("gmenu");
   if (!menu) { menu = document.createElement("div"); menu.id = "gmenu"; menu.setAttribute("role", "menu"); menu.hidden = true; document.body.appendChild(menu); }
   let openBtn = null;
@@ -198,7 +203,7 @@ function buildNav() {
     if (openBtn === btn) { close(); return; }
     close(); const g = groups[+btn.dataset.g]; openBtn = btn; btn.setAttribute("aria-expanded", "true"); btn.classList.add("open");
     menu.innerHTML = g.keys.map((k) => `<button role="menuitem" data-k="${k}" class="${k === window.__tkTab ? "on" : ""}">${esc(lab(k))}</button>`).join("");
-    menu.querySelectorAll("button").forEach((b) => (b.onclick = () => { close(); show(b.dataset.k); }));
+    menu.querySelectorAll("button").forEach((b) => (b.onclick = () => { close(); pick(b.dataset.k); }));
     const r = btn.getBoundingClientRect(); menu.hidden = false;
     menu.style.top = Math.round(r.bottom + 2) + "px"; menu.style.left = Math.round(Math.min(r.left, window.innerWidth - menu.offsetWidth - 8)) + "px";
     (menu.querySelector("button.on") || menu.querySelector("button")).focus();
