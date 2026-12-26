@@ -43,11 +43,13 @@
       if ((m = t.match(HEAD_MEDS)) && (m[2] !== undefined) && (t.length < 80 || m[2])) {
         close();
         const head = m[1], home = /home|pre-?\s?admission|prior|outpatient|bpmh|usual/i.test(head), inpt = /inpatient|current|admission(?!\s+(?:med|note))|scheduled|regular/i.test(head) && !home;
-        cur = { head: clean(head), group: inpt ? "Inpatient" : "Home", sub: "", lines: [] };
+        /* section = what the heading clearly says; "" (Medications, Current medications, Active…) means the user has to choose */
+        const section = home ? "home" : /inpatient|scheduled/i.test(head) ? "inpatient" : "";
+        cur = { head: clean(head), group: inpt ? "Inpatient" : "Home", section, sub: "", lines: [] };
         if (clean(m[2])) cur.lines.push({ text: m[2], sub: "" });
         blank = 0; return;
       }
-      if (HEAD_ACTIVE.test(t)) { close(); cur = { head: "Active", group: "Home", sub: "", lines: [] }; return; }
+      if (HEAD_ACTIVE.test(t)) { close(); cur = { head: "Active", group: "Home", section: "", sub: "", lines: [] }; return; }
       if (cur) { blank = 0; cur.lines.push({ text: ln, sub: cur.sub }); return; }
       loose.push(ln);
     });
@@ -94,14 +96,15 @@
       const lineSt = MX.statusOf(t) || l.sub || "";
       (deps.parseMeds ? deps.parseMeds(t) : []).forEach((r) => {
         if (!r || !r.name) return;
-        rows.push(Object.assign({}, r, { group: b.group, status: lineSt || "active", mode: "block", line: t, block: b.head }));
+        rows.push(Object.assign({}, r, { group: b.group, section: b.section, status: lineSt || "active", mode: "block", line: t, block: b.head }));
       });
     }));
-    MX.inline(loose.join("\n"), deps).forEach((r) => rows.push(Object.assign(r, { group: "Home" })));
-    /* dedupe inside the parse: same drug keys + strength */
-    const seen = new Set(), out = [];
+    MX.inline(loose.join("\n"), deps).forEach((r) => rows.push(Object.assign(r, { group: "Home", section: "" })));
+    /* dedupe inside the parse: same drug keys + strength. A drug listed under both a Home and an Inpatient heading is kept once on each;
+       an unlabelled mention of a drug that a labelled list already has is dropped. */
+    const seen = new Set(), out = [], labelled = new Set(rows.filter((r) => r.section).map((r) => MX.rowKey(r, deps)));
     rows.forEach((r) => {
-      const k = MX.rowKey(r, deps); if (seen.has(k)) return; seen.add(k);
+      const base = MX.rowKey(r, deps), k = base + "|" + r.section; if (seen.has(k) || (!r.section && labelled.has(base))) return; seen.add(k);
       r.dc = MX.dcFor(r.status); r.source = MX.SOURCE; r.name = clean(r.name); r.dose = clean(r.dose); r.freq = clean(r.freq); r.route = clean(r.route);
       out.push(r);
     });
