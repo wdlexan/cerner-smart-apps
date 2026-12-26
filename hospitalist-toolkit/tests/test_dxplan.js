@@ -60,22 +60,45 @@ G.forEach((g) => {
   g.severity_branches.forEach((b) => ok(b.first_line_options.length && (!("allergy_safe_options" in b) || b.allergy_safe_options.length), g.id + " option lists, none empty"));
   ok(!/\*|Treat:/.test(JSON.stringify(g)), g.id + " data is plain text");
 });
-const cap = G.find((g) => g.id === "cap"), aki = G.find((g) => g.id === "aki"), CXR = "Repeat CXR in 6 weeks to confirm resolution";
-const pt = { pending: [{ test: "blood cultures X2", status: "Pending" }], tasks: [{ text: "call family", done: false }] };
-const op = (kind, item, on, g) => DP.setItem(pt, { g: g || cap, kind, item, on, betaLactam: true, eGFR: 38 }, "2026-12-26");
-ok(cap.follow_up_tests.includes(CXR) && cap.severity_branches[0].allergy_safe_options.some((x) => /^Levofloxacin/.test(x)), "CAP options");
-ok(op("test", CXR, true) === "added" && op("test", CXR, true) === "" && pt.pending.filter((x) => x.test === CXR).length === 1, "added once");
-ok(pt.pending[1].source === "dx-plan" && pt.pending[1].guidelineId === "cap" && DP.itemState(pt, cap, "test", CXR) === "own", "tagged");
-ok(DP.itemState(pt, cap, "test", "Blood cultures x2") === "listed" && op("test", "Blood cultures x2", true) === "" && op("test", "Blood cultures x2", false) === "" && pt.pending.length === 2, "typed by hand: pre-checked, kept");
-ok(op("test", CXR, false) === "removed" && pt.pending.length === 1, "removed cleanly");
-op("test", "CBC", true); ok(DP.itemState(pt, aki, "test", "CBC") === "listed" && op("test", "CBC", false, aki) === "", "another card cannot remove it");
-pt.pending[1].result = "WBC 14"; ok(op("test", "CBC", false) === "" && pt.pending.length === 2, "a resulted test is kept");
-const levo = cap.severity_branches[0].allergy_safe_options[0];
-ok(op("therapy", levo, true) === "added" && pt.tasks[1].text === "CAP plan: " + levo + "; eGFR 38, confirm renal dose" && op("therapy", levo, true) === "", "therapy to-do: " + pt.tasks[1].text);
-const cef = cap.severity_branches[0].first_line_options[0]; op("therapy", cef, true);
-ok(/beta-lactam allergy recorded/.test(pt.tasks[2].text), "beta-lactam flagged");
-ok(op("therapy", levo, false) === "removed" && pt.tasks.map((t) => t.text)[0] === "call family" && pt.tasks.length === 2, "only its own to-do removed");
-pt.tasks[1].text += " edited"; ok(op("therapy", cef, false) === "" && pt.tasks.length === 2, "edited entry is left alone");
+const cap = G.find((g) => g.id === "cap"), aki = G.find((g) => g.id === "aki"), CXR = "Repeat CXR in 6 weeks to confirm resolution", TODAY = "2026-12-26";
+const levo = cap.severity_branches[0].allergy_safe_options[0], cef = cap.severity_branches[0].first_line_options[0];
+const mk = (admitDate, notes, problems) => ({ admitDate, notes: notes || [], pending: [], tasks: [], admission: { problems: problems || [{ text: "Community-acquired pneumonia", status: "Active", plan: "Admit to medicine" }] }, noteDraft: { date: "", text: "", course: "" } });
+const tick = (p, kind, item, on, g) => DP.setItem(p, { g: ((x) => ({ id: x.id, aliases: x.aliases }))(g || cap), kind, item, on, betaLactam: true, eGFR: 38 }, TODAY);
+const plain = (p) => !/\*|Treat:/.test(JSON.stringify(p));
+ok(DP.routeLabel(mk(TODAY), TODAY) === "Routing to: Problem List Plan (Day 1)", "day 1 pill");
+ok(DP.route(mk("2026-12-24"), TODAY).day1 && /hospital day 3/.test(DP.routeLabel(mk("2026-12-24"), TODAY)), "no earlier note counts as day 1");
+ok(DP.routeLabel(mk("2026-12-24", [{ date: "2026-12-25", text: "x" }]), TODAY) === "Routing to: Daily Note (Day 3)", "day 3 pill");
+
+/* Day 1 */
+let p = mk(TODAY);
+ok(tick(p, "therapy", levo, true) === "added" && tick(p, "test", CXR, true) === "added", "day 1 ticks");
+ok(p.admission.problems.length === 1 && p.admission.problems[0].plan === "Admit to medicine; " + levo + ", eGFR 38, confirm renal dose; " + CXR, "under CAP: " + p.admission.problems[0].plan);
+ok(p.pending.length === 1 && p.pending[0].target === "problem-list" && p.dxPlan.every((r) => r.source === "dx-plan" && r.guidelineId === "cap" && r.target === "problem-list") && !p.noteDraft.text && !p.tasks.length, "tagged, note untouched");
+ok(tick(p, "test", CXR, true) === "" && tick(p, "therapy", levo, true) === "" && p.pending.length === 1 && DP.itemState(p, cap, "therapy", levo) === "own" && plain(p), "no duplicates");
+p.admission.problems[0].plan += "; typed by hand";
+ok(tick(p, "therapy", levo, false) === "removed" && tick(p, "test", CXR, false) === "removed" && p.admission.problems[0].plan === "Admit to medicine; typed by hand" && !p.pending.length && !p.dxPlan.length, "removed cleanly: " + p.admission.problems[0].plan);
+
+/* Day 1, no matching problem: a General plan entry, removed again with its last tick */
+p = mk(TODAY, [], []); tick(p, "therapy", cef, true);
+ok(p.admission.problems[0].text === "General plan" && /^CAP: Ceftriaxone .*beta-lactam allergy recorded/.test(p.admission.problems[0].plan), "general plan");
+tick(p, "therapy", cef, false); ok(!p.admission.problems.length, "general plan removed");
+
+/* Day 2+ */
+p = mk("2026-12-24", [{ date: "2026-12-25", text: "# CAP: improving" }]);
+p.noteDraft = { date: TODAY, text: "Seen on rounds.\n# CAP:\n- sats better\n\n# HTN:\n- hold", course: "" };
+const before = p.noteDraft.text;
+ok(tick(p, "therapy", levo, true) === "added" && tick(p, "test", CXR, true) === "added", "day 3 ticks");
+ok(p.admission.problems[0].plan === "Admit to medicine", "admission plan untouched");
+ok(p.noteDraft.text === "Seen on rounds.\n# CAP:\n- sats better\n- " + levo + ", eGFR 38, confirm renal dose\n- " + CXR + "\n\n# HTN:\n- hold", "under the CAP heading: " + p.noteDraft.text);
+ok(p.pending.length === 1 && p.pending[0].target === "daily-note" && plain(p), "also in tests to review");
+tick(p, "therapy", levo, false); tick(p, "test", CXR, false);
+ok(p.noteDraft.text === before && !p.pending.length, "removed cleanly: " + JSON.stringify(p.noteDraft.text));
+p.noteDraft.text = ""; tick(p, "test", "CBC and differential", true);
+ok(p.noteDraft.text === "# Community-acquired pneumonia:\n- CBC and differential", "new heading"); tick(p, "test", "CBC and differential", false); ok(p.noteDraft.text === "", "heading removed with it");
+p.pending = [{ test: "CXR", status: "Pending" }]; ok(DP.itemState(p, cap, "test", "CXR") === "listed" && tick(p, "test", "CXR", true) === "" && tick(p, "test", "CXR", false) === "" && p.pending.length === 1, "typed by hand: locked");
+tick(p, "test", CXR, true); p.pending[1].result = "clear"; ok(tick(p, "test", CXR, false) === "" && p.noteDraft.text.includes(CXR), "a resulted test is kept");
+tick(p, "therapy", levo, true); p.noteDraft.text = p.noteDraft.text.replace("confirm renal dose", "dose checked"); ok(DP.itemState(p, cap, "therapy", levo) === "listed" && tick(p, "therapy", levo, false) === "", "edited line is left alone");
+p.noteDraft.editId = "n1"; ok(tick(p, "test", "Sputum culture", true) === "blocked", "not written into a saved note being edited");
 
 /* rows still appear from an older file without the structured lists */
 G.forEach((g) => {

@@ -47,7 +47,7 @@
   function hitsIn(clause, list, whole) {
     var found = [];
     list.forEach(function (g) {
-      (g.aliases || []).concat([g.name]).forEach(function (a) {
+      (g.aliases || []).concat([g.name]).filter(Boolean).forEach(function (a) {
         var re = aliasRx(a), m;
         while ((m = re.exec(clause))) {
           var s = m.index + m[1].length, e = s + m[2].length, k = a.toLowerCase();
@@ -185,47 +185,130 @@
     return { level: r.value < 50 ? "warn" : "ok", value: r.value, text: "eGFR " + Math.round(r.value) + tail + (r.how === "eGFR" ? "" : ", " + r.how) + "." };
   }
 
-  /* ---------- checkboxes -> Rounding notebook lists ----------
-     Tests go to p.pending (Tests to review), antibiotics / therapy to p.tasks (To-do). An entry made here carries source "dx-plan", guidelineId and dxKey;
-     only such an entry, still unedited and not yet acted on, is ever removed by unticking. */
-  var DRUG = /\d\s*(?:mg|mcg|g|units)\b/i;
+  /* ---------- checkboxes -> Rounding notebook ----------
+     Every ticked item is written into a plan: on Day 1 the matching problem's Plan on the Problem List, from Day 2 today's Daily note. Tests also go to p.pending (Tests to review).
+     What a tick wrote is remembered in p.dxPlan [{source:"dx-plan", guidelineId, dxKey, target:"problem-list"|"daily-note", line, ...}], so unticking removes only that,
+     and only while the line is still exactly as written and nothing has been done with it. */
+  var DRUG = /\d\s*(?:mg|mcg|g|units)\b/i, GENERAL = "General plan";
   function planLabel(g) { return String((g.aliases && g.aliases[0]) || g.id).toUpperCase(); }
   function betaDrug(item) { return BETA.test(String(item).split(",")[0]); }   // the drug itself, not words such as "for beta-lactam allergy"
-  function listOf(p, kind) { return (p && (kind === "test" ? p.pending : p.tasks)) || []; }
-  function textOf(e, kind) { return String((e && (kind === "test" ? e.test : e.text)) || ""); }
-  function isOwn(e, g, kind, key) { return !!e && e.source === "dx-plan" && e.guidelineId === g.id && e.dxKey === key && norm(textOf(e, kind)) === e.dxText; }
-  function untouched(e, kind) { return kind === "test" ? (!e.status || e.status === "Pending") && !e.result : !e.done; }
+  function dayNo(d) { var a = String(d || "").split("-").map(Number); return a[0] && a[1] && a[2] ? Date.UTC(a[0], a[1] - 1, a[2]) / 864e5 : null; }
+  /* Day 1: hospital day 1, or no daily note saved before today. -> { day1, day: hospital day or null, target } */
+  function route(p, today) {
+    var a = dayNo(p && p.admitDate), t = dayNo(today), day = a == null || t == null ? null : t - a + 1;
+    var prior = ((p && p.notes) || []).some(function (n) { return n && n.date && n.date < today; });
+    var day1 = (day != null && day <= 1) || !prior;
+    return { day1: day1, day: day, target: day1 ? "problem-list" : "daily-note" };
+  }
+  function routeLabel(p, today) {
+    var r = route(p, today);
+    if (!r.day1) return "Routing to: Daily Note (Day " + (r.day == null ? "2+" : r.day) + ")";
+    return "Routing to: Problem List Plan (Day 1" + (r.day > 1 ? ", no earlier daily note yet; hospital day " + r.day : "") + ")";
+  }
+  function problemsOf(p) { return (p && p.admission && p.admission.problems) || []; }
+  function fits(g, text) { return match([g], [{ text: String(text || "").replace(/^\s*#+\s*/, "").replace(/:.*$/, ""), source: "x" }]).length > 0; }
+  function findProblem(p, g) { return problemsOf(p).filter(function (x) { return x && x.status !== "Resolved" && fits(g, x.text); })[0] || null; }
+  function segments(s) { return String(s || "").split(/[;\n]+/); }
+  var bare = function (l) { return String(l).replace(/^\s*[-*\u2022]\s*/, "").trim(); };
+  function draftLines(p) { return String((p && p.noteDraft && p.noteDraft.text) || "").split("\n"); }
+  function records(p, g, key) { return ((p && p.dxPlan) || []).filter(function (r) { return r.guidelineId === g.id && r.dxKey === key; }); }
+  /* is the written line still there, untouched? */
+  function present(p, r) {
+    if (r.target === "daily-note") return draftLines(p).some(function (l) { return bare(l) === r.line; });
+    return problemsOf(p).some(function (x) { return segments(x.plan).some(function (s) { return s.trim() === r.line; }); });
+  }
+  function ownEntry(e, g, key, field) { return !!e && e.source === "dx-plan" && e.guidelineId === g.id && e.dxKey === key && norm(e[field]) === e.dxText; }
+  function ownTest(p, g, key) { return ((p && p.pending) || []).filter(function (e) { return ownEntry(e, g, key, "test"); })[0]; }
+  function ownTask(p, g, key) { return ((p && p.tasks) || []).filter(function (e) { return ownEntry(e, g, key, "text"); })[0]; }   // ticks saved before plan routing
+  var fresh = function (e) { return (!e.status || e.status === "Pending") && !e.result; };
+
   /* "own": ticked here and removable; "listed": already in the notebook some other way (locked); "": not there */
   function itemState(p, g, kind, item) {
-    var key = norm(item), own = listOf(p, kind).filter(function (e) { return isOwn(e, g, kind, key); })[0];
-    if (own) return untouched(own, kind) ? "own" : "listed";
-    var same = function (t) { return norm(t) === key; };
-    if (kind === "test") return listOf(p, "test").some(function (e) { return same(textOf(e, "test")); }) || listOf(p, "therapy").some(function (e) { return same(textOf(e, "therapy")); }) ? "listed" : "";
+    var key = norm(item), rec = records(p, g, key).filter(function (r) { return present(p, r); })[0];
+    var t = kind === "test" ? ownTest(p, g, key) : null, task = kind === "test" ? null : ownTask(p, g, key);
+    if (t) return fresh(t) ? "own" : "listed";
+    if (task) return task.done ? "listed" : "own";
+    if (rec) return "own";
+    var tasks = (p && p.tasks) || [];
+    if (kind === "test") return ((p && p.pending) || []).some(function (e) { return norm(e.test) === key; }) || tasks.some(function (e) { return norm(e.text) === key; }) ? "listed" : "";
     var full = norm(planLabel(g) + " plan " + item);
-    var inTasks = listOf(p, "therapy").some(function (e) { var t = norm(textOf(e, "therapy")); return t === key || t === full || (e.source === "dx-plan" && e.guidelineId === g.id && e.dxKey === key); });
-    var inPlans = ((p && p.admission && p.admission.problems) || []).some(function (x) { return String((x && x.plan) || "").split(/[;\n]+/).some(same); });
-    return inTasks || inPlans ? "listed" : "";
+    var said = function (s) { var n = norm(bare(s)); return n === key || n.indexOf(key + " ") === 0 || n === full || n === norm(planLabel(g) + " " + item) || n.indexOf(norm(planLabel(g) + " " + item) + " ") === 0; };
+    var saved = ((p && p.notes) || []).some(function (x) { return String((x && x.text) || "").split("\n").some(said); });
+    var inTasks = tasks.some(function (e) { return said(e.text) || (e.source === "dx-plan" && e.guidelineId === g.id && e.dxKey === key); });
+    return saved || inTasks || draftLines(p).some(said) || problemsOf(p).some(function (x) { return segments(x.plan).some(said); }) ? "listed" : "";
   }
-  /* op: { g, kind: "test" | "therapy", item, on, betaLactam, eGFR (only when under 50) } -> "added" | "removed" | "" */
+
+  /* put one line into the chosen place -> the record to remember */
+  function writeLine(p, g, item, extra, target, today) {
+    var prob = findProblem(p, g), line = (prob ? "" : planLabel(g) + ": ") + item + extra, rec = { target: target, line: line, date: today };
+    if (target === "problem-list") {
+      p.admission = p.admission || {}; var list = p.admission.problems = p.admission.problems || [];
+      if (!prob) {
+        prob = list.filter(function (x) { return x && x.text === GENERAL && x.status !== "Resolved"; })[0];
+        if (!prob) { prob = { text: GENERAL, status: "Active", plan: "", source: "dx-plan" }; list.push(prob); }
+      }
+      prob.plan = String(prob.plan || "").trim() ? String(prob.plan).replace(/[;\s]+$/, "") + "; " + line : line;
+      return rec;
+    }
+    var d = p.noteDraft = p.noteDraft || { date: today, text: "", course: "" };
+    if (!String(d.text || "").trim()) { d.date = today; d.text = ""; }
+    var lines = d.text ? d.text.split("\n") : [], head = prob ? "# " + prob.text + ":" : "# Plan:";
+    var at = -1; lines.some(function (l, i) { if (/^\s*#/.test(l) && (prob ? fits(g, l) : /^\s*#+\s*plan\s*:?\s*$/i.test(l))) { at = i; return true; } return false; });
+    if (at >= 0) { var j = at + 1; while (j < lines.length && lines[j].trim() && !/^\s*#/.test(lines[j])) j++; lines.splice(j, 0, "- " + line); }
+    else { while (lines.length && !lines[lines.length - 1].trim()) lines.pop(); if (lines.length) lines.push(""); lines.push(head, "- " + line); rec.head = head; }
+    d.text = lines.join("\n");
+    return rec;
+  }
+  /* take back exactly what a record wrote */
+  function eraseLine(p, r) {
+    if (r.target === "daily-note") {
+      var lines = draftLines(p), i = lines.map(bare).lastIndexOf(r.line); if (i < 0) return;
+      lines.splice(i, 1);
+      ((p.dxPlan) || []).forEach(function (o) {   // a heading added for a tick goes once nothing is left under it
+        if (!o.head) return; var h = lines.indexOf(o.head); if (h < 0 || (lines[h + 1] && lines[h + 1].trim() && !/^\s*#/.test(lines[h + 1]))) return;
+        lines.splice(h, 1); if (h > 0 && !String(lines[h - 1]).trim()) lines.splice(h - 1, 1);
+      });
+      p.noteDraft.text = lines.join("\n"); return;
+    }
+    var list = problemsOf(p);
+    for (var k = 0; k < list.length; k++) {
+      var plan = String(list[k].plan || ""), esc = r.line.replace(/[.*+?^${}()|[\]\\\/]/g, "\\$&"), m = new RegExp("(^|[;\\n])[ \\t]*" + esc + "[ \\t]*(?=[;\\n]|$)").exec(plan);
+      if (!m) continue;
+      list[k].plan = (plan.slice(0, m.index) + plan.slice(m.index + m[0].length)).replace(/^[;\s]+/, "").replace(/[;\s]+$/, "");
+      if (list[k].source === "dx-plan" && list[k].text === GENERAL && !list[k].plan && !(list[k].course || "").length) list.splice(k, 1);
+      return;
+    }
+  }
+
+  /* op: { g, kind: "test" | "therapy", item, on, betaLactam, eGFR (only when under 50) } -> "added" | "removed" | "blocked" | "" */
   function setItem(p, op, today) {
     if (!p) return "";
-    var g = op.g, kind = op.kind, key = norm(op.item), field = kind === "test" ? "pending" : "tasks", state = itemState(p, g, kind, op.item);
+    var g = op.g, kind = op.kind, key = norm(op.item), state = itemState(p, g, kind, op.item), editing = !!(p.noteDraft && p.noteDraft.editId);
+    var mine = records(p, g, key);
     if (!op.on) {
       if (state !== "own") return "";
-      p[field] = p[field].filter(function (e) { return !(isOwn(e, g, kind, key) && untouched(e, kind)); });
+      if (editing && mine.some(function (r) { return r.target === "daily-note"; })) return "blocked";
+      mine.filter(function (r) { return present(p, r); }).forEach(function (r) { eraseLine(p, r); });
+      p.pending = (p.pending || []).filter(function (e) { return !(ownEntry(e, g, key, "test") && fresh(e)); });
+      p.tasks = (p.tasks || []).filter(function (e) { return !(ownEntry(e, g, key, "text") && !e.done); });
+      p.dxPlan = (p.dxPlan || []).filter(function (r) { return mine.indexOf(r) < 0; });
       return "removed";
     }
     if (state) return "";
-    var e;
-    if (kind === "test") e = { test: clean(op.item), ordered: today, expected: "", status: "Pending", result: "", src: "dx" };
-    else {
-      var text = planLabel(g) + " plan: " + clean(op.item), drug = DRUG.test(op.item);
-      if (drug && op.betaLactam && betaDrug(op.item)) text += "; beta-lactam allergy recorded, confirm the reaction";
-      if (drug && typeof op.eGFR === "number" && op.eGFR < 50) text += "; eGFR " + Math.round(op.eGFR) + ", confirm renal dose";
-      e = { cat: drug ? "Med change" : "Other", text: text, due: today, done: false };
+    var target = route(p, today).target;
+    if (target === "daily-note" && editing) return "blocked";   // the draft is a saved note opened for editing, not today's note
+    var item = clean(op.item), extra = "";
+    if (kind !== "test" && DRUG.test(op.item)) {
+      if (op.betaLactam && betaDrug(op.item)) extra += ", beta-lactam allergy recorded, confirm the reaction";
+      if (typeof op.eGFR === "number" && op.eGFR < 50) extra += ", eGFR " + Math.round(op.eGFR) + ", confirm renal dose";
     }
-    e.source = "dx-plan"; e.guidelineId = g.id; e.dxKey = key; e.dxText = norm(textOf(e, kind));
-    (p[field] = p[field] || []).push(e);
+    var rec = writeLine(p, g, item, extra, target, today);
+    rec.source = "dx-plan"; rec.guidelineId = g.id; rec.dxKey = key; rec.kind = kind;
+    p.dxPlan = (p.dxPlan || []).filter(function (r) { return mine.indexOf(r) < 0; }).concat(rec);
+    if (kind === "test") {
+      p.pending = p.pending || [];
+      p.pending.push({ test: item, ordered: today, expected: "", status: "Pending", result: "", src: "dx", source: "dx-plan", guidelineId: g.id, target: target, dxKey: key, dxText: norm(item) });
+    }
     return "added";
   }
 
@@ -280,7 +363,7 @@
 
   var api = { QUERY_KEY: QUERY_KEY, BADGE: BADGE, CHIPS: CHIPS, isOn: isOn, setOn: setOn, level: level, active: active, testsOn: testsOn, norm: norm, search: search, match: match,
     conditionsToProblems: conditionsToProblems, notebookProblems: notebookProblems, samePatient: samePatient, fhirAllergies: fhirAllergies, notebookAllergies: notebookAllergies,
-    allergyCheck: allergyCheck, renal: renal, ckdEpi: ckdEpi, clean: clean, planLabel: planLabel, betaDrug: betaDrug, options: options, itemState: itemState, setItem: setItem, planText: planText, oePrompt: oePrompt };
+    allergyCheck: allergyCheck, renal: renal, ckdEpi: ckdEpi, clean: clean, planLabel: planLabel, betaDrug: betaDrug, options: options, route: route, routeLabel: routeLabel, itemState: itemState, setItem: setItem, planText: planText, oePrompt: oePrompt };
   root.DxPlan = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);
