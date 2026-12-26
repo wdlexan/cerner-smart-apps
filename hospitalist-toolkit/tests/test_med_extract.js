@@ -22,4 +22,8 @@ ok(list[2].id&&list[2].src==='admission-note'&&list[2].dc==='Held — restart la
 const r2=MX.apply(list,an.filter(r=>r.name==='Metformin'),'update');
 ok(r2.updated[0]==='x1'&&list[0].dose==='500 mg'&&list[0].was.dose==='1000 mg','update changes dose, keeps old value in .was');
 ok(MX.strength({dose:'0.5 mg'})==='0.5mg'&&MX.strength({name:'Insulin 100 units/mL'})==='100unit','strength normalizer');
+const both=MX.extract('Home Medications:\nRamipril 5 mg daily\n\nInpatient Medications:\nRamipril 5 mg daily\n\nPlan: x',deps);
+ok(both.length===2&&both[0].section==='home'&&both[1].section==='inpatient','same drug kept under both Home and Inpatient headings');
+ok(MX.extract('Medications:\nRamipril 5 mg daily',deps)[0].section===''&&MX.extract('Current Medications:\nRamipril 5 mg daily',deps)[0].section===''&&by('ramipril').section==='','unlabelled headings and prose have no section');
+ok(MX.extract('Home Medications:\nRamipril 5 mg daily\n\nMedications:\nRamipril 5 mg daily',deps).length===1,'unlabelled repeat of a labelled drug is dropped');
 console.log(f?'FAILED':'all passed');process.exit(f?1:0);

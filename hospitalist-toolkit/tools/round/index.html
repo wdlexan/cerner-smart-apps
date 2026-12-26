@@ -213,6 +213,7 @@ table.mt .mstart input{position:absolute;inset:0;width:100%;height:100%;opacity:
 .pmstrip{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:2px 0 4px;min-width:0}.pmstrip .sm{padding:1px 8px}
 .pmchip{display:inline-flex;max-width:100%;align-items:center;border:1px solid #bfdbfe;background:#eff6ff;border-radius:999px;padding:1px 8px;font-size:12px;cursor:pointer;overflow-wrap:anywhere}.pmchip:hover{background:#dbeafe}
 .pmchip.held{background:#fef3c7;border-color:#fcd34d}.pmchip.stopped{background:#f3f4f6;border-color:#d1d5db;color:#6b7280;text-decoration:line-through}.pmchip .pmbadge{font-size:10px;text-transform:uppercase;margin-left:3px;text-decoration:none;display:inline-block}
+#mxAsk{border:2px solid #f59e0b;background:#fffbeb;border-radius:8px;padding:8px 10px;margin:6px 0}#mxBox .mxside{display:flex;gap:3px;flex:none}#mxBox .mxgrp{margin:4px 0}#mxBox .mxrow input:checked+span{text-decoration:none;color:inherit;opacity:1}
 #mxOv{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:10000;display:flex;align-items:flex-start;justify-content:center;padding:4vh 8px;box-sizing:border-box}
 #mxBox{background:#fff;border-radius:10px;max-width:760px;width:100%;max-height:92vh;overflow:auto;padding:10px 12px;box-sizing:border-box;box-shadow:0 10px 30px rgba(0,0,0,.35);font-size:13px}
 #mxBox .mxrow{display:flex;gap:6px;align-items:flex-start;padding:4px 2px;border-bottom:1px solid #eee;min-width:0}#mxBox .mxrow label{display:flex;gap:6px;min-width:0;flex:1;cursor:pointer;overflow-wrap:anywhere}
@@ -397,7 +398,7 @@ table.plist .plprint .plx>div:last-child{font-size:11px;line-height:1.15} /* Tes
 <script src="../../js/handover-mode.js?v=20261221i"></script>
 <script src="../../js/problem-meds.js?v=20261220m"></script>
 <script src="../../js/problem-watch.js?v=20261220f"></script>
-<script src="../../js/med-extract.js?v=20261222p"></script>
+<script src="../../js/med-extract.js?v=20261227b"></script>
 <script src="../../js/hah-admit-note.js?v=20261226e"></script>
 <script src="../../js/one-page-summary.js?v=20261222x"></script>
 <script src="../../js/discharge-barriers.js?v=20261202h"></script>
@@ -2812,7 +2813,7 @@ meds(p){tidyMeds(p);const ms=p.admission.meds;
       ${cr.heldPrn.length?`<h4>Home PRN meds not ordered (${cr.heldPrn.length})</h4><div style="font-size:13px">${esc(cr.heldPrn.map(mname).join(', '))}</div>`:''}
       ${cr.newIn.length?`<h4>New in hospital (${cr.newIn.length})</h4><div style="font-size:13px">${cr.newIn.map(m=>esc(mname(m)+medTag(m))+fbadge(m)).join(', ')}</div>`:''}
       <div class="actions"><button class="sm pri" onmousedown="event.preventDefault()" onclick="refreshMedCompare()" title="Compare the Home and Inpatient lists again after your changes">↻ Refresh comparison</button><button class="sm" onclick="copyMedCompare()">Copy list</button>${cr.held.length?' <button class="sm" onclick="markHeldMeds()">Mark held home meds as "Held" for discharge</button>':''}
-      <span class="mut">Matching is by drug name — check combination products and brand names.</span></div></div>`:(ms.length?`<div class="mcmp"><b>Home vs inpatient</b> <span class="mut">— needs a Home list and a hospital list (Inpatient / Scheduled / Continuous). Paste both into "Paste a medication list", with the "Home" heading above the home meds.</span></div>`:'');
+      <span class="mut">Matching is by drug name — check combination products and brand names.</span></div></div>`:(ms.length?`<div class="mcmp"><b>Home vs inpatient</b> <span class="mut">— ${(n=>n[0]&&n[1]?'both lists are present, but one has no comparable medication':n[0]?`Home list only (${n[0]}). No Inpatient list yet, so there is nothing to compare.`:n[1]?`Inpatient list only (${n[1]}). No Home list yet, so there is nothing to compare.`:'needs a Home list and an Inpatient list.')([ms.filter(m=>m.name&&isHomeG(m.group)).length,ms.filter(m=>m.name&&isInptG(m.group)).length])}</span></div>`:'');
   try{ddiAutoKick(p);}catch(e){}
   return sec(`Medications (${ms.length})`,ddiCard(p)+(ms.length?`<div class="actions" style="justify-content:flex-end">${ms.some(m=>isHomeG(m.group))?promoBulkBtn():''}<button class="sm" onclick="cleanNonMeds()" title="Remove lab rows (Hemoglobin:, Sodium Level …) and count headers (PRN: (4)) that were read as medications">Remove non-med / lab entries</button><button class="sm" style="color:#b42318;border-color:#b42318;background:#fff5f4" onclick="clearAllMeds()" title="Delete every medication on this patient's list">🗑 Clear All Meds</button></div>`+mcBar+keyMedHiddenBar(p)+(mcOn?cmp+ivfBlock+classBlock():flatBlocks())
       +`<div class="mut" style="margin-top:6px">Click a dose, route or frequency to correct it (the comparison updates when you leave the box). Set "At discharge" for any med you stop, change, hold or start — it goes into the discharge summary's medication changes.</div>`
@@ -3100,21 +3101,39 @@ function hahGeminiCopy(){const p=curP();if(!window.HAHNote){toast('The HaH note 
 let mxS=null;
 const mxDeps=()=>({parseMeds,medKeys});
 function mxText(p,withDraft){const a=p.admission||{};return [a.raw,a.oneLiner,a.summary,withDraft?(p.noteDraft||{}).text:''].filter(x=>x&&String(x).trim()).join('\n\n');}
-function mxOpen(){const p=curP();if(!p||!window.MX)return;mxS={p:p.id,draft:false,as:'auto',sel:{}};mxScan(true);}
-function mxScan(fresh){const p=curP();if(!p)return;if(window.PM)PM.ensureIds(p.admission.meds);const rows=MX.analyze(MX.extract(mxText(p,mxS.draft),mxDeps()),p.admission.meds,mxDeps());mxS.rows=rows;
-  if(fresh)rows.forEach((r,i)=>{mxS.sel[i]=!r.match&&(r.status==='active'||r.status==='held');});mxShow();}
+function mxOpen(){const p=curP();if(!p||!window.MX)return;mxS={p:p.id,draft:false,sel:{},side:{},touched:{}};mxScan(true);}
+/* Home or Inpatient: a row under a clear heading takes it (mxS.side[i] overrides); any other row has no side until the user picks one, per row or with the banner buttons. */
+const mxSide=(r,i)=>mxS.side[i]||(r.section==='inpatient'?'Inpatient':r.section==='home'?'Home':'');
+function mxGroupName(p,side){const ms=p.admission.meds;return side==='Inpatient'?((ms.find(x=>x.group&&isInptG(x.group))||{}).group||'Inpatient'):((ms.find(x=>isHomeG(x.group))||{}).group||'Home');}
+/* match each row against the list on the side it is going to (so duplicate badges and skipping follow the choice) */
+function mxAnalyze(){const p=curP();mxS.rows=MX.analyze((mxS.base||[]).map((r,i)=>Object.assign({},r,{group:mxGroupName(p,mxSide(r,i)||'Home')})),p.admission.meds,mxDeps());}
+function mxScan(fresh){const p=curP();if(!p)return;if(window.PM)PM.ensureIds(p.admission.meds);mxS.base=MX.extract(mxText(p,mxS.draft),mxDeps());
+  if(fresh){mxS.sel={};mxS.side={};mxS.touched={};}mxAnalyze();
+  if(fresh){const prose=!mxS.base.some(r=>r.mode==='block'),has=(r,g)=>MX.analyze([Object.assign({},r,{group:g})],p.admission.meds,mxDeps())[0].match;
+    mxS.rows.forEach((r,i)=>{const b=mxS.base[i],live=r.status==='active'||r.status==='held';
+      mxS.sel[i]=b.section?!r.match&&live:(live||(prose&&r.status==='unknown'))&&!(has(b,mxGroupName(p,'Home'))&&has(b,mxGroupName(p,'Inpatient')));});}
+  mxShow();}
+function mxSetSide(i,side){mxS.side[i]=side;mxAnalyze();mxShow();}
+function mxSetGroup(section,side){mxS.base.forEach((r,i)=>{if(r.section===section)mxS.side[i]=side;});mxAnalyze();mxShow();}
+function mxPick(side){mxS.rows.forEach((r,i)=>{if(mxS.sel[i]&&!mxSide(r,i))mxS.side[i]=side;});mxAnalyze();mxApply('new');}
 function mxShow(){let ov=document.getElementById('mxOv');if(!ov){ov=document.createElement('div');ov.id='mxOv';document.body.appendChild(ov);ov.addEventListener('mousedown',e=>{if(e.target===ov)mxClose();});}
-  const rows=mxS.rows||[],n=k=>rows.filter((r,i)=>mxS.sel[i]&&(k==='new'?!r.match:!!r.match)).length;
-  const row=(r,i)=>`<div class="mxrow"><label><input type="checkbox" ${mxS.sel[i]?'checked':''} onchange="mxS.sel[${i}]=this.checked;mxShow()"><span><b>${esc(r.name)}</b> ${esc([r.dose,r.route,r.freq].filter(Boolean).join(' '))}${r.prn&&!/prn/i.test(r.freq)?' PRN':''} ${r.badges.map(b=>`<span class="mxb ${b.k}">${esc(b.t)}</span>`).join('')}<br><span class="mut">${esc(r.mode==='block'?(r.block||'list'):'in text')}: ${esc(String(r.line).slice(0,110))}</span></span></label></div>`;
+  const rows=mxS.rows||[],picked=rows.map((r,i)=>({r,i})).filter(o=>mxS.sel[o.i]),ask=picked.filter(o=>!mxSide(o.r,o.i)).length;
+  const nNew=picked.filter(o=>!o.r.match).length,nUpd=picked.filter(o=>o.r.match&&mxS.touched[o.i]).length;
+  const tog=(r,i)=>`<span class="mxside" role="group" aria-label="List for ${esc(r.name)}">${['Home','Inpatient'].map(v=>`<button type="button" class="sm${mxSide(r,i)===v?' pri':''}" aria-pressed="${mxSide(r,i)===v}" onclick="mxSetSide(${i},'${v}')">${v}</button>`).join('')}</span>`;
+  const row=(r,i)=>`<div class="mxrow"><label style="flex:1;min-width:0"><input type="checkbox" ${mxS.sel[i]?'checked':''} onchange="mxS.sel[${i}]=this.checked;mxS.touched[${i}]=this.checked;mxShow()"><span><b>${esc(r.name)}</b> ${esc([r.dose,r.route,r.freq].filter(Boolean).join(' '))}${r.prn&&!/prn/i.test(r.freq)?' PRN':''} ${r.badges.map(b=>`<span class="mxb ${b.k}">${esc(b.t)}</span>`).join('')}<br><span class="mut">${esc(r.mode==='block'?(r.block||'list'):'in text')}: ${esc(String(r.line).slice(0,110))}</span></span></label>${tog(r,i)}</div>`;
+  const banner=ask?`<div id="mxAsk" role="group" aria-label="Home or Inpatient?"><b>Assign ${ask===1?'this 1 extracted medication':`these ${ask} extracted medications`} to:</b><div class="actions" style="margin:6px 0 2px"><button class="pri" type="button" onclick="mxPick('Home')">Home meds</button><button class="pri" type="button" onclick="mxPick('Inpatient')">Inpatient meds</button></div><span class="mut">Saves the ticked rows. To split them, set Home / Inpatient on individual rows first.</span></div>`:'';
+  const groups=[['home','Home'],['inpatient','Inpatient']].filter(([k])=>rows.some(r=>r.section===k)).map(([k,from])=>{const ids=rows.map((r,i)=>i).filter(i=>rows[i].section===k),to=ids.every(i=>mxSide(rows[i],i)!==from)?from:from==='Home'?'Inpatient':'Home';
+    return `<div class="mut mxgrp">${ids.length} under a ${from} heading <button type="button" class="sm" onclick="mxSetGroup('${k}','${to}')">Move all to ${to}</button></div>`;}).join('');
   ov.innerHTML=`<div id="mxBox"><div style="display:flex;gap:8px;align-items:center"><b style="flex:1;font-size:15px">Extract meds from admission note</b><button class="x" type="button" onclick="mxClose()" title="Close">✕</button></div>
   <div class="mut" style="margin:4px 0">${rows.length?`${rows.length} medication${rows.length===1?'':'s'} found.`:'No medications found.'} Tick the rows you want. Nothing is added or changed until you press a button below.</div>
-  <div class="actions" style="margin:4px 0"><label class="mut"><input type="checkbox" ${mxS.draft?'checked':''} onchange="mxS.draft=this.checked;mxScan(true)"> also read today's note draft</label>
-  <label class="mut">Add new meds to <select onchange="mxS.as=this.value"><option value="auto" ${mxS.as==='auto'?'selected':''}>as found (home by default)</option><option value="Home" ${mxS.as==='Home'?'selected':''}>Home meds</option><option value="Inpatient" ${mxS.as==='Inpatient'?'selected':''}>Inpatient meds</option></select></label></div>
+  <div class="actions" style="margin:4px 0"><label class="mut"><input type="checkbox" ${mxS.draft?'checked':''} onchange="mxS.draft=this.checked;mxScan(true)"> also read today's note draft</label></div>
+  ${banner}${groups}
   <div>${rows.map(row).join('')||'<div class="mut" style="padding:10px">Paste the admission note on the Admission tab (a "Home Medications (N)" / "Medications" / "Active" list, or sentences like "metoprolol 25 mg PO BID") and try again.</div>'}</div>
-  <div class="actions" style="margin-top:8px;position:sticky;bottom:0;background:#fff;padding:6px 0"><button class="pri" type="button" ${n('new')?'':'disabled'} onclick="mxApply('new')">Add selected (new only) · ${n('new')}</button><button type="button" ${n('upd')?'':'disabled'} onclick="mxApply('update')" title="Copies the note's dose / route / frequency / status onto the matching list entry (old values are kept in the entry)">Update matching · ${n('upd')}</button><button type="button" onclick="mxClose()">Cancel</button></div></div>`;}
+  <div class="actions" style="margin-top:8px;position:sticky;bottom:0;background:#fff;padding:6px 0">${ask?'':`<button class="pri" type="button" ${nNew?'':'disabled'} onclick="mxApply('new')">Add selected (new only) · ${nNew}</button>`}<button type="button" ${nUpd&&!ask?'':'disabled'} onclick="mxApply('update')" title="Tick a row that is already on the list, then this copies the note's dose / route / frequency / status onto that entry (old values are kept in the entry)">Update matching · ${nUpd}</button><button type="button" onclick="mxClose()">Cancel</button></div></div>`;}
 function mxClose(){const o=document.getElementById('mxOv');if(o)o.remove();mxS=null;}
-function mxApply(mode){const p=curP();if(!p||!mxS)return;const sel=(mxS.rows||[]).filter((r,i)=>mxS.sel[i]);if(!sel.length)return;
-  const r=MX.apply(p.admission.meds,sel,mode,{group:mxS.as==='auto'?'':mxS.as});if(window.PM)PM.ensureIds(p.admission.meds);
+function mxApply(mode){const p=curP();if(!p||!mxS)return;const seen=new Set();
+  const sel=(mxS.rows||[]).filter((r,i)=>{if(!mxS.sel[i]||!mxSide(r,i)||(mode==='update'&&!mxS.touched[i]))return false;const k=mxSide(r,i)+'|'+MX.rowKey(r,mxDeps());if(seen.has(k))return false;seen.add(k);return true;});if(!sel.length)return;
+  const r=MX.apply(p.admission.meds,sel,mode);if(window.PM)PM.ensureIds(p.admission.meds);
   const ab=typeof abxFromOrders==='function'?abxFromOrders(p):[];save();renderMain();if(typeof renderSide==='function')renderSide();
   window.MX_LAST={patient:p.id,ids:r.ids.slice(),created:r.created.slice(),updated:r.updated.slice(),matched:r.matched.slice(),at:Date.now()};
   mxResult(r);}
