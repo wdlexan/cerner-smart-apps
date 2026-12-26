@@ -3,15 +3,16 @@
    Nothing here touches the network. Unverified decision support. */
 (function (root) {
   "use strict";
-  var ON_KEY = "tk_dxplan_on", QUERY_KEY = "tk_dxplan_query";
+  var QUERY_KEY = "tk_dxplan_query";
   var BADGE = "Suggested Plan - Clinician Review Required";
   var CHIPS = ["CAP", "HAP", "AECOPD", "UTI", "Cellulitis", "ADHF", "AFib", "VTE"];
 
-  /* ---------- ON / OFF (default OFF); Assistant level Off (1) overrides ---------- */
-  function isOn() { try { return root.localStorage.getItem(ON_KEY) === "1"; } catch (e) { return false; } }
-  function setOn(v) { try { root.localStorage.setItem(ON_KEY, v ? "1" : "0"); } catch (e) {} }
+  /* ---------- ON / OFF: the Assistant "Dx Plan Agent" switch (js/assist-prefs.js): off in Off and Safety, on in Full, or set by hand (Custom) ---------- */
+  var assist = root.TKAssist || (typeof require === "function" ? require("./assist-prefs.js") : null);
+  function isOn() { return !!assist && assist.has("dxPlanAgent"); }
+  function setOn(v) { if (assist) assist.setFeature("dxPlanAgent", !!v); }
   function level() { try { var v = parseInt(root.localStorage.getItem("tk_assistant_level"), 10); return v === 1 || v === 3 ? v : 2; } catch (e) { return 2; } }
-  function active() { return isOn() && level() !== 1; }
+  function active() { return level() !== 1 && isOn(); }
 
   /* ---------- search ---------- */
   function norm(s) { return String(s == null ? "" : s).toLowerCase().replace(/[^a-z0-9%]+/g, " ").trim(); }
@@ -260,7 +261,7 @@
       "? Please cover first-line therapy by severity, allergy alternatives, duration, renal dosing, monitoring and discharge readiness.";
   }
 
-  var api = { ON_KEY: ON_KEY, QUERY_KEY: QUERY_KEY, BADGE: BADGE, CHIPS: CHIPS, isOn: isOn, setOn: setOn, level: level, active: active, norm: norm, search: search, match: match,
+  var api = { QUERY_KEY: QUERY_KEY, BADGE: BADGE, CHIPS: CHIPS, isOn: isOn, setOn: setOn, level: level, active: active, norm: norm, search: search, match: match,
     conditionsToProblems: conditionsToProblems, notebookProblems: notebookProblems, samePatient: samePatient, fhirAllergies: fhirAllergies, notebookAllergies: notebookAllergies,
     allergyCheck: allergyCheck, renal: renal, ckdEpi: ckdEpi, clean: clean, planLabel: planLabel, betaDrug: betaDrug, itemState: itemState, setItem: setItem, planText: planText, oePrompt: oePrompt };
   root.DxPlan = api;

@@ -97,7 +97,7 @@
     var t = $("#toggle");
     t.textContent = "Dx Plan: " + (on ? "ON" : "OFF"); t.setAttribute("aria-checked", String(on)); t.disabled = lvlOff;
     $("#notice").textContent = loadError || (lvlOff ? "The Assistant level is Off, so Dx Plan cards are hidden. Change the level to use it."
-      : !on ? "Dx Plan is off, so cards are hidden. Items already ticked stay in the notebook. Turn it on to see them." : ctx.notes.join(" "));
+      : !on ? "Dx Plan Agent is off, so cards are hidden. Items already ticked stay in the notebook. Turning it on here sets the Assistant to Custom." : ctx.notes.join(" "));
     $("#who").textContent = on ? ctx.label : "";
     $("#clear").hidden = !q;
     $("#chips").hidden = !!q || !on;
