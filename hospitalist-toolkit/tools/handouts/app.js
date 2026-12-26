@@ -13,10 +13,11 @@
   function merge() {
     const ids = new Set(REPO.map((h) => h.id));
     ALL = REPO.concat(MINE.filter((h) => !ids.has(h.id)).map((h) => Object.assign({ mine: true }, h)));
-    const keep = $("cat").value, cats = R.categories(ALL);
+    const cats = R.allCategories(ALL), keep = $("cat").value;
+    ALL = ALL.map((h) => Object.assign({}, h, { category: R.cleanCategory(h.category, cats) }));
     $("cat").innerHTML = '<option value="">All categories</option>' + cats.map((c) => `<option>${esc(c)}</option>`).join("");
     $("cat").value = cats.includes(keep) ? keep : "";
-    $("cats").innerHTML = cats.map((c) => `<option value="${esc(c)}"></option>`).join("");
+    $("handout-categories").innerHTML = cats.map((c) => `<option value="${esc(c)}"></option>`).join("");
     render();
   }
   function download(name, blob) {
@@ -107,7 +108,7 @@
     const val = (id) => $(id).value.trim(), url = val("url");
     if (!val("title") || !val("category")) return err("Title and category are needed.");
     if (!picked && !/^https?:\/\/\S+$/i.test(url)) return err("Add a PDF, or a link starting with https://");
-    const h = { id: "user-" + Date.now().toString(36), title: val("title"), category: val("category"), source: val("source"),
+    const h = { id: "user-" + Date.now().toString(36), title: val("title"), category: R.cleanCategory(val("category"), R.allCategories(ALL)), source: val("source"),
       tags: val("tags").split(",").map((t) => t.trim()).filter(Boolean), url: picked ? "" : url, summary_blurb: val("blurb"), last_verified: "" };
     if (picked) { h.file = picked; h.fileName = picked.name; }
     try { await tx("readwrite", (s) => s.put(h)); } catch (x) { return err("Could not save in this browser (storage blocked or full)."); }

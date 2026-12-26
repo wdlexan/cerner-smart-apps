@@ -11,6 +11,18 @@
     });
   }
   const categories = (list) => Array.from(new Set((list || []).map((h) => h.category))).sort();
+  const DEFAULT_CATEGORIES = ["Medications", "Sick-Day / Discharge", "Heart Failure", "Respiratory / COPD", "Renal / AKI", "Anticoagulation / DOAC", "Delirium / Seniors", "Infectious Disease"];
+  // Trim and collapse spaces; a name that differs only in capitals takes the spelling already known.
+  function cleanCategory(name, known) {
+    const c = String(name == null ? "" : name).replace(/\s+/g, " ").trim();
+    return (known || DEFAULT_CATEGORIES).find((k) => k.toLowerCase() === c.toLowerCase()) || c;
+  }
+  // Defaults (in their order), then every other category used by a handout.
+  function allCategories(list) {
+    const out = DEFAULT_CATEGORIES.slice();
+    (list || []).forEach((h) => { const c = cleanCategory(h.category, out); if (c && !out.includes(c)) out.push(c); });
+    return out.slice(0, DEFAULT_CATEGORIES.length).concat(out.slice(DEFAULT_CATEGORIES.length).sort());
+  }
   // Only web links and files in the repo's handouts/ folder.
   const safeUrl = (u) => /^https?:\/\//i.test(u || "") || (/^handouts\/[^\\:]+$/i.test(u || "") && !String(u).includes(".."));
   const resolve = (u, siteRoot) => (safeUrl(u) ? new URL(u, siteRoot).href : "");
@@ -37,7 +49,7 @@
     });
     return { list: (repo || []).concat(mine), files };
   }
-  const api = { search, categories, safeUrl, resolve, copyText, fileName, exportList };
+  const api = { search, categories, DEFAULT_CATEGORIES, cleanCategory, allCategories, safeUrl, resolve, copyText, fileName, exportList };
   root.HandoutRules = api;
   if (typeof module !== "undefined") module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);
