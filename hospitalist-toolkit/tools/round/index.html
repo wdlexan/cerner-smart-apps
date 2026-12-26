@@ -351,7 +351,7 @@ table.plist .plprint .plx>div:last-child{font-size:11px;line-height:1.15} /* Tes
 <script src="../../js/soap-scaffold.js?v=20261221p"></script>
 <script src="../../js/heidi-import.js?v=20261211f"></script>
 <script src="../../js/exam-bridge.js?v=20261204l"></script>
-<script src="../../js/diagnostic-timeout.js?v=20261211g"></script>
+<script src="../../js/diagnostic-timeout.js?v=20261227c"></script>
 <script src="../../js/note-popout.js?v=20261213b"></script>
 <script src="../../js/assist-popout.js?v=20261226z"></script>
 <script src="../dx/dx.js?v=20261212g"></script>
@@ -414,7 +414,7 @@ table.plist .plprint .plx>div:last-child{font-size:11px;line-height:1.15} /* Tes
 <script src="../../js/copd.js?v=20261209f"></script>
 <script src="../copd/actionplan.js?v=20261203q"></script>
 <script src="../../js/umac-referral.js?v=20261203m"></script>
-<script src="../../js/assist-prefs.js?v=20261226z"></script>
+<script src="../../js/assist-prefs.js?v=20261227c"></script>
 <script src="../../js/my-pearls.js?v=20261217a"></script>
 <script src="../../js/clinical-pearls.js?v=20261216a"></script>
 <script src="../../js/my-pearls-ui.js?v=20261224a"></script>
@@ -5651,7 +5651,7 @@ function alRender(){document.body.classList.toggle('al-1',alLevel()===1);documen
   document.querySelectorAll('#alWrap [data-al]').forEach(b=>b.classList.toggle('on',+b.dataset.al===alLevel()));const custom=!!(window.TKAssist&&TKAssist.isCustom()),cu=document.getElementById('alCustom');if(cu)cu.hidden=!custom;if(custom)document.querySelectorAll('#alWrap [data-al].on').forEach(b=>b.classList.remove('on'));alPopDraw();
   const c=document.getElementById('alCount'),p=curP();if(!c)return;
   const h=p&&alLevel()===2?alHidden(p):{pe:0,tp:0},n=h.pe+h.tp;c.textContent=n?'+'+n+' hidden':'';c.title=n?h.pe+' pearl'+(h.pe===1?'':'s')+' and '+h.tp+' template suggestion'+(h.tp===1?'':'s')+' hidden. Switch to Full to see them.':'';}
-function alSet(n){if(n){try{if(window.TKAssist)TKAssist.setLevel(n);else localStorage.setItem('tk_assistant_level',String(n));}catch(e){}}else n=alLevel();   /* no argument = redraw only (a checkbox changed) */if(n!==3&&typeof pwClose==='function')pwClose();if(n<3)shS.mode=false;NE_MIN=false;const p=curP();tsRefresh();const hb=document.getElementById('hpBanner');if(hb&&p)hb.innerHTML=hpBanner(p);const b=document.getElementById('tplbar');if(b&&p)b.outerHTML=tplBar(p);if(!alHas('timeOut')&&typeof dtoClose==='function')dtoClose();try{if(!S.view)renderMain();renderSide();}catch(e){}alRender();}
+function alSet(n){if(n){try{if(window.TKAssist)TKAssist.setLevel(n);else localStorage.setItem('tk_assistant_level',String(n));}catch(e){}}else n=alLevel();   /* no argument = redraw only (a checkbox changed) */if(n!==3&&typeof pwClose==='function')pwClose();if(n<3)shS.mode=false;NE_MIN=false;const p=curP();tsRefresh();const hb=document.getElementById('hpBanner');if(hb&&p)hb.innerHTML=hpBanner(p);const b=document.getElementById('tplbar');if(b&&p)b.outerHTML=tplBar(p);if(!alHas('timeOut')&&typeof dtoClose==='function')dtoClose();if(!alHas('quiz')&&window.QG)QG.close();try{if(!S.view)renderMain();renderSide();}catch(e){}alRender();}
 /* gear popover: one checkbox per feature. Off disables them all. */
 function alPopDraw(){const el=document.getElementById('alPop');if(!el||el.hidden||!window.TKAssist)return;const l=alLevel(),v=TKAssist.get();
   el.innerHTML='<b>'+(l===1?'Off':(l===2?'Safety':'Full')+(TKAssist.isCustom()?' · Custom':''))+'</b>'+(l===1?'<div class="mut">Off hides all of these. Turning on a switch under Sections moves to Custom: safety checks plus that section.</div>':'')+
@@ -5674,7 +5674,7 @@ const PEARL_WF={lumbar_puncture_workflow:1};
 const pearlIsOpen=id=>PEARL_OPEN[id]!==undefined?!!PEARL_OPEN[id]:!!PEARL_WF[id];
 function pearlToggle(id){PEARL_OPEN[id]=!pearlIsOpen(id);tsRefresh();}
 function pearlStrip(p){const m=pearlMatches(p);if(!m.length)return '';
-  return `<div class="pearl-strip no-print" id="pearlStrip">${m.map(x=>{const o=pearlIsOpen(x.id),i=esc(x.id);const hi=x.severity&&x.severity.level==='high',wf=!!PEARL_WF[x.id];return `<span class="pearl-chip${hi?' hi':''}${wf?' wf':''}" title="${x.custom?'Your custom pearl':'Built-in pearl'} — unverified decision support">💡<span class="pt">${esc(x.title)}</span>${x.severity?`<span class="psev">${esc(x.severity.label)}</span>`:''}<button type="button" class="pi" aria-expanded="${o}" title="${o?'Hide':'Show'} pearl and action" onclick="pearlToggle('${i}')">${o?'▴':'ⓘ'}</button><button type="button" class="pcp" title="Add a clean bullet to today's note" onclick="pearlCopy('${i}')">Copy</button><button type="button" class="pcp" title="Quiz me on this pearl (generic question, no patient data)" onclick="quizOpen('pearl','${i}')">Quiz</button><button type="button" class="px" title="Dismiss for this patient" aria-label="Dismiss pearl" onclick="pearlDismiss('${i}')">×</button></span>${o?`<div class="pearl-det${hi?' hi':''}${wf?' wf':''}">${x.detail?`<div><b>${esc(x.detail)}</b></div>`:''}<div>${esc(x.pearl)}</div>${x.action?`<div><b>Action:</b> ${esc(x.action)}</div>`:''}</div>`:''}`;}).join('')}</div>`;}
+  return `<div class="pearl-strip no-print" id="pearlStrip">${m.map(x=>{const o=pearlIsOpen(x.id),i=esc(x.id);const hi=x.severity&&x.severity.level==='high',wf=!!PEARL_WF[x.id];return `<span class="pearl-chip${hi?' hi':''}${wf?' wf':''}" title="${x.custom?'Your custom pearl':'Built-in pearl'} — unverified decision support">💡<span class="pt">${esc(x.title)}</span>${x.severity?`<span class="psev">${esc(x.severity.label)}</span>`:''}<button type="button" class="pi" aria-expanded="${o}" title="${o?'Hide':'Show'} pearl and action" onclick="pearlToggle('${i}')">${o?'▴':'ⓘ'}</button><button type="button" class="pcp" title="Add a clean bullet to today's note" onclick="pearlCopy('${i}')">Copy</button>${alHas('quiz')?`<button type="button" class="pcp" title="Quiz me on this pearl (generic question, no patient data)" onclick="quizOpen('pearl','${i}')">Quiz</button>`:''}<button type="button" class="px" title="Dismiss for this patient" aria-label="Dismiss pearl" onclick="pearlDismiss('${i}')">×</button></span>${o?`<div class="pearl-det${hi?' hi':''}${wf?' wf':''}">${x.detail?`<div><b>${esc(x.detail)}</b></div>`:''}<div>${esc(x.pearl)}</div>${x.action?`<div><b>Action:</b> ${esc(x.action)}</div>`:''}</div>`:''}`;}).join('')}</div>`;}
 function pearlDismiss(id){const p=curP();if(!p)return;p.pearlsOff=p.pearlsOff||{};const dx=pearlAll(p).find(y=>y.id===id);p.pearlsOff[id]=dx?pearlSig(dx):true;save();tsRefresh();}
 function pearlCopy(id){const p=curP();if(!p)return;const x=pearlMatches(p).find(y=>y.id===id);if(!x)return;const line=TKClinicalPearls.noteBullet(x);
   const ta=document.querySelector('[data-b="noteDraft.text"]'),base=ta&&ta.isConnected?ta.value:((p.noteDraft&&p.noteDraft.text)||'');
@@ -5774,7 +5774,8 @@ function ddiSave(k){const p=curP(),st=p&&DDI[p.id],h=st&&st.res&&(st.res.hits||[
   pearlOpenDraft({title:cap(h.a)+' + '+h.b+' interaction (FDA label)',category:'Drug interaction',triggerGroups:[[h.a],[h.b]],excludeTerms:[],pearl:String(h.snippet||'').replace(/\s+/g,' ').slice(0,400),action:'Review the combination with pharmacy and the FDA label; monitor, adjust or substitute as indicated.',origin:'ddi-live'});}
 /* ---- end Live DDI check ---- */
 /* ---- Clinical Quiz (logic + drawer in ../../js/quiz-generator.js, window.QG; progress in localStorage tk_quiz_progress_v1). Opens only from a click, never during charting; generic vignettes, no patient data or FHIR values are passed. ---- */
-function quizOpen(kind,id){if(!window.QG){toast('Clinical Quiz is not loaded.');return;}
+function quizOpen(kind,id){if(!alHas('quiz')){toast('Quiz is off. Turn it on under the Assistant gear, Sections.');return;}
+  if(!window.QG){toast('Clinical Quiz is not loaded.');return;}
   if(kind==='pearl')QG.openDrawer({filter:'pearl',id:'p:'+id});else if(kind==='bias')QG.openDrawer({filter:'bias'});else QG.openDrawer({filter:'due',mode:'prec',quick:true});}
 /* ---- Stay timeline (logic js/stay-timeline.js, window.STL): read-only side drawer opened from the "Stay timeline" button next to Handover summary; never inserted into the note editor or problem list. Pop out = static copy in a separate window. ---- */
 function stlOpen(){const p=curP();if(!p||!window.STL){toast('Open a patient first.');return;}stlClose();let m;try{m=STL.build(p,{today:todayStr()});}catch(e){m={days:[],undated:[],events:[],empty:true,message:'Timeline could not be built from this record.'};}
@@ -6156,7 +6157,7 @@ function neHtml(){if(!neOK())return '';const r=NEs.res,daily=NEs.type==='daily';
   const warn=NEs.copied&&NEs.copied.warn&&NEs.copied.warn.length?`<div class="nebadge a" style="display:block">Check before pasting: the scrubbed text still has ${esc(NEs.copied.warn.join(', '))}. Edit it out of the note box and copy again.</div>`:'';
   return `<details class="nepanel" ${NEs.open?'open':''} ontoggle="NEs.open=this.open"><summary><b>🩺 Note Quality &amp; CanMEDS-FM Review</b></summary>
   <div class="mut" style="font-size:11px">Mode A runs in this browser only (no AI, no network). Mode B builds a de-identified prompt you paste yourself. Pulling a note only reads the chart; feedback is kept in the private field-note store, never in the patient record.</div>
-  <div class="row">${NE_TYPES.map(t=>`<button class="${NEs.type===t[0]?'pri':''}" onclick="neType('${t[0]}')">${t[1]}</button>`).join('')}<button type="button" title="Open one due teaching question in Bedside Precepting mode (generic, no patient data)" onclick="quizOpen('bedside')">Quick Bedside Question</button></div>
+  <div class="row">${NE_TYPES.map(t=>`<button class="${NEs.type===t[0]?'pri':''}" onclick="neType('${t[0]}')">${t[1]}</button>`).join('')}${alHas('quiz')?`<button type="button" title="Open one due teaching question in Bedside Precepting mode (generic, no patient data)" onclick="quizOpen('bedside')">Quick Bedside Question</button>`:''}</div>
   <div class="row"><button onclick="nePull()" ${NEs.busy?'disabled':''} title="Reads the open patient's pasted note, prior daily note, active problems, labs (live Cerner first, then pasted) and vitals. Nothing in the chart is changed.">Pull Active Patient's Current Note &amp; Labs</button><button onclick="neClear()">Clear</button></div>
   <label>Learner's draft note — paste or edit${NEs.src?` <span class="mut">(pulled: ${esc(NEs.src)})</span>`:''}<textarea id="neText" rows="8" oninput="NEs.text=this.value" placeholder="${daily?'Paste the learner\'s daily progress note (B.V.S.H.B.)…':'Paste the learner\'s admission note…'}">${esc(NEs.text)}</textarea></label>
   ${daily?`<details class="nebox"><summary>Prior daily note (for the copy-forward check)${NEs.prior?'':' <span class="mut">— none</span>'}</summary><textarea id="nePrior" rows="4" oninput="NEs.prior=this.value" placeholder="Optional: yesterday's note">${esc(NEs.prior)}</textarea></details>`:''}
@@ -7621,8 +7622,8 @@ let t=0;document.addEventListener('input',e=>{const x=e.target;if(x&&x.dataset&&
 </script>
 <script src="../../js/gdmt-checker.js?v=20261225b"></script>
 <script src="../../js/dx-comparator.js?v=20261225b"></script>
-<script src="../../js/dx-plan.js?v=20261227b"></script>
-<script src="../../js/dx-plan-popout.js?v=20261227b"></script>
-<script src="../../js/dx-plan-links.js?v=20261227b"></script>
+<script src="../../js/dx-plan.js?v=20261227c"></script>
+<script src="../../js/dx-plan-popout.js?v=20261227c"></script>
+<script src="../../js/dx-plan-links.js?v=20261227c"></script>
 </body>
 </html>

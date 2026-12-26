@@ -16,12 +16,13 @@
     ['timeOut', 'Time-Out (Fresh Eyes & Cognitive Bias Review)'],
     ['dxPlanAgent', 'Dx Plan Agent (Guideline Suggestions & Antibiotic Checkboxes)'],
     ['templates', 'Templates (Note Templates & Quick-Insert Snippets)'],
-    ['suggestedTests', 'Suggested Tests & Workup (Immediate & Follow-Up Test Checkboxes)']
+    ['suggestedTests', 'Suggested Tests & Workup (Immediate & Follow-Up Test Checkboxes)'],
+    ['quiz', 'Quiz (Pearl Quiz Buttons & Clinical Quiz Drawer)']
   ];
-  var PRESET_KEYS = ['timeOut', 'dxPlanAgent', 'templates', 'suggestedTests'];
-  var FULL = { planVsChart: true, guidelineChips: true, urgentOnly: false, visualChips: true, dxCheck: true, addPearl: true, timeOut: true, dxPlanAgent: true, templates: true, suggestedTests: true };
-  var SAFETY = { planVsChart: false, guidelineChips: false, urgentOnly: true, visualChips: false, dxCheck: true, addPearl: false, timeOut: false, dxPlanAgent: false, templates: false, suggestedTests: false };
-  var NONE = { planVsChart: false, guidelineChips: false, urgentOnly: false, visualChips: false, dxCheck: false, addPearl: false, timeOut: false, dxPlanAgent: false, templates: false, suggestedTests: false };
+  var PRESET_KEYS = ['timeOut', 'dxPlanAgent', 'templates', 'suggestedTests', 'quiz'];
+  var FULL = { planVsChart: true, guidelineChips: true, urgentOnly: false, visualChips: true, dxCheck: true, addPearl: true, timeOut: true, dxPlanAgent: true, templates: true, suggestedTests: true, quiz: true };
+  var SAFETY = { planVsChart: false, guidelineChips: false, urgentOnly: true, visualChips: false, dxCheck: true, addPearl: false, timeOut: false, dxPlanAgent: false, templates: false, suggestedTests: false, quiz: false };
+  var NONE = { planVsChart: false, guidelineChips: false, urgentOnly: false, visualChips: false, dxCheck: false, addPearl: false, timeOut: false, dxPlanAgent: false, templates: false, suggestedTests: false, quiz: false };
 
   function read(k) { try { return root.localStorage.getItem(k); } catch (e) { return null; } }
   function write(k, v) { try { if (v == null) root.localStorage.removeItem(k); else root.localStorage.setItem(k, v); } catch (e) {} }
