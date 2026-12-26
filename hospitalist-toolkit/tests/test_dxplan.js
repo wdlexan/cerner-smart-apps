@@ -100,6 +100,19 @@ tick(p, "test", CXR, true); p.pending[1].result = "clear"; ok(tick(p, "test", CX
 tick(p, "therapy", levo, true); p.noteDraft.text = p.noteDraft.text.replace("confirm renal dose", "dose checked"); ok(DP.itemState(p, cap, "therapy", levo) === "listed" && tick(p, "therapy", levo, false) === "", "edited line is left alone");
 p.noteDraft.editId = "n1"; ok(tick(p, "test", "Sputum culture", true) === "blocked", "not written into a saved note being edited");
 
+/* ticked drugs reach the Medication list */
+p = mk(TODAY); p.admission.meds = [{ name: "Ramipril", dose: "10 mg", group: "Home" }, { name: "Levofloxacin", dose: "750 mg", group: "Home" }];
+tick(p, "therapy", levo, true);
+const med = p.admission.meds[2];
+ok(med && med.name === "Levofloxacin" && med.dose === "750 mg" && med.route === "PO or IV" && med.freq === "daily for 5 days, confirm renal dose" && med.group === "Inpatient", "med entry " + JSON.stringify(med));
+ok(med.listType === "inpatient" && med.source === "dx-plan" && med.guidelineId === "cap" && med.isNew === true && med.prn === false && p.admission.problems[0].plan.includes("Levofloxacin"), "tagged, plan still written");
+tick(p, "therapy", levo, false); ok(p.admission.meds.length === 2, "only its own med removed");
+p.admission.meds.push({ name: "levofloxacin (Levaquin)", dose: "750mg", group: "Inpatient" }); tick(p, "therapy", levo, true); tick(p, "therapy", levo, false);
+ok(p.admission.meds.length === 3, "same drug and dose typed by hand: not duplicated, not removed");
+p = mk(TODAY); tick(p, "therapy", levo, true); p.admission.meds[0].edited = true; tick(p, "therapy", levo, false); ok(p.admission.meds.length === 1, "an edited med is kept");
+G.forEach((g) => g.severity_branches.forEach((b) => b.first_line_options.concat(b.allergy_safe_options || []).forEach((x) => { const d = DP.parseDrug(x); if (d) ok(d.name && d.dose && !/\d|\bif\b/.test(d.name), "drug name from " + x); })));
+["BiPAP if pH under 7.35 with pCO2 over 45", "Isotonic fluid 500 mL IV bolus if hypovolemic, then reassess", "Transfuse if Hb under 70, or under 80 with cardiac disease"].forEach((x) => ok(!DP.parseDrug(x), "not a drug: " + x));
+
 /* rows still appear from an older file without the structured lists */
 G.forEach((g) => {
   const old = Object.assign({}, g); delete old.workup_immediate; delete old.follow_up_tests;

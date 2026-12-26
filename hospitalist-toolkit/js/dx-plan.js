@@ -280,6 +280,34 @@
     }
   }
 
+  /* ---------- ticked drugs -> the Medication list (p.admission.meds, the list the Meds tab draws) ----------
+     A therapy line that starts with a drug name and a dose becomes an inpatient med, in the same shape as one added by hand there. */
+  var DOSE = "\\d[\\d./]*(?:\\s*to\\s*\\d[\\d.]*)?\\s*(?:(?:mg|mcg|units)\\/kg|mg|mcg|g|units|DS tablet)(?![A-Za-z])";
+  var DRUGLINE = new RegExp("^([A-Z][A-Za-z\\- ]*?)\\s+(" + DOSE + ")\\s*(PO or IV|IV or PO|PO or SC|IV|PO|SC|nebulized)?\\s*(.*)$");
+  function parseDrug(item) {
+    var m = DRUGLINE.exec(String(item || "").split(",")[0].trim());   // words after the first comma are conditions, not the order
+    return m ? { name: m[1].trim(), dose: m[2], route: m[3] || "", freq: m[4].trim() } : null;
+  }
+  var isHome = function (x) { return /home|documented|prescri|outpatient/i.test((x && x.group) || ""); };
+  function sameMed(a, b) {
+    var sq = function (d) { return String(d || "").toLowerCase().replace(/\s+/g, ""); };
+    return (" " + norm(a.name) + " ").indexOf(" " + norm(b.name) + " ") >= 0 && sq(a.dose) === sq(b.dose);
+  }
+  function addMed(p, g, op, key, today) {
+    var d = parseDrug(op.item); if (!d) return;
+    p.admission = p.admission || {}; var meds = p.admission.meds = p.admission.meds || [];
+    if (meds.some(function (x) { return !isHome(x) && sameMed(x, d); })) return;
+    var inpt = meds.filter(function (x) { return x.group && !isHome(x); })[0];
+    var warn = [];   // said on the med line itself, so it is not lost outside the plan
+    if (op.betaLactam && betaDrug(op.item)) warn.push("confirm allergy");
+    if (typeof op.eGFR === "number" && op.eGFR < 50) warn.push("confirm renal dose");
+    meds.push({ name: d.name, dose: d.dose, route: d.route, freq: [d.freq].concat(warn).filter(Boolean).join(", "), prn: false, group: inpt ? inpt.group : "Inpatient", cls: [], dc: "Continue",
+      added: true, nameSet: true, startDate: today, listType: "inpatient", source: "dx-plan", guidelineId: g.id, dxKey: key, isNew: true });
+  }
+  function dropMed(p, g, key) {   // only the one a tick added, and only while nobody has edited or stopped it
+    if (p.admission && p.admission.meds) p.admission.meds = p.admission.meds.filter(function (x) { return !(x.source === "dx-plan" && x.guidelineId === g.id && x.dxKey === key && !x.edited && (!x.dc || x.dc === "Continue")); });
+  }
+
   /* op: { g, kind: "test" | "therapy", item, on, betaLactam, eGFR (only when under 50) } -> "added" | "removed" | "blocked" | "" */
   function setItem(p, op, today) {
     if (!p) return "";
@@ -292,6 +320,7 @@
       p.pending = (p.pending || []).filter(function (e) { return !(ownEntry(e, g, key, "test") && fresh(e)); });
       p.tasks = (p.tasks || []).filter(function (e) { return !(ownEntry(e, g, key, "text") && !e.done); });
       p.dxPlan = (p.dxPlan || []).filter(function (r) { return mine.indexOf(r) < 0; });
+      dropMed(p, g, key);
       return "removed";
     }
     if (state) return "";
@@ -305,6 +334,7 @@
     var rec = writeLine(p, g, item, extra, target, today);
     rec.source = "dx-plan"; rec.guidelineId = g.id; rec.dxKey = key; rec.kind = kind;
     p.dxPlan = (p.dxPlan || []).filter(function (r) { return mine.indexOf(r) < 0; }).concat(rec);
+    if (kind !== "test") addMed(p, g, op, key, today);
     if (kind === "test") {
       p.pending = p.pending || [];
       p.pending.push({ test: item, ordered: today, expected: "", status: "Pending", result: "", src: "dx", source: "dx-plan", guidelineId: g.id, target: target, dxKey: key, dxText: norm(item) });
@@ -363,7 +393,7 @@
 
   var api = { QUERY_KEY: QUERY_KEY, BADGE: BADGE, CHIPS: CHIPS, isOn: isOn, setOn: setOn, level: level, active: active, testsOn: testsOn, norm: norm, search: search, match: match,
     conditionsToProblems: conditionsToProblems, notebookProblems: notebookProblems, samePatient: samePatient, fhirAllergies: fhirAllergies, notebookAllergies: notebookAllergies,
-    allergyCheck: allergyCheck, renal: renal, ckdEpi: ckdEpi, clean: clean, planLabel: planLabel, betaDrug: betaDrug, options: options, route: route, routeLabel: routeLabel, itemState: itemState, setItem: setItem, planText: planText, oePrompt: oePrompt };
+    allergyCheck: allergyCheck, renal: renal, ckdEpi: ckdEpi, clean: clean, planLabel: planLabel, betaDrug: betaDrug, options: options, route: route, routeLabel: routeLabel, parseDrug: parseDrug, itemState: itemState, setItem: setItem, planText: planText, oePrompt: oePrompt };
   root.DxPlan = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);
