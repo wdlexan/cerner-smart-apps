@@ -29,7 +29,7 @@
     var label = [c ? "Chart: " + ((n && (n.text || [(n.given || []).join(" "), n.family].join(" ").trim())) || "patient") : "", p ? "Notebook: " + (p.name || "patient") : ""].filter(Boolean).join(" · ");
     var meta = { name: [p && p.name, n && (n.text || [(n.given || []).join(" "), n.family].join(" "))].filter(Boolean).join(" "), mrn: p && p.mrn, phn: p && p.phn, dob: (p && p.dob) || (c && c.patient && c.patient.birthDate),
       extraNames: nb ? [nb.name] : [] };
-    return { matches: DP.match(list, problems), allergy: allergy, renal: renal, who: who, label: label, notes: notes, meta: meta };
+    return { patient: p, matches: DP.match(list, problems), allergy: allergy, renal: renal, who: who, label: label, notes: notes, meta: meta };
   }
 
   function ul(a) { return "<ul>" + (a || []).map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>"; }
@@ -37,22 +37,58 @@
     var k = g.id + ":" + key, o = k in openState ? openState[k] : open;
     return '<details class="s" data-k="' + esc(k) + '"' + (o ? " open" : "") + "><summary>" + esc(title) + "</summary>" + html + "</details>";
   }
-  function card(g, m, on, open) {
-    var checks = on
-      ? '<div class="chk ' + ctx.allergy.level + '">' + esc(ctx.allergy.text) + "</div>" +
-        '<div class="chk ' + ctx.renal.level + '">' + esc(ctx.renal.text) + (ctx.renal.level === "warn" ? " Renal dosing: " + esc(g.renal_notes) : "") + "</div>"
-      : '<div class="chk unknown">Patient safety checks are off. Verify allergies and renal function.</div>';
+  /* one tickable line; checked from the notebook lists, so nothing is stored here */
+  function box(g, kind, item) {
+    var p = ctx.patient, st = p ? DP.itemState(p, g, kind, item) : "";
+    var beta = kind === "therapy" && ctx.allergy.hits.length && DP.betaDrug(item) ? ' <span class="tag beta">beta-lactam</span>' : "";
+    return '<li><label><input type="checkbox" data-g="' + esc(g.id) + '" data-kind="' + kind + '" data-item="' + esc(item) + '"' + (st ? " checked" : "") + (!p || st === "listed" ? " disabled" : "") + "> <span>" + esc(item) + beta +
+      (st === "listed" ? ' <span class="tag">already in notebook</span>' : "") + "</span></label></li>";
+  }
+  function boxes(g, kind, items) { return '<ul class="pick">' + (items || []).map(function (x) { return box(g, kind, x); }).join("") + "</ul>"; }
+  function testSec(g, key, title, items) {
+    var all = ctx.patient ? '<div class="all"><button type="button" data-all="1" data-g="' + esc(g.id) + '" data-list="' + key + '">Check all</button> <button type="button" data-all="0" data-g="' + esc(g.id) + '" data-list="' + key + '">Clear all</button></div>' : "";
+    return sec(g, key, title, all + boxes(g, "test", items), true);
+  }
+  function branch(g, b, i) {
+    var warn = ctx.allergy.level === "warn", safe = b.allergy_safe_options || [];
+    var first = '<div class="sub">' + (warn && safe.length ? "Standard first line, check allergy" : "First line") + "</div>" + boxes(g, "therapy", b.first_line_options);
+    var alt = !safe.length ? "" : '<div class="' + (warn ? "safe" : "") + '"><div class="sub">' + (warn ? '<span class="tag beta">Beta-lactam allergy: choose from these first</span>' : "Options if beta-lactam allergy") + "</div>" + boxes(g, "therapy", safe) + "</div>";
+    return sec(g, "b" + i, "Empiric Antibiotics / Therapy: " + b.label, (warn ? alt + first : first + alt) + '<div class="src">Duration: ' + esc(b.duration) + "</div>", true);
+  }
+
+  function card(g, m, open) {
+    var checks = '<div class="chk ' + ctx.allergy.level + '">' + esc(ctx.allergy.text) + "</div>" +
+      '<div class="chk ' + ctx.renal.level + '">' + esc(ctx.renal.text) + (ctx.renal.level === "warn" ? " Renal dosing: " + esc(g.renal_notes) : "") + "</div>" +
+      (ctx.patient ? "" : '<div class="chk unknown">Open this patient in the Rounding notebook to tick items into their lists.</div>');
     var o = g.id in openState ? openState[g.id] : open;
     return '<details class="g" data-k="' + esc(g.id) + '"' + (o ? " open" : "") + "><summary>" + esc(g.name) + ' <span class="badge">' + esc(DP.BADGE) + "</span>" +
       (m ? '<span class="why">Matched ' + esc(m.source) + " problem: " + esc(m.problem) + "</span>" : "") + '</summary><div class="body">' + checks +
-      (g.severity_branches || []).map(function (b, i) {
-        return sec(g, "b" + i, b.label, ul(["First line: " + b.first_line, "Allergy alternative: " + b.allergy_alternatives, "Duration: " + b.duration]), true);
-      }).join("") +
-      sec(g, "w", "Workup", ul(g.workup), false) + sec(g, "m", "Monitoring", ul(g.monitoring), false) + sec(g, "d", "Discharge readiness", ul(g.discharge_criteria), false) +
-      sec(g, "r", "Renal notes", ul([g.renal_notes]), false) +
+      (g.severity_branches || []).map(function (b, i) { return branch(g, b, i); }).join("") +
+      testSec(g, "workup_immediate", "Immediate Workup Tests", g.workup_immediate) + testSec(g, "follow_up_tests", "Follow-Up / Repeat Tests", g.follow_up_tests) +
+      sec(g, "m", "Monitoring", ul(g.monitoring), false) + sec(g, "d", "Discharge readiness", ul(g.discharge_criteria), false) + sec(g, "r", "Renal notes", ul([g.renal_notes]), false) +
       '<div class="actions"><button type="button" class="act" data-copy="' + esc(g.id) + '">Copy Plan to Clipboard</button>' +
       '<button type="button" data-oe="' + esc(g.id) + '">Copy De-Identified Prompt for OpenEvidence</button></div>' +
       '<div class="src">' + esc(g.source) + " · reviewed " + esc(g.last_reviewed) + "</div></div></details>";
+  }
+
+  function byGuide(id) { return list.filter(function (g) { return g.id === id; })[0]; }
+  /* Write through the open notebook tab so its screen and saved copy stay in step; otherwise write localStorage directly. */
+  function apply(g, kind, items, on) {
+    if (!DP.active() || !ctx.patient) return;
+    var id = ctx.patient.id, frame = null;
+    try { var fr = window.parent.document.querySelector('#frames iframe[data-k="round"]'); frame = fr && fr.contentWindow && typeof fr.contentWindow.dxPlanApply === "function" ? fr.contentWindow : null; } catch (e) {}
+    var ops = items.map(function (item) { return { g: { id: g.id, aliases: g.aliases }, kind: kind, item: item, on: on, betaLactam: ctx.allergy.hits.length > 0, eGFR: ctx.renal.level === "warn" ? ctx.renal.value : null }; });
+    var saved = true;
+    if (frame) ops.forEach(function (op) { saved = frame.dxPlanApply(id, op) && saved; });
+    else {
+      try {
+        var S = JSON.parse(localStorage.getItem(NB_KEY)), p = S.patients.filter(function (x) { return x.id === id; })[0], today = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+        if (!p) saved = false;
+        else if (ops.filter(function (op) { return DP.setItem(p, op, today); }).length) { S.savedAt = Date.now(); localStorage.setItem(NB_KEY, JSON.stringify(S)); }
+      } catch (e) { saved = false; }
+    }
+    render();
+    if (!saved) $("#notice").textContent = "Could not save to the Rounding notebook. Nothing was changed there.";
   }
 
   function render() {
@@ -60,16 +96,16 @@
     ctx = context();
     var t = $("#toggle");
     t.textContent = "Dx Plan: " + (on ? "ON" : "OFF"); t.setAttribute("aria-checked", String(on)); t.disabled = lvlOff;
-    $("#notice").textContent = loadError || (lvlOff ? "The Assistant level is Off, so patient matching is off. Change the level to use it. Search still works."
-      : !on ? "Patient matching and safety checks are off. Search still works." : ctx.notes.join(" "));
+    $("#notice").textContent = loadError || (lvlOff ? "The Assistant level is Off, so Dx Plan cards are hidden. Change the level to use it."
+      : !on ? "Dx Plan is off, so cards are hidden. Items already ticked stay in the notebook. Turn it on to see them." : ctx.notes.join(" "));
     $("#who").textContent = on ? ctx.label : "";
     $("#clear").hidden = !q;
-    $("#chips").hidden = !!q;
+    $("#chips").hidden = !!q || !on;
     var byId = {}; if (on) ctx.matches.forEach(function (m) { byId[m.id] = m; });
-    var shown = q ? DP.search(list, q) : list.filter(function (g) { return byId[g.id]; });
+    var shown = !on ? [] : q ? DP.search(list, q) : list.filter(function (g) { return byId[g.id]; });
     $("#count").textContent = "Showing " + shown.length + " of " + list.length + " guidelines";
-    var html = shown.map(function (g, i) { return card(g, byId[g.id], on, q ? i === 0 : true); }).join("");
-    if (!shown.length && q) html = '<div class="empty">No local guideline matched \'' + esc(q) + "'.</div><button type=\"button\" class=\"act\" data-oe=\"\">Copy De-Identified Prompt for OpenEvidence</button>";
+    var html = shown.map(function (g, i) { return card(g, byId[g.id], q ? i === 0 : true); }).join("");
+    if (on && !shown.length && q) html = '<div class="empty">No local guideline matched \'' + esc(q) + "'.</div><button type=\"button\" class=\"act\" data-oe=\"\">Copy De-Identified Prompt for OpenEvidence</button>";
     else if (!shown.length && on && list.length) html = '<div class="empty">No active diagnosis matched a local guideline. Search or pick a condition above.</div>';
     $("#cards").innerHTML = html;
   }
@@ -90,10 +126,16 @@
     var b = e.target.closest && e.target.closest("button"); if (!b) return;
     var chip = b.getAttribute("data-chip"), id = b.getAttribute("data-copy"), oe = b.getAttribute("data-oe");
     if (chip) { $("#q").value = chip; openState = {}; render(); return; }
-    var find = function (x) { return list.filter(function (g) { return g.id === x; })[0]; };
+    var find = byGuide;
     var on = DP.active();
+    var all = b.getAttribute("data-all");
+    if (all !== null) { var g = byGuide(b.getAttribute("data-g")); apply(g, "test", g[b.getAttribute("data-list")], all === "1"); return; }
     if (id) copy(DP.planText(find(id), on ? { allergy: ctx.allergy, renal: ctx.renal } : null));
     else if (oe !== null) copy(DP.oePrompt({ term: oe ? find(oe).name : $("#q").value, meta: ctx.meta, age: on ? ctx.who.age : null, eGFR: on ? ctx.renal.value : null, betaLactam: on && ctx.allergy.hits.length > 0 }));
+  });
+  document.addEventListener("change", function (e) {
+    var c = e.target; if (!c.getAttribute || !c.getAttribute("data-item")) return;
+    apply(byGuide(c.getAttribute("data-g")), c.getAttribute("data-kind"), [c.getAttribute("data-item")], c.checked);
   });
   document.addEventListener("toggle", function (e) { var k = e.target.getAttribute && e.target.getAttribute("data-k"); if (k) openState[k] = e.target.open; }, true);
 

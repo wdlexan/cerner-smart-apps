@@ -53,4 +53,27 @@ ok(!DP.isOn() && !DP.active(), "default off");
 DP.setOn(true); ok(DP.active(), "on");
 store.tk_assistant_level = "1"; ok(!DP.active(), "Assistant Off overrides");
 delete global.localStorage;
+/* checkbox sync: CAP + AKI + penicillin allergy + eGFR 38 */
+G.forEach((g) => {
+  ok(g.workup_immediate.length && g.follow_up_tests.length, g.id + " test lists");
+  g.severity_branches.forEach((b) => ok(b.first_line_options.length && Array.isArray(b.allergy_safe_options), g.id + " option lists"));
+  ok(!/\*|Treat:/.test(JSON.stringify(g)), g.id + " data is plain text");
+});
+const cap = G.find((g) => g.id === "cap"), aki = G.find((g) => g.id === "aki"), CXR = "Repeat CXR in 6 weeks to confirm resolution";
+const pt = { pending: [{ test: "blood cultures X2", status: "Pending" }], tasks: [{ text: "call family", done: false }] };
+const op = (kind, item, on, g) => DP.setItem(pt, { g: g || cap, kind, item, on, betaLactam: true, eGFR: 38 }, "2026-12-26");
+ok(cap.follow_up_tests.includes(CXR) && cap.severity_branches[0].allergy_safe_options.some((x) => /^Levofloxacin/.test(x)), "CAP options");
+ok(op("test", CXR, true) === "added" && op("test", CXR, true) === "" && pt.pending.filter((x) => x.test === CXR).length === 1, "added once");
+ok(pt.pending[1].source === "dx-plan" && pt.pending[1].guidelineId === "cap" && DP.itemState(pt, cap, "test", CXR) === "own", "tagged");
+ok(DP.itemState(pt, cap, "test", "Blood cultures x2") === "listed" && op("test", "Blood cultures x2", true) === "" && op("test", "Blood cultures x2", false) === "" && pt.pending.length === 2, "typed by hand: pre-checked, kept");
+ok(op("test", CXR, false) === "removed" && pt.pending.length === 1, "removed cleanly");
+op("test", "CBC", true); ok(DP.itemState(pt, aki, "test", "CBC") === "listed" && op("test", "CBC", false, aki) === "", "another card cannot remove it");
+pt.pending[1].result = "WBC 14"; ok(op("test", "CBC", false) === "" && pt.pending.length === 2, "a resulted test is kept");
+const levo = cap.severity_branches[0].allergy_safe_options[0];
+ok(op("therapy", levo, true) === "added" && pt.tasks[1].text === "CAP plan: " + levo + "; eGFR 38, confirm renal dose" && op("therapy", levo, true) === "", "therapy to-do: " + pt.tasks[1].text);
+const cef = cap.severity_branches[0].first_line_options[0]; op("therapy", cef, true);
+ok(/beta-lactam allergy recorded/.test(pt.tasks[2].text), "beta-lactam flagged");
+ok(op("therapy", levo, false) === "removed" && pt.tasks.map((t) => t.text)[0] === "call family" && pt.tasks.length === 2, "only its own to-do removed");
+pt.tasks[1].text += " edited"; ok(op("therapy", cef, false) === "" && pt.tasks.length === 2, "edited entry is left alone");
+
 console.log("test_dxplan: " + n + " checks passed");

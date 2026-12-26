@@ -5311,6 +5311,8 @@ function ccModalAdd(){const p=curP(),n=document.getElementById('ccMName'),r=docu
 window.copdApply=function(id,payload,inputs){const p=S.patients.find(x=>x.id===id);if(!p||!window.CopdRules)return false;CopdRules.applyToPatient(p,payload,todayStr(),inputs);save();if(!S.view)renderMain();
   toast('Synced COPD plan to Rounding Notebook');const t=document.getElementById('toast');if(t){t.style.background='#1d6b3a';t.style.color='#fff';clearTimeout(window.__copdT);window.__copdT=setTimeout(()=>{t.style.background='';t.style.color='';},2700);}return true;};
 window.copdPlanApply=function(id,one){const p=S.patients.find(x=>x.id===id);if(!p||!window.CopdPlan)return false;CopdPlan.applyLine(p,one);save();if(!S.view)renderMain();return true;};
+/* ---- Dx Plan tab checkboxes -> Tests to review / To-do (logic: ../../js/dx-plan.js setItem; the tab calls window.dxPlanApply). ---- */
+window.dxPlanApply=function(id,op){const p=S.patients.find(x=>x.id===id);if(!p||!window.DxPlan)return false;const r=DxPlan.setItem(p,op,todayStr());if(r){save();if(!S.view)renderMain();}return true;};
 /* ---- Toolkit tabs -> today's Daily note (js/nb-bridge.js insertPlan; tabs call window.nbPlanApply through the notebook frame). Plain bullets under the matching "# Problem:" heading; lines already in the note are skipped. ---- */
 window.nbPlanApply=function(id,spec){const p=S.patients.find(x=>x.id===id);if(!p||!window.NBBridge)return {ok:false,added:[],skipped:[],reason:'Notebook patient not found.'};
   p.noteDraft=p.noteDraft||{date:todayStr(),text:'',course:''};if(p.noteDraft.editId)return {ok:false,added:[],skipped:[],reason:'A saved note is open for editing in the notebook. Save or cancel it first.'};
@@ -5381,7 +5383,7 @@ const TK_ICON={lab:'<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4A2 2 0 0 0 1
 const tkIcon=id=>`<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TK_ICON[id]||TK_ICON.other}</svg>`;
 const tkCat=x=>(x&&x.cat&&window.TG&&TG.CATS.some(c=>c.id===x.cat))?x.cat:(window.TG?TG.classify(x&&x.test):'other');
 const tkGroups=()=>{try{return JSON.parse(lsGet('tk_tests_groups')||'{}')||{};}catch(e){return {};}};
-function tkSrc(x){return {adm:'Adm note',note:'Note',crit:'Critical',tsug:'Suggested'}[x.src]||'Manual';}
+function tkSrc(x){return {adm:'Adm note',note:'Note',crit:'Critical',tsug:'Suggested',dx:'Dx Plan'}[x.src]||'Manual';}
 function tkRow(p,x,i,t,we){let f='';
   if(x.status==='Pending'){if(we&&x.expected&&x.expected>we)f='<span class="flag amb" title="Expected after your week — hand over">Hand over</span>';else if(x.expected&&x.expected<t)f='<span class="flag red" title="Expected date has passed — chase">Overdue</span>';}
   if(x.status==='Resulted – needs review')f='<span class="flag red">Review</span>';else if(x.status==='Follow up after discharge')f='<span class="flag amb" title="Follow up after discharge">Post-d/c</span>';
@@ -7612,7 +7614,7 @@ let t=0;document.addEventListener('input',e=>{const x=e.target;if(x&&x.dataset&&
 </script>
 <script src="../../js/gdmt-checker.js?v=20261225b"></script>
 <script src="../../js/dx-comparator.js?v=20261225b"></script>
-<script src="../../js/dx-plan.js?v=20261226f"></script>
-<script src="../../js/dx-plan-links.js?v=20261226f"></script>
+<script src="../../js/dx-plan.js?v=20261226i"></script>
+<script src="../../js/dx-plan-links.js?v=20261226i"></script>
 </body>
 </html>
