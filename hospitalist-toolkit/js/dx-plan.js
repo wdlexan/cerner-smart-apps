@@ -11,6 +11,7 @@
   var assist = root.TKAssist || (typeof require === "function" ? require("./assist-prefs.js") : null);
   function isOn() { return !!assist && assist.has("dxPlanAgent"); }
   function setOn(v) { if (assist) assist.setFeature("dxPlanAgent", !!v); }
+  function testsOn() { return !!assist && assist.has("suggestedTests"); }   // workup / follow-up test checkboxes inside the cards
   function level() { try { var v = parseInt(root.localStorage.getItem("tk_assistant_level"), 10); return v === 1 || v === 3 ? v : 2; } catch (e) { return 2; } }
   function active() { return level() !== 1 && isOn(); }
 
@@ -261,7 +262,7 @@
       "? Please cover first-line therapy by severity, allergy alternatives, duration, renal dosing, monitoring and discharge readiness.";
   }
 
-  var api = { QUERY_KEY: QUERY_KEY, BADGE: BADGE, CHIPS: CHIPS, isOn: isOn, setOn: setOn, level: level, active: active, norm: norm, search: search, match: match,
+  var api = { QUERY_KEY: QUERY_KEY, BADGE: BADGE, CHIPS: CHIPS, isOn: isOn, setOn: setOn, level: level, active: active, testsOn: testsOn, norm: norm, search: search, match: match,
     conditionsToProblems: conditionsToProblems, notebookProblems: notebookProblems, samePatient: samePatient, fhirAllergies: fhirAllergies, notebookAllergies: notebookAllergies,
     allergyCheck: allergyCheck, renal: renal, ckdEpi: ckdEpi, clean: clean, planLabel: planLabel, betaDrug: betaDrug, itemState: itemState, setItem: setItem, planText: planText, oePrompt: oePrompt };
   root.DxPlan = api;
