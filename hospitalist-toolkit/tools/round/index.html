@@ -1954,6 +1954,7 @@ function parseNote(text,opts){
     if(curK==='meds'){const hb=L.replace(/^[\s*\-•]+|\*+/g,'').trim();const hh=hb.match(/^(Allergies|Allergy|Physical Exam(?:ination)?|Vitals?(?: Signs)?|Labs?|Lab Results|Investigations?|Results?|Diagnostics?|Microbiology|Imaging|Clinical Scores?|Assessment(?:\s*(?:and|&|\/)\s*Plan)?|Plan|Impression)\s*(?:\([^)]*\))?\s*(?::|-{1,2}|–|—|$)\s*(.*)$/i);   // optional "(qualifier)" after the heading
       if(hh){const k=/^(?:allerg)/i.test(hh[1])?'allergies':/^(?:physical)/i.test(hh[1])?'exam':/^vital/i.test(hh[1])?'vit':/^(?:lab|diagnos|micro|imaging|investig|result)/i.test(hh[1])?'inv':/^(?:clinical|plan)/i.test(hh[1])?'ap':'ap';
         curK=/^clinical/i.test(hh[1])?'other':k;sec[curK]=sec[curK]||[];if(hh[2])sec[curK].push(hh[2]);return;}}
+    {const hb=L.replace(/^[\s\-•#*]+/,''),side=typeof medSectionOf==='function'&&/medication|\bmeds\b|bpmh/i.test(hb)?medSectionOf(hb):'';if(side){curK='meds';(sec.meds=sec.meds||[]).push(side+' Medications:');return;}}   // "Home Medications:" / "Inpatient Medications:" kept so parseMeds knows the side, also after the Plan
     {const mh=medHdr(L);if(mh!==null){curK='meds';sec.meds=sec.meds||[];if(mh)sec.meds.push(mh);return;}}   // "Home Medications (BPMH):", "- BPMH:", "**Current Medications**" ...
     const m=L.match(/^([A-Za-z][A-Za-z &\/]{0,45}?)\s*(?:\([^)]{0,40}\)\s*)?(?::|-{1,2}|–|—)\s*(.*)$/);
     const whole0=L.replace(/^[#*\s]+/,'').replace(/[:*\s]+$/,'').toLowerCase();const whole=HMAP[whole0]?whole0:whole0.replace(/\s*\([^)]*\)$/,'').replace(/[:\s]+$/,'');
@@ -2125,7 +2126,6 @@ function summarizeAdmission(){const p=curP();labCtx(p);const raw=p.admission.raw
   const r=parseNote(raw,{fullFallback:true});p.admission.oneLiner=r.oneLiner;p.admission.summary=r.summary;pmhxAutoFill(p);
   p.admission.problems=p.admission.problems||[];const addP=newProblems(p.admission.problems,r.problems),fresh=!p.admission.problems.length;
   addP.forEach(x=>p.admission.problems.push(x));p.admission.probPills=(fresh?[]:p.admission.probPills||[]).concat(probPillsFrom(addP));
-  const medsBefore=(p.admission.meds||[]).slice();
   const dm=parseDemo(raw);['dob','phn','mrn','address','phone','cell'].forEach(k=>{if(dm[k]&&(!p[k]||(k==='address'&&dm[k].startsWith(p[k])&&dm[k].length>p[k].length)))p[k]=dm[k];});if(!p.age&&p.dob)p.age=ageFrom(p.dob);
   if(!p.hahAdmitDate){const hd0=hahDateFrom(raw,p.admitDate);if(hd0)p.hahAdmitDate=hd0;}   // manual edits are never overwritten
   if(!p.age&&r.age)p.age=r.age;if(!p.sex&&r.sex)p.sex=r.sex;if(!p.reason&&r.cc)p.reason=r.cc;
@@ -2134,12 +2134,48 @@ function summarizeAdmission(){const p=curP();labCtx(p);const raw=p.admission.raw
   if(!String(p.basics.contacts||'').trim()){const cl=raw.split(/\r?\n/).filter(l=>/\b(?:emergency contact|next of kin|NOK|SDM|substitute decision)\b/i.test(l)&&PHONE_RE.test(l));if(cl.length){try{const cs=parseContacts(cl.slice(0,3).join('\n'));if(cs.length)p.basics.contacts=cs.map(c=>c.line).join('\n');}catch(e){}}}
   const mm=applyMOST(p,raw);if(!p.basics.code&&r.code)p.basics.code=r.code;if(!p.basics.allergies&&r.allergies)p.basics.allergies=r.allergies;
   medSkipSet(p,r.medSkipped);
-  if(r.meds.length){const old=p.admission.meds||[],mine=old.filter(m=>m.added||m.src);p.admission.meds=r.meds.concat(mine.filter(m=>!medOnList(r.meds,m)));
-    p.admission.meds.forEach(m=>{if(typeof m.isKeyMed==='boolean')return;const k=old.find(o=>typeof o.isKeyMed==='boolean'&&o!==m&&medKeys(o.name).size&&[...medKeys(o.name)].some(q=>medKeys(m.name).has(q))&&(isHomeG(o.group)===isHomeG(m.group)));if(k)m.isKeyMed=k.isKeyMed;});medKeepStart(p.admission.meds,old);}   /* pins survive re-reading the admission note */const nl=mergeLabs(p,r.labs);applyVTE(p,raw);const ab=abxFromOrders(p);if(ab.length)setTimeout(()=>toast('Antibiotics recorded from the orders: '+ab.join(', ')),2600);
+  const newMeds=medImportPending(p,r.meds);   /* read from the note, but not on the list until Home / Inpatient is confirmed (medImportAsk) */
+  const nl=mergeLabs(p,r.labs);applyVTE(p,raw);const ab=abxFromOrders(p);if(ab.length)setTimeout(()=>toast('Antibiotics recorded from the orders: '+ab.join(', ')),2600);
   const reps=imagingFromNote(raw);let ni=0;p.imaging=p.imaging||[];reps.forEach(x=>{const k=(x.date+'|'+x.impression.slice(0,80)).toLowerCase();if(!p.imaging.some(y=>(y.date+'|'+(y.impression||'').slice(0,80)).toLowerCase()===k)){p.imaging.push(x);ni++;}});
   if(reps.length&&!/\nImaging:/.test(p.admission.summary))p.admission.summary+='\nImaging:\n'+reps.map(x=>`- ${x.exam} (${x.date}): ${trunc(x.impression.replace(/\s*\n\s*/g,' '),260)}`).join('\n');
   p.admission.summaryText=p.admission.summary;p.admission.summaryHtml=window.SH?SH.toHtml(p.admission.summary):'';   // fresh parse: auto-highlight the new summary
-  p.admission.detected={abx:r.abx,found:r.found};const nAdmT=syncAdmTests(p);if(nAdmT)setTimeout(()=>toast('Added to Tests to review: '+syncAdmTests.last.join(', ')),5200);save();render();const addM=(p.admission.meds||[]).filter(m=>!medOnList(medsBefore,m)).length;toast(`Added ${addP.length} problem${addP.length===1?'':'s'} and ${addM} medication${addM===1?'':'s'}; ${nl} lab results read`+(reps.length?`, ${reps.length} imaging report${reps.length>1?'s':''} found${ni?' → Imaging tab':''}`:'')+(Object.keys(dm).length?', '+Object.keys(dm).map(k=>k.toUpperCase()).join('/')+' found':'')+'. Edit anything that is wrong.');}
+  p.admission.detected={abx:r.abx,found:r.found};const nAdmT=syncAdmTests(p);if(nAdmT)setTimeout(()=>toast('Added to Tests to review: '+syncAdmTests.last.join(', ')),5200);save();render();toast(`Added ${addP.length} problem${addP.length===1?'':'s'}; ${newMeds.length?`${newMeds.length} medication${newMeds.length===1?'':'s'} waiting for Home / Inpatient`:'no new medications'}; ${nl} lab results read`+(reps.length?`, ${reps.length} imaging report${reps.length>1?'s':''} found${ni?' → Imaging tab':''}`:'')+(Object.keys(dm).length?', '+Object.keys(dm).map(k=>k.toUpperCase()).join('/')+' found':'')+'. Edit anything that is wrong.');
+  if(newMeds.length)medImportAsk(p,newMeds);}
+/* ---- Admission note -> Medications: nothing is added until the user says Home or Inpatient ----
+   Rows keep the note's heading (noteSide) as the pre-selection. A med counts as already listed when drug, dose and route match and it is on the same side,
+   or came from that side of the note before (so moving it to the other list does not bring it back on the next read). No heading = either side. */
+let maS=null;
+const maSide=m=>isHomeG(m.group)?'home':isInptG(m.group)?'inpatient':'';
+function medImportSame(a,b){const d=x=>String(x||'').toLowerCase().replace(/\s+/g,''),rt=x=>d(x).replace(/^(?:po|oral|bymouth)$/,'');const k=medKeys(a.name);
+  return [...medKeys(b.name)].some(q=>k.has(q))&&d(a.dose)===d(b.dose)&&rt(a.route)===rt(b.route);}
+function medImportPending(p,meds){const ms=p.admission.meds=p.admission.meds||[],out=[];
+  (meds||[]).forEach(m=>{const s=maSide(m),hit=ms.find(x=>medImportSame(x,m)&&(!s||maSide(x)===s||x.noteSide===s));
+    if(hit){medFillStart(hit,m);return;}if(!out.some(x=>medImportSame(x,m)&&maSide(x)===s))out.push(m);});return out;}
+/* add the confirmed rows: sides[i] is 'Home' or 'Inpatient'; a row without one stays off the list */
+function medImportAdd(p,rows,sides){const ms=p.admission.meds,added=[];
+  rows.forEach((m,i)=>{const side=sides[i];if(!side)return;const want=side.toLowerCase(),noteSide=maSide(m);
+    if(ms.some(x=>medImportSame(x,m)&&maSide(x)===want))return;
+    const x=Object.assign({},m,{group:noteSide===want?m.group:mxGroupName(p,side),listType:want,source:'admission-note',src:'admission-note',noteSide});ms.push(x);added.push(x);});return added;}
+function medImportAsk(p,rows){mxClose();maS={p:p.id,rows,side:{},hand:{}};rows.forEach((m,i)=>{const s=maSide(m);maS.side[i]=s?(s==='home'?'Home':'Inpatient'):'';});medImportShow();}
+function medImportFlip(i,side){maS.side[i]=side;maS.hand[i]=true;medImportShow();}
+/* the big buttons: every row goes to that list, except rows flipped by hand */
+function medImportAll(side){maS.rows.forEach((m,i)=>{if(!maS.hand[i])maS.side[i]=side;});medImportConfirm();}
+function medImportConfirm(){const p=maS&&S.patients.find(x=>x.id===maS.p);if(!p||maS.rows.some((m,i)=>!maS.side[i]))return;
+  const added=medImportAdd(p,maS.rows,maS.side);maS=null;mxClose();
+  try{const ab=abxFromOrders(p);if(ab.length)toast('Antibiotics recorded from the orders: '+ab.join(', '));applyVTE(p,p.admission.raw);}catch(e){console.error(e);}
+  save();render();try{safetyCheck(p,0);}catch(e){}try{cmgTick(p);save();}catch(e){}
+  const h=added.filter(m=>m.listType==='home').length;toast(`Added ${h} home and ${added.length-h} inpatient medication${added.length===1?'':'s'}.`);}
+function medImportCancel(){const n=maS?maS.rows.length:0;maS=null;mxClose();if(n)toast(`${n} medication${n===1?'':'s'} from the note not added. Press Parse Admission Note to be asked again.`);}
+function medImportShow(){let ov=document.getElementById('mxOv');if(!ov){ov=document.createElement('div');ov.id='mxOv';document.body.appendChild(ov);}
+  const p=S.patients.find(x=>x.id===maS.p),rows=maS.rows,n=rows.length,ask=rows.filter((m,i)=>!maS.side[i]).length;
+  const mixed=['home','inpatient'].every(s=>rows.some(m=>maSide(m)===s));   /* both headings in the note: no all-one-list buttons */
+  const tog=(m,i)=>`<span class="mxside" role="group" aria-label="List for ${esc(m.name)}">${['Home','Inpatient'].map(v=>`<button type="button" class="sm${maS.side[i]===v?' pri':''}" aria-pressed="${maS.side[i]===v}" onclick="medImportFlip(${i},'${v}')">${v}</button>`).join('')}</span>`;
+  const other=m=>{const k=medKeys(m.name),o=p.admission.meds.find(x=>[...medKeys(x.name)].some(q=>k.has(q)));return o?` <span class="mxb warn">already listed: ${esc([o.dose,o.group].filter(Boolean).join(', '))}</span>`:'';};
+  ov.innerHTML=`<div id="mxBox"><div style="display:flex;gap:8px;align-items:center"><b style="flex:1;font-size:15px">${esc(p.name||'Unnamed')}: medications from the admission note</b><button class="x" type="button" onclick="medImportCancel()" title="Close">✕</button></div>
+  <div id="mxAsk" role="group" aria-label="Home or Inpatient?"><b>Found ${n} medication${n===1?'':'s'} from the Admission note. ${mixed?'Home / Inpatient are set from the note\'s headings:':'Add them as:'}</b>
+  ${mixed?'':`<div class="actions" style="margin:6px 0 2px"><button class="pri" type="button" onclick="medImportAll('Home')">Home meds</button><button class="pri" type="button" onclick="medImportAll('Inpatient')">Inpatient meds</button></div>`}<div class="mut">For a mixed list, set Home / Inpatient on each row, then Confirm. Nothing is added until you do.</div></div>
+  <div>${rows.map((m,i)=>`<div class="mxrow"><span style="flex:1;min-width:0;overflow-wrap:anywhere"><b>${esc(m.name)}</b> ${esc([m.dose,m.route,m.freq].filter(Boolean).join(' '))}${m.prn&&!/prn/i.test(m.freq||'')?' PRN':''}${other(m)}${maSide(m)?` <span class="mut">· under a ${maSide(m)==='home'?'Home':'Inpatient'} heading</span>`:''}</span>${tog(m,i)}</div>`).join('')}</div>
+  <div class="actions" style="margin-top:8px;position:sticky;bottom:0;background:#fff;padding:6px 0"><button class="pri" type="button" ${ask?'disabled':''} onclick="medImportConfirm()">Confirm · ${n}</button><button type="button" onclick="medImportCancel()">Cancel</button>${ask?`<span class="mut">${ask} still to set</span>`:''}</div></div>`;}
 /* same drug, same dose and route, same side (home vs inpatient) already on the list */
 /* re-reading the note keeps each med's start date: a hand edit (startSet, even cleared) wins, otherwise a date on the new line, otherwise the old one */
 function medKeepStart(ms,old){ms.forEach(m=>{const k=medKeys(m.name),c=old.filter(o=>o!==m&&(o.startSet||o.startDate)&&isHomeG(o.group)===isHomeG(m.group)&&[...medKeys(o.name)].some(q=>k.has(q)));
@@ -3101,13 +3137,14 @@ function hahGeminiCopy(){const p=curP();if(!window.HAHNote){toast('The HaH note 
 let mxS=null;
 const mxDeps=()=>({parseMeds,medKeys,isDrug:n=>medClass(n).length>0});
 function mxText(p,withDraft){const a=p.admission||{};return [a.raw,a.oneLiner,a.summary,withDraft?(p.noteDraft||{}).text:''].filter(x=>x&&String(x).trim()).join('\n\n');}
-function mxOpen(){const p=curP();if(!p||!window.MX)return;mxS={p:p.id,draft:false,sel:{},side:{},touched:{}};mxScan(true);}
+function mxOpen(){const p=curP();if(!p||!window.MX)return;maS=null;mxClose();mxS={p:p.id,draft:false,sel:{},side:{},touched:{}};mxScan(true);}
 /* Home or Inpatient: a row under a clear heading takes it (mxS.side[i] overrides); any other row has no side until the user picks one, per row or with the banner buttons. */
 const mxSide=(r,i)=>mxS.side[i]||(r.section==='inpatient'?'Inpatient':r.section==='home'?'Home':'');
 function mxGroupName(p,side){const ms=p.admission.meds;return side==='Inpatient'?((ms.find(x=>x.group&&isInptG(x.group))||{}).group||'Inpatient'):((ms.find(x=>isHomeG(x.group))||{}).group||'Home');}
 /* match each row against the list on the side it is going to (so duplicate badges and skipping follow the choice) */
 function mxAnalyze(){const p=curP();mxS.rows=MX.analyze((mxS.base||[]).map((r,i)=>Object.assign({},r,{group:mxGroupName(p,mxSide(r,i)||'Home')})),p.admission.meds,mxDeps());}
-function mxScan(fresh){const p=curP();if(!p)return;if(window.PM)PM.ensureIds(p.admission.meds);mxS.base=MX.extract(mxText(p,mxS.draft),mxDeps());
+function mxScan(fresh){const p=curP();if(!p)return;if(window.PM)PM.ensureIds(p.admission.meds);const found=MX.extract(mxText(p,mxS.draft),mxDeps());
+  mxS.base=found.filter(r=>r.dose||!found.some(o=>o.dose&&[...medKeys(o.name)].some(q=>medKeys(r.name).has(q))));   /* the summary names a drug without its dose: keep only the dosed row */
   if(fresh){mxS.sel={};mxS.side={};mxS.touched={};}mxAnalyze();
   if(fresh){const prose=!mxS.base.some(r=>r.mode==='block'),has=(r,g)=>MX.analyze([Object.assign({},r,{group:g})],p.admission.meds,mxDeps())[0].match;
     mxS.rows.forEach((r,i)=>{const b=mxS.base[i],live=r.status==='active'||r.status==='held';
@@ -3116,12 +3153,12 @@ function mxScan(fresh){const p=curP();if(!p)return;if(window.PM)PM.ensureIds(p.a
 function mxSetSide(i,side){mxS.side[i]=side;mxAnalyze();mxShow();}
 function mxSetGroup(section,side){mxS.base.forEach((r,i)=>{if(r.section===section)mxS.side[i]=side;});mxAnalyze();mxShow();}
 function mxPick(side){mxS.rows.forEach((r,i)=>{if(mxS.sel[i]&&!mxSide(r,i))mxS.side[i]=side;});mxAnalyze();mxApply('new');}
-function mxShow(){let ov=document.getElementById('mxOv');if(!ov){ov=document.createElement('div');ov.id='mxOv';document.body.appendChild(ov);ov.addEventListener('mousedown',e=>{if(e.target===ov)mxClose();});}
+function mxShow(){let ov=document.getElementById('mxOv');if(!ov){ov=document.createElement('div');ov.id='mxOv';document.body.appendChild(ov);ov.addEventListener('mousedown',e=>{if(e.target===ov&&!maS)mxClose();});}
   const rows=mxS.rows||[],picked=rows.map((r,i)=>({r,i})).filter(o=>mxS.sel[o.i]),ask=picked.filter(o=>!mxSide(o.r,o.i)).length;
   const nNew=picked.filter(o=>!o.r.match).length,nUpd=picked.filter(o=>o.r.match&&mxS.touched[o.i]).length;
   const tog=(r,i)=>`<span class="mxside" role="group" aria-label="List for ${esc(r.name)}">${['Home','Inpatient'].map(v=>`<button type="button" class="sm${mxSide(r,i)===v?' pri':''}" aria-pressed="${mxSide(r,i)===v}" onclick="mxSetSide(${i},'${v}')">${v}</button>`).join('')}</span>`;
   const row=(r,i)=>`<div class="mxrow"><label style="flex:1;min-width:0"><input type="checkbox" ${mxS.sel[i]?'checked':''} onchange="mxS.sel[${i}]=this.checked;mxS.touched[${i}]=this.checked;mxShow()"><span><b>${esc(r.name)}</b> ${esc([r.dose,r.route,r.freq].filter(Boolean).join(' '))}${r.prn&&!/prn/i.test(r.freq)?' PRN':''} ${r.badges.map(b=>`<span class="mxb ${b.k}">${esc(b.t)}</span>`).join('')}<br><span class="mut">${esc(r.mode==='block'?(r.block||'list'):'in text')}: ${esc(String(r.line).slice(0,110))}</span></span></label>${tog(r,i)}</div>`;
-  const banner=ask?`<div id="mxAsk" role="group" aria-label="Home or Inpatient?"><b>Assign ${ask===1?'this 1 extracted medication':`these ${ask} extracted medications`} to:</b><div class="actions" style="margin:6px 0 2px"><button class="pri" type="button" onclick="mxPick('Home')">Home meds</button><button class="pri" type="button" onclick="mxPick('Inpatient')">Inpatient meds</button></div><span class="mut">Saves the ticked rows. To split them, set Home / Inpatient on individual rows first.</span></div>`:'';
+  const banner=ask?`<div id="mxAsk" role="group" aria-label="Home or Inpatient?"><b>Found ${ask} medication${ask===1?'':'s'} from the Admission note. Add ${ask===1?'it':'them'} as:</b><div class="actions" style="margin:6px 0 2px"><button class="pri" type="button" onclick="mxPick('Home')">Home meds</button><button class="pri" type="button" onclick="mxPick('Inpatient')">Inpatient meds</button></div><span class="mut">Saves the ticked rows. To split them, set Home / Inpatient on individual rows first.</span></div>`:'';
   const groups=[['home','Home'],['inpatient','Inpatient']].filter(([k])=>rows.some(r=>r.section===k)).map(([k,from])=>{const ids=rows.map((r,i)=>i).filter(i=>rows[i].section===k),to=ids.every(i=>mxSide(rows[i],i)!==from)?from:from==='Home'?'Inpatient':'Home';
     return `<div class="mut mxgrp">${ids.length} under a ${from} heading <button type="button" class="sm" onclick="mxSetGroup('${k}','${to}')">Move all to ${to}</button></div>`;}).join('');
   ov.innerHTML=`<div id="mxBox"><div style="display:flex;gap:8px;align-items:center"><b style="flex:1;font-size:15px">Extract meds from admission note</b><button class="x" type="button" onclick="mxClose()" title="Close">✕</button></div>
@@ -3134,6 +3171,7 @@ function mxClose(){const o=document.getElementById('mxOv');if(o)o.remove();mxS=n
 function mxApply(mode){const p=curP();if(!p||!mxS)return;const seen=new Set();
   const sel=(mxS.rows||[]).filter((r,i)=>{if(!mxS.sel[i]||!mxSide(r,i)||(mode==='update'&&!mxS.touched[i]))return false;const k=mxSide(r,i)+'|'+MX.rowKey(r,mxDeps());if(seen.has(k))return false;seen.add(k);return true;});if(!sel.length)return;
   const r=MX.apply(p.admission.meds,sel,mode);if(window.PM)PM.ensureIds(p.admission.meds);
+  r.created.forEach(id=>{const m=p.admission.meds.find(x=>x.id===id);if(m){m.listType=isHomeG(m.group)?'home':'inpatient';m.source='admission-note';const w=sel.find(x=>x.name===m.name&&x.dose===m.dose);m.noteSide=(w&&w.section)||'';}});
   const ab=typeof abxFromOrders==='function'?abxFromOrders(p):[];save();renderMain();if(typeof renderSide==='function')renderSide();
   window.MX_LAST={patient:p.id,ids:r.ids.slice(),created:r.created.slice(),updated:r.updated.slice(),matched:r.matched.slice(),at:Date.now()};
   mxResult(r);}
@@ -3145,7 +3183,7 @@ function mxResult(r){const p=curP(),ov=document.getElementById('mxOv');if(!p||!o
   ${sugg.length?`<h4 style="margin:6px 0 3px">Link to Active problems? <span class="mut">(suggestions only — nothing is linked until you press)</span></h4>${sugg.map(z=>`<div class="mxrow"><span style="flex:1;min-width:0;overflow-wrap:anywhere"><b>${esc(z.o.x.text)}</b>: ${z.s.map(q=>esc(PM.label(q.med))+(q.review?' ⚠':'')).join(', ')}</span><button class="sm" type="button" onclick="mxLink(${z.o.i},this)">Link ${z.s.length}</button></div>`).join('')}`:'<div class="mut">No problem matched these meds by class. Use + Link meds on a problem card — the picker lists "Just imported" first.</div>'}
   <div class="actions" style="margin-top:8px"><button class="pri" type="button" onclick="mxClose()">Close</button></div></div>`;}
 function mxLink(i,btn){const p=curP(),x=p.admission.problems[i],L=window.MX_LAST;if(!x||!L)return;let n=0;PM.suggest(x.text,L.ids.map(id=>p.admission.meds.find(m=>m.id===id)).filter(Boolean)).forEach(z=>{if(PM.link(x,z.med))n++;});save();if(typeof pmRefresh==='function')pmRefresh(i);btn.disabled=true;btn.textContent=n+' linked';}
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&mxS)mxClose();});
+document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(maS)medImportCancel();else if(mxS)mxClose();});
 /* ---- Problem <-> medication links (logic: ../../js/problem-meds.js, window.PM; problem.linkedMedIds in rounding-notebook-v1) ---- */
 let pmS=null,pmLastTa=null;
 document.addEventListener('focusin',e=>{if(e.target&&e.target.matches&&e.target.matches('.probcard textarea.pplan,.probcard textarea.pcourse'))pmLastTa=e.target;});
