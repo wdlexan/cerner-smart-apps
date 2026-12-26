@@ -398,7 +398,7 @@ table.plist .plprint .plx>div:last-child{font-size:11px;line-height:1.15} /* Tes
 <script src="../../js/handover-mode.js?v=20261221i"></script>
 <script src="../../js/problem-meds.js?v=20261220m"></script>
 <script src="../../js/problem-watch.js?v=20261220f"></script>
-<script src="../../js/med-extract.js?v=20261227e"></script>
+<script src="../../js/med-extract.js?v=20261227f"></script>
 <script src="../../js/hah-admit-note.js?v=20261226e"></script>
 <script src="../../js/one-page-summary.js?v=20261222x"></script>
 <script src="../../js/discharge-barriers.js?v=20261202h"></script>
@@ -3099,7 +3099,7 @@ function hahGeminiCopy(){const p=curP();if(!window.HAHNote){toast('The HaH note 
 
 /* ---- Extract meds from note (logic: ../../js/med-extract.js, window.MX). Review dialog; rows only change the list when ticked and a button is pressed. ---- */
 let mxS=null;
-const mxDeps=()=>({parseMeds,medKeys});
+const mxDeps=()=>({parseMeds,medKeys,isDrug:n=>medClass(n).length>0});
 function mxText(p,withDraft){const a=p.admission||{};return [a.raw,a.oneLiner,a.summary,withDraft?(p.noteDraft||{}).text:''].filter(x=>x&&String(x).trim()).join('\n\n');}
 function mxOpen(){const p=curP();if(!p||!window.MX)return;mxS={p:p.id,draft:false,sel:{},side:{},touched:{}};mxScan(true);}
 /* Home or Inpatient: a row under a clear heading takes it (mxS.side[i] overrides); any other row has no side until the user picks one, per row or with the banner buttons. */

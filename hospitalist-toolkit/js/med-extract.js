@@ -57,6 +57,39 @@
     return { blocks, loose };
   };
 
+  /* ---- 1b. one-line lists: "ramipril, hydrochlorothiazide, amlodipine" ----
+     A comma / semicolon (or a closing "and") starts a new medication only when what follows looks like one: a drug the notebook knows (deps.isDrug),
+     a name followed by a dose, or a single drug-like word. Anything else (hold if…, taper, with food, Mon, 5 mg at HS…) stays with the drug before it. */
+  const SIG = new Set("hold held holding stop stopped discontinued taper tapering take takes taking for if max maximum min with without prn as then until unless when while before after and or but not no do also only new old dose dosed increase increased decrease decreased reduce reduced resume restart continue start started titrate give given use apply at in on to up of per the every each once twice daily nightly weekly monthly morning evening bedtime noon night days weeks months hours food meals breakfast lunch supper dinner goal target inr sbp dbp monday tuesday wednesday thursday friday saturday sunday tablet tablets capsule capsules puff puffs drops units unit same home inpatient current diet controlled patient compliance adherent nonadherent unknown unsure verify confirmed intolerance allergy allergic none nil".split(" "));
+  MX.looksLikeDrug = (piece, deps) => {
+    const t = clean(piece), first = (t.match(/^[A-Za-z][A-Za-z\-\/]*/) || [""])[0];
+    if (!first || first.split(/[-\/]/).some((w) => SIG.has(w.toLowerCase()))) return false;
+    if (deps && deps.isDrug && deps.isDrug(first)) return true;
+    if (/^[A-Za-z][A-Za-z\-\/]+(?:\s+[A-Za-z][A-Za-z\-\/]*){0,2}\s+\d/.test(t)) return true;
+    return /^[A-Za-z][A-Za-z\-\/]{4,}(?:\s*\([^)]*\))?\.?$/.test(t);
+  };
+  /* "metoprolol 25 mg BID, hold if…": drop the comma before an instruction, so the line parser does not read the whole "drug dose freq" as the name */
+  MX.forParse = (t) => String(t).replace(/^([A-Za-z][^,;]*?\s\d[^,;]*)[,;]\s*([A-Za-z]+)/, (x, head, word) => (SIG.has(word.toLowerCase()) ? head + " " + word : x));
+  MX.splitList = (line, deps) => {
+    const s = String(line || ""), cuts = [];
+    let depth = 0, seen = false;
+    const re = /[()]|[,;](?!\d)|\s+and\s+(?!vitamin|clavul)/gi;
+    let m;
+    while ((m = re.exec(s))) {
+      if (m[0] === "(") depth++;
+      else if (m[0] === ")") depth = Math.max(0, depth - 1);
+      else if (!depth) {
+        const comma = /[,;]/.test(m[0]), rest = s.slice(m.index + m[0].length).split(/[,;]|\s+and\s+/)[0].replace(/^\s*(?:and|&)\s+/i, "");
+        if ((comma || seen) && MX.looksLikeDrug(rest, deps)) { cuts.push([m.index, m.index + m[0].length]); seen = true; }
+      }
+    }
+    if (!cuts.length) return [s];
+    const out = [];
+    let from = 0;
+    cuts.concat([[s.length, s.length]]).forEach(([a, b]) => { const p = clean(s.slice(from, a)).replace(/^(?:and|&)\s+/i, "").replace(/\.$/, ""); if (p) out.push(p); from = b; });
+    return out;
+  };
+
   /* ---- 2. inline "drug dose route freq" patterns in prose ---- */
   const STOPW = new Set("takes taking taken on with and of dose doses started start increase increased decrease decreased to at by for from then plus x total daily extra additional another mg tablet tablets cap caps capsule capsules her his the a an given received give hold held stop stopped continue continued resume restart trial initiated begin dc d/c was were is are she he has had have now currently also only about around approximately approx of or per each every once twice new old same last first".split(" "));
   const TOK = "PO|IV|SC|SQ|IM|SL|PR|INH|BID|TID|QID|QD|QHS|HS|OD|QAM|QPM|daily|nightly|weekly|twice daily|once daily|q\\d+h";
@@ -91,14 +124,14 @@
   MX.extract = (text, deps) => {
     deps = deps || {};
     const { blocks, loose } = MX.blocks(text), rows = [];
-    blocks.forEach((b) => b.lines.forEach((l) => {
-      const t = clean(l.text); if (!t || /^[-–—•*]+$/.test(t)) return;
+    blocks.forEach((b) => b.lines.forEach((l) => MX.splitList(clean(l.text), deps).forEach((piece, _, pieces) => {
+      const t = clean(piece); if (!t || /^[-–—•*]+$/.test(t)) return;
       const lineSt = MX.statusOf(t) || l.sub || "";
-      (deps.parseMeds ? deps.parseMeds(t) : []).forEach((r) => {
+      (deps.parseMeds ? deps.parseMeds(MX.forParse(t), pieces.length > 1 ? { bare: true } : undefined) : []).forEach((r) => {   /* a split-off name may have no dose */
         if (!r || !r.name) return;
         rows.push(Object.assign({}, r, { group: b.group, section: b.section, status: lineSt || "active", mode: "block", line: t, block: b.head }));
       });
-    }));
+    })));
     MX.inline(loose.join("\n"), deps).forEach((r) => rows.push(Object.assign(r, { group: "Home", section: "" })));
     /* dedupe inside the parse: same drug keys + strength. A drug listed under both a Home and an Inpatient heading is kept once on each;
        an unlabelled mention of a drug that a labelled list already has is dropped. */

@@ -26,4 +26,16 @@ const both=MX.extract('Home Medications:\nRamipril 5 mg daily\n\nInpatient Medic
 ok(both.length===2&&both[0].section==='home'&&both[1].section==='inpatient','same drug kept under both Home and Inpatient headings');
 ok(MX.extract('Medications:\nRamipril 5 mg daily',deps)[0].section===''&&MX.extract('Current Medications:\nRamipril 5 mg daily',deps)[0].section===''&&by('ramipril').section==='','unlabelled headings and prose have no section');
 ok(MX.extract('Home Medications:\nRamipril 5 mg daily\n\nMedications:\nRamipril 5 mg daily',deps).length===1,'unlabelled repeat of a labelled drug is dropped');
+/* one-line comma lists */
+const bare={parseMeds:t=>{const m=String(t).match(/^([A-Za-z\-]+)\s*(\d+(?:\.\d+)?\s*mg)?\s*(.*)$/i);return m?[{name:m[1],dose:m[2]||'',route:'',freq:m[3],prn:false,group:'',cls:[]}]:[];},medKeys};
+const names=t=>MX.extract(t,bare).map(r=>r.name.toLowerCase()).join(),four='ramipril,hydrochlorothiazide,amlodipine,atorvastatin';
+ok(names('Meds: ramipril, hydrochlorothiazide, amlodipine, atorvastatin')===four,'plain comma list is split');
+ok(names('Medications: Ramipril 5 mg daily; Hydrochlorothiazide 25 mg daily, Amlodipine 5 mg daily and Atorvastatin 20 mg qhs.')===four,'semicolons, commas and a closing "and" with doses');
+ok(names('Meds: ramipril, hydrochlorothiazide, amlodipine, and atorvastatin')===four,'serial comma');
+['metoprolol 25 mg BID, hold if HR < 60','prednisone 40 mg daily, taper by 10 mg weekly','acetaminophen 500 mg, take 1-2 tabs, max 4 g daily, PRN for pain','metformin 500 mg, with food, 1,000 mg at supper','warfarin 5 mg Mon, Wed, Fri','insulin 10 units, at bedtime','warfarin 3 mg daily, INR goal 2-3','furosemide 40 mg (dose increased, weigh daily) BID']
+  .forEach(l=>ok(MX.splitList(l,bare).length===1,'instruction commas kept: '+l));
+ok(MX.splitList('metoprolol 25 mg BID, hold if HR < 60, ramipril 5 mg daily',bare).join('|')==='metoprolol 25 mg BID, hold if HR < 60|ramipril 5 mg daily','instruction stays with its drug, next drug splits');
+ok(MX.forParse('metoprolol 25 mg BID, hold if HR < 60')==='metoprolol 25 mg BID hold if HR < 60'&&MX.forParse('ramipril, 5 mg, daily')==='ramipril, 5 mg, daily','only the comma before an instruction is dropped');
+const inst=MX.extract('Medications: metoprolol 25 mg BID, hold if HR < 60',bare);
+ok(inst.length===1&&inst[0].name==='metoprolol'&&inst[0].dose==='25 mg','drug with a comma instruction is one med with its own dose');
 console.log(f?'FAILED':'all passed');process.exit(f?1:0);
