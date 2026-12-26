@@ -1,8 +1,8 @@
 /* Assistant level (Off | Safety | Full) + per-feature switches (classic script: window.TKAssist + module.exports).
    localStorage: tk_assistant_level (1 Off | 2 Safety, default | 3 Full), tk_assist_features (my saved Full checkboxes),
    tk_assist_safety_edit (checkboxes changed while in Safety; cleared by pressing Safety or Full, so Full's saved set is untouched).
-   Off overrides every checkbox. timeOut and dxPlanAgent: pressing a level button always puts them back to that level's value
-   (Full = both on, Safety / Off = both off), and turning one on while Off moves to Safety (shown as Custom). */
+   Off overrides every checkbox. The section switches (PRESET_KEYS): pressing a level button always puts them back to that level's value
+   (Full = all on, Safety / Off = all off), and turning one on while Off moves to Safety (shown as Custom). */
 (function (root) {
   'use strict';
   var LEVEL_KEY = 'tk_assistant_level', FULL_KEY = 'tk_assist_features', SAFE_KEY = 'tk_assist_safety_edit';
@@ -14,12 +14,14 @@
     ['dxCheck', 'Dx Check (unaccounted diagnoses)'],
     ['addPearl', '+ Add My Pearl button'],
     ['timeOut', 'Time-Out (Fresh Eyes & Cognitive Bias Review)'],
-    ['dxPlanAgent', 'Dx Plan Agent (Guideline Suggestions & Checkboxes)']
+    ['dxPlanAgent', 'Dx Plan Agent (Guideline Suggestions & Antibiotic Checkboxes)'],
+    ['templates', 'Templates (Note Templates & Quick-Insert Snippets)'],
+    ['suggestedTests', 'Suggested Tests & Workup (Immediate & Follow-Up Test Checkboxes)']
   ];
-  var PRESET_KEYS = ['timeOut', 'dxPlanAgent'];
-  var FULL = { planVsChart: true, guidelineChips: true, urgentOnly: false, visualChips: true, dxCheck: true, addPearl: true, timeOut: true, dxPlanAgent: true };
-  var SAFETY = { planVsChart: false, guidelineChips: false, urgentOnly: true, visualChips: false, dxCheck: true, addPearl: false, timeOut: false, dxPlanAgent: false };
-  var NONE = { planVsChart: false, guidelineChips: false, urgentOnly: false, visualChips: false, dxCheck: false, addPearl: false, timeOut: false, dxPlanAgent: false };
+  var PRESET_KEYS = ['timeOut', 'dxPlanAgent', 'templates', 'suggestedTests'];
+  var FULL = { planVsChart: true, guidelineChips: true, urgentOnly: false, visualChips: true, dxCheck: true, addPearl: true, timeOut: true, dxPlanAgent: true, templates: true, suggestedTests: true };
+  var SAFETY = { planVsChart: false, guidelineChips: false, urgentOnly: true, visualChips: false, dxCheck: true, addPearl: false, timeOut: false, dxPlanAgent: false, templates: false, suggestedTests: false };
+  var NONE = { planVsChart: false, guidelineChips: false, urgentOnly: false, visualChips: false, dxCheck: false, addPearl: false, timeOut: false, dxPlanAgent: false, templates: false, suggestedTests: false };
 
   function read(k) { try { return root.localStorage.getItem(k); } catch (e) { return null; } }
   function write(k, v) { try { if (v == null) root.localStorage.removeItem(k); else root.localStorage.setItem(k, v); } catch (e) {} }

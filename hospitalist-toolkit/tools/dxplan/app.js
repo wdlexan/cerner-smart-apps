@@ -71,7 +71,7 @@
     return '<details class="g" data-k="' + esc(g.id) + '"' + (o ? " open" : "") + "><summary>" + esc(g.name) + ' <span class="badge">' + esc(DP.BADGE) + "</span>" +
       (m ? '<span class="why">Matched ' + esc(m.source) + " problem: " + esc(m.problem) + "</span>" : "") + '</summary><div class="body">' + checks +
       (g.severity_branches || []).map(function (b, i) { return branch(g, b, i); }).join("") +
-      testSec(g, "workup_immediate", "Immediate Workup Tests", g.workup_immediate) + testSec(g, "follow_up_tests", "Follow-Up / Repeat Tests", g.follow_up_tests) +
+      (DP.testsOn() ? testSec(g, "workup_immediate", "Immediate Workup Tests", g.workup_immediate) + testSec(g, "follow_up_tests", "Follow-Up / Repeat Tests", g.follow_up_tests) : "") +
       sec(g, "m", "Monitoring", ul(g.monitoring), false) + sec(g, "d", "Discharge readiness", ul(g.discharge_criteria), false) + sec(g, "r", "Renal notes", ul([g.renal_notes]), false) +
       '<div class="actions"><button type="button" class="act" data-copy="' + esc(g.id) + '">Copy Plan to Clipboard</button>' +
       '<button type="button" data-oe="' + esc(g.id) + '">Copy De-Identified Prompt for OpenEvidence</button></div>' +
