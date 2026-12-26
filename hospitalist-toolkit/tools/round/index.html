@@ -2601,7 +2601,7 @@ function renderMain(){
   try{if(p.labs.reduce((n,l)=>n+(labApplyFlag(l,p.sex)?1:0),0))save();}catch(e){}   /* flag unflagged labs from the reference ranges BEFORE the Labs (N abnormal) tab label is counted */
   const c=counts(p);const hd=p.admitDate?diff(p.admitDate,todayStr())+1:null;
   const tabs=[['admission','Admission'],['meds',`Meds${p.admission.meds.length?' ('+p.admission.meds.length+')':''}`],['labs',labsTabLabel(p,labGroups(p).filter(x=>isAbn(x.latest)).length)],['imaging',`Imaging${(p.imaging||[]).length?' ('+p.imaging.length+')':''}`],['consults',window.CT?CT.tabLabel(p):'Consults'],['basics','Basics'],['notes',`Daily notes${p.notes.length?' ('+p.notes.length+')':''}`],['problems',`Problems${(p.admission.problems||[]).length?' ('+probActive(p)+')':''}`],['watch',`Watch for${p.watch.length?' ('+p.watch.length+')':''}`],['tasks',`To-do${c.openTasks?' ('+c.openTasks+')':''}`],
-    ['pmhx',`PMHx${pmhxList(p).length?' ('+pmhxList(p).length+')':''}`],['pending',pendTabText(c.pend)],['abx',`Antibiotics${c.abxA.length?' ('+c.abxA.length+')':''}`],['discharge','Discharge'+barrierTag(p)],['fu','F/U'+fuTabN(p)],['rt',rtTabLabel(p)],['physio',physioTabLabel(p)],['summary','One-Page Summary'],['handover','Handover'+(p.handoverImport?' ✓':'')]].sort((a,b)=>PT_TAB_ORDER.indexOf(a[0])-PT_TAB_ORDER.indexOf(b[0]));
+    ['pmhx',`PMHx${pmhxList(p).length?' ('+pmhxList(p).length+')':''}`],['pending',pendTabText(c.pend)],['abx',`Antibiotics${c.abxA.length?' ('+c.abxA.length+')':''}`],['discharge','Discharge'+barrierTag(p)],['fu','F/U'+fuTabN(p)],['rt',rtTabLabel(p)],['physio',physioTabLabel(p)],['slp','SLP'],['summary','One-Page Summary'],['handover','Handover'+(p.handoverImport?' ✓':'')]].sort((a,b)=>PT_TAB_ORDER.indexOf(a[0])-PT_TAB_ORDER.indexOf(b[0]));
   M.innerHTML=`<div id="frmBanner">${frmBanner(p)}</div><div id="hpBanner">${hpBanner(p)}</div><div class="card"><div class="phead">
      ${B('room',p.room,'Room','text','','size="7" data-side="1"')}<span id="wardTel">${window.hdWardChip?hdWardChip(p):''}</span> ${B('name',p.name,'Name','text','','size="18" data-side="1"')}
      ${B('mrn',p.mrn,'MRN','text','','size="10"')} ${B('age',p.age,'Age','text','','size="3"')}
@@ -3344,9 +3344,9 @@ document.addEventListener('toggle',e=>{const d=e.target;if(d&&d.isConnected&&d.d
 (function(){const w=(k,f)=>{const o=VIEWS[k];VIEWS[k]=function(p){return f(o,p);};};
   w('watch',(o,p)=>fnCard(p)+fallCard(p)+bsWatchCard(p)+nudgeCards(p)+o(p));w('pending',(o,p)=>loopChips(p)+o(p));w('basics',(o,p)=>readinessBar(p)+fallRow(p)+bsCard(p)+o(p)+gocSection(p));w('problems',(o,p)=>o(p)+scoresSection(p));})();
 /* ---- Physio / Mobility tab (logic: ../../js/physio-tracker.js, window.PT; state on p.physio, saved with the patient and in the JSON export) ---- */
-const PT_TAB_ORDER=['notes','problems','meds','abx','admission','basics','summary','pmhx','labs','imaging','rt','physio','consults','watch','tasks','pending','discharge','fu','handover'];
+const PT_TAB_ORDER=['notes','problems','meds','abx','admission','basics','summary','pmhx','labs','imaging','rt','physio','slp','consults','watch','tasks','pending','discharge','fu','handover'];
 const TAB_KEY=['notes','problems','meds','abx'];   /* bold, leftmost tabs */
-const TAB_ROW2=['rt','physio','consults','watch','tasks','pending','discharge','fu'];   /* row 1 = clinical & notes, row 2 = allied, tasks & discharge; same tab keys and setTab() routing */
+const TAB_ROW2=['rt','physio','slp','consults','watch','tasks','pending','discharge','fu'];   /* row 1 = clinical & notes, row 2 = allied, tasks & discharge; same tab keys and setTab() routing */
 
 /* ---- One-Page Summary tab (logic: ../../js/one-page-summary.js, window.OPS; collapsed state on p.summaryCollapsed, saved with the patient) ---- */
 /* active inpatient meds only: the Key Meds star filter (kmMeds: not a Home list) minus held / stopped, as for meds pasted under a problem */
@@ -3475,20 +3475,24 @@ function fallCopy(){const p=curP();if(!p||!window.PT)return;const line='- '+PT.f
 document.addEventListener('paste',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.b==='physio.note')setTimeout(()=>physioSummarize(true),0);});
 document.addEventListener('focusout',e=>{const t=e.target,p=curP();if(t&&t.dataset&&t.dataset.b==='physio.note'&&p&&window.PT&&PT.needsSummary(PT.state(p)))physioSummarize(true);});
 (function(){const o=VIEWS.physio;VIEWS.physio=function(p){return bsPhysioLine(p)+o(p);};})();
-/* ---- SLP Note (paste & summarize) on the Physio tab (logic: ../../js/slp-summary.js, window.SLP; state p.slp = {note, summary, updated}, saved in rounding-notebook-v1 and the JSON export) ---- */
+/* ---- SLP tab: paste & summarize (logic: ../../js/slp-summary.js, window.SLP; state p.slp = {note, summary, updated, handover}, saved in rounding-notebook-v1 and the JSON export) ---- */
 function slpGrow(t){if(!t)return;t.style.height='auto';t.style.height=Math.max(120,t.scrollHeight+4)+'px';}
 function slpOutHtml(p){const f=window.SLP?SLP.state(p):null;if(!f||!(f.summary||[]).length)return f&&(f.note||'').trim()?'<div class="mut">Nothing recognised in this note.</div>':'';
   return '<div id="slpBox" style="border:1px solid var(--line,#d6dbe3);border-radius:8px;padding:8px 10px;margin-bottom:8px">'+f.summary.map(c=>`<div style="margin:3px 0"><b>${esc(c.label)}:</b> ${c.items.map(esc).join('; ')}</div>`).join('')+`<div class="actions" style="margin-top:6px"><button type="button" class="sm" onclick="slpCopy()">Copy summary</button><span class="mut">${f.updated?'Summarized '+esc(f.updated)+'. ':''}Keyword-based: check the SLP note.</span></div></div>`;}
-VIEWS.slpCard=function(p){if(!window.SLP)return '';const f=SLP.state(p);
+VIEWS.slp=function(p){if(!window.SLP)return sec('SLP Note','<div class="mut">The SLP script (js/slp-summary.js) did not load.</div>');const f=SLP.state(p);
+  setTimeout(()=>slpGrow(document.querySelector('[data-b="slp.note"]')),0);
   return sec('SLP Note',`<div id="slpOut">${slpOutHtml(p)}</div><textarea data-b="slp.note" rows="6" style="min-height:120px;overflow:hidden;resize:vertical" oninput="slpGrow(this)" placeholder="Paste the SLP assessment or progress note, e.g. Regular diet, thin liquids. Upright 90 degrees, small sips. Meds whole in puree. Repeat bedside swallow in 48 h.">${esc(f.note)}</textarea>
-    <div class="actions"><button type="button" class="pri" onclick="slpSummarize()">Summarize SLP Note</button><button type="button" class="sm" onclick="slpClear()">Clear</button><span class="mut">Also runs when you paste a short note.</span></div>`,!!((f.note||'').trim()||(f.summary||[]).length));};
+    <div class="actions"><button type="button" class="pri" onclick="slpSummarize()">Summarize SLP Note</button><button type="button" class="sm" onclick="slpClear()">Clear</button><span class="mut">Also runs when you paste a short note.</span></div>
+    <label style="display:block;margin-top:8px" title="Adds the SLP summary to the Brief and Detailed handover"><input type="checkbox" ${f.handover?'checked':''} onchange="slpHandover(this.checked)"> Include in handover</label>`);};
+function slpHandover(on){const p=curP();if(!p||!window.SLP)return;SLP.state(p).handover=!!on;save();}
+/* handover lines, only when ticked; read-only so building a handover never adds p.slp to a patient */
+function slpHoLines(p){const f=p.slp;return f&&f.handover&&(f.summary||[]).length?f.summary.map(c=>`- ${c.label}: ${c.items.join('; ')}`):[];}
 function slpRefresh(p){const o=document.getElementById('slpOut');if(o)o.innerHTML=slpOutHtml(p);}
 function slpSummarize(auto){const p=curP();if(!p||!window.SLP)return;if(!(SLP.state(p).note||'').trim()){if(!auto)toast('Paste an SLP note first.');return;}SLP.apply(p,todayStr());save();slpRefresh(p);if(!auto)toast(SLP.state(p).summary.length?'SLP note summarized.':'Nothing recognised in this note.');}
 function slpClear(){const p=curP();if(!p||!window.SLP)return;if(!confirmArm('slpclear'))return;const f=SLP.state(p);f.note='';f.summary=[];f.updated='';save();renderMain();toast('SLP note cleared.');}
 function slpCopy(){const p=curP();if(!p||!window.SLP)return;const t=SLP.toText(SLP.state(p).summary);try{navigator.clipboard.writeText(t).catch(()=>{});}catch(e){}toast('SLP summary copied.');}
 document.addEventListener('paste',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.b==='slp.note')setTimeout(()=>{slpGrow(t);if((t.value||'').length<=1500)slpSummarize(true);},0);});
-(function(){const o=VIEWS.physio;VIEWS.physio=function(p){setTimeout(()=>slpGrow(document.querySelector('[data-b="slp.note"]')),0);return o(p)+VIEWS.slpCard(p);};})();
-/* ---- end SLP Note ---- */
+/* ---- end SLP tab ---- */
 /* ---- Baseline & Social (SDOH) card on Basics (logic in ../../js/baseline-sdoh.js, window.BS; state in p.baseline, so it is saved in localStorage 'rounding-notebook-v1' and the JSON export; a copy of the "Baseline & Social:" line goes to the chart tabs via notebook-open.js) ---- */
 const bsDone={};
 function bsCard(p){if(!window.BS)return '';const b=BS.state(p);
@@ -4263,6 +4267,7 @@ function handoverDetailed(p){const t=todayStr(),we=S.settings.weekEnd,b=p.basics
   if(b.lines.length)o.push('Lines/tubes: '+b.lines.map(l=>`${l.type} day ${diff(l.inserted,t)+1}${l.plan?' ('+l.plan+')':''}`).join('; '));
   o2Lines(p).split('\n').filter(Boolean).forEach(x=>o.push(x));
   const pr=p.admission.problems.filter(x=>x.status!=='Resolved');if(pr.length){o.push('Problems:');pr.forEach(x=>{o.push(`- ${String(x.text||'').replace(/\*+/g,'').replace(/:+\s*$/,'')}${x.status!=='Active'?' ['+x.status+']':''}:`);if(x.plan)o.push(String(x.plan).replace(/\*+/g,'').replace(/\s*\n\s*/g,' ').trim());});}
+  {const sl=slpHoLines(p);if(sl.length)o.push('SLP:',...sl);}
   const cl=courseLines(p,3,400);if(cl.length){o.push('Recent course:');o.push(...cl);}
   {const L=hoLabsDetailed(p);if(L.length){o.push('Labs (latest vs prior, collection dates):');o.push(...L);}}
   const il=imagingLines(p,99,300);if(il.length){o.push('Imaging (dated):');o.push(...il);}
@@ -4304,6 +4309,7 @@ function handoverBrief(p){const t=todayStr(),we=S.settings.weekEnd,b=p.basics,o=
   o.push(`Code: ${b.code||'NOT DOCUMENTED'} | Allergies: ${b.allergies||'not recorded'}${b.isolation?' | Isolation: '+b.isolation:''}`);
   o2Lines(p).split('\n').filter(Boolean).forEach(x=>o.push(x));
   const pr=p.admission.problems.filter(x=>x.status!=='Resolved');if(pr.length){o.push('Active problems:');pr.forEach(x=>{const n=String(x.text||'').replace(/\*+/g,'').replace(/:+\s*$/,'');o.push(`- ${n}${x.status!=='Active'?' ['+x.status+']':''}${x.plan?': '+HM.one(x.plan,110):''}`);});}
+  {const sl=slpHoLines(p);if(sl.length)o.push('SLP:',...sl);}
   const cr=labGroups(p).filter(x=>/Critical/i.test(x.latest.flag||''));if(cr.length)o.push('Critical labs: '+cr.map(x=>`${x.name} ${x.latest.value}${x.unit?' '+x.unit:''}`).join('; '));
   const ab=p.abx.map(a=>({a,i:abxInfo(a)})).filter(x=>x.i&&x.i.left>=0);
   if(ab.length){o.push('Antibiotics:');ab.forEach(({a,i})=>o.push(`- ${a.drug} ${a.route}: day ${i.day} of ${a.days}${we&&i.last>we?' (ends after my week)':''}`));}

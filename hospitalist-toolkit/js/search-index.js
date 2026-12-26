@@ -73,6 +73,7 @@
     ["admission", "Admission", ["admission note", "paste admission", "summarize admission", "contact info", "HPI", "one liner"]],
     ["basics", "Basics", ["baseline", "social", "SDOH", "code status", "SDM", "family communication", "goals of care", "discharge readiness"]],
     ["physio", "Physio / Mobility", ["PT", "OT", "mobility", "gait aid", "weight bearing", "walker", "falls", "physiotherapy"]],
+    ["slp", "SLP", ["speech language pathology", "speech therapy", "swallowing", "dysphagia", "aspiration", "diet texture", "VFSS"]],
     ["labs", "Labs", ["lab results", "paste labs", "trends", "abnormal labs"]],
     ["imaging", "Imaging", ["CT", "xray", "ultrasound", "radiology", "MRI", "chest x-ray"]],
     ["consults", "Consults", ["consult recs", "specialist recommendations", "consult notes"]],
