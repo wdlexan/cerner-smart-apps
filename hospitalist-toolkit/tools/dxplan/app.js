@@ -6,8 +6,15 @@
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); };
   var list = [], chart = null, loadError = "", openState = {}, ctx = null;
 
+  var params = new URLSearchParams(location.search), pin = params.get("pid"), curAtLoad = null, lastPid = null;
+  function store() { try { return JSON.parse(localStorage.getItem(NB_KEY) || "null"); } catch (e) { return null; } }
+  /* the notebook's open patient; a pop-out opened for a particular patient keeps that one until the notebook moves to someone else */
   function notebookPatient() {
-    try { var S = JSON.parse(localStorage.getItem(NB_KEY) || "null"); return (S && (S.patients || []).filter(function (x) { return x.id === S.cur; })[0]) || null; } catch (e) { return null; }
+    var S = store(); if (!S) return null;
+    if (curAtLoad === null) curAtLoad = S.cur;
+    if (pin && S.cur !== curAtLoad) pin = null;
+    var id = pin || S.cur;
+    return (S.patients || []).filter(function (x) { return x.id === id; })[0] || null;
   }
   function ageFrom(dob) { var t = new Date(dob).getTime(); return isNaN(t) ? null : Math.floor((Date.now() - t) / (365.25 * 864e5)); }
 
@@ -72,11 +79,25 @@
   }
 
   function byGuide(id) { return list.filter(function (g) { return g.id === id; })[0]; }
-  /* Write through the open notebook tab so its screen and saved copy stay in step; otherwise write localStorage directly. */
+  /* The notebook page that can save for us: this tab's parent (toolkit) or the window that opened the pop-out, either the notebook itself or the toolkit holding it */
+  function notebookWindow() {
+    var seen = [window.opener, window.parent];
+    for (var i = 0; i < seen.length; i++) {
+      var w = seen[i];
+      try {
+        if (!w || w === window || w.closed) continue;
+        if (typeof w.dxPlanApply === "function") return w;
+        var fr = w.document.querySelector('#frames iframe[data-k="round"]');
+        if (fr && fr.contentWindow && typeof fr.contentWindow.dxPlanApply === "function") return fr.contentWindow;
+        if (w.parent && w.parent !== w) { fr = w.parent.document.querySelector('#frames iframe[data-k="round"]'); if (fr && typeof fr.contentWindow.dxPlanApply === "function") return fr.contentWindow; }
+      } catch (e) {}
+    }
+    return null;
+  }
+  /* Write through an open notebook page so its screen and saved copy stay in step; otherwise write localStorage directly (other windows get the storage event). */
   function apply(g, kind, items, on) {
     if (!DP.active() || !ctx.patient) return;
-    var id = ctx.patient.id, frame = null;
-    try { var fr = window.parent.document.querySelector('#frames iframe[data-k="round"]'); frame = fr && fr.contentWindow && typeof fr.contentWindow.dxPlanApply === "function" ? fr.contentWindow : null; } catch (e) {}
+    var id = ctx.patient.id, frame = notebookWindow();
     var ops = items.map(function (item) { return { g: { id: g.id, aliases: g.aliases }, kind: kind, item: item, on: on, betaLactam: ctx.allergy.hits.length > 0, eGFR: ctx.renal.level === "warn" ? ctx.renal.value : null }; });
     var saved = true;
     if (frame) ops.forEach(function (op) { saved = frame.dxPlanApply(id, op) && saved; });
@@ -94,6 +115,9 @@
   function render() {
     var on = DP.active(), lvlOff = DP.level() === 1, q = $("#q").value.trim();
     ctx = context();
+    var pid = ctx.patient ? ctx.patient.id : null;   // another patient: drop the last patient's search so their card is not ticked by mistake
+    if (lastPid && pid !== lastPid && q) { $("#q").value = q = ""; openState = {}; }
+    lastPid = pid;
     var t = $("#toggle");
     t.textContent = "Dx Plan: " + (on ? "ON" : "OFF"); t.setAttribute("aria-checked", String(on)); t.disabled = lvlOff;
     $("#notice").textContent = loadError || (lvlOff ? "The Assistant level is Off, so Dx Plan cards are hidden. Change the level to use it."
@@ -141,7 +165,8 @@
 
   /* the notebook's inline "Dx Plan" links leave the condition to show here */
   function takeQuery() {
-    var q = null; try { q = localStorage.getItem(DP.QUERY_KEY); if (q) localStorage.removeItem(DP.QUERY_KEY); } catch (e) {}
+    var q = params.get("q"); params.delete("q");
+    try { if (!q) { q = localStorage.getItem(DP.QUERY_KEY); if (q) localStorage.removeItem(DP.QUERY_KEY); } } catch (e) {}
     if (q) { $("#q").value = q; openState = {}; }
   }
   var timer = 0;
