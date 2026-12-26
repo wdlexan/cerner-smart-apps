@@ -183,6 +183,50 @@
     return { level: r.value < 50 ? "warn" : "ok", value: r.value, text: "eGFR " + Math.round(r.value) + tail + (r.how === "eGFR" ? "" : ", " + r.how) + "." };
   }
 
+  /* ---------- checkboxes -> Rounding notebook lists ----------
+     Tests go to p.pending (Tests to review), antibiotics / therapy to p.tasks (To-do). An entry made here carries source "dx-plan", guidelineId and dxKey;
+     only such an entry, still unedited and not yet acted on, is ever removed by unticking. */
+  var DRUG = /\d\s*(?:mg|mcg|g|units)\b/i;
+  function planLabel(g) { return String((g.aliases && g.aliases[0]) || g.id).toUpperCase(); }
+  function betaDrug(item) { return BETA.test(String(item).split(",")[0]); }   // the drug itself, not words such as "for beta-lactam allergy"
+  function listOf(p, kind) { return (p && (kind === "test" ? p.pending : p.tasks)) || []; }
+  function textOf(e, kind) { return String((e && (kind === "test" ? e.test : e.text)) || ""); }
+  function isOwn(e, g, kind, key) { return !!e && e.source === "dx-plan" && e.guidelineId === g.id && e.dxKey === key && norm(textOf(e, kind)) === e.dxText; }
+  function untouched(e, kind) { return kind === "test" ? (!e.status || e.status === "Pending") && !e.result : !e.done; }
+  /* "own": ticked here and removable; "listed": already in the notebook some other way (locked); "": not there */
+  function itemState(p, g, kind, item) {
+    var key = norm(item), own = listOf(p, kind).filter(function (e) { return isOwn(e, g, kind, key); })[0];
+    if (own) return untouched(own, kind) ? "own" : "listed";
+    var same = function (t) { return norm(t) === key; };
+    if (kind === "test") return listOf(p, "test").some(function (e) { return same(textOf(e, "test")); }) || listOf(p, "therapy").some(function (e) { return same(textOf(e, "therapy")); }) ? "listed" : "";
+    var full = norm(planLabel(g) + " plan " + item);
+    var inTasks = listOf(p, "therapy").some(function (e) { var t = norm(textOf(e, "therapy")); return t === key || t === full || (e.source === "dx-plan" && e.guidelineId === g.id && e.dxKey === key); });
+    var inPlans = ((p && p.admission && p.admission.problems) || []).some(function (x) { return String((x && x.plan) || "").split(/[;\n]+/).some(same); });
+    return inTasks || inPlans ? "listed" : "";
+  }
+  /* op: { g, kind: "test" | "therapy", item, on, betaLactam, eGFR (only when under 50) } -> "added" | "removed" | "" */
+  function setItem(p, op, today) {
+    if (!p) return "";
+    var g = op.g, kind = op.kind, key = norm(op.item), field = kind === "test" ? "pending" : "tasks", state = itemState(p, g, kind, op.item);
+    if (!op.on) {
+      if (state !== "own") return "";
+      p[field] = p[field].filter(function (e) { return !(isOwn(e, g, kind, key) && untouched(e, kind)); });
+      return "removed";
+    }
+    if (state) return "";
+    var e;
+    if (kind === "test") e = { test: clean(op.item), ordered: today, expected: "", status: "Pending", result: "", src: "dx" };
+    else {
+      var text = planLabel(g) + " plan: " + clean(op.item), drug = DRUG.test(op.item);
+      if (drug && op.betaLactam && betaDrug(op.item)) text += "; beta-lactam allergy recorded, confirm the reaction";
+      if (drug && typeof op.eGFR === "number" && op.eGFR < 50) text += "; eGFR " + Math.round(op.eGFR) + ", confirm renal dose";
+      e = { cat: drug ? "Med change" : "Other", text: text, due: today, done: false };
+    }
+    e.source = "dx-plan"; e.guidelineId = g.id; e.dxKey = key; e.dxText = norm(textOf(e, kind));
+    (p[field] = p[field] || []).push(e);
+    return "added";
+  }
+
   /* ---------- plain text ---------- */
   function clean(s) {
     return String(s == null ? "" : s).replace(/\*+/g, "").replace(/(^|\n)\s*treat(?:ment)?\s*:\s*/gi, "$1").replace(/\s*\(([^()]*)\)/g, function (m, i) { return /\d/.test(i) ? ", " + i : ""; }).replace(/[()]/g, "").replace(/[ \t]{2,}/g, " ").trim();
@@ -199,7 +243,7 @@
     (g.severity_branches || []).forEach(function (b) {
       out.push(clean(b.label), "- First line: " + clean(b.first_line), "- Allergy alternative: " + clean(b.allergy_alternatives), "- Duration: " + clean(b.duration), "");
     });
-    out = out.concat("Workup", bullets(g.workup), "", "Monitoring", bullets(g.monitoring), "", "Discharge readiness", bullets(g.discharge_criteria), "", "Source: " + clean(g.source) + ". Reviewed " + g.last_reviewed + ".");
+    out = out.concat("Workup", bullets(g.workup), "", "Follow-up and repeat tests", bullets(g.follow_up_tests), "", "Monitoring", bullets(g.monitoring), "", "Discharge readiness", bullets(g.discharge_criteria), "", "Source: " + clean(g.source) + ". Reviewed " + g.last_reviewed + ".");
     return out.join("\n");
   }
   /* De-identified question. Built only from the guideline name (or the typed search term, scrubbed) and coarse flags: no name, MRN, DOB or dates.
@@ -218,7 +262,7 @@
 
   var api = { ON_KEY: ON_KEY, QUERY_KEY: QUERY_KEY, BADGE: BADGE, CHIPS: CHIPS, isOn: isOn, setOn: setOn, level: level, active: active, norm: norm, search: search, match: match,
     conditionsToProblems: conditionsToProblems, notebookProblems: notebookProblems, samePatient: samePatient, fhirAllergies: fhirAllergies, notebookAllergies: notebookAllergies,
-    allergyCheck: allergyCheck, renal: renal, ckdEpi: ckdEpi, clean: clean, planText: planText, oePrompt: oePrompt };
+    allergyCheck: allergyCheck, renal: renal, ckdEpi: ckdEpi, clean: clean, planLabel: planLabel, betaDrug: betaDrug, itemState: itemState, setItem: setItem, planText: planText, oePrompt: oePrompt };
   root.DxPlan = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);
