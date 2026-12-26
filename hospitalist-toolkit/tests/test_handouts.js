@@ -30,4 +30,7 @@ const added = out.list[out.list.length - 1];
 assert.deepStrictEqual(Object.keys(added), ["id", "title", "category", "tags", "source", "url", "summary_blurb", "last_verified"]);
 assert.strictEqual(added.url, "handouts/my-file.pdf");
 assert(R.safeUrl(added.url));
+assert.strictEqual(R.cleanCategory("  heart   FAILURE "), "Heart Failure");
+assert.strictEqual(R.cleanCategory("  Wound  Care "), "Wound Care");
+assert.deepStrictEqual(R.allCategories([{ category: "Wound Care" }, { category: "wound care " }, { category: "Medications" }]), R.DEFAULT_CATEGORIES.concat("Wound Care"));
 console.log("ok: handouts,", list.length, "entries");

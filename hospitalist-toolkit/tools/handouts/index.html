@@ -46,8 +46,8 @@
     <input type="file" id="file" accept=".pdf,application/pdf" hidden>
     <label>…or paste a link<input id="url" type="url" placeholder="https://"></label>
     <label>Title<input id="title" required></label>
-    <div class="two"><label>Category<input id="category" list="cats" required></label><label>Source<input id="source" placeholder="e.g. BC Renal"></label></div>
-    <datalist id="cats"></datalist>
+    <div class="two"><label>Category<input type="text" id="category" list="handout-categories" placeholder="Pick one or type a new one" required></label><label>Source<input id="source" placeholder="e.g. BC Renal"></label></div>
+    <datalist id="handout-categories"><option value="Medications"></option><option value="Sick-Day / Discharge"></option><option value="Heart Failure"></option><option value="Respiratory / COPD"></option><option value="Renal / AKI"></option><option value="Anticoagulation / DOAC"></option><option value="Delirium / Seniors"></option><option value="Infectious Disease"></option></datalist>
     <label>Tags / aliases (comma separated)<input id="tags" placeholder="brand, generic, condition"></label>
     <label>Summary blurb (optional)<textarea id="blurb" rows="4" placeholder="- one point per line"></textarea></label>
     <p class="meta">Saved in this browser only. No patient information: an exported handout ends up on a public site.</p>
@@ -58,7 +58,7 @@
 </main>
 <div id="sheet"></div>
 <div id="toast" role="status" hidden></div>
-<script src="rules.js?v=20261225c"></script>
-<script src="app.js?v=20261225h"></script>
+<script src="rules.js?v=20261226g"></script>
+<script src="app.js?v=20261226g"></script>
 </body>
 </html>
