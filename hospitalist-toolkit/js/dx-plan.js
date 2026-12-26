@@ -229,6 +229,22 @@
     return "added";
   }
 
+  /* ---------- the tickable lines of a card ----------
+     key: "first_line_options" | "allergy_safe_options" (from a severity branch) or "workup_immediate" | "follow_up_tests" (from the guideline).
+     If the structured list is missing or empty (for example an older cached guidelines.json), the older text field is used instead. */
+  function parts(s) { return String(s || "").split(/[;\n]+/).map(function (x) { return x.trim(); }).filter(function (x) { return x && !/^not applicable\.?$/i.test(x); }); }
+  function options(from, key) {
+    var a = [].concat((from && from[key]) || []).filter(function (x) { return typeof x === "string" && x.trim(); });
+    if (a.length) return a;
+    if (key === "first_line_options") return parts(from && from.first_line);
+    if (key === "workup_immediate") return [].concat((from && from.workup) || []);
+    if (key === "allergy_safe_options") {   // only text that really is about beta-lactam allergy, not other alternatives (sulfonamide, HIT)
+      var t = String((from && from.allergy_alternatives) || "");
+      return /penicillin|beta[\s\-]?lactam|carbapenem|cephalosporin/i.test(t) ? parts(t) : [];
+    }
+    return [];
+  }
+
   /* ---------- plain text ---------- */
   function clean(s) {
     return String(s == null ? "" : s).replace(/\*+/g, "").replace(/(^|\n)\s*treat(?:ment)?\s*:\s*/gi, "$1").replace(/\s*\(([^()]*)\)/g, function (m, i) { return /\d/.test(i) ? ", " + i : ""; }).replace(/[()]/g, "").replace(/[ \t]{2,}/g, " ").trim();
@@ -264,7 +280,7 @@
 
   var api = { QUERY_KEY: QUERY_KEY, BADGE: BADGE, CHIPS: CHIPS, isOn: isOn, setOn: setOn, level: level, active: active, testsOn: testsOn, norm: norm, search: search, match: match,
     conditionsToProblems: conditionsToProblems, notebookProblems: notebookProblems, samePatient: samePatient, fhirAllergies: fhirAllergies, notebookAllergies: notebookAllergies,
-    allergyCheck: allergyCheck, renal: renal, ckdEpi: ckdEpi, clean: clean, planLabel: planLabel, betaDrug: betaDrug, itemState: itemState, setItem: setItem, planText: planText, oePrompt: oePrompt };
+    allergyCheck: allergyCheck, renal: renal, ckdEpi: ckdEpi, clean: clean, planLabel: planLabel, betaDrug: betaDrug, options: options, itemState: itemState, setItem: setItem, planText: planText, oePrompt: oePrompt };
   root.DxPlan = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

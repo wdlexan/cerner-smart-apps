@@ -27,8 +27,8 @@
     "workup": ["CXR", "CBC, electrolytes, urea, creatinine", "Blood cultures x2 if severe or MRSA or Pseudomonas risk", "Sputum culture if productive", "COVID and influenza testing in season", "Legionella urine antigen if severe", "CURB-65 or PSI severity score"],
     "monitoring": ["Temperature, HR, RR, BP, SpO2 and O2 requirement", "WBC and CRP at 48 to 72 h", "Reassess at 48 to 72 h and narrow or switch IV to PO", "Repeat imaging if not improving"],
     "discharge_criteria": ["Temperature 37.8 C or less", "HR 100 or less", "RR 24 or less", "SBP 90 or more", "SpO2 90% or more on room air or at baseline", "Eating and taking oral medications", "Mental status at baseline"],
-    "workup_immediate": ["CXR", "CBC", "Electrolytes, urea, creatinine", "Blood cultures x2", "Sputum culture", "COVID and influenza testing", "Legionella urine antigen"],
-    "follow_up_tests": ["Repeat CBC and CRP in 48 to 72 hours", "Repeat CXR in 6 weeks to confirm resolution", "Repeat Cr/eGFR if AKI present", "Family physician follow-up within 1 to 2 weeks"]
+    "workup_immediate": ["CXR", "CBC and differential", "Morning Cr, eGFR, electrolytes", "Urea", "Procalcitonin if available", "Blood cultures x2", "Sputum culture", "COVID and influenza testing", "Legionella urine antigen"],
+    "follow_up_tests": ["Repeat CBC and CRP in 48 to 72 hours", "Repeat CXR in 6 weeks to confirm resolution", "Repeat Cr and eGFR in 24 hours if AKI present", "Follow up pending blood and sputum cultures", "Family physician follow-up within 1 to 2 weeks"]
   },
   {
     "id": "hap",
@@ -58,7 +58,7 @@
     "workup": ["CXR", "CBC, electrolytes, urea, creatinine", "Blood cultures x2", "Sputum or endotracheal culture before antibiotics if possible", "MRSA screen", "Review prior cultures and recent antibiotics", "Swallow assessment if aspiration possible"],
     "monitoring": ["Vitals and O2 requirement", "Culture results at 48 to 72 h and narrow", "Stop vancomycin if MRSA not isolated", "CBC and creatinine every 48 h"],
     "discharge_criteria": ["Afebrile for 48 h", "Hemodynamically stable", "Stable or baseline O2 requirement", "Oral step-down or home IV plan in place", "Swallow plan in place if aspiration"],
-    "workup_immediate": ["CXR", "CBC", "Electrolytes, urea, creatinine", "Blood cultures x2", "Sputum culture", "MRSA screen"],
+    "workup_immediate": ["CXR", "CBC and differential", "Morning Cr, eGFR, electrolytes", "Urea", "Procalcitonin if available", "Blood cultures x2", "Sputum culture", "MRSA screen"],
     "follow_up_tests": ["Review cultures in 48 to 72 hours", "Repeat CBC and creatinine in 48 hours", "Repeat CXR in 6 weeks to confirm resolution"]
   },
   {
@@ -166,16 +166,14 @@
         "first_line": "Furosemide IV at 1 to 2.5 times the home oral dose, or 40 mg IV if diuretic naive, q12h; fluid limit 1.5 to 2 L; continue GDMT if stable",
         "allergy_alternatives": "Sulfonamide antibiotic allergy does not usually preclude loop diuretics; ethacrynic acid if true loop intolerance",
         "duration": "IV diuresis until euvolemic, then oral dose for 24 h before discharge",
-        "first_line_options": ["Furosemide 40 mg IV q12h, or 1 to 2.5 times the home oral dose", "Fluid restriction 1.5 to 2 L daily"],
-        "allergy_safe_options": []
+        "first_line_options": ["Furosemide 40 mg IV q12h, or 1 to 2.5 times the home oral dose", "Fluid restriction 1.5 to 2 L daily"]
       },
       {
         "label": "Hypoxemic or hypoperfused",
         "first_line": "BiPAP for respiratory distress; IV nitroglycerin if hypertensive; CCU or ICU and inotrope if hypoperfused; hold or reduce beta-blocker",
         "allergy_alternatives": "No nitrates after recent PDE5 inhibitor or with severe aortic stenosis",
         "duration": "Until perfusion and oxygenation recover",
-        "first_line_options": ["BiPAP for respiratory distress", "Nitroglycerin IV infusion if hypertensive", "CCU or ICU referral and inotrope if hypoperfused", "Hold or reduce beta-blocker"],
-        "allergy_safe_options": []
+        "first_line_options": ["BiPAP for respiratory distress", "Nitroglycerin IV infusion if hypertensive", "CCU or ICU referral and inotrope if hypoperfused", "Hold or reduce beta-blocker"]
       }
     ],
     "renal_notes": "Loop diuretics often need higher doses; review MRA, ACEi, ARB, ARNI and SGLT2 inhibitor thresholds and follow K and creatinine daily",
@@ -197,16 +195,14 @@
         "first_line": "Treat the trigger; metoprolol 25 mg PO BID and titrate, or diltiazem 30 mg PO QID if LVEF over 40%; anticoagulate by CHADS-65",
         "allergy_alternatives": "Beta-blocker or calcium-channel blocker not suitable: digoxin, or amiodarone with anticoagulation reviewed",
         "duration": "Rate target under 100 at rest; review anticoagulation at discharge",
-        "first_line_options": ["Metoprolol 25 mg PO BID and titrate", "Diltiazem 30 mg PO QID, only if LVEF over 40%", "Anticoagulation decision by CHADS-65"],
-        "allergy_safe_options": []
+        "first_line_options": ["Metoprolol 25 mg PO BID and titrate", "Diltiazem 30 mg PO QID, only if LVEF over 40%", "Anticoagulation decision by CHADS-65"]
       },
       {
         "label": "Unstable",
         "first_line": "Urgent synchronized cardioversion with sedation; anticoagulate as soon as safe",
         "allergy_alternatives": "Amiodarone IV if cardioversion not possible or unsuccessful",
         "duration": "Anticoagulation at least 4 weeks after cardioversion",
-        "first_line_options": ["Urgent synchronized cardioversion with sedation", "Anticoagulate as soon as safe"],
-        "allergy_safe_options": []
+        "first_line_options": ["Urgent synchronized cardioversion with sedation", "Anticoagulate as soon as safe"]
       }
     ],
     "renal_notes": "Dose DOAC by CrCl, age and weight; reduce digoxin dose and follow levels",
@@ -228,16 +224,14 @@
         "first_line": "Apixaban 10 mg PO BID for 7 days then 5 mg BID, or rivaroxaban 15 mg PO BID for 21 days then 20 mg daily",
         "allergy_alternatives": "DOAC not suitable: dalteparin 200 units/kg SC daily. History of HIT: fondaparinux and hematology advice",
         "duration": "At least 3 months; consider indefinite if unprovoked or active cancer",
-        "first_line_options": ["Apixaban 10 mg PO BID for 7 days then 5 mg PO BID for at least 3 months", "Rivaroxaban 15 mg PO BID for 21 days then 20 mg PO daily for at least 3 months"],
-        "allergy_safe_options": []
+        "first_line_options": ["Apixaban 10 mg PO BID for 7 days then 5 mg PO BID for at least 3 months", "Rivaroxaban 15 mg PO BID for 21 days then 20 mg PO daily for at least 3 months"]
       },
       {
         "label": "Massive or high-risk PE",
         "first_line": "Unfractionated heparin infusion; systemic thrombolysis with alteplase 100 mg over 2 h if shock and no contraindication; ICU and PE response team",
         "allergy_alternatives": "HIT: argatroban or bivalirudin with hematology advice",
         "duration": "Transition to oral anticoagulant once stable",
-        "first_line_options": ["Unfractionated heparin IV infusion by protocol", "Alteplase 100 mg IV over 2 hours if shock and no contraindication", "ICU and PE response team referral"],
-        "allergy_safe_options": []
+        "first_line_options": ["Unfractionated heparin IV infusion by protocol", "Alteplase 100 mg IV over 2 hours if shock and no contraindication", "ICU and PE response team referral"]
       }
     ],
     "renal_notes": "Check CrCl with actual weight; avoid apixaban and rivaroxaban below CrCl 15 to 30 without specialist advice; prefer unfractionated heparin if CrCl under 30",
@@ -259,16 +253,14 @@
         "first_line": "Isotonic fluid 500 mL boluses if hypovolemic and reassess; hold NSAIDs, ACEi, ARB, diuretics, SGLT2 inhibitor and metformin; relieve obstruction",
         "allergy_alternatives": "Not applicable",
         "duration": "Until creatinine returns toward baseline; restart held medicines in stages",
-        "first_line_options": ["Isotonic fluid 500 mL IV bolus if hypovolemic, then reassess", "Hold NSAIDs, ACE inhibitor, ARB, diuretics, SGLT2 inhibitor and metformin", "Relieve urinary obstruction"],
-        "allergy_safe_options": []
+        "first_line_options": ["Isotonic fluid 500 mL IV bolus if hypovolemic, then reassess", "Hold NSAIDs, ACE inhibitor, ARB, diuretics, SGLT2 inhibitor and metformin", "Relieve urinary obstruction"]
       },
       {
         "label": "Stage 3 or complications",
         "first_line": "Nephrology consult; manage hyperkalemia; urgent dialysis for refractory acidosis, hyperkalemia or overload, uremic complications or dialyzable toxin",
         "allergy_alternatives": "Not applicable",
         "duration": "Daily reassessment of dialysis need",
-        "first_line_options": ["Nephrology consult", "Manage hyperkalemia", "Urgent dialysis for refractory acidosis, hyperkalemia, overload or uremia"],
-        "allergy_safe_options": []
+        "first_line_options": ["Nephrology consult", "Manage hyperkalemia", "Urgent dialysis for refractory acidosis, hyperkalemia, overload or uremia"]
       }
     ],
     "renal_notes": "eGFR is unreliable while creatinine is changing; review every renally cleared drug and dose",
@@ -290,16 +282,14 @@
         "first_line": "Find and correct causes; reorient, glasses and hearing aids, mobilize, protect sleep, avoid restraints and catheters, involve family",
         "allergy_alternatives": "Not applicable",
         "duration": "Screen each shift until resolved",
-        "first_line_options": ["Find and correct causes", "Reorient, glasses and hearing aids, mobilize, protect sleep", "Avoid restraints and urinary catheters"],
-        "allergy_safe_options": []
+        "first_line_options": ["Find and correct causes", "Reorient, glasses and hearing aids, mobilize, protect sleep", "Avoid restraints and urinary catheters"]
       },
       {
         "label": "Severe distress or safety risk",
         "first_line": "Haloperidol 0.25 to 0.5 mg PO or SC, repeat cautiously, lowest dose",
         "allergy_alternatives": "Parkinson disease or Lewy body dementia: quetiapine 12.5 mg PO instead. Alcohol or benzodiazepine withdrawal: use the withdrawal protocol",
         "duration": "Review daily and stop as soon as settled",
-        "first_line_options": ["Haloperidol 0.25 to 0.5 mg PO or SC once, repeat cautiously at the lowest dose", "Quetiapine 12.5 mg PO once, instead of haloperidol in Parkinson disease or Lewy body dementia"],
-        "allergy_safe_options": []
+        "first_line_options": ["Haloperidol 0.25 to 0.5 mg PO or SC once, repeat cautiously at the lowest dose", "Quetiapine 12.5 mg PO once, instead of haloperidol in Parkinson disease or Lewy body dementia"]
       }
     ],
     "renal_notes": "Review opioids, gabapentinoids, baclofen and antibiotics such as cefepime for renal accumulation",
@@ -321,8 +311,7 @@
         "first_line": "Resuscitate; pantoprazole 80 mg IV then 8 mg/h; transfuse for Hb under 70, or under 80 with cardiac disease; endoscopy within 24 h",
         "allergy_alternatives": "PPI allergy: discuss with GI",
         "duration": "High-dose PPI 72 h after endoscopic therapy, then oral",
-        "first_line_options": ["Pantoprazole 80 mg IV bolus then 8 mg/h infusion for 72 hours", "Transfuse if Hb under 70, or under 80 with cardiac disease", "Endoscopy within 24 hours"],
-        "allergy_safe_options": []
+        "first_line_options": ["Pantoprazole 80 mg IV bolus then 8 mg/h infusion for 72 hours", "Transfuse if Hb under 70, or under 80 with cardiac disease", "Endoscopy within 24 hours"]
       },
       {
         "label": "Suspected variceal or cirrhosis",
@@ -352,16 +341,14 @@
         "first_line": "Classify by volume status: isotonic saline if hypovolemic; fluid restriction if SIADH; diuresis if overloaded; stop thiazides and offending drugs",
         "allergy_alternatives": "Not applicable",
         "duration": "Correct no more than 8 mmol/L in 24 h",
-        "first_line_options": ["Isotonic saline IV if hypovolemic", "Fluid restriction if SIADH", "Diuresis if volume overloaded", "Stop thiazides and offending drugs"],
-        "allergy_safe_options": []
+        "first_line_options": ["Isotonic saline IV if hypovolemic", "Fluid restriction if SIADH", "Diuresis if volume overloaded", "Stop thiazides and offending drugs"]
       },
       {
         "label": "Severe symptoms",
         "first_line": "3% saline 150 mL IV over 20 min, repeat until Na up 5 mmol/L or symptoms improve; ICU or high-acuity bed",
         "allergy_alternatives": "Not applicable",
         "duration": "Limit 8 to 10 mmol/L in 24 h, 8 if high demyelination risk; desmopressin if overcorrecting",
-        "first_line_options": ["3% saline 150 mL IV over 20 minutes, repeat until Na up 5 mmol/L or symptoms improve", "ICU or high-acuity bed"],
-        "allergy_safe_options": []
+        "first_line_options": ["3% saline 150 mL IV over 20 minutes, repeat until Na up 5 mmol/L or symptoms improve", "ICU or high-acuity bed"]
       }
     ],
     "renal_notes": "Impaired free water excretion with low eGFR; consult nephrology and avoid tolvaptan if anuric",

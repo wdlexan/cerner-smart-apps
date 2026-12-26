@@ -3,9 +3,10 @@
    open({ base: path to the toolkit folder from the calling page, q: guideline to search, pid: notebook patient id }) -> the window, or null when blocked (a notice is shown). */
 (function (root) {
   "use strict";
+  var VER = String(((root.document || {}).currentScript || {}).src || "").split("?")[1] || "";   // fresh pop-out page after an update
   var NAME = "dxPlanPopout", MSG = "Pop-up blocked \u2014 allow pop-ups for this site or open Dx Plan in a new tab.";
   function url(o) {
-    return (o.base || "") + "tools/dxplan/dx-plan-popout.html?complete=1" + (o.q ? "&q=" + encodeURIComponent(o.q) : "") + (o.pid ? "&pid=" + encodeURIComponent(o.pid) : "");   // complete=1: chart sign-in is already done
+    return (o.base || "") + "tools/dxplan/dx-plan-popout.html?complete=1" + (VER ? "&" + VER : "") + (o.q ? "&q=" + encodeURIComponent(o.q) : "") + (o.pid ? "&pid=" + encodeURIComponent(o.pid) : "");   // complete=1: chart sign-in is already done
   }
   function features(screen) {
     var w = Math.round(screen.availWidth / 2), h = screen.availHeight, left = (screen.availLeft || 0) + Math.round(screen.availWidth / 2), top = screen.availTop || 0;

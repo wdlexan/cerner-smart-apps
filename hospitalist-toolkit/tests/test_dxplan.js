@@ -57,7 +57,7 @@ delete global.localStorage;
 /* checkbox sync: CAP + AKI + penicillin allergy + eGFR 38 */
 G.forEach((g) => {
   ok(g.workup_immediate.length && g.follow_up_tests.length, g.id + " test lists");
-  g.severity_branches.forEach((b) => ok(b.first_line_options.length && Array.isArray(b.allergy_safe_options), g.id + " option lists"));
+  g.severity_branches.forEach((b) => ok(b.first_line_options.length && (!("allergy_safe_options" in b) || b.allergy_safe_options.length), g.id + " option lists, none empty"));
   ok(!/\*|Treat:/.test(JSON.stringify(g)), g.id + " data is plain text");
 });
 const cap = G.find((g) => g.id === "cap"), aki = G.find((g) => g.id === "aki"), CXR = "Repeat CXR in 6 weeks to confirm resolution";
@@ -76,5 +76,15 @@ const cef = cap.severity_branches[0].first_line_options[0]; op("therapy", cef, t
 ok(/beta-lactam allergy recorded/.test(pt.tasks[2].text), "beta-lactam flagged");
 ok(op("therapy", levo, false) === "removed" && pt.tasks.map((t) => t.text)[0] === "call family" && pt.tasks.length === 2, "only its own to-do removed");
 pt.tasks[1].text += " edited"; ok(op("therapy", cef, false) === "" && pt.tasks.length === 2, "edited entry is left alone");
+
+/* rows still appear from an older file without the structured lists */
+G.forEach((g) => {
+  const old = Object.assign({}, g); delete old.workup_immediate; delete old.follow_up_tests;
+  ok(DP.options(old, "workup_immediate").length, g.id + " falls back to workup");
+  g.severity_branches.forEach((b) => { const o = { first_line: b.first_line, allergy_alternatives: b.allergy_alternatives }; ok(DP.options(o, "first_line_options").length, g.id + " falls back to first_line"); });
+});
+const bare = (g) => ({ allergy_alternatives: g.severity_branches[0].allergy_alternatives }), byId = (i) => G.find((g) => g.id === i);
+ok(DP.options(bare(byId("cap")), "allergy_safe_options").length && !DP.options(bare(byId("aki")), "allergy_safe_options").length && !DP.options(bare(byId("adhf")), "allergy_safe_options").length, "fallback only for beta-lactam alternatives");
+ok(!/\*|Treat:/.test(JSON.stringify(G)), "plain text");
 
 console.log("test_dxplan: " + n + " checks passed");
