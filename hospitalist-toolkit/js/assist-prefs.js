@@ -1,7 +1,8 @@
 /* Assistant level (Off | Safety | Full) + per-feature switches (classic script: window.TKAssist + module.exports).
    localStorage: tk_assistant_level (1 Off | 2 Safety, default | 3 Full), tk_assist_features (my saved Full checkboxes),
    tk_assist_safety_edit (checkboxes changed while in Safety; cleared by pressing Safety or Full, so Full's saved set is untouched).
-   Off overrides every checkbox. */
+   Off overrides every checkbox. timeOut and dxPlanAgent: pressing a level button always puts them back to that level's value
+   (Full = both on, Safety / Off = both off), and turning one on while Off moves to Safety (shown as Custom). */
 (function (root) {
   'use strict';
   var LEVEL_KEY = 'tk_assistant_level', FULL_KEY = 'tk_assist_features', SAFE_KEY = 'tk_assist_safety_edit';
@@ -11,11 +12,14 @@
     ['urgentOnly', 'URGENT safety chips only'],
     ['visualChips', 'Visual: reference chips'],
     ['dxCheck', 'Dx Check (unaccounted diagnoses)'],
-    ['addPearl', '+ Add My Pearl button']
+    ['addPearl', '+ Add My Pearl button'],
+    ['timeOut', 'Time-Out (Fresh Eyes & Cognitive Bias Review)'],
+    ['dxPlanAgent', 'Dx Plan Agent (Guideline Suggestions & Checkboxes)']
   ];
-  var FULL = { planVsChart: true, guidelineChips: true, urgentOnly: false, visualChips: true, dxCheck: true, addPearl: true };
-  var SAFETY = { planVsChart: false, guidelineChips: false, urgentOnly: true, visualChips: false, dxCheck: true, addPearl: false };
-  var NONE = { planVsChart: false, guidelineChips: false, urgentOnly: false, visualChips: false, dxCheck: false, addPearl: false };
+  var PRESET_KEYS = ['timeOut', 'dxPlanAgent'];
+  var FULL = { planVsChart: true, guidelineChips: true, urgentOnly: false, visualChips: true, dxCheck: true, addPearl: true, timeOut: true, dxPlanAgent: true };
+  var SAFETY = { planVsChart: false, guidelineChips: false, urgentOnly: true, visualChips: false, dxCheck: true, addPearl: false, timeOut: false, dxPlanAgent: false };
+  var NONE = { planVsChart: false, guidelineChips: false, urgentOnly: false, visualChips: false, dxCheck: false, addPearl: false, timeOut: false, dxPlanAgent: false };
 
   function read(k) { try { return root.localStorage.getItem(k); } catch (e) { return null; } }
   function write(k, v) { try { if (v == null) root.localStorage.removeItem(k); else root.localStorage.setItem(k, v); } catch (e) {} }
@@ -32,9 +36,15 @@
   function has(k) { return !!get()[k]; }
   /* may an "Open: …" chip be drawn? urgent chips: either box; other chips: guidelineChips without urgentOnly */
   function chip(urgent) { var e = get(); return urgent ? e.guidelineChips || e.urgentOnly : e.guidelineChips && !e.urgentOnly; }
-  function setLevel(n) { write(LEVEL_KEY, String(n)); write(SAFE_KEY, null); }
+  function setLevel(n) {
+    write(LEVEL_KEY, String(n)); write(SAFE_KEY, null);
+    var o = null; try { o = JSON.parse(read(FULL_KEY) || 'null'); } catch (e) {}
+    if (o) { PRESET_KEYS.forEach(function (k) { delete o[k]; }); write(FULL_KEY, JSON.stringify(o)); }
+  }
   function setFeature(k, on) {
-    var l = level(); if (l === 1 || !(k in NONE)) return;
+    if (!(k in NONE)) return;
+    if (level() === 1) { if (!on || PRESET_KEYS.indexOf(k) < 0) return; setLevel(2); }
+    var l = level();
     var next = get(); next[k] = !!on; write(l === 3 ? FULL_KEY : SAFE_KEY, JSON.stringify(next));
   }
   function isCustom() {
@@ -44,7 +54,7 @@
   }
   function reset() { write(level() === 3 ? FULL_KEY : SAFE_KEY, null); }
 
-  var api = { LEVEL_KEY: LEVEL_KEY, FULL_KEY: FULL_KEY, SAFE_KEY: SAFE_KEY, FEATURES: FEATURES, level: level, get: get, has: has, chip: chip,
+  var api = { LEVEL_KEY: LEVEL_KEY, FULL_KEY: FULL_KEY, SAFE_KEY: SAFE_KEY, FEATURES: FEATURES, PRESET_KEYS: PRESET_KEYS, level: level, get: get, has: has, chip: chip,
     setLevel: setLevel, setFeature: setFeature, isCustom: isCustom, reset: reset };
   root.TKAssist = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

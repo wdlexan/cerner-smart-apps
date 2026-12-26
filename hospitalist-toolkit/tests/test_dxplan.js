@@ -48,10 +48,11 @@ const q = DP.oePrompt({ term: "pneumonia for John Smith MRN 1234567 DOB 1950-02-
 ok(!/John|Smith|1234567|1950|Dec 5|2026|REDACTED|\*/.test(q), "no identifiers: " + q);
 ok(/in their 70s/.test(q) && /eGFR about 35/.test(q) && /beta-lactam/.test(q), "coarse context kept");
 
-const store = {}; global.localStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } };
+const store = {}; global.localStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } };
 ok(!DP.isOn() && !DP.active(), "default off");
 DP.setOn(true); ok(DP.active(), "on");
 store.tk_assistant_level = "1"; ok(!DP.active(), "Assistant Off overrides");
+store.tk_assistant_level = "3"; delete store.tk_assist_features; DP.setOn(false); ok(!DP.active(), "Full can switch it off"); 
 delete global.localStorage;
 /* checkbox sync: CAP + AKI + penicillin allergy + eGFR 38 */
 G.forEach((g) => {

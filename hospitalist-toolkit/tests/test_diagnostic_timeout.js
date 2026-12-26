@@ -59,11 +59,11 @@ assert.ok(/function dtoBiasBlock\(c\)\{if\(alLevel\(\)===1/.test(src), "hidden w
 assert.strictEqual((src.match(/\$\{dtoBiasBlock\(c\)\}/g) || []).length, 1, "rendered once");
 assert.ok(/DTO\.summary\(alLevel\(\)===1\?Object\.assign\(\{\},c,\{biases:\[\]\}\):c\)/.test(src), "Off mode keeps flags out of the note line");
 assert.ok(/js\/diagnostic-timeout\.js\?v=\w+/.test(src), "logic script is loaded with a cache-bust ?v=");
-// patient-list badge is Full only (1 Off, 2 Safety, 3 Full); hiding it never touches p.dto, and switching level redraws the list
-{ const line = src.split("\n").find(l => l.startsWith("function dtoSide(p)")); let lvl;
-  const side = new Function("alLevel", "dtoStatus", "esc", "return " + line)(() => lvl, () => ({ show: true, why: "Day 4" }), t => t);
+// patient-list badge follows the Assistant "Time-Out" switch (js/assist-prefs.js); hiding it never touches p.dto
+{ const line = src.split("\n").find(l => l.startsWith("function dtoSide(p)")); let on;
+  const side = new Function("alHas", "dtoStatus", "esc", "return " + line)(k => k === "timeOut" && on, () => ({ show: true, why: "Day 4" }), t => t);
   const pt = { id: "a", dto: { manual: today, log: [{ date: today }] } }, before = JSON.stringify(pt);
-  for (const [n, shown] of [[1, false], [2, false], [3, true], [2, false], [3, true]]) { lvl = n; assert.strictEqual(side(pt).includes("Time-Out</span>"), shown, "side badge at level " + n); }
+  for (const v of [false, true, false, true]) { on = v; assert.strictEqual(side(pt).includes("Time-Out</span>"), v, "side badge, switch " + v); }
   assert.strictEqual(JSON.stringify(pt), before, "saved Time-Out state untouched");
   assert.ok(/^function alSet\(n\)\{.*renderSide\(\);/m.test(src), "level switch redraws the patient list"); }
 console.log("test_diagnostic_timeout: all passed");

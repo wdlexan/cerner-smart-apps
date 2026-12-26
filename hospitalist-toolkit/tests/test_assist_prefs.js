@@ -21,4 +21,13 @@ assert.ok(!A.has("visualChips") && A.has("addPearl") && A.has("planVsChart"), "S
 A.setLevel(2); assert.ok(!A.has("addPearl") && !A.isCustom(), "pressing Safety restores its defaults");
 A.setLevel(3); A.reset(); assert.ok(A.has("visualChips") && !A.isCustom(), "reset");
 A.setFeature("urgentOnly", true); assert.ok(A.chip(true) && !A.chip(false), "urgent filter in Full");
+// Time-Out + Dx Plan Agent switches
+const both = () => [A.has("timeOut"), A.has("dxPlanAgent")];
+A.setLevel(2); assert.deepStrictEqual(both(), [false, false], "Safety: both off");
+A.setLevel(3); assert.deepStrictEqual(both(), [true, true], "Full: both on");
+A.setFeature("dxPlanAgent", false); assert.deepStrictEqual(both(), [true, false]); assert.ok(A.isCustom(), "Time-Out only = Custom");
+A.setLevel(1); assert.deepStrictEqual(both(), [false, false], "Off: both off");
+A.setLevel(3); A.reset(); A.setFeature("dxPlanAgent", false); A.setLevel(3); assert.ok(both()[0] && both()[1] && !A.isCustom(), "pressing Full turns both back on");
+A.setLevel(1); A.setFeature("timeOut", true);
+assert.ok(A.level() === 2 && A.has("timeOut") && !A.has("dxPlanAgent") && A.isCustom(), "turning one on while Off = Safety + Custom");
 console.log("test_assist_prefs: all passed");

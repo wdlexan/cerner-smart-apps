@@ -1,4 +1,4 @@
-/* Inline "Dx Plan" links beside matched problems on the Rounding notebook's Problems tab. Shown only while Dx Plan is ON (and the Assistant level is not Off).
+/* Inline "Dx Plan" links beside matched problems on the Rounding notebook's Problems tab. Shown only while the Assistant "Dx Plan Agent" switch is on.
    Needs js/dx-plan.js. Clicking one opens the Dx Plan tab with that guideline searched. */
 (function () {
   "use strict";
@@ -29,6 +29,6 @@
   function later() { clearTimeout(timer); timer = setTimeout(decorate, 250); }
   new MutationObserver(later).observe(document.body, { childList: true, subtree: true });
   document.addEventListener("input", later);
-  window.addEventListener("storage", function (e) { if (e.key === DP.ON_KEY || e.key === "tk_assistant_level") later(); });
+  window.addEventListener("storage", function (e) { if (/^tk_assist/.test(e.key || "")) later(); });
   fetch("../../data/guidelines.json").then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (d) { list = d; later(); }, function () {});
 })();
