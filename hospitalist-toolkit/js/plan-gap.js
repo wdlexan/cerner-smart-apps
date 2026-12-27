@@ -161,7 +161,7 @@
     fd = fd || {}; p = p || {}; const a = p.admission || {};
     const known = fd.source === "cerner";
     const fhirMeds = (fd.meds || []).map(medNames).filter(Boolean);
-    const nb = (a.meds || []).filter((m) => m && m.name && !/stop|discontinu|hold/i.test((m.dc || "") + " " + (m.group || ""))).map((m) => m.name);
+    const nb = (a.meds || []).filter((m) => m && m.name && !/stop|discontinu|hold|held/i.test((m.dc || "") + " " + (m.group || ""))).map((m) => m.name);
     const orders = (fd.orders || []).filter((o) => o && !/^(?:revoked|completed|entered-in-error|cancelled|unknown)$/i.test(o.status || "active")).map((o) => ({ text: String(o.text || ""), status: o.status || "active", category: o.category || "" }));
     return { known, medsKnown: known && fhirMeds.length > 0, ordersKnown: known && Array.isArray(fd.orders), fhirMeds, notebookMeds: nb, orders, tether: p.tether || {} };
   };
@@ -170,6 +170,7 @@
   const HIGH_RISK = ["heparin", "enoxaparin", "dalteparin", "warfarin", "apixaban", "rivaroxaban", "dabigatran", "insulin", "hydromorphone", "morphine", "fentanyl", "oxycodone",
     "amiodarone", "norepinephrine", "vasopressin", "ceftriaxone", "piperacillin", "meropenem", "vancomycin", "cefazolin", "azithromycin", "ciprofloxacin", "levofloxacin", "lorazepam", "diazepam", "haloperidol", "prednisone", "dexamethasone", "methylprednisolone", "furosemide", "potassium chloride"];
   const HR_GROUPS = uniq(HIGH_RISK.map((n) => ALIAS[n]));
+  const medWord = (name, g) => String(name).toLowerCase().split(/[^a-z-]+/).find((t) => medGroups(t).indexOf(g) >= 0) || String(name);
   const gid = (type, key) => type + "|" + String(key).toLowerCase();
   const hasGroup = (names, g) => names.some((n) => medGroups(n).indexOf(g) >= 0);
 
@@ -180,10 +181,10 @@
     (items || []).forEach((it) => {
       if (it.kind === "start") {
         if (hasGroup(all, it.groups[0])) { matched.push({ item: it, what: "active in the chart" }); return; }
-        if (chart.medsKnown || chart.ordersKnown) gaps.push({ id: gid("not-ordered", "med:" + it.key), type: "not-ordered", sev: "amber", item: it.label, plan: clip(it.line, 140), found: "no active order or medication found for " + it.label, action: "Place the order, or change the plan if you decided against it." });
+        if (chart.medsKnown || chart.ordersKnown) gaps.push({ id: gid("not-ordered", "med:" + it.key), type: "not-ordered", sev: "amber", item: it.label, groups: it.groups, med: it.label, plan: clip(it.line, 140), found: "no active order or medication found for " + it.label, action: "Place the order, or change the plan if you decided against it." });
       } else if (it.kind === "hold") {
         const hit = all.find((n) => medGroups(n).indexOf(it.groups[0]) >= 0);
-        if (hit) gaps.push({ id: gid("hold-active", it.key), type: "hold-active", sev: "amber", item: it.label, plan: clip(it.line, 140), found: "still active: " + clip(hit, 70), action: "Hold / discontinue the order, or reword the plan." });
+        if (hit) gaps.push({ id: gid("hold-active", it.key), type: "hold-active", sev: "amber", item: it.label, groups: it.groups, med: it.label, plan: clip(it.line, 140), found: "still active: " + clip(hit, 70), action: "Hold / discontinue the order, or reword the plan." });
         else matched.push({ item: it, what: "not active" });
       } else if (it.kind === "device") {
         const t = (chart.tether || {})[it.deviceKey];
@@ -200,7 +201,7 @@
     if (chart.medsKnown && pt.trim().length > 20) {
       const seen = new Set();
       (chart.fhirMeds || []).forEach((n) => medGroups(n).forEach((g) => { if (HR_GROUPS.indexOf(g) < 0 || planGroups.indexOf(g) >= 0 || seen.has(g)) return; seen.add(g);
-        gaps.push({ id: gid("unplanned", "g" + g), type: "unplanned", sev: "info", item: clip(n, 50), plan: "", found: "active in the chart but not mentioned in today's note, last note or Problems", action: "Add a plan line (dose, duration, stop date) or stop it if no longer needed." }); }));
+        gaps.push({ id: gid("unplanned", "g" + g), type: "unplanned", sev: "info", item: clip(n, 50), groups: [g], med: medWord(n, g), plan: "", found: "active in the chart but not mentioned in today's note, last note or Problems", action: "Add a plan line (dose, duration, stop date) or stop it if no longer needed." }); }));
     }
     return { gaps, matched, notes };
   };
@@ -210,8 +211,25 @@
     const chart = PG.chartFrom(fd, p), text = PG.planText(p);
     if (!text.trim()) return { gaps: [], all: [], matched: [], notes: ["Nothing to check yet: write today's plan or add Problem plans first."], empty: true, chart };
     const r = PG.compare(PG.extract(text), chart, text), d = ((p && p.planGap) || {}).dismissed || {};
-    return { gaps: r.gaps.filter((g) => d[g.id] !== today), all: r.gaps, matched: r.matched, notes: r.notes, empty: false, chart };
+    const h = handledSplit(p, chart, r.gaps, today);
+    return { gaps: h.gaps.filter((g) => d[g.id] !== today), all: h.gaps, matched: r.matched, notes: r.notes, reminders: h.reminders, empty: false, chart };
   };
+  /* Meds you held / stopped / removed / increased with the buttons (p.planGap.handled, js/med-actions.js) clear their gap. A hold / stop / remove only
+     counts while the notebook has no active entry for the drug; an increase only clears "not mentioned" for that day. A button cannot change a Cerner
+     order, so each handled drug still active in the chart comes back as a reminder. */
+  function handledSplit(p, chart, gaps, today) {
+    const h = ((p && p.planGap) || {}).handled || {}, reminders = [];
+    const covers = (g) => (g.groups || []).map(String).map((k) => h[k]).find(Boolean);
+    const out = gaps.filter((g) => {
+      const x = covers(g); if (!x || (g.type !== "hold-active" && g.type !== "unplanned")) return true;
+      if (x.action === "increase") return !(g.type === "unplanned" && x.date === today);
+      return g.groups.some((k) => hasGroup(chart.notebookMeds, k));
+    });
+    Object.keys(h).forEach((k) => { const x = h[k]; if (!x || !(chart.fhirMeds || []).some((n) => medGroups(n).map(String).indexOf(k) >= 0)) return;
+      if (x.action === "increase" ? x.date !== today : (chart.notebookMeds || []).some((n) => medGroups(n).map(String).indexOf(k) >= 0)) return;
+      if (!reminders.some((y) => y.name === x.name)) reminders.push({ name: x.name, action: x.action, date: x.date }); });
+    return { gaps: out, reminders };
+  }
   PG.dismiss = function (p, id, today) { p.planGap = p.planGap || {}; p.planGap.dismissed = p.planGap.dismissed || {}; p.planGap.dismissed[id] = today || ""; };
   PG.reset = function (p) { if (p && p.planGap) p.planGap.dismissed = {}; };
   PG.todoText = (g) => ({ "not-ordered": "Plan check: order " + g.item, "hold-active": "Plan check: hold / stop " + g.item, device: "Plan check: remove " + g.item, unplanned: "Plan check: add a plan for " + g.item })[g.type] || "Plan check: " + g.item;
