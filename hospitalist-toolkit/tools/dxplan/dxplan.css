@@ -65,8 +65,12 @@
   .mini{padding:3px 8px}
   button:disabled{opacity:.4;cursor:default}
   .danger{color:#9b1c1c;border-color:#f5b5b5}
-  #addModal{position:fixed;inset:0;z-index:50;background:rgba(20,25,35,.45);overflow:auto;padding:20px 12px}
-  #addModal[hidden]{display:none}
+  .overlay{position:fixed;inset:0;z-index:50;background:rgba(20,25,35,.45);overflow:auto;padding:20px 12px}
+  .overlay[hidden],#gStep2[hidden]{display:none}
   .sheet{background:#fff;border-radius:10px;max-width:760px;margin:0 auto;padding:14px 16px}
   .backup{align-items:center;border-top:1px solid var(--line);padding-top:10px}
   .backup .src{margin:0}
+  .noPlan{background:var(--card);border:1px dashed var(--brand);border-radius:8px;padding:14px;margin:10px 0}
+  .noPlan h2{font-size:15px;margin:0 0 4px;overflow-wrap:anywhere}
+  .badge.ai{background:#fde8e8;color:#9b1c1c}
+  #gPrompt{font:12px ui-monospace,Consolas,monospace;background:#fafbfc}
