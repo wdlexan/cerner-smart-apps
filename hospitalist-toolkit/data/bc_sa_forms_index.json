@@ -1,0 +1,628 @@
+{
+ "source": "https://www2.gov.bc.ca/gov/content/health/practitioner-professional-resources/pharmacare/programs/special-authority/special-authority-request-forms-drugs-medical-devices-and-supplies",
+ "retrieved": "2026-12-27",
+ "forms": {
+  "HLTH 5328": {
+   "title": "General Special Authority Request",
+   "condition": "General Special Authority request (use only if there is no specific form below)",
+   "conditions": [
+    "General Special Authority request (use only if there is no specific form below)"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5328fil.pdf"
+  },
+  "HLTH 5338": {
+   "title": "Dalteparin/Enoxaparin (Biosimilar)/Nadroparin/Tinzaparin Low Molecular Weight Heparin",
+   "condition": "Venous thromboembolic disease",
+   "conditions": [
+    "Venous thromboembolic disease"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5338fil.pdf"
+  },
+  "HLTH 5345": {
+   "title": "Targeted DMARDs for Rheumatoid Arthritis: Initial/Switch",
+   "condition": "Arthritis: rheumatoid",
+   "conditions": [
+    "Arthritis: rheumatoid"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5345fil.pdf"
+  },
+  "HLTH 5350": {
+   "title": "Proton Pump Inhibitors (PPIs)",
+   "condition": "Gastrointestinal disorders",
+   "conditions": [
+    "Gastrointestinal disorders"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5350fil.pdf"
+  },
+  "HLTH 5351": {
+   "title": "Disease Modifying Drugs for Multiple Sclerosis",
+   "condition": "Multiple sclerosis",
+   "conditions": [
+    "Multiple sclerosis"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5351fil.pdf"
+  },
+  "HLTH 5354": {
+   "title": "Targeted DMARDs for Rheumatoid Arthritis: Renewal",
+   "condition": "Arthritis: rheumatoid",
+   "conditions": [
+    "Arthritis: rheumatoid"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5354fil.pdf"
+  },
+  "HLTH 5360": {
+   "title": "Targeted DMARDs for Psoriatic Arthritis: Initial/Switch",
+   "condition": "Arthritis: psoriatic",
+   "conditions": [
+    "Arthritis: psoriatic"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5360fil.pdf"
+  },
+  "HLTH 5361": {
+   "title": "Targeted DMARDs for Psoriatic Arthritis: Renewal",
+   "condition": "Arthritis: psoriatic",
+   "conditions": [
+    "Arthritis: psoriatic"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5361fil.pdf"
+  },
+  "HLTH 5362": {
+   "title": "Inhalers for Chronic Obstructive Pulmonary Disease (COPD)",
+   "condition": "Respiratory conditions",
+   "conditions": [
+    "Respiratory conditions"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5362fil.pdf"
+  },
+  "HLTH 5364": {
+   "title": "BASDAI (Bath Ankylosing Spondylitis Disease Activity Index)",
+   "condition": "Arthritis: ankylosing spondylitis",
+   "conditions": [
+    "Arthritis: ankylosing spondylitis",
+    "Arthritis: psoriatic"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5364.pdf"
+  },
+  "HLTH 5365": {
+   "title": "Targeted DMARDs for Ankylosing Spondylitis: Initial/Switch",
+   "condition": "Arthritis: ankylosing spondylitis",
+   "conditions": [
+    "Arthritis: ankylosing spondylitis"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5365fil.pdf"
+  },
+  "HLTH 5366": {
+   "title": "Targeted DMARDs for Ankylosing Spondylitis: Renewal",
+   "condition": "Arthritis: ankylosing spondylitis",
+   "conditions": [
+    "Arthritis: ankylosing spondylitis"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5366fil.pdf"
+  },
+  "HLTH 5368": {
+   "title": "Targeted Therapies for Crohn’s Disease: Initial/Switch Coverage",
+   "condition": "Gastrointestinal disorders",
+   "conditions": [
+    "Gastrointestinal disorders"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5368fil.pdf"
+  },
+  "HLTH 5372": {
+   "title": "Chronic Hepatitis B Special Authority Request",
+   "condition": "Hepatitis",
+   "conditions": [
+    "Hepatitis"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5372fil.pdf"
+  },
+  "HLTH 5373": {
+   "title": "Rituximab for Rheumatoid Arthritis: Initial/Renewal",
+   "condition": "Arthritis: rheumatoid",
+   "conditions": [
+    "Arthritis: rheumatoid"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5373fil.pdf"
+  },
+  "HLTH 5374": {
+   "title": "Worksheet (based on Harvey-Bradshaw Index)",
+   "condition": "Gastrointestinal disorders",
+   "conditions": [
+    "Gastrointestinal disorders"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5374fil.pdf"
+  },
+  "HLTH 5375": {
+   "title": "Continuous Subcutaneous Insulin Infusion (Insulin Pump) Special Authority Request",
+   "condition": "Insulin pumps",
+   "conditions": [
+    "Insulin pumps"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5375fil.pdf"
+  },
+  "HLTH 5379": {
+   "title": "Psoriasis Area and Severity Index (PASI) Worksheet",
+   "condition": "Skin disorders",
+   "conditions": [
+    "Skin disorders"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5379fil.pdf"
+  },
+  "HLTH 5380": {
+   "title": "Targeted Therapies for Plaque Psoriasis",
+   "condition": "Skin disorders",
+   "conditions": [
+    "Skin disorders"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5380fil.pdf"
+  },
+  "HLTH 5383": {
+   "title": "Patient Health Assessment Questionnaire (HAQ)",
+   "condition": "Arthritis: psoriatic",
+   "conditions": [
+    "Arthritis: psoriatic",
+    "Arthritis: rheumatoid"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5383fil.pdf"
+  },
+  "HLTH 5385": {
+   "title": "Natalizumab (Tysabri) for Multiple Sclerosis",
+   "condition": "Multiple sclerosis",
+   "conditions": [
+    "Multiple sclerosis"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5385fil.pdf"
+  },
+  "HLTH 5388": {
+   "title": "Targeted Therapies for Ulcerative Colitis: Initial/Switch Coverage",
+   "condition": "Gastrointestinal disorders",
+   "conditions": [
+    "Gastrointestinal disorders"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5388fil.pdf"
+  },
+  "HLTH 5391": {
+   "title": "Dabigatran for Atrial Fibrillation",
+   "condition": "Cardiovascular conditions",
+   "conditions": [
+    "Cardiovascular conditions"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5391fil.pdf"
+  },
+  "HLTH 5393": {
+   "title": "Rituximab for Granulomatosis with Polyangiitis or Microscopic Polyangiitis",
+   "condition": "Vasculitis",
+   "conditions": [
+    "Vasculitis"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5393fil.pdf"
+  },
+  "HLTH 5394": {
+   "title": "Fingolimod for Multiple Sclerosis",
+   "condition": "Multiple sclerosis",
+   "conditions": [
+    "Multiple sclerosis"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5394fil.pdf"
+  },
+  "HLTH 5395": {
+   "title": "Ticagrelor Special Authority Request",
+   "condition": "Cardiovascular conditions",
+   "conditions": [
+    "Cardiovascular conditions"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5395fil.pdf"
+  },
+  "HLTH 5398": {
+   "title": "Additional Blood Glucose Test Strips Special Authority Request",
+   "condition": "Additional blood glucose test strips",
+   "conditions": [
+    "Additional blood glucose test strips"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5398fil.pdf"
+  },
+  "HLTH 5407": {
+   "title": "Deferiprone and Deferasirox Coverage: Initial and Renewal",
+   "condition": "Blood disorders",
+   "conditions": [
+    "Blood disorders"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5407fil.pdf"
+  },
+  "HLTH 5465": {
+   "title": "Donepezil, Galantamine and Rivastigmine",
+   "condition": "Alzheimer's disease",
+   "conditions": [
+    "Alzheimer's disease"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5465fil.pdf"
+  },
+  "HLTH 5468": {
+   "title": "Nintedanib and Pirfenidone for Idiopathic Pulmonary Fibrosis",
+   "condition": "Respiratory conditions",
+   "conditions": [
+    "Respiratory conditions"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5468fil.pdf"
+  },
+  "HLTH 5469": {
+   "title": "Dalteparin/Tinzaparin/Enoxaparin (Biosimilar) for Treatment of Venous Thromboembolism in Cancer Patients",
+   "condition": "Venous thromboembolic disease",
+   "conditions": [
+    "Venous thromboembolic disease"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5469fil.pdf"
+  },
+  "HLTH 5470": {
+   "title": "Biosimilar filgrastim Special Authority Request",
+   "condition": "Cancer treatment supportive care",
+   "conditions": [
+    "Cancer treatment supportive care"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5470fil.pdf"
+  },
+  "HLTH 5472": {
+   "title": "Medication Coverage for Attention Deficit and Hyperactivity Disorder",
+   "condition": "Attention deficit hyperactivity disorder (ADHD)",
+   "conditions": [
+    "Attention deficit hyperactivity disorder (ADHD)"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5472fil.pdf"
+  },
+  "HLTH 5473": {
+   "title": "Sofosbuvir in Combination with Ribavirin (RBV) for Chronic Hepatitis C",
+   "condition": "Hepatitis",
+   "conditions": [
+    "Hepatitis"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5473fil.pdf"
+  },
+  "HLTH 5476": {
+   "title": "Velpatasvir Plus Sofosbuvir With or Without Ribavirin (RBV) for Chronic Hepatitis C",
+   "condition": "Hepatitis",
+   "conditions": [
+    "Hepatitis"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5476fil.pdf"
+  },
+  "HLTH 5478": {
+   "title": "Ledipasvir Plus Sofosbuvir With or Without Ribavirin (RBV) for Chronic Hepatitis C",
+   "condition": "Hepatitis",
+   "conditions": [
+    "Hepatitis"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5478fil.pdf"
+  },
+  "HLTH 5479": {
+   "title": "Compound Coverage Request",
+   "condition": "Compounded medications",
+   "conditions": [
+    "Compounded medications"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5479fil.pdf"
+  },
+  "HLTH 5481": {
+   "title": "Third-Line Anti-Diabetic Medications",
+   "condition": "Diabetes",
+   "conditions": [
+    "Diabetes"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5481fil.pdf"
+  },
+  "HLTH 5482": {
+   "title": "Alemtuzumab (Lemtrada) for Multiple Sclerosis",
+   "condition": "Multiple sclerosis",
+   "conditions": [
+    "Multiple sclerosis"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5482fil.pdf"
+  },
+  "HLTH 5483": {
+   "title": "Rifaximin Special Authority Request",
+   "condition": "Gastrointestinal disorders",
+   "conditions": [
+    "Gastrointestinal disorders"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5483fil.pdf"
+  },
+  "HLTH 5484": {
+   "title": "Sacubitril-Valsartan Combination Special Authority Request",
+   "condition": "Cardiovascular conditions",
+   "conditions": [
+    "Cardiovascular conditions"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5484fil.pdf"
+  },
+  "HLTH 5485": {
+   "title": "Targeted Therapies for Hidradenitis Suppurativa",
+   "condition": "Skin disorders",
+   "conditions": [
+    "Skin disorders"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5485fil.pdf"
+  },
+  "HLTH 5486": {
+   "title": "Sofosbuvir plus Velpatasvir plus Voxilaprevir for Chronic Hepatitis C",
+   "condition": "Hepatitis",
+   "conditions": [
+    "Hepatitis"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5486fil.pdf"
+  },
+  "HLTH 5488": {
+   "title": "Ivabradine Special Authority Request",
+   "condition": "Cardiovascular conditions",
+   "conditions": [
+    "Cardiovascular conditions"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5488fil.pdf"
+  },
+  "HLTH 5489": {
+   "title": "Benralizumab/Mepolizumab/Dupilumab for Severe Eosinophilic Asthma",
+   "condition": "Respiratory conditions",
+   "conditions": [
+    "Respiratory conditions"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5489fil.pdf"
+  },
+  "HLTH 5490": {
+   "title": "Obeticholic Acid Special Authority Request",
+   "condition": "Gastrointestinal disorders",
+   "conditions": [
+    "Gastrointestinal disorders"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5490fil.pdf"
+  },
+  "HLTH 5492": {
+   "title": "Angiotensin Receptor Blockers (ARBs) – RDP Program",
+   "condition": "Cardiovascular conditions",
+   "conditions": [
+    "Cardiovascular conditions"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5492fil.pdf"
+  },
+  "HLTH 5493": {
+   "title": "Evolocumab Special Authority Request",
+   "condition": "Hypercholesterolemia",
+   "conditions": [
+    "Hypercholesterolemia"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5493fil.pdf"
+  },
+  "HLTH 5494": {
+   "title": "Glecaprevir plus Pibrentasvir Tablets for Chronic Hepatitis C",
+   "condition": "Hepatitis",
+   "conditions": [
+    "Hepatitis"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5494fil.pdf"
+  },
+  "HLTH 5495": {
+   "title": "Targeted Therapies for Crohn’s Disease: Renewal Coverage",
+   "condition": "Gastrointestinal disorders",
+   "conditions": [
+    "Gastrointestinal disorders"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5495fil.pdf"
+  },
+  "HLTH 5496": {
+   "title": "Tocilizumab for Giant Cell Arteritis",
+   "condition": "Inflammatory conditions",
+   "conditions": [
+    "Inflammatory conditions"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5496fil.pdf"
+  },
+  "HLTH 5497": {
+   "title": "Targeted Therapies for Ulcerative Colitis: Renewal Coverage",
+   "condition": "Gastrointestinal disorders",
+   "conditions": [
+    "Gastrointestinal disorders"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5497fil.pdf"
+  },
+  "HLTH 5810": {
+   "title": "Vyalev/Duodopa Special Authority Request",
+   "condition": "Parkinson's disease",
+   "conditions": [
+    "Parkinson's disease"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5810fil.pdf"
+  },
+  "HLTH 5812": {
+   "title": "Satralizumab for Neuromyelitis Optica Spectrum Disorder (NMOSD)",
+   "condition": "Neuromyelitis optica spectrum disorder (NMOSD)",
+   "conditions": [
+    "Neuromyelitis optica spectrum disorder (NMOSD)"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5812fil.pdf"
+  },
+  "HLTH 5813": {
+   "title": "Ocrelizumab for Primary Progressive Multiple Sclerosis (PPMS)",
+   "condition": "Multiple sclerosis",
+   "conditions": [
+    "Multiple sclerosis"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5813fil.pdf"
+  },
+  "HLTH 5814": {
+   "title": "Edaravone (Oral Suspension and Intravenous Suspension) for Amyotrophic Lateral Sclerosis (ALS)",
+   "condition": "Neurodegenerative conditions",
+   "conditions": [
+    "Neurodegenerative conditions"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5814fil.pdf"
+  },
+  "HLTH 5815": {
+   "title": "Sapropterin Special Authority Request",
+   "condition": "Metabolic conditions",
+   "conditions": [
+    "Metabolic conditions"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5815fil.pdf"
+  },
+  "HLTH 5816": {
+   "title": "Letermovir Special Authority Request",
+   "condition": "Antiviral",
+   "conditions": [
+    "Antiviral"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5816fil.pdf"
+  },
+  "HLTH 5817": {
+   "title": "Glucose Monitoring Systems (Dexcom G6 and G7 and FreeStyle Libre 2 and 3 Plus)",
+   "condition": "Glucose monitoring systems",
+   "conditions": [
+    "Glucose monitoring systems"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5817fil.pdf"
+  },
+  "HLTH 5818": {
+   "title": "Intravenous Iron for Iron Deficiency Anemia",
+   "condition": "Blood disorders",
+   "conditions": [
+    "Blood disorders"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5818fil.pdf"
+  },
+  "HLTH 5821": {
+   "title": "Siponimod (Mayzent) for Secondary Multiple Sclerosis",
+   "condition": "Multiple sclerosis",
+   "conditions": [
+    "Multiple sclerosis"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5821fil.pdf"
+  },
+  "HLTH 5822": {
+   "title": "CGRP Antagonists for Migraine Prevention",
+   "condition": "Migraine",
+   "conditions": [
+    "Migraine"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5822fil.pdf"
+  },
+  "HLTH 5823": {
+   "title": "Nintedanib for Progressive Pulmonary Fibrosis",
+   "condition": "Respiratory conditions",
+   "conditions": [
+    "Respiratory conditions"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5823fil.pdf"
+  },
+  "HLTH 5824": {
+   "title": "Asthma Triple Inhaler (ICS-LABA-LAMA)",
+   "condition": "Respiratory conditions",
+   "conditions": [
+    "Respiratory conditions"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5824fil.pdf"
+  },
+  "HLTH 5825": {
+   "title": "Icosapent Ethyl Special Authority Request",
+   "condition": "Cardiovascular conditions",
+   "conditions": [
+    "Cardiovascular conditions"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5825fil.pdf"
+  },
+  "HLTH 5826": {
+   "title": "Semaglutide for Diabetes",
+   "condition": "Diabetes",
+   "conditions": [
+    "Diabetes"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5826fil.pdf"
+  },
+  "HLTH 5827": {
+   "title": "Luspatercept Special Authority Request",
+   "condition": "Blood disorders",
+   "conditions": [
+    "Blood disorders"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5827fil.pdf"
+  },
+  "HLTH 5828": {
+   "title": "Amifampridine Special Authority Request",
+   "condition": "Neurodegenerative conditions",
+   "conditions": [
+    "Neurodegenerative conditions"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5828fil.pdf"
+  },
+  "HLTH 5848": {
+   "title": "Rituximab for Autoimmune Conditions: Initial/Renewal Request",
+   "condition": "General autoimmune conditions",
+   "conditions": [
+    "General autoimmune conditions"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5848fil.pdf"
+  },
+  "HLTH 5850": {
+   "title": "Ruxolitinib Special Authority Request",
+   "condition": "Graft vs. host disease",
+   "conditions": [
+    "Graft vs. host disease"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5850fil.pdf"
+  },
+  "HLTH 5851": {
+   "title": "Biosimilar Rituximab/Tocilizumab for Neuromyelitis Optica Spectrum Disorder (NMOSD)",
+   "condition": "Neuromyelitis optica spectrum disorder (NMOSD)",
+   "conditions": [
+    "Neuromyelitis optica spectrum disorder (NMOSD)"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5851fil.pdf"
+  },
+  "HLTH 5852": {
+   "title": "Targeted Systemic Therapies for Atopic Dermatitis in Patients 12yrs and Older",
+   "condition": "Atopic dermatitis",
+   "conditions": [
+    "Atopic dermatitis"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5852fil.pdf"
+  },
+  "HLTH 5856": {
+   "title": "Finerenone Special Authority Request",
+   "condition": "Kidney disease",
+   "conditions": [
+    "Kidney disease"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5856fil.pdf"
+  },
+  "HLTH 5877": {
+   "title": "Targeted Systemic Therapies for Prurigo Nodularis",
+   "condition": "Prurigo nodularis",
+   "conditions": [
+    "Prurigo nodularis"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5877fil.pdf"
+  },
+  "HLTH 5878": {
+   "title": "Dupilumab (18yrs +) for Chronic Obstructive Pulmonary Disease",
+   "condition": "Respiratory conditions",
+   "conditions": [
+    "Respiratory conditions"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5878fil.pdf"
+  },
+  "HLTH 5880": {
+   "title": "Targeted Systemic Therapies for Atopic Dermatitis in Patients 6 Months to < 12 Years of Age",
+   "condition": "Atopic dermatitis",
+   "conditions": [
+    "Atopic dermatitis"
+   ],
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/forms/5880fil.pdf"
+  }
+ },
+ "unnumbered": [
+  {
+   "title": "Standardized Mini-Mental State Examination (SMMSE)",
+   "condition": "Alzheimer's disease",
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/practitioner-pro/bc-guidelines/cogimp-smmse.pdf"
+  },
+  {
+   "title": "Global Deterioration Scale (GDS)",
+   "condition": "Alzheimer's disease",
+   "form_url": "https://www2.gov.bc.ca/assets/gov/health/health-drug-coverage/pharmacare/gds.pdf"
+  }
+ ]
+}

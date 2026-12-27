@@ -43,13 +43,15 @@ function validate(d){if(!d||!Array.isArray(d.drugs)||!d.drugs.length)throw new E
     var url=String(e.criteria_url||'');['criteria_url','form_url'].forEach(function(k){var u=String(e[k]||'');if(u&&!/^https:\/\/([a-z0-9-]+\.)*gov\.bc\.ca(\/|$)/i.test(u))throw new Error(at+'"'+k+'" must be an https gov.bc.ca link');});
     var extra={};['id','form_code','form_version','form_url','approval_period','din_pin','indication'].forEach(function(k){if(e[k])extra[k]=String(e[k]);});
     if(Array.isArray(e.brands))extra.brands=e.brands.map(String);
+    if(Array.isArray(e.alt_forms))extra.alt_forms=e.alt_forms.map(function(a){var u=String((a&&a.form_url)||'');if(!/^https:\/\/([a-z0-9-]+\.)*gov\.bc\.ca\//i.test(u))throw new Error(at+'"alt_forms" links must be https gov.bc.ca links');
+      return {form_code:String(a.form_code||''),form_url:u,label:String(a.label||'')};});
     return Object.assign(extra,{generic:e.generic.toLowerCase().trim(),aliases:e.aliases.map(String),sa_required:e.sa_required,auto_adjudicate:e.auto_adjudicate,category:String(e.category||''),
       indications:e.indications.map(String),practitioner_exemptions:String(e.practitioner_exemptions||''),criteria_url:url,last_updated:String(e.last_updated||''),verified:e.verified!==false});})};}
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function badge(medName,extra){var e=lookupBCSpecialAuthority(medName,extra);if(!e)return '';var list=[];
   if(e.auto_adjudicate)list.push(['auto','SA Auto*']);else if(e.sa_required)list.push(['req','SA Req']);
   if(/\bRDP\b/.test(e.category))list.push(['rdp','RDP']);
-  return list.map(function(b){return ' <button type="button" class="bcsa-badge bcsa-'+b[0]+(e.verified?'':' bcsa-unv')+'" data-bcsa="'+esc(medName)+'" data-bcsax="'+esc(extra||'')+'" title="BC PharmaCare: '+esc(e.generic)+(e.verified?'':' (not yet verified)')+'">'+b[1]+(b[0]==='req'&&e.form_code?' · '+esc(e.form_code):'')+(e.verified?'':' ?')+'</button>';}).join('');}
+  return list.map(function(b){return ' <button type="button" class="bcsa-badge bcsa-'+b[0]+(e.verified?'':' bcsa-unv')+'" data-bcsa="'+esc(medName)+'" data-bcsax="'+esc(extra||'')+'" title="BC PharmaCare: '+esc(e.generic)+(e.verified?'':' (not yet verified)')+'">'+b[1]+(b[0]==='req'&&e.form_code?' · '+esc([e.form_code].concat((e.alt_forms||[]).map(function(a){return a.form_code.replace('HLTH ','');})).join('/')):'')+(e.verified?'':' ?')+'</button>';}).join('');}
 var api={load:load,validate:validate,base:base,normalize:normalize,formFor:formFor,lookupBCSpecialAuthority:lookupBCSpecialAuthority,badge:badge};
 root.BCSA=api;root.lookupBCSpecialAuthority=lookupBCSpecialAuthority;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
@@ -75,7 +77,8 @@ function open(medName,extra){close();var e=medName?lookupBCSpecialAuthority(medN
       +'<p><b>Practitioner exemptions:</b> '+esc(e.practitioner_exemptions||'None listed')+'<br><b>Last updated:</b> '+esc(e.last_updated)+'</p>'
       +(e.approval_period?'<p><b>Approval period:</b> '+esc(e.approval_period)+(e.din_pin?' · <b>PIN:</b> '+esc(e.din_pin):'')+'</p>':'')
       +(e.sa_required?'<p><a class="chip bcsa-form" href="'+esc(formFor(e).url)+'" target="_blank" rel="noopener noreferrer">Open SA Form ('+esc(formFor(e).code)+') ↗</a> '
-        +(root.SAForm&&(!e.form_url||root.SAForm.canFill(e))?'<button type="button" class="pri bcsa-gen">Pre-fill '+esc(formFor(e).code)+'</button>':'')+'</p>':'')
+        +(e.alt_forms||[]).map(function(a){return '<a class="chip bcsa-form" href="'+esc(a.form_url)+'" target="_blank" rel="noopener noreferrer">Open SA Form ('+esc(a.form_code)+(a.label?', '+esc(a.label):'')+') ↗</a> ';}).join('')
+        +(root.SAForm?'<button type="button" class="pri bcsa-gen">Pre-fill '+esc(formFor(e).code)+'</button>':'')+'</p>':'')
       +(e.criteria_url?'<p><a href="'+esc(e.criteria_url)+'" target="_blank" rel="noopener noreferrer">Official criteria (gov.bc.ca) ↗</a></p>':'')
     :'<h3>BC Special Authority list</h3>';
   box.innerHTML='<div class="bcsa-card" role="dialog" aria-modal="true" aria-label="BC PharmaCare coverage"><button type="button" class="bcsa-x" aria-label="Close">✕</button>'+body

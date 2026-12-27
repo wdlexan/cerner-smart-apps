@@ -1,5 +1,5 @@
 /* BC PharmaCare Special Authority requests: HLTH 5328 Rev. 2019/09/30 (general) and HLTH 5484 2025/03/05 (sacubitril-valsartan)
-   (window.SAForm + module.exports).
+   (window.SAForm + module.exports). Other drug-specific forms get prescriber and patient details only and stay editable.
    Fills the official form's own AcroForm fields in the browser with pdf-lib and flattens it. Nothing is uploaded:
    the only requests are for the blank form (same site) and the pdf-lib library. Signature is always left blank. */
 (function(root){
@@ -35,8 +35,32 @@ function details(d){return [['Diagnosis requiring use',d.diagnosis],['Previously
 function wrap(text,font,size,width){var out=[];ansi(text).split('\n').forEach(function(par){var line='';par.split(' ').forEach(function(w){
     var t=line?line+' '+w:w;if(font.widthOfTextAtSize(t,size)<=width){line=t;return;}if(line)out.push(line);
     while(w.length>1&&font.widthOfTextAtSize(w,size)>width){var n=w.length-1;while(n>1&&font.widthOfTextAtSize(w.slice(0,n),size)>width)n--;out.push(w.slice(0,n));w=w.slice(n);}line=w;});out.push(line);});return out;}
+/* ---- Any drug-specific form: prescriber (Section 1) and patient (Section 2) details, matched by field name ---- */
+/* blank forms shipped with the app; for any other form the user picks the downloaded PDF (gov.bc.ca blocks cross-site fetches) */
+var BUNDLED={'HLTH 5328':'hlth-5328-sa.pdf','HLTH 5484':'hlth-5484-sacubitril-valsartan.pdf'};
+['5338','5350','5362','5391','5395','5469','5483','5818'].forEach(function(n){BUNDLED['HLTH '+n]='hlth-'+n+'.pdf';});
+var ROLES=[['nameAddress',/^(prescriber )?name and mailing address$/],['college',/^(prescriber )?(college|cpsbc)\b/],['phone',/^(prescriber )?phone( number)?$/],
+  ['fax',/^(prescriber )?fax( number)?$/],['date',/^date of application$/],['family',/^patient (family|last) name$/],['given',/^patient (given|first) names?$/],
+  ['fullName',/^patient full name$/],['dob',/^(patient )?date of birth$/],['phn',/^(patient )?(phn|personal health number)$/]];
+/* "Presciber Name and Mailing Address", "PHN_2" -> a role, or '' */
+function roleOf(name){var n=String(name||'').toLowerCase().replace(/presciber/g,'prescriber').replace(/[_]+/g,' ').replace(/(\.\d+| (pg|page) ?\d| \d)$/,'').replace(/\s+/g,' ').trim();
+  var hit=ROLES.find(function(r){return r[1].test(n);});return hit?hit[0]:'';}
+function demographics(d){var pr=d.profile||{};
+  return {nameAddress:pr.prescriberNameAddress,college:pr.licenseNumber,phone:pr.phone,fax:pr.fax,date:d.date||today(),family:d.family,given:d.given,
+    fullName:[d.family,d.given].filter(Boolean).join(', '),dob:ymd(d.dob),phn:String(d.phn||'').replace(/\D/g,'')};}
+/* returns {bytes, pages, filled:[role]}; the form is NOT flattened, so the clinical sections can still be completed in a PDF reader */
+async function fillDemographics(PDFLib,blank,d){
+  var doc=await PDFLib.PDFDocument.load(blank),form=doc.getForm(),font=await doc.embedFont(PDFLib.StandardFonts.Helvetica),text=texter(form,font),v=demographics(d),filled=[];
+  form.getFields().forEach(function(f){var name=f.getName(),role=roleOf(name);if(!role||!(f instanceof PDFLib.PDFTextField)||!v[role])return;
+    text(name,v[role],10);if(filled.indexOf(role)<0)filled.push(role);});
+  /* HLTH 5398 ships with "DEC code" ticked; a College ID needs the other box */
+  if(v.college&&form.getFields().some(function(f){return f.getName()==='College ID or DEC';})){var a=form.getCheckBox('College ID or DEC').acroField,on=PDFLib.PDFName.of('College ID');
+    a.dict.set(PDFLib.PDFName.of('V'),on);a.getWidgets().forEach(function(w){w.setAppearanceState(w.getOnValue()===on?on:PDFLib.PDFName.of('Off'));});}
+  if(!filled.length)throw new Error('no prescriber or patient fields were recognised on this form');
+  return {bytes:await doc.save(),pages:doc.getPageCount(),filled:filled};}
+function formsFor(e){return e&&e.form_code?[{form_code:e.form_code,form_url:e.form_url,label:''}].concat(e.alt_forms||[]):[];}
+
 /* ---- HLTH 5484, sacubitril-valsartan ---- */
-function canFill(e){return !!e&&e.form_code==='HLTH 5484';}
 var ACEI_ARB=/\b(ramipril|perindopril|lisinopril|enalapril|trandolapril|captopril|fosinopril|quinapril|benazepril|cilazapril|candesartan|valsartan|losartan|irbesartan|telmisartan|olmesartan|eprosartan|altace|coversyl|zestril|vasotec|atacand|diovan|cozaar|avapro|micardis)\b/gi;
 var BETA=/\b(bisoprolol|carvedilol|metoprolol|nebivolol)\b/gi,MRA=/\b(spironolactone|eplerenone|aldactone|inspra)\b/gi;
 function found(re,lines){var out=[];lines.forEach(function(l){(l.match(re)||[]).forEach(function(x){x=x.toLowerCase();if(out.indexOf(x)<0)out.push(x);});});return out;}
@@ -110,7 +134,7 @@ async function fill(PDFLib,blank,d){
     pg.drawText(ansi('Patient: '+d.family+', '+d.given+'   PHN: '+d.phn+'   Medication: '+d.med).replace(/\n/g,' '),{x:36,y:y,size:9,font:font});y-=24;
     while(rest.length&&y>40){pg.drawText(rest.shift(),{x:36,y:y,size:10,font:font});y-=12;}}
   return clean(PDFLib,doc);}
-var api={FAX:FAX,KEY:KEY,profile:profile,saveProfile:saveProfile,today:today,ymd:ymd,splitName:splitName,splitMed:splitMed,regimenFor:regimenFor,filename:filename,details:details,fill:fill,canFill:canFill,clinical5484:clinical5484,fill5484:fill5484};
+var api={FAX:FAX,KEY:KEY,profile:profile,saveProfile:saveProfile,today:today,ymd:ymd,splitName:splitName,splitMed:splitMed,regimenFor:regimenFor,filename:filename,details:details,fill:fill,BUNDLED:BUNDLED,roleOf:roleOf,fillDemographics:fillDemographics,formsFor:formsFor,clinical5484:clinical5484,fill5484:fill5484};
 root.SAForm=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 if(typeof document==='undefined')return;
@@ -152,10 +176,10 @@ function close(){if(box)box.remove();box=null;}
 async function deliver(el,q,say,print,fillFn,url0,code,name){
   var win=print?root.open('','_blank'):null;say('');
   try{var PDFLib=await loadLib(),file=q('.saf-pick input').files[0],blank;
-    if(file)blank=await file.arrayBuffer();else{var r=await root.fetch(url0);if(!r.ok){q('.saf-pick').hidden=false;throw new Error('the blank form is not available; choose the '+code+' PDF below');}blank=await r.arrayBuffer();}
+    if(file)blank=await file.arrayBuffer();else if(!url0)throw new Error('choose the downloaded '+code+' PDF below');else{var r=await root.fetch(url0);if(!r.ok){q('.saf-pick').hidden=false;throw new Error('the blank form is not available; choose the '+code+' PDF below');}blank=await r.arrayBuffer();}
     var out=await fillFn(PDFLib,blank),url=URL.createObjectURL(new Blob([out.bytes],{type:'application/pdf'}));
     if(win)win.location.href=url;else{var a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();}
-    say((print&&!win?'The print window was blocked, so the PDF was downloaded. ':'')+(out.pages>1?'Supporting details continue on page 2: fax both pages.':''));
+    say((print&&!win?'The print window was blocked, so the PDF was downloaded. ':'')+(out.filled?'Only prescriber and patient details are filled. Complete the rest of the form before signing.':out.pages>1?'Supporting details continue on page 2: fax both pages.':''));
     setTimeout(function(){URL.revokeObjectURL(url);},60000);
   }catch(e){if(win)win.close();if(box===el){q('.saf-pick').hidden=false;say('Could not create the PDF: '+e.message);}}}
 function patientHtml(p,n){return '<h4>Patient</h4><div class="saf-grid">'+inp('family','Family name',n.family)+inp('given','Given name(s)',n.given)+inp('dob','Date of birth (YYYY/MM/DD)',ymd(p.dob))+inp('phn','BC PHN',p.phn||'','inputmode="numeric"')+inp('date','Date of application',today())+'</div>';}
@@ -177,7 +201,7 @@ function missing(d){var miss=[['family','family name'],['given','given name'],['
   if(!d.profile.licenseNumber.trim())miss.push('College ID');
   if(!d.profile.fax.trim())miss.push('prescriber fax');
   return miss;}
-var URL_5484=new URL('../../assets/forms/hlth-5484-sacubitril-valsartan.pdf',root.location.href).href;
+function blankUrl(code){return BUNDLED[code]?new URL('../../assets/forms/'+BUNDLED[code],root.location.href).href:'';}
 async function chartData(p){try{var w=root.parent;if(w&&w!==root&&typeof w.TKFhirData==='function')return await w.TKFhirData({id:p.id,mrn:p.mrn,phn:p.phn});}catch(e){}return null;}
 function open5484(){close();
   var p=notebookPatient(),a=p.admission||{},src={meds:a.meds,medsRaw:a.medsRaw,note:a.raw},typed={};
@@ -206,8 +230,28 @@ function open5484(){close();
     if(!d.duration.trim())miss.push('duration of ACEI / ARB trial');
     if(!d.lvef.trim())miss.push('LVEF');else if(parseFloat(d.lvef)>40)miss.push('an LVEF of 40% or less');
     if(miss.length&&!root.confirm('PharmaCare returns incomplete forms. Missing: '+miss.join('; ')+'. Create it anyway?'))return;
-    await deliver(el,q,say,print,function(L,b){return fill5484(L,b,d);},URL_5484,'HLTH 5484',filename(d.family,'sacubitril-valsartan',d.date));});}
-function open(entry,medName){if(canFill(entry))return open5484();close();
+    await deliver(el,q,say,print,function(L,b){return fill5484(L,b,d);},blankUrl('HLTH 5484'),'HLTH 5484',filename(d.family,'sacubitril-valsartan',d.date));});}
+/* any other drug-specific form */
+function openForm(entry){close();
+  var p=notebookPatient(),forms=formsFor(entry),typed={};
+  box=document.createElement('div');box.className='saf-ov no-print';
+  box.innerHTML='<div class="saf-card" role="dialog" aria-modal="true" aria-label="Special Authority request"><button type="button" class="saf-x" aria-label="Close">✕</button>'
+   +'<h3>Special Authority: '+esc(entry.generic)+'</h3><div class="saf-src mut">Patient details from the notebook. Check every field.</div>'
+   +'<h4>Form</h4>'+forms.map(function(f,i){return '<label class="saf-line"><input type="radio" name="safform" value="'+i+'"'+(i?'':' checked')+'> '+esc(f.form_code+(f.label?' ('+f.label+')':''))
+      +' <a href="'+esc(f.form_url)+'" target="_blank" rel="noopener noreferrer">blank form ↗</a></label>';}).join('')
+   +'<p class="mut">Fills the prescriber and patient sections only. The PDF stays editable for the clinical criteria.</p>'
+   +patientHtml(p,splitName(p.name))+footHtml('form')+'</div>';
+  document.body.appendChild(box);
+  var el=box,q=function(s){return el.querySelector(s);},say=function(t){q('.saf-msg').textContent=t;};
+  var chosen=function(){return forms[+q('input[name=safform]:checked').value];};
+  var sync=function(){q('.saf-pick input').value='';q('.saf-pick').hidden=!!BUNDLED[chosen().form_code];say('');};
+  el.addEventListener('change',function(ev){if(ev.target.name==='safform')sync();});sync();
+  wire(p,el,typed,async function(print){
+    var d=read(el),code=chosen().form_code;d.profile=read(q('.saf-pr'));
+    var miss=missing(d);
+    if(miss.length&&!root.confirm('PharmaCare returns incomplete forms. Missing: '+miss.join(', ')+'. Create it anyway?'))return;
+    await deliver(el,q,say,print,function(L,b){return fillDemographics(L,b,d);},blankUrl(code),code,filename(d.family,entry.generic,d.date));});}
+function open(entry,medName){if(entry&&entry.form_code==='HLTH 5484')return open5484();if(entry&&entry.form_code)return openForm(entry);close();
   var p=notebookPatient(),n=splitName(p.name),med=splitMed(medName).name||entry.generic,seed=(entry.indications||[]).join('\n');
   var meds=((p.admission||{}).meds)||[];
   box=document.createElement('div');box.className='saf-ov no-print';

@@ -4,7 +4,7 @@ const SA = require('../js/bc-sa.js');
 const data = SA.validate(JSON.parse(fs.readFileSync(path.join(__dirname, '../data/bc_pharmacare_sa.json'), 'utf8')));
 SA.load(data, 'test');
 const g = (s, r) => { const e = SA.lookupBCSpecialAuthority(s, r); return e && e.generic; };
-const flags = (s, r) => (SA.badge(s, r).match(/>(SA Req|SA Auto\*|RDP)( \?)?</g) || []).join('');
+const flags = (s, r) => (SA.badge(s, r).match(/>(SA Req|SA Auto\*|RDP)( · HLTH [0-9/]+)?( \?)?</g) || []).join('').replace(/ · HLTH [0-9/]+/g, '');
 let n = 0; const eq = (a, b, m) => { assert.strictEqual(a, b, m); n++; };
 eq(g('apixaban 5 mg PO BID'), 'apixaban'); eq(g('Eliquis (apixaban) 2.5mg bid'), 'apixaban'); eq(flags('apixaban 5 mg'), '', 'regular benefit: no badge');
 eq(g('Forxiga 10 mg daily'), 'dapagliflozin'); eq(g('dapagliflozin propanediol 10 mg'), 'dapagliflozin');
@@ -26,6 +26,13 @@ for (const s of ['Entresto', 'Entresto™ 24/26 mg tablet', 'ENTRESTO® 97 mg/10
 eq(g('valsartan 80 mg'), null); eq(g('metoprolol 25 mg for afib'), null);
 eq(flags('apixaban'), ''); assert(/SA Req · HLTH 5484/.test(SA.badge('Entresto'))); n++;
 eq(SA.formFor(SA.lookupBCSpecialAuthority('Entresto')).url, 'https://www2.gov.bc.ca/assets/gov/health/forms/5484fil.pdf');
-eq(SA.formFor(SA.lookupBCSpecialAuthority('rabeprazole')).code, 'HLTH 5328');
+eq(SA.formFor(SA.lookupBCSpecialAuthority('celecoxib')).code, 'HLTH 5328');
 assert.throws(() => SA.validate({ drugs: [{ generic: 'x', aliases: [], sa_required: true, auto_adjudicate: false, indications: [], form_url: 'https://example.com/x.pdf' }] })); n++;
+for (const [s, gen, code] of [['dabigatran 150 mg BID', 'dabigatran', '5391'], ['Brilinta 90 mg', 'ticagrelor', '5395'], ['pantoprazole 40 mg', 'pantoprazole', '5350'],
+  ['enoxaparin 40 mg SC daily', 'enoxaparin', '5338'], ['Fragmin', 'dalteparin', '5338'], ['Breztri', 'budesonide-glycopyrronium-formoterol', '5362'], ['rifaximin 550 mg', 'rifaximin', '5483'],
+  ['Venofer', 'iron sucrose', '5818'], ['Monoferric', 'iron isomaltoside', '5818']]) { eq(g(s), gen, s); eq(SA.lookupBCSpecialAuthority(s).form_code, 'HLTH ' + code, s); }
+eq(g('ferrous fumarate 300 mg'), null); eq(g('iron 300 mg po'), null);
+eq(SA.lookupBCSpecialAuthority('tinzaparin').alt_forms[0].form_code, 'HLTH 5469'); assert(/HLTH 5338\/5469/.test(SA.badge('enoxaparin'))); n++;
+const idx = require('../data/bc_sa_forms_index.json').forms;
+for (const e of data.drugs) for (const f of [e].concat(e.alt_forms || [])) if (f.form_code) eq(f.form_url, idx[f.form_code].form_url, e.generic);
 console.log('bc-sa: ' + n + ' checks passed');

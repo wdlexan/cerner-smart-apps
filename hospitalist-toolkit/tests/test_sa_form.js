@@ -27,6 +27,14 @@ if (!PDFLib) { console.log('sa-form: ' + n + ' checks passed (PDF fill skipped: 
   const o = await SA.fill5484(PDFLib, hf, Object.assign({}, d, { nyha: true, beta: true, aceiArb: true, combo: true, lvefBox: true, aceiName: 'ramipril', duration: '3 months', lvef: '30%' }));
   eq(o.pages, 1); eq((await PDFLib.PDFDocument.load(o.bytes)).getForm().getFields().length, 0);
   if (process.env.SA5484_OUT) fs.writeFileSync(process.env.SA5484_OUT, o.bytes);
+  eq(['Presciber Name and Mailing Address', 'Prescriber College or MSP Number', 'Patient Given Names', 'PHN_2', 'Phone Number of Compounding Pharmacy', 'Name of ACEI or ARB trialed'].map(SA.roleOf),
+    ['nameAddress', 'college', 'given', 'phn', '', '']);
+  for (const code of Object.keys(SA.BUNDLED)) {
+    const bytes = fs.readFileSync(path.join(__dirname, '../assets/forms', SA.BUNDLED[code]));
+    const g = await SA.fillDemographics(PDFLib, bytes, Object.assign({}, d, { profile: { prescriberNameAddress: 'Dr. Example', licenseNumber: '00000', phone: '2500000000', fax: '2500000001' } }));
+    eq([code, g.filled.length], [code, 9]);
+    eq((await PDFLib.PDFDocument.load(g.bytes)).getForm().getFields().length > 0, true);
+  }
   if (process.env.SA_OUT) fs.writeFileSync(process.env.SA_OUT, out.bytes);
   console.log('sa-form: ' + n + ' checks passed');
 })().catch((e) => { console.error(e); process.exit(1); });
