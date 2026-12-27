@@ -94,12 +94,12 @@
 
   function card(g, m, open) {
     var o = g.id in openState ? openState[g.id] : open;
-    return '<details class="g" data-k="' + esc(g.id) + '"' + (o ? " open" : "") + "><summary>" + esc(g.name) + ' <span class="badge">' + esc(DP.BADGE) + "</span>" + (g.edited ? '<span class="badge edited">Edited</span>' : g.custom ? '<span class="badge custom">Pasted</span>' : "") +
+    return '<details class="g" data-k="' + esc(g.id) + '"' + (o ? " open" : "") + "><summary>" + esc(g.name) + ' <span class="badge">' + esc(DP.BADGE) + "</span>" + (g.edited ? '<span class="badge edited">Edited</span>' : g.ai ? '<span class="badge ai">AI draft, not verified</span>' : g.custom ? '<span class="badge custom">Pasted</span>' : "") +
       '<button type="button" class="editBtn" data-edit="' + esc(g.id) + '">Edit</button>' +
       (m ? '<span class="why">Matched ' + esc(m.source) + " problem: " + esc(m.problem) + "</span>" : "") + '</summary><div class="body">' + banners(g) + sections(g) +
       '<div class="actions"><button type="button" class="act" data-copy="' + esc(g.id) + '">Copy Plan to Clipboard</button>' +
       '<button type="button" data-oe="' + esc(g.id) + '">Copy De-Identified Prompt for OpenEvidence</button></div>' +
-      '<div class="src">' + (g.custom ? "Pasted plan, saved in this browser" + (g.doc.updated ? " " + esc(g.doc.updated) : "") : esc(g.source) + " · reviewed " + esc(g.last_reviewed) + (g.edited ? " · edited locally " + esc(g.doc.updated) : "")) + "</div></div></details>";
+      '<div class="src">' + (g.custom ? (g.ai ? "AI draft from Google Gemini, not verified: check every item and dose. Saved in this browser" : "Pasted plan, saved in this browser") + (g.doc.updated ? " " + esc(g.doc.updated) : "") : esc(g.source) + " · reviewed " + esc(g.last_reviewed) + (g.edited ? " · edited locally " + esc(g.doc.updated) : "")) + "</div></div></details>";
   }
 
   /* ---------- edit mode: the draft lives in memory until Save Changes ---------- */
@@ -180,10 +180,82 @@
     edit.dirty = true; return true;
   }
 
+  /* ---------- no plan found -> draft one in Gemini. Only the de-identified diagnosis words go into the prompt. ---------- */
+  var genTerm = "";
+  function emptyState(q) {
+    return '<div class="noPlan"><h2>No Dx Plan found for "' + esc(q) + '"</h2><div class="actions"><button type="button" class="act" data-gen="open">Generate with Gemini</button>' +
+      '<button type="button" data-add="1">Paste / Add Manually</button><button type="button" data-oe="">Copy De-Identified Prompt for OpenEvidence</button></div></div>';
+  }
+  function genModal() {
+    var m = $("#genModal"); if (m) return m;
+    m = document.createElement("div"); m.id = "genModal"; m.className = "overlay"; m.hidden = true;
+    m.innerHTML = '<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="genHead"><div class="top"><h1 id="genHead">Generate with Gemini</h1><button type="button" data-gen="close" aria-label="Close">&#10005;</button></div>' +
+      '<label class="fld">Prompt (diagnosis words only, no patient details. Check it before sending)<textarea id="gPrompt" rows="11" readonly></textarea></label>' +
+      '<div class="actions"><button type="button" class="act" data-gen="go">Copy Prompt &amp; Open Gemini</button></div><div id="gMsg" class="meta" role="status"></div>' +
+      '<div id="gStep2" hidden><label class="fld">Paste Gemini\'s Dx Plan output below to save to app or download as JSON<textarea id="gText" rows="10"></textarea></label>' +
+      '<div class="chk unknown">AI output can be wrong. Check every item and dose against a current guideline before using it.</div>' +
+      '<div class="actions"><button type="button" class="act" data-gen="save">Save to App</button><button type="button" data-gen="download">Download JSON</button></div>' +
+      '<div id="gCount" class="meta" role="status"></div><div id="gPreview"></div></div></div>';
+    document.body.appendChild(m);
+    $("#gText").addEventListener("input", function () {
+      var d = $("#gText").value.trim() ? CU.parseGemini($("#gText").value, genTerm).doc : null;
+      $("#gCount").textContent = d ? countText(d) : ""; $("#gPreview").innerHTML = d ? previewHtml(d) : "";
+    });
+    return m;
+  }
+  function openGen() {
+    var term = CU.safeTerm($("#q").value, ctx.meta);
+    if (term.length < 3) { $("#notice").textContent = "Search for the diagnosis name only (no patient details) to generate a plan."; return; }
+    var m = genModal();
+    if (term !== genTerm) { genTerm = term; $("#gText").value = ""; $("#gStep2").hidden = true; $("#gCount").textContent = $("#gPreview").innerHTML = ""; }
+    $("#gPrompt").value = CU.geminiPrompt(term); $("#gMsg").textContent = ""; m.hidden = false;
+  }
+  function goGemini() {
+    var area = $("#gPrompt"), msg = $("#gMsg");
+    var done = function (ok) { msg.innerHTML = (ok ? "Prompt copied. Paste it into Gemini, then bring the answer back here." : "Could not copy. Select the prompt above and copy it.") +
+      ' <a href="https://gemini.google.com/app" target="_blank" rel="noopener noreferrer">Open Gemini</a> if no tab opened.'; };
+    var fallback = function () { area.select(); var ok = false; try { ok = document.execCommand("copy"); } catch (e) {} done(ok); };
+    // the copy starts first, while this window still has focus; the tab must open inside the same click
+    try { navigator.clipboard.writeText(area.value).then(function () { done(true); }, fallback); } catch (e) { fallback(); }
+    window.open("https://gemini.google.com/app", "_blank", "noopener,noreferrer");
+    $("#gStep2").hidden = false;
+  }
+  function genParsed() {
+    var t = $("#gText").value;
+    var r = t.trim() ? CU.parseGemini(t, genTerm) : null;
+    if (!r || !r.doc.sections.some(function (s) { return s.items.length; })) { $("#gCount").textContent = "Paste Gemini's answer first: it needs headings and lines starting with -."; return null; }
+    r.doc.updated = localToday();
+    var words = r.keywords.slice();
+    if (words.map(DP.norm).indexOf(DP.norm(genTerm)) < 0) words.push(genTerm);   // so the search that found nothing now finds it
+    r.keywords = words;
+    return r;
+  }
+  function download(name, text) {
+    var a = document.createElement("a"), url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+    a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+  }
+  function genAction(b) {
+    var act = b.getAttribute("data-gen");
+    if (act === "open") { openGen(); return; }
+    if (act === "close") { genModal().hidden = true; return; }
+    if (act === "go") { goGemini(); return; }
+    var r = genParsed(); if (!r) return;
+    if (act === "download") {
+      var g = CU.toGuideline(r.doc, r.keywords, true);
+      download("dxplan-" + g.id + ".json", JSON.stringify(g, null, 2)); $("#gCount").textContent = "Downloaded dxplan-" + g.id + ".json"; return;
+    }
+    var id = CU.saveCustom("", r.doc, r.keywords, "gemini");
+    if (!id) { $("#gCount").textContent = "Could not save: browser storage is full or blocked. Use Download JSON."; return; }
+    genModal().hidden = true; genTerm = "";
+    $("#q").value = r.doc.title; openState = {}; openState[id] = true;
+    render();
+  }
+
   /* ---------- paste / add a plan, export and import ---------- */
   function modal() {
     var m = $("#addModal"); if (m) return m;
-    m = document.createElement("div"); m.id = "addModal"; m.hidden = true;
+    m = document.createElement("div"); m.id = "addModal"; m.className = "overlay"; m.hidden = true;
     m.innerHTML = '<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="addHead"><div class="top"><h1 id="addHead">Paste / Add Dx Plan</h1><button type="button" data-m="close" aria-label="Close">&#10005;</button></div>' +
       '<label class="fld">Title<input type="text" id="mTitle" autocomplete="off"></label>' +
       '<label class="fld">Keywords / aliases (optional, comma separated)<input type="text" id="mKeys" autocomplete="off" placeholder="e.g. cirrhosis, hepatic encephalopathy"></label>' +
@@ -205,14 +277,14 @@
     if (!d.sections.length) { say("No sections or bullet points found. Start items with - and headings with a number or a trailing colon."); return null; }
     return d;
   }
-  function preview(d) {
-    var n = d.sections.reduce(function (a, s) { return a + s.items.length; }, 0);
-    say(d.sections.length + " section(s), " + n + " checkbox item(s). Check nothing was missed before saving.");
-    $("#mPreview").innerHTML = note(d.note) + d.sections.map(function (s) {
+  function countText(d) { return d.sections.length + " section(s), " + d.sections.reduce(function (a, s) { return a + s.items.length; }, 0) + " checkbox item(s). Check nothing was missed before saving."; }
+  function previewHtml(d) {
+    return note(d.note) + d.sections.map(function (s) {
       return '<details class="s" open><summary>' + esc(s.title) + (s.type === "test" ? ' <span class="tag">tests: also go to Tests to review</span>' : "") + "</summary>" + note(s.note) +
         '<ul class="pick">' + s.items.map(function (x) { return '<li><label><input type="checkbox" disabled> <span>' + esc(x) + "</span></label></li>"; }).join("") + "</ul></details>";
     }).join("");
   }
+  function preview(d) { say(countText(d)); $("#mPreview").innerHTML = previewHtml(d); }
   function modalAction(b) {
     var act = b.getAttribute("data-m"), m = modal();
     if (act === "close") { m.hidden = true; return; }
@@ -227,9 +299,7 @@
       render(); return;
     }
     if (act === "export") {
-      var a = document.createElement("a"), url = URL.createObjectURL(new Blob([CU.exportJson()], { type: "application/json" }));
-      a.href = url; a.download = "dxplan-backup-" + localToday() + ".json"; document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(function () { URL.revokeObjectURL(url); }, 1500); say("Backup file downloaded."); return;
+      download("dxplan-backup-" + localToday() + ".json", CU.exportJson()); say("Backup file downloaded."); return;
     }
     if (act === "import") $("#mFile").click();
   }
@@ -314,7 +384,8 @@
       return;
     }
     var html = shown.map(function (g, i) { return card(g, byId[g.id], q ? i === 0 : true); }).join("");
-    if (on && !shown.length && q) html = '<div class="empty">No local guideline matched \'' + esc(q) + "'.</div><button type=\"button\" class=\"act\" data-oe=\"\">Copy De-Identified Prompt for OpenEvidence</button>";
+    if (on && !shown.length && q.length >= 3) html = emptyState(q);
+    else if (on && !shown.length && q) html = '<div class="empty">No local guideline matched \'' + esc(q) + "'.</div><button type=\"button\" class=\"act\" data-oe=\"\">Copy De-Identified Prompt for OpenEvidence</button>";
     else if (!shown.length && on && list.length) html = '<div class="empty">No active diagnosis matched a local guideline. Search or pick a condition above.</div>';
     $("#cards").innerHTML = html;
   }
@@ -335,6 +406,7 @@
     var b = e.target.closest && e.target.closest("button"); if (!b) return;
     if (b.getAttribute("data-add")) { modal().hidden = false; $("#mTitle").focus(); return; }
     if (b.getAttribute("data-m")) { modalAction(b); return; }
+    if (b.getAttribute("data-gen")) { genAction(b); return; }
     if (b.getAttribute("data-edit")) { e.preventDefault(); startEdit(b.getAttribute("data-edit")); return; }   // the button sits in the card's <summary>
     if (b.getAttribute("data-ed")) { if (edit) editAction(b); return; }
     var chip = b.getAttribute("data-chip"), id = b.getAttribute("data-copy"), oe = b.getAttribute("data-oe");
@@ -348,7 +420,7 @@
   });
   document.addEventListener("input", function (e) { if (e.target.closest && e.target.closest("#cards")) editInput(e.target); });
   document.addEventListener("keydown", function (e) {
-    if (e.key === "Escape" && $("#addModal")) $("#addModal").hidden = true;
+    if (e.key === "Escape") [].forEach.call(document.querySelectorAll(".overlay"), function (m) { m.hidden = true; });
     if (e.key === "Enter" && edit && e.target.getAttribute && e.target.getAttribute("data-new")) { e.preventDefault(); var b = e.target.parentNode.querySelector("[data-ed=add]"); if (b) editAction(b); }
   });
   window.addEventListener("beforeunload", function (e) { if (edit && edit.dirty) { e.preventDefault(); e.returnValue = ""; } });

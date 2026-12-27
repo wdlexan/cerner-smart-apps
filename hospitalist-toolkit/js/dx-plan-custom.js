@@ -57,6 +57,70 @@
   }
   function keywords(s) { return (Array.isArray(s) ? s : str(s).split(/[,;\n]+/)).map(line).filter(function (x) { return DP.norm(x).length >= 2; }); }
 
+  /* ---------- Gemini drafts: de-identified prompt, reading the answer, guidelines.json shaped download ---------- */
+  var AI_SOURCE = "AI-generated draft from Google Gemini, not verified";
+  /* the searched words with anything that could identify a patient taken out; meta = the open patient's identifiers */
+  function safeTerm(term, meta) {
+    var t = String(term || "").replace(/\s+/g, " "), oe = root.HTOE || (typeof require === "function" ? require("./oe-handoff.js") : null);
+    meta = meta || {};
+    [meta.name].concat(meta.extraNames || []).join(" ").split(/[\s,()]+/).forEach(function (n) {
+      if (n.length >= 2) t = t.replace(new RegExp("\\b" + n.replace(/[.*+?^${}()|[\]\\\/]/g, "\\$&") + "(?:'s)?\\b", "gi"), " ");
+    });
+    // identifiers are cut out first: the general scrubber would otherwise turn a DOB or "76F" into an age and sex
+    t = t.replace(/\b(?:MRN|PHN|DOB|FIN)\b\s*[:#]?/gi, " ")
+      .replace(/\b\d{1,4}[\/.-]\d{1,2}[\/.-]\d{1,4}\b/g, " ").replace(/\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? \d{1,2},? \d{4}\b/gi, " ")
+      .replace(/\b\d{1,3}[\s-]?(?:yo|y\/o|years?[\s-]old|[MF])\b/g, " ").replace(/\d(?:[\d -]{3,}\d)/g, " ");
+    if (oe && oe.scrubText) t = oe.scrubText(t, meta);
+    return t.replace(/\[REDACTED\]/g, " ").replace(/["*]/g, "").replace(/\s{2,}/g, " ").trim().slice(0, 100);
+  }
+  function geminiPrompt(dx) {
+    return ["Create a concise inpatient hospitalist Dx Plan for " + dx + " tailored to Canadian/BC practice. Output plain text only (no Markdown asterisks, no bolding, no 'Treat:' prefixes) using this exact structure:",
+      "Title: " + dx, "Keywords: [comma-separated aliases/abbreviations]",
+      "1. Immediate Workup Tests:", "- [checkable test item]",
+      "2. Empiric Therapy / Management:", "- [checkable treatment/order item with typical inpatient dosing and BC/Canadian caveats]",
+      "3. Monitoring & Consults:", "- [checkable monitoring or consult item]",
+      "4. Discharge / Follow-up & Safety Flags:", "- [checkable discharge/follow-up item]"].join("\n");
+  }
+  /* Gemini's answer -> { doc, keywords }: the Title / Keywords lines are lifted out, Markdown is stripped, the rest goes to parse() */
+  function parseGemini(text, fallback) {
+    var title = "", kw = [], rest = [];
+    str(text).split(/\r?\n/).forEach(function (row) {
+      if (/^\s*```/.test(row)) return;
+      var l = row.replace(/\*\*|__(?=\S)|(\S)__/g, "$1").replace(/^\s*#+\s*/, "").replace(/\btreat(?:ment)?\s*:\s*/i, ""), m;
+      if (!title && (m = /^\s*title\s*:\s*(.+)$/i.exec(l))) { title = line(m[1].replace(/^\[|\]$/g, "")); return; }
+      if (!kw.length && (m = /^\s*(?:keywords|aliases)\s*:\s*(.+)$/i.exec(l))) { kw = keywords(m[1].replace(/[\[\]]/g, "")); return; }
+      rest.push(l);
+    });
+    return { doc: parse(rest.join("\n"), title || fallback), keywords: kw };
+  }
+  function slug(title) { return DP.norm(title).replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "plan"; }
+  /* one entry in the shape of data/guidelines.json; dxplan_sections keeps the exact checklist for re-importing (the app ignores it inside guidelines.json) */
+  function toGuideline(doc, kw, ai) {
+    var d = cleanDoc(doc); if (!d) return null;
+    var bare = function (t) { return t.replace(/^\d{1,2}[.)]\s*/, ""); };
+    var g = { id: slug(d.title), name: d.title, aliases: keywords(kw).length ? keywords(kw) : [d.title], source: ai ? AI_SOURCE : "Pasted plan, not verified", last_reviewed: "not yet reviewed",
+      severity_branches: [], renal_notes: "Not specified in this draft. Check renal dosing before ordering.", workup: [], workup_immediate: [], follow_up_tests: [], monitoring: [], discharge_criteria: [] };
+    d.sections.forEach(function (s) {
+      var t = bare(s.title), items = s.items.concat(s.safe);
+      if (s.type === "test") { var list = /follow[\s-]?up|repeat/i.test(t) ? g.follow_up_tests : g.workup_immediate; [].push.apply(list, items); [].push.apply(g.workup, items); }
+      else if (/discharge/i.test(t)) [].push.apply(g.discharge_criteria, items);
+      else if (/monitor/i.test(t)) [].push.apply(g.monitoring, items);
+      else if (s.items.length) g.severity_branches.push({ label: t, first_line: s.items.join("; "), allergy_alternatives: s.safe.join("; ") || "Not specified in this draft.",
+        duration: s.note.replace(/^duration\s*:\s*/i, "") || "Not specified in this draft.", first_line_options: s.items.slice(), allergy_safe_options: s.safe.length ? s.safe.slice() : undefined });
+    });
+    g.dxplan_sections = { note: d.note, sections: d.sections };
+    return g;
+  }
+  /* a guidelines.json entry (or a file holding a list of them) -> pasted-plan records */
+  function fromGuidelines(d) {
+    return (Array.isArray(d) ? d : [d]).map(function (g) {
+      if (!g || typeof g !== "object" || !line(g.name) || !(g.dxplan_sections || g.severity_branches)) return null;
+      var x = g.dxplan_sections, doc;
+      try { doc = x ? cleanDoc({ title: g.name, note: x.note, sections: x.sections }) : toDoc(g); } catch (e) { return null; }
+      return doc ? { id: "custom-" + slug(line(g.id) || g.name), keywords: keywords(g.aliases), doc: doc, origin: /gemini|\bAI\b/i.test(str(g.source)) ? "gemini" : "" } : null;
+    }).filter(Boolean);
+  }
+
   /* ---------- storage ---------- */
   function read(k) { try { return JSON.parse(root.localStorage.getItem(k) || "null"); } catch (e) { return null; } }
   function write(k, v) { try { root.localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
@@ -66,7 +130,7 @@
     return out;
   }
   function cleanCustom(a) {
-    return (Array.isArray(a) ? a : []).map(function (c) { var d = c && okId(c.id) && /^custom-/.test(c.id) && cleanDoc(c.doc); return d ? { id: c.id, keywords: keywords(c.keywords), doc: d } : null; }).filter(Boolean);
+    return (Array.isArray(a) ? a : []).map(function (c) { var d = c && okId(c.id) && /^custom-/.test(c.id) && cleanDoc(c.doc); if (!d) return null; var r = { id: c.id, keywords: keywords(c.keywords), doc: d }; if (c.origin === "gemini") r.origin = "gemini"; return r; }).filter(Boolean);
   }
   var overrides = function () { return cleanOverrides(read(OKEY)); };
   var custom = function () { return cleanCustom(read(CKEY)); };
@@ -78,7 +142,7 @@
       var d = o[g.id]; if (!d) return g;
       var aliases = (g.aliases || []).slice(); if (aliases.indexOf(g.name) < 0) aliases.push(g.name);
       return Object.assign({}, g, { name: d.title, aliases: aliases, doc: d, edited: true });
-    }).concat(custom().map(function (c) { return { id: c.id, name: c.doc.title, aliases: c.keywords.length ? c.keywords : [c.doc.title], keywords: c.keywords, doc: c.doc, custom: true, source: "Pasted plan" }; }));
+    }).concat(custom().map(function (c) { return { id: c.id, name: c.doc.title, aliases: c.keywords.length ? c.keywords : [c.doc.title], keywords: c.keywords, doc: c.doc, custom: true, ai: c.origin === "gemini", source: c.origin === "gemini" ? AI_SOURCE : "Pasted plan" }; }));
   }
   /* saving a built-in that equals its repo definition removes the override */
   function saveOverride(g, doc) {
@@ -87,10 +151,11 @@
     return write(OKEY, o);
   }
   function resetOverride(id) { var o = overrides(); delete o[id]; return write(OKEY, o); }
-  function saveCustom(id, doc, kw) {
+  function saveCustom(id, doc, kw, origin) {
     var d = cleanDoc(doc); if (!d) return "";
     var a = custom(), at = a.map(function (c) { return c.id; }).indexOf(id);
     var rec = { id: at >= 0 ? id : "custom-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 7), keywords: kw === undefined && at >= 0 ? a[at].keywords : keywords(kw), doc: d };
+    if (origin === "gemini" || (at >= 0 && a[at].origin === "gemini")) rec.origin = "gemini";
     if (at >= 0) a[at] = rec; else a.push(rec);
     return write(CKEY, a) ? rec.id : "";
   }
@@ -100,7 +165,8 @@
   function exportJson(now) { return JSON.stringify({ app: "dxplan", version: 1, exportedAt: (now || new Date()).toISOString(), overrides: overrides(), custom: custom() }, null, 2); }
   function readImport(text) {
     var d; try { d = JSON.parse(text); } catch (e) { return null; }
-    if (!d || d.app !== "dxplan") return null;
+    if (!d || typeof d !== "object") return null;
+    if (d.app !== "dxplan") { var one = fromGuidelines(d); return one.length ? { overrides: {}, custom: one } : null; }
     return { overrides: cleanOverrides(d.overrides), custom: cleanCustom(d.custom) };
   }
   /* merge: what the file has replaces the same id here; everything else is kept */
@@ -129,12 +195,12 @@
       out.push("");
     });
     var when = d.updated ? " " + d.updated : "";
-    out.push(g.custom ? "Source: pasted plan, saved locally" + when + "." : "Source: " + DP.clean(g.source) + ". Reviewed " + g.last_reviewed + ". Edited locally" + when + ".");
+    out.push(g.ai ? "Source: " + AI_SOURCE + ". Saved locally" + when + "." : g.custom ? "Source: pasted plan, saved locally" + when + "." : "Source: " + DP.clean(g.source) + ". Reviewed " + g.last_reviewed + ". Edited locally" + when + ".");
     return out.join("\n");
   }
 
   var api = { OKEY: OKEY, CKEY: CKEY, cleanDoc: cleanDoc, toDoc: toDoc, sameDoc: sameDoc, parse: parse, keywords: keywords, overrides: overrides, custom: custom, merge: merge,
-    saveOverride: saveOverride, resetOverride: resetOverride, saveCustom: saveCustom, removeCustom: removeCustom, exportJson: exportJson, readImport: readImport, applyImport: applyImport, renalLines: renalLines, planText: planText };
+    safeTerm: safeTerm, geminiPrompt: geminiPrompt, parseGemini: parseGemini, slug: slug, toGuideline: toGuideline, saveOverride: saveOverride, resetOverride: resetOverride, saveCustom: saveCustom, removeCustom: removeCustom, exportJson: exportJson, readImport: readImport, applyImport: applyImport, renalLines: renalLines, planText: planText };
   root.DxPlanCustom = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);
