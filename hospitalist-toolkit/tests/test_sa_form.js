@@ -19,6 +19,14 @@ if (!PDFLib) { console.log('sa-form: ' + n + ' checks passed (PDF fill skipped: 
   const out = await SA.fill(PDFLib, blank, d); eq(out.pages, 1);
   eq((await PDFLib.PDFDocument.load(out.bytes)).getForm().getFields().length, 0);
   eq((await SA.fill(PDFLib, blank, Object.assign({}, d, { tried: 'Long history of therapy. '.repeat(120), hasTried: true }))).pages, 2);
+  const c = SA.clinical5484({ meds: [{ name: 'bisoprolol' }, { name: 'Entresto (sacubitril/valsartan)' }], medsRaw: 'ramipril 5 mg daily\nallergy: losartan', note: 'HFrEF, LVEF 30-35% on echo',
+    fhir: { meds: [], observations: [] } });
+  eq(c.acei, ['ramipril']); eq(c.beta, ['bisoprolol']); eq(c.lvef, '30-35%');
+  eq(SA.clinical5484({ note: 'EF 55%', fhir: { observations: [{ code: { text: 'LVEF' }, valueQuantity: { value: 28 }, effectiveDateTime: '2026-12-01' }] } }).lvef, '28%');
+  const hf = fs.readFileSync(path.join(__dirname, '../assets/forms/hlth-5484-sacubitril-valsartan.pdf'));
+  const o = await SA.fill5484(PDFLib, hf, Object.assign({}, d, { nyha: true, beta: true, aceiArb: true, combo: true, lvefBox: true, aceiName: 'ramipril', duration: '3 months', lvef: '30%' }));
+  eq(o.pages, 1); eq((await PDFLib.PDFDocument.load(o.bytes)).getForm().getFields().length, 0);
+  if (process.env.SA5484_OUT) fs.writeFileSync(process.env.SA5484_OUT, o.bytes);
   if (process.env.SA_OUT) fs.writeFileSync(process.env.SA_OUT, out.bytes);
   console.log('sa-form: ' + n + ' checks passed');
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -21,4 +21,11 @@ for (const e of data.drugs) { assert(e.verified && e.indications.length && /^htt
 assert.throws(() => SA.validate({ drugs: [] })); n++;
 assert.throws(() => SA.validate({ drugs: [{ generic: 'x', aliases: [], sa_required: true, auto_adjudicate: false, indications: [], criteria_url: 'javascript:alert(1)' }] })); n++;
 assert(!/<img/.test(SA.badge('apixaban', '"><img src=x>'))); n++;
+for (const s of ['Entresto', 'Entresto™ 24/26 mg tablet', 'ENTRESTO® 97 mg/103 mg po BID', 'sacubitril/valsartan 49 mg/51 mg', 'sacubitril + valsartan', 'Sacubitril-Valsartan tablets',
+  'sacubitril 24 mg / valsartan 26 mg', 'valsartan/sacubitril', '24 mg/26 mg sacubitril-valsartan', 'ARNI', '9901-0289', 'continue Entresto for HFrEF']) eq(g(s), 'sacubitril-valsartan', s);
+eq(g('valsartan 80 mg'), null); eq(g('metoprolol 25 mg for afib'), null);
+eq(flags('apixaban'), ''); assert(/SA Req · HLTH 5484/.test(SA.badge('Entresto'))); n++;
+eq(SA.formFor(SA.lookupBCSpecialAuthority('Entresto')).url, 'https://www2.gov.bc.ca/assets/gov/health/forms/5484fil.pdf');
+eq(SA.formFor(SA.lookupBCSpecialAuthority('rabeprazole')).code, 'HLTH 5328');
+assert.throws(() => SA.validate({ drugs: [{ generic: 'x', aliases: [], sa_required: true, auto_adjudicate: false, indications: [], form_url: 'https://example.com/x.pdf' }] })); n++;
 console.log('bc-sa: ' + n + ' checks passed');

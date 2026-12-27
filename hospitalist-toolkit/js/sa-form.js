@@ -1,4 +1,5 @@
-/* BC PharmaCare Special Authority request, HLTH 5328 Rev. 2019/09/30 (window.SAForm + module.exports).
+/* BC PharmaCare Special Authority requests: HLTH 5328 Rev. 2019/09/30 (general) and HLTH 5484 2025/03/05 (sacubitril-valsartan)
+   (window.SAForm + module.exports).
    Fills the official form's own AcroForm fields in the browser with pdf-lib and flattens it. Nothing is uploaded:
    the only requests are for the blank form (same site) and the pdf-lib library. Signature is always left blank. */
 (function(root){
@@ -34,12 +35,58 @@ function details(d){return [['Diagnosis requiring use',d.diagnosis],['Previously
 function wrap(text,font,size,width){var out=[];ansi(text).split('\n').forEach(function(par){var line='';par.split(' ').forEach(function(w){
     var t=line?line+' '+w:w;if(font.widthOfTextAtSize(t,size)<=width){line=t;return;}if(line)out.push(line);
     while(w.length>1&&font.widthOfTextAtSize(w,size)>width){var n=w.length-1;while(n>1&&font.widthOfTextAtSize(w.slice(0,n),size)>width)n--;out.push(w.slice(0,n));w=w.slice(n);}line=w;});out.push(line);});return out;}
+/* ---- HLTH 5484, sacubitril-valsartan ---- */
+function canFill(e){return !!e&&e.form_code==='HLTH 5484';}
+var ACEI_ARB=/\b(ramipril|perindopril|lisinopril|enalapril|trandolapril|captopril|fosinopril|quinapril|benazepril|cilazapril|candesartan|valsartan|losartan|irbesartan|telmisartan|olmesartan|eprosartan|altace|coversyl|zestril|vasotec|atacand|diovan|cozaar|avapro|micardis)\b/gi;
+var BETA=/\b(bisoprolol|carvedilol|metoprolol|nebivolol)\b/gi,MRA=/\b(spironolactone|eplerenone|aldactone|inspra)\b/gi;
+function found(re,lines){var out=[];lines.forEach(function(l){(l.match(re)||[]).forEach(function(x){x=x.toLowerCase();if(out.indexOf(x)<0)out.push(x);});});return out;}
+function medText(r){var c=(r&&(r.medicationCodeableConcept||(r.medication&&r.medication.concept)))||{};
+  return c.text||((c.coding||[])[0]||{}).display||((r&&r.medicationReference)||{}).display||'';}
+/* Suggestions only. Drug names come from the chart and pasted med lists (never free note text, which also holds allergies and plans);
+   LVEF from the newest chart result, else the note. */
+function clinical5484(d){var fd=d.fhir||{},lines=[];
+  (fd.meds||[]).forEach(function(r){if(r.status!=='entered-in-error')lines.push(medText(r));});
+  (d.meds||[]).forEach(function(m){if(m&&m.name)lines.push(m.name);});
+  String(d.medsRaw||'').split('\n').forEach(function(l){lines.push(l);});
+  lines=lines.filter(function(l){return !/allerg|intoleran|declined|never|plan to start/i.test(l);})
+    .map(function(l){return String(l).replace(/sacubitril\s*(?:[\/+\-]|and)?\s*valsartan|valsartan\s*(?:[\/+\-]|and)?\s*sacubitril/gi,' ');});
+  var ef='',obs=(fd.observations||[]).filter(function(o){var c=o.code||{},t=(c.text||'')+' '+(c.coding||[]).map(function(x){return x.code+' '+(x.display||'');}).join(' ');
+      return /10230-1|18010-0|ejection fraction|lvef/i.test(t)&&o.valueQuantity&&o.valueQuantity.value>=5&&o.valueQuantity.value<=80;})
+    .sort(function(a,b){return String(b.effectiveDateTime||'').localeCompare(String(a.effectiveDateTime||''));});
+  if(obs.length)ef=Math.round(obs[0].valueQuantity.value)+'%';
+  else{var m=String(d.note||'').match(/\b(?:lvef|l\.?v\.?\s*ef|ejection\s+fraction|EF)\b[^0-9%\n]{0,30}?(\d{1,2})(?:\s*(?:-|–|to)\s*(\d{1,2}))?\s*%/i);
+    if(m&&+m[1]>=5&&+m[1]<=80)ef=m[1]+(m[2]?'-'+m[2]:'')+'%';}
+  return {acei:found(ACEI_ARB,lines),beta:found(BETA,lines),mra:found(MRA,lines),lvef:ef};}
+/* checkbox field names are the PDF's own: "Prescriber is internal medicine specialist" is really the NYHA II-III box */
+var BOXES=[['nyha','Prescriber is internal medicine specialist','NYHA class II to III symptoms persisting at least 4 weeks at optimum stable dose'],
+  ['beta','beta blocker','… of a beta-blocker'],['aceiArb','enzyme','… of an ACEI or ARB'],
+  ['combo','combination','Will be used with other recommended therapies, including an aldosterone antagonist (if tolerable)'],
+  ['lvefBox','Provide LVEF','LVEF provided (<= 40%)']];
+/* d: family, given, dob, phn, date, aceiName, duration, lvef, the BOXES keys, profile. Returns {bytes, pages}. */
+async function fill5484(PDFLib,blank,d){
+  var doc=await PDFLib.PDFDocument.load(blank),form=doc.getForm(),font=await doc.embedFont(PDFLib.StandardFonts.Helvetica),pr=d.profile||{};
+  var text=texter(form,font);
+  text('Presciber Name and Mailing Address',pr.prescriberNameAddress,10); /* "Presciber" is the PDF's spelling */
+  text('College ID or MSP Number',pr.licenseNumber);text('Phone Number',pr.phone);text('Fax Number',pr.fax);
+  text('Patient Family Name',d.family);text('Patient Given Names',d.given);text('Date of Birth',ymd(d.dob));text('Date of Application',d.date||today());
+  text('PHN',String(d.phn||'').replace(/\D/g,''));
+  /* redraw each box as vector art: the form's own tick glyphs are lost when flattened */
+  function box(name,on){var f=form.getCheckBox(name);if(on)f.check();else f.uncheck();f.updateAppearances();}
+  box('Medication Requested',true);BOXES.forEach(function(b){box(b[1],d[b[0]]);});
+  text('Name of ACEI or ARB trialed',d.aceiName);text('Duration of trial prior to ACEI or ARB',d.duration);text('LVEF',d.lvef);
+  return finish(PDFLib,doc,form,font,['Save','Print','Clear Form']);}
+function texter(form,font){return function(name,val,size){var f=form.getTextField(name),v=ansi(val),w=f.acroField.getWidgets()[0].getRectangle().width-6,s=size||11;
+    if(!f.isMultiline()){v=v.replace(/\n/g,' ');while(s>6&&font.widthOfTextAtSize(v,s)>w)s-=0.5;}
+    var max=f.getMaxLength();if(max&&v.length>max)v=v.slice(0,max);f.setText(v);f.setFontSize(s);};}
+function flatten(form,font,buttons){buttons.forEach(function(n){try{form.removeField(form.getButton(n));}catch(e){}});form.updateFieldAppearances(font);form.flatten();}
+/* flatten() leaves references to the fields it deleted; copying the pages into a new document drops them, so strict readers and fax software open it cleanly */
+async function clean(PDFLib,doc){var out=await PDFLib.PDFDocument.create();(await out.copyPages(doc,doc.getPageIndices())).forEach(function(p){p.node.delete(PDFLib.PDFName.of('Annots'));out.addPage(p);});
+  return {bytes:await out.save(),pages:out.getPageCount()};}
+async function finish(PDFLib,doc,form,font,buttons){flatten(form,font,buttons);return clean(PDFLib,doc);}
 /* d: family, given, dob, phn, date, med, dose, renewal, diagnosis, tried, contra, hasDiagnosis, hasTried, hasContra, profile. Returns {bytes, pages}. */
 async function fill(PDFLib,blank,d){
   var doc=await PDFLib.PDFDocument.load(blank),form=doc.getForm(),font=await doc.embedFont(PDFLib.StandardFonts.Helvetica),pr=d.profile||{};
-  function text(name,val,size){var f=form.getTextField(name),v=ansi(val),w=f.acroField.getWidgets()[0].getRectangle().width-6,s=size||11;
-    if(!f.isMultiline()){v=v.replace(/\n/g,' ');while(s>6&&font.widthOfTextAtSize(v,s)>w)s-=0.5;}
-    var max=f.getMaxLength();if(max&&v.length>max)v=v.slice(0,max);f.setText(v);f.setFontSize(s);}
+  var text=texter(form,font);
   function box(name,on){var f=form.getCheckBox(name);if(on)f.check();else f.uncheck();}
   /* one checkbox field with two boxes (New / Renewal, CPSBC / CRNBC): turn on the box with that export value */
   function pick(name,value){var a=form.getCheckBox(name).acroField,N=PDFLib.PDFName,on=N.of(value);a.dict.set(N.of('V'),on);
@@ -56,17 +103,14 @@ async function fill(PDFLib,blank,d){
   for(;;){lines=wrap(body,font,size,r.width-8);fit=Math.floor((r.height-6)/(size*1.2));if(lines.length<=fit||size<=8)break;size-=0.5;}
   var rest=[];if(lines.length>fit){rest=lines.slice(fit-1);lines=lines.slice(0,fit-1).concat('(continued on page 2)');}
   f.setText(lines.join('\n'));f.setFontSize(size);
-  ['Print','Clear Form'].forEach(function(n){try{form.removeField(form.getButton(n));}catch(e){}});
-  form.updateFieldAppearances(font);form.flatten();
+  flatten(form,font,['Print','Clear Form']);
   var bold=rest.length?await doc.embedFont(PDFLib.StandardFonts.HelveticaBold):null;
   while(rest.length){var pg=doc.addPage([612,792]),y=750;
     pg.drawText('HLTH 5328 Special Authority request: supporting details (continued)',{x:36,y:y,size:11,font:bold});y-=16;
     pg.drawText(ansi('Patient: '+d.family+', '+d.given+'   PHN: '+d.phn+'   Medication: '+d.med).replace(/\n/g,' '),{x:36,y:y,size:9,font:font});y-=24;
     while(rest.length&&y>40){pg.drawText(rest.shift(),{x:36,y:y,size:10,font:font});y-=12;}}
-  /* flatten() leaves references to the fields it deleted; copying the pages into a new document drops them, so strict readers and fax software open it cleanly */
-  var clean=await PDFLib.PDFDocument.create();(await clean.copyPages(doc,doc.getPageIndices())).forEach(function(p){p.node.delete(PDFLib.PDFName.of('Annots'));clean.addPage(p);});
-  return {bytes:await clean.save(),pages:clean.getPageCount()};}
-var api={FAX:FAX,KEY:KEY,profile:profile,saveProfile:saveProfile,today:today,ymd:ymd,splitName:splitName,splitMed:splitMed,regimenFor:regimenFor,filename:filename,details:details,fill:fill};
+  return clean(PDFLib,doc);}
+var api={FAX:FAX,KEY:KEY,profile:profile,saveProfile:saveProfile,today:today,ymd:ymd,splitName:splitName,splitMed:splitMed,regimenFor:regimenFor,filename:filename,details:details,fill:fill,canFill:canFill,clinical5484:clinical5484,fill5484:fill5484};
 root.SAForm=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 if(typeof document==='undefined')return;
@@ -104,47 +148,86 @@ function loadLib(){if(root.PDFLib)return Promise.resolve(root.PDFLib);return lib
   s.onload=function(){ok(root.PDFLib);};s.onerror=function(){lib=null;s.remove();no(new Error('could not load the PDF library; check the connection'));};document.head.appendChild(s);}));}
 var box=null;
 function close(){if(box)box.remove();box=null;}
-function open(entry,medName){close();
+/* download or print; q = query inside the open popup */
+async function deliver(el,q,say,print,fillFn,url0,code,name){
+  var win=print?root.open('','_blank'):null;say('');
+  try{var PDFLib=await loadLib(),file=q('.saf-pick input').files[0],blank;
+    if(file)blank=await file.arrayBuffer();else{var r=await root.fetch(url0);if(!r.ok){q('.saf-pick').hidden=false;throw new Error('the blank form is not available; choose the '+code+' PDF below');}blank=await r.arrayBuffer();}
+    var out=await fillFn(PDFLib,blank),url=URL.createObjectURL(new Blob([out.bytes],{type:'application/pdf'}));
+    if(win)win.location.href=url;else{var a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();}
+    say((print&&!win?'The print window was blocked, so the PDF was downloaded. ':'')+(out.pages>1?'Supporting details continue on page 2: fax both pages.':''));
+    setTimeout(function(){URL.revokeObjectURL(url);},60000);
+  }catch(e){if(win)win.close();if(box===el){q('.saf-pick').hidden=false;say('Could not create the PDF: '+e.message);}}}
+function patientHtml(p,n){return '<h4>Patient</h4><div class="saf-grid">'+inp('family','Family name',n.family)+inp('given','Given name(s)',n.given)+inp('dob','Date of birth (YYYY/MM/DD)',ymd(p.dob))+inp('phn','BC PHN',p.phn||'','inputmode="numeric"')+inp('date','Date of application',today())+'</div>';}
+function footHtml(code){return '<details class="saf-pr"><summary><b>Prescriber profile</b> <span class="mut">(saved in this browser)</span></summary>'+profileHtml(profile())+'</details>'
+  +'<div class="saf-fax">Sign the printed form, then fax to '+FAX+'</div>'
+  +'<div class="saf-act"><button type="button" class="pri saf-dl">⬇ Download PDF</button><button type="button" class="saf-pt">🖨 Print</button><label class="saf-line saf-pick" hidden>Blank '+code+' PDF <input type="file" accept=".pdf,application/pdf"></label></div><div class="saf-msg" role="status"></div>';}
+/* wiring shared by both popups: saved profile, Cerner patient, buttons */
+function wire(p,el,typed,make){var q=function(s){return el.querySelector(s);},pr=q('.saf-pr');
+  if(!profile().prescriberNameAddress||!profile().licenseNumber)pr.open=true;
+  pr.addEventListener('input',function(){saveProfile(read(pr));});pr.addEventListener('change',function(){saveProfile(read(pr));});
+  el.addEventListener('input',function(ev){if(ev.target.dataset.k)typed[ev.target.dataset.k]=1;});
+  chartPatient(p).then(function(c){if(!c||box!==el)return;var nm=c.family?{family:c.family,given:c.given}:splitName(c.name),v={family:nm.family,given:nm.given,dob:ymd(c.dob),phn:c.phn};
+    Object.keys(v).forEach(function(k){if(v[k]&&!typed[k])q('[data-k="'+k+'"]').value=v[k];});q('.saf-src').textContent='Patient details from the Cerner chart. Check every field.';});
+  el.addEventListener('click',function(ev){if(ev.target.closest('.saf-x'))close();else if(ev.target.closest('.saf-dl'))make(false);else if(ev.target.closest('.saf-pt'))make(true);});
+  q('[data-k="family"]').focus();}
+function missing(d){var miss=[['family','family name'],['given','given name'],['dob','date of birth'],['phn','PHN']].filter(function(x){return !d[x[0]].trim();}).map(function(x){return x[1];});
+  if(d.phn.trim()&&d.phn.replace(/\D/g,'').length!==10)miss.push('a 10-digit PHN');
+  if(!d.profile.prescriberNameAddress.trim())miss.push('prescriber name and address');
+  if(!d.profile.licenseNumber.trim())miss.push('College ID');
+  if(!d.profile.fax.trim())miss.push('prescriber fax');
+  return miss;}
+var URL_5484=new URL('../../assets/forms/hlth-5484-sacubitril-valsartan.pdf',root.location.href).href;
+async function chartData(p){try{var w=root.parent;if(w&&w!==root&&typeof w.TKFhirData==='function')return await w.TKFhirData({id:p.id,mrn:p.mrn,phn:p.phn});}catch(e){}return null;}
+function open5484(){close();
+  var p=notebookPatient(),a=p.admission||{},src={meds:a.meds,medsRaw:a.medsRaw,note:a.raw},typed={};
+  box=document.createElement('div');box.className='saf-ov no-print';
+  box.innerHTML='<div class="saf-card" role="dialog" aria-modal="true" aria-label="Special Authority request"><button type="button" class="saf-x" aria-label="Close">✕</button>'
+   +'<h3>Sacubitril-valsartan Special Authority (HLTH 5484)</h3><div class="saf-src mut">Patient details from the notebook. Check every field.</div>'
+   +patientHtml(p,splitName(p.name))
+   +'<h4>Medication requested</h4><p>sacubitril-valsartan (24/26, 49/51, 97/103 mg tablets), PIN 9901-0289. Pre-checked on the form.</p>'
+   +'<h4>Criteria for indefinite coverage</h4><p class="mut">All must be met. Tick only what you have confirmed.</p>'
+   +BOXES.map(function(b){return '<label class="saf-line"><input type="checkbox" data-k="'+b[0]+'"> '+esc(b[2])+'</label>';}).join('')
+   +'<div class="saf-grid">'+inp('aceiName','Name of ACEI or ARB trialed','')+inp('duration','Duration of trial (minimum 4 weeks)','')+inp('lvef','LVEF (<= 40%)','')+'</div>'
+   +'<p class="mut saf-hint"></p><p><b>Sacubitril-valsartan should be given in place of an ACEI or ARB.</b></p>'
+   +footHtml('HLTH 5484')+'</div>';
+  document.body.appendChild(box);
+  var el=box,q=function(s){return el.querySelector(s);},say=function(t){q('.saf-msg').textContent=t;};
+  function suggest(){var c=clinical5484(src),v={aceiName:c.acei.join(', '),lvef:c.lvef};
+    Object.keys(v).forEach(function(k){if(!typed[k])q('[data-k="'+k+'"]').value=v[k];});
+    q('.saf-hint').textContent='Found in chart / notes (check dose and duration): beta-blocker '+(c.beta.join(', ')||'none')+'; ACEI/ARB '+(c.acei.join(', ')||'none')+'; MRA '+(c.mra.join(', ')||'none')+'.';}
+  suggest();
+  chartData(p).then(function(fd){if(fd&&box===el){src.fhir=fd;suggest();}});
+  wire(p,el,typed,async function(print){
+    var d=read(el);d.profile=read(q('.saf-pr'));
+    var miss=missing(d);
+    BOXES.forEach(function(b){if(!d[b[0]])miss.push('criterion "'+b[2]+'"');});
+    if(!d.aceiName.trim())miss.push('ACEI / ARB name');
+    if(!d.duration.trim())miss.push('duration of ACEI / ARB trial');
+    if(!d.lvef.trim())miss.push('LVEF');else if(parseFloat(d.lvef)>40)miss.push('an LVEF of 40% or less');
+    if(miss.length&&!root.confirm('PharmaCare returns incomplete forms. Missing: '+miss.join('; ')+'. Create it anyway?'))return;
+    await deliver(el,q,say,print,function(L,b){return fill5484(L,b,d);},URL_5484,'HLTH 5484',filename(d.family,'sacubitril-valsartan',d.date));});}
+function open(entry,medName){if(canFill(entry))return open5484();close();
   var p=notebookPatient(),n=splitName(p.name),med=splitMed(medName).name||entry.generic,seed=(entry.indications||[]).join('\n');
   var meds=((p.admission||{}).meds)||[];
   box=document.createElement('div');box.className='saf-ov no-print';
   box.innerHTML='<div class="saf-card" role="dialog" aria-modal="true" aria-label="Special Authority request"><button type="button" class="saf-x" aria-label="Close">✕</button>'
    +'<h3>Special Authority request (HLTH 5328)</h3><div class="saf-src mut">Patient details from the notebook. Check every field.</div>'
-   +'<h4>Patient</h4><div class="saf-grid">'+inp('family','Family name',n.family)+inp('given','Given name(s)',n.given)+inp('dob','Date of birth (YYYY/MM/DD)',ymd(p.dob))+inp('phn','BC PHN',p.phn||'','inputmode="numeric"')+inp('date','Date of application',today())+'</div>'
+   +patientHtml(p,n)
    +'<h4>Medication</h4><div class="saf-grid">'+inp('med','Medication requested',med)+inp('dose','Dose and regimen',regimenFor(medName,meds))
    +'<label class="saf-line"><input type="radio" name="safreq" value="new" checked> New request</label><label class="saf-line"><input type="radio" name="safreq" value="renewal"> Renewal</label></div>'
    +'<h4>Indication(s)</h4><p class="mut">The diagnosis box starts with the listed coverage criteria. Edit it to what is true for this patient.</p>'
    +[['diagnosis','hasDiagnosis','Diagnosis requiring use',seed],['tried','hasTried','Previously tried therapies, and response',''],['contra','hasContra','Patient-specific contraindications to alternatives','']].map(function(s){
       return '<label class="saf-line"><input type="checkbox" data-k="'+s[1]+'"'+(s[3]?' checked':'')+'> '+s[2]+'</label><textarea data-k="'+s[0]+'" aria-label="'+s[2]+'">'+esc(s[3])+'</textarea>';}).join('')
-   +'<details class="saf-pr"><summary><b>Prescriber profile</b> <span class="mut">(saved in this browser)</span></summary>'+profileHtml(profile())+'</details>'
-   +'<div class="saf-fax">Sign the printed form, then fax to '+FAX+'</div>'
-   +'<div class="saf-act"><button type="button" class="pri saf-dl">⬇ Download PDF</button><button type="button" class="saf-pt">🖨 Print</button><label class="saf-line saf-pick" hidden>Blank HLTH 5328 PDF <input type="file" accept=".pdf,application/pdf"></label></div><div class="saf-msg" role="status"></div></div>';
+   +footHtml('HLTH 5328')+'</div>';
   document.body.appendChild(box);
-  var el=box,q=function(s){return el.querySelector(s);},say=function(t){q('.saf-msg').textContent=t;},pr=q('.saf-pr');
-  if(!profile().prescriberNameAddress||!profile().licenseNumber)pr.open=true;
-  pr.addEventListener('input',function(){saveProfile(read(pr));});pr.addEventListener('change',function(){saveProfile(read(pr));});
+  var el=box,q=function(s){return el.querySelector(s);},say=function(t){q('.saf-msg').textContent=t;},typed={};
   ['tried','contra','diagnosis'].forEach(function(k){q('textarea[data-k="'+k+'"]').addEventListener('input',function(ev){q('[data-k="has'+k[0].toUpperCase()+k.slice(1)+'"]').checked=!!ev.target.value.trim();});});
-  var typed={};el.addEventListener('input',function(ev){if(ev.target.dataset.k)typed[ev.target.dataset.k]=1;});
-  chartPatient(p).then(function(c){if(!c||box!==el)return;var nm=c.family?{family:c.family,given:c.given}:splitName(c.name),v={family:nm.family,given:nm.given,dob:ymd(c.dob),phn:c.phn};
-    Object.keys(v).forEach(function(k){if(v[k]&&!typed[k])q('[data-k="'+k+'"]').value=v[k];});q('.saf-src').textContent='Patient details from the Cerner chart. Check every field.';});
-  async function make(print){
-    var d=read(el);d.profile=read(pr);d.renewal=q('input[name=safreq]:checked').value==='renewal';
-    var miss=[['family','family name'],['given','given name'],['dob','date of birth'],['phn','PHN'],['med','medication']].filter(function(x){return !d[x[0]].trim();}).map(function(x){return x[1];});
-    if(d.phn.trim()&&d.phn.replace(/\D/g,'').length!==10)miss.push('a 10-digit PHN');
-    if(!d.profile.prescriberNameAddress.trim())miss.push('prescriber name and address');
-    if(!d.profile.licenseNumber.trim())miss.push('license #');
-    if(!d.profile.fax.trim())miss.push('prescriber fax');
+  wire(p,el,typed,async function(print){
+    var d=read(el);d.profile=read(q('.saf-pr'));d.renewal=q('input[name=safreq]:checked').value==='renewal';
+    var miss=missing(d);if(!d.med.trim())miss.push('medication');
     if(miss.length&&!root.confirm('PharmaCare returns incomplete forms. Missing: '+miss.join(', ')+'. Create it anyway?'))return;
     if(seed&&d.hasDiagnosis&&d.diagnosis.trim()===seed.trim()&&!root.confirm('"Diagnosis requiring use" is still the listed criteria text, not edited for this patient. Create it anyway?'))return;
-    var win=print?root.open('','_blank'):null;say('');
-    try{var PDFLib=await loadLib(),file=q('.saf-pick input').files[0],blank;
-      if(file)blank=await file.arrayBuffer();else{var r=await root.fetch(FORM_URL);if(!r.ok){q('.saf-pick').hidden=false;throw new Error('the blank form is not available; choose the HLTH 5328 PDF below');}blank=await r.arrayBuffer();}
-      var out=await fill(PDFLib,blank,d),url=URL.createObjectURL(new Blob([out.bytes],{type:'application/pdf'}));
-      if(win)win.location.href=url;else{var a=document.createElement('a');a.href=url;a.download=filename(d.family,d.med,d.date);document.body.appendChild(a);a.click();a.remove();}
-      say((print&&!win?'The print window was blocked, so the PDF was downloaded. ':'')+(out.pages>1?'Supporting details continue on page 2: fax both pages.':''));
-      setTimeout(function(){URL.revokeObjectURL(url);},60000);
-    }catch(e){if(win)win.close();if(box===el){q('.saf-pick').hidden=false;say('Could not create the PDF: '+e.message);}}}
-  el.addEventListener('click',function(ev){if(ev.target.closest('.saf-x'))close();else if(ev.target.closest('.saf-dl'))make(false);else if(ev.target.closest('.saf-pt'))make(true);});
-  q('[data-k="family"]').focus();}
+    await deliver(el,q,say,print,function(L,b){return fill(L,b,d);},FORM_URL,'HLTH 5328',filename(d.family,d.med,d.date));});}
 api.open=open;api.close=close;
 })(typeof window!=='undefined'?window:globalThis);
