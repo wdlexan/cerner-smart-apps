@@ -439,6 +439,7 @@ table.plist .plprint .plx>div:last-child{font-size:11px;line-height:1.15} /* Tes
 <script src="../../js/stay-timeline.js?v=20261212q"></script>
 <script src="../../js/hospital-directory.js?v=20261220q"></script>
 <script src="../../js/gdrive-core.js?v=20261221n"></script>
+<script src="../../js/fp-directory.js?v=20261227zd"></script>
 </head>
 <body>
 <header>
@@ -2654,7 +2655,7 @@ const BF_VER=6;
 function renderMain(){
   if(POP){probPopRender();return;}
   const M=document.getElementById('main');if(S.view==='list'){M.innerHTML=listView();compactList(M);return;}if(S.view==='matrix'){M.innerHTML=amView();return;}if(S.view==='nurses'){M.innerHTML=nursesView();return;}if(S.view==='ovn'){M.innerHTML=ovnView();ovnBadge();return;}ovnBadge();
-  const p=curP();backfill(p);if(p&&MEDK.pid!==p.id)MEDK={pid:p.id,open:{}};if(p&&syncAdmTests(p))save();if(p&&famSync(p))save();if(p){const lc=scanLines(p);if(lc.length)setTimeout(()=>toast('Lines from notes: '+lc.join(', ')),50);}
+  const p=curP();backfill(p);if(p&&MEDK.pid!==p.id)MEDK={pid:p.id,open:{}};if(p&&syncAdmTests(p))save();if(p&&famSync(p))save();if(p&&window.FPD&&FPD.sync(p))save();if(p){const lc=scanLines(p);if(lc.length)setTimeout(()=>toast('Lines from notes: '+lc.join(', ')),50);}
   if(!p){M.innerHTML=`<div class="card"><h2 style="margin-top:0">Rounding Notebook</h2><p>Add a patient on the left, paste the admission note, and press <b>Parse Admission Note</b>. Chart a short note each day; when you are done, press <b>Handover summary</b> or <b>Discharge summary</b> to compile everything.</p><p class="mut">Set your working week in the bar at the top so pending tests and antibiotic stop dates that fall after your week are flagged for handover.</p></div>`;return;}
   try{if(p.labs.reduce((n,l)=>n+(labApplyFlag(l,p.sex)?1:0),0))save();}catch(e){}   /* flag unflagged labs from the reference ranges BEFORE the Labs (N abnormal) tab label is counted */
   const c=counts(p);const hd=p.admitDate?diff(p.admitDate,todayStr())+1:null;
@@ -2911,7 +2912,7 @@ basics(p){const b='basics.';
       <label class="mut">Inserted ${L('basics.lines',i,'inserted',x.inserted,'','date','','data-r="1"')}</label>${d!=null?`<span class="flag ${x.type==='Foley'&&d>=3?'amb':'grn'}">Day ${d+1}</span>`:''}
       ${x.auto?`<span class="badge" title="${esc(x.why||'')}">from ${esc(x.src||'note')}</span>`:''}${L('basics.lines',i,'plan',x.plan,'Indication / plan to remove','text','grow')}${X('basics.lines',i)}</div>`}).join('')+`<button class="sm" onclick="addItem('basics.lines')">+ Line / tube</button> <button class="sm" onclick="const c=scanLines(curP(),true);renderMain();toast(c.length?'Found: '+c.join(', '):'Nothing new found in the notes.')" title="Read the admission note and all daily notes again for IV, PICC, central line, Foley, NG, chest tube, drains">Re-read notes for lines</button><div class="mut" style="margin-top:4px">Lines and tubes mentioned in the admission note or daily notes (e.g. "placed IV", "Foley inserted", "PICC R arm") are added automatically with that note's date, and taken off when a note says removed / pulled / d/c'd. Foley day 3 or later is flagged — review whether it is still needed.</div>`)
   +sec('People',`<div class="grid2"><label class="f">Family / SDM contacts<textarea data-b="basics.contacts" rows="2" placeholder="Name, relationship, phone">${esc(p.basics.contacts)}</textarea></label>
-     <label class="f">Family physician<textarea data-b="basics.fp" rows="2" placeholder="Dr. name / none (unattached)">${esc(p.basics.fp)}</textarea></label>
+     <div><label class="mut" for="fpBox" style="font-size:12px">Family physician</label>${window.FPD?FPD.chip(p.basics.fp):''}<textarea id="fpBox" data-b="basics.fp" rows="2" style="display:block;width:100%;box-sizing:border-box;font-size:14px" placeholder="Dr. name / none (unattached)">${esc(p.basics.fp)}</textarea></div>
      <label class="f">Consultants following<textarea data-b="basics.consultants" rows="2" placeholder="e.g. Cardiology, Ortho">${esc(p.basics.consultants)}</textarea></label></div>`);
 },
 notes(p){autoDraft(p);famCarry(p);cvcDaily(p);const d=p.noteDraft;const sorted=p.notes.map((n,i)=>({n,i})).sort((a,b)=>a.n.date<b.n.date?1:-1);
@@ -7250,7 +7251,7 @@ function qiCreate(){const ta=qiEl('qiTxt');if(!ta||!ta.value.trim()){toast('Past
   const f=qiRead(ta.value),dup=f.mrn&&S.patients.find(x=>x.mrn&&x.mrn===f.mrn);
   if(dup&&!QI.dupOK){QI.dupOK=true;const w=qiEl('qiWarn');w.innerHTML=`MRN ${esc(f.mrn)} is already on the list (${esc(dup.room||'—')} · ${esc(dup.name||'Unnamed')}). Press <b>Create Patient</b> again to add a second row, or Cancel.`;w.classList.remove('hidden');return;}
   const p=template();p.name=f.name;p.room=f.room;p.mrn=f.mrn;p.phn=f.phn;p.dob=f.dob;p.age=f.age||(f.dob&&typeof ageFrom==='function'?ageFrom(f.dob):'');p.sex=f.sex;p.admitDate=f.admitDate;
-  p.basics.code=f.code;p.basics.allergies=f.allergies;p.admission.raw=f.body;
+  p.basics.code=f.code;p.basics.allergies=f.allergies;p.admission.raw=f.body;if(window.FPD)p.basics.fp=FPD.display(FPD.fromHeader(ta.value));
   S.patients.push(p);S.cur=p.id;S.view='';S.tab='admission';save();qiClose();
   if(p.admission.raw.trim()){try{summarizeAdmission();}catch(e){console.error(e);toast('Patient created, but the note could not be fully read. Check the Admission tab.');}}   // meds, labs, PMHx, problems, imaging, VTE, abx (saves + renders)
   try{swSyncRecord(p);}catch(e){}   // vitals + oxygen device from the note
