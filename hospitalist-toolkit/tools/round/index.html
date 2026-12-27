@@ -608,7 +608,8 @@ function gdSchedule(){if(!gdTok||Date.now()>=gdExp-60000)return;clearTimeout(gdT
 async function gdPick(){if(gdBusy)return;gdBusy=true;
   try{await gdToken(true);const q=`'${GD_FOLDER}' in parents and trashed=false and (mimeType='application/json' or name contains '.json')`;
     const j=await gdApi('https://www.googleapis.com/drive/v3/files?spaces=drive&supportsAllDrives=true&includeItemsFromAllDrives=true&orderBy=modifiedTime%20desc&fields=files(id,name,modifiedTime)&pageSize=50&q='+encodeURIComponent(q));
-    gdFiles=j.files||[];let linked='';try{linked=localStorage.getItem(GD_FID)||'';}catch(e){}
+    gdFiles=(j.files||[]).filter(f=>f.name!=='med_notes.json');   /* drug notes, not a notebook */
+    let linked='';try{linked=localStorage.getItem(GD_FID)||'';}catch(e){}
     cloudUI(gdFiles.length?`<b>${esc(GD_FOLDER_NAME)}</b> — choose a notebook file to load (it replaces what is in this browser; a copy is kept):<div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:4px">${gdFiles.map((f,i)=>`<button onclick="gdLoadFile(${i})">${f.id===linked?'🔗 ':''}${esc(f.name)} <span class="mut">${esc(new Date(f.modifiedTime).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))}</span></button>`).join('')}</div> <button class="x" onclick="cloudUI()" title="Close">✕</button>`
       :`No .json files in <b>${esc(GD_FOLDER_NAME)}</b> yet — click the cloud button to save the notebook there. <button class="x" onclick="cloudUI()" title="Close">✕</button>`);}
   catch(e){if(e&&e.needCid){gdBusy=false;gdCidForm(gdPick);return;}cloudUI(`Could not list the Drive folder: <b>${esc(gdExplain(e))}</b> <button onclick="gdPick()">Retry</button> <button onclick="gdReset()">⟲ Reset Drive auth</button> <button class="x" onclick="cloudUI()" title="Close">✕</button>`,true);}
@@ -7649,7 +7650,7 @@ window.hdSeed=()=>{const r=H.mergeSeed(S.hospitalDirectory);S.hospitalDirectory=
 <script>try{render();}catch(e){console.warn("render",e);}</script>
 <script src="../../js/bc-sa.js?v=20261227l"></script>
 <script src="../../js/sa-form.js?v=20261227l"></script>
-<script src="../../js/med-notes.js?v=20261227za"></script>
+<script src="../../js/med-notes.js?v=20261227zb"></script>
 <script>if(window.MedNotes){const redraw=()=>{const a=document.activeElement;if((S.tab==='meds'||S.tab==='discharge')&&!S.view&&(!a||!/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)))renderMain();};MedNotes.onReady(redraw);MedNotes.onChange(redraw);}</script>
 <script>if(window.BCSA&&BCSA.onReady)BCSA.onReady(()=>{const a=document.activeElement;if((S.tab==='meds'||S.tab==='discharge')&&!S.view&&(!a||!/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)))renderMain();});</script>
 <script src="../../js/workflow-update.js?v=20261210q"></script>
