@@ -91,8 +91,16 @@
 
   /* "Consult HaH" text: ask the Hospital at Home doctor whether the patient fits; unknown sex reads "they are" */
   const hahWho = (sex) => (sex === "female" ? "she is" : sex === "male" ? "he is" : "they are");
-  const hahMessage = (sex) => `Hey\n\nDo you think ${hahWho(sex)} a good fit for HaH?\nThanks for reviewing.\n\nCheers\nWayne`;
+  // "Regards to: NAME (MRN: 123)", leaving out whatever is blank (no line at all when both are)
+  const hahRegards = (name, mrn) => { const n = String(name || "").trim(), m = String(mrn || "").trim(); return n || m ? "Regards to: " + [n, m && `(MRN: ${m})`].filter(Boolean).join(" ") : ""; };
+  const hahMessage = (sex, name, mrn) => { const r = hahRegards(name, mrn); return `Hey\n\n${r ? r + "\n" : ""}Do you think ${hahWho(sex)} a good fit for HaH?\nThanks for reviewing.\n\nCheers\nWayne`; };
   const hahPronoun = (text, sex) => String(text || "").replace(/Do you think (?:she is|he is|they are) /, () => `Do you think ${hahWho(sex)} `);
+  // Patient / MRN changed: swap the Regards line we wrote last (one edited by hand is left alone)
+  const hahSetRegards = (text, was, now) => {
+    const t = String(text || ""); if (was === now) return t;
+    if (was) return t.split("\n").flatMap((l) => (l === was ? (now ? [now] : []) : [l])).join("\n");
+    return /^Regards to:/m.test(t) ? t : t.replace(/^Do you think /m, () => `${now}\nDo you think `);
+  };
 
   /* Pure builder (also used by tests): o = { dr, service, name, age, sex, mrn, problem, hx, why } */
   function build(o) {
@@ -284,7 +292,7 @@
       .map((o) => [o.valueString, o.valueCodeableConcept && (o.valueCodeableConcept.text || ((o.valueCodeableConcept.coding || [])[0] || {}).display), ...(o.note || []).map((n) => n.text), o.conclusion].filter(Boolean).join(" "))
       .filter((t) => t && !/no growth|negative|pending/i.test(t));
   }
-  window.ConsultWidget = { hahMessage, hahPronoun, sheetNames, setLabsLine, setGreeting, xlsxParts, workbookContacts, build, suggest, microText, summarizeLabs, labLine, shortName, PERTINENT, parseContacts, sheetContacts, smsLink, SERVICES, parseVcards, guessService, contactLine, readSheet, listPatients };
+  window.ConsultWidget = { hahMessage, hahPronoun, hahRegards, hahSetRegards, sheetNames, setLabsLine, setGreeting, xlsxParts, workbookContacts, build, suggest, microText, summarizeLabs, labLine, shortName, PERTINENT, parseContacts, sheetContacts, smsLink, SERVICES, parseVcards, guessService, contactLine, readSheet, listPatients };
   if (typeof document === "undefined") return;
 
   let pt = null, probs = [], labs = [], labsLoaded = false, micro = [], probsLoaded = false, chartSaved = null, lastOv = null;
@@ -366,7 +374,7 @@
     const $ = (id) => pan.querySelector("#" + id);
     let edited = false, picked = null; // picked: Set of lab keys the user ticked (null = use the service defaults)
     let draft = false, lastDr = "", lastSeg = "", draftLabx = ""; // draft: the text is a saved Stage 1 request, so fields never rebuild it
-    let hah = false; // the text is the Hospital at Home question: fields only change its she / he / they
+    let hah = false, hahRe = ""; // hah: the text is the Hospital at Home question; fields only change its pronoun and Regards line (hahRe)
     const recentLabs = () => { const since = Date.parse(new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10)); return labs.filter((l) => l.t >= since); };
     const usual = () => new Set(PERTINENT[$("cw-svc").value] || []);
     const pickedLabs = () => recentLabs().filter((l) => (picked || usual()).has(l.key));
@@ -406,7 +414,7 @@
       }));
     };
     const refresh = () => {
-      if (hah) { $("cw-msg").value = hahPronoun($("cw-msg").value, $("cw-sex").value); return; }
+      if (hah) { const r = hahRegards($("cw-name").value, $("cw-mrn").value); $("cw-msg").value = hahSetRegards(hahPronoun($("cw-msg").value, $("cw-sex").value), hahRe, r); hahRe = r; return; }
       if (draft) { const d = $("cw-dr").value.trim(); if (d !== lastDr) { lastDr = d; $("cw-msg").value = setGreeting($("cw-msg").value, d || "___"); } return; }
       if (edited) return;
       const m = build({ dr: $("cw-dr").value.trim(), service: $("cw-svc").value, name: $("cw-name").value.trim(), age: $("cw-age").value.trim(), sex: $("cw-sex").value, mrn: $("cw-mrn").value.trim(), problem: $("cw-prob").value, hx: $("cw-hx").value, why: $("cw-why").value,
@@ -541,7 +549,7 @@
     };
     $("cw-logc").onclick = () => logConsult(false);
     $("cw-hah").onclick = () => {
-      hah = true; draft = false; edited = false; curLink = null; $("cw-msg").value = hahMessage($("cw-sex").value);
+      hah = true; draft = false; edited = false; curLink = null; hahRe = hahRegards($("cw-name").value, $("cw-mrn").value); $("cw-msg").value = hahMessage($("cw-sex").value, $("cw-name").value, $("cw-mrn").value);
       $("cw-words").textContent = "HaH question ready – Copy, Save or Text. “Reset to template” brings back the usual message.";
     };
     const addImported = (list) => {

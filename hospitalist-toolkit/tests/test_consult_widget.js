@@ -96,4 +96,7 @@ const ph = (heads, vals) => W.sheetContacts({ 1: Object.fromEntries(heads.map((h
 ok("Phone Number wins over other phone columns", ph(["Name", "Specialty", "Cell", "Pager", "", "Phone Number"], ["A", "ICU", "111-1111", "222-2222", "", "250-555-1234"]) === "250-555-1234");
 ok("(pager) label stripped", ph(["Name", "Specialty", "Phone Number"], ["A", "ICU", "250-413-1234 (Pager)"]) === "250-413-1234");
 ok("only (pager) falls back to the pager column", ph(["Name", "Specialty", "Pager", "Phone Number"], ["A", "ICU", "250-413-9999", "(pager)"]) === "250-413-9999");
+ok("HaH Regards line", W.hahMessage("male", "Ann Lee", "123").startsWith("Hey\n\nRegards to: Ann Lee (MRN: 123)\nDo you think he is"));
+ok("HaH blanks omitted", W.hahRegards("Ann", "") === "Regards to: Ann" && W.hahRegards(undefined, "123") === "Regards to: (MRN: 123)" && !/Regards|undefined/.test(W.hahMessage("", "", undefined)));
+ok("HaH Regards follows Patient / MRN", ["", "Regards to: A", ""].reduce((x, now) => ({ t: W.hahSetRegards(x.t, x.was, now), was: now }), { t: W.hahMessage("", "B"), was: "Regards to: B" }).t === W.hahMessage(""));
 console.log(fail ? `\n${fail} FAILED` : "\nall passed"); process.exit(fail ? 1 : 0);
