@@ -1,15 +1,16 @@
 /* Source-labelled excerpts + cross-note checks for the outgoing handover summary (classic script, no DOM: window.HS + module.exports).
    Used by handoverText() in tools/round/index.html. Groups what the three note types say, by type and date, so the summary (or the AI rewrite) can catch conflicts:
      ADMISSION NOTE  = p.admission.raw (dated p.admitDate)
-     DAILY NOTES     = p.notes[] {date,text} (latest 3, oldest first)
+     DAILY NOTES     = p.notes[] {date,text} (every note, complete text, oldest first; the cross-note checks read the latest 3)
      HANDOVER NOTES  = p.priorHandover {rawText,fromPhysician,handoverDate,importedAt} and p.handoverImport {raw,importedAt} (previous physician's handover)
    Flags are keyword checks (unverified decision support); nothing here edits patient data. */
 (function (root) {
   "use strict";
   var HS = {};
+  /* max 0 = no cap. The bullet strip leaves a minus sign in front of a number ("-1.2 L") alone. */
   var clean = function (t, max) {
-    var s = String(t == null ? "" : t).replace(/\r/g, "").split("\n").map(function (l) { return l.replace(/^\s*[-•*]+\s*/, "").trim(); }).filter(Boolean).join(" | ").replace(/\s+/g, " ");
-    return s.length > max ? s.slice(0, max - 1).replace(/\s+\S*$/, "") + "…" : s;
+    var s = String(t == null ? "" : t).replace(/\r/g, "").split("\n").map(function (l) { return l.replace(/^\s*(?!-\d)[-•*]+\s*/, "").trim(); }).filter(Boolean).join(" | ").replace(/\s+/g, " ");
+    return max && s.length > max ? s.slice(0, max - 1).replace(/\s+\S*$/, "") + "…" : s;
   };
   var CODES = [["Full code", /\bfull code\b|\bfull resus\w*/gi], ["DNR", /\bDNR\b|do not resuscitate|\bno CPR\b/gi], ["Comfort care", /\bcomfort (?:care|measures|focused)\b/gi]];
   /* last positively-stated code status in a text ("not DNR" / "no DNR" is skipped) */
@@ -23,7 +24,7 @@
   HS.sources = function (p) {
     var out = [], a = (p.admission && p.admission.raw) || "";
     if (a.trim()) out.push({ type: "Admission note", date: iso(p.admitDate), text: a });
-    (p.notes || []).filter(function (n) { return n && String(n.text || "").trim(); }).slice().sort(function (x, y) { return String(x.date) < String(y.date) ? -1 : 1; }).slice(-3)
+    (p.notes || []).filter(function (n) { return n && String(n.text || "").trim(); }).slice().sort(function (x, y) { return String(x.date || "").localeCompare(String(y.date || "")); })
       .forEach(function (n) { out.push({ type: "Daily note", date: iso(n.date), text: n.text }); });
     var h = p.priorHandover || {};
     if (String(h.rawText || "").trim()) out.push({ type: "Handover note", date: iso(h.handoverDate) || iso(h.importedAt), from: h.fromPhysician || "", text: h.rawText });
@@ -33,7 +34,9 @@
   };
   /* o: {abx:[{drug,day}]} computed antibiotic day counts from the Antibiotics tab */
   HS.flags = function (p, o) {
-    o = o || {}; var src = HS.sources(p), fl = [], adm = iso(p.admitDate);
+    o = o || {}; var all = HS.sources(p), fl = [], adm = iso(p.admitDate);
+    var recent = all.filter(function (s) { return s.type === "Daily note"; }).slice(-3);
+    var src = all.filter(function (s) { return s.type !== "Daily note" || recent.indexOf(s) >= 0; });
     var dailyDates = src.filter(function (s) { return s.type === "Daily note" && s.date; }).map(function (s) { return s.date; }).sort();
     var newestDaily = dailyDates[dailyDates.length - 1] || "";
     src.forEach(function (s) {
@@ -56,7 +59,7 @@
     var src = HS.sources(p), L = [];
     if (!src.length) return L;
     L.push("SOURCE NOTES (by type and date, for cross-checking; the sections above are built from the chart):");
-    src.forEach(function (s) { L.push("[" + s.type + (s.date ? " " + s.date : " (undated)") + (s.from ? ", " + s.from : "") + "] " + clean(s.text, s.type === "Daily note" ? 500 : 700)); });
+    src.forEach(function (s) { L.push("[" + s.type + (s.date ? " " + s.date : " (undated)") + (s.from ? ", " + s.from : "") + "] " + clean(s.text, s.type === "Daily note" ? 0 : 700)); });
     var fl = HS.flags(p, o);
     L.push(fl.length ? "INCONSISTENCIES TO CHECK:" : "Inconsistencies: none found by keyword check.");
     fl.forEach(function (f) { L.push("⚠ " + f); });

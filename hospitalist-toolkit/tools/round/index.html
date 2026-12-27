@@ -407,7 +407,7 @@ table.plist .plprint .plx>div:last-child{font-size:11px;line-height:1.15} /* Tes
 <script src="../../js/acuity-matrix.js?v=20261204s"></script>
 <script src="../../js/physio-tracker.js?v=20261227y"></script>
 <script src="../../js/slp-summary.js?v=20261221c"></script>
-<script src="../../js/handover-sources.js?v=20261221i"></script>
+<script src="../../js/handover-sources.js?v=20261227zg"></script>
 <script src="../../js/handover-mode.js?v=20261221i"></script>
 <script src="../../js/problem-meds.js?v=20261220m"></script>
 <script src="../../js/problem-watch.js?v=20261220f"></script>
@@ -3004,6 +3004,10 @@ function noteGist(t,max){const lines=String(t||'').split(/\r?\n/).map(l=>l.repla
   let s=lines.map(l=>/[.!?;:]$/.test(l)?l:l+'.').join(' ').replace(/\s+/g,' ').trim();
   if(max&&s.length>max){s=s.slice(0,max);const k=s.lastIndexOf('. ');s=(k>max*0.6?s.slice(0,k+1):s)+' …';}return s;}
 function courseLines(p,n,max){const s=[...p.notes].sort((a,b)=>a.date<b.date?-1:1);return (n?s.slice(-n):s).map(x=>`- ${fmt(x.date)}${p.admitDate?' (day '+(diff(p.admitDate,x.date)+1)+')':''}: ${x.course?x.course+(max?'':' — '+noteGist(x.text,0)):noteGist(x.text,max)}`);}
+/* Handover: every saved daily note, oldest first, complete text (no note cap, no character cap). */
+function hoCourseLines(p){return [...(p.notes||[])].filter(x=>String(x.text||'').trim()||x.course).sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))).map(x=>{
+  const body=[x.course,...String(x.text||'').split(/\r?\n/)].map(l=>String(l||'').trimEnd()).filter(l=>l.trim());
+  return `- ${fmt(x.date)}${p.admitDate?' (day '+(diff(p.admitDate,x.date)+1)+')':''}: ${body.join('\n    ')}`;});}
 /* ============ Imaging reports + Specialist consults (paste, parsed in this browser) ============ */
 const MON={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,sept:9,oct:10,nov:11,dec:12};
 const pad2=n=>String(n).padStart(2,'0');
@@ -4354,7 +4358,7 @@ function handoverDetailed(p){const t=todayStr(),we=S.settings.weekEnd,b=p.basics
   o2Lines(p).split('\n').filter(Boolean).forEach(x=>o.push(x));
   const pr=p.admission.problems.filter(x=>x.status!=='Resolved');if(pr.length){o.push('Problems:');pr.forEach(x=>{o.push(`- ${String(x.text||'').replace(/\*+/g,'').replace(/:+\s*$/,'')}${x.status!=='Active'?' ['+x.status+']':''}:`);if(x.plan)o.push(String(x.plan).replace(/\*+/g,'').replace(/\s*\n\s*/g,' ').trim());});}
   {const sl=slpHoLines(p);if(sl.length)o.push('SLP:',...sl);}
-  const cl=courseLines(p,3,400);if(cl.length){o.push('Recent course:');o.push(...cl);}
+  const cl=hoCourseLines(p);if(cl.length){o.push('Recent course:');o.push(...cl);}
   {const L=hoLabsDetailed(p);if(L.length){o.push('Labs (latest vs prior, collection dates):');o.push(...L);}}
   const il=imagingLines(p,99,300);if(il.length){o.push('Imaging (dated):');o.push(...il);}
   {const cu=hoCultures(p);if(cu.length){o.push('Cultures / micro:');o.push(...cu);}}
@@ -4511,7 +4515,7 @@ VIEWS.handover=function(p){return hiCard(p)+`<div class="card"><b>Outgoing hando
 function ovdcCtx(p,mode){mode=HM.norm(mode||hoMode());const t=todayStr(),b=p.basics||{},ov=[],st=[];
   if(p.reason)ov.push('Admitted'+(p.admitDate?' '+fmt(p.admitDate)+' (day '+(diff(p.admitDate,t)+1)+')':'')+' for '+p.reason);
   if(p.admission.oneLiner)ov.push(p.admission.oneLiner);
-  courseLines(p,3,200).forEach(l=>ov.push(l.replace(/^- /,'')));
+  (mode==='brief'?courseLines(p,3,200):hoCourseLines(p)).forEach(l=>ov.push(l.replace(/^- /,'')));
   st.push(`Code status: ${b.code||'NOT DOCUMENTED'} | Allergies: ${b.allergies||'not recorded'}`);
   o2Lines(p).split('\n').filter(Boolean).forEach(x=>st.push(x));
   try{if(window.RW){const v=RW.vitalsFromText(p.admission.summary||'',{now:t});const vs=v&&(v.line||v.text);if(vs)st.push(vs);}}catch(e){}
