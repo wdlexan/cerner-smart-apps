@@ -1,0 +1,59 @@
+// node tests/test_dxplan_custom.js - Dx Plan pasted / edited plans: parser, storage, backup, search, copy, notebook ticks
+const assert = require("assert"), fs = require("fs");
+const store = {}; global.localStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } };
+const DP = require("../js/dx-plan.js"), CU = require("../js/dx-plan-custom.js");
+const G = JSON.parse(fs.readFileSync(__dirname + "/../data/guidelines.json", "utf8"));
+
+const text = `CIRRHOSIS
+Severity: Child-Pugh [A/B/C]
+
+Baseline Workup & Monitoring
+- Labs: CBC, INR
+
+1. Ascites & Spontaneous Bacterial Peritonitis (SBP)
+q48h review
+• Diagnostic paracentesis (before antibiotics); send cell count
+* Sodium restriction
+Investigations:
+- Ascitic fluid culture`;
+const d = CU.parse(text, "Cirrhosis");
+assert.deepStrictEqual(d.sections.map((s) => [s.title, s.type, s.items.length]), [["Baseline Workup & Monitoring", "therapy", 1], ["1. Ascites & Spontaneous Bacterial Peritonitis (SBP)", "therapy", 2], ["Investigations", "test", 1]]);
+assert.strictEqual(d.note, "Severity: Child-Pugh [A/B/C]");
+assert.strictEqual(d.sections[1].note, "q48h review");
+assert.strictEqual(CU.parse("- a\n- b", "X").sections[0].title, "Plan");
+
+const id = CU.saveCustom("", d, "liver failure, cirrhosis");
+let list = CU.merge(G);
+assert(list.length === G.length + 1 && DP.search(list, "cirrhosis")[0].id === id && DP.search(list, "paracentesis").some((g) => g.id === id));
+const g = list[list.length - 1], copy = CU.planText(g, null);
+assert(copy.includes("(before antibiotics); send cell count") === false && copy.includes("before antibiotics; send cell count") && copy.includes(DP.BADGE));
+
+/* ticks: the bracketed words are kept, and a ";" in an item still unticks cleanly */
+const p = { admitDate: "2026-12-27", notes: [], pending: [], tasks: [], admission: { problems: [{ text: "Cirrhosis", status: "Active", plan: "" }] }, noteDraft: { text: "" } };
+const op = { g: { id, name: g.name, aliases: g.aliases, keepText: true }, kind: "therapy", item: d.sections[1].items[0] };
+assert.strictEqual(DP.setItem(p, Object.assign({ on: true }, op), "2026-12-27"), "added");
+assert.strictEqual(p.admission.problems[0].plan, "Diagnostic paracentesis, before antibiotics, send cell count");
+assert.strictEqual(DP.itemState(p, op.g, "therapy", op.item), "own");
+assert.strictEqual(DP.setItem(p, Object.assign({ on: false }, op), "2026-12-27"), "removed");
+assert.strictEqual(p.admission.problems[0].plan, "");
+
+/* built-in override: saved, flagged, searchable by the new and old name, reset; an unchanged save stores nothing */
+const cap = G.find((x) => x.id === "cap"), doc = CU.toDoc(cap);
+CU.saveOverride(cap, doc); assert.deepStrictEqual(CU.overrides(), {});
+doc.title = "My CAP plan"; doc.sections[0].items.push("Zebrafish check");
+CU.saveOverride(cap, doc);
+const e = CU.merge(G).find((x) => x.id === "cap");
+assert(e.edited && e.name === "My CAP plan" && e.aliases.includes(cap.name));
+assert(DP.search(CU.merge(G), "zebrafish")[0].id === "cap" && CU.planText(e, null).includes("- Zebrafish check") && CU.planText(e, null).includes("Edited locally"));
+assert(DP.match(CU.merge(G), [{ text: "CAP", source: "notebook" }]).some((m) => m.id === "cap"));
+
+/* backup round trip; rubbish is refused or dropped */
+const backup = CU.exportJson();
+CU.resetOverride("cap"); CU.removeCustom(id);
+assert(CU.merge(G).length === G.length && !CU.merge(G).some((x) => x.edited));
+assert(CU.applyImport(CU.readImport(backup)) && CU.merge(G).length === G.length + 1 && CU.overrides().cap.title === "My CAP plan");
+assert.strictEqual(CU.readImport("{}"), null);
+assert.strictEqual(CU.readImport("nope"), null);
+assert.deepStrictEqual(CU.readImport('{"app":"dxplan","overrides":{"__proto__":{"title":"x","sections":[]}},"custom":[{"id":"cap","doc":{"title":"x","sections":[]}}]}'), { overrides: {}, custom: [] });
+store[CU.CKEY] = "{bad"; assert.strictEqual(CU.custom().length, 0);
+console.log("ok: dx plan custom plans and edits");
