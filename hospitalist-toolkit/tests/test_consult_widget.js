@@ -99,4 +99,6 @@ ok("only (pager) falls back to the pager column", ph(["Name", "Specialty", "Page
 ok("HaH Regards line", W.hahMessage("male", "Ann Lee", "123").startsWith("Hey\n\nRegards to: Ann Lee (MRN: 123)\nDo you think he is"));
 ok("HaH blanks omitted", W.hahRegards("Ann", "") === "Regards to: Ann" && W.hahRegards(undefined, "123") === "Regards to: (MRN: 123)" && !/Regards|undefined/.test(W.hahMessage("", "", undefined)));
 ok("HaH Regards follows Patient / MRN", ["", "Regards to: A", ""].reduce((x, now) => ({ t: W.hahSetRegards(x.t, x.was, now), was: now }), { t: W.hahMessage("", "B"), was: "Regards to: B" }).t === W.hahMessage(""));
+const rep = W.describeSheets([{ name: "Specialists", rows: { 1: { A: "Name", F: "Phone Number" }, 2: { A: "Zed Person", F: "250-555-0000" } } }]);
+ok("sheet report: name, headers, rows, no data", /"Specialists": 2 rows, 1 contacts/.test(rep) && rep.includes("F: Phone Number") && !/Zed|0000/.test(rep));
 console.log(fail ? `\n${fail} FAILED` : "\nall passed"); process.exit(fail ? 1 : 0);

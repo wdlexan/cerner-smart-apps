@@ -151,6 +151,16 @@
     }
     return out;
   }
+  // what the reader saw in a workbook (tab names, header row, row count): headers only, never the data rows
+  const VERSION = "20261228d";
+  function describeSheets(sheets) {
+    return sheets.map((x) => {
+      const nums = Object.keys(x.rows).map(Number).sort((a, b) => a - b), vals = (n) => Object.values(x.rows[n]);
+      const hdr = nums.find((n) => vals(n).some((v) => v.length < 30 && /^\s*(full\s+)?((physician|specialist|doctor|patient)\s+)?(name|physician|specialist|consultant|doctor)s?\s*:?\s*$/i.test(v)));
+      const cols = hdr == null ? "no header row found" : Object.keys(x.rows[hdr]).map((c) => `${c}: ${x.rows[hdr][c]}`).join(" | ");
+      return `Sheet "${x.name || "(unnamed)"}": ${nums.length} rows, ${sheetContacts(x.rows).length} contacts read\n  Headers: ${cols}`;
+    }).join("\n");
+  }
   /* sheets = [{ name, rows }] -> the specialist list in a workbook, or [] when it is not one (then it is read as a patient list).
      A "Specialists" sheet wins; otherwise any contact-style sheet, unless the workbook has an MRN column anywhere. */
   function workbookContacts(sheets) {
@@ -292,7 +302,7 @@
       .map((o) => [o.valueString, o.valueCodeableConcept && (o.valueCodeableConcept.text || ((o.valueCodeableConcept.coding || [])[0] || {}).display), ...(o.note || []).map((n) => n.text), o.conclusion].filter(Boolean).join(" "))
       .filter((t) => t && !/no growth|negative|pending/i.test(t));
   }
-  window.ConsultWidget = { hahMessage, hahPronoun, hahRegards, hahSetRegards, sheetNames, setLabsLine, setGreeting, xlsxParts, workbookContacts, build, suggest, microText, summarizeLabs, labLine, shortName, PERTINENT, parseContacts, sheetContacts, smsLink, SERVICES, parseVcards, guessService, contactLine, readSheet, listPatients };
+  window.ConsultWidget = { describeSheets, hahMessage, hahPronoun, hahRegards, hahSetRegards, sheetNames, setLabsLine, setGreeting, xlsxParts, workbookContacts, build, suggest, microText, summarizeLabs, labLine, shortName, PERTINENT, parseContacts, sheetContacts, smsLink, SERVICES, parseVcards, guessService, contactLine, readSheet, listPatients };
   if (typeof document === "undefined") return;
 
   let pt = null, probs = [], labs = [], labsLoaded = false, micro = [], probsLoaded = false, chartSaved = null, lastOv = null;
@@ -346,7 +356,7 @@
       <div class="row"><label><span>Send to <span id="cw-whonote" class="muted"></span> <a href="#" id="cw-allsvc" style="color:#0b6bcb;font-size:11.5px"></a></span><select id="cw-who"></select></label><label style="max-width:150px">Cell<input id="cw-cell" inputmode="tel" placeholder="250-555-1234"></label></div>
       <div id="cw-ed" style="display:none;margin:4px 0"><div class="muted">One per line: <b>Name | Service | cell</b> – e.g. <code>Smith | Infectious diseases | 250-555-1234</code>. Or copy rows straight from an Excel list (Name, Specialty, Phone) and paste them here, or use ⬇ Import list file to open the .xlsx. Saved in this browser/phone only.</div>
         <textarea id="cw-list" style="min-height:90px" placeholder="Smith | Infectious diseases | 250-555-1234"></textarea>
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px"><span><button type="button" class="ghost" id="cw-imp">📇 From Contacts</button><input type="file" id="cw-vcf" accept=".vcf,text/vcard,text/x-vcard" multiple style="display:none"></span><button type="button" id="cw-save">Save list</button></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px"><span><button type="button" class="ghost" id="cw-imp">📇 From Contacts</button><input type="file" id="cw-vcf" accept=".vcf,text/vcard,text/x-vcard" multiple style="display:none"></span><span><button type="button" class="ghost" id="cw-clear" title="Erase the specialist list saved on this device (the Drive file is not touched)">🗑 Clear specialist list</button> <button type="button" id="cw-save">Save list</button></span></div>
         <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><button type="button" class="ghost" id="cw-exp">⬆ Export list</button><button type="button" class="ghost" id="cw-impf">⬇ Import list file</button><input type="file" id="cw-lf" accept=".txt,text/plain,.vcf,text/vcard,.xlsx,.csv,.tsv" style="display:none">
           <span class="muted" style="flex:1;min-width:180px">Move the list between phone and desktop: Export on one (email / AirDrop / OneDrive it to yourself), Import on the other. Your sign-off line goes with it.</span></div>
         <div class="muted" id="cw-impnote" style="margin-top:3px">On iPhone: Contacts → open the specialist → Share Contact → Save to Files, then tap 📇 From Contacts and pick the file. Check the service after importing.</div></div>
@@ -466,6 +476,8 @@
       $("cw-words").textContent = "Reading " + f.name + "…";
       try {
         const sheets = await readWorkbook(f);
+        const report = `${f.name} (widget ${VERSION})\n${describeSheets(sheets)}`;
+        console.log("[Excel list]\n" + report); alert(report);
         const docs = workbookContacts(sheets);
         if (docs.length) { replaceList(docs, f.name); return; }
         if (sheets.some((x) => /specialist/i.test(x.name))) { $("cw-words").textContent = "That Specialists sheet has no Name column with Specialty / Phone / Email beside it, so your list is unchanged."; return; }
@@ -495,7 +507,7 @@
       const all = contacts.map((c, i) => Object.assign({ i }, c));
       let list = q ? all.filter((c) => (c.name + " " + c.service + " " + c.cell).toLowerCase().includes(q)) : allSvc ? all : all.filter((c) => c.service === svc);
       let note = q ? `(${list.length} found)` : allSvc ? `(${list.length} found, all services)` : `(${svc})`;
-      if (!q && !allSvc && !list.length && contacts.length) { list = all; note = `(none saved for ${svc} – showing all)`; }
+      if (!q && !allSvc && !list.length && contacts.length) { list = all; note = `(no ${svc} specialist in your list – showing all ${all.length})`; }
       $("cw-whonote").textContent = contacts.length ? note : "";
       $("cw-allsvc").textContent = q || !contacts.length ? "" : allSvc ? "only this service" : "show all services";
       $("cw-who").innerHTML = `<option value="">${!contacts.length ? "– no list yet –" : list.length ? "– pick a specialist –" : "– no match –"}</option>` +
@@ -567,6 +579,13 @@
       const msg = `Specialist list replaced with ${list.length} from ${file}.${fromDrive ? "" : " Tap ☁ Save to Drive to overwrite the old synced list."}`;
       $("cw-words").textContent = msg; gNote(msg); $("cw-gsave").classList.toggle("ghost", !!fromDrive);
     };
+    // erase the list and the remembered Drive file on this device; the sign-off line, patient fields and the Drive file stay
+    $("cw-clear").onclick = () => {
+      if (!confirm("Erase the specialist list saved on this device?\n\nThe copy in Google Drive is not deleted: after importing your new file, tap Save to Drive to overwrite it.")) return;
+      ["consult-contacts", SP_ID, SP_MT, SP_AT].forEach((k) => { try { localStorage.removeItem(k); } catch (e) {} });
+      $("cw-list").value = ""; contacts = []; allSvc = false; chosen = null; resetRecipient(); synced(); $("cw-gsave").classList.add("ghost"); refresh();
+      $("cw-impnote").textContent = $("cw-words").textContent = "Specialist list cleared on this device.";
+    };
     $("cw-imp").onclick = async () => {
       if (navigator.contacts && navigator.contacts.select) {
         try { const r = await navigator.contacts.select(["name", "tel"], { multiple: true });
@@ -592,7 +611,8 @@
       const f = $("cw-lf").files[0]; $("cw-lf").value = ""; if (!f) return;
       if (/\.xlsx$/i.test(f.name)) { // Excel list, e.g. the ID contact sheet: Name | Specialty | Phone Number
         $("cw-impnote").textContent = "Reading " + f.name + "…";
-        try { const list = workbookContacts(await readWorkbook(f));
+        try { const sheets = await readWorkbook(f), list = workbookContacts(sheets);
+          console.log("[Import list file]\n" + f.name + " (widget " + VERSION + ")\n" + describeSheets(sheets));
           if (list.length) { replaceList(list, f.name); $("cw-impnote").textContent = $("cw-words").textContent; }
           else $("cw-impnote").textContent = "No specialists found in that file (Excel needs a Name column with Specialty / Phone / Email beside it), so your list is unchanged.";
         } catch (e) { $("cw-impnote").textContent = "Couldn't read that Excel file" + (window.JSZip ? "." : " (no internet to load the reader?)."); }
@@ -625,12 +645,14 @@
     const readyDrive = () => loadCore().then(() => gdLoad()).catch(() => {}); // loaded before the tap, so the sign-in popup is not blocked
     // already signed in on the Rounding notebook tab: reuse that token instead of asking again
     const adoptToken = () => { try { const w = document.querySelector('#frames iframe[data-k="round"]').contentWindow, t = w.eval("gdTok&&Date.now()<gdExp-60000?[gdTok,gdExp]:null"); if (t) { gdTok = t[0]; gdExp = t[1]; } } catch (e) {} };
+    // newest specialists.xlsx in the folder first, so a re-uploaded file is not hidden by the remembered one
     const findFile = async () => {
-      const id = ls(SP_ID);
-      if (id) { try { const f = await gdApi(`${API}/${encodeURIComponent(id)}?supportsAllDrives=true&fields=id,name,modifiedTime,trashed`); if (!f.trashed) return f; } catch (e) { if (e.status !== 404) throw e; } }
       const q = `name='${SP_NAME}' and '${GD_FOLDER}' in parents and trashed=false`;
       const j = await gdApi(`${API}?spaces=drive&supportsAllDrives=true&includeItemsFromAllDrives=true&orderBy=modifiedTime%20desc&fields=files(id,name,modifiedTime)&pageSize=1&q=${encodeURIComponent(q)}`);
-      return (j.files || [])[0] || null;
+      if ((j.files || [])[0]) return j.files[0];
+      const id = ls(SP_ID);
+      if (id) { try { const f = await gdApi(`${API}/${encodeURIComponent(id)}?supportsAllDrives=true&fields=id,name,modifiedTime,trashed`); if (!f.trashed) return f; } catch (e) { if (e.status !== 404) throw e; } }
+      return null;
     };
     const remember = (f) => { ls(SP_ID, f.id); ls(SP_MT, f.modifiedTime || ""); ls(SP_AT, new Date().toISOString()); };
     const saveDrive = async () => {
