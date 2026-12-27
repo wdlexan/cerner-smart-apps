@@ -105,6 +105,7 @@
         "- Diagnostic paracentesis for all new-onset ascites, GI bleed, fever, HE, shock, or worsening Cr/LFTs",
         "- Send ascitic fluid: cell count + diff, total protein, albumin (calc SAAG = serum albumin - ascitic albumin), Gram stain, bedside aerobic/anaerobic blood culture bottles BEFORE antibiotics",
         "- SBP (PMN >= 250/mm3): start IV cefotaxime 2 g q8h or ceftriaxone; repeat paracentesis at 48h if non-improving; consider secondary prophylaxis (norfloxacin or TMP-SMX)",
+        "- SBP: IV albumin 1.5 g/kg on day 1 and 1 g/kg on day 3, particularly with renal or significant liver dysfunction",
         "- Diuretics: sodium < 2000 mg/day; spironolactone + furosemide (100 mg : 40 mg ratio), adjust for K, Na, Cr",
         "- Large-volume paracentesis (> 5 L): give albumin 6-8 g per L removed",
         "- Refractory ascites: evaluate NSBB hypotension risk, consider TIPS / transplant referral",
