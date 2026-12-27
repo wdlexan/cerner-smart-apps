@@ -116,43 +116,60 @@
     const sig = String(o.sig || "").trim();
     return { text: `Hello Dr. ${o.dr || "___"},\n\nThis is Wayne, hospitalist. ${body}\n\nYour help is much appreciated.\n\nThanks,\nWayne${sig ? "\n" + sig : ""}`, words: words(body) + 4 };
   }
-  // Specialist list: one per line "Name | Service | cell". Kept in this browser only (localStorage), never in the public code.
+  // Specialist list: one per line "Name | Service | cell | pager" (the pager part is left off when there is none). Kept in this browser only (localStorage), never in the public code.
   // Also takes rows copied from Excel (tab-separated, e.g. "Choo, Kelsey<TAB>Pharmacy – Infectious Disease<TAB>250-204-2739 x6721"); a header row is skipped.
   const cleanName = (n) => { n = String(n || "").replace(/\s*\([^)]*\)?\s*$/, "").replace(/\(\s*dr\.?\s*\)/ig, "").replace(/^dr\.?\s+/i, "").replace(/\s+/g, " ").trim();
     const m = n.match(/^([^,]+),\s*(.+)$/); return m ? m[2] + " " + m[1] : n; }; // "Daniels, Shay-Anne (Dr)" -> "Shay-Anne Daniels"
+  const isNum = (v) => /\d{3}/.test(v || "") && !/@/.test(v);
   function parseContacts(txt) {
+    // rows copied or exported with their header row: the headers say which column is Cell and which is Pager
+    const tab = String(txt || "").split(/\r?\n/).filter((l) => !/^\s*#/.test(l) && l.trim()).map((l) => l.split("\t").map((x) => x.trim()));
+    if (tab.length && tab[0].length > 1 && tab[0].some((h) => /^name$/i.test(h)) && tab[0].some((h) => /pager|\b(cell|mobile|phone)/i.test(h)))
+      return sheetContacts(Object.fromEntries(tab.map((v, i) => [i + 1, Object.fromEntries(v.map((x, j) => [j, x]).filter((c) => c[1]))])));
     return String(txt || "").split(/\r?\n/).filter((l) => !/^\s*#/.test(l) && l.trim()).map((l) => (l.includes("|") ? l.split("|") : l.split("\t")).map((x) => x.trim()))
-      .filter((p) => p[0] && !/^name$/i.test(p[0])).map(([name, svc, cell]) => {
-      if (!cell && /\d{3}/.test(svc || "")) { cell = svc; svc = ""; }
-      const s = toService(svc);
-      return { name: cleanName(name), service: s, cell: String(cell || "").trim() };
+      .filter((p) => p[0] && !/^name$/i.test(p[0])).map(([name, svc, cell, pager]) => {
+      pager = isNum(pager) ? pager : "";
+      if (!cell && !pager && /\d{3}/.test(svc || "")) { cell = svc; svc = ""; }
+      return contact(name && cleanName(name), toService(svc), cell, pager);
     });
   }
   const toService = (t) => { t = String(t || "").replace(/\|/g, "/").trim(); return t ? SERVICES.find((x) => x.toLowerCase().startsWith(t.toLowerCase())) || guessService(t) || t : ""; };
   // Excel sheet (rows from readSheet) -> contacts: finds the header row with Name / Specialty (or Service) / Phone columns.
   // strict = an unnamed sheet: a header with patient columns (MRN, room, age ...) is a patient list, not specialists.
-  const PHONE_COLS = [/^\s*phone\s*(number|no\.?|#)\s*:?\s*$/i, /\b(cell|mobile)/i, /\b(phone|tel|telephone)\b|^\s*(phone|tel)/i, /\bpager/i];
+  // Cell column first, then "Phone Number", then any other phone column. A pager-only column is kept apart.
+  const PHONE_COLS = [/\b(cell|mobile)/i, /^\s*phone\s*(number|no\.?|#)\s*:?\s*$/i, /\b(phone|tel|telephone)\b|^\s*(phone|tel)/i];
+  const PAGER_COL = /\bpager/i, isPagerOnly = (h) => PAGER_COL.test(h) && !/\b(cell|mobile|phone|tel|telephone)\b/i.test(h);
   const MRN_COL = /\bmrn\b|medical record|\bphn\b/i, PATIENT_COL = /^\s*(room|bed|age|dob|date of birth|admi)/i;
-  // "(pager)" is a label, not part of the number; a cell left empty by it falls through to the next phone / pager column
+  // "(pager)" is a label, not part of the number; a number marked with it is a pager, not a cell
+  const PAGER_TAG = /\(\s*pager\s*\)/i;
   const cleanPhone = (v) => String(v || "").replace(/\(\s*pager\s*\)/ig, " ").replace(/\s+/g, " ").trim();
+  // one contact; a phone value marked "(pager)" moves to the pager field
+  function contact(name, service, cell, pager) {
+    let c = PAGER_TAG.test(cell || "") ? "" : cleanPhone(cell); const p = cleanPhone(pager) || (PAGER_TAG.test(cell || "") ? cleanPhone(cell) : "");
+    return { name, service, cell: c, pager: p };
+  }
   function sheetContacts(rows, strict) {
-    const out = [], nums = Object.keys(rows).map(Number).sort((a, b) => a - b); let hdr = null, cN, cS, cP;
+    const out = [], nums = Object.keys(rows).map(Number).sort((a, b) => a - b); let hdr = null, cN, cS, cP, cG;
     for (const n of nums) {
       const r = rows[n], col = (re) => Object.keys(r).find((c) => re.test(r[c]));
       if (!hdr) { // header = a short "Name" cell with a Specialty / Phone / Email column beside it (title rows above the table are skipped)
         const cN2 = col(/^\s*(full\s+)?(name|physician|specialist|consultant|doctor)s?\s*:?\s*$/i), cS2 = col(/^\s*(specialt|service|dept|department|division|discipline)/i),
-          cP2 = [...new Set(PHONE_COLS.flatMap((re) => Object.keys(r).filter((c) => !/e-?mail/i.test(r[c]) && re.test(r[c]))))], cE2 = col(/^\s*e-?mail/i);
-        if (cN2 && (cS2 || cP2.length || cE2)) {
+          phoneCols = Object.keys(r).filter((c) => !/e-?mail/i.test(r[c])), cE2 = col(/^\s*e-?mail/i),
+          cG2 = phoneCols.filter((c) => isPagerOnly(r[c])),
+          cP2 = [...new Set(PHONE_COLS.flatMap((re) => phoneCols.filter((c) => !cG2.includes(c) && re.test(r[c]))))];
+        if (cN2 && (cS2 || cP2.length || cG2.length || cE2)) {
           if (strict && (col(MRN_COL) || col(PATIENT_COL))) return [];
-          hdr = n; cN = cN2; cS = cS2; cP = cP2; } continue; }
-      const r2 = rows[n], svc = String((cS && r2[cS]) || "").trim(), cell = cP.map((c) => cleanPhone(r2[c])).find(Boolean) || "";
-      const name = cleanName(r2[cN] || (svc && cell ? svc : "")).replace(/\|/g, "/"); // an on-call line with no person keeps its service as the name
-      if (name) out.push({ name, service: toService(svc), cell });
+          hdr = n; cN = cN2; cS = cS2; cP = cP2; cG = cG2; } continue; }
+      const r2 = rows[n], svc = String((cS && r2[cS]) || "").trim();
+      const vals = cP.map((c) => String(r2[c] || "")), cell = vals.filter((v) => !PAGER_TAG.test(v)).map(cleanPhone).find(Boolean) || "";
+      const pager = cG.map((c) => cleanPhone(r2[c])).find(Boolean) || vals.filter((v) => PAGER_TAG.test(v)).map(cleanPhone).find(Boolean) || "";
+      const name = cleanName(r2[cN] || (svc && (cell || pager) ? svc : "")).replace(/\|/g, "/"); // an on-call line with no person keeps its service as the name
+      if (name) out.push({ name, service: toService(svc), cell, pager });
     }
     return out;
   }
   // what the reader saw in a workbook (tab names, header row, row count): headers only, never the data rows
-  const VERSION = "20261228d";
+  const VERSION = "20261228e";
   function describeSheets(sheets) {
     return sheets.map((x) => {
       const nums = Object.keys(x.rows).map(Number).sort((a, b) => a - b), vals = (n) => Object.values(x.rows[n]);
@@ -167,7 +184,7 @@
     const named = sheets.filter((x) => /specialist/i.test(x.name || ""));
     if (!named.length && sheets.some((x) => Object.values(x.rows).some((r) => Object.values(r).some((v) => v.length < 30 && MRN_COL.test(v))))) return [];
     const seen = new Set();
-    return (named.length ? named : sheets).flatMap((x) => sheetContacts(x.rows, !named.length)).filter((c) => { const k = [c.name, c.service, c.cell].join("|").toLowerCase(); return !seen.has(k) && !!seen.add(k); });
+    return (named.length ? named : sheets).flatMap((x) => sheetContacts(x.rows, !named.length)).filter((c) => { const k = [c.name, c.service, c.cell, c.pager].join("|").toLowerCase(); return !seen.has(k) && !!seen.add(k); });
   }
   const digits = (c) => { let d = String(c || "").split(/\s*(?:x|ext\.?|extension)\s*\d/i)[0].replace(/[^\d+]/g, ""); if (/^\d{10}$/.test(d)) d = "+1" + d; else if (/^1\d{10}$/.test(d)) d = "+" + d; return d; };
   // iPhone Messages wants sms:NUMBER&body=… ; Android wants ?body=
@@ -183,26 +200,40 @@
       const lines = card.split(/\r?\n/), get = (k) => lines.filter((l) => new RegExp("^(item\\d+\\.)?" + k + "[;:]", "i").test(l));
       const val = (l) => l.slice(l.indexOf(":") + 1).replace(/\\,/g, ",").replace(/\\;/g, ";").replace(/\\n/gi, " ").trim();
       const n = (get("N")[0] && val(get("N")[0]).split(";")) || [], fn = get("FN")[0] ? val(get("FN")[0]) : "";
-      const tels = get("TEL"); const tel = tels.find((l) => /cell|mobile|iphone/i.test(l.split(":")[0])) || tels[0];
+      const isPg = (l) => /pager/i.test(l.split(":")[0]), pg = get("TEL").find(isPg), tels = get("TEL").filter((l) => !isPg(l));
+      const tel = tels.find((l) => /cell|mobile|iphone/i.test(l.split(":")[0])) || tels[0];
       const extra = [...get("ORG"), ...get("TITLE"), ...get("NOTE")].map(val).join(" ") + " " + fn;
       const name = (n[0] || fn.replace(/^dr\.?\s+/i, "").split(/\s+/).pop() || "").trim();
-      if (name && tel) out.push({ name, service: guessService(extra), cell: val(tel) });
+      if (name && (tel || pg)) out.push({ name, service: guessService(extra), cell: tel ? val(tel) : "", pager: pg ? val(pg) : "" });
     });
     return out;
   }
-  const contactLine = (c) => [c.name, c.service || "", c.cell].join(" | ");
+  const contactLine = (c) => [c.name, c.service || "", c.cell || ""].concat(c.pager ? [c.pager] : []).join(" | ");
+  // add contacts to a list: an entry already there (same number, or same name with no number) is not doubled, and gets any number it was missing
+  function mergeContacts(have, list) {
+    const out = have.map((c) => Object.assign({}, c)), num = (v) => digits(v).slice(-10), nums = (c) => [num(c.cell), num(c.pager)].filter(Boolean);
+    let added = 0, filled = 0;
+    (list || []).forEach((c) => {
+      if (!c.name) return;
+      const same = (o) => o.name.toLowerCase() === c.name.toLowerCase(), shared = (o) => nums(o).some((n) => nums(c).includes(n));
+      const old = out.find((o) => same(o) && (shared(o) || !nums(c).length || !nums(o).length)) || out.find(shared);
+      if (!old) { out.push(c); added++; return; }
+      if (same(old)) ["cell", "pager"].forEach((k) => { if (!old[k] && c[k] && !nums(old).includes(num(c[k]))) { old[k] = c[k]; filled++; } });
+    });
+    return { list: out, added, filled };
+  }
   // Specialist list -> the parts of a one-sheet .xlsx (Name | Specialty | Phone), readable by sheetContacts()
   function xlsxParts(list) {
     const x = (t) => String(t == null ? "" : t).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-    const rows = [["Name", "Specialty", "Phone"]].concat((list || []).map((c) => [c.name, c.service, c.cell]));
-    const sheet = rows.map((r, i) => `<row r="${i + 1}">` + r.map((v, j) => (v ? `<c r="${"ABC"[j]}${i + 1}" t="inlineStr"><is><t xml:space="preserve">${x(v)}</t></is></c>` : "")).join("") + "</row>").join("");
+    const rows = [["Name", "Specialty", "Cell", "Pager"]].concat((list || []).map((c) => [c.name, c.service, c.cell, c.pager]));
+    const sheet = rows.map((r, i) => `<row r="${i + 1}">` + r.map((v, j) => (v ? `<c r="${"ABCD"[j]}${i + 1}" t="inlineStr"><is><t xml:space="preserve">${x(v)}</t></is></c>` : "")).join("") + "</row>").join("");
     const head = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>', pk = "http://schemas.openxmlformats.org/package/2006/", od = "http://schemas.openxmlformats.org/officeDocument/2006/relationships", sm = "application/vnd.openxmlformats-officedocument.spreadsheetml.";
     return {
       "[Content_Types].xml": `${head}<Types xmlns="${pk}content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${sm}sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="${sm}worksheet+xml"/></Types>`,
       "_rels/.rels": `${head}<Relationships xmlns="${pk}relationships"><Relationship Id="rId1" Type="${od}/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
       "xl/workbook.xml": `${head}<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="${od}"><sheets><sheet name="Specialists" sheetId="1" r:id="rId1"/></sheets></workbook>`,
       "xl/_rels/workbook.xml.rels": `${head}<Relationships xmlns="${pk}relationships"><Relationship Id="rId1" Type="${od}/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`,
-      "xl/worksheets/sheet1.xml": `${head}<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols><col min="1" max="3" width="30" customWidth="1"/></cols><sheetData>${sheet}</sheetData></worksheet>`
+      "xl/worksheets/sheet1.xml": `${head}<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols><col min="1" max="4" width="30" customWidth="1"/></cols><sheetData>${sheet}</sheetData></worksheet>`
     };
   }
 
@@ -302,7 +333,7 @@
       .map((o) => [o.valueString, o.valueCodeableConcept && (o.valueCodeableConcept.text || ((o.valueCodeableConcept.coding || [])[0] || {}).display), ...(o.note || []).map((n) => n.text), o.conclusion].filter(Boolean).join(" "))
       .filter((t) => t && !/no growth|negative|pending/i.test(t));
   }
-  window.ConsultWidget = { describeSheets, hahMessage, hahPronoun, hahRegards, hahSetRegards, sheetNames, setLabsLine, setGreeting, xlsxParts, workbookContacts, build, suggest, microText, summarizeLabs, labLine, shortName, PERTINENT, parseContacts, sheetContacts, smsLink, SERVICES, parseVcards, guessService, contactLine, readSheet, listPatients };
+  window.ConsultWidget = { describeSheets, hahMessage, hahPronoun, hahRegards, hahSetRegards, sheetNames, setLabsLine, setGreeting, xlsxParts, workbookContacts, build, suggest, microText, summarizeLabs, labLine, shortName, PERTINENT, parseContacts, sheetContacts, smsLink, mergeContacts, SERVICES, parseVcards, guessService, contactLine, readSheet, listPatients };
   if (typeof document === "undefined") return;
 
   let pt = null, probs = [], labs = [], labsLoaded = false, micro = [], probsLoaded = false, chartSaved = null, lastOv = null;
@@ -353,8 +384,8 @@
       <div id="cw-sug" style="display:none;margin:4px 0 8px;padding:6px 8px;border:1px solid #f0c36d;background:#fff8e6;border-radius:8px;color:#3d2e00"></div>
       <div class="muted">~50 words. Pick a specialist, then 💬 Text opens Messages with their number and this message filled in – you tap Send.</div>
       <div class="row"><label>Find a specialist<input id="cw-q" type="search" placeholder="type a name or service…" autocomplete="off"></label></div>
-      <div class="row"><label><span>Send to <span id="cw-whonote" class="muted"></span> <a href="#" id="cw-allsvc" style="color:#0b6bcb;font-size:11.5px"></a></span><select id="cw-who"></select></label><label style="max-width:150px">Cell<input id="cw-cell" inputmode="tel" placeholder="250-555-1234"></label></div>
-      <div id="cw-ed" style="display:none;margin:4px 0"><div class="muted">One per line: <b>Name | Service | cell</b> – e.g. <code>Smith | Infectious diseases | 250-555-1234</code>. Or copy rows straight from an Excel list (Name, Specialty, Phone) and paste them here, or use ⬇ Import list file to open the .xlsx. Saved in this browser/phone only.</div>
+      <div class="row"><label><span>Send to <span id="cw-whonote" class="muted"></span> <a href="#" id="cw-allsvc" style="color:#0b6bcb;font-size:11.5px"></a></span><select id="cw-who"></select></label><label style="max-width:125px;min-width:95px">Cell<input id="cw-cell" inputmode="tel" placeholder="250-555-1234"></label><label style="max-width:125px;min-width:95px">Pager<input id="cw-pager" inputmode="tel" placeholder="pager #"></label></div>
+      <div id="cw-ed" style="display:none;margin:4px 0"><div class="muted">One per line: <b>Name | Service | cell | pager</b> (pager optional) – e.g. <code>Smith | Infectious diseases | 250-555-1234 | 250-555-9999</code>. Or copy rows straight from an Excel list (Name, Specialty, Cell, Pager) and paste them here, or use ⬇ Import list file to open the .xlsx. Saved in this browser/phone only.</div>
         <textarea id="cw-list" style="min-height:90px" placeholder="Smith | Infectious diseases | 250-555-1234"></textarea>
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px"><span><button type="button" class="ghost" id="cw-imp">📇 From Contacts</button><input type="file" id="cw-vcf" accept=".vcf,text/vcard,text/x-vcard" multiple style="display:none"></span><span><button type="button" class="ghost" id="cw-clear" title="Erase the specialist list saved on this device (the Drive file is not touched)">🗑 Clear specialist list</button> <button type="button" id="cw-save">Save list</button></span></div>
         <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><button type="button" class="ghost" id="cw-exp">⬆ Export list</button><button type="button" class="ghost" id="cw-impf">⬇ Import list file</button><input type="file" id="cw-lf" accept=".txt,text/plain,.vcf,text/vcard,.xlsx,.csv,.tsv" style="display:none">
@@ -505,7 +536,7 @@
     const drawWho = (autoPick) => {
       const q = $("cw-q").value.trim().toLowerCase(), svc = $("cw-svc").value, keep = $("cw-who").value;
       const all = contacts.map((c, i) => Object.assign({ i }, c));
-      let list = q ? all.filter((c) => (c.name + " " + c.service + " " + c.cell).toLowerCase().includes(q)) : allSvc ? all : all.filter((c) => c.service === svc);
+      let list = q ? all.filter((c) => (c.name + " " + c.service + " " + c.cell + " " + c.pager).toLowerCase().includes(q)) : allSvc ? all : all.filter((c) => c.service === svc);
       let note = q ? `(${list.length} found)` : allSvc ? `(${list.length} found, all services)` : `(${svc})`;
       if (!q && !allSvc && !list.length && contacts.length) { list = all; note = `(no ${svc} specialist in your list – showing all ${all.length})`; }
       $("cw-whonote").textContent = contacts.length ? note : "";
@@ -518,17 +549,20 @@
     const loadContacts = () => { let t = ""; try { t = localStorage.getItem("consult-contacts") || ""; } catch (e) {} $("cw-list").value = t; contacts = parseContacts(t); drawWho(); };
     $("cw-q").addEventListener("input", () => drawWho(true));
     $("cw-allsvc").onclick = (e) => { e.preventDefault(); allSvc = !allSvc; drawWho(); };
-    let chosen = null; // the saved specialist now in Dr./Cell
+    let chosen = null; // the saved specialist now in Dr./Cell/Pager
+    const setNums = (cell, pager) => { $("cw-cell").value = cell || ""; $("cw-pager").value = pager || ""; };
+    // the number to use: Cell, or the Pager only when Cell is blank
+    const number = () => $("cw-cell").value.trim() || $("cw-pager").value.trim();
     $("cw-svc").addEventListener("change", () => {
       const c = chosen != null && contacts[chosen];
-      if (c && SERVICES.includes(c.service) && c.service !== $("cw-svc").value) { $("cw-dr").value = ""; $("cw-cell").value = ""; chosen = null; $("cw-who").value = ""; edited = false; refresh(); }
+      if (c && SERVICES.includes(c.service) && c.service !== $("cw-svc").value) { $("cw-dr").value = ""; setNums(); chosen = null; $("cw-who").value = ""; edited = false; refresh(); }
       drawWho();
     });
     $("cw-who").onchange = () => {
       const v = $("cw-who").value;
       if (v === "edit") { $("cw-ed").style.display = "block"; $("cw-who").value = ""; $("cw-list").focus(); return; }
       const c = contacts[+v]; if (!c || v === "") return;
-      $("cw-dr").value = c.name; $("cw-cell").value = c.cell; chosen = +v;
+      $("cw-dr").value = c.name; setNums(c.cell, c.pager); chosen = +v;
       if (SERVICES.includes(c.service) && c.service !== $("cw-svc").value) { $("cw-svc").value = c.service; picked = null; drawLabs(); }
       edited = false; refresh(); $("cw-q").value = ""; drawWho();
     };
@@ -538,7 +572,7 @@
       if (r.problem) $("cw-prob").value = r.problem; $("cw-hx").value = r.hx || ""; $("cw-why").value = r.why || ""; $("cw-labx").value = "";
     };
     // nothing from the last consult stays behind: Find a specialist, Send to, Cell and Dr. are cleared
-    const resetRecipient = () => { $("cw-q").value = ""; $("cw-who").value = ""; $("cw-cell").value = ""; $("cw-dr").value = ""; chosen = null; $("cw-qr").style.display = "none"; drawWho(); };
+    const resetRecipient = () => { $("cw-q").value = ""; $("cw-who").value = ""; setNums(); $("cw-dr").value = ""; chosen = null; $("cw-qr").style.display = "none"; drawWho(); };
     $("cw-svc").addEventListener("change", () => { if (curLink && mapSvc(curLink.svc) !== $("cw-svc").value) curLink = null; resetRecipient(); picked = null; if (curOv) applyOv(); drawLabs(); edited = false; refresh(); });
     $("cw-reset").onclick = () => {
       draft = false; hah = false; curLink = null; resetRecipient(); ["cw-prob", "cw-hx", "cw-why", "cw-labx"].forEach((id) => ($(id).value = "")); $("cw-xp").value = ""; picked = null; lastLogged = "";
@@ -551,11 +585,11 @@
       if (!curOv || !curOv.save) { if (!auto) $("cw-words").textContent = "Open the drawer from a Rounding notebook patient to log it."; return; }
       const msg = $("cw-msg").value, key = msg + "|" + $("cw-svc").value; if (auto && lastLogged === key) return;
       if (curLink && curLink.sync) {   // opened from a consult card: keep that card in step (consultant, time sent, number) instead of adding a second one
-        let r = null; try { r = curLink.sync({ service: $("cw-svc").value, dr: $("cw-dr").value.trim(), cell: $("cw-cell").value.trim(), text: msg }); } catch (e) {}
+        let r = null; try { r = curLink.sync({ service: $("cw-svc").value, dr: $("cw-dr").value.trim(), cell: number(), text: msg }); } catch (e) {}
         if (r && r.ok) { lastLogged = key; $("cw-words").textContent = "Consult card updated (consultant, time sent) in Patient Consults."; } else if (!auto) $("cw-words").textContent = "Could not update the consult card.";
         return;
       }
-      let r = null; try { r = curOv.save({ service: hah ? "Hospital at Home" : $("cw-svc").value, dr: $("cw-dr").value.trim(), cell: $("cw-cell").value.trim(), text: msg }); } catch (e) {}
+      let r = null; try { r = curOv.save({ service: hah ? "Hospital at Home" : $("cw-svc").value, dr: $("cw-dr").value.trim(), cell: number(), text: msg }); } catch (e) {}
       if (r && r.ok) { lastLogged = key; $("cw-words").textContent = `Saved to Patient Consults – ⏳ Awaiting ${r.service}${r.dup ? " (already saved)" : ""}.`; }
       else if (!auto) $("cw-words").textContent = "Could not save – is that patient still open in the Rounding notebook?";
     };
@@ -565,16 +599,16 @@
       $("cw-words").textContent = "HaH question ready – Copy, Save or Text. “Reset to template” brings back the usual message.";
     };
     const addImported = (list) => {
-      const key = (c) => digits(c.cell).slice(-10) || "n:" + c.name.toLowerCase();
-      const have = new Set(parseContacts($("cw-list").value).map(key));
-      const fresh = list.filter((c) => c.name && !have.has(key(c)) && (have.add(key(c)), true));
-      if (fresh.length) $("cw-list").value = ($("cw-list").value.trim() ? $("cw-list").value.trim() + "\n" : "") + fresh.map(contactLine).join("\n");
-      $("cw-impnote").textContent = list.length ? `Added ${fresh.length} (${list.length - fresh.length} already in the list). Fill in any missing service, then Save list.` : "No names found in that file (Excel needs a Name column; Specialty and Phone columns are used if present).";
+      const m = mergeContacts(parseContacts($("cw-list").value), list);
+      if (m.added || m.filled) $("cw-list").value = m.list.map(contactLine).join("\n");
+      $("cw-impnote").textContent = list.length ? `Added ${m.added} (${list.length - m.added} already in the list${m.filled ? `, ${m.filled} missing numbers filled in` : ""}). Fill in any missing service, then Save list.` : "No names found in that file (Excel needs a Name column; Specialty, Cell / Phone Number and Pager columns are used if present).";
     };
+    // a new import starts with no recipient: Dr., Cell and Pager are cleared
+    const newImport = (list) => { addImported(list); resetRecipient(); };
     // a specialist workbook picked with "Excel list…" or "Import list file" (or loaded from Drive) replaces the saved list; Drive is only written when Save to Drive is tapped
     const replaceList = (list, file, fromDrive) => {
       $("cw-list").value = list.map(contactLine).join("\n"); ls("consult-contacts", $("cw-list").value); contacts = parseContacts($("cw-list").value);
-      allSvc = true; chosen = null; resetRecipient();   // Find a specialist, Send to, Cell and Dr. start empty
+      allSvc = true; chosen = null; resetRecipient();   // Find a specialist, Send to, Cell, Pager and Dr. start empty
       const svc = defaultService(); if ($("cw-svc").value !== svc) { $("cw-svc").value = svc; $("cw-svc").dispatchEvent(new Event("change")); } else { edited = false; refresh(); }
       const msg = `Specialist list replaced with ${list.length} from ${file}.${fromDrive ? "" : " Tap ☁ Save to Drive to overwrite the old synced list."}`;
       $("cw-words").textContent = msg; gNote(msg); $("cw-gsave").classList.toggle("ghost", !!fromDrive);
@@ -589,13 +623,13 @@
     $("cw-imp").onclick = async () => {
       if (navigator.contacts && navigator.contacts.select) {
         try { const r = await navigator.contacts.select(["name", "tel"], { multiple: true });
-          addImported(r.filter((c) => (c.tel || [])[0]).map((c) => { const fn = ((c.name || [])[0] || "").trim(); return { name: fn.replace(/^dr\.?\s+/i, "").split(/\s+/).pop(), service: guessService(fn), cell: c.tel[0] }; })); return;
+          newImport(r.filter((c) => (c.tel || [])[0]).map((c) => { const fn = ((c.name || [])[0] || "").trim(); return { name: fn.replace(/^dr\.?\s+/i, "").split(/\s+/).pop(), service: guessService(fn), cell: c.tel[0], pager: "" }; })); edited = false; refresh(); return;
         } catch (e) {}
       }
       $("cw-vcf").click();
     };
     // export / import the whole list (plus the sign-off line) as a small text file
-    const exportText = () => ["# Hospitalist Toolkit – consult specialist list (Name | Service | cell)", "# sign-off: " + $("cw-sig").value.trim(),
+    const exportText = () => ["# Hospitalist Toolkit – consult specialist list (Name | Service | cell | pager)", "# sign-off: " + $("cw-sig").value.trim(),
       ...parseContacts($("cw-list").value).map(contactLine)].join("\n") + "\n";
     $("cw-exp").onclick = async () => {
       const name = "specialists.txt", text = exportText();
@@ -620,14 +654,14 @@
       }
       let t = ""; try { t = await f.text(); } catch (e) {}
       if (/\.csv$/i.test(f.name)) t = t.split(/\r?\n/).map((l) => (l.match(/("([^"]|"")*"|[^,]*)(,|$)/g) || []).map((c) => c.replace(/,$/, "").replace(/^"|"$/g, "").replace(/""/g, '"')).join("\t")).join("\n");
-      if (/BEGIN:VCARD/i.test(t)) { addImported(parseVcards(t)); return; }
+      if (/BEGIN:VCARD/i.test(t)) { newImport(parseVcards(t)); edited = false; refresh(); return; }
       const sig = (t.match(/^#\s*sign-off:\s*(.+)$/im) || [])[1];
       if (sig && !$("cw-sig").value.trim()) { $("cw-sig").value = sig.trim(); try { localStorage.setItem("consult-signoff", sig.trim()); } catch (e) {} }
       addImported(parseContacts(t));
-      try { localStorage.setItem("consult-contacts", $("cw-list").value); } catch (e) {} loadContacts(); refresh();
+      try { localStorage.setItem("consult-contacts", $("cw-list").value); } catch (e) {} loadContacts(); resetRecipient(); edited = false; refresh();
       $("cw-impnote").textContent = $("cw-impnote").textContent.replace(/ Fill in any missing service, then Save list\./, "") + " Saved on this device.";
     };
-    $("cw-vcf").onchange = async () => { let all = []; for (const f of $("cw-vcf").files) { try { all = all.concat(parseVcards(await f.text())); } catch (e) {} } $("cw-vcf").value = ""; addImported(all); };
+    $("cw-vcf").onchange = async () => { let all = []; for (const f of $("cw-vcf").files) { try { all = all.concat(parseVcards(await f.text())); } catch (e) {} } $("cw-vcf").value = ""; newImport(all); edited = false; refresh(); };
     $("cw-list").addEventListener("paste", (e) => {
       const t = (e.clipboardData && e.clipboardData.getData("text/plain")) || ""; if (!t.includes("\t")) return; // copied from Excel
       e.preventDefault(); addImported(parseContacts(t));
@@ -697,8 +731,8 @@
     loadContacts();
     $("cw-save").onclick = () => { try { localStorage.setItem("consult-contacts", $("cw-list").value); } catch (e) {} loadContacts(); $("cw-ed").style.display = "none"; };
     $("cw-text").onclick = () => {
-      const cell = $("cw-cell").value.trim();
-      if (!/\d{3}/.test(cell)) { $("cw-cell").focus(); $("cw-words").textContent = "Pick a specialist or type a cell number first."; return; }
+      const cell = number();
+      if (!/\d{3}/.test(cell)) { $("cw-cell").focus(); $("cw-words").textContent = "Pick a specialist or type a cell or pager number first."; return; }
       const msg = $("cw-msg").value; logConsult(true);
       if (PHONE || MAC) window.location.href = smsLink(cell, msg, IOS || MAC);
       else showQr(smsLink(cell, msg, true), smsLink(cell, msg, false));   // QR is scanned by the iPhone; the "this computer" link is for Windows Phone Link
@@ -753,7 +787,11 @@
       const sv = mapSvc(o.service); curLink = o.link || null;
       if (sv) { $("cw-svc").value = sv; resetRecipient(); picked = null; if (curOv && !$("cw-xp").value) applyOv(); }   // clears the last specialist's name / cell; the notebook patient's own data for this service
       if (o.patient) { const q = o.patient; if (q.name) $("cw-name").value = q.name; if (q.age != null && q.age !== "") $("cw-age").value = q.age; if (q.mrn) $("cw-mrn").value = q.mrn; if (q.sex) $("cw-sex").value = q.sex; $("cw-xp").value = ""; }
-      if (o.dr != null) $("cw-dr").value = o.dr; if (o.cell != null) $("cw-cell").value = o.cell;
+      if (o.dr != null) $("cw-dr").value = o.dr;
+      if (o.cell != null || o.pager != null) {   // a consult card stores one number: if it is a listed pager, show it under Pager
+        const n = digits(o.cell), isPager = n && !o.pager && !contacts.some((c) => digits(c.cell) === n) && contacts.some((c) => digits(c.pager) === n);
+        setNums(isPager ? "" : o.cell, isPager ? o.cell : o.pager);
+      }
       if (o.problem != null && String(o.problem).trim()) $("cw-prob").value = o.problem;
       if (o.hx != null && String(o.hx).trim()) $("cw-hx").value = o.hx;
       if (o.why != null) $("cw-why").value = sv === "Other" && o.service && !o.full ? o.service + ": " + o.why : o.why;
