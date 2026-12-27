@@ -1,4 +1,3436 @@
 {
   "version": 1,
-  "medications": {}
+  "medications": {
+    "acetaminophen": {
+      "name": "acetaminophen",
+      "brand": "Tylenol",
+      "aliases": [
+        "Tylenol",
+        "paracetamol"
+      ],
+      "indication": "Pain, fever",
+      "start": "650-975 mg q6h",
+      "titration": "Max 4 g/day",
+      "reducedStart": "Max 2-3 g/day if frail, liver disease or alcohol use",
+      "avoid": "Acute liver failure",
+      "preDose": "LFTs if risk; total daily dose from all products",
+      "sideEffects": "Hepatotoxicity",
+      "monitor": "Total daily dose",
+      "notes": "Check combination products",
+      "source": "Draft - verify"
+    },
+    "acyclovir": {
+      "name": "acyclovir",
+      "brand": "Zovirax",
+      "aliases": [
+        "Zovirax"
+      ],
+      "indication": "HSV encephalitis, zoster",
+      "start": "10 mg/kg IV q8h (encephalitis)",
+      "titration": "400-800 mg PO by indication",
+      "reducedStart": "Extend interval by CrCl; use ideal weight",
+      "avoid": "Dehydration (hydrate)",
+      "preDose": "SCr, volume",
+      "sideEffects": "Crystal nephropathy, neurotoxicity",
+      "monitor": "SCr, mental status",
+      "notes": "Give IV over 1 h with fluids",
+      "source": "Draft - verify"
+    },
+    "adenosine": {
+      "name": "adenosine",
+      "brand": "Adenocard",
+      "aliases": [
+        "Adenocard"
+      ],
+      "indication": "Regular SVT",
+      "start": "6 mg rapid IV push with flush",
+      "titration": "12 mg if no response",
+      "reducedStart": "3 mg via central line or heart transplant",
+      "avoid": "Heart block, pre-excited AF, severe asthma",
+      "preDose": "ECG running, pads on",
+      "sideEffects": "Flushing, chest pain, brief asystole",
+      "monitor": "Continuous ECG",
+      "notes": "Warn patient first",
+      "source": "Draft - verify"
+    },
+    "allopurinol": {
+      "name": "allopurinol",
+      "brand": "Zyloprim",
+      "aliases": [
+        "Zyloprim"
+      ],
+      "indication": "Gout prevention, tumour lysis",
+      "start": "50-100 mg daily",
+      "titration": "By 100 mg q2-5 wk to urate <360 umol/L",
+      "reducedStart": "50 mg daily if eGFR <30",
+      "avoid": "HLA-B*5801, prior hypersensitivity; with azathioprine unless dose cut",
+      "preDose": "SCr, urate, CBC",
+      "sideEffects": "Rash, SJS, DRESS",
+      "monitor": "SCr, urate, rash",
+      "notes": "Continue through a gout flare",
+      "source": "Draft - verify"
+    },
+    "alteplase": {
+      "name": "alteplase",
+      "brand": "Activase",
+      "aliases": [
+        "Activase",
+        "tPA"
+      ],
+      "indication": "Ischemic stroke; massive PE",
+      "start": "Stroke 0.9 mg/kg (max 90 mg), 10% bolus, rest over 60 min; PE 100 mg over 2 h",
+      "titration": "Fixed protocol",
+      "reducedStart": "Lower dose options in high-risk PE",
+      "avoid": "ICH, recent major surgery/trauma, active bleeding, BP >185/110 (stroke)",
+      "preDose": "Glucose, BP, CT head, anticoagulant history",
+      "sideEffects": "Bleeding, angioedema",
+      "monitor": "Neuro vitals, BP",
+      "notes": "Stroke team protocol",
+      "source": "Draft - verify"
+    },
+    "amiodarone": {
+      "name": "amiodarone",
+      "brand": "Cordarone",
+      "aliases": [
+        "Cordarone"
+      ],
+      "indication": "AF, VT/VF",
+      "start": "IV 150 mg over 10 min then 1 mg/min x6 h; PO 400 mg BID-TID",
+      "titration": "IV 0.5 mg/min x18 h; load total 6-10 g then 200 mg daily",
+      "reducedStart": "Lower load if elderly or bradycardic",
+      "avoid": "Severe sinus node disease, heart block without pacer",
+      "preDose": "ECG, TSH, LFTs, lytes, CXR",
+      "sideEffects": "Bradycardia, hypotension, thyroid, lung, liver toxicity",
+      "monitor": "ECG, HR, BP, TSH, LFTs",
+      "notes": "Raises warfarin and digoxin levels",
+      "source": "Draft - verify"
+    },
+    "amlodipine": {
+      "name": "amlodipine",
+      "brand": "Norvasc",
+      "aliases": [
+        "Norvasc",
+        "amlodipine besylate"
+      ],
+      "indication": "Hypertension, angina",
+      "start": "2.5-5 mg daily",
+      "titration": "To 10 mg after 1-2 wk",
+      "reducedStart": "2.5 mg if elderly or liver disease",
+      "avoid": "Severe aortic stenosis, shock",
+      "preDose": "BP",
+      "sideEffects": "Edema, flushing, headache",
+      "monitor": "BP, edema",
+      "notes": "Slow onset; not for acute BP control",
+      "source": "Draft - verify"
+    },
+    "amoxicillin": {
+      "name": "amoxicillin",
+      "brand": "Amoxil",
+      "aliases": [
+        "Amoxil"
+      ],
+      "indication": "CAP, strep, oral step-down",
+      "start": "500 mg-1 g PO TID",
+      "titration": "1 g TID for CAP",
+      "reducedStart": "500 mg BID if CrCl 10-30",
+      "avoid": "Penicillin anaphylaxis",
+      "preDose": "Allergy",
+      "sideEffects": "Diarrhea, rash",
+      "monitor": "Response",
+      "notes": "Well absorbed",
+      "source": "Draft - verify"
+    },
+    "amoxicillin clavulanate": {
+      "name": "amoxicillin-clavulanate",
+      "brand": "Clavulin",
+      "aliases": [
+        "Clavulin",
+        "amox-clav",
+        "Augmentin"
+      ],
+      "indication": "Aspiration, bites, sinus, step-down",
+      "start": "875/125 mg PO BID",
+      "titration": "TID for heavier infection",
+      "reducedStart": "500/125 mg BID if CrCl 10-30",
+      "avoid": "875 mg with CrCl <30; prior cholestasis",
+      "preDose": "SCr, LFTs",
+      "sideEffects": "Diarrhea, C. difficile, cholestasis",
+      "monitor": "GI tolerance",
+      "notes": "Give with food",
+      "source": "Draft - verify"
+    },
+    "ampicillin": {
+      "name": "ampicillin",
+      "indication": "Enterococcus, Listeria",
+      "start": "2 g IV q4-6h",
+      "titration": "q4h for CNS or endocarditis",
+      "reducedStart": "Extend interval if CrCl <50",
+      "avoid": "Penicillin anaphylaxis",
+      "preDose": "Allergy, SCr",
+      "sideEffects": "Rash, diarrhea",
+      "monitor": "SCr",
+      "notes": "Add for Listeria risk in meningitis",
+      "source": "Draft - verify"
+    },
+    "apixaban": {
+      "name": "apixaban",
+      "brand": "Eliquis",
+      "aliases": [
+        "Eliquis"
+      ],
+      "indication": "AF stroke prevention; VTE treatment/prophylaxis",
+      "start": "AF 5 mg BID; VTE 10 mg BID x7 d",
+      "titration": "VTE: 5 mg BID after 7 d; 2.5 mg BID for extended therapy",
+      "reducedStart": "AF 2.5 mg BID if 2 of: age >=80, wt <=60 kg, SCr >=133 umol/L",
+      "avoid": "Active bleeding, mechanical valve, significant liver disease, strong CYP3A4 + P-gp drugs",
+      "preDose": "CBC, SCr, weight; time of last anticoagulant",
+      "sideEffects": "Bleeding, anemia",
+      "monitor": "CBC, SCr, bleeding",
+      "notes": "Reversal per local protocol; time holds around procedures by renal function",
+      "source": "Draft - verify"
+    },
+    "argatroban": {
+      "name": "argatroban",
+      "indication": "Anticoagulation in HIT",
+      "start": "2 mcg/kg/min infusion",
+      "titration": "Titrate to aPTT 1.5-3x baseline",
+      "reducedStart": "0.5 mcg/kg/min if hepatic impairment or critically ill",
+      "avoid": "Active bleeding",
+      "preDose": "aPTT, LFTs, CBC",
+      "sideEffects": "Bleeding, hypotension",
+      "monitor": "aPTT 2 h after changes",
+      "notes": "Raises INR; follow protocol for warfarin transition",
+      "source": "Draft - verify"
+    },
+    "asa": {
+      "name": "asa",
+      "brand": "Aspirin",
+      "aliases": [
+        "Aspirin",
+        "acetylsalicylic acid",
+        "ASA EC"
+      ],
+      "indication": "ACS, stroke, vascular disease",
+      "start": "160 mg chewed load; then 81 mg daily",
+      "titration": "No titration",
+      "reducedStart": "None",
+      "avoid": "Active bleeding, ASA allergy",
+      "preDose": "CBC",
+      "sideEffects": "Bleeding, dyspepsia, bronchospasm",
+      "monitor": "CBC, bleeding",
+      "notes": "Consider PPI with other antithrombotics",
+      "source": "Draft - verify"
+    },
+    "atorvastatin": {
+      "name": "atorvastatin",
+      "brand": "Lipitor",
+      "aliases": [
+        "Lipitor",
+        "atorvastatin calcium"
+      ],
+      "indication": "ACS, stroke, CAD prevention",
+      "start": "40-80 mg daily in ACS/stroke",
+      "titration": "Lower if intolerance",
+      "reducedStart": "10-20 mg if frail or interacting drugs",
+      "avoid": "Active liver disease, pregnancy",
+      "preDose": "LFTs, CK if symptoms",
+      "sideEffects": "Myalgia, rhabdomyolysis, raised ALT",
+      "monitor": "CK if muscle pain",
+      "notes": "Hold with interacting antibiotics, daptomycin",
+      "source": "Draft - verify"
+    },
+    "atropine": {
+      "name": "atropine",
+      "indication": "Symptomatic bradycardia",
+      "start": "1 mg IV q3-5 min",
+      "titration": "Max 3 mg",
+      "reducedStart": "None",
+      "avoid": "Heart transplant (ineffective)",
+      "preDose": "ECG",
+      "sideEffects": "Tachycardia, retention, delirium",
+      "monitor": "HR, BP",
+      "notes": "Pace if no response",
+      "source": "Draft - verify"
+    },
+    "azithromycin": {
+      "name": "azithromycin",
+      "brand": "Zithromax",
+      "aliases": [
+        "Zithromax"
+      ],
+      "indication": "Atypical CAP, COPD exacerbation",
+      "start": "500 mg daily",
+      "titration": "500 mg x3 d, or 500 mg then 250 mg daily x4 d",
+      "reducedStart": "None",
+      "avoid": "QT prolongation, prior macrolide jaundice",
+      "preDose": "ECG, K, Mg",
+      "sideEffects": "QT prolongation, GI upset",
+      "monitor": "QTc if risk factors",
+      "notes": "Long tissue half-life",
+      "source": "Draft - verify"
+    },
+    "bisacodyl": {
+      "name": "bisacodyl",
+      "brand": "Dulcolax",
+      "aliases": [
+        "Dulcolax"
+      ],
+      "indication": "Constipation",
+      "start": "5-10 mg PO or 10 mg PR",
+      "titration": "Daily PRN",
+      "reducedStart": "None",
+      "avoid": "Obstruction, acute abdomen",
+      "preDose": "Bowel history",
+      "sideEffects": "Cramping",
+      "monitor": "Stools",
+      "notes": "PR acts within 1 h",
+      "source": "Draft - verify"
+    },
+    "bisoprolol": {
+      "name": "bisoprolol",
+      "brand": "Monocor",
+      "aliases": [
+        "Monocor",
+        "bisoprolol fumarate"
+      ],
+      "indication": "HFrEF, rate control, HTN",
+      "start": "1.25 mg daily (HF); 2.5-5 mg (AF/HTN)",
+      "titration": "Double q2 wk to 10 mg",
+      "reducedStart": "1.25 mg",
+      "avoid": "HR <60, SBP <90, heart block, decompensation",
+      "preDose": "HR, BP",
+      "sideEffects": "Bradycardia, hypotension, fatigue",
+      "monitor": "HR, BP, volume",
+      "notes": "More beta-1 selective; useful in COPD",
+      "source": "Draft - verify"
+    },
+    "budesonide formoterol": {
+      "name": "budesonide-formoterol",
+      "brand": "Symbicort",
+      "aliases": [
+        "Symbicort"
+      ],
+      "indication": "Asthma, COPD",
+      "start": "200/6 mcg 2 puffs BID",
+      "titration": "Asthma reliever and maintenance per action plan",
+      "reducedStart": "None",
+      "avoid": "Acute severe attack as sole therapy",
+      "preDose": "Technique",
+      "sideEffects": "Thrush, hoarseness, tremor",
+      "monitor": "Technique, symptoms",
+      "notes": "Rinse mouth after use",
+      "source": "Draft - verify"
+    },
+    "bumetanide": {
+      "name": "bumetanide",
+      "brand": "Burinex",
+      "aliases": [
+        "Burinex"
+      ],
+      "indication": "Volume overload",
+      "start": "0.5-1 mg PO/IV daily-BID",
+      "titration": "Double dose by response",
+      "reducedStart": "0.5 mg if frail",
+      "avoid": "Anuria, hypovolemia",
+      "preDose": "Lytes, SCr, weight",
+      "sideEffects": "Hypokalemia, AKI, myalgias at high dose",
+      "monitor": "Weight, ins/outs, lytes",
+      "notes": "About 1 mg = furosemide 40 mg",
+      "source": "Draft - verify"
+    },
+    "buprenorphine naloxone": {
+      "name": "buprenorphine-naloxone",
+      "brand": "Suboxone",
+      "aliases": [
+        "Suboxone",
+        "buprenorphine"
+      ],
+      "indication": "Opioid use disorder",
+      "start": "2-4 mg SL when in withdrawal (COWS >=12)",
+      "titration": "Repeat to 12-16 mg day 1",
+      "reducedStart": "Lower if liver disease",
+      "avoid": "Induction before withdrawal (precipitated withdrawal)",
+      "preDose": "COWS, last opioid use, LFTs",
+      "sideEffects": "Headache, constipation, precipitated withdrawal",
+      "monitor": "COWS, sedation",
+      "notes": "Continue home dose through admission",
+      "source": "Draft - verify"
+    },
+    "bupropion": {
+      "name": "bupropion",
+      "brand": "Wellbutrin XL, Zyban",
+      "aliases": [
+        "Wellbutrin XL",
+        "Zyban",
+        "bupropion XL",
+        "bupropion SR"
+      ],
+      "indication": "Depression, smoking cessation",
+      "start": "150 mg daily",
+      "titration": "150 mg BID or 300 mg XL",
+      "reducedStart": "150 mg daily or alternate days in renal/liver disease",
+      "avoid": "Seizure disorder, eating disorder, alcohol/benzo withdrawal, MAOI",
+      "preDose": "Seizure history",
+      "sideEffects": "Seizures, insomnia, HTN",
+      "monitor": "BP, mood",
+      "notes": "Lowers seizure threshold",
+      "source": "Draft - verify"
+    },
+    "calcitonin salmon": {
+      "name": "calcitonin salmon",
+      "brand": "Calcimar",
+      "aliases": [
+        "Calcimar",
+        "calcitonin"
+      ],
+      "indication": "Acute severe hypercalcemia",
+      "start": "4 units/kg SC/IM q12h",
+      "titration": "To 8 units/kg q6-12h",
+      "reducedStart": "None",
+      "avoid": "Salmon allergy",
+      "preDose": "Ca",
+      "sideEffects": "Flushing, nausea",
+      "monitor": "Ca",
+      "notes": "Tachyphylaxis after about 48 h",
+      "source": "Draft - verify"
+    },
+    "calcium gluconate": {
+      "name": "calcium gluconate",
+      "indication": "Hyperkalemia membrane stabilization; hypocalcemia",
+      "start": "1-2 g (10-20 mL of 10%) IV over 5-10 min",
+      "titration": "Repeat if ECG unchanged; infusion for hypocalcemia",
+      "reducedStart": "None",
+      "avoid": "Hypercalcemia",
+      "preDose": "ECG, Ca, albumin",
+      "sideEffects": "Bradycardia, extravasation injury",
+      "monitor": "ECG, ionized Ca",
+      "notes": "Does not lower K; care with digoxin",
+      "source": "Draft - verify"
+    },
+    "calcium polystyrene sulfonate": {
+      "name": "calcium polystyrene sulfonate",
+      "brand": "Resonium Calcium",
+      "aliases": [
+        "Resonium Calcium",
+        "calcium polystyrene sulfon"
+      ],
+      "indication": "Hyperkalemia",
+      "start": "15-30 g PO daily-QID",
+      "titration": "By K",
+      "reducedStart": "None",
+      "avoid": "Ileus, bowel obstruction, post-op bowel",
+      "preDose": "K, bowel function",
+      "sideEffects": "Constipation, bowel necrosis",
+      "monitor": "K, Ca, bowels",
+      "notes": "Slow onset; avoid with sorbitol",
+      "source": "Draft - verify"
+    },
+    "candesartan": {
+      "name": "candesartan",
+      "brand": "Atacand",
+      "aliases": [
+        "Atacand",
+        "candesartan cilexetil"
+      ],
+      "indication": "HFrEF, HTN",
+      "start": "4 mg daily (HF); 8 mg (HTN)",
+      "titration": "Double q2 wk to 32 mg",
+      "reducedStart": "4 mg",
+      "avoid": "Pregnancy, K >5.5, angioedema on ARB",
+      "preDose": "K, SCr, BP",
+      "sideEffects": "Hyperkalemia, AKI, hypotension",
+      "monitor": "K, SCr, BP",
+      "notes": "No cough",
+      "source": "Draft - verify"
+    },
+    "carbamazepine": {
+      "name": "carbamazepine",
+      "brand": "Tegretol",
+      "aliases": [
+        "Tegretol",
+        "carbamazepine CR"
+      ],
+      "indication": "Focal seizures, trigeminal neuralgia",
+      "start": "100-200 mg BID",
+      "titration": "Increase weekly by level",
+      "reducedStart": "100 mg BID",
+      "avoid": "AV block, marrow suppression; HLA-B*1502 risk",
+      "preDose": "CBC, Na, LFTs, ECG",
+      "sideEffects": "Hyponatremia, rash/SJS, cytopenias",
+      "monitor": "Na, CBC, levels",
+      "notes": "Strong enzyme inducer",
+      "source": "Draft - verify"
+    },
+    "carvedilol": {
+      "name": "carvedilol",
+      "brand": "Coreg",
+      "aliases": [
+        "Coreg"
+      ],
+      "indication": "HFrEF, post MI, HTN",
+      "start": "3.125 mg BID",
+      "titration": "Double q2 wk to 25 mg BID",
+      "reducedStart": "3.125 mg BID",
+      "avoid": "Severe liver disease, asthma, shock, heart block",
+      "preDose": "HR, BP",
+      "sideEffects": "Orthostasis, bradycardia",
+      "monitor": "HR, BP, weight",
+      "notes": "Give with food",
+      "source": "Draft - verify"
+    },
+    "caspofungin": {
+      "name": "caspofungin",
+      "brand": "Cancidas",
+      "aliases": [
+        "Cancidas"
+      ],
+      "indication": "Invasive candidiasis/aspergillus",
+      "start": "70 mg load then 50 mg daily",
+      "titration": "70 mg with enzyme inducers",
+      "reducedStart": "35 mg daily in moderate liver disease",
+      "avoid": "Echinocandin hypersensitivity",
+      "preDose": "LFTs",
+      "sideEffects": "Raised LFTs, histamine reaction",
+      "monitor": "LFTs",
+      "notes": "No renal adjustment",
+      "source": "Draft - verify"
+    },
+    "cefazolin": {
+      "name": "cefazolin",
+      "brand": "Ancef",
+      "aliases": [
+        "Ancef"
+      ],
+      "indication": "Cellulitis, MSSA, surgical prophylaxis",
+      "start": "2 g IV q8h",
+      "titration": "2 g q6h for severe MSSA",
+      "reducedStart": "Extend interval if CrCl <35",
+      "avoid": "Severe cephalosporin reaction",
+      "preDose": "Cultures, allergy, SCr",
+      "sideEffects": "Diarrhea, rash",
+      "monitor": "SCr, CBC weekly",
+      "notes": "Dialysis dosing after HD possible",
+      "source": "Draft - verify"
+    },
+    "cefepime": {
+      "name": "cefepime",
+      "brand": "Maxipime",
+      "aliases": [
+        "Maxipime"
+      ],
+      "indication": "Pseudomonas, febrile neutropenia, HAP",
+      "start": "2 g IV q8-12h",
+      "titration": "q8h for neutropenia or CNS",
+      "reducedStart": "Reduce by CrCl",
+      "avoid": "Severe cephalosporin reaction",
+      "preDose": "Cultures, SCr",
+      "sideEffects": "Neurotoxicity, C. difficile",
+      "monitor": "Mental status, SCr",
+      "notes": "Encephalopathy and nonconvulsive status with AKI",
+      "source": "Draft - verify"
+    },
+    "ceftazidime": {
+      "name": "ceftazidime",
+      "brand": "Fortaz",
+      "aliases": [
+        "Fortaz"
+      ],
+      "indication": "Pseudomonas coverage",
+      "start": "1-2 g IV q8h",
+      "titration": "2 g q8h for severe",
+      "reducedStart": "Reduce by CrCl",
+      "avoid": "Severe cephalosporin reaction",
+      "preDose": "Cultures, SCr",
+      "sideEffects": "Neurotoxicity, diarrhea",
+      "monitor": "SCr, mental status",
+      "notes": "Poor Gram-positive cover",
+      "source": "Draft - verify"
+    },
+    "ceftriaxone": {
+      "name": "ceftriaxone",
+      "brand": "Rocephin",
+      "aliases": [
+        "Rocephin"
+      ],
+      "indication": "CAP, UTI, SBP, meningitis",
+      "start": "1-2 g IV q24h",
+      "titration": "2 g q12h for meningitis",
+      "reducedStart": "No renal adjustment",
+      "avoid": "Severe cephalosporin reaction; neonates with calcium",
+      "preDose": "Cultures, allergy",
+      "sideEffects": "Diarrhea, C. difficile, biliary sludge",
+      "monitor": "Clinical response, CBC",
+      "notes": "No Pseudomonas or Enterococcus cover",
+      "source": "Draft - verify"
+    },
+    "celecoxib": {
+      "name": "celecoxib",
+      "brand": "Celebrex",
+      "aliases": [
+        "Celebrex"
+      ],
+      "indication": "Pain, arthritis",
+      "start": "100 mg daily-BID",
+      "titration": "200 mg BID short term",
+      "reducedStart": "100 mg daily if elderly or liver disease",
+      "avoid": "Sulfonamide allergy (label), CrCl <30, HF, recent CABG",
+      "preDose": "SCr",
+      "sideEffects": "AKI, CV events, edema",
+      "monitor": "SCr, BP",
+      "notes": "Less GI bleeding than nonselective NSAIDs",
+      "source": "Draft - verify"
+    },
+    "cephalexin": {
+      "name": "cephalexin",
+      "brand": "Keflex",
+      "aliases": [
+        "Keflex"
+      ],
+      "indication": "Cellulitis, UTI",
+      "start": "500 mg PO QID",
+      "titration": "1 g QID for heavier infection",
+      "reducedStart": "500 mg BID-TID if CrCl <30",
+      "avoid": "Severe cephalosporin reaction",
+      "preDose": "Allergy",
+      "sideEffects": "Diarrhea, rash",
+      "monitor": "Response",
+      "notes": "Common IV to PO step-down",
+      "source": "Draft - verify"
+    },
+    "chlorthalidone": {
+      "name": "chlorthalidone",
+      "indication": "Hypertension",
+      "start": "12.5 mg daily",
+      "titration": "25 mg daily",
+      "reducedStart": "12.5 mg alternate days if frail",
+      "avoid": "Hyponatremia, anuria",
+      "preDose": "Na, K, SCr",
+      "sideEffects": "Hyponatremia, hypokalemia, gout",
+      "monitor": "Na, K, SCr",
+      "notes": "Long acting",
+      "source": "Draft - verify"
+    },
+    "ciprofloxacin": {
+      "name": "ciprofloxacin",
+      "brand": "Cipro",
+      "aliases": [
+        "Cipro"
+      ],
+      "indication": "UTI, Pseudomonas, intra-abdominal",
+      "start": "500-750 mg PO BID; IV 400 mg q12h",
+      "titration": "IV q8h for Pseudomonas",
+      "reducedStart": "Daily-BID reduced dose by CrCl",
+      "avoid": "Tizanidine, myasthenia, QT risk",
+      "preDose": "ECG, SCr",
+      "sideEffects": "Tendinopathy, delirium, QT",
+      "monitor": "SCr, glucose",
+      "notes": "Weak pneumococcal cover; chelates with minerals",
+      "source": "Draft - verify"
+    },
+    "citalopram": {
+      "name": "citalopram",
+      "brand": "Celexa",
+      "aliases": [
+        "Celexa"
+      ],
+      "indication": "Depression",
+      "start": "10-20 mg daily",
+      "titration": "Max 40 mg",
+      "reducedStart": "10 mg; max 20 mg if >=65 y or liver disease",
+      "avoid": "QT prolongation, MAOI",
+      "preDose": "ECG, K, Na",
+      "sideEffects": "QT, hyponatremia",
+      "monitor": "QTc, Na",
+      "notes": "Dose limit is for QT",
+      "source": "Draft - verify"
+    },
+    "clindamycin": {
+      "name": "clindamycin",
+      "brand": "Dalacin C",
+      "aliases": [
+        "Dalacin C"
+      ],
+      "indication": "SSTI, toxin suppression in necrotizing infection",
+      "start": "600 mg IV q8h; 300 mg PO QID",
+      "titration": "900 mg q8h for necrotizing",
+      "reducedStart": "No renal adjustment",
+      "avoid": "Prior C. difficile (relative)",
+      "preDose": "Susceptibility (D-test)",
+      "sideEffects": "C. difficile, diarrhea, rash",
+      "monitor": "Stool frequency",
+      "notes": "Full oral absorption",
+      "source": "Draft - verify"
+    },
+    "clopidogrel": {
+      "name": "clopidogrel",
+      "brand": "Plavix",
+      "aliases": [
+        "Plavix"
+      ],
+      "indication": "ACS, PCI, stroke",
+      "start": "300-600 mg load then 75 mg daily",
+      "titration": "No titration",
+      "reducedStart": "No load if high bleeding risk and no ACS",
+      "avoid": "Active bleeding",
+      "preDose": "CBC",
+      "sideEffects": "Bleeding, rare TTP",
+      "monitor": "CBC",
+      "notes": "Stroke DAPT usually short course",
+      "source": "Draft - verify"
+    },
+    "cloxacillin": {
+      "name": "cloxacillin",
+      "indication": "MSSA bacteremia, endocarditis",
+      "start": "2 g IV q4h",
+      "titration": "500 mg-1 g PO QID for minor SSTI",
+      "reducedStart": "No renal adjustment",
+      "avoid": "Penicillin anaphylaxis",
+      "preDose": "Cultures, LFTs",
+      "sideEffects": "Phlebitis, hepatitis, interstitial nephritis",
+      "monitor": "LFTs, SCr, CBC",
+      "notes": "Cefazolin is common alternative",
+      "source": "Draft - verify"
+    },
+    "co trimoxazole": {
+      "name": "co-trimoxazole",
+      "brand": "Septra, Bactrim",
+      "aliases": [
+        "Septra",
+        "Bactrim",
+        "cotrimoxazole",
+        "sulfamethoxazole-trimethoprim",
+        "TMP-SMX"
+      ],
+      "indication": "UTI, MRSA skin, PJP",
+      "start": "1 DS tab BID",
+      "titration": "PJP 15-20 mg/kg/day TMP divided q6-8h",
+      "reducedStart": "Half dose if CrCl 15-30",
+      "avoid": "Sulfa reaction, CrCl <15, term pregnancy",
+      "preDose": "K, SCr, CBC",
+      "sideEffects": "Hyperkalemia, AKI, rash, cytopenias",
+      "monitor": "K, SCr, CBC",
+      "notes": "Raises warfarin effect",
+      "source": "Draft - verify"
+    },
+    "colchicine": {
+      "name": "colchicine",
+      "indication": "Gout flare, pericarditis",
+      "start": "0.6 mg daily-BID",
+      "titration": "Gout: 1.2 mg then 0.6 mg 1 h later, then daily-BID",
+      "reducedStart": "0.3 mg daily if CrCl <30 or elderly",
+      "avoid": "Strong CYP3A4/P-gp inhibitor with renal or liver disease",
+      "preDose": "SCr, CBC, interaction check",
+      "sideEffects": "Diarrhea, myopathy, cytopenias",
+      "monitor": "GI symptoms, CK, SCr",
+      "notes": "Stop with diarrhea",
+      "source": "Draft - verify"
+    },
+    "cyanocobalamin": {
+      "name": "cyanocobalamin",
+      "brand": "Vitamin B12",
+      "aliases": [
+        "Vitamin B12"
+      ],
+      "indication": "B12 deficiency",
+      "start": "1,000 mcg IM daily or PO 1,000-2,000 mcg",
+      "titration": "Weekly then monthly IM",
+      "reducedStart": "None",
+      "avoid": "Hypersensitivity",
+      "preDose": "B12, CBC",
+      "sideEffects": "Hypokalemia early in treatment",
+      "monitor": "CBC, K",
+      "notes": "Treat before or with folate",
+      "source": "Draft - verify"
+    },
+    "dabigatran": {
+      "name": "dabigatran",
+      "brand": "Pradaxa",
+      "aliases": [
+        "Pradaxa",
+        "dabigatran etexilate"
+      ],
+      "indication": "AF; VTE after 5-10 d parenteral therapy",
+      "start": "150 mg BID",
+      "titration": "No titration",
+      "reducedStart": "110 mg BID if age >=80 or high bleeding risk",
+      "avoid": "CrCl <30, mechanical valve",
+      "preDose": "CBC, SCr",
+      "sideEffects": "Bleeding, dyspepsia",
+      "monitor": "CBC, SCr",
+      "notes": "Do not open capsules; reversal idarucizumab",
+      "source": "Draft - verify"
+    },
+    "dalteparin": {
+      "name": "dalteparin",
+      "brand": "Fragmin",
+      "aliases": [
+        "Fragmin"
+      ],
+      "indication": "VTE prophylaxis/treatment",
+      "start": "Prophylaxis 5,000 units SC daily; treatment 200 units/kg daily",
+      "titration": "Anti-Xa in special populations",
+      "reducedStart": "Severe renal impairment: monitor anti-Xa or use UFH",
+      "avoid": "Active bleeding, HIT",
+      "preDose": "CBC, SCr, weight",
+      "sideEffects": "Bleeding, HIT, hyperkalemia",
+      "monitor": "Platelets, SCr",
+      "notes": "Check neuraxial timing",
+      "source": "Draft - verify"
+    },
+    "dapagliflozin": {
+      "name": "dapagliflozin",
+      "brand": "Forxiga",
+      "aliases": [
+        "Forxiga"
+      ],
+      "indication": "HFrEF/HFpEF, CKD, T2DM",
+      "start": "10 mg daily",
+      "titration": "No titration for HF/CKD",
+      "reducedStart": "5 mg in severe liver disease",
+      "avoid": "Type 1 DM, DKA history, eGFR <25 (new start), NPO",
+      "preDose": "Glucose, SCr, volume",
+      "sideEffects": "Genital infections, volume depletion, euglycemic DKA",
+      "monitor": "Glucose, ketones if unwell, SCr",
+      "notes": "Hold on sick days and before surgery",
+      "source": "Draft - verify"
+    },
+    "daptomycin": {
+      "name": "daptomycin",
+      "brand": "Cubicin",
+      "aliases": [
+        "Cubicin"
+      ],
+      "indication": "MRSA/VRE bacteremia, skin infection",
+      "start": "6 mg/kg IV daily (skin 4 mg/kg)",
+      "titration": "8-12 mg/kg for bacteremia or VRE",
+      "reducedStart": "q48h if CrCl <30",
+      "avoid": "Pneumonia (inactivated by surfactant)",
+      "preDose": "CK, SCr",
+      "sideEffects": "Myopathy, eosinophilic pneumonia",
+      "monitor": "CK weekly",
+      "notes": "Consider holding statin",
+      "source": "Draft - verify"
+    },
+    "darbepoetin": {
+      "name": "darbepoetin",
+      "brand": "Aranesp",
+      "aliases": [
+        "Aranesp",
+        "darbepoetin alfa"
+      ],
+      "indication": "CKD anemia",
+      "start": "0.45 mcg/kg weekly or q2 wk",
+      "titration": "Adjust q4 wk; Hb target about 100-110",
+      "reducedStart": "Specialist directed",
+      "avoid": "Uncontrolled HTN, active cancer (caution), recent stroke",
+      "preDose": "Hb, iron, BP",
+      "sideEffects": "HTN, thrombosis, stroke",
+      "monitor": "Hb, BP",
+      "notes": "Replete iron first",
+      "source": "Draft - verify"
+    },
+    "dexamethasone": {
+      "name": "dexamethasone",
+      "brand": "Decadron",
+      "aliases": [
+        "Decadron"
+      ],
+      "indication": "Cerebral edema, COVID, nausea",
+      "start": "COVID 6 mg daily; edema 4-10 mg",
+      "titration": "Taper by indication",
+      "reducedStart": "None",
+      "avoid": "Untreated infection (relative)",
+      "preDose": "Glucose",
+      "sideEffects": "Hyperglycemia, insomnia, delirium",
+      "monitor": "Glucose",
+      "notes": "Long acting; no mineralocorticoid effect",
+      "source": "Draft - verify"
+    },
+    "dextrose": {
+      "name": "dextrose",
+      "brand": "D50W",
+      "aliases": [
+        "D50W"
+      ],
+      "indication": "Hypoglycemia; with insulin for hyperkalemia",
+      "start": "25 g (50 mL D50) IV",
+      "titration": "Repeat q10-15 min; D10 infusion if recurrent",
+      "reducedStart": "None",
+      "avoid": "Peripheral extravasation risk",
+      "preDose": "Glucose",
+      "sideEffects": "Hyperglycemia, phlebitis",
+      "monitor": "Glucose q15 min",
+      "notes": "Thiamine first if deficiency risk",
+      "source": "Draft - verify"
+    },
+    "diazepam": {
+      "name": "diazepam",
+      "brand": "Valium",
+      "aliases": [
+        "Valium"
+      ],
+      "indication": "Alcohol withdrawal, seizures",
+      "start": "10-20 mg PO q1-2h by CIWA",
+      "titration": "Stop loading when settled",
+      "reducedStart": "2-5 mg if elderly; prefer lorazepam",
+      "avoid": "Severe liver disease, respiratory failure",
+      "preDose": "LFTs, CIWA",
+      "sideEffects": "Prolonged sedation, falls",
+      "monitor": "Sedation, RR, CIWA",
+      "notes": "Long half-life; poor IM absorption",
+      "source": "Draft - verify"
+    },
+    "digoxin": {
+      "name": "digoxin",
+      "brand": "Toloxin",
+      "aliases": [
+        "Toloxin",
+        "Lanoxin"
+      ],
+      "indication": "AF rate control; HFrEF",
+      "start": "Load 0.5 mg IV then 0.25 mg q6h x2; maintenance 0.0625-0.125 mg daily",
+      "titration": "Adjust by level and HR",
+      "reducedStart": "Smaller load and 0.0625 mg daily or alternate days if CKD or elderly",
+      "avoid": "Heart block, pre-excited AF, VT",
+      "preDose": "K, Mg, SCr, HR",
+      "sideEffects": "Arrhythmia, nausea, confusion, visual change",
+      "monitor": "Level >=6 h post dose, K, SCr",
+      "notes": "HF target level about 0.6-1.2 nmol/L",
+      "source": "Draft - verify"
+    },
+    "diltiazem": {
+      "name": "diltiazem",
+      "brand": "Cardizem, Tiazac",
+      "aliases": [
+        "Cardizem",
+        "Tiazac",
+        "diltiazem CD"
+      ],
+      "indication": "AF rate control, angina, HTN",
+      "start": "IV 0.25 mg/kg over 2 min; PO 30 mg q6h",
+      "titration": "IV infusion 5-15 mg/h; convert to CD 120-360 mg daily",
+      "reducedStart": "Lower dose if elderly or liver disease",
+      "avoid": "HFrEF, heart block, pre-excited AF, SBP <90",
+      "preDose": "HR, BP, ECG, EF",
+      "sideEffects": "Hypotension, bradycardia, edema",
+      "monitor": "HR, BP, ECG",
+      "notes": "CYP3A4 interactions",
+      "source": "Draft - verify"
+    },
+    "dimenhydrinate": {
+      "name": "dimenhydrinate",
+      "brand": "Gravol",
+      "aliases": [
+        "Gravol"
+      ],
+      "indication": "Nausea, vertigo",
+      "start": "25-50 mg PO/IV q4-6h PRN",
+      "titration": "Lowest effective dose",
+      "reducedStart": "12.5-25 mg if needed",
+      "avoid": "Elderly, delirium, glaucoma, retention",
+      "preDose": "Mental status",
+      "sideEffects": "Sedation, delirium, retention",
+      "monitor": "Sedation",
+      "notes": "Avoid in older adults",
+      "source": "Draft - verify"
+    },
+    "diphenhydramine": {
+      "name": "diphenhydramine",
+      "brand": "Benadryl",
+      "aliases": [
+        "Benadryl"
+      ],
+      "indication": "Allergic symptoms",
+      "start": "25-50 mg PO/IV q6h PRN",
+      "titration": "Lowest dose",
+      "reducedStart": "25 mg",
+      "avoid": "Elderly, delirium, retention, glaucoma",
+      "preDose": "Mental status",
+      "sideEffects": "Sedation, delirium, retention",
+      "monitor": "Sedation",
+      "notes": "Not a substitute for epinephrine",
+      "source": "Draft - verify"
+    },
+    "domperidone": {
+      "name": "domperidone",
+      "brand": "Motilium",
+      "aliases": [
+        "Motilium"
+      ],
+      "indication": "Gastroparesis, nausea in Parkinson disease",
+      "start": "10 mg TID before meals",
+      "titration": "Max 30 mg/day",
+      "reducedStart": "10 mg daily-BID in renal impairment",
+      "avoid": "QT prolongation, strong CYP3A4 inhibitors, liver disease",
+      "preDose": "ECG, K, Mg",
+      "sideEffects": "QT, arrhythmia",
+      "monitor": "QTc",
+      "notes": "Lowest dose, shortest time",
+      "source": "Draft - verify"
+    },
+    "donepezil": {
+      "name": "donepezil",
+      "brand": "Aricept",
+      "aliases": [
+        "Aricept"
+      ],
+      "indication": "Alzheimer dementia",
+      "start": "5 mg daily",
+      "titration": "10 mg after 4-6 wk",
+      "reducedStart": "5 mg if low weight",
+      "avoid": "Bradycardia, heart block, syncope",
+      "preDose": "HR, ECG",
+      "sideEffects": "Nausea, diarrhea, bradycardia",
+      "monitor": "HR, falls",
+      "notes": "Hold if syncope",
+      "source": "Draft - verify"
+    },
+    "doxycycline": {
+      "name": "doxycycline",
+      "brand": "Vibramycin",
+      "aliases": [
+        "Vibramycin",
+        "doxycycline hyclate"
+      ],
+      "indication": "CAP, MRSA skin, tick illness",
+      "start": "100 mg PO BID",
+      "titration": "200 mg load for severe",
+      "reducedStart": "None",
+      "avoid": "Pregnancy",
+      "preDose": "Allergy",
+      "sideEffects": "Esophagitis, photosensitivity",
+      "monitor": "GI tolerance",
+      "notes": "Separate from Ca, Mg, iron; sit upright",
+      "source": "Draft - verify"
+    },
+    "duloxetine": {
+      "name": "duloxetine",
+      "brand": "Cymbalta",
+      "aliases": [
+        "Cymbalta"
+      ],
+      "indication": "Depression, neuropathic pain",
+      "start": "30 mg daily",
+      "titration": "60 mg daily",
+      "reducedStart": "30 mg if elderly",
+      "avoid": "CrCl <30, liver disease, MAOI",
+      "preDose": "LFTs, SCr",
+      "sideEffects": "Nausea, hyponatremia, liver injury",
+      "monitor": "BP, Na",
+      "notes": "Do not open capsules",
+      "source": "Draft - verify"
+    },
+    "edoxaban": {
+      "name": "edoxaban",
+      "brand": "Lixiana",
+      "aliases": [
+        "Lixiana"
+      ],
+      "indication": "AF; VTE after 5-10 d parenteral therapy",
+      "start": "60 mg daily",
+      "titration": "No titration",
+      "reducedStart": "30 mg daily if CrCl 15-50, wt <=60 kg or potent P-gp inhibitor",
+      "avoid": "CrCl <15, mechanical valve",
+      "preDose": "CBC, SCr, weight",
+      "sideEffects": "Bleeding, anemia",
+      "monitor": "CBC, SCr",
+      "notes": "Less reliable in AF with very high CrCl",
+      "source": "Draft - verify"
+    },
+    "empagliflozin": {
+      "name": "empagliflozin",
+      "brand": "Jardiance",
+      "aliases": [
+        "Jardiance"
+      ],
+      "indication": "HF, CKD, T2DM",
+      "start": "10 mg daily",
+      "titration": "25 mg only for extra glycemic effect",
+      "reducedStart": "No change",
+      "avoid": "Type 1 DM, DKA, NPO, eGFR <20 (new start)",
+      "preDose": "Glucose, SCr, volume",
+      "sideEffects": "Genital infections, volume depletion, euglycemic DKA",
+      "monitor": "Glucose, ketones, SCr",
+      "notes": "Hold on sick days and before surgery",
+      "source": "Draft - verify"
+    },
+    "enalapril": {
+      "name": "enalapril",
+      "brand": "Vasotec",
+      "aliases": [
+        "Vasotec"
+      ],
+      "indication": "HFrEF, HTN",
+      "start": "2.5 mg BID",
+      "titration": "Up to 10-20 mg BID",
+      "reducedStart": "2.5 mg daily if CrCl <30",
+      "avoid": "Angioedema, pregnancy",
+      "preDose": "K, SCr, BP",
+      "sideEffects": "Cough, hyperkalemia, AKI",
+      "monitor": "K, SCr, BP",
+      "notes": "Short acting enough to titrate inpatient",
+      "source": "Draft - verify"
+    },
+    "enoxaparin": {
+      "name": "enoxaparin",
+      "brand": "Lovenox",
+      "aliases": [
+        "Lovenox",
+        "Redesca",
+        "Inclunox"
+      ],
+      "indication": "VTE prophylaxis/treatment; ACS",
+      "start": "Prophylaxis 40 mg SC daily; treatment 1 mg/kg q12h or 1.5 mg/kg daily",
+      "titration": "Anti-Xa if renal impairment, extremes of weight or pregnancy",
+      "reducedStart": "CrCl <30: prophylaxis 30 mg daily; treatment 1 mg/kg daily",
+      "avoid": "Active bleeding, HIT",
+      "preDose": "CBC, SCr, weight; neuraxial timing",
+      "sideEffects": "Bleeding, HIT, hyperkalemia",
+      "monitor": "Platelets, SCr, K",
+      "notes": "Partial reversal with protamine",
+      "source": "Draft - verify"
+    },
+    "epinephrine": {
+      "name": "epinephrine",
+      "brand": "EpiPen, Adrenalin",
+      "aliases": [
+        "EpiPen",
+        "Adrenalin",
+        "adrenaline"
+      ],
+      "indication": "Anaphylaxis, cardiac arrest, shock",
+      "start": "Anaphylaxis 0.5 mg IM; arrest 1 mg IV q3-5 min",
+      "titration": "Repeat IM q5-15 min; infusion 0.01-0.5 mcg/kg/min",
+      "reducedStart": "None in emergency",
+      "avoid": "No absolute contraindication in anaphylaxis",
+      "preDose": "Concentration check",
+      "sideEffects": "Arrhythmia, ischemia, HTN, lactate",
+      "monitor": "BP, ECG",
+      "notes": "IM 1 mg/mL; never give that IV push",
+      "source": "Draft - verify"
+    },
+    "eplerenone": {
+      "name": "eplerenone",
+      "brand": "Inspra",
+      "aliases": [
+        "Inspra"
+      ],
+      "indication": "HF after MI; HFrEF",
+      "start": "25 mg daily",
+      "titration": "50 mg daily after 4 wk if K allows",
+      "reducedStart": "25 mg alternate days if eGFR 30-49",
+      "avoid": "K >5.0, eGFR <30, strong CYP3A4 inhibitors",
+      "preDose": "K, SCr",
+      "sideEffects": "Hyperkalemia, AKI",
+      "monitor": "K, SCr",
+      "notes": "Less gynecomastia than spironolactone",
+      "source": "Draft - verify"
+    },
+    "ertapenem": {
+      "name": "ertapenem",
+      "brand": "Invanz",
+      "aliases": [
+        "Invanz"
+      ],
+      "indication": "ESBL, diabetic foot, intra-abdominal",
+      "start": "1 g IV q24h",
+      "titration": "No titration",
+      "reducedStart": "500 mg daily if CrCl <=30",
+      "avoid": "Severe carbapenem reaction",
+      "preDose": "Cultures, SCr",
+      "sideEffects": "Diarrhea, confusion, seizures",
+      "monitor": "Mental status, SCr",
+      "notes": "No Pseudomonas or Enterococcus cover",
+      "source": "Draft - verify"
+    },
+    "escitalopram": {
+      "name": "escitalopram",
+      "brand": "Cipralex",
+      "aliases": [
+        "Cipralex",
+        "Lexapro"
+      ],
+      "indication": "Depression, anxiety",
+      "start": "5-10 mg daily",
+      "titration": "To 20 mg",
+      "reducedStart": "5 mg; max 10 mg if >=65 y",
+      "avoid": "QT prolongation, MAOI",
+      "preDose": "ECG, K, Na",
+      "sideEffects": "QT, hyponatremia, bleeding",
+      "monitor": "QTc, Na",
+      "notes": "Few CYP interactions",
+      "source": "Draft - verify"
+    },
+    "famotidine": {
+      "name": "famotidine",
+      "brand": "Pepcid",
+      "aliases": [
+        "Pepcid"
+      ],
+      "indication": "Reflux, stress ulcer",
+      "start": "20 mg daily-BID",
+      "titration": "Max 40 mg BID",
+      "reducedStart": "20 mg daily if CrCl <50",
+      "avoid": "QT prolongation in severe CKD",
+      "preDose": "SCr",
+      "sideEffects": "Confusion in elderly or CKD",
+      "monitor": "Mental status",
+      "notes": "Alternative to PPI",
+      "source": "Draft - verify"
+    },
+    "fentanyl": {
+      "name": "fentanyl",
+      "brand": "Duragesic",
+      "aliases": [
+        "Duragesic"
+      ],
+      "indication": "Severe pain; renal impairment",
+      "start": "IV 25-50 mcg; patch 12 mcg/h only if opioid tolerant",
+      "titration": "Patch change no sooner than q3 d",
+      "reducedStart": "Lower if frail or liver disease",
+      "avoid": "Patch in opioid-naive or acute pain",
+      "preDose": "Opioid tolerance, patch already on",
+      "sideEffects": "Respiratory depression, rigidity",
+      "monitor": "RR, sedation; check patch site",
+      "notes": "Heat increases absorption; patch takes 12-24 h",
+      "source": "Draft - verify"
+    },
+    "ferric derisomaltose": {
+      "name": "ferric derisomaltose",
+      "brand": "Monoferric",
+      "aliases": [
+        "Monoferric",
+        "iron isomaltoside"
+      ],
+      "indication": "Iron deficiency",
+      "start": "1,000 mg IV",
+      "titration": "Per weight and hemoglobin",
+      "reducedStart": "None",
+      "avoid": "Iron overload, active bacteremia",
+      "preDose": "Ferritin, TSAT, Hb",
+      "sideEffects": "Infusion reaction, low phosphate",
+      "monitor": "BP during infusion, PO4",
+      "notes": "Special Authority may apply",
+      "source": "Draft - verify"
+    },
+    "fidaxomicin": {
+      "name": "fidaxomicin",
+      "brand": "Dificid",
+      "aliases": [
+        "Dificid"
+      ],
+      "indication": "C. difficile",
+      "start": "200 mg PO BID x10 d",
+      "titration": "Extended-pulsed option for recurrence",
+      "reducedStart": "None",
+      "avoid": "Hypersensitivity",
+      "preDose": "C. difficile result",
+      "sideEffects": "Nausea",
+      "monitor": "Stool frequency",
+      "notes": "Fewer recurrences than vancomycin",
+      "source": "Draft - verify"
+    },
+    "flecainide": {
+      "name": "flecainide",
+      "brand": "Tambocor",
+      "aliases": [
+        "Tambocor"
+      ],
+      "indication": "AF/SVT without structural heart disease",
+      "start": "50 mg BID",
+      "titration": "Up to 150 mg BID q4 d",
+      "reducedStart": "50 mg daily if CrCl <35",
+      "avoid": "CAD, HFrEF, structural disease, Brugada",
+      "preDose": "ECG, EF, lytes",
+      "sideEffects": "Proarrhythmia, dizziness, visual change",
+      "monitor": "ECG QRS width",
+      "notes": "Pair with AV nodal blocker",
+      "source": "Draft - verify"
+    },
+    "fluconazole": {
+      "name": "fluconazole",
+      "brand": "Diflucan",
+      "aliases": [
+        "Diflucan"
+      ],
+      "indication": "Candidiasis",
+      "start": "Load 800 mg then 400 mg daily (invasive)",
+      "titration": "100-200 mg for mucosal",
+      "reducedStart": "Half maintenance if CrCl <=50",
+      "avoid": "QT prolongation, interacting drugs",
+      "preDose": "LFTs, ECG, interaction check",
+      "sideEffects": "QT, hepatitis",
+      "monitor": "LFTs, QTc",
+      "notes": "Strong CYP inhibitor",
+      "source": "Draft - verify"
+    },
+    "fludrocortisone": {
+      "name": "fludrocortisone",
+      "brand": "Florinef",
+      "aliases": [
+        "Florinef"
+      ],
+      "indication": "Adrenal insufficiency, orthostasis",
+      "start": "0.05-0.1 mg daily",
+      "titration": "To 0.2 mg by BP and K",
+      "reducedStart": "0.05 mg if elderly or HF",
+      "avoid": "HF, uncontrolled HTN",
+      "preDose": "K, BP",
+      "sideEffects": "Edema, HTN, hypokalemia",
+      "monitor": "BP, K, weight",
+      "notes": "Not needed with high-dose hydrocortisone",
+      "source": "Draft - verify"
+    },
+    "folic acid": {
+      "name": "folic acid",
+      "indication": "Deficiency; methotrexate or alcohol use",
+      "start": "1 mg daily",
+      "titration": "5 mg daily for some indications",
+      "reducedStart": "None",
+      "avoid": "Untreated B12 deficiency",
+      "preDose": "B12",
+      "sideEffects": "Rare",
+      "monitor": "CBC",
+      "notes": "Can mask B12 deficiency",
+      "source": "Draft - verify"
+    },
+    "fondaparinux": {
+      "name": "fondaparinux",
+      "brand": "Arixtra",
+      "aliases": [
+        "Arixtra"
+      ],
+      "indication": "VTE; HIT (off label)",
+      "start": "Prophylaxis 2.5 mg SC daily",
+      "titration": "Treatment by weight: 5, 7.5 or 10 mg daily",
+      "reducedStart": "Caution CrCl 30-50",
+      "avoid": "CrCl <30, active bleeding",
+      "preDose": "CBC, SCr, weight",
+      "sideEffects": "Bleeding",
+      "monitor": "CBC, SCr",
+      "notes": "Long half-life; no specific reversal",
+      "source": "Draft - verify"
+    },
+    "fosfomycin": {
+      "name": "fosfomycin",
+      "brand": "Monurol",
+      "aliases": [
+        "Monurol"
+      ],
+      "indication": "Uncomplicated cystitis",
+      "start": "3 g PO once",
+      "titration": "Repeat q48-72h only for selected resistant cases",
+      "reducedStart": "None",
+      "avoid": "Pyelonephritis",
+      "preDose": "Culture",
+      "sideEffects": "Diarrhea, headache",
+      "monitor": "Symptoms",
+      "notes": "Useful for some ESBL cystitis",
+      "source": "Draft - verify"
+    },
+    "fosphenytoin": {
+      "name": "fosphenytoin",
+      "brand": "Cerebyx",
+      "aliases": [
+        "Cerebyx"
+      ],
+      "indication": "Status epilepticus",
+      "start": "20 mg PE/kg IV (max 150 mg PE/min)",
+      "titration": "Then 4-7 mg PE/kg/day",
+      "reducedStart": "Slower if elderly",
+      "avoid": "Heart block, sinus bradycardia",
+      "preDose": "ECG, BP",
+      "sideEffects": "Hypotension, pruritus",
+      "monitor": "Cardiac monitor, level 2 h after IV",
+      "notes": "Dose in phenytoin equivalents (PE)",
+      "source": "Draft - verify"
+    },
+    "furosemide": {
+      "name": "furosemide",
+      "brand": "Lasix",
+      "aliases": [
+        "Lasix"
+      ],
+      "indication": "Volume overload",
+      "start": "IV 20-40 mg, or 1-2.5x home daily dose if on a loop",
+      "titration": "Double dose if urine output inadequate; BID-TID or infusion",
+      "reducedStart": "Start low if frail and loop-naive",
+      "avoid": "Hypovolemia, anuria",
+      "preDose": "Weight, lytes, SCr, BP",
+      "sideEffects": "Hypokalemia, hypomagnesemia, AKI, ototoxicity",
+      "monitor": "Daily weight, ins/outs, lytes, SCr",
+      "notes": "Oral bioavailability is variable",
+      "source": "Draft - verify"
+    },
+    "gabapentin": {
+      "name": "gabapentin",
+      "brand": "Neurontin",
+      "aliases": [
+        "Neurontin"
+      ],
+      "indication": "Neuropathic pain",
+      "start": "100-300 mg at bedtime",
+      "titration": "Up to TID by response",
+      "reducedStart": "100 mg daily if CrCl <30 or frail",
+      "avoid": "Caution with opioids, respiratory disease",
+      "preDose": "SCr",
+      "sideEffects": "Sedation, dizziness, edema, respiratory depression",
+      "monitor": "Sedation, SCr",
+      "notes": "Renally cleared",
+      "source": "Draft - verify"
+    },
+    "gentamicin": {
+      "name": "gentamicin",
+      "indication": "Gram-negative sepsis; synergy",
+      "start": "5-7 mg/kg IV q24h; synergy 3 mg/kg/day",
+      "titration": "Interval by levels/nomogram",
+      "reducedStart": "Extend interval by CrCl",
+      "avoid": "Myasthenia, significant AKI",
+      "preDose": "SCr, weight, hearing history",
+      "sideEffects": "AKI, ototoxicity, vestibular toxicity",
+      "monitor": "Levels, SCr daily",
+      "notes": "Shortest possible course",
+      "source": "Draft - verify"
+    },
+    "gliclazide": {
+      "name": "gliclazide",
+      "brand": "Diamicron MR",
+      "aliases": [
+        "Diamicron MR",
+        "gliclazide MR"
+      ],
+      "indication": "Type 2 DM",
+      "start": "30 mg MR daily",
+      "titration": "To 120 mg MR daily",
+      "reducedStart": "30 mg if elderly",
+      "avoid": "Type 1 DM, severe renal/liver disease, poor intake",
+      "preDose": "Glucose, intake",
+      "sideEffects": "Hypoglycemia, weight gain",
+      "monitor": "POC glucose",
+      "notes": "Usually held in hospital",
+      "source": "Draft - verify"
+    },
+    "glucagon": {
+      "name": "glucagon",
+      "brand": "GlucaGen, Baqsimi",
+      "aliases": [
+        "GlucaGen",
+        "Baqsimi"
+      ],
+      "indication": "Severe hypoglycemia without IV access",
+      "start": "1 mg IM/SC; 3 mg nasal",
+      "titration": "Repeat once in 15 min",
+      "reducedStart": "None",
+      "avoid": "Pheochromocytoma, insulinoma",
+      "preDose": "Glucose",
+      "sideEffects": "Vomiting",
+      "monitor": "Glucose q15 min",
+      "notes": "Give carbohydrate once awake",
+      "source": "Draft - verify"
+    },
+    "haloperidol": {
+      "name": "haloperidol",
+      "brand": "Haldol",
+      "aliases": [
+        "Haldol"
+      ],
+      "indication": "Severe agitation/delirium; nausea",
+      "start": "0.25-0.5 mg PO/SC",
+      "titration": "Repeat q30-60 min to low daily max",
+      "reducedStart": "0.25 mg if elderly",
+      "avoid": "Parkinson disease, Lewy body dementia, QTc >500",
+      "preDose": "ECG, K, Mg",
+      "sideEffects": "EPS, QT prolongation, NMS",
+      "monitor": "QTc, EPS, sedation",
+      "notes": "Non-drug delirium care first",
+      "source": "Draft - verify"
+    },
+    "heparin": {
+      "name": "heparin",
+      "indication": "VTE prophylaxis; therapeutic anticoagulation",
+      "start": "Prophylaxis 5,000 units SC q8-12h; infusion per nomogram",
+      "titration": "Infusion by anti-Xa or aPTT nomogram",
+      "reducedStart": "No renal adjustment",
+      "avoid": "HIT, active bleeding",
+      "preDose": "CBC, aPTT, INR, weight",
+      "sideEffects": "Bleeding, HIT, hyperkalemia",
+      "monitor": "Platelets; anti-Xa/aPTT",
+      "notes": "Preferred with severe AKI or if rapid offset needed",
+      "source": "Draft - verify"
+    },
+    "hydralazine": {
+      "name": "hydralazine",
+      "brand": "Apresoline",
+      "aliases": [
+        "Apresoline"
+      ],
+      "indication": "HTN; HFrEF with nitrate",
+      "start": "PO 10-25 mg TID-QID; IV 5-10 mg",
+      "titration": "Up to 75 mg QID PO",
+      "reducedStart": "10 mg if renal impairment",
+      "avoid": "Aortic dissection, active ischemia",
+      "preDose": "BP, HR",
+      "sideEffects": "Reflex tachycardia, headache, lupus-like illness",
+      "monitor": "BP, HR",
+      "notes": "Avoid PRN IV for asymptomatic HTN",
+      "source": "Draft - verify"
+    },
+    "hydrochlorothiazide": {
+      "name": "hydrochlorothiazide",
+      "brand": "Microzide",
+      "aliases": [
+        "Microzide",
+        "HCTZ"
+      ],
+      "indication": "Hypertension; edema",
+      "start": "12.5 mg daily",
+      "titration": "25 mg daily",
+      "reducedStart": "12.5 mg if elderly",
+      "avoid": "Hyponatremia, gout flare, anuria",
+      "preDose": "Na, K, SCr",
+      "sideEffects": "Hyponatremia, hypokalemia, hyperuricemia",
+      "monitor": "Na, K, SCr",
+      "notes": "Common cause of hyponatremia on admission",
+      "source": "Draft - verify"
+    },
+    "hydrocortisone": {
+      "name": "hydrocortisone",
+      "brand": "Solu-Cortef, Cortef",
+      "aliases": [
+        "Solu-Cortef",
+        "Cortef",
+        "hydrocortisone na succ"
+      ],
+      "indication": "Adrenal insufficiency; septic shock",
+      "start": "Crisis 100 mg IV then 50 mg q6h; shock 50 mg q6h",
+      "titration": "Taper as illness resolves",
+      "reducedStart": "None in crisis",
+      "avoid": "Do not delay in suspected crisis",
+      "preDose": "Cortisol/ACTH if possible, glucose",
+      "sideEffects": "Hyperglycemia, delirium, infection",
+      "monitor": "Glucose, BP, lytes",
+      "notes": "Stress dose chronic steroid users",
+      "source": "Draft - verify"
+    },
+    "hydromorphone": {
+      "name": "hydromorphone",
+      "brand": "Dilaudid",
+      "aliases": [
+        "Dilaudid"
+      ],
+      "indication": "Moderate-severe pain, dyspnea",
+      "start": "PO 0.5-2 mg q4h PRN; SC/IV 0.25-0.5 mg",
+      "titration": "Titrate by use; convert to long acting when stable",
+      "reducedStart": "PO 0.5 mg q4-6h if elderly, frail, CKD",
+      "avoid": "Respiratory depression, ileus",
+      "preDose": "Sedation, RR, last opioid dose",
+      "sideEffects": "Sedation, respiratory depression, constipation, delirium",
+      "monitor": "Sedation score, RR, SpO2, bowels",
+      "notes": "Parenteral about 5x more potent than morphine; order bowel regimen",
+      "source": "Draft - verify"
+    },
+    "hydroxychloroquine": {
+      "name": "hydroxychloroquine",
+      "brand": "Plaquenil",
+      "aliases": [
+        "Plaquenil"
+      ],
+      "indication": "Lupus, RA",
+      "start": "200-400 mg daily",
+      "titration": "Max 5 mg/kg/day",
+      "reducedStart": "Lower if CKD",
+      "avoid": "Retinopathy, QT prolongation",
+      "preDose": "ECG, eye screening, SCr",
+      "sideEffects": "QT, retinopathy, hypoglycemia",
+      "monitor": "QTc, glucose",
+      "notes": "Usually continue in admission",
+      "source": "Draft - verify"
+    },
+    "hydroxyzine": {
+      "name": "hydroxyzine",
+      "brand": "Atarax",
+      "aliases": [
+        "Atarax"
+      ],
+      "indication": "Pruritus, anxiety",
+      "start": "10-25 mg q6-8h",
+      "titration": "Max 100 mg/day",
+      "reducedStart": "10 mg; max 50 mg/day if elderly",
+      "avoid": "QT prolongation",
+      "preDose": "ECG",
+      "sideEffects": "Sedation, anticholinergic effects, QT",
+      "monitor": "Sedation, QTc",
+      "notes": "Avoid in older adults",
+      "source": "Draft - verify"
+    },
+    "ibuprofen": {
+      "name": "ibuprofen",
+      "brand": "Advil, Motrin",
+      "aliases": [
+        "Advil",
+        "Motrin"
+      ],
+      "indication": "Pain, inflammation",
+      "start": "200-400 mg q6-8h",
+      "titration": "Max 2.4 g/day inpatient",
+      "reducedStart": "Avoid in elderly if possible",
+      "avoid": "AKI, CKD, HF, GI bleed, cirrhosis, anticoagulants",
+      "preDose": "SCr, CBC",
+      "sideEffects": "GI bleeding, AKI, fluid retention, HTN",
+      "monitor": "SCr, BP",
+      "notes": "Short course with PPI if risk",
+      "source": "Draft - verify"
+    },
+    "idarucizumab": {
+      "name": "idarucizumab",
+      "brand": "Praxbind",
+      "aliases": [
+        "Praxbind"
+      ],
+      "indication": "Dabigatran reversal",
+      "start": "5 g IV (two 2.5 g vials)",
+      "titration": "Repeat only if rebound bleeding with raised clotting time",
+      "reducedStart": "None",
+      "avoid": "Use only for true dabigatran emergencies",
+      "preDose": "aPTT, thrombin time",
+      "sideEffects": "Hypersensitivity, thrombosis",
+      "monitor": "Clotting times, bleeding",
+      "notes": "Restart anticoagulation when safe",
+      "source": "Draft - verify"
+    },
+    "insulin aspart": {
+      "name": "insulin aspart",
+      "brand": "NovoRapid, Trurapi",
+      "aliases": [
+        "NovoRapid",
+        "Trurapi",
+        "NovoLog"
+      ],
+      "indication": "Prandial and correction insulin",
+      "start": "0.05 units/kg with meals or scale",
+      "titration": "By pre-meal glucose",
+      "reducedStart": "Lower scale if frail or CKD",
+      "avoid": "Hold nutritional dose if not eating",
+      "preDose": "POC glucose",
+      "sideEffects": "Hypoglycemia",
+      "monitor": "POC glucose",
+      "notes": "Avoid stacking correction doses",
+      "source": "Draft - verify"
+    },
+    "insulin glargine": {
+      "name": "insulin glargine",
+      "brand": "Lantus, Basaglar, Toujeo",
+      "aliases": [
+        "Lantus",
+        "Basaglar",
+        "Toujeo"
+      ],
+      "indication": "Basal insulin",
+      "start": "0.1-0.2 units/kg daily if insulin-naive",
+      "titration": "Adjust 10-20% by fasting glucose",
+      "reducedStart": "0.1 units/kg if elderly, CKD, poor intake",
+      "avoid": "Hypoglycemia",
+      "preDose": "Glucose, intake, home dose",
+      "sideEffects": "Hypoglycemia, hypokalemia",
+      "monitor": "POC glucose AC and HS",
+      "notes": "Do not hold in type 1 DM; Toujeo differs in units per mL",
+      "source": "Draft - verify"
+    },
+    "insulin lispro": {
+      "name": "insulin lispro",
+      "brand": "Humalog, Admelog",
+      "aliases": [
+        "Humalog",
+        "Admelog"
+      ],
+      "indication": "Prandial and correction insulin",
+      "start": "0.05 units/kg with meals or scale",
+      "titration": "By pre-meal glucose",
+      "reducedStart": "Lower scale if frail or CKD",
+      "avoid": "Meal not eaten (hold nutritional dose)",
+      "preDose": "POC glucose, meal",
+      "sideEffects": "Hypoglycemia",
+      "monitor": "POC glucose",
+      "notes": "Give within 15 min of meal",
+      "source": "Draft - verify"
+    },
+    "insulin nph": {
+      "name": "insulin nph",
+      "brand": "Humulin N, Novolin ge NPH",
+      "aliases": [
+        "Humulin N",
+        "Novolin ge NPH",
+        "NPH"
+      ],
+      "indication": "Basal; steroid hyperglycemia",
+      "start": "0.1 units/kg with morning prednisone",
+      "titration": "By afternoon glucose",
+      "reducedStart": "Lower if frail or CKD",
+      "avoid": "Hypoglycemia",
+      "preDose": "Glucose, steroid dose",
+      "sideEffects": "Hypoglycemia",
+      "monitor": "POC glucose",
+      "notes": "Taper as steroid tapers",
+      "source": "Draft - verify"
+    },
+    "insulin regular": {
+      "name": "insulin regular",
+      "brand": "Humulin R, Toronto",
+      "aliases": [
+        "Humulin R",
+        "Toronto",
+        "insulin R"
+      ],
+      "indication": "DKA/HHS infusion; hyperkalemia",
+      "start": "DKA 0.1 units/kg/h; hyperkalemia 5-10 units IV with dextrose",
+      "titration": "Per DKA protocol",
+      "reducedStart": "5 units for hyperkalemia if CKD",
+      "avoid": "K <3.3 mmol/L before DKA infusion",
+      "preDose": "K, glucose",
+      "sideEffects": "Hypoglycemia, hypokalemia",
+      "monitor": "Hourly glucose, K q2-4h",
+      "notes": "Overlap SC basal before stopping infusion",
+      "source": "Draft - verify"
+    },
+    "ipratropium": {
+      "name": "ipratropium",
+      "brand": "Atrovent",
+      "aliases": [
+        "Atrovent",
+        "ipratropium bromide"
+      ],
+      "indication": "COPD/asthma exacerbation",
+      "start": "500 mcg neb q4-6h",
+      "titration": "Stop once stable",
+      "reducedStart": "None",
+      "avoid": "Hypersensitivity; duplicate with tiotropium",
+      "preDose": "Inhaler review",
+      "sideEffects": "Dry mouth, retention",
+      "monitor": "Breathing, retention",
+      "notes": "Hold LAMA during regular nebs",
+      "source": "Draft - verify"
+    },
+    "iron sucrose": {
+      "name": "iron sucrose",
+      "brand": "Venofer",
+      "aliases": [
+        "Venofer"
+      ],
+      "indication": "Iron deficiency, CKD",
+      "start": "200-300 mg IV",
+      "titration": "Repeat to total deficit",
+      "reducedStart": "None",
+      "avoid": "Iron overload",
+      "preDose": "Ferritin, TSAT",
+      "sideEffects": "Hypotension, infusion reaction",
+      "monitor": "BP",
+      "notes": "Smaller doses per visit",
+      "source": "Draft - verify"
+    },
+    "isosorbide mononitrate": {
+      "name": "isosorbide mononitrate",
+      "brand": "Imdur",
+      "aliases": [
+        "Imdur"
+      ],
+      "indication": "Chronic angina",
+      "start": "30 mg daily",
+      "titration": "60-120 mg daily",
+      "reducedStart": "30 mg",
+      "avoid": "PDE5 inhibitors, severe AS",
+      "preDose": "BP",
+      "sideEffects": "Headache, hypotension",
+      "monitor": "BP, symptoms",
+      "notes": "Do not crush ER tablets",
+      "source": "Draft - verify"
+    },
+    "ivabradine": {
+      "name": "ivabradine",
+      "brand": "Lancora",
+      "aliases": [
+        "Lancora"
+      ],
+      "indication": "HFrEF in sinus rhythm with HR >=70",
+      "start": "5 mg BID",
+      "titration": "2.5-7.5 mg BID to HR 50-60",
+      "reducedStart": "2.5 mg BID if >=75 y",
+      "avoid": "AF, HR <60, acute decompensation, strong CYP3A4 inhibitors",
+      "preDose": "ECG, HR",
+      "sideEffects": "Bradycardia, phosphenes, AF",
+      "monitor": "HR, rhythm",
+      "notes": "Add after beta-blocker optimized",
+      "source": "Draft - verify"
+    },
+    "ketorolac": {
+      "name": "ketorolac",
+      "brand": "Toradol",
+      "aliases": [
+        "Toradol"
+      ],
+      "indication": "Short-term moderate-severe pain",
+      "start": "10-15 mg IV/SC q6h",
+      "titration": "Max 5 d",
+      "reducedStart": "10 mg if >=65 y, <50 kg or renal impairment",
+      "avoid": "AKI, GI bleed, anticoagulants, ICH",
+      "preDose": "SCr, CBC",
+      "sideEffects": "GI bleeding, AKI",
+      "monitor": "SCr",
+      "notes": "Higher doses add little analgesia",
+      "source": "Draft - verify"
+    },
+    "labetalol": {
+      "name": "labetalol",
+      "brand": "Trandate",
+      "aliases": [
+        "Trandate"
+      ],
+      "indication": "Hypertensive emergency; HTN in pregnancy",
+      "start": "IV 10-20 mg; PO 100 mg BID",
+      "titration": "IV 20-80 mg q10 min (max 300 mg) or 0.5-2 mg/min",
+      "reducedStart": "Lower dose if liver disease",
+      "avoid": "Asthma, heart block, acute HF",
+      "preDose": "HR, BP",
+      "sideEffects": "Hypotension, bradycardia, bronchospasm",
+      "monitor": "BP q5-15 min IV, HR",
+      "notes": "Set a BP target first",
+      "source": "Draft - verify"
+    },
+    "lacosamide": {
+      "name": "lacosamide",
+      "brand": "Vimpat",
+      "aliases": [
+        "Vimpat"
+      ],
+      "indication": "Focal seizures, status adjunct",
+      "start": "Load 200-400 mg IV; 50-100 mg BID",
+      "titration": "To 200 mg BID",
+      "reducedStart": "Max 300 mg/day if CrCl <30",
+      "avoid": "2nd/3rd degree AV block",
+      "preDose": "ECG",
+      "sideEffects": "Dizziness, PR prolongation",
+      "monitor": "ECG, HR",
+      "notes": "IV = PO dose",
+      "source": "Draft - verify"
+    },
+    "lactulose": {
+      "name": "lactulose",
+      "indication": "Hepatic encephalopathy, constipation",
+      "start": "15-30 mL BID-QID",
+      "titration": "To 2-3 soft stools daily",
+      "reducedStart": "None",
+      "avoid": "Bowel obstruction, galactosemia",
+      "preDose": "Lytes, bowel history",
+      "sideEffects": "Bloating, diarrhea, hypernatremia",
+      "monitor": "Stools, Na, K",
+      "notes": "Rectal enema if unable to swallow",
+      "source": "Draft - verify"
+    },
+    "levetiracetam": {
+      "name": "levetiracetam",
+      "brand": "Keppra",
+      "aliases": [
+        "Keppra"
+      ],
+      "indication": "Seizures",
+      "start": "Status 60 mg/kg IV (max 4.5 g); maintenance 500 mg BID",
+      "titration": "To 1.5 g BID",
+      "reducedStart": "250-500 mg BID by CrCl",
+      "avoid": "Severe psychiatric reaction history",
+      "preDose": "SCr",
+      "sideEffects": "Sedation, irritability, mood change",
+      "monitor": "Mood, seizures",
+      "notes": "IV = PO dose",
+      "source": "Draft - verify"
+    },
+    "levodopa carbidopa": {
+      "name": "levodopa-carbidopa",
+      "brand": "Sinemet",
+      "aliases": [
+        "Sinemet"
+      ],
+      "indication": "Parkinson disease",
+      "start": "Continue home doses at exact times",
+      "titration": "Adjust with neurology",
+      "reducedStart": "Lower new starts in elderly",
+      "avoid": "Stopping abruptly; dopamine blockers",
+      "preDose": "Home timing and last dose",
+      "sideEffects": "Orthostasis, hallucinations, dyskinesia",
+      "monitor": "BP, mobility, swallow",
+      "notes": "Never miss doses; plan if NPO",
+      "source": "Draft - verify"
+    },
+    "levofloxacin": {
+      "name": "levofloxacin",
+      "brand": "Levaquin",
+      "aliases": [
+        "Levaquin"
+      ],
+      "indication": "CAP, complicated UTI",
+      "start": "750 mg daily",
+      "titration": "No titration",
+      "reducedStart": "750 mg then q48h (CrCl 20-49)",
+      "avoid": "QT prolongation, myasthenia, tendon disorder; aneurysm risk",
+      "preDose": "ECG, SCr, glucose",
+      "sideEffects": "Tendinopathy, delirium, dysglycemia, QT",
+      "monitor": "QTc, glucose, mental status",
+      "notes": "Reserve when alternatives exist",
+      "source": "Draft - verify"
+    },
+    "levothyroxine": {
+      "name": "levothyroxine",
+      "brand": "Synthroid, Eltroxin",
+      "aliases": [
+        "Synthroid",
+        "Eltroxin",
+        "L-thyroxine"
+      ],
+      "indication": "Hypothyroidism",
+      "start": "Continue home dose; new 1.6 mcg/kg daily",
+      "titration": "12.5-25 mcg steps q6 wk",
+      "reducedStart": "12.5-25 mcg if elderly or CAD",
+      "avoid": "Untreated adrenal insufficiency",
+      "preDose": "TSH, cardiac history",
+      "sideEffects": "Tachycardia, AF, angina",
+      "monitor": "TSH after 6 wk",
+      "notes": "Separate from calcium, iron, feeds",
+      "source": "Draft - verify"
+    },
+    "linagliptin": {
+      "name": "linagliptin",
+      "brand": "Trajenta",
+      "aliases": [
+        "Trajenta"
+      ],
+      "indication": "Type 2 DM",
+      "start": "5 mg daily",
+      "titration": "No titration",
+      "reducedStart": "No renal adjustment",
+      "avoid": "Prior pancreatitis",
+      "preDose": "Glucose",
+      "sideEffects": "Pancreatitis, nasopharyngitis",
+      "monitor": "Glucose",
+      "notes": "Convenient in CKD",
+      "source": "Draft - verify"
+    },
+    "linezolid": {
+      "name": "linezolid",
+      "brand": "Zyvoxam",
+      "aliases": [
+        "Zyvoxam",
+        "Zyvox"
+      ],
+      "indication": "MRSA pneumonia, VRE",
+      "start": "600 mg IV/PO q12h",
+      "titration": "No titration",
+      "reducedStart": "No renal adjustment",
+      "avoid": "MAOI; caution with serotonergic drugs",
+      "preDose": "CBC, medication review",
+      "sideEffects": "Cytopenias, serotonin syndrome, neuropathy, lactic acidosis",
+      "monitor": "CBC weekly",
+      "notes": "Full oral bioavailability",
+      "source": "Draft - verify"
+    },
+    "lisinopril": {
+      "name": "lisinopril",
+      "brand": "Zestril, Prinivil",
+      "aliases": [
+        "Zestril",
+        "Prinivil"
+      ],
+      "indication": "HFrEF, HTN",
+      "start": "2.5-5 mg daily",
+      "titration": "Up to 20-40 mg daily",
+      "reducedStart": "2.5 mg if CrCl <30",
+      "avoid": "Angioedema, pregnancy",
+      "preDose": "K, SCr, BP",
+      "sideEffects": "Cough, hyperkalemia, AKI",
+      "monitor": "K, SCr, BP",
+      "notes": "Renally cleared",
+      "source": "Draft - verify"
+    },
+    "lithium carbonate": {
+      "name": "lithium carbonate",
+      "brand": "Carbolith, Lithane",
+      "aliases": [
+        "Carbolith",
+        "Lithane",
+        "lithium"
+      ],
+      "indication": "Bipolar disorder",
+      "start": "Continue home dose if level and SCr safe; new 150-300 mg daily-BID",
+      "titration": "By 12 h trough level (0.6-1.0 mmol/L)",
+      "reducedStart": "150 mg daily if elderly",
+      "avoid": "AKI, dehydration, hyponatremia",
+      "preDose": "Level, SCr, Na, TSH, Ca",
+      "sideEffects": "Tremor, toxicity, diabetes insipidus, hypothyroidism",
+      "monitor": "Levels, SCr, Na",
+      "notes": "NSAIDs, ACEi/ARB and thiazides raise levels",
+      "source": "Draft - verify"
+    },
+    "loperamide": {
+      "name": "loperamide",
+      "brand": "Imodium",
+      "aliases": [
+        "Imodium"
+      ],
+      "indication": "Non-infectious diarrhea",
+      "start": "4 mg then 2 mg per loose stool",
+      "titration": "Max 16 mg/day",
+      "reducedStart": "None",
+      "avoid": "C. difficile, toxic colitis, ileus",
+      "preDose": "Exclude infection",
+      "sideEffects": "Constipation, ileus, QT at high dose",
+      "monitor": "Stools",
+      "notes": "Test first if new in hospital",
+      "source": "Draft - verify"
+    },
+    "lorazepam": {
+      "name": "lorazepam",
+      "brand": "Ativan",
+      "aliases": [
+        "Ativan"
+      ],
+      "indication": "Seizure, alcohol withdrawal, anxiety",
+      "start": "0.5-1 mg PO/SL/IV; status 0.1 mg/kg (max 4 mg/dose)",
+      "titration": "Repeat status dose once; CIWA protocol",
+      "reducedStart": "0.5 mg if elderly",
+      "avoid": "Respiratory failure, delirium not from withdrawal",
+      "preDose": "RR, sedation",
+      "sideEffects": "Sedation, falls, delirium, respiratory depression",
+      "monitor": "RR, sedation",
+      "notes": "No active metabolites; good in liver disease",
+      "source": "Draft - verify"
+    },
+    "losartan": {
+      "name": "losartan",
+      "brand": "Cozaar",
+      "aliases": [
+        "Cozaar",
+        "losartan potassium"
+      ],
+      "indication": "HTN, diabetic kidney disease",
+      "start": "25-50 mg daily",
+      "titration": "Up to 100 mg",
+      "reducedStart": "25 mg if volume depleted or liver disease",
+      "avoid": "Pregnancy",
+      "preDose": "K, SCr, BP",
+      "sideEffects": "Hyperkalemia, AKI",
+      "monitor": "K, SCr, BP",
+      "notes": "Mild uricosuric",
+      "source": "Draft - verify"
+    },
+    "magnesium sulfate": {
+      "name": "magnesium sulfate",
+      "indication": "Hypomagnesemia, torsades, asthma",
+      "start": "2 g IV over 1-2 h; torsades 2 g over 5-15 min",
+      "titration": "Repeat by level",
+      "reducedStart": "Halve if renal impairment",
+      "avoid": "Heart block, severe renal failure",
+      "preDose": "Mg, SCr",
+      "sideEffects": "Flushing, hypotension, weakness",
+      "monitor": "Mg, reflexes, BP",
+      "notes": "Slower infusion retains more",
+      "source": "Draft - verify"
+    },
+    "melatonin": {
+      "name": "melatonin",
+      "indication": "Sleep, delirium prevention",
+      "start": "1-3 mg at bedtime",
+      "titration": "Up to 5-10 mg",
+      "reducedStart": "1 mg",
+      "avoid": "None major",
+      "preDose": "Sleep history",
+      "sideEffects": "Morning drowsiness",
+      "monitor": "Sleep",
+      "notes": "Give 1-2 h before bed",
+      "source": "Draft - verify"
+    },
+    "meropenem": {
+      "name": "meropenem",
+      "brand": "Merrem",
+      "aliases": [
+        "Merrem"
+      ],
+      "indication": "ESBL, severe nosocomial sepsis, meningitis",
+      "start": "1 g IV q8h",
+      "titration": "2 g q8h for meningitis",
+      "reducedStart": "500 mg-1 g q12h by CrCl",
+      "avoid": "Severe carbapenem reaction",
+      "preDose": "Cultures, SCr, valproate check",
+      "sideEffects": "Diarrhea, seizures, rash",
+      "monitor": "SCr, CBC",
+      "notes": "Drops valproate levels sharply",
+      "source": "Draft - verify"
+    },
+    "metformin": {
+      "name": "metformin",
+      "brand": "Glucophage",
+      "aliases": [
+        "Glucophage"
+      ],
+      "indication": "Type 2 DM",
+      "start": "500 mg daily-BID with food",
+      "titration": "Weekly to 2,000 mg/day",
+      "reducedStart": "Max 1,000 mg/day if eGFR 30-45",
+      "avoid": "eGFR <30, shock, lactic acidosis, liver failure, IV contrast with AKI",
+      "preDose": "SCr",
+      "sideEffects": "GI upset, lactic acidosis, B12 deficiency",
+      "monitor": "SCr, lactate if unwell",
+      "notes": "Often held in acute illness",
+      "source": "Draft - verify"
+    },
+    "methadone": {
+      "name": "methadone",
+      "brand": "Metadol",
+      "aliases": [
+        "Metadol"
+      ],
+      "indication": "Opioid use disorder; complex pain",
+      "start": "Continue verified home dose; new start 2.5 mg q8-12h (pain)",
+      "titration": "No faster than q5-7 d",
+      "reducedStart": "Lower if elderly or liver disease",
+      "avoid": "QTc >500, respiratory depression",
+      "preDose": "Verify dose and last fill, ECG, K, Mg",
+      "sideEffects": "QT prolongation, delayed sedation",
+      "monitor": "QTc, sedation, RR",
+      "notes": "Long variable half-life; use specialist help",
+      "source": "Draft - verify"
+    },
+    "methimazole": {
+      "name": "methimazole",
+      "brand": "Tapazole",
+      "aliases": [
+        "Tapazole"
+      ],
+      "indication": "Hyperthyroidism",
+      "start": "10-30 mg daily",
+      "titration": "Taper by free T4",
+      "reducedStart": "Lower for mild disease",
+      "avoid": "First trimester, prior agranulocytosis",
+      "preDose": "CBC, LFTs",
+      "sideEffects": "Agranulocytosis, hepatitis, rash",
+      "monitor": "CBC if fever or sore throat",
+      "notes": "PTU preferred in storm or first trimester",
+      "source": "Draft - verify"
+    },
+    "methotrexate": {
+      "name": "methotrexate",
+      "brand": "Metoject",
+      "aliases": [
+        "Metoject"
+      ],
+      "indication": "RA, psoriasis, cancer",
+      "start": "WEEKLY dosing: continue verified home dose only",
+      "titration": "Specialist directed",
+      "reducedStart": "Avoid if CrCl <30",
+      "avoid": "Active infection, AKI, liver disease, pregnancy",
+      "preDose": "Confirm weekly day, CBC, SCr, LFTs",
+      "sideEffects": "Cytopenias, mucositis, liver and lung toxicity",
+      "monitor": "CBC, SCr, LFTs",
+      "notes": "Daily dosing errors are fatal; usually hold when acutely ill",
+      "source": "Draft - verify"
+    },
+    "methylprednisolone": {
+      "name": "methylprednisolone",
+      "brand": "Solu-Medrol, Medrol",
+      "aliases": [
+        "Solu-Medrol",
+        "Medrol",
+        "solu-medrol"
+      ],
+      "indication": "Severe inflammatory flares",
+      "start": "40-125 mg IV daily; pulse 500-1,000 mg",
+      "titration": "Switch to oral and taper",
+      "reducedStart": "None",
+      "avoid": "Untreated infection (relative)",
+      "preDose": "Glucose, BP, K",
+      "sideEffects": "Hyperglycemia, arrhythmia with pulse, infection",
+      "monitor": "Glucose, BP",
+      "notes": "40 mg = prednisone 50 mg",
+      "source": "Draft - verify"
+    },
+    "metoclopramide": {
+      "name": "metoclopramide",
+      "brand": "Metonia",
+      "aliases": [
+        "Metonia",
+        "Maxeran",
+        "Reglan"
+      ],
+      "indication": "Nausea, gastroparesis",
+      "start": "5-10 mg TID-QID before meals",
+      "titration": "Short course",
+      "reducedStart": "5 mg if elderly or CrCl <40",
+      "avoid": "Parkinson disease, obstruction, pheochromocytoma",
+      "preDose": "ECG, medication review",
+      "sideEffects": "EPS, tardive dyskinesia, sedation",
+      "monitor": "EPS",
+      "notes": "Limit to 5 d when possible",
+      "source": "Draft - verify"
+    },
+    "metolazone": {
+      "name": "metolazone",
+      "brand": "Zaroxolyn",
+      "aliases": [
+        "Zaroxolyn"
+      ],
+      "indication": "Diuretic resistance with loop",
+      "start": "2.5 mg 30 min before loop",
+      "titration": "2.5-5 mg daily or intermittent",
+      "reducedStart": "1.25 mg if frail",
+      "avoid": "Hyponatremia, hypokalemia, hypovolemia",
+      "preDose": "Lytes, SCr",
+      "sideEffects": "Marked Na/K/Mg loss, AKI",
+      "monitor": "Lytes and SCr daily",
+      "notes": "Reassess daily; do not leave as standing order",
+      "source": "Draft - verify"
+    },
+    "metoprolol": {
+      "name": "metoprolol",
+      "brand": "Lopresor, Toprol",
+      "aliases": [
+        "Lopresor",
+        "Toprol",
+        "metoprolol tartrate",
+        "metoprolol succinate",
+        "metoprolol SR"
+      ],
+      "indication": "Rate control, ACS, HF, HTN",
+      "start": "12.5-25 mg BID; IV 2.5-5 mg over 2 min",
+      "titration": "Double q1-2 wk in HF; IV repeat q5 min to max 15 mg",
+      "reducedStart": "6.25-12.5 mg BID if frail or HFrEF",
+      "avoid": "HR <60, SBP <90, heart block, decompensated HF (new start)",
+      "preDose": "HR, BP, ECG",
+      "sideEffects": "Bradycardia, hypotension, fatigue",
+      "monitor": "HR, BP",
+      "notes": "Do not stop abruptly",
+      "source": "Draft - verify"
+    },
+    "metronidazole": {
+      "name": "metronidazole",
+      "brand": "Flagyl",
+      "aliases": [
+        "Flagyl"
+      ],
+      "indication": "Anaerobes, C. difficile adjunct",
+      "start": "500 mg IV/PO q8-12h",
+      "titration": "q8h for severe",
+      "reducedStart": "Reduce in severe liver disease",
+      "avoid": "Alcohol (caution), first trimester caution",
+      "preDose": "LFTs",
+      "sideEffects": "Metallic taste, neuropathy, encephalopathy",
+      "monitor": "Neuro symptoms if prolonged",
+      "notes": "Raises warfarin effect",
+      "source": "Draft - verify"
+    },
+    "micafungin": {
+      "name": "micafungin",
+      "brand": "Mycamine",
+      "aliases": [
+        "Mycamine"
+      ],
+      "indication": "Invasive candidiasis",
+      "start": "100 mg IV daily",
+      "titration": "150 mg for esophageal or severe",
+      "reducedStart": "No renal adjustment",
+      "avoid": "Echinocandin hypersensitivity",
+      "preDose": "LFTs",
+      "sideEffects": "Raised LFTs, infusion reaction",
+      "monitor": "LFTs",
+      "notes": "Poor urine and CNS levels",
+      "source": "Draft - verify"
+    },
+    "midazolam": {
+      "name": "midazolam",
+      "brand": "Versed",
+      "aliases": [
+        "Versed"
+      ],
+      "indication": "Procedural sedation, seizures",
+      "start": "0.5-1 mg IV; status 10 mg IM (>40 kg)",
+      "titration": "Titrate q2-3 min",
+      "reducedStart": "Halve dose if elderly",
+      "avoid": "Unmonitored setting",
+      "preDose": "Airway, monitoring",
+      "sideEffects": "Apnea, hypotension",
+      "monitor": "SpO2, RR, BP",
+      "notes": "Accumulates in renal failure",
+      "source": "Draft - verify"
+    },
+    "midodrine": {
+      "name": "midodrine",
+      "brand": "Amatine",
+      "aliases": [
+        "Amatine"
+      ],
+      "indication": "Orthostatic hypotension; vasopressor weaning",
+      "start": "2.5 mg TID",
+      "titration": "To 10 mg TID",
+      "reducedStart": "2.5 mg if renal impairment",
+      "avoid": "Supine HTN, urinary retention, severe heart disease",
+      "preDose": "Supine and standing BP",
+      "sideEffects": "Supine HTN, piloerection, retention",
+      "monitor": "Supine BP, HR",
+      "notes": "Last dose >=4 h before bed",
+      "source": "Draft - verify"
+    },
+    "mirtazapine": {
+      "name": "mirtazapine",
+      "brand": "Remeron",
+      "aliases": [
+        "Remeron"
+      ],
+      "indication": "Depression, sleep, appetite",
+      "start": "7.5-15 mg at bedtime",
+      "titration": "To 30-45 mg q1-2 wk",
+      "reducedStart": "7.5 mg",
+      "avoid": "MAOI",
+      "preDose": "Na, weight",
+      "sideEffects": "Sedation, weight gain, hyponatremia",
+      "monitor": "Mood, Na",
+      "notes": "Less sedating at higher dose",
+      "source": "Draft - verify"
+    },
+    "morphine": {
+      "name": "morphine",
+      "brand": "Statex, MS Contin, M-Eslon",
+      "aliases": [
+        "Statex",
+        "MS Contin",
+        "M-Eslon",
+        "morphine SR"
+      ],
+      "indication": "Pain, dyspnea",
+      "start": "PO 2.5-5 mg q4h; SC 1-2.5 mg",
+      "titration": "Titrate by use",
+      "reducedStart": "2.5 mg PO if elderly",
+      "avoid": "CrCl <30, respiratory depression",
+      "preDose": "SCr, RR",
+      "sideEffects": "Sedation, constipation, neurotoxicity (metabolites)",
+      "monitor": "RR, sedation, bowels",
+      "notes": "Do not crush long acting",
+      "source": "Draft - verify"
+    },
+    "moxifloxacin": {
+      "name": "moxifloxacin",
+      "brand": "Avelox",
+      "aliases": [
+        "Avelox"
+      ],
+      "indication": "CAP",
+      "start": "400 mg daily",
+      "titration": "No titration",
+      "reducedStart": "None",
+      "avoid": "QT prolongation, UTI (poor urine levels)",
+      "preDose": "ECG, K",
+      "sideEffects": "QT, delirium, dysglycemia",
+      "monitor": "QTc",
+      "notes": "Also covers anaerobes partly",
+      "source": "Draft - verify"
+    },
+    "naloxone": {
+      "name": "naloxone",
+      "brand": "Narcan",
+      "aliases": [
+        "Narcan"
+      ],
+      "indication": "Opioid toxicity",
+      "start": "0.04-0.4 mg IV/IM/SC, repeat q2-3 min",
+      "titration": "Infusion about 2/3 of effective bolus per hour",
+      "reducedStart": "0.04 mg steps if opioid tolerant",
+      "avoid": "No contraindication in apnea",
+      "preDose": "RR, SpO2, airway",
+      "sideEffects": "Withdrawal, agitation, rare pulmonary edema",
+      "monitor": "RR for hours after",
+      "notes": "Shorter acting than many opioids",
+      "source": "Draft - verify"
+    },
+    "naproxen": {
+      "name": "naproxen",
+      "brand": "Naprosyn",
+      "aliases": [
+        "Naprosyn",
+        "naproxen sodium"
+      ],
+      "indication": "Gout, musculoskeletal pain",
+      "start": "250-500 mg BID",
+      "titration": "Short course for gout 500 mg BID",
+      "reducedStart": "Avoid in CKD/elderly",
+      "avoid": "CrCl <30, HF, GI bleed, anticoagulants",
+      "preDose": "SCr, CBC",
+      "sideEffects": "GI bleeding, AKI, edema",
+      "monitor": "SCr, BP",
+      "notes": "Add PPI if risk",
+      "source": "Draft - verify"
+    },
+    "nicotine": {
+      "name": "nicotine",
+      "brand": "Nicoderm, Nicorette",
+      "aliases": [
+        "Nicoderm",
+        "Nicorette",
+        "nicotine polacrilex"
+      ],
+      "indication": "Nicotine withdrawal",
+      "start": "Patch 14-21 mg/day; gum/lozenge PRN",
+      "titration": "By cigarettes per day and cravings",
+      "reducedStart": "7-14 mg if light smoker or <45 kg",
+      "avoid": "Severe unstable cardiac disease (caution)",
+      "preDose": "Smoking history",
+      "sideEffects": "Skin irritation, vivid dreams",
+      "monitor": "Cravings, withdrawal",
+      "notes": "Offer to all admitted smokers",
+      "source": "Draft - verify"
+    },
+    "nifedipine": {
+      "name": "nifedipine",
+      "brand": "Adalat XL",
+      "aliases": [
+        "Adalat XL",
+        "nifedipine XL",
+        "nifedipine PA"
+      ],
+      "indication": "Hypertension, angina",
+      "start": "XL 30 mg daily",
+      "titration": "To 60-90 mg daily",
+      "reducedStart": "20-30 mg if frail",
+      "avoid": "Immediate-release for BP, severe AS, HFrEF",
+      "preDose": "BP, HR",
+      "sideEffects": "Edema, hypotension, constipation",
+      "monitor": "BP",
+      "notes": "Do not crush XL",
+      "source": "Draft - verify"
+    },
+    "nimodipine": {
+      "name": "nimodipine",
+      "brand": "Nimotop",
+      "aliases": [
+        "Nimotop"
+      ],
+      "indication": "Subarachnoid hemorrhage",
+      "start": "60 mg PO/NG q4h x21 d",
+      "titration": "30 mg q2h if hypotension",
+      "reducedStart": "30 mg q4h in cirrhosis",
+      "avoid": "Never IV the oral product; strong CYP3A4 inhibitors",
+      "preDose": "BP",
+      "sideEffects": "Hypotension",
+      "monitor": "BP before doses",
+      "notes": "Improves neuro outcome",
+      "source": "Draft - verify"
+    },
+    "nitrofurantoin": {
+      "name": "nitrofurantoin",
+      "brand": "MacroBID",
+      "aliases": [
+        "MacroBID",
+        "nitrofurantoin macrocrystals"
+      ],
+      "indication": "Lower UTI",
+      "start": "100 mg BID (MacroBID) x5 d",
+      "titration": "No titration",
+      "reducedStart": "Avoid if low CrCl",
+      "avoid": "CrCl <30, pyelonephritis, term pregnancy",
+      "preDose": "SCr, culture",
+      "sideEffects": "Nausea; lung and liver toxicity long term",
+      "monitor": "Symptoms",
+      "notes": "No tissue levels outside bladder",
+      "source": "Draft - verify"
+    },
+    "nitroglycerin": {
+      "name": "nitroglycerin",
+      "brand": "Nitrostat, Nitro-Dur",
+      "aliases": [
+        "Nitrostat",
+        "Nitro-Dur",
+        "glyceryl trinitrate"
+      ],
+      "indication": "Angina, ACS, acute pulmonary edema",
+      "start": "0.4 mg SL q5 min x3; IV 5-10 mcg/min",
+      "titration": "IV up by 5-10 mcg/min q5 min to effect",
+      "reducedStart": "Start low if preload dependent",
+      "avoid": "PDE5 inhibitor within 24-48 h, SBP <90, RV infarct, severe AS",
+      "preDose": "BP, HR, PDE5 history",
+      "sideEffects": "Headache, hypotension, tolerance",
+      "monitor": "BP",
+      "notes": "Daily nitrate-free interval for patches",
+      "source": "Draft - verify"
+    },
+    "norepinephrine": {
+      "name": "norepinephrine",
+      "brand": "Levophed",
+      "aliases": [
+        "Levophed",
+        "noradrenaline"
+      ],
+      "indication": "Septic and vasodilatory shock",
+      "start": "0.05 mcg/kg/min",
+      "titration": "Titrate q2-5 min to MAP >=65",
+      "reducedStart": "None",
+      "avoid": "Uncorrected hypovolemia (relative)",
+      "preDose": "Access, BP",
+      "sideEffects": "Ischemia, extravasation, arrhythmia",
+      "monitor": "Arterial BP, limbs",
+      "notes": "ICU; peripheral only briefly per protocol",
+      "source": "Draft - verify"
+    },
+    "octreotide": {
+      "name": "octreotide",
+      "brand": "Sandostatin",
+      "aliases": [
+        "Sandostatin"
+      ],
+      "indication": "Variceal bleeding; sulfonylurea hypoglycemia",
+      "start": "50 mcg IV bolus then 50 mcg/h",
+      "titration": "2-5 d for varices",
+      "reducedStart": "None",
+      "avoid": "Hypersensitivity",
+      "preDose": "Glucose, ECG",
+      "sideEffects": "Glucose change, bradycardia, nausea",
+      "monitor": "Glucose, HR",
+      "notes": "Start before endoscopy if varices suspected",
+      "source": "Draft - verify"
+    },
+    "olanzapine": {
+      "name": "olanzapine",
+      "brand": "Zyprexa, Zydis",
+      "aliases": [
+        "Zyprexa",
+        "Zydis",
+        "olanzapine ODT"
+      ],
+      "indication": "Agitation, nausea, psychosis",
+      "start": "2.5-5 mg PO/ODT/IM",
+      "titration": "Daily max 20 mg",
+      "reducedStart": "2.5 mg if elderly",
+      "avoid": "IM together with parenteral benzodiazepine",
+      "preDose": "BP, glucose",
+      "sideEffects": "Sedation, hypotension, hyperglycemia",
+      "monitor": "Glucose, sedation",
+      "notes": "Avoid in Lewy body dementia when possible",
+      "source": "Draft - verify"
+    },
+    "ondansetron": {
+      "name": "ondansetron",
+      "brand": "Zofran",
+      "aliases": [
+        "Zofran"
+      ],
+      "indication": "Nausea and vomiting",
+      "start": "4 mg PO/IV q8h PRN",
+      "titration": "8 mg per dose if needed",
+      "reducedStart": "Max 8 mg/day in severe liver disease",
+      "avoid": "Congenital long QT, apomorphine",
+      "preDose": "ECG, K, Mg if risk",
+      "sideEffects": "Constipation, headache, QT",
+      "monitor": "QTc",
+      "notes": "Serotonergic",
+      "source": "Draft - verify"
+    },
+    "oseltamivir": {
+      "name": "oseltamivir",
+      "brand": "Tamiflu",
+      "aliases": [
+        "Tamiflu"
+      ],
+      "indication": "Influenza",
+      "start": "75 mg BID x5 d",
+      "titration": "Longer if critically ill",
+      "reducedStart": "30 mg BID (CrCl 31-60); 30 mg daily (11-30)",
+      "avoid": "Hypersensitivity",
+      "preDose": "SCr",
+      "sideEffects": "Nausea",
+      "monitor": "SCr",
+      "notes": "Treat admitted patients even after 48 h",
+      "source": "Draft - verify"
+    },
+    "oxycodone": {
+      "name": "oxycodone",
+      "brand": "Supeudol, OxyNEO",
+      "aliases": [
+        "Supeudol",
+        "OxyNEO"
+      ],
+      "indication": "Moderate-severe pain",
+      "start": "2.5-5 mg PO q4h PRN",
+      "titration": "Titrate by use",
+      "reducedStart": "2.5 mg q6h if elderly, CKD, liver disease",
+      "avoid": "Respiratory depression, ileus",
+      "preDose": "RR, sedation",
+      "sideEffects": "Sedation, constipation, nausea",
+      "monitor": "RR, sedation, bowels",
+      "notes": "About 1.5x oral morphine",
+      "source": "Draft - verify"
+    },
+    "pamidronate": {
+      "name": "pamidronate",
+      "brand": "Aredia",
+      "aliases": [
+        "Aredia"
+      ],
+      "indication": "Hypercalcemia",
+      "start": "30-90 mg IV over 2-4 h",
+      "titration": "Repeat after 7 d",
+      "reducedStart": "Slower, lower dose in CKD",
+      "avoid": "Severe renal impairment",
+      "preDose": "SCr, Ca",
+      "sideEffects": "Fever, hypocalcemia, AKI",
+      "monitor": "Ca, SCr",
+      "notes": "Alternative to zoledronic acid",
+      "source": "Draft - verify"
+    },
+    "pantoprazole": {
+      "name": "pantoprazole",
+      "brand": "Pantoloc, Tecta",
+      "aliases": [
+        "Pantoloc",
+        "Tecta",
+        "pantoprazole sodium",
+        "pantoprazole magnesium"
+      ],
+      "indication": "GERD, ulcer, UGIB, prophylaxis",
+      "start": "40 mg daily; UGIB 80 mg IV then 8 mg/h or 40 mg IV BID",
+      "titration": "Step down to oral daily",
+      "reducedStart": "No renal adjustment",
+      "avoid": "Hypersensitivity",
+      "preDose": "CBC in bleeding",
+      "sideEffects": "C. difficile, low Mg, fracture, pneumonia",
+      "monitor": "Mg if long term",
+      "notes": "Review stop date at discharge",
+      "source": "Draft - verify"
+    },
+    "perindopril": {
+      "name": "perindopril",
+      "brand": "Coversyl",
+      "aliases": [
+        "Coversyl",
+        "perindopril erbumine",
+        "perindopril arginine"
+      ],
+      "indication": "HFrEF, HTN, CAD",
+      "start": "2 mg daily",
+      "titration": "Up to 8 mg (erbumine)",
+      "reducedStart": "2 mg alternate days if CrCl <30",
+      "avoid": "Angioedema, pregnancy",
+      "preDose": "K, SCr, BP",
+      "sideEffects": "Cough, hyperkalemia, AKI",
+      "monitor": "K, SCr, BP",
+      "notes": "Erbumine and arginine salt strengths differ",
+      "source": "Draft - verify"
+    },
+    "phenobarbital": {
+      "name": "phenobarbital",
+      "indication": "Refractory seizures; withdrawal",
+      "start": "Status 15-20 mg/kg IV",
+      "titration": "By level",
+      "reducedStart": "Lower if elderly or liver disease",
+      "avoid": "Porphyria, respiratory failure without support",
+      "preDose": "RR, BP, airway",
+      "sideEffects": "Sedation, respiratory depression, hypotension",
+      "monitor": "Levels, RR, BP",
+      "notes": "Very long half-life",
+      "source": "Draft - verify"
+    },
+    "phenytoin": {
+      "name": "phenytoin",
+      "brand": "Dilantin",
+      "aliases": [
+        "Dilantin"
+      ],
+      "indication": "Status epilepticus, epilepsy",
+      "start": "20 mg/kg IV load (max 50 mg/min); 4-7 mg/kg/day",
+      "titration": "By free or albumin-corrected level",
+      "reducedStart": "Slower rate if elderly or cardiac",
+      "avoid": "Heart block, sinus bradycardia",
+      "preDose": "ECG, BP, albumin, LFTs",
+      "sideEffects": "Hypotension, arrhythmia, purple glove, rash/SJS",
+      "monitor": "Cardiac monitor for load, levels",
+      "notes": "Saline only; many interactions",
+      "source": "Draft - verify"
+    },
+    "phytonadione": {
+      "name": "phytonadione",
+      "brand": "Vitamin K",
+      "aliases": [
+        "Vitamin K",
+        "vitamin k"
+      ],
+      "indication": "Warfarin reversal; deficiency",
+      "start": "1-2 mg PO for high INR; 5-10 mg IV for major bleeding",
+      "titration": "Repeat by INR",
+      "reducedStart": "Lower dose if valve needing re-anticoagulation",
+      "avoid": "Avoid rapid IV push",
+      "preDose": "INR",
+      "sideEffects": "Anaphylactoid reaction (IV)",
+      "monitor": "INR",
+      "notes": "Add PCC for life-threatening bleeding",
+      "source": "Draft - verify"
+    },
+    "piperacillin tazobactam": {
+      "name": "piperacillin-tazobactam",
+      "brand": "Tazocin",
+      "aliases": [
+        "Tazocin",
+        "pip-tazo",
+        "Zosyn"
+      ],
+      "indication": "Intra-abdominal, HAP, severe sepsis",
+      "start": "3.375 g IV q6h",
+      "titration": "4.5 g q6h for Pseudomonas or pneumonia; extended infusion",
+      "reducedStart": "Reduce if CrCl <=40",
+      "avoid": "Severe penicillin reaction",
+      "preDose": "Cultures, allergy, SCr",
+      "sideEffects": "Diarrhea, AKI (with vancomycin), cytopenias, low K",
+      "monitor": "SCr, CBC, K",
+      "notes": "Narrow once cultures back",
+      "source": "Draft - verify"
+    },
+    "polyethylene glycol": {
+      "name": "polyethylene glycol",
+      "brand": "RestoraLAX, Lax-A-Day",
+      "aliases": [
+        "RestoraLAX",
+        "Lax-A-Day",
+        "PEG",
+        "PEG 3350"
+      ],
+      "indication": "Constipation",
+      "start": "17 g daily",
+      "titration": "Up to BID-TID",
+      "reducedStart": "None",
+      "avoid": "Bowel obstruction",
+      "preDose": "Bowel history",
+      "sideEffects": "Bloating, diarrhea",
+      "monitor": "Stools",
+      "notes": "First line with opioids",
+      "source": "Draft - verify"
+    },
+    "potassium chloride": {
+      "name": "potassium chloride",
+      "brand": "K-Dur, Slow-K",
+      "aliases": [
+        "K-Dur",
+        "Slow-K",
+        "KCl"
+      ],
+      "indication": "Hypokalemia",
+      "start": "PO 20-40 mmol; IV 10 mmol/h peripheral",
+      "titration": "Repeat by level; replace Mg",
+      "reducedStart": "10 mmol steps if AKI or CKD",
+      "avoid": "Hyperkalemia; IV push never",
+      "preDose": "K, Mg, SCr",
+      "sideEffects": "Hyperkalemia, GI irritation, phlebitis",
+      "monitor": "K recheck, ECG if fast",
+      "notes": "Faster IV needs monitoring and central line",
+      "source": "Draft - verify"
+    },
+    "potassium phosphate": {
+      "name": "potassium phosphate",
+      "brand": "K-Phos",
+      "aliases": [
+        "K-Phos"
+      ],
+      "indication": "Severe hypophosphatemia",
+      "start": "15-30 mmol phosphate IV over 4-6 h",
+      "titration": "Repeat by level",
+      "reducedStart": "Lower dose if CKD",
+      "avoid": "Hyperkalemia, hypercalcemia, renal failure",
+      "preDose": "PO4, K, Ca, SCr",
+      "sideEffects": "Hyperkalemia, hypocalcemia, AKI",
+      "monitor": "PO4, K, Ca",
+      "notes": "Order in mmol phosphate; note K content",
+      "source": "Draft - verify"
+    },
+    "prasugrel": {
+      "name": "prasugrel",
+      "brand": "Effient",
+      "aliases": [
+        "Effient"
+      ],
+      "indication": "ACS with PCI",
+      "start": "60 mg load then 10 mg daily",
+      "titration": "No titration",
+      "reducedStart": "5 mg daily if <60 kg or >=75 y",
+      "avoid": "Prior stroke/TIA, active bleeding",
+      "preDose": "CBC",
+      "sideEffects": "Bleeding",
+      "monitor": "CBC",
+      "notes": "Not for medically managed ACS",
+      "source": "Draft - verify"
+    },
+    "prednisone": {
+      "name": "prednisone",
+      "indication": "Inflammatory disease, COPD/asthma",
+      "start": "40-50 mg daily (COPD/asthma, 5 d)",
+      "titration": "Taper by duration and disease",
+      "reducedStart": "None",
+      "avoid": "Untreated systemic infection (relative)",
+      "preDose": "Glucose, BP",
+      "sideEffects": "Hyperglycemia, insomnia, delirium, GI bleed, bone loss",
+      "monitor": "Glucose, BP",
+      "notes": "Consider PJP and bone protection if prolonged",
+      "source": "Draft - verify"
+    },
+    "pregabalin": {
+      "name": "pregabalin",
+      "brand": "Lyrica",
+      "aliases": [
+        "Lyrica"
+      ],
+      "indication": "Neuropathic pain, anxiety",
+      "start": "25-75 mg at bedtime or BID",
+      "titration": "Increase q3-7 d, max 600 mg/day",
+      "reducedStart": "25 mg daily if CrCl <30",
+      "avoid": "Caution with opioids, HF",
+      "preDose": "SCr",
+      "sideEffects": "Sedation, dizziness, edema",
+      "monitor": "Sedation, SCr",
+      "notes": "Renally cleared",
+      "source": "Draft - verify"
+    },
+    "quetiapine": {
+      "name": "quetiapine",
+      "brand": "Seroquel",
+      "aliases": [
+        "Seroquel"
+      ],
+      "indication": "Delirium agitation; psychosis",
+      "start": "12.5-25 mg at bedtime",
+      "titration": "Increase by 12.5-25 mg",
+      "reducedStart": "12.5 mg",
+      "avoid": "QTc prolongation, severe orthostasis",
+      "preDose": "ECG, BP",
+      "sideEffects": "Sedation, orthostasis, QT",
+      "monitor": "BP, QTc, glucose",
+      "notes": "Preferred over haloperidol in parkinsonism",
+      "source": "Draft - verify"
+    },
+    "ramipril": {
+      "name": "ramipril",
+      "brand": "Altace",
+      "aliases": [
+        "Altace"
+      ],
+      "indication": "HFrEF, HTN, vascular protection",
+      "start": "1.25-2.5 mg daily",
+      "titration": "Double q1-2 wk to 10 mg daily",
+      "reducedStart": "1.25 mg if frail, CKD or on diuretic",
+      "avoid": "Angioedema, pregnancy, K >5.5, with sacubitril-valsartan",
+      "preDose": "K, SCr, BP",
+      "sideEffects": "Cough, hyperkalemia, AKI, angioedema",
+      "monitor": "K, SCr, BP",
+      "notes": "Hold in AKI, sepsis, hypovolemia",
+      "source": "Draft - verify"
+    },
+    "remdesivir": {
+      "name": "remdesivir",
+      "brand": "Veklury",
+      "aliases": [
+        "Veklury"
+      ],
+      "indication": "COVID-19 on low-flow O2 or high risk",
+      "start": "200 mg IV day 1 then 100 mg daily",
+      "titration": "3-5 d usual",
+      "reducedStart": "No renal adjustment",
+      "avoid": "ALT markedly raised",
+      "preDose": "LFTs, SCr",
+      "sideEffects": "Bradycardia, raised ALT, infusion reaction",
+      "monitor": "HR, LFTs",
+      "notes": "Check current local criteria",
+      "source": "Draft - verify"
+    },
+    "rifaximin": {
+      "name": "rifaximin",
+      "brand": "Zaxine",
+      "aliases": [
+        "Zaxine"
+      ],
+      "indication": "Recurrent hepatic encephalopathy",
+      "start": "550 mg BID",
+      "titration": "No titration",
+      "reducedStart": "None",
+      "avoid": "Hypersensitivity, obstruction",
+      "preDose": "Lactulose use",
+      "sideEffects": "Edema, nausea",
+      "monitor": "Mental status",
+      "notes": "Add to lactulose; check coverage",
+      "source": "Draft - verify"
+    },
+    "risperidone": {
+      "name": "risperidone",
+      "brand": "Risperdal",
+      "aliases": [
+        "Risperdal"
+      ],
+      "indication": "Behavioural symptoms, psychosis",
+      "start": "0.25-0.5 mg daily-BID",
+      "titration": "Increase q1-2 d",
+      "reducedStart": "0.25 mg",
+      "avoid": "Lewy body dementia, severe orthostasis",
+      "preDose": "BP, ECG",
+      "sideEffects": "EPS, hypotension, stroke risk in dementia",
+      "monitor": "BP, EPS",
+      "notes": "Reduce in renal impairment",
+      "source": "Draft - verify"
+    },
+    "rivaroxaban": {
+      "name": "rivaroxaban",
+      "brand": "Xarelto",
+      "aliases": [
+        "Xarelto"
+      ],
+      "indication": "AF; VTE treatment/prophylaxis",
+      "start": "AF 20 mg daily; VTE 15 mg BID x21 d",
+      "titration": "VTE: 20 mg daily after day 21",
+      "reducedStart": "AF 15 mg daily if CrCl 15-49",
+      "avoid": "CrCl <15, mechanical valve, liver disease with coagulopathy",
+      "preDose": "CBC, SCr",
+      "sideEffects": "Bleeding",
+      "monitor": "CBC, SCr",
+      "notes": "Give 15 and 20 mg doses with food",
+      "source": "Draft - verify"
+    },
+    "rosuvastatin": {
+      "name": "rosuvastatin",
+      "brand": "Crestor",
+      "aliases": [
+        "Crestor",
+        "rosuvastatin calcium"
+      ],
+      "indication": "Lipid lowering, vascular disease",
+      "start": "5-10 mg daily",
+      "titration": "To 20-40 mg",
+      "reducedStart": "5 mg if Asian ancestry or CrCl <30 (max 10 mg)",
+      "avoid": "Active liver disease, pregnancy",
+      "preDose": "Lipids, LFTs",
+      "sideEffects": "Myalgia, rhabdomyolysis",
+      "monitor": "CK if symptoms",
+      "notes": "Fewer CYP interactions",
+      "source": "Draft - verify"
+    },
+    "sacubitril valsartan": {
+      "name": "sacubitril-valsartan",
+      "brand": "Entresto",
+      "aliases": [
+        "Entresto"
+      ],
+      "indication": "HFrEF",
+      "start": "24/26 mg BID",
+      "titration": "Double q2-4 wk to 97/103 mg BID",
+      "reducedStart": "24/26 mg BID if eGFR <30, elderly or low ACEi/ARB dose",
+      "avoid": "Within 36 h of ACE inhibitor, angioedema history, pregnancy, SBP <95",
+      "preDose": "K, SCr, BP, last ACEi dose",
+      "sideEffects": "Hypotension, hyperkalemia, angioedema",
+      "monitor": "BP, K, SCr",
+      "notes": "BNP rises on therapy; NT-proBNP remains useful",
+      "source": "Draft - verify"
+    },
+    "salbutamol": {
+      "name": "salbutamol",
+      "brand": "Ventolin",
+      "aliases": [
+        "Ventolin",
+        "albuterol"
+      ],
+      "indication": "Bronchospasm; hyperkalemia",
+      "start": "2.5-5 mg neb or 4-8 puffs q4h PRN",
+      "titration": "Back to back in severe attack; 10-20 mg neb for K",
+      "reducedStart": "None",
+      "avoid": "Caution in tachyarrhythmia",
+      "preDose": "HR, K",
+      "sideEffects": "Tachycardia, tremor, hypokalemia, lactate",
+      "monitor": "HR, SpO2, K",
+      "notes": "MDI with spacer preferred",
+      "source": "Draft - verify"
+    },
+    "semaglutide": {
+      "name": "semaglutide",
+      "brand": "Ozempic, Rybelsus, Wegovy",
+      "aliases": [
+        "Ozempic",
+        "Rybelsus",
+        "Wegovy"
+      ],
+      "indication": "Type 2 DM, weight",
+      "start": "0.25 mg SC weekly",
+      "titration": "0.5 mg after 4 wk, then 1-2 mg",
+      "reducedStart": "No renal adjustment",
+      "avoid": "MEN2 or medullary thyroid cancer, pancreatitis",
+      "preDose": "GI symptoms, last dose date",
+      "sideEffects": "Nausea, vomiting, gastroparesis, gallbladder disease",
+      "monitor": "Intake, hydration",
+      "notes": "Doses are for Ozempic; Rybelsus (oral) and Wegovy differ. Tell anesthesia; aspiration risk",
+      "source": "Draft - verify"
+    },
+    "sennosides": {
+      "name": "sennosides",
+      "brand": "Senokot",
+      "aliases": [
+        "Senokot",
+        "senna"
+      ],
+      "indication": "Constipation",
+      "start": "8.6-17.2 mg at bedtime",
+      "titration": "Up to 34 mg BID",
+      "reducedStart": "None",
+      "avoid": "Obstruction, acute abdomen",
+      "preDose": "Bowel history",
+      "sideEffects": "Cramping, diarrhea",
+      "monitor": "Stools",
+      "notes": "Stimulant; pair with PEG if opioid",
+      "source": "Draft - verify"
+    },
+    "sertraline": {
+      "name": "sertraline",
+      "brand": "Zoloft",
+      "aliases": [
+        "Zoloft"
+      ],
+      "indication": "Depression, anxiety",
+      "start": "25-50 mg daily",
+      "titration": "To 200 mg over weeks",
+      "reducedStart": "25 mg if elderly or liver disease",
+      "avoid": "MAOI, pimozide",
+      "preDose": "Na, interaction check",
+      "sideEffects": "GI upset, hyponatremia, bleeding",
+      "monitor": "Na, mood, suicidality",
+      "notes": "Preferred in cardiac disease",
+      "source": "Draft - verify"
+    },
+    "sitagliptin": {
+      "name": "sitagliptin",
+      "brand": "Januvia",
+      "aliases": [
+        "Januvia"
+      ],
+      "indication": "Type 2 DM",
+      "start": "100 mg daily",
+      "titration": "No titration",
+      "reducedStart": "50 mg (eGFR 30-45); 25 mg (<30)",
+      "avoid": "Prior pancreatitis, type 1 DM",
+      "preDose": "SCr",
+      "sideEffects": "Pancreatitis, joint pain",
+      "monitor": "Glucose",
+      "notes": "Low hypoglycemia risk",
+      "source": "Draft - verify"
+    },
+    "sodium bicarbonate": {
+      "name": "sodium bicarbonate",
+      "indication": "Metabolic acidosis; TCA toxicity",
+      "start": "PO 500-1,000 mg BID-TID; IV by deficit",
+      "titration": "To serum HCO3 >=22",
+      "reducedStart": "Caution in HF",
+      "avoid": "Metabolic alkalosis, hypocalcemia",
+      "preDose": "Gas, Na, K, Ca",
+      "sideEffects": "Fluid overload, hypokalemia, hypernatremia",
+      "monitor": "HCO3, K, Na",
+      "notes": "Not routine in lactic acidosis",
+      "source": "Draft - verify"
+    },
+    "sodium zirconium cyclosilicate": {
+      "name": "sodium zirconium cyclosilicate",
+      "brand": "Lokelma",
+      "aliases": [
+        "Lokelma"
+      ],
+      "indication": "Hyperkalemia",
+      "start": "10 g TID up to 48 h",
+      "titration": "5-10 g daily maintenance",
+      "reducedStart": "None renal",
+      "avoid": "Severe GI motility disorder",
+      "preDose": "K, volume status",
+      "sideEffects": "Edema, hypokalemia",
+      "monitor": "K",
+      "notes": "Separate other oral drugs by 2 h",
+      "source": "Draft - verify"
+    },
+    "sotalol": {
+      "name": "sotalol",
+      "indication": "AF, VT",
+      "start": "80 mg BID",
+      "titration": "To 120-160 mg BID every 3 d with QTc check",
+      "reducedStart": "Daily dosing if CrCl 30-60",
+      "avoid": "QTc >450, CrCl <30, HFrEF decompensated, low K/Mg",
+      "preDose": "QTc, K, Mg, SCr",
+      "sideEffects": "Torsades, bradycardia, fatigue",
+      "monitor": "Telemetry and QTc after doses",
+      "notes": "Start in monitored bed",
+      "source": "Draft - verify"
+    },
+    "spironolactone": {
+      "name": "spironolactone",
+      "brand": "Aldactone",
+      "aliases": [
+        "Aldactone"
+      ],
+      "indication": "HFrEF; ascites; resistant HTN",
+      "start": "HF 12.5-25 mg daily; ascites 100 mg daily",
+      "titration": "HF up to 50 mg; ascites to 400 mg with furosemide 100:40",
+      "reducedStart": "12.5 mg daily or alternate days if eGFR 30-50",
+      "avoid": "K >5.0, eGFR <30, Addison disease",
+      "preDose": "K, SCr",
+      "sideEffects": "Hyperkalemia, gynecomastia, AKI",
+      "monitor": "K and SCr at 3 d and 1 wk",
+      "notes": "Hold in AKI or diarrhea",
+      "source": "Draft - verify"
+    },
+    "tamsulosin": {
+      "name": "tamsulosin",
+      "brand": "Flomax",
+      "aliases": [
+        "Flomax"
+      ],
+      "indication": "BPH, urinary retention",
+      "start": "0.4 mg daily",
+      "titration": "0.8 mg",
+      "reducedStart": "None",
+      "avoid": "Orthostasis, severe liver disease; planned cataract surgery",
+      "preDose": "BP",
+      "sideEffects": "Orthostasis, falls",
+      "monitor": "BP",
+      "notes": "Start before catheter removal trial",
+      "source": "Draft - verify"
+    },
+    "tenecteplase": {
+      "name": "tenecteplase",
+      "brand": "TNKase",
+      "aliases": [
+        "TNKase"
+      ],
+      "indication": "STEMI; ischemic stroke",
+      "start": "Stroke 0.25 mg/kg IV bolus (max 25 mg); STEMI by weight band",
+      "titration": "Single bolus",
+      "reducedStart": "STEMI: half dose if >=75 y per protocol",
+      "avoid": "Same as other thrombolytics",
+      "preDose": "BP, glucose, CT head (stroke)",
+      "sideEffects": "Bleeding",
+      "monitor": "Neuro vitals, BP, ECG",
+      "notes": "Confirm indication: stroke and STEMI doses differ",
+      "source": "Draft - verify"
+    },
+    "thiamine": {
+      "name": "thiamine",
+      "brand": "Vitamin B1",
+      "aliases": [
+        "Vitamin B1",
+        "thiamine vitamin b"
+      ],
+      "indication": "Wernicke prevention and treatment",
+      "start": "Prevention 100-300 mg IV/PO daily; Wernicke 500 mg IV TID",
+      "titration": "Taper to 250 mg then 100 mg PO",
+      "reducedStart": "None",
+      "avoid": "None major",
+      "preDose": "Alcohol and nutrition history",
+      "sideEffects": "Rare anaphylaxis",
+      "monitor": "Neuro status",
+      "notes": "Give before or with glucose",
+      "source": "Draft - verify"
+    },
+    "ticagrelor": {
+      "name": "ticagrelor",
+      "brand": "Brilinta",
+      "aliases": [
+        "Brilinta"
+      ],
+      "indication": "ACS, PCI",
+      "start": "180 mg load then 90 mg BID",
+      "titration": "60 mg BID for extended therapy",
+      "reducedStart": "None for renal",
+      "avoid": "Prior ICH, strong CYP3A4 inhibitors",
+      "preDose": "CBC, HR",
+      "sideEffects": "Dyspnea, bradycardia, bleeding",
+      "monitor": "HR, bleeding",
+      "notes": "Keep ASA <=100 mg daily",
+      "source": "Draft - verify"
+    },
+    "tinzaparin": {
+      "name": "tinzaparin",
+      "brand": "Innohep",
+      "aliases": [
+        "Innohep"
+      ],
+      "indication": "VTE prophylaxis/treatment",
+      "start": "Prophylaxis 4,500 units SC daily; treatment 175 units/kg daily",
+      "titration": "Anti-Xa in special populations",
+      "reducedStart": "Use caution with CrCl <30",
+      "avoid": "Active bleeding, HIT",
+      "preDose": "CBC, SCr, weight",
+      "sideEffects": "Bleeding, HIT",
+      "monitor": "Platelets, SCr",
+      "notes": "Once-daily treatment dosing",
+      "source": "Draft - verify"
+    },
+    "tiotropium": {
+      "name": "tiotropium",
+      "brand": "Spiriva",
+      "aliases": [
+        "Spiriva",
+        "tiotropium bromide"
+      ],
+      "indication": "COPD maintenance",
+      "start": "18 mcg DPI daily or 5 mcg Respimat",
+      "titration": "No titration",
+      "reducedStart": "Monitor if CrCl <=50",
+      "avoid": "Retention (caution), glaucoma",
+      "preDose": "Home inhaler",
+      "sideEffects": "Dry mouth, retention",
+      "monitor": "Technique",
+      "notes": "Resume before discharge",
+      "source": "Draft - verify"
+    },
+    "tobramycin": {
+      "name": "tobramycin",
+      "indication": "Pseudomonas",
+      "start": "5-7 mg/kg IV q24h",
+      "titration": "By levels",
+      "reducedStart": "Extend interval by CrCl",
+      "avoid": "Myasthenia, AKI",
+      "preDose": "SCr, weight",
+      "sideEffects": "AKI, ototoxicity",
+      "monitor": "Levels, SCr",
+      "notes": "Pharmacy to dose",
+      "source": "Draft - verify"
+    },
+    "tolvaptan": {
+      "name": "tolvaptan",
+      "brand": "Samsca",
+      "aliases": [
+        "Samsca"
+      ],
+      "indication": "Euvolemic/hypervolemic hyponatremia",
+      "start": "15 mg daily",
+      "titration": "To 30-60 mg",
+      "reducedStart": "15 mg max caution",
+      "avoid": "Hypovolemia, liver disease, anuria, unable to drink, hypertonic saline",
+      "preDose": "Na, LFTs, volume",
+      "sideEffects": "Overcorrection, thirst, liver injury",
+      "monitor": "Na q6h first day",
+      "notes": "Specialist use; no fluid restriction day 1",
+      "source": "Draft - verify"
+    },
+    "tramadol": {
+      "name": "tramadol",
+      "brand": "Ultram, Durela",
+      "aliases": [
+        "Ultram",
+        "Durela"
+      ],
+      "indication": "Moderate pain",
+      "start": "25-50 mg q6h PRN",
+      "titration": "Max 400 mg/day",
+      "reducedStart": "50 mg q12h if CrCl <30 (max 200)",
+      "avoid": "Seizure disorder, MAOI; serotonergic drugs",
+      "preDose": "SCr, medication review",
+      "sideEffects": "Seizures, serotonin syndrome, hypoglycemia, hyponatremia",
+      "monitor": "Na, glucose, mental status",
+      "notes": "Variable CYP2D6 effect",
+      "source": "Draft - verify"
+    },
+    "tranexamic acid": {
+      "name": "tranexamic acid",
+      "brand": "Cyklokapron",
+      "aliases": [
+        "Cyklokapron"
+      ],
+      "indication": "Acute bleeding",
+      "start": "1 g IV over 10 min",
+      "titration": "Repeat or infuse 1 g over 8 h per indication",
+      "reducedStart": "Reduce for renal impairment",
+      "avoid": "Active thrombosis, seizure history (high dose)",
+      "preDose": "SCr",
+      "sideEffects": "Seizure, thrombosis, nausea",
+      "monitor": "Bleeding, thrombosis",
+      "notes": "No benefit and possible harm in GI bleeding",
+      "source": "Draft - verify"
+    },
+    "trazodone": {
+      "name": "trazodone",
+      "brand": "Desyrel",
+      "aliases": [
+        "Desyrel"
+      ],
+      "indication": "Insomnia; dementia agitation",
+      "start": "25 mg at bedtime",
+      "titration": "50-100 mg",
+      "reducedStart": "12.5 mg if frail",
+      "avoid": "Recent MI, MAOI",
+      "preDose": "BP, Na",
+      "sideEffects": "Orthostasis, sedation, priapism, QT",
+      "monitor": "BP, sedation",
+      "notes": "Off label for sleep",
+      "source": "Draft - verify"
+    },
+    "valacyclovir": {
+      "name": "valacyclovir",
+      "brand": "Valtrex",
+      "aliases": [
+        "Valtrex"
+      ],
+      "indication": "Zoster, HSV",
+      "start": "1 g TID (zoster)",
+      "titration": "500 mg-1 g BID for HSV",
+      "reducedStart": "Reduce by CrCl",
+      "avoid": "Severe AKI without dose change",
+      "preDose": "SCr",
+      "sideEffects": "Confusion, headache",
+      "monitor": "SCr, mental status",
+      "notes": "Neurotoxicity common if not renally dosed",
+      "source": "Draft - verify"
+    },
+    "valproic acid": {
+      "name": "valproic acid",
+      "brand": "Depakene, Epival",
+      "aliases": [
+        "Depakene",
+        "Epival",
+        "valproate",
+        "divalproex",
+        "sodium valproate"
+      ],
+      "indication": "Seizures, bipolar, migraine",
+      "start": "Status 40 mg/kg IV (max 3 g); 250-500 mg BID",
+      "titration": "By response and level",
+      "reducedStart": "Lower if elderly",
+      "avoid": "Liver disease, pregnancy, mitochondrial disease, carbapenems",
+      "preDose": "LFTs, CBC, pregnancy test",
+      "sideEffects": "Hepatotoxicity, thrombocytopenia, hyperammonemia, pancreatitis",
+      "monitor": "LFTs, platelets, ammonia if drowsy",
+      "notes": "Level falls with meropenem/ertapenem",
+      "source": "Draft - verify"
+    },
+    "valsartan": {
+      "name": "valsartan",
+      "brand": "Diovan",
+      "aliases": [
+        "Diovan"
+      ],
+      "indication": "HFrEF, post MI, HTN",
+      "start": "40 mg BID (HF)",
+      "titration": "Up to 160 mg BID",
+      "reducedStart": "20 mg BID if frail",
+      "avoid": "Pregnancy, severe liver disease",
+      "preDose": "K, SCr, BP",
+      "sideEffects": "Hyperkalemia, AKI, hypotension",
+      "monitor": "K, SCr, BP",
+      "notes": "Do not combine with ACE inhibitor",
+      "source": "Draft - verify"
+    },
+    "vancomycin": {
+      "name": "vancomycin",
+      "brand": "Vancocin",
+      "aliases": [
+        "Vancocin"
+      ],
+      "indication": "MRSA; C. difficile (PO)",
+      "start": "IV load 20-25 mg/kg then 15 mg/kg q8-12h; C. diff 125 mg PO QID",
+      "titration": "AUC 400-600 or trough-guided by pharmacy",
+      "reducedStart": "Longer interval by CrCl",
+      "avoid": "Prior severe reaction (flushing syndrome is not allergy)",
+      "preDose": "SCr, weight, cultures",
+      "sideEffects": "AKI, flushing syndrome, neutropenia, DRESS",
+      "monitor": "Levels, SCr, CBC",
+      "notes": "IV does not treat C. difficile",
+      "source": "Draft - verify"
+    },
+    "vasopressin": {
+      "name": "vasopressin",
+      "indication": "Septic shock adjunct",
+      "start": "0.03 units/min",
+      "titration": "0.03-0.04 units/min fixed",
+      "reducedStart": "None",
+      "avoid": "Mesenteric ischemia (caution)",
+      "preDose": "BP, Na",
+      "sideEffects": "Ischemia, hyponatremia",
+      "monitor": "BP, Na, limbs",
+      "notes": "Not titrated like norepinephrine",
+      "source": "Draft - verify"
+    },
+    "venlafaxine": {
+      "name": "venlafaxine",
+      "brand": "Effexor XR",
+      "aliases": [
+        "Effexor XR"
+      ],
+      "indication": "Depression, anxiety, pain",
+      "start": "37.5 mg daily",
+      "titration": "To 75-225 mg over weeks",
+      "reducedStart": "Halve if CrCl <30 or liver disease",
+      "avoid": "MAOI, uncontrolled HTN",
+      "preDose": "BP, Na",
+      "sideEffects": "HTN, hyponatremia, discontinuation syndrome",
+      "monitor": "BP, Na",
+      "notes": "Do not stop abruptly",
+      "source": "Draft - verify"
+    },
+    "verapamil": {
+      "name": "verapamil",
+      "brand": "Isoptin",
+      "aliases": [
+        "Isoptin",
+        "verapamil SR"
+      ],
+      "indication": "SVT, rate control, angina",
+      "start": "IV 2.5-5 mg over 2 min; PO 40-80 mg TID",
+      "titration": "Up to 360-480 mg/day",
+      "reducedStart": "40 mg TID if elderly",
+      "avoid": "HFrEF, heart block, VT, pre-excited AF",
+      "preDose": "HR, BP, ECG",
+      "sideEffects": "Hypotension, constipation, bradycardia",
+      "monitor": "HR, BP, ECG",
+      "notes": "Avoid with IV beta-blocker",
+      "source": "Draft - verify"
+    },
+    "warfarin": {
+      "name": "warfarin",
+      "brand": "Coumadin",
+      "aliases": [
+        "Coumadin"
+      ],
+      "indication": "Mechanical valve; AF; VTE",
+      "start": "5 mg daily",
+      "titration": "Adjust by INR; target 2-3 (some mechanical valves 2.5-3.5)",
+      "reducedStart": "2-2.5 mg if elderly, frail, liver disease, interacting drugs",
+      "avoid": "Active bleeding, pregnancy",
+      "preDose": "INR, CBC, interaction check",
+      "sideEffects": "Bleeding, skin necrosis",
+      "monitor": "INR daily until stable",
+      "notes": "Bridge acute VTE with parenteral agent >=5 d and INR >=2 for 24 h",
+      "source": "Draft - verify"
+    },
+    "zoledronic acid": {
+      "name": "zoledronic acid",
+      "brand": "Zometa, Aclasta",
+      "aliases": [
+        "Zometa",
+        "Aclasta",
+        "zoledronate"
+      ],
+      "indication": "Hypercalcemia of malignancy; osteoporosis",
+      "start": "4 mg IV over >=15 min (hypercalcemia)",
+      "titration": "Repeat no sooner than 7 d",
+      "reducedStart": "Reduce or avoid by CrCl",
+      "avoid": "CrCl <35 (osteoporosis), hypocalcemia",
+      "preDose": "SCr, Ca, vitamin D, dental",
+      "sideEffects": "AKI, flu-like reaction, hypocalcemia, jaw necrosis",
+      "monitor": "Ca, SCr, PO4",
+      "notes": "Hydrate first; effect in 2-4 d",
+      "source": "Draft - verify"
+    },
+    "zopiclone": {
+      "name": "zopiclone",
+      "brand": "Imovane",
+      "aliases": [
+        "Imovane"
+      ],
+      "indication": "Short-term insomnia",
+      "start": "3.75 mg at bedtime",
+      "titration": "7.5 mg max",
+      "reducedStart": "3.75 mg if elderly, liver or renal disease",
+      "avoid": "Delirium, sleep apnea, falls",
+      "preDose": "Fall risk",
+      "sideEffects": "Falls, delirium, complex sleep behaviour",
+      "monitor": "Sedation",
+      "notes": "Do not start routinely in hospital",
+      "source": "Draft - verify"
+    }
+  }
 }

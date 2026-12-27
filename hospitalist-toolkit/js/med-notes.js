@@ -1,5 +1,5 @@
 /* Per-medication notes (window.MedNotes + module.exports).
-   Base notes: data/med_notes.json {version, medications:{key:{name, aliases?, indication, start, titration, reducedStart, avoid, preDose, sideEffects, monitor, notes, source}}}.
+   Base notes: data/med_notes.json {version, medications:{key:{name, brand?, aliases?, indication, start, titration, reducedStart, avoid, preDose, sideEffects, monitor, notes, source}}}.
    Changes made in the UI are kept in localStorage "medNotesCustom" {key: note | {deleted:true}} and win over the base file.
    "Export JSON" gives the merged file, to commit back to data/med_notes.json.
    "Save to Drive" / "Load from Drive" keep the same merged file (plus a "deleted" list) as med_notes.json in the rounding notebook's
@@ -8,7 +8,7 @@
 'use strict';
 var KEY='medNotesCustom',DRIVE_NAME='med_notes.json';
 var FIELDS=[['indication','Indication'],['start','Start'],['titration','Titration'],['reducedStart','Reduced start'],['avoid','Avoid'],['preDose','Pre-dose'],['sideEffects','Side effects / risks'],['monitor','Monitor'],['notes','Notes'],['source','Source']];
-var base={},baseOk=false,readyCbs=[];
+var base={},baseAlias={},baseOk=false,readyCbs=[];
 
 /* "Metoprolol tartrate 25 mg PO BID" -> "metoprolol tartrate". Salts and XL/SR stay: they can need their own note. */
 var STOP=/^(po|oral|orally|iv|ivpb|sc|sq|subcut|subcutaneous(ly)?|im|sl|pr|ng|peg|top|topical|inh|inhaled|neb|nebs|daily|od|bid|tid|qid|qhs|qam|qpm|hs|prn|stat|once|twice|weekly|monthly|q\d+(\.\d+)?(h|hr|d)?)$/;
@@ -22,19 +22,20 @@ function normalize(s){
 /* the name itself first, then what is in parentheses ("Eliquis (apixaban)") */
 function candidates(name){var list=[normalize(name)];(String(name||'').match(/\(([^)]*)\)/g)||[]).forEach(function(x){list.push(normalize(x.slice(1,-1)));});
   return list.filter(Boolean);}
-function clean(n){var o={};if(!n)return o;if(n.name)o.name=String(n.name).trim();
+function clean(n){var o={};if(!n)return o;if(n.name)o.name=String(n.name).trim();if(n.brand)o.brand=String(n.brand).trim();
   if(Array.isArray(n.aliases)&&n.aliases.length)o.aliases=n.aliases.map(String);
   FIELDS.forEach(function(f){var v=String(n[f[0]]==null?'':n[f[0]]).trim();if(v)o[f[0]]=v;});return o;}
-function setBase(d){base={};var m=(d&&d.medications)||{};Object.keys(m).forEach(function(k){var key=normalize(k);if(key)base[key]=clean(m[k]);});baseOk=true;}
+function setBase(d){base={};var m=(d&&d.medications)||{};Object.keys(m).forEach(function(k){var key=normalize(k);if(key)base[key]=clean(m[k]);});
+  baseAlias={};Object.keys(base).forEach(function(k){(base[k].aliases||[]).forEach(function(a){var n=normalize(a);if(n&&!has(baseAlias,n))baseAlias[n]=k;});});baseOk=true;}
 function custom(){try{var o=JSON.parse(root.localStorage.getItem(KEY)||'{}');return o&&typeof o==='object'&&!Array.isArray(o)?o:{};}catch(e){return {};}}
 function store(o){root.localStorage.setItem(KEY,JSON.stringify(o));}
 function has(o,k){return Object.prototype.hasOwnProperty.call(o,k);}
 /* the key a medication's note is filed under: an existing entry or alias if one matches, else the normalized name */
 function keyFor(name){var c=custom(),cand=candidates(name);
   for(var i=0;i<cand.length;i++){var k=cand[i];if(has(c,k)||has(base,k))return k;
-    var all=Object.keys(c).concat(Object.keys(base));
-    for(var j=0;j<all.length;j++){var e=has(c,all[j])&&!c[all[j]].deleted?c[all[j]]:base[all[j]];
-      if(e&&(e.aliases||[]).some(function(a){return normalize(a)===k;}))return all[j];}}
+    var own=Object.keys(c).filter(function(x){return !c[x].deleted&&!has(base,x)&&(c[x].aliases||[]).some(function(a){return normalize(a)===k;});});
+    if(own.length)return own[0];
+    if(has(baseAlias,k))return baseAlias[k];}
   return cand[0]||'';}
 /* {key, note|null, source:'custom'|'base'|'', inBase, changed} */
 function get(name){var k=keyFor(name),c=custom(),r={key:k,note:null,source:'',inBase:has(base,k),changed:has(c,k)};
@@ -43,7 +44,7 @@ function get(name){var k=keyFor(name),c=custom(),r={key:k,note:null,source:'',in
 /* saving an empty note is the same as deleting it */
 function save(name,fields){var r=get(name);if(!r.key)return false;var n=clean(fields);
   if(!FIELDS.some(function(f){return n[f[0]];}))return remove(name);
-  var prev=r.note||base[r.key]||{};n.name=prev.name||String(name).replace(/\s+/g,' ').trim();if(prev.aliases)n.aliases=prev.aliases;
+  var prev=r.note||base[r.key]||{};n.name=prev.name||String(name).replace(/\s+/g,' ').trim();if(prev.aliases)n.aliases=prev.aliases;if(prev.brand)n.brand=prev.brand;
   var c=custom();c[r.key]=n;store(c);return true;}
 /* a base entry is hidden with a marker; a note that only exists here is dropped */
 function remove(name){var k=keyFor(name);if(!k)return false;var c=custom();if(has(base,k))c[k]={deleted:true};else delete c[k];store(c);return true;}
@@ -102,7 +103,8 @@ function draw(edit){var r=get(cur),n=r.note||{};editing=edit;dirty=false;
       +(r.note?'<button type="button" data-a="del">Delete</button>':'')
       +(r.changed&&r.inBase?'<button type="button" data-a="reset">Reset to default</button>':'')+'</div>';
   box.innerHTML='<div class="mn-card" role="dialog" aria-modal="true" aria-label="Medication note"><button type="button" class="mn-x" data-a="close" aria-label="Close">✕</button>'
-    +'<h3>'+esc(n.name||cur)+'</h3><div class="mut">'+where+' · filed as “'+esc(r.key)+'”</div>'+body
+    +'<h3>'+esc(n.name||cur)+'</h3>'+(n.brand?'<div>'+esc(n.brand)+'</div>':'')+'<div class="mut">'+where+' · filed as “'+esc(r.key)+'”</div>'
+    +(/^draft/i.test(n.source||'')?'<p class="bcsa-warn">DRAFT — not verified. Check every dose against a reference before use.</p>':'')+body
     +'<div class="mn-foot"><button type="button" class="sm" data-a="export" title="Copy and download the merged med_notes.json">Export JSON</button><button type="button" class="sm" data-a="dsave" title="Overwrite med_notes.json in the rounding notebook\'s Google Drive folder">Save to Drive</button><button type="button" class="sm" data-a="dload" title="Read med_notes.json from that folder into this browser">Load from Drive</button><span class="mn-msg mut" role="status"></span></div></div>';
   var el=box.querySelector(edit?'textarea':'[data-a="edit"]');if(el)el.focus();}
 function doExport(){

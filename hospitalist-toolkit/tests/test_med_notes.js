@@ -93,3 +93,15 @@ assert.throws(() => MN.importData({ patients: [] })); n++;
 
 const file = JSON.parse(fs.readFileSync(path.join(__dirname, '../data/med_notes.json'), 'utf8'));
 eq(typeof file.medications, 'object');
+// the shipped file: keys match the matcher, no name or alias points at two drugs, only known fields, brand survives export
+const known = ['name', 'brand', 'aliases'].concat(names), seen = {}, problems = [];
+for (const [key, e] of Object.entries(file.medications)) {
+  if (MN.normalize(key) !== key) problems.push('key ' + key);
+  for (const a of [key].concat(e.aliases || [])) { const k = MN.normalize(a); if (seen[k] && seen[k] !== key) problems.push(k + ' is both ' + seen[k] + ' and ' + key); seen[k] = key; }
+  for (const f of Object.keys(e)) if (!known.includes(f)) problems.push(key + ' field ' + f);
+}
+eq(problems, []);
+const shipped = JSON.parse(JSON.stringify(file)); delete mem.medNotesCustom; MN.setBase(shipped);
+eq(MN.merged().medications, shipped.medications, 'exporting with no local changes gives the file back');
+for (const [typed, key] of [['metoprolol tartrate 25 mg PO BID', 'metoprolol'], ['Lasix (furosemide) 40 mg IV daily', 'furosemide'], ['Pip-Tazo 3.375 g IV q6h', 'piperacillin tazobactam'], ['ASA EC 81 mg', 'asa']])
+  if (shipped.medications[key]) eq(MN.keyFor(typed), key, typed);
