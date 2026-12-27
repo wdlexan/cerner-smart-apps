@@ -344,7 +344,7 @@
         <div class="muted" id="cw-impnote" style="margin-top:3px">On iPhone: Contacts → open the specialist → Share Contact → Save to Files, then tap 📇 From Contacts and pick the file. Check the service after importing.</div></div>
       <div class="row"><label>Service<select id="cw-svc">${SERVICES.map((s) => `<option>${s}</option>`).join("")}</select></label><label>Dr.<input id="cw-dr" placeholder="name"></label></div>
       <div class="row"><label>Patient from my Excel list<select id="cw-xp"><option value="">– choose the list file first –</option></select></label><span style="align-self:flex-end"><button type="button" class="ghost" id="cw-xbtn">📋 Excel list…</button><input type="file" id="cw-xf" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="display:none"></span></div>
-      <div class="row" style="justify-content:flex-end"><span id="cw-gnote" class="muted" role="status" style="flex:1;min-width:160px"></span><button type="button" class="ghost" id="cw-gsave" title="Save the specialist list (not patients) as specialists.xlsx in your Google Drive folder">☁ Save to Drive</button><button type="button" class="ghost" id="cw-gload" title="Add the specialists from specialists.xlsx in your Google Drive folder to this device's list">☁ Load from Drive</button></div>
+      <div class="row" style="justify-content:flex-end"><span id="cw-gnote" class="muted" role="status" style="flex:1;min-width:160px"></span><button type="button" class="ghost" id="cw-gsave" title="Save the specialist list (not patients) as specialists.xlsx in your Google Drive folder">☁ Save to Drive</button><button type="button" class="ghost" id="cw-gload" title="Replace this device's specialist list with specialists.xlsx from your Google Drive folder">☁ Load from Drive</button></div>
       <div class="row" id="cw-gcid" style="display:none"><label>Google OAuth Client ID (the same one the Rounding notebook uses)<input id="cw-gcidin" placeholder="123456-abc.apps.googleusercontent.com"></label><button type="button" id="cw-gcidsave" style="align-self:flex-end">Save ID</button></div>
       <div class="row"><label>Patient<input id="cw-name"></label><label style="max-width:70px;min-width:60px">Age<input id="cw-age"></label><label style="max-width:120px">MRN<input id="cw-mrn"></label>
         <label style="max-width:90px;min-width:80px">Sex<select id="cw-sex"><option value="">–</option><option value="female">F</option><option value="male">M</option></select></label></div>
@@ -551,13 +551,13 @@
       if (fresh.length) $("cw-list").value = ($("cw-list").value.trim() ? $("cw-list").value.trim() + "\n" : "") + fresh.map(contactLine).join("\n");
       $("cw-impnote").textContent = list.length ? `Added ${fresh.length} (${list.length - fresh.length} already in the list). Fill in any missing service, then Save list.` : "No names found in that file (Excel needs a Name column; Specialty and Phone columns are used if present).";
     };
-    // a specialist workbook picked with "Excel list…" or "Import list file" replaces the saved list; Drive is only written when Save to Drive is tapped
-    const replaceList = (list, file) => {
+    // a specialist workbook picked with "Excel list…" or "Import list file" (or loaded from Drive) replaces the saved list; Drive is only written when Save to Drive is tapped
+    const replaceList = (list, file, fromDrive) => {
       $("cw-list").value = list.map(contactLine).join("\n"); ls("consult-contacts", $("cw-list").value); contacts = parseContacts($("cw-list").value);
       allSvc = true; chosen = null; resetRecipient();   // Find a specialist, Send to, Cell and Dr. start empty
       const svc = defaultService(); if ($("cw-svc").value !== svc) { $("cw-svc").value = svc; $("cw-svc").dispatchEvent(new Event("change")); } else { edited = false; refresh(); }
-      const msg = `Specialist list replaced with ${list.length} from ${file}. Tap ☁ Save to Drive to overwrite the old synced list.`;
-      $("cw-words").textContent = msg; gNote(msg); $("cw-gsave").classList.remove("ghost");
+      const msg = `Specialist list replaced with ${list.length} from ${file}.${fromDrive ? "" : " Tap ☁ Save to Drive to overwrite the old synced list."}`;
+      $("cw-words").textContent = msg; gNote(msg); $("cw-gsave").classList.toggle("ghost", !!fromDrive);
     };
     $("cw-imp").onclick = async () => {
       if (navigator.contacts && navigator.contacts.select) {
@@ -605,7 +605,7 @@
       e.preventDefault(); addImported(parseContacts(t));
     });
     /* ---- Specialist list <-> Google Drive: specialists.xlsx in the notebook's folder; sign-in, API helper and folder from js/gdrive-core.js ----
-       Only the specialist list goes to Drive (never the patient list). Load adds to this device's list; it removes and edits nothing. */
+       Only the specialist list goes to Drive (never the patient list). Load replaces this device's list with the Drive one. */
     const SP_NAME = "specialists.xlsx", SP_ID = "tk_gdrive_spec_file_id", SP_AT = "tk_gdrive_spec_synced", SP_MT = "tk_gdrive_spec_mtime";
     const XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", API = "https://www.googleapis.com/drive/v3/files", UP = "https://www.googleapis.com/upload/drive/v3/files";
     const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem(k) || ""; localStorage.setItem(k, v); } catch (e) {} return ""; };
@@ -640,13 +640,10 @@
       const f = await findFile(); if (!f) throw new Error(`no ${SP_NAME} in the Drive folder yet – use Save to Drive first`);
       const r = await fetch(`${API}/${encodeURIComponent(f.id)}?alt=media&supportsAllDrives=true`, { headers: { Authorization: "Bearer " + gdTok } });
       if (!r.ok) { if (r.status === 401) { gdTok = null; gdExp = 0; } const e = new Error("Drive " + r.status); e.status = r.status; throw e; }
-      const zip = await (await loadZip()).loadAsync(await r.arrayBuffer()), sst = zip.file("xl/sharedStrings.xml") ? await zip.file("xl/sharedStrings.xml").async("string") : "";
-      let list = []; for (const k of Object.keys(zip.files).filter((n) => /^xl\/worksheets\/sheet\d+\.xml$/.test(n)).sort()) list = list.concat(sheetContacts(readSheet(await zip.file(k).async("string"), sst)));
+      const list = workbookContacts(await readWorkbook(r));
       if (!list.length) throw new Error(`no specialists found in ${f.name}`);
-      const before = parseContacts($("cw-list").value).length; addImported(list);
-      const added = parseContacts($("cw-list").value).length - before;
-      if (added) { ls("consult-contacts", $("cw-list").value); loadContacts(); refresh(); }
-      return { f, n: added };
+      replaceList(list, f.name, true);
+      return { f, n: list.length };
     };
     const driveClick = async (btn, run, busy, done, msg) => {
       if (gBusy) return;
@@ -663,7 +660,7 @@
       } finally { gBusy = false; }
     };
     $("cw-gsave").onclick = () => driveClick($("cw-gsave"), saveDrive, "Saving…", "Saved to Drive ✓", (r) => `Saved ${r.n} specialists to ${r.f.name}.`);
-    $("cw-gload").onclick = () => driveClick($("cw-gload"), loadDrive, "Loading…", "Loaded ✓", (r) => (r.n ? `Added ${r.n} specialist${r.n === 1 ? "" : "s"} from Drive.` : "Already up to date – nothing new in Drive."));
+    $("cw-gload").onclick = () => driveClick($("cw-gload"), loadDrive, "Loading…", "Loaded ✓", (r) => `Specialist list replaced with ${r.n} from Drive.`);
     $("cw-gcidsave").onclick = () => { const v = $("cw-gcidin").value.trim(); if (!v) return; ls("tk_gdrive_client_id", v); $("cw-gcid").style.display = "none"; gNote("Client ID saved – tap Save or Load again."); };
     btn.addEventListener("click", () => { readyDrive(); synced(); });
 
