@@ -74,3 +74,4 @@
   .noPlan h2{font-size:15px;margin:0 0 4px;overflow-wrap:anywhere}
   .badge.ai{background:#fde8e8;color:#9b1c1c}
   #gPrompt{font:12px ui-monospace,Consolas,monospace;background:#fafbfc}
+  .linkBtn{border:0;background:none;padding:0;color:var(--brand);text-decoration:underline;font-size:inherit}

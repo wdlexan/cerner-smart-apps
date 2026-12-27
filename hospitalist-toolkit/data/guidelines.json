@@ -357,5 +357,136 @@
     "discharge_criteria": ["Na stable and improving for 24 h, ideally 130 or more", "Symptoms resolved", "Cause identified and managed", "Fluid plan taught", "Repeat sodium ordered within 1 week"],
     "workup_immediate": ["Serum osmolality", "Urine osmolality and urine sodium", "Glucose", "TSH and morning cortisol", "Electrolytes, creatinine"],
     "follow_up_tests": ["Repeat sodium in 4 hours while correcting", "Repeat sodium in 24 hours", "Repeat sodium within 1 week of discharge"]
+  },
+  {
+    "id": "cirrhosis",
+    "name": "Cirrhosis & Complications",
+    "aliases": [
+      "cirrhosis",
+      "decompensated cirrhosis",
+      "ascites",
+      "sbp",
+      "hepatic encephalopathy",
+      "he",
+      "varices",
+      "hrs",
+      "hepatic hydrothorax"
+    ],
+    "source": "Local outline; not yet checked against a current guideline",
+    "last_reviewed": "not yet reviewed",
+    "renal_notes": "Hold diuretics and nephrotoxins in AKI; reduce ciprofloxacin and TMP-SMX doses for low eGFR",
+    "sections": [
+      {
+        "id": "c1",
+        "type": "therapy",
+        "title": "Baseline Workup & Monitoring",
+        "note": "",
+        "items": [
+          "CBC, INR, creatinine and electrolytes",
+          "Bilirubin, liver enzymes, albumin and lactate",
+          "RUQ ultrasound for HCC screening, every 6 months",
+          "Calculate Child-Pugh and MELD 3.0; record the etiology",
+          "Daily weights, strict intake and output, MAP",
+          "Stop alcohol, NSAIDs and hepatotoxins; review every medication for hepatic dosing",
+          "Nutrition consult: protein 1.2-1.5 g/kg/day, avoid fasting"
+        ],
+        "tests": [
+          "CBC, INR, creatinine and electrolytes",
+          "Bilirubin, liver enzymes, albumin and lactate",
+          "RUQ ultrasound for HCC screening, every 6 months"
+        ]
+      },
+      {
+        "id": "c2",
+        "type": "therapy",
+        "title": "Ascites & SBP",
+        "note": "",
+        "items": [
+          "Diagnostic paracentesis for new ascites, GI bleed, fever, HE, shock, or worsening creatinine or liver tests",
+          "Ascitic fluid cell count and differential, total protein, albumin and SAAG",
+          "Ascitic fluid in bedside blood culture bottles before antibiotics",
+          "Cefotaxime 2 g IV q8h, for SBP when ascitic PMN >= 250",
+          "Ceftriaxone 2 g IV q24h, alternative to cefotaxime for SBP when ascitic PMN >= 250",
+          "SBP: IV albumin 1.5 g/kg on day 1 and 1 g/kg on day 3, particularly with renal or significant liver dysfunction",
+          "Sodium restriction: under 2000 mg per day",
+          "Spironolactone 100 mg PO daily, keep the 100:40 ratio with furosemide; adjust for K, Na and creatinine",
+          "Furosemide 40 mg PO daily, keep the 100:40 ratio with spironolactone; hold for AKI, hyponatremia or hypokalemia",
+          "IV albumin 6-8 g per litre removed for large-volume paracentesis over 5 L",
+          "Ciprofloxacin 500 mg PO daily, secondary SBP prophylaxis after an episode; TMP-SMX DS daily is an alternative"
+        ],
+        "tests": [
+          "Diagnostic paracentesis for new ascites, GI bleed, fever, HE, shock, or worsening creatinine or liver tests",
+          "Ascitic fluid cell count and differential, total protein, albumin and SAAG",
+          "Ascitic fluid in bedside blood culture bottles before antibiotics"
+        ],
+        "safe": [
+          "Ciprofloxacin 400 mg IV q12h, for SBP with severe beta-lactam allergy; not if already on fluoroquinolone prophylaxis, discuss with ID"
+        ]
+      },
+      {
+        "id": "c3",
+        "type": "therapy",
+        "title": "Hepatic Encephalopathy",
+        "note": "",
+        "items": [
+          "Grade by West Haven and check for asterixis",
+          "Look for precipitants: infection or SBP, GI bleed, constipation, dehydration or AKI, hypokalemia, sedatives",
+          "Lactulose 15-30 mL PO or PR, titrate to 2-3 soft BMs per day; avoid diarrhea and hypovolemia",
+          "Rifaximin 550 mg PO BID, for recurrent HE; BC PharmaCare Special Authority HLTH 5483",
+          "Advise no driving until cleared; avoid sedatives"
+        ]
+      },
+      {
+        "id": "c4",
+        "type": "therapy",
+        "title": "Varices & Portal Hypertension",
+        "note": "",
+        "items": [
+          "EGD screening or surveillance for varices",
+          "Carvedilol 6.25 mg PO daily, NSBB prophylaxis, titrate to 25 mg per day; caution with hypotension or AKI in refractory ascites",
+          "Acute variceal bleed: protect the airway, 2 large-bore IVs",
+          "Acute variceal bleed: restrictive transfusion, Hg target 70-80 g/L",
+          "Octreotide 50 mcg IV bolus then 50 mcg/h for 2 to 5 days",
+          "Ceftriaxone 1 g IV q24h for up to 7 days, with variceal bleed",
+          "Urgent endoscopy with band ligation within 12 hours",
+          "Salvage TIPS if bleeding is refractory"
+        ],
+        "safe": [
+          "Ciprofloxacin 400 mg IV q12h for up to 7 days, with variceal bleed and severe beta-lactam allergy"
+        ]
+      },
+      {
+        "id": "c5",
+        "type": "therapy",
+        "title": "HRS-AKI & Hyponatremia",
+        "note": "",
+        "items": [
+          "Urinalysis and renal ultrasound to rule out intrinsic renal disease",
+          "Daily creatinine and sodium",
+          "Hold diuretics, nephrotoxins, NSBB, ACE inhibitor and ARB",
+          "HRS-AKI: IV albumin 1 g/kg per day, maximum 100 g per day, for 48 hours if not volume overloaded",
+          "Midodrine and octreotide, or ICU vasopressors, if HRS-AKI persists",
+          "Early hepatology and transplant referral"
+        ],
+        "tests": [
+          "Urinalysis and renal ultrasound to rule out intrinsic renal disease",
+          "Daily creatinine and sodium"
+        ]
+      },
+      {
+        "id": "c6",
+        "type": "therapy",
+        "title": "Hepatic Hydrothorax & Goals of Care",
+        "note": "",
+        "items": [
+          "Avoid a chest tube",
+          "Sodium restriction and diuretics",
+          "Therapeutic thoracentesis for symptoms",
+          "Consider TIPS if refractory",
+          "Hepatology and liver transplant referral for decompensation",
+          "Goals of care discussion; palliative care if not a transplant candidate"
+        ]
+      }
+    ]
   }
 ]

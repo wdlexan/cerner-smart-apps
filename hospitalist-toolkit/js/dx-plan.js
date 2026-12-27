@@ -17,19 +17,27 @@
 
   /* ---------- search ---------- */
   function norm(s) { return String(s == null ? "" : s).toLowerCase().replace(/[^a-z0-9%]+/g, " ").trim(); }
-  function branchText(g) { return (g.severity_branches || []).map(function (b) { return Object.keys(b).map(function (k) { return b[k]; }).join(" "); }).join(" "); }
-  function docText(d) { return [d.title, d.note].concat((d.sections || []).map(function (s) { return [s.title, s.note].concat(s.items, s.safe).join(" "); })).join(" "); }
-  function hay(g) { if (g.doc) return " " + norm([g.id, g.name, (g.aliases || []).join(" "), g.source, docText(g.doc)].join(" "));   // edited or pasted plan
-    return " " + norm([g.id, g.name, (g.aliases || []).join(" "), g.source, (g.workup || []).join(" "), (g.monitoring || []).join(" "), (g.discharge_criteria || []).join(" "), branchText(g)].join(" ")); }
+  /* title, keywords and aliases decide what a search finds; words in the body only feed the "Also mentioned in" note */
+  function names(g) { return [g.id, g.name].concat(g.aliases || [], g.keywords || []).map(norm); }
   function score(g, q) {
-    var names = [g.id, g.name].concat(g.aliases || []).map(norm), h = hay(g), toks = q.split(" ");
+    var all = names(g), h = " " + all.join(" "), toks = q.split(" ");
     if (!toks.every(function (t) { return h.indexOf(" " + t) >= 0; })) return 0;   // every word, matched at the start of a word
     var s = 1;
-    if (names.indexOf(q) >= 0) s += 1000;
-    else if (names.some(function (n) { return n.indexOf(q) === 0; })) s += 500;
-    else if (names.some(function (n) { return (" " + n).indexOf(" " + q) >= 0; })) s += 250;
-    toks.forEach(function (t) { if (names.some(function (n) { return (" " + n).indexOf(" " + t) >= 0; })) s += 20; });
-    return s;
+    if (all.indexOf(q) >= 0) s += 1000;
+    else if (all.some(function (n) { return n.indexOf(q) === 0; })) s += 500;
+    else if (all.some(function (n) { return (" " + n).indexOf(" " + q) >= 0; })) s += 250;
+    return s + 20 * toks.length;
+  }
+  function branchText(g) { return (g.severity_branches || []).map(function (b) { return Object.keys(b).map(function (k) { return b[k]; }).join(" "); }).join(" "); }
+  function bodyText(g) {
+    var d = g.doc || (g.sections ? { sections: g.sections } : null);
+    if (d) return [d.note].concat((d.sections || []).map(function (s) { return [s.title, s.note].concat(s.items, s.safe).join(" "); })).join(" ");
+    return [branchText(g), (g.workup || []).join(" "), (g.monitoring || []).join(" "), (g.discharge_criteria || []).join(" ")].join(" ");
+  }
+  /* guidelines that only mention the words somewhere in their text */
+  function mentions(list, query) {
+    var toks = norm(query).split(" ").filter(Boolean);
+    return !toks.length ? [] : (list || []).filter(function (g) { var h = " " + norm(bodyText(g)); return !score(g, toks.join(" ")) && toks.every(function (t) { return h.indexOf(" " + t) >= 0; }); });
   }
   function search(list, query) {
     var q = norm(query); if (!q) return (list || []).slice();
@@ -40,7 +48,7 @@
   /* ---------- negation-aware matching of problem titles ---------- */
   var PRE_NEG = /(?:^|[^a-z])(?:no evidence of|no signs? of|negative for|neg for|ruled out|rule out|r\/o|without|resolved|no|not|denies|denied|absence of|history of|hx of|h\/o|prior|previous|remote|family history of|stable|risk of|at risk for)\s+[^.;:\n]*$/i;
   var POST_NEG = /^\s*(?:[,(\-–]\s*)?(?:(?:is|was|has been|now)\s+)?(?:ruled out|excluded|resolved|negative|unlikely|not (?:present|found|suspected|likely)|prophylaxis|ppx|precautions|prevention|screen(?:ing)?\b|risk\b|without (?:acute )?exacerbation|history\b)/i;
-  var UPPER_ONLY = { cap: 1, pe: 1, hap: 1, af: 1, vap: 1, arf: 1, gib: 1 };   // ordinary words or units in lower case
+  var UPPER_ONLY = { he: 1, sbp: 1, hrs: 1, cap: 1, pe: 1, hap: 1, af: 1, vap: 1, arf: 1, gib: 1 };   // ordinary words or units in lower case
   function clauses(text) {
     return String(text || "").replace(/\b(resolved|ruled out|excluded|negative)\b\s*,/gi, "$1;")
       .split(/[.;\n:!]+|\b(?:but|however|although|except)\b/i).filter(function (c) { return c && c.trim(); });
@@ -54,6 +62,8 @@
         while ((m = re.exec(clause))) {
           var s = m.index + m[1].length, e = s + m[2].length, k = a.toLowerCase();
           if (UPPER_ONLY[k] && m[2] !== m[2].toUpperCase() && norm(whole) !== k) continue;
+          if (k === "sbp" && /^\s*(?:[<>=\u2264\u2265]|\d|(?:of|under|over|below|above)\b)/i.test(clause.slice(e))) continue;   // systolic blood pressure
+          if (k === "ascites" && /malignant\s+$/i.test(clause.slice(0, s))) continue;
           if (PRE_NEG.test(clause.slice(0, s)) || POST_NEG.test(clause.slice(e))) continue;
           found.push({ id: g.id, s: s, e: e });
         }
@@ -370,6 +380,18 @@
   }
   function bullets(a) { return (a || []).map(function (x) { return "- " + clean(x); }); }
   function planText(g, checks) {
+    if (g.sections) {   // a guideline laid out as titled sections
+      var o = [clean(g.name) + " - " + BADGE, ""];
+      if (checks) o.push("Safety checks", "- " + clean(checks.allergy.text), "- " + clean(checks.renal.text));
+      else o.push("Allergies and renal function not checked. Verify before ordering.");
+      if (checks && checks.renal.level === "warn") o.push("- Renal dosing: " + keepText(g.renal_notes));
+      g.sections.forEach(function (s) {
+        o.push("", keepText(s.title));
+        o = o.concat((s.items || []).map(function (x) { return "- " + keepText(x); }));
+        if (s.safe) o = o.concat("Options if beta-lactam allergy", s.safe.map(function (x) { return "- " + keepText(x); }));
+      });
+      return o.concat("", "Source: " + clean(g.source) + ". Reviewed " + g.last_reviewed + ".").join("\n");
+    }
     var out = [clean(g.name) + " - " + BADGE, ""];
     if (checks) {
       out.push("Safety checks");
@@ -397,7 +419,7 @@
       "? Please cover first-line therapy by severity, allergy alternatives, duration, renal dosing, monitoring and discharge readiness.";
   }
 
-  var api = { QUERY_KEY: QUERY_KEY, BADGE: BADGE, CHIPS: CHIPS, isOn: isOn, setOn: setOn, level: level, active: active, testsOn: testsOn, norm: norm, search: search, match: match,
+  var api = { QUERY_KEY: QUERY_KEY, BADGE: BADGE, CHIPS: CHIPS, isOn: isOn, setOn: setOn, level: level, active: active, testsOn: testsOn, norm: norm, search: search, mentions: mentions, match: match,
     conditionsToProblems: conditionsToProblems, notebookProblems: notebookProblems, samePatient: samePatient, fhirAllergies: fhirAllergies, notebookAllergies: notebookAllergies,
     allergyCheck: allergyCheck, renal: renal, ckdEpi: ckdEpi, clean: clean, keepText: keepText, planLabel: planLabel, betaDrug: betaDrug, options: options, route: route, routeLabel: routeLabel, parseDrug: parseDrug, itemState: itemState, setItem: setItem, planText: planText, oePrompt: oePrompt };
   root.DxPlan = api;

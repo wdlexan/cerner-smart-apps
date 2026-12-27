@@ -24,7 +24,7 @@ assert.strictEqual(CU.parse("- a\n- b", "X").sections[0].title, "Plan");
 
 const id = CU.saveCustom("", d, "liver failure, cirrhosis");
 let list = CU.merge(G);
-assert(list.length === G.length + 1 && DP.search(list, "cirrhosis")[0].id === id && DP.search(list, "paracentesis").some((g) => g.id === id));
+assert(list.length === G.length + 1 && DP.search(list, "cirrhosis").some((g) => g.id === id) && !DP.search(list, "paracentesis").length && DP.mentions(list, "paracentesis").some((g) => g.id === id));
 const g = list[list.length - 1], copy = CU.planText(g, null);
 assert(copy.includes("(before antibiotics); send cell count") === false && copy.includes("before antibiotics; send cell count") && copy.includes(DP.BADGE));
 
@@ -44,9 +44,14 @@ doc.title = "My CAP plan"; doc.sections[0].items.push("Zebrafish check");
 CU.saveOverride(cap, doc);
 const e = CU.merge(G).find((x) => x.id === "cap");
 assert(e.edited && e.name === "My CAP plan" && e.aliases.includes(cap.name));
-assert(DP.search(CU.merge(G), "zebrafish")[0].id === "cap" && CU.planText(e, null).includes("- Zebrafish check") && CU.planText(e, null).includes("Edited locally"));
+assert(DP.mentions(CU.merge(G), "zebrafish")[0].id === "cap" && CU.planText(e, null).includes("- Zebrafish check") && CU.planText(e, null).includes("Edited locally"));
 assert(DP.match(CU.merge(G), [{ text: "CAP", source: "notebook" }]).some((m) => m.id === "cap"));
 
+/* the built-in cirrhosis card: sections, test items, edit and reset */
+const ci = CU.merge(G).find((x) => x.id === "cirrhosis");
+assert(!ci.edited && ci.doc.sections.length === 6 && ci.doc.sections[0].tests.length === 3 && ci.doc.sections[1].safe.length === 1);
+assert(!CU.planText(ci, null).includes("Edited locally"));
+const cd = CU.toDoc(G.find((x) => x.id === "cirrhosis")); CU.saveOverride(G.find((x) => x.id === "cirrhosis"), cd); assert(!CU.overrides().cirrhosis);
 /* backup round trip; rubbish is refused or dropped */
 const backup = CU.exportJson();
 CU.resetOverride("cap"); CU.removeCustom(id);

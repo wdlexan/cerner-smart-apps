@@ -4,10 +4,10 @@ const DP = require("../js/dx-plan.js");
 const G = JSON.parse(fs.readFileSync(path.join(__dirname, "../data/guidelines.json"), "utf8"));
 let n = 0; const ok = (c, m) => { assert(c, m); n++; };
 
-ok(G.length === 12, "12 guidelines");
+ok(G.length === 13, "13 guidelines");
 G.forEach((g) => {
-  ["id", "name", "aliases", "source", "last_reviewed", "severity_branches", "renal_notes", "workup", "monitoring", "discharge_criteria"].forEach((k) => ok(g[k] && g[k].length, g.id + " has " + k));
-  g.severity_branches.forEach((b) => ok(["label", "first_line", "allergy_alternatives", "duration"].every((k) => b[k]), g.id + " branch fields"));
+  (g.sections ? ["id", "name", "aliases", "source", "last_reviewed", "renal_notes", "sections"] : ["id", "name", "aliases", "source", "last_reviewed", "severity_branches", "renal_notes", "workup", "monitoring", "discharge_criteria"]).forEach((k) => ok(g[k] && g[k].length, g.id + " has " + k));
+  (g.severity_branches || []).forEach((b) => ok(["label", "first_line", "allergy_alternatives", "duration"].every((k) => b[k]), g.id + " branch fields"));
   const t = DP.planText(g, { allergy: DP.allergyCheck({ chart: ["Penicillin"], notebook: [] }), renal: DP.renal({ observations: [], notebook: { labs: [{ name: "eGFR", value: "30" }] } }) });
   ok(!/\*|\(|\)|Treat:/.test(t), g.id + " plan is plain text");
   ok(t.includes(DP.BADGE) && t.includes("Renal dosing:"), g.id + " plan has badge and renal note");
@@ -16,8 +16,8 @@ G.forEach((g) => {
 const ids = (q) => DP.search(G, q).map((g) => g.id);
 ok(ids("CAP")[0] === "cap" && ids("copd")[0] === "aecopd" && ids("uti")[0] === "cuti" && ids("vte")[0] === "vte" && ids("AFib")[0] === "afrvr", "exact alias ranks first");
 DP.CHIPS.forEach((c) => ok(ids(c).length, "chip " + c));
-ok(ids("ceftriaxone").includes("cap") && ids("pneumonia vancomycin").includes("hap"), "drug and multi-word search");
-ok(ids("zzzz").length === 0 && ids("").length === 12, "none / all");
+ok(ids("ceftriaxone").length === 0 && ids("community pneumonia")[0] === "cap" && ids("cirrhosis").join() === "cirrhosis", "title / alias search only");
+ok(ids("zzzz").length === 0 && ids("").length === 13, "none / all");
 
 const m = (t) => DP.match(G, [{ text: t, source: "notebook" }]).map((x) => x.id).join(",");
 ["no pulmonary embolus", "no pneumonia on CXR", "negative for DVT", "PE ruled out", "Ruled out PE", "without pneumonia", "resolved AKI", "AKI resolved", "no evidence of cellulitis",
@@ -54,8 +54,12 @@ DP.setOn(true); ok(DP.active(), "on");
 store.tk_assistant_level = "1"; ok(!DP.active(), "Assistant Off overrides");
 store.tk_assistant_level = "3"; delete store.tk_assist_features; DP.setOn(false); ok(!DP.active(), "Full can switch it off"); 
 delete global.localStorage;
+ok(m("Decompensated cirrhosis") === "cirrhosis" && m("SBP < 90") === "" && m("SBP 82") === "" && m("Malignant ascites") === "" && m("he fell") === "" && m("48 hrs of fever") === "" && m("HE grade 2") === "cirrhosis", "cirrhosis matching");
+ok(DP.mentions(G, "octreotide").map((g) => g.id).join() === "ugib,cirrhosis" && !DP.mentions(G, "cirrhosis").some((g) => g.id === "cirrhosis"), "mentions");
 /* checkbox sync: CAP + AKI + penicillin allergy + eGFR 38 */
 G.forEach((g) => {
+  ok(!/\*|Treat:/.test(JSON.stringify(g)), g.id + " data is plain text");
+  if (g.sections) return ok(g.sections.length === 6 && g.sections.every((s) => s.title && s.items.length && (s.tests || []).every((t) => s.items.includes(t))), g.id + " sections");
   ok(g.workup_immediate.length && g.follow_up_tests.length, g.id + " test lists");
   g.severity_branches.forEach((b) => ok(b.first_line_options.length && (!("allergy_safe_options" in b) || b.allergy_safe_options.length), g.id + " option lists, none empty"));
   ok(!/\*|Treat:/.test(JSON.stringify(g)), g.id + " data is plain text");
@@ -110,11 +114,11 @@ tick(p, "therapy", levo, false); ok(p.admission.meds.length === 2, "only its own
 p.admission.meds.push({ name: "levofloxacin (Levaquin)", dose: "750mg", group: "Inpatient" }); tick(p, "therapy", levo, true); tick(p, "therapy", levo, false);
 ok(p.admission.meds.length === 3, "same drug and dose typed by hand: not duplicated, not removed");
 p = mk(TODAY); tick(p, "therapy", levo, true); p.admission.meds[0].edited = true; tick(p, "therapy", levo, false); ok(p.admission.meds.length === 1, "an edited med is kept");
-G.forEach((g) => g.severity_branches.forEach((b) => b.first_line_options.concat(b.allergy_safe_options || []).forEach((x) => { const d = DP.parseDrug(x); if (d) ok(d.name && d.dose && !/\d|\bif\b/.test(d.name), "drug name from " + x); })));
+G.forEach((g) => (g.severity_branches || []).forEach((b) => b.first_line_options.concat(b.allergy_safe_options || []).forEach((x) => { const d = DP.parseDrug(x); if (d) ok(d.name && d.dose && !/\d|\bif\b/.test(d.name), "drug name from " + x); })));
 ["BiPAP if pH under 7.35 with pCO2 over 45", "Isotonic fluid 500 mL IV bolus if hypovolemic, then reassess", "Transfuse if Hb under 70, or under 80 with cardiac disease"].forEach((x) => ok(!DP.parseDrug(x), "not a drug: " + x));
 
 /* rows still appear from an older file without the structured lists */
-G.forEach((g) => {
+G.filter((g) => !g.sections).forEach((g) => {
   const old = Object.assign({}, g); delete old.workup_immediate; delete old.follow_up_tests;
   ok(DP.options(old, "workup_immediate").length, g.id + " falls back to workup");
   g.severity_branches.forEach((b) => { const o = { first_line: b.first_line, allergy_alternatives: b.allergy_alternatives }; ok(DP.options(o, "first_line_options").length, g.id + " falls back to first_line"); });
@@ -124,3 +128,8 @@ ok(DP.options(bare(byId("cap")), "allergy_safe_options").length && !DP.options(b
 ok(!/\*|Treat:/.test(JSON.stringify(G)), "plain text");
 
 console.log("test_dxplan: " + n + " checks passed");
+
+/* sectioned guidelines: only real drug lines become medication orders, and the copied text carries every section */
+{ const c = G.find((g) => g.id === "cirrhosis"), items = [].concat(...c.sections.map((s) => s.items.concat(s.safe || [])));
+  assert(items.map(DP.parseDrug).filter(Boolean).every((d) => /^(Cefotaxime|Ceftriaxone|Spironolactone|Furosemide|Ciprofloxacin|Rifaximin|Carvedilol|Octreotide)$/.test(d.name)), "cirrhosis drug names");
+  const t = DP.planText(c, null); assert(c.sections.every((s) => t.includes(s.title)) && !/\*|\(/.test(t), "cirrhosis copy text"); }

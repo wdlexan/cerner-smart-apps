@@ -20,12 +20,15 @@
     var used = {};
     return { title: line(d.title), note: block(d.note), updated: line(d.updated), sections: d.sections.filter(function (s) { return s && typeof s === "object"; }).map(function (s, i) {
       var id = okId(s.id) && !used[s.id] ? s.id : "s" + i; while (used[id]) id += "x"; used[id] = 1;
-      return { id: id, type: s.type === "test" || s.type === "info" ? s.type : "therapy", title: line(s.title) || "Section", note: block(s.note), items: lines(s.items), safe: lines(s.safe) };
+      var out = { id: id, type: s.type === "test" || s.type === "info" ? s.type : "therapy", title: line(s.title) || "Section", note: block(s.note), items: lines(s.items), safe: lines(s.safe) };
+      var tests = lines(s.tests); if (tests.length) out.tests = tests;   // items that also go to Tests to review
+      return out;
     }) };
   }
 
   /* a built-in guideline as a doc: the same sections, ids and lines the card shows */
   function toDoc(g) {
+    if (g.sections) return cleanDoc({ title: g.name, note: "", sections: g.sections });
     var sec = function (id, type, title, items, note, safe) { return { id: id, type: type, title: title, note: note || "", items: (items || []).slice(), safe: (safe || []).slice() }; };
     var s = (g.severity_branches || []).map(function (b, i) { return sec("b" + i, "therapy", "Empiric Antibiotics / Therapy: " + b.label, DP.options(b, "first_line_options"), b.duration ? "Duration: " + b.duration : "", DP.options(b, "allergy_safe_options")); });
     s.push(sec("workup_immediate", "test", "Immediate Workup Tests", DP.options(g, "workup_immediate")), sec("follow_up_tests", "test", "Follow-Up / Repeat Tests", DP.options(g, "follow_up_tests")),
@@ -114,7 +117,7 @@
   /* a guidelines.json entry (or a file holding a list of them) -> pasted-plan records */
   function fromGuidelines(d) {
     return (Array.isArray(d) ? d : [d]).map(function (g) {
-      if (!g || typeof g !== "object" || !line(g.name) || !(g.dxplan_sections || g.severity_branches)) return null;
+      if (!g || typeof g !== "object" || !line(g.name) || !(g.dxplan_sections || g.sections || g.severity_branches)) return null;
       var x = g.dxplan_sections, doc;
       try { doc = x ? cleanDoc({ title: g.name, note: x.note, sections: x.sections }) : toDoc(g); } catch (e) { return null; }
       return doc ? { id: "custom-" + slug(line(g.id) || g.name), keywords: keywords(g.aliases), doc: doc, origin: /gemini|\bAI\b/i.test(str(g.source)) ? "gemini" : "" } : null;
@@ -139,7 +142,7 @@
   function merge(base) {
     var o = overrides();
     return (base || []).map(function (g) {
-      var d = o[g.id]; if (!d) return g;
+      var d = o[g.id]; if (!d) return g.sections ? Object.assign({}, g, { doc: toDoc(g) }) : g;
       var aliases = (g.aliases || []).slice(); if (aliases.indexOf(g.name) < 0) aliases.push(g.name);
       return Object.assign({}, g, { name: d.title, aliases: aliases, doc: d, edited: true });
     }).concat(custom().map(function (c) { return { id: c.id, name: c.doc.title, aliases: c.keywords.length ? c.keywords : [c.doc.title], keywords: c.keywords, doc: c.doc, custom: true, ai: c.origin === "gemini", source: c.origin === "gemini" ? AI_SOURCE : "Pasted plan" }; }));
@@ -178,7 +181,7 @@
   }
 
   /* ---------- plain text copy of an edited or pasted plan ---------- */
-  function renalLines(g) { var s = g.doc && g.doc.sections.filter(function (x) { return x.id === "r"; })[0]; return s ? s.items : []; }
+  function renalLines(g) { var s = g.doc && g.doc.sections.filter(function (x) { return x.id === "r"; })[0]; return s ? s.items : g.renal_notes ? [g.renal_notes] : []; }
   function planText(g, checks) {
     var d = g.doc, K = DP.keepText, out = [K(d.title) + " - " + DP.BADGE, ""], renal = renalLines(g);
     if (checks) {
@@ -195,7 +198,7 @@
       out.push("");
     });
     var when = d.updated ? " " + d.updated : "";
-    out.push(g.ai ? "Source: " + AI_SOURCE + ". Saved locally" + when + "." : g.custom ? "Source: pasted plan, saved locally" + when + "." : "Source: " + DP.clean(g.source) + ". Reviewed " + g.last_reviewed + ". Edited locally" + when + ".");
+    out.push(g.ai ? "Source: " + AI_SOURCE + ". Saved locally" + when + "." : g.custom ? "Source: pasted plan, saved locally" + when + "." : "Source: " + DP.clean(g.source) + ". Reviewed " + g.last_reviewed + "." + (g.edited ? " Edited locally" + when + "." : ""));
     return out.join("\n");
   }
 
