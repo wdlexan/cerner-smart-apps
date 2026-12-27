@@ -92,4 +92,8 @@ ok("workbook: Specialists sheet wins", W.workbookContacts([tab("List", ["Name", 
 ok("workbook: tab names", W.sheetNames('<sheets><sheet name="Specialists" sheetId="1" r:id="rId1"/></sheets>', '<Relationship Target="worksheets/sheet1.xml" Id="rId1"/>')["xl/worksheets/sheet1.xml"] === "Specialists");
 ok("HaH text", W.hahMessage("female") === "Hey\n\nDo you think she is a good fit for HaH?\nThanks for reviewing.\n\nCheers\nWayne" && /think he is a good/.test(W.hahMessage("male")) && /think they are a good/.test(W.hahMessage("")));
 ok("HaH pronoun follows Sex, hand edits kept", W.hahPronoun(W.hahMessage("") + " PS", "male") === W.hahMessage("male") + " PS");
+const ph = (heads, vals) => W.sheetContacts({ 1: Object.fromEntries(heads.map((h, i) => ["ABCDEF"[i], h])), 2: Object.fromEntries(vals.map((v, i) => ["ABCDEF"[i], v])) })[0].cell;
+ok("Phone Number wins over other phone columns", ph(["Name", "Specialty", "Cell", "Pager", "", "Phone Number"], ["A", "ICU", "111-1111", "222-2222", "", "250-555-1234"]) === "250-555-1234");
+ok("(pager) label stripped", ph(["Name", "Specialty", "Phone Number"], ["A", "ICU", "250-413-1234 (Pager)"]) === "250-413-1234");
+ok("only (pager) falls back to the pager column", ph(["Name", "Specialty", "Pager", "Phone Number"], ["A", "ICU", "250-413-9999", "(pager)"]) === "250-413-9999");
 console.log(fail ? `\n${fail} FAILED` : "\nall passed"); process.exit(fail ? 1 : 0);

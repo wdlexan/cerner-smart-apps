@@ -123,8 +123,10 @@
   const toService = (t) => { t = String(t || "").replace(/\|/g, "/").trim(); return t ? SERVICES.find((x) => x.toLowerCase().startsWith(t.toLowerCase())) || guessService(t) || t : ""; };
   // Excel sheet (rows from readSheet) -> contacts: finds the header row with Name / Specialty (or Service) / Phone columns.
   // strict = an unnamed sheet: a header with patient columns (MRN, room, age ...) is a patient list, not specialists.
-  const PHONE_COLS = [/\b(cell|mobile)/i, /\b(phone|tel|telephone)\b|^\s*(phone|tel)/i, /\bpager/i];
+  const PHONE_COLS = [/^\s*phone\s*(number|no\.?|#)\s*:?\s*$/i, /\b(cell|mobile)/i, /\b(phone|tel|telephone)\b|^\s*(phone|tel)/i, /\bpager/i];
   const MRN_COL = /\bmrn\b|medical record|\bphn\b/i, PATIENT_COL = /^\s*(room|bed|age|dob|date of birth|admi)/i;
+  // "(pager)" is a label, not part of the number; a cell left empty by it falls through to the next phone / pager column
+  const cleanPhone = (v) => String(v || "").replace(/\(\s*pager\s*\)/ig, " ").replace(/\s+/g, " ").trim();
   function sheetContacts(rows, strict) {
     const out = [], nums = Object.keys(rows).map(Number).sort((a, b) => a - b); let hdr = null, cN, cS, cP;
     for (const n of nums) {
@@ -135,7 +137,7 @@
         if (cN2 && (cS2 || cP2.length || cE2)) {
           if (strict && (col(MRN_COL) || col(PATIENT_COL))) return [];
           hdr = n; cN = cN2; cS = cS2; cP = cP2; } continue; }
-      const r2 = rows[n], svc = String((cS && r2[cS]) || "").trim(), cell = cP.map((c) => r2[c]).find(Boolean) || "";
+      const r2 = rows[n], svc = String((cS && r2[cS]) || "").trim(), cell = cP.map((c) => cleanPhone(r2[c])).find(Boolean) || "";
       const name = cleanName(r2[cN] || (svc && cell ? svc : "")).replace(/\|/g, "/"); // an on-call line with no person keeps its service as the name
       if (name) out.push({ name, service: toService(svc), cell });
     }
@@ -443,15 +445,19 @@
     const loadZip = () => zipLib || (zipLib = new Promise((ok, no) => { if (window.JSZip) return ok(window.JSZip); const sc = document.createElement("script");
       sc.src = "https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"; sc.onload = () => (window.JSZip ? ok(window.JSZip) : no()); sc.onerror = () => { zipLib = null; no(); }; document.head.appendChild(sc); }));
     $("cw-xbtn").onclick = () => $("cw-xf").click();
+    const readWorkbook = async (f) => {
+      const zip = await (await loadZip()).loadAsync(await f.arrayBuffer());
+      const part = async (k) => (zip.file(k) ? zip.file(k).async("string") : "");
+      const paths = Object.keys(zip.files).filter((k) => /^xl\/worksheets\/sheet\d+\.xml$/.test(k)).sort((a, b) => parseInt(a.match(/\d+/)) - parseInt(b.match(/\d+/)));
+      const sst = await part("xl/sharedStrings.xml"), names = sheetNames(await part("xl/workbook.xml"), await part("xl/_rels/workbook.xml.rels"));
+      const sheets = []; for (const k of paths) sheets.push({ name: names[k] || "", rows: readSheet(await part(k), sst) });
+      return sheets;
+    };
     $("cw-xf").onchange = async () => {
       const f = $("cw-xf").files[0]; $("cw-xf").value = ""; if (!f) return;
       $("cw-words").textContent = "Reading " + f.name + "…";
       try {
-        const zip = await (await loadZip()).loadAsync(await f.arrayBuffer());
-        const part = async (k) => (zip.file(k) ? zip.file(k).async("string") : "");
-        const paths = Object.keys(zip.files).filter((k) => /^xl\/worksheets\/sheet\d+\.xml$/.test(k)).sort((a, b) => parseInt(a.match(/\d+/)) - parseInt(b.match(/\d+/)));
-        const sst = await part("xl/sharedStrings.xml"), names = sheetNames(await part("xl/workbook.xml"), await part("xl/_rels/workbook.xml.rels"));
-        const sheets = []; for (const k of paths) sheets.push({ name: names[k] || "", rows: readSheet(await part(k), sst) });
+        const sheets = await readWorkbook(f);
         const docs = workbookContacts(sheets);
         if (docs.length) { replaceList(docs, f.name); return; }
         if (sheets.some((x) => /specialist/i.test(x.name))) { $("cw-words").textContent = "That Specialists sheet has no Name column with Specialty / Phone / Email beside it, so your list is unchanged."; return; }
@@ -545,10 +551,11 @@
       if (fresh.length) $("cw-list").value = ($("cw-list").value.trim() ? $("cw-list").value.trim() + "\n" : "") + fresh.map(contactLine).join("\n");
       $("cw-impnote").textContent = list.length ? `Added ${fresh.length} (${list.length - fresh.length} already in the list). Fill in any missing service, then Save list.` : "No names found in that file (Excel needs a Name column; Specialty and Phone columns are used if present).";
     };
-    // a specialist workbook picked with "Excel list…" replaces the saved list; Drive is only written when Save to Drive is tapped
+    // a specialist workbook picked with "Excel list…" or "Import list file" replaces the saved list; Drive is only written when Save to Drive is tapped
     const replaceList = (list, file) => {
       $("cw-list").value = list.map(contactLine).join("\n"); ls("consult-contacts", $("cw-list").value); contacts = parseContacts($("cw-list").value);
-      $("cw-q").value = ""; allSvc = true; if (chosen != null) resetRecipient(); else { $("cw-who").value = ""; drawWho(); } refresh();
+      allSvc = true; chosen = null; resetRecipient();   // Find a specialist, Send to, Cell and Dr. start empty
+      const svc = defaultService(); if ($("cw-svc").value !== svc) { $("cw-svc").value = svc; $("cw-svc").dispatchEvent(new Event("change")); } else { edited = false; refresh(); }
       const msg = `Specialist list replaced with ${list.length} from ${file}. Tap ☁ Save to Drive to overwrite the old synced list.`;
       $("cw-words").textContent = msg; gNote(msg); $("cw-gsave").classList.remove("ghost");
     };
@@ -577,12 +584,9 @@
       const f = $("cw-lf").files[0]; $("cw-lf").value = ""; if (!f) return;
       if (/\.xlsx$/i.test(f.name)) { // Excel list, e.g. the ID contact sheet: Name | Specialty | Phone Number
         $("cw-impnote").textContent = "Reading " + f.name + "…";
-        try { const zip = await (await loadZip()).loadAsync(await f.arrayBuffer());
-          const sheets = Object.keys(zip.files).filter((k) => /^xl\/worksheets\/sheet\d+\.xml$/.test(k)).sort((a, b) => parseInt(a.match(/\d+/)) - parseInt(b.match(/\d+/)));
-          const sst = zip.file("xl/sharedStrings.xml") ? await zip.file("xl/sharedStrings.xml").async("string") : "";
-          let list = []; for (const k of sheets) list = list.concat(sheetContacts(readSheet(await zip.file(k).async("string"), sst)));
-          addImported(list);
-          if (list.length) { try { localStorage.setItem("consult-contacts", $("cw-list").value); } catch (e) {} loadContacts(); refresh(); $("cw-impnote").textContent += " Saved on this device."; }
+        try { const list = workbookContacts(await readWorkbook(f));
+          if (list.length) { replaceList(list, f.name); $("cw-impnote").textContent = $("cw-words").textContent; }
+          else $("cw-impnote").textContent = "No specialists found in that file (Excel needs a Name column with Specialty / Phone / Email beside it), so your list is unchanged.";
         } catch (e) { $("cw-impnote").textContent = "Couldn't read that Excel file" + (window.JSZip ? "." : " (no internet to load the reader?)."); }
         return;
       }
