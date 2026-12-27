@@ -4,7 +4,7 @@
    A tab is only loaded the first time you open it, and stays loaded when you switch away. */
 
 // To add a tool: put its files in tools/<folder>/ and add a line here.
-const TOOL_V = "20261227q"; // bump this whenever a tool changes, so browsers do not show a stale cached tab
+const TOOL_V = "20261227r"; // bump this whenever a tool changes, so browsers do not show a stale cached tab
 const TOOLS = [
   { key: "today", label: "Today (what changed)", tags: "what changed daily trends vitals overnight summary", path: "tools/today/index.html" },
   { key: "plist", label: "Patient list (screenshot)", tags: "patient list screenshot excel spreadsheet rounding list census floor ward ocr", path: "tools/plist/index.html" },
@@ -166,7 +166,8 @@ async function start(client) {
 // ---- Tool menus: a few pinned tools, then pull-down menus by topic (desktop). The phone keeps one scrolling row.
 // Every tool also has a (hidden) plain button in #tabs, so search results and links like #tabs button[data-k="…"] keep working.
 window.TK_TOOLS = TOOLS; // read by js/my-pearls-ui.js (tool picker + jump) from the tab frames
-const PINNED = ["today", "plist", "round", "dxplan"];
+const PINNED = ["today", "plist", "round"];
+const NO_MENU = ["dxplan"]; // no menu-bar entry: opened from the "Dx Plan" button on Today's note (search and #dxplan still reach the tab)
 const GROUPS = [
   { name: "Chart", keys: ["labs", "crit", "notes", "exam", "watch", "ai", "calc", "quiz", "mypearls"] },
   { name: "Heart & lung", keys: ["ecg", "acls", "acs", "chf", "as", "echo", "af", "ild", "pleural", "copd"] },
@@ -178,7 +179,7 @@ const GROUPS = [
   { name: "Safety", keys: ["det", "ddi", "supp", "deprx", "meds", "opioid", "withdrawal", "pain", "risk", "wound", "cw", "dx"] },
   { name: "Admit & discharge", keys: ["bedflow", "ed", "hah", "hip", "consult", "mobility", "discharge", "transition", "dcclinic", "handouts", "forms"] }];
 const short = (label) => label.replace(/\s*\(.*?\)\s*/g, " ").trim();
-// A click on the Dx Plan tab opens its own half-width window and leaves the current tab showing (not on the iPhone pocket app, which has no windows).
+// Picking Dx Plan (search) opens its own half-width window and leaves the current tab showing (not on the iPhone pocket app, which has no windows).
 function pick(key) {
   if (key === "dxplan" && !POCKET && window.DxPop) window.DxPop.open({ base: "" });
   else show(key);
@@ -187,7 +188,7 @@ function buildNav() {
   const nav = $("tabs"), have = new Set(TOOLS.map((t) => t.key)), lab = (k) => (TOOLS.find((t) => t.key === k) || {}).label || k;
   const flat = TOOLS.map((t) => `<button data-k="${t.key}">${esc(t.label)}</button>`).join("");
   if (POCKET) { nav.innerHTML = flat; nav.querySelectorAll("button[data-k]").forEach((b) => (b.onclick = () => pick(b.dataset.k))); return; }
-  const used = new Set(PINNED.concat(GROUPS.flatMap((g) => g.keys)));
+  const used = new Set(PINNED.concat(NO_MENU, GROUPS.flatMap((g) => g.keys)));
   const groups = GROUPS.map((g) => ({ name: g.name, keys: g.keys.filter((k) => have.has(k)) })).concat([{ name: "More", keys: TOOLS.map((t) => t.key).filter((k) => !used.has(k)) }]).filter((g) => g.keys.length);
   nav.classList.add("menus-on");
   const PIN_LABEL = { today: "Today", plist: "Patient list" };
