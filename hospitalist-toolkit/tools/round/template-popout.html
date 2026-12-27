@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Diagnosis templates</title>
+<style>
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+html{color-scheme:only light}
+body{display:flex;flex-direction:column;font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#111827;background:#fff}
+header,footer{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 12px;background:#f9fafb;border-bottom:1px solid #e5e7eb}
+footer{border-bottom:0;border-top:1px solid #e5e7eb}
+header b{font-size:15px}
+#tedSel{flex:1;min-width:220px}
+main{flex:1;display:flex;flex-direction:column;gap:8px;padding:10px 12px;min-height:0;overflow:auto}
+label{display:block;font-size:12.5px;color:#374151}
+input,textarea,select{font:inherit;padding:6px 8px;border:1px solid #e5e7eb;border-radius:8px;background:#fff;color:#111827}
+label input{display:block;width:100%;margin-top:3px}
+#bodyWrap{flex:1;display:flex;flex-direction:column;min-height:260px}
+#tedBody{flex:1;width:100%;resize:none;margin-top:3px;font:13.5px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+details>label{margin-top:6px}
+button{font:inherit;padding:6px 14px;border-radius:7px;border:1px solid #2d5bd7;background:#fff;color:#2d5bd7;cursor:pointer}
+button.pri{background:#2d5bd7;color:#fff}
+#st{font-size:12.5px;color:#374151;flex:1 0 100%}
+#st.bad{color:#b91c1c;font-weight:600}
+</style>
+</head>
+<body>
+<header><b>Templates</b><select id="tedSel" aria-label="Template"></select><a id="ref" target="_blank" rel="noopener noreferrer" hidden></a></header>
+<main>
+  <div id="bodyWrap"><label for="tedBody">Template text (edit before inserting; [__] blanks are filled from the note / chart on insert)</label><textarea id="tedBody" spellcheck="true"></textarea></div>
+  <details><summary>Title, keywords and reference link</summary>
+    <label>Title<input id="tedTitle"></label>
+    <label>Category<input id="tedCat"></label>
+    <label>Keywords (comma-separated, whole-word match)<input id="tedKw"></label>
+    <label>Reference link label (optional)<input id="tedRefL"></label>
+    <label>Reference PDF / URL (optional)<input id="tedRefU" placeholder="https://… or ./pe-categories.html"></label>
+  </details>
+</main>
+<footer>
+  <button id="ins" class="pri" type="button">Insert into Note</button>
+  <button id="save" type="button" title="Save these changes to the template itself">Save template</button>
+  <button id="reset" type="button">Reset to default</button>
+  <button id="del" type="button">Delete / hide</button>
+  <button id="exp" type="button">Copy templates JSON</button>
+  <button id="close" type="button">Close</button>
+  <span id="st" role="status" aria-live="polite"></span>
+</footer>
+<script src="../../js/diagnosis-templates.js?v=20261227s"></script>
+<script>
+(function () {
+  "use strict";
+  var q = new URLSearchParams(location.search), pid = q.get("pid") || "", cur = null, clean = "", waiting = 0;
+  var $ = function (i) { return document.getElementById(i); };
+  var FIELDS = ["tedTitle", "tedCat", "tedKw", "tedBody", "tedRefL", "tedRefU"];
+  var sig = function () { return JSON.stringify(FIELDS.map(function (i) { return $(i).value; })); };
+  function say(msg, bad) { $("st").textContent = msg; $("st").className = bad ? "bad" : ""; }
+  function load(id) {
+    var all = window.DIAGNOSIS_TEMPLATES || [];
+    cur = all.filter(function (t) { return t.id === id; })[0] || null;
+    var sel = $("tedSel"); sel.textContent = "";
+    sel.add(new Option("＋ New template…", ""));
+    all.forEach(function (t) { sel.add(new Option(t.title, t.id)); });
+    var t = cur || { title: "", category: "Custom", keywords: [], body: "" };
+    sel.value = cur ? cur.id : "";
+    $("tedTitle").value = t.title; $("tedCat").value = t.category || ""; $("tedKw").value = (t.keywords || []).join(", ");
+    $("tedBody").value = t.body; $("tedRefL").value = t.referenceLabel || ""; $("tedRefU").value = t.referenceUrl || "";
+    var u = String(t.referenceUrl || "").trim(), a = $("ref");
+    a.hidden = !u || !/^(?:https?:\/\/\S+|(?![a-z][a-z0-9+.-]*:)\S+)$/i.test(u);
+    if (!a.hidden) { a.href = u; a.textContent = "📄 " + (t.referenceLabel || t.title); }
+    $("reset").hidden = !(cur && cur.source === "override"); $("del").hidden = !cur;
+    document.title = (cur ? cur.title + " — " : "") + "Diagnosis templates";
+    clean = sig();
+  }
+  $("tedSel").onchange = function () {
+    if (sig() !== clean && !confirm("Discard your unsaved edits to this template?")) { this.value = cur ? cur.id : ""; return; }
+    load(this.value); say("");
+  };
+  $("save").onclick = function () {
+    var r = window.saveCustomTemplate({ id: cur ? cur.id : undefined, title: $("tedTitle").value, category: $("tedCat").value, keywords: $("tedKw").value, body: $("tedBody").value, referenceLabel: $("tedRefL").value, referenceUrl: $("tedRefU").value });
+    if (!r.ok) { say(r.error, true); return; }
+    load(r.id); say(r.persisted === false ? r.warning : "Template saved.", r.persisted === false);
+  };
+  $("reset").onclick = function () { window.resetTemplateToDefault(cur.id); load(cur.id); say("Template reset to default."); };
+  $("del").onclick = function () { if (!confirm('Delete / hide the "' + cur.title + '" template?')) return; window.deleteCustomTemplate(cur.id); load(""); say("Template removed."); };
+  $("exp").onclick = function () { navigator.clipboard.writeText(window.exportTemplatesJson()).then(function () { say("Templates JSON copied."); }, function () { say("Could not copy.", true); }); };
+  $("ins").onclick = function () {
+    var w = window.opener;
+    if (!$("tedBody").value.trim()) { say("The template text is empty.", true); return; }
+    if (!w || w.closed) { say("The Rounding notebook window is closed. Open the template again from the notebook.", true); return; }
+    say("Inserting…");
+    w.postMessage({ type: "HT_TPL_INSERT", pid: pid, id: cur ? cur.id : "", title: $("tedTitle").value, keywords: $("tedKw").value.split(",").map(function (k) { return k.trim(); }).filter(Boolean), body: $("tedBody").value }, location.origin);
+    clearTimeout(waiting); waiting = setTimeout(function () { say("No answer from the Rounding notebook. Check the note, then open the template again from the notebook.", true); }, 8000);
+  };
+  window.addEventListener("message", function (e) {
+    if (e.origin !== location.origin || e.source !== window.opener || !e.data || e.data.type !== "HT_TPL_RESULT") return;
+    clearTimeout(waiting); say(e.data.msg, !e.data.ok);
+  });
+  $("close").onclick = function () { window.close(); };
+  window.addEventListener("beforeunload", function (e) { if (sig() !== clean) { e.preventDefault(); e.returnValue = ""; } });
+  load(q.get("template") || "");
+})();
+</script>
+</body>
+</html>
