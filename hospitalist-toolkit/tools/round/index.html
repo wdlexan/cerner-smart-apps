@@ -440,7 +440,7 @@ table.plist .plprint .plx>div:last-child{font-size:11px;line-height:1.15} /* Tes
 <script src="../../js/hospital-directory.js?v=20261220q"></script>
 <script src="../../js/gdrive-core.js?v=20261221n"></script>
 <script src="../../js/fp-directory.js?v=20261227zd"></script>
-<script src="../../js/lifelabs-req.js?v=20261227ze"></script>
+<script src="../../js/lifelabs-req.js?v=20261227zf"></script>
 </head>
 <body>
 <header>
@@ -2700,7 +2700,7 @@ function demoMissing(p){return !!p&&(!p.dob||!p.phn||!p.address||(!p.phone&&!p.c
 (function(){const wrap=n=>{const f0=window[n];if(typeof f0!=='function')return;window[n]=function(){try{if(demoMissing(curP()))demoShow(true);}catch(e){}return f0.apply(this,arguments);};};wrap('frmOpen');wrap('hpOpen');})();
 /* ---- LifeLabs requisition (logic and modal: js/lifelabs-req.js; positions: data/lifelabs_req_map.json) ---- */
 function llrOpen(){const p=curP();if(!p||!window.LLReq)return;const fp=String((p.basics&&p.basics.fp)||'').split('\n')[0].trim(),rec=(window.FPD&&fp&&FPD.lookup(fp))||null;
-  LLReq.open(p,{orderingName:S.settings.full||FRM_MD.split(',')[0],copy:{name:/^(none|unattached)/i.test(fp)?'':fp,number:rec&&rec.number,fax:rec&&rec.fax},antibiotics:counts(p).abxA.length>0});}
+  LLReq.open(p,{orderingName:S.settings.full||FRM_MD.split(',')[0],copy:{name:/^(none|unattached)/i.test(fp)?'':fp,number:rec&&rec.number,fax:rec&&rec.fax},antibiotics:counts(p).abxA.map(o=>o.a.drug)});}
 function watchLine(x){return `- [${x.level}] ${x.item}${x.plan?' → '+x.plan:''}`;}
 function watchInNote(p,x){return !!x.item&&String(p.noteDraft.text||'').includes(watchLine(x));}
 function watchNoteToggle(i,on){const p=curP();const x=p.watch[i];if(!x)return;if(on){watchToNote(i);return;}
