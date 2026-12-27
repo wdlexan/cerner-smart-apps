@@ -8,7 +8,7 @@
   if (window.__consultWidget) return; window.__consultWidget = true;
   try { if (window.top !== window && window.top.__consultWidget) return; } catch (e) { /* cross-origin parent: show it */ }
 
-  const SERVICES = ["Infectious diseases", "General surgery", "Internal medicine", "Cardiology", "Nephrology", "Neurology", "Gastroenterology", "Respirology", "Hematology", "Rheumatology", "Medical oncology", "Endocrinology", "Geriatrics", "Palliative care", "Psychiatry", "Orthopedics", "Urology", "Neurosurgery", "Vascular surgery", "Thoracic surgery", "Interventional radiology", "ICU", "Other"];
+  const SERVICES = ["Infectious diseases", "General surgery", "Internal medicine", "Cardiology", "Nephrology", "Neurology", "Gastroenterology", "Respirology", "Hematology", "Rheumatology", "Medical oncology", "Endocrinology", "Geriatrics", "Palliative care", "Psychiatry", "Orthopedics", "Urology", "Neurosurgery", "Vascular surgery", "Thoracic surgery", "Interventional radiology", "ICU", "Hospitalist", "Other"];
   // toolkit tab key -> usual service
   const BY_TAB = { abx: "Infectious diseases", fuo: "Infectious diseases", asplenia: "Infectious diseases", covid: "Infectious diseases", abxmap: "Infectious diseases", infections: "Infectious diseases", aki: "Nephrology", transplant: "Nephrology", hypona: "Nephrology", lytes: "Nephrology", acidbase: "Nephrology",
     stroke: "Neurology", neuro: "Neurology", seizure: "Neurology", ae: "Neurology", dementia: "Geriatrics", pd: "Neurology", acls: "ICU", acs: "Cardiology", chf: "Cardiology", as: "Cardiology", af: "Cardiology", liver: "Gastroenterology", sbo: "General surgery", cryo: "Physical medicine & rehabilitation", ibd: "Gastroenterology",
@@ -47,7 +47,7 @@
     Respirology: ["WBC", "CRP", "pCO2", "pH", "NT-proBNP"], Hematology: ["Hb", "Plt", "WBC", "Neut", "INR", "LDH", "Bili", "Retic", "Hapto"], "Medical oncology": ["Hb", "Plt", "WBC", "Neut", "Ca", "Cr", "Alb", "Bili"],
     Endocrinology: ["Gluc", "A1c", "Na", "K", "HCO3", "Ca", "TSH"], Geriatrics: ["Na", "Ca", "Hb", "Cr", "TSH", "B12"], "Palliative care": ["Ca", "Cr", "Na", "Alb", "Hb"], Psychiatry: ["Na", "K", "PO4", "Mg", "Gluc"],
     Orthopedics: ["Hb", "Cr", "INR", "Plt", "WBC"], Urology: ["Cr", "K", "WBC", "Hb"], Neurosurgery: ["Na", "INR", "Plt", "Hb"], "Vascular surgery": ["Hb", "Cr", "Lactate", "INR"], "Thoracic surgery": ["WBC", "Hb", "INR"],
-    "Interventional radiology": ["INR", "Plt", "Hb", "Cr"], ICU: ["Lactate", "pH", "pCO2", "HCO3", "Cr", "K", "WBC", "Hb"], Other: [] };
+    "Interventional radiology": ["INR", "Plt", "Hb", "Cr"], ICU: ["Lactate", "pH", "pCO2", "HCO3", "Cr", "K", "WBC", "Hb"], Hospitalist: ["Hb", "WBC", "Na", "K", "Cr"], Other: [] };
   const shortName = (n) => { const h = LAB_SHORT.find(([re]) => re.test(n || "")); return h ? h[1] : null; };
   const fmtV = (v) => (Math.abs(v) >= 100 ? Math.round(v) : +(+v).toFixed(Math.abs(v) < 10 ? 2 : 1)).toString().replace(/\.0+$/, "");
   /* observations -> [{key, label, v, prev, unit, t, flag}] latest per short name, newest first */
@@ -111,30 +111,44 @@
     return String(txt || "").split(/\r?\n/).filter((l) => !/^\s*#/.test(l) && l.trim()).map((l) => (l.includes("|") ? l.split("|") : l.split("\t")).map((x) => x.trim()))
       .filter((p) => p[0] && !/^name$/i.test(p[0])).map(([name, svc, cell]) => {
       if (!cell && /\d{3}/.test(svc || "")) { cell = svc; svc = ""; }
-      const s = svc ? SERVICES.find((x) => x.toLowerCase().startsWith(svc.toLowerCase())) || guessService(svc) : "";
+      const s = toService(svc);
       return { name: cleanName(name), service: s, cell: String(cell || "").trim() };
     });
   }
-  // Excel sheet (rows from readSheet) -> contacts: finds the header row with Name / Specialty (or Service) / Phone columns
-  function sheetContacts(rows) {
+  const toService = (t) => { t = String(t || "").replace(/\|/g, "/").trim(); return t ? SERVICES.find((x) => x.toLowerCase().startsWith(t.toLowerCase())) || guessService(t) || t : ""; };
+  // Excel sheet (rows from readSheet) -> contacts: finds the header row with Name / Specialty (or Service) / Phone columns.
+  // strict = an unnamed sheet: a header with patient columns (MRN, room, age ...) is a patient list, not specialists.
+  const PHONE_COLS = [/\b(cell|mobile)/i, /\b(phone|tel|telephone)\b|^\s*(phone|tel)/i, /\bpager/i];
+  const MRN_COL = /\bmrn\b|medical record|\bphn\b/i, PATIENT_COL = /^\s*(room|bed|age|dob|date of birth|admi)/i;
+  function sheetContacts(rows, strict) {
     const out = [], nums = Object.keys(rows).map(Number).sort((a, b) => a - b); let hdr = null, cN, cS, cP;
     for (const n of nums) {
       const r = rows[n], col = (re) => Object.keys(r).find((c) => re.test(r[c]));
       if (!hdr) { // header = a short "Name" cell with a Specialty / Phone / Email column beside it (title rows above the table are skipped)
         const cN2 = col(/^\s*(full\s+)?(name|physician|specialist|consultant|doctor)s?\s*:?\s*$/i), cS2 = col(/^\s*(specialt|service|dept|department|division|discipline)/i),
-          cP2 = col(/^\s*(phone|cell|mobile|pager|tel)/i), cE2 = col(/^\s*e-?mail/i);
-        if (cN2 && (cS2 || cP2 || cE2)) { hdr = n; cN = cN2; cS = cS2; cP = cP2; } continue; }
-      const r2 = rows[n]; if (!r2[cN]) continue;
-      const svc = cS ? r2[cS] || "" : "";
-      out.push({ name: cleanName(r2[cN]), service: svc.trim() ? SERVICES.find((x) => x.toLowerCase().startsWith(svc.toLowerCase().trim())) || guessService(svc) : "", cell: cP ? r2[cP] || "" : "" });
+          cP2 = [...new Set(PHONE_COLS.flatMap((re) => Object.keys(r).filter((c) => !/e-?mail/i.test(r[c]) && re.test(r[c]))))], cE2 = col(/^\s*e-?mail/i);
+        if (cN2 && (cS2 || cP2.length || cE2)) {
+          if (strict && (col(MRN_COL) || col(PATIENT_COL))) return [];
+          hdr = n; cN = cN2; cS = cS2; cP = cP2; } continue; }
+      const r2 = rows[n], svc = String((cS && r2[cS]) || "").trim(), cell = cP.map((c) => r2[c]).find(Boolean) || "";
+      const name = cleanName(r2[cN] || (svc && cell ? svc : "")).replace(/\|/g, "/"); // an on-call line with no person keeps its service as the name
+      if (name) out.push({ name, service: toService(svc), cell });
     }
     return out;
+  }
+  /* sheets = [{ name, rows }] -> the specialist list in a workbook, or [] when it is not one (then it is read as a patient list).
+     A "Specialists" sheet wins; otherwise any contact-style sheet, unless the workbook has an MRN column anywhere. */
+  function workbookContacts(sheets) {
+    const named = sheets.filter((x) => /specialist/i.test(x.name || ""));
+    if (!named.length && sheets.some((x) => Object.values(x.rows).some((r) => Object.values(r).some((v) => v.length < 30 && MRN_COL.test(v))))) return [];
+    const seen = new Set();
+    return (named.length ? named : sheets).flatMap((x) => sheetContacts(x.rows, !named.length)).filter((c) => { const k = [c.name, c.service, c.cell].join("|").toLowerCase(); return !seen.has(k) && !!seen.add(k); });
   }
   const digits = (c) => { let d = String(c || "").split(/\s*(?:x|ext\.?|extension)\s*\d/i)[0].replace(/[^\d+]/g, ""); if (/^\d{10}$/.test(d)) d = "+1" + d; else if (/^1\d{10}$/.test(d)) d = "+" + d; return d; };
   // iPhone Messages wants sms:NUMBER&body=… ; Android wants ?body=
   function smsLink(cell, text, ios) { return "sms:" + digits(cell) + (ios ? "&" : "?") + "body=" + encodeURIComponent(text || ""); }
   // Contacts from the iPhone: vCard (.vcf) files shared from the Contacts app, or the Contact Picker where Safari has it.
-  const SVC_ALIAS = [[/\bID\b|infectio/i, "Infectious diseases"], [/gen(eral)?\.? ?surg/i, "General surgery"], [/cardio|\bcard\b/i, "Cardiology"], [/nephro|renal|kidney/i, "Nephrology"], [/neurosurg/i, "Neurosurgery"], [/neuro/i, "Neurology"],
+  const SVC_ALIAS = [[/hospitalist/i, "Hospitalist"], [/\bID\b|infectio/i, "Infectious diseases"], [/gen(eral)?\.? ?surg/i, "General surgery"], [/cardio|\bcard\b/i, "Cardiology"], [/nephro|renal|kidney/i, "Nephrology"], [/neurosurg/i, "Neurosurgery"], [/neuro/i, "Neurology"],
     [/\bGI\b|gastro/i, "Gastroenterology"], [/resp|pulm|lung/i, "Respirology"], [/hemat|haemat/i, "Hematology"], [/rheum/i, "Rheumatology"], [/onc/i, "Medical oncology"], [/endo|diabet/i, "Endocrinology"], [/geriat/i, "Geriatrics"],
     [/palliat/i, "Palliative care"], [/psych/i, "Psychiatry"], [/ortho/i, "Orthopedics"], [/urol/i, "Urology"], [/vascular/i, "Vascular surgery"], [/thoracic/i, "Thoracic surgery"], [/\bIR\b|interv/i, "Interventional radiology"], [/\bICU\b|intensiv|critical care/i, "ICU"], [/internal med|\bIM\b/i, "Internal medicine"]];
   const guessService = (t) => { const h = SVC_ALIAS.find(([re]) => re.test(t || "")); return h ? h[1] : ""; };
@@ -180,6 +194,13 @@
       v = String(v).trim(); if (v) (rows[r] = rows[r] || {})[col] = v; return m;
     });
     return rows;
+  }
+  // worksheet file path -> tab name
+  function sheetNames(wb, rels) {
+    const attr = (tag, a) => unx((tag.match(new RegExp(`\\s${a}="([^"]*)"`)) || [])[1] || ""), target = {}, out = {};
+    (String(rels).match(/<Relationship\b[^>]*>/g) || []).forEach((t) => { const to = attr(t, "Target").replace(/^\//, ""); target[attr(t, "Id")] = to.startsWith("xl/") ? to : "xl/" + to; });
+    (String(wb).match(/<sheet\b[^>]*>/g) || []).forEach((t) => { const k = target[attr(t, "r:id")]; if (k) out[k] = attr(t, "name"); });
+    return out;
   }
   function listPatients(rows) {
     const nums = Object.keys(rows).map(Number).sort((a, b) => a - b), hdr = rows[nums[0]] || {};
@@ -256,7 +277,7 @@
       .map((o) => [o.valueString, o.valueCodeableConcept && (o.valueCodeableConcept.text || ((o.valueCodeableConcept.coding || [])[0] || {}).display), ...(o.note || []).map((n) => n.text), o.conclusion].filter(Boolean).join(" "))
       .filter((t) => t && !/no growth|negative|pending/i.test(t));
   }
-  window.ConsultWidget = { setLabsLine, setGreeting, xlsxParts, build, suggest, microText, summarizeLabs, labLine, shortName, PERTINENT, parseContacts, sheetContacts, smsLink, SERVICES, parseVcards, guessService, contactLine, readSheet, listPatients };
+  window.ConsultWidget = { sheetNames, setLabsLine, setGreeting, xlsxParts, workbookContacts, build, suggest, microText, summarizeLabs, labLine, shortName, PERTINENT, parseContacts, sheetContacts, smsLink, SERVICES, parseVcards, guessService, contactLine, readSheet, listPatients };
   if (typeof document === "undefined") return;
 
   let pt = null, probs = [], labs = [], labsLoaded = false, micro = [], probsLoaded = false, chartSaved = null, lastOv = null;
@@ -420,19 +441,14 @@
       $("cw-words").textContent = "Reading " + f.name + "…";
       try {
         const zip = await (await loadZip()).loadAsync(await f.arrayBuffer());
-        const first = Object.keys(zip.files).filter((k) => /^xl\/worksheets\/sheet\d+\.xml$/.test(k)).sort((a, b) => parseInt(a.match(/\d+/)) - parseInt(b.match(/\d+/)))[0];
-        const sst = zip.file("xl/sharedStrings.xml") ? await zip.file("xl/sharedStrings.xml").async("string") : "";
-        // a specialist list (Name + Specialty/Phone/Email columns) chosen here by mistake goes to the specialist list instead of the patient picker
-        const sheets = Object.keys(zip.files).filter((k) => /^xl\/worksheets\/sheet\d+\.xml$/.test(k));
-        let docs = []; for (const k of sheets) docs = docs.concat(sheetContacts(readSheet(await zip.file(k).async("string"), sst)));
-        if (docs.length) {
-          const before = parseContacts($("cw-list").value).length; addImported(docs);
-          try { localStorage.setItem("consult-contacts", $("cw-list").value); } catch (e) {} loadContacts(); refresh();
-          const added = parseContacts($("cw-list").value).length - before;
-          $("cw-words").textContent = `That's a specialist list: ${added} specialist${added === 1 ? "" : "s"} added to Send to (${docs.length - added} already there). Specialists without a phone number are included; type their cell once if you want to text them.`;
-          return;
-        }
-        xPts = listPatients(readSheet(await zip.file(first).async("string"), sst));
+        const part = async (k) => (zip.file(k) ? zip.file(k).async("string") : "");
+        const paths = Object.keys(zip.files).filter((k) => /^xl\/worksheets\/sheet\d+\.xml$/.test(k)).sort((a, b) => parseInt(a.match(/\d+/)) - parseInt(b.match(/\d+/)));
+        const sst = await part("xl/sharedStrings.xml"), names = sheetNames(await part("xl/workbook.xml"), await part("xl/_rels/workbook.xml.rels"));
+        const sheets = []; for (const k of paths) sheets.push({ name: names[k] || "", rows: readSheet(await part(k), sst) });
+        const docs = workbookContacts(sheets);
+        if (docs.length) { replaceList(docs, f.name); return; }
+        if (sheets.some((x) => /specialist/i.test(x.name))) { $("cw-words").textContent = "That Specialists sheet has no Name column with Specialty / Phone / Email beside it, so your list is unchanged."; return; }
+        xPts = listPatients(sheets[0].rows);
         $("cw-xp").innerHTML = `<option value="">– pick a patient (${xPts.length}) –</option>` + xPts.map((p, i) => `<option value="${i}">${[p.room, p.name, p.age].filter(Boolean).join(" · ").replace(/</g, "&lt;")}</option>`).join("");
         $("cw-words").textContent = xPts.length ? `${xPts.length} patients from ${f.name}` : "No patients found in that file (expects your VGH list format).";
       } catch (e) { $("cw-words").textContent = "Couldn't read that Excel file" + (window.JSZip ? "." : " (no internet to load the reader?)."); }
@@ -457,12 +473,12 @@
       const q = $("cw-q").value.trim().toLowerCase(), svc = $("cw-svc").value, keep = $("cw-who").value;
       const all = contacts.map((c, i) => Object.assign({ i }, c));
       let list = q ? all.filter((c) => (c.name + " " + c.service + " " + c.cell).toLowerCase().includes(q)) : allSvc ? all : all.filter((c) => c.service === svc);
-      let note = q ? `(${list.length} found)` : allSvc ? "(all services)" : `(${svc})`;
+      let note = q ? `(${list.length} found)` : allSvc ? `(${list.length} found, all services)` : `(${svc})`;
       if (!q && !allSvc && !list.length && contacts.length) { list = all; note = `(none saved for ${svc} – showing all)`; }
       $("cw-whonote").textContent = contacts.length ? note : "";
       $("cw-allsvc").textContent = q || !contacts.length ? "" : allSvc ? "only this service" : "show all services";
       $("cw-who").innerHTML = `<option value="">${!contacts.length ? "– no list yet –" : list.length ? "– pick a specialist –" : "– no match –"}</option>` +
-        list.sort((a, b) => a.name.localeCompare(b.name)).map((c) => `<option value="${c.i}">${c.name.replace(/</g, "&lt;")}${c.service ? " · " + c.service : ""}</option>`).join("") + `<option value="edit">✎ Add / edit list…</option>`;
+        list.sort((a, b) => a.name.localeCompare(b.name)).map((c) => `<option value="${c.i}">${c.name.replace(/</g, "&lt;")}${c.service ? " · " + c.service.replace(/</g, "&lt;") : ""}</option>`).join("") + `<option value="edit">✎ Add / edit list…</option>`;
       if (keep !== "" && keep !== "edit" && list.some((c) => String(c.i) === keep)) $("cw-who").value = keep;
       else if (autoPick && q && list.length === 1) { $("cw-who").value = String(list[0].i); $("cw-who").onchange(); }
     };
@@ -472,7 +488,7 @@
     let chosen = null; // the saved specialist now in Dr./Cell
     $("cw-svc").addEventListener("change", () => {
       const c = chosen != null && contacts[chosen];
-      if (c && c.service && c.service !== $("cw-svc").value) { $("cw-dr").value = ""; $("cw-cell").value = ""; chosen = null; $("cw-who").value = ""; edited = false; refresh(); }
+      if (c && SERVICES.includes(c.service) && c.service !== $("cw-svc").value) { $("cw-dr").value = ""; $("cw-cell").value = ""; chosen = null; $("cw-who").value = ""; edited = false; refresh(); }
       drawWho();
     });
     $("cw-who").onchange = () => {
@@ -480,7 +496,7 @@
       if (v === "edit") { $("cw-ed").style.display = "block"; $("cw-who").value = ""; $("cw-list").focus(); return; }
       const c = contacts[+v]; if (!c || v === "") return;
       $("cw-dr").value = c.name; $("cw-cell").value = c.cell; chosen = +v;
-      if (c.service && c.service !== $("cw-svc").value) { $("cw-svc").value = c.service; picked = null; drawLabs(); }
+      if (SERVICES.includes(c.service) && c.service !== $("cw-svc").value) { $("cw-svc").value = c.service; picked = null; drawLabs(); }
       edited = false; refresh(); $("cw-q").value = ""; drawWho();
     };
     // the Rounding notebook patient's own data for the chosen service: Problem, Brief history, Why, and the ticked labs
@@ -517,6 +533,13 @@
       const fresh = list.filter((c) => c.name && !have.has(key(c)) && (have.add(key(c)), true));
       if (fresh.length) $("cw-list").value = ($("cw-list").value.trim() ? $("cw-list").value.trim() + "\n" : "") + fresh.map(contactLine).join("\n");
       $("cw-impnote").textContent = list.length ? `Added ${fresh.length} (${list.length - fresh.length} already in the list). Fill in any missing service, then Save list.` : "No names found in that file (Excel needs a Name column; Specialty and Phone columns are used if present).";
+    };
+    // a specialist workbook picked with "Excel list…" replaces the saved list; Drive is only written when Save to Drive is tapped
+    const replaceList = (list, file) => {
+      $("cw-list").value = list.map(contactLine).join("\n"); ls("consult-contacts", $("cw-list").value); contacts = parseContacts($("cw-list").value);
+      $("cw-q").value = ""; allSvc = true; if (chosen != null) resetRecipient(); else { $("cw-who").value = ""; drawWho(); } refresh();
+      const msg = `Specialist list replaced with ${list.length} from ${file}. Tap ☁ Save to Drive to overwrite the old synced list.`;
+      $("cw-words").textContent = msg; gNote(msg); $("cw-gsave").classList.remove("ghost");
     };
     $("cw-imp").onclick = async () => {
       if (navigator.contacts && navigator.contacts.select) {
@@ -617,7 +640,7 @@
       try {
         adoptToken(); await gdToken(true); // first thing after the tap: opens the Google sign-in window if needed
         const res = await run(); if (!res) { btn.textContent = label; synced(); return; }
-        remember(res.f); btn.textContent = done; gNote(msg(res)); setTimeout(() => { btn.textContent = label; }, 2500);
+        remember(res.f); if (btn.id === "cw-gsave") btn.classList.add("ghost"); btn.textContent = done; gNote(msg(res)); setTimeout(() => { btn.textContent = label; }, 2500);
       } catch (e) {
         btn.textContent = label;
         if (e && e.needCid) { $("cw-gcid").style.display = ""; gNote("Paste your Google Client ID below, then tap again.", true); $("cw-gcidin").focus(); }

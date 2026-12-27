@@ -79,4 +79,15 @@ ok("draft: Labs line removed cleanly", W.setLabsLine(l2, "", "Labs: K 5.1, Cr 15
 ok("edited template: inline Labs replaced, typed text kept", W.setLabsLine("a man with AKI. Labs: pH 7.3. MY NOTE. Could you see him?", "Labs: K 4.", "") === "a man with AKI. Labs: K 4. MY NOTE. Could you see him?");
 const cl = W.summarizeLabs([{ code: { text: "Chloride" }, valueQuantity: { value: 101 }, effectiveDateTime: "2026-12-01" }], true);
 ok("unrecognised labs kept when listing all", cl.length === 1 && cl[0].key === "Chloride");
+// specialist workbook detection
+const tab = (name, ...r) => ({ name, rows: Object.fromEntries(r.map((v, i) => [i + 1, Object.fromEntries(v.map((x, j) => ["ABCDEF"[j], x]).filter((c) => c[1]))])) });
+const hdr = ["Name", "Specialty", "Phone Number", "Email Address", "Site"];
+const sp = W.workbookContacts([tab("Sheet1", hdr, ["Doe, Jane", "Hospitalist", "250-555-0001"], ["Roe", "", "250-555-0001"], ["Poe", "Dermatology"], ["", "Hospitalist on call", "250-555-0002"])]);
+ok("workbook: hospitalist, blank service, unknown specialty, shared number and no-phone rows all kept", sp.length === 4 && sp[0].service === "Hospitalist" && sp[1].service === "" && sp[2].service === "Dermatology" && sp[3].cell === "250-555-0002", sp);
+ok("workbook: unknown specialty survives a save and reload", W.parseContacts(W.contactLine(sp[2]))[0].service === "Dermatology");
+ok("workbook: cell preferred, phone as fallback", W.workbookContacts([tab("x", ["Name", "Phone", "Cell"], ["A", "1", "2"], ["B", "3", ""])]).map((c) => c.cell).join() === "2,3");
+ok("workbook: patient list with MRN is not a specialist list", W.workbookContacts([tab("List", ["Name", "Service", "MRN"], ["A", "Medicine", "1"]), tab("Pagers", hdr, ["B", "ICU", "2"])]).length === 0);
+ok("workbook: patient list without MRN (room / age) is not one either", W.workbookContacts([tab("List", ["Room", "Age", "Name", "Service"], ["1", "80", "A", "Medicine"])]).length === 0);
+ok("workbook: Specialists sheet wins", W.workbookContacts([tab("List", ["Name", "MRN", "Phone"], ["A", "1", "9"]), tab("Specialists", hdr, ["B", "ICU", "2"])]).map((c) => c.name).join() === "B");
+ok("workbook: tab names", W.sheetNames('<sheets><sheet name="Specialists" sheetId="1" r:id="rId1"/></sheets>', '<Relationship Target="worksheets/sheet1.xml" Id="rId1"/>')["xl/worksheets/sheet1.xml"] === "Specialists");
 console.log(fail ? `\n${fail} FAILED` : "\nall passed"); process.exit(fail ? 1 : 0);
