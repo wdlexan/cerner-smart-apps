@@ -74,22 +74,23 @@
   function note(t) { return t ? '<div class="src note">' + esc(t) + "</div>" : ""; }
   /* a section of an edited or pasted plan, drawn like the built-in ones */
   function docSec(g, s) {
-    if (s.type === "info") return sec(g, s.id, s.title, note(s.note) + ul(s.items), false);
+    var mon = s.type !== "test" && /monitor/i.test(s.title);   // monitoring lines are ticked into the notebook, never as drugs
+    if (s.type === "info") return sec(g, s.id, s.title, note(s.note) + (mon ? boxes(g, "monitor", s.items) : ul(s.items)), false);
     if (s.type === "test") {
       if (!g.custom && !DP.testsOn()) return "";
       var all = ctx.patient && s.items.length ? '<div class="all"><button type="button" data-all="1" data-g="' + esc(g.id) + '" data-list="' + esc(s.id) + '">Check all</button> <button type="button" data-all="0" data-g="' + esc(g.id) + '" data-list="' + esc(s.id) + '">Clear all</button></div>' : "";
       return sec(g, s.id, s.title, note(s.note) + all + boxes(g, "test", s.items), true);
     }
     var warn = ctx.allergy.level === "warn", std = g.sections ? "Standard" : "First line", bottom = /^duration\b/i.test(s.note);   // a duration line stays under the drugs, any other note sits under the heading
-    var first = (s.safe.length ? '<div class="sub">' + (warn ? (g.sections ? "Standard" : "Standard first line") + ", check allergy" : std) + "</div>" : "") + boxes(g, "therapy", s.items, s.tests);
-    var alt = !s.safe.length ? "" : '<div class="' + (warn ? "safe" : "") + '"><div class="sub">' + (warn ? '<span class="tag beta">Beta-lactam allergy: choose from these first</span>' : "Options if beta-lactam allergy") + "</div>" + boxes(g, "therapy", s.safe) + "</div>";
+    var first = (s.safe.length ? '<div class="sub">' + (warn ? (g.sections ? "Standard" : "Standard first line") + ", check allergy" : std) + "</div>" : "") + boxes(g, mon ? "monitor" : "therapy", s.items, s.tests);
+    var alt = !s.safe.length ? "" : '<div class="' + (warn ? "safe" : "") + '"><div class="sub">' + (warn ? '<span class="tag beta">Beta-lactam allergy: choose from these first</span>' : "Options if beta-lactam allergy") + "</div>" + boxes(g, mon ? "monitor" : "therapy", s.safe) + "</div>";
     return sec(g, s.id, s.title, (bottom ? "" : note(s.note)) + (warn ? alt + first : first + alt) + (bottom ? note(s.note) : ""), true);
   }
   function sections(g) {
     if (g.doc) return note(g.doc.note) + g.doc.sections.map(function (s) { return docSec(g, s); }).join("");
     return (g.severity_branches || []).map(function (b, i) { return branch(g, b, i); }).join("") +
       (DP.testsOn() ? testSec(g, "workup_immediate", "Immediate Workup Tests") + testSec(g, "follow_up_tests", "Follow-Up / Repeat Tests") : "") +
-      sec(g, "m", "Monitoring", ul(g.monitoring), false) + sec(g, "d", "Discharge readiness", ul(g.discharge_criteria), false) + sec(g, "r", "Renal notes", ul([g.renal_notes]), false);
+      sec(g, "m", "Monitoring", boxes(g, "monitor", g.monitoring), false) + sec(g, "d", "Discharge readiness", ul(g.discharge_criteria), false) + sec(g, "r", "Renal notes", ul([g.renal_notes]), false);
   }
 
   function card(g, m, open) {

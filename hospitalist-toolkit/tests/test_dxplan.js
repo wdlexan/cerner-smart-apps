@@ -127,6 +127,15 @@ const bare = (g) => ({ allergy_alternatives: g.severity_branches[0].allergy_alte
 ok(DP.options(bare(byId("cap")), "allergy_safe_options").length && !DP.options(bare(byId("aki")), "allergy_safe_options").length && !DP.options(bare(byId("adhf")), "allergy_safe_options").length, "fallback only for beta-lactam alternatives");
 ok(!/\*|Treat:/.test(JSON.stringify(G)), "plain text");
 
+/* monitoring ticks: Day 1 -> problem plan, Day 2+ -> daily note; plain text, no label, no medication */
+{ const item = cap.monitoring[0], line = DP.clean(item).replace(/\s*;\s*/g, ", ");
+  p = mk(TODAY); tick(p, "monitor", item, true); tick(p, "monitor", item, true);
+  ok(p.admission.problems[0].plan === "Admit to medicine; " + line && !(p.admission.meds || []).length && !p.noteDraft.text && !(p.pending || []).length, "day 1 plan " + p.admission.problems[0].plan);
+  ok(DP.itemState(p, cap, "monitor", item) === "own", "stays ticked"); tick(p, "monitor", item, false); ok(p.admission.problems[0].plan === "Admit to medicine", "day 1 removed");
+  p = mk("2000-01-01"); p.notes = [{ date: "2000-01-01", text: "x" }]; p.noteDraft.text = ""; tick(p, "monitor", item, true);
+  ok(p.noteDraft.text === "# Community-acquired pneumonia:\n- " + line, "daily note " + p.noteDraft.text); tick(p, "monitor", item, false); ok(p.noteDraft.text === "", "daily removed");
+  p = mk(TODAY); p.admission.problems = []; tick(p, "monitor", item, true); ok(p.admission.problems[0].plan === line, "no label without a matching problem"); }
+
 console.log("test_dxplan: " + n + " checks passed");
 
 /* sectioned guidelines: only real drug lines become medication orders, and the copied text carries every section */

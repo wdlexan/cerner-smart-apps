@@ -251,8 +251,8 @@
   }
 
   /* put one line into the chosen place -> the record to remember */
-  function writeLine(p, g, item, extra, target, today) {
-    var prob = findProblem(p, g), line = (prob ? "" : planLabel(g) + ": ") + item + extra, rec = { target: target, line: line, date: today };
+  function writeLine(p, g, item, extra, target, today, unlabelled) {
+    var prob = findProblem(p, g), line = (prob || unlabelled ? "" : planLabel(g) + ": ") + item + extra, rec = { target: target, line: line, date: today };
     if (target === "problem-list") {
       p.admission = p.admission || {}; var list = p.admission.problems = p.admission.problems || [];
       if (!prob) {
@@ -320,7 +320,7 @@
     if (p.admission && p.admission.meds) p.admission.meds = p.admission.meds.filter(function (x) { return !(x.source === "dx-plan" && x.guidelineId === g.id && x.dxKey === key && !x.edited && (!x.dc || x.dc === "Continue")); });
   }
 
-  /* op: { g, kind: "test" | "therapy", item, on, betaLactam, eGFR (only when under 50) } -> "added" | "removed" | "blocked" | "" */
+  /* op: { g, kind: "test" | "therapy" | "monitor", item, on, betaLactam, eGFR (only when under 50) } -> "added" | "removed" | "blocked" | "" */
   function setItem(p, op, today) {
     if (!p) return "";
     var g = op.g, kind = op.kind, key = norm(op.item), state = itemState(p, g, kind, op.item), editing = !!(p.noteDraft && p.noteDraft.editId);
@@ -339,14 +339,14 @@
     var target = route(p, today).target;
     if (target === "daily-note" && editing) return "blocked";   // the draft is a saved note opened for editing, not today's note
     var item = g.keepText ? keepText(op.item).replace(/\s*;\s*/g, ", ") : clean(op.item), extra = "";   // ";" separates plan entries, so one line must not hold it
-    if (kind !== "test" && DRUG.test(op.item)) {
+    if (kind === "therapy" && DRUG.test(op.item)) {
       if (op.betaLactam && betaDrug(op.item)) extra += ", beta-lactam allergy recorded, confirm the reaction";
       if (typeof op.eGFR === "number" && op.eGFR < 50) extra += ", eGFR " + Math.round(op.eGFR) + ", confirm renal dose";
     }
-    var rec = writeLine(p, g, item, extra, target, today);
+    var rec = writeLine(p, g, item, extra, target, today, kind === "monitor");
     rec.source = "dx-plan"; rec.guidelineId = g.id; rec.dxKey = key; rec.kind = kind;
     p.dxPlan = (p.dxPlan || []).filter(function (r) { return mine.indexOf(r) < 0; }).concat(rec);
-    if (kind !== "test") addMed(p, g, op, key, today);
+    if (kind === "therapy") addMed(p, g, op, key, today);
     if (kind === "test") {
       p.pending = p.pending || [];
       p.pending.push({ test: item, ordered: today, expected: "", status: "Pending", result: "", src: "dx", source: "dx-plan", guidelineId: g.id, target: target, dxKey: key, dxText: norm(item) });
