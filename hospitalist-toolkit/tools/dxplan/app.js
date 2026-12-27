@@ -52,7 +52,7 @@
     return '<li><label><input type="checkbox" data-g="' + esc(g.id) + '" data-kind="' + kind + '" data-item="' + esc(item) + '"' + (st ? " checked" : "") + (!p || st === "listed" ? " disabled" : "") + "> <span>" + esc(item) + beta +
       (st === "listed" ? ' <span class="tag">already in notebook</span>' : "") + "</span></label></li>";
   }
-  function boxes(g, kind, items) { return '<ul class="pick">' + (items || []).map(function (x) { return box(g, kind, x); }).join("") + "</ul>"; }
+  function boxes(g, kind, items, tests) { return '<ul class="pick">' + (items || []).map(function (x) { return box(g, tests && tests.indexOf(x) >= 0 ? "test" : kind, x); }).join("") + "</ul>"; }
   function testSec(g, key, title) {
     var items = DP.options(g, key);
     var all = ctx.patient && items.length ? '<div class="all"><button type="button" data-all="1" data-g="' + esc(g.id) + '" data-list="' + key + '">Check all</button> <button type="button" data-all="0" data-g="' + esc(g.id) + '" data-list="' + key + '">Clear all</button></div>' : "";
@@ -80,8 +80,8 @@
       var all = ctx.patient && s.items.length ? '<div class="all"><button type="button" data-all="1" data-g="' + esc(g.id) + '" data-list="' + esc(s.id) + '">Check all</button> <button type="button" data-all="0" data-g="' + esc(g.id) + '" data-list="' + esc(s.id) + '">Clear all</button></div>' : "";
       return sec(g, s.id, s.title, note(s.note) + all + boxes(g, "test", s.items), true);
     }
-    var warn = ctx.allergy.level === "warn", bottom = /^duration\b/i.test(s.note);   // a duration line stays under the drugs, any other note sits under the heading
-    var first = (s.safe.length ? '<div class="sub">' + (warn ? "Standard first line, check allergy" : "First line") + "</div>" : "") + boxes(g, "therapy", s.items);
+    var warn = ctx.allergy.level === "warn", std = g.sections ? "Standard" : "First line", bottom = /^duration\b/i.test(s.note);   // a duration line stays under the drugs, any other note sits under the heading
+    var first = (s.safe.length ? '<div class="sub">' + (warn ? (g.sections ? "Standard" : "Standard first line") + ", check allergy" : std) + "</div>" : "") + boxes(g, "therapy", s.items, s.tests);
     var alt = !s.safe.length ? "" : '<div class="' + (warn ? "safe" : "") + '"><div class="sub">' + (warn ? '<span class="tag beta">Beta-lactam allergy: choose from these first</span>' : "Options if beta-lactam allergy") + "</div>" + boxes(g, "therapy", s.safe) + "</div>";
     return sec(g, s.id, s.title, (bottom ? "" : note(s.note)) + (warn ? alt + first : first + alt) + (bottom ? note(s.note) : ""), true);
   }
@@ -182,9 +182,13 @@
 
   /* ---------- no plan found -> draft one in Gemini. Only the de-identified diagnosis words go into the prompt. ---------- */
   var genTerm = "";
+  function alsoIn(q) {
+    var m = DP.mentions(list, q);
+    return !m.length ? "" : '<div class="src also">Also mentioned in: ' + m.map(function (g) { return '<button type="button" class="linkBtn" data-chip="' + esc(g.name) + '">' + esc(g.name) + "</button>"; }).join(", ") + "</div>";
+  }
   function emptyState(q) {
     return '<div class="noPlan"><h2>No Dx Plan found for "' + esc(q) + '"</h2><div class="actions"><button type="button" class="act" data-gen="open">Generate with Gemini</button>' +
-      '<button type="button" data-add="1">Paste / Add Manually</button><button type="button" data-oe="">Copy De-Identified Prompt for OpenEvidence</button></div></div>';
+      '<button type="button" data-add="1">Paste / Add Manually</button><button type="button" data-oe="">Copy De-Identified Prompt for OpenEvidence</button></div>' + alsoIn(q) + "</div>";
   }
   function genModal() {
     var m = $("#genModal"); if (m) return m;
@@ -385,7 +389,7 @@
     }
     var html = shown.map(function (g, i) { return card(g, byId[g.id], q ? i === 0 : true); }).join("");
     if (on && !shown.length && q.length >= 3) html = emptyState(q);
-    else if (on && !shown.length && q) html = '<div class="empty">No local guideline matched \'' + esc(q) + "'.</div><button type=\"button\" class=\"act\" data-oe=\"\">Copy De-Identified Prompt for OpenEvidence</button>";
+    else if (on && !shown.length && q) html = '<div class="empty">No local guideline matched \'' + esc(q) + "'.</div><button type=\"button\" class=\"act\" data-oe=\"\">Copy De-Identified Prompt for OpenEvidence</button>" + alsoIn(q);
     else if (!shown.length && on && list.length) html = '<div class="empty">No active diagnosis matched a local guideline. Search or pick a condition above.</div>';
     $("#cards").innerHTML = html;
   }
@@ -410,7 +414,7 @@
     if (b.getAttribute("data-edit")) { e.preventDefault(); startEdit(b.getAttribute("data-edit")); return; }   // the button sits in the card's <summary>
     if (b.getAttribute("data-ed")) { if (edit) editAction(b); return; }
     var chip = b.getAttribute("data-chip"), id = b.getAttribute("data-copy"), oe = b.getAttribute("data-oe");
-    if (chip) { $("#q").value = chip; openState = {}; render(); return; }
+    if (chip) { if (edit) return; $("#q").value = chip; openState = {}; render(); return; }
     var find = byGuide;
     var on = DP.active();
     var all = b.getAttribute("data-all");
