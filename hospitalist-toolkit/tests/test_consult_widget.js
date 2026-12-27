@@ -90,4 +90,6 @@ ok("workbook: patient list with MRN is not a specialist list", W.workbookContact
 ok("workbook: patient list without MRN (room / age) is not one either", W.workbookContacts([tab("List", ["Room", "Age", "Name", "Service"], ["1", "80", "A", "Medicine"])]).length === 0);
 ok("workbook: Specialists sheet wins", W.workbookContacts([tab("List", ["Name", "MRN", "Phone"], ["A", "1", "9"]), tab("Specialists", hdr, ["B", "ICU", "2"])]).map((c) => c.name).join() === "B");
 ok("workbook: tab names", W.sheetNames('<sheets><sheet name="Specialists" sheetId="1" r:id="rId1"/></sheets>', '<Relationship Target="worksheets/sheet1.xml" Id="rId1"/>')["xl/worksheets/sheet1.xml"] === "Specialists");
+ok("HaH text", W.hahMessage("female") === "Hey\n\nDo you think she is a good fit for HaH?\nThanks for reviewing.\n\nCheers\nWayne" && /think he is a good/.test(W.hahMessage("male")) && /think they are a good/.test(W.hahMessage("")));
+ok("HaH pronoun follows Sex, hand edits kept", W.hahPronoun(W.hahMessage("") + " PS", "male") === W.hahMessage("male") + " PS");
 console.log(fail ? `\n${fail} FAILED` : "\nall passed"); process.exit(fail ? 1 : 0);
