@@ -14,6 +14,12 @@
     blue: { key: "blue", name: "Blue", hex: "#2563eb", title: "Plateaued / Disposition Pivot" },
     green: { key: "green", name: "Green", hex: "#16a34a", title: "Mobile / Not a Barrier" }
   };
+  /* mobility status icon per colour (none when no colour is set) */
+  PT.ICONS = { red: "🛏️", yellow: "🚶", blue: "🧍", green: "💃" };
+  PT.icon = function (f) {
+    const v = PT.view(f), ch = v && PT.ICONS[v.key];
+    return ch ? { ch, label: "Mobility: " + v.name + " — " + v.title } : null;
+  };
   /* one tailored action item per colour (exact wording requested) */
   PT.TODO = {
     red: "PT/Falls: High fall risk — check orthostatics, review sedatives, repeat PT assessment",
