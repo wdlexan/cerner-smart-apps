@@ -38,7 +38,7 @@ function wrap(text,font,size,width){var out=[];ansi(text).split('\n').forEach(fu
 /* ---- Any drug-specific form: prescriber (Section 1) and patient (Section 2) details, matched by field name ---- */
 /* blank forms shipped with the app; for any other form the user picks the downloaded PDF (gov.bc.ca blocks cross-site fetches) */
 var BUNDLED={'HLTH 5328':'hlth-5328-sa.pdf','HLTH 5484':'hlth-5484-sacubitril-valsartan.pdf'};
-['5338','5350','5362','5391','5395','5469','5483','5818'].forEach(function(n){BUNDLED['HLTH '+n]='hlth-'+n+'.pdf';});
+['5338','5350','5362','5391','5395','5469','5483','5818','5826'].forEach(function(n){BUNDLED['HLTH '+n]='hlth-'+n+'.pdf';});
 var ROLES=[['nameAddress',/^(prescriber )?name and mailing address$/],['college',/^(prescriber )?(college|cpsbc)\b/],['phone',/^(prescriber )?phone( number)?$/],
   ['fax',/^(prescriber )?fax( number)?$/],['date',/^date of application$/],['family',/^patient (family|last) name$/],['given',/^patient (given|first) names?$/],
   ['fullName',/^patient full name$/],['dob',/^(patient )?date of birth$/],['phn',/^(patient )?(phn|personal health number)$/]];

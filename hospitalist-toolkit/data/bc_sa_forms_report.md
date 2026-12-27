@@ -31,3 +31,4 @@ None of these is a Special Authority request form.
 | HLTH 5484 | yes | sacubitril-valsartan |
 | HLTH 5492 | no: choose the downloaded file | candesartan |
 | HLTH 5818 | yes | iron sucrose, iron isomaltoside, ferric carboxymaltose |
+| HLTH 5826 | yes | semaglutide |

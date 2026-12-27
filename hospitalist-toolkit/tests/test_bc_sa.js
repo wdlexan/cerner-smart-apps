@@ -35,4 +35,8 @@ eq(g('ferrous fumarate 300 mg'), null); eq(g('iron 300 mg po'), null);
 eq(SA.lookupBCSpecialAuthority('tinzaparin').alt_forms[0].form_code, 'HLTH 5469'); assert(/HLTH 5338\/5469/.test(SA.badge('enoxaparin'))); n++;
 const idx = require('../data/bc_sa_forms_index.json').forms;
 for (const e of data.drugs) for (const f of [e].concat(e.alt_forms || [])) if (f.form_code) eq(f.form_url, idx[f.form_code].form_url, e.generic);
+for (const s of ['Semaglutide', 'Ozempic', 'Ozempic 0.5 mg SC weekly', 'semaglutide 1 mg subcut qweek', 'Ozempic pen', 'semaglutide injection subcutaneous weekly', 'continue Ozempic weekly', '9901-0360', '02471477']) {
+  eq(g(s), 'semaglutide', s); assert(/SA Req · HLTH 5826/.test(SA.badge(s)), s); eq(SA.formFor(SA.lookupBCSpecialAuthority(s)).url, 'https://www2.gov.bc.ca/assets/gov/health/forms/5826fil.pdf'); }
+for (const s of ['Rybelsus 7 mg', 'semaglutide 7 mg tablet po daily', 'Wegovy 2.4 mg SC weekly', 'Wegovy (semaglutide)']) eq(g(s), null, s);
+eq(g('semaglutide', 'PO'), null); eq(g('Ozempic', 'SC'), 'semaglutide');
 console.log('bc-sa: ' + n + ' checks passed');

@@ -7,12 +7,12 @@ var KEY_IMPORT='tk_bc_sa_import_v1',KEY_CACHE='tk_bc_sa_cache_v1';
 var data=null,map=new Map(),phrases=[],source='',readyCbs=[];
 /* words that do not change which product it is. "magnesium" stays: pantoprazole magnesium and sodium are separate PharmaCare listings. */
 var STRENGTH=/\d+(?:\.\d+)?\s*(?:(?:mg|mcg|g)\s*)?(?:[\/\-]\s*\d+(?:\.\d+)?\s*)?(?:mg|mcg|g)\b/g;
-/* lowercase, no ™/®, no strengths or tablet / po, and / - + as spaces */
-function normalize(s){return String(s||'').toLowerCase().replace(/[™®]|\((?:tm|r)\)/g,' ').replace(STRENGTH,' ').replace(/[\/+\-]/g,' ').replace(/\b(?:tablets?|po)\b/g,' ').replace(/\s+/g,' ').trim();}
+/* lowercase, no ™/®, no strengths, route / form / weekly words, and / - + as spaces */
+function normalize(s){return String(s||'').toLowerCase().replace(/[™®]|\((?:tm|r)\)/g,' ').replace(STRENGTH,' ').replace(/[\/+\-]/g,' ').replace(/\b(?:tablets?|po|sc|subcut|subcutaneous(?:ly)?|weekly|qweek|injection|pen)\b/g,' ').replace(/\s+/g,' ').trim();}
 var FORM_5328='https://www2.gov.bc.ca/assets/gov/health/forms/5328fil.pdf';
 /* the form for an entry: its own when it has one, else the general HLTH 5328 */
 function formFor(e){return e&&e.form_url?{code:e.form_code||'drug-specific form',url:e.form_url}:{code:'HLTH 5328',url:FORM_5328};}
-var DROP=/^(po|oral|sl|ng|peg|sc|subcut|iv|inh|inhaled|inhalation|neb|nebs|nebule|nebules|nebulizer|nebuliser|im|injection|inj|lai|depot|tab|tabs|tablet|tablets|cap|caps|capsule|capsules|puff|puffs|inhaler|turbuhaler|aerosphere|genuair|ellipta|mdi|dpi|respimat|daily|bid|tid|qid|qd|od|qam|qpm|qhs|hs|prn|once|twice|nightly|weekly|monthly|with|meals|hcl|hydrochloride|sodium|calcium|besylate|cilexetil|etexilate|monohydrate|propanediol|ec|er|sr|xl|cr|cd|la|dr|and)$/;
+var DROP=/^(po|oral|sl|ng|peg|sc|subcut|subcutaneous|subcutaneously|qweek|pen|iv|inh|inhaled|inhalation|neb|nebs|nebule|nebules|nebulizer|nebuliser|im|injection|inj|lai|depot|tab|tabs|tablet|tablets|cap|caps|capsule|capsules|puff|puffs|inhaler|turbuhaler|aerosphere|genuair|ellipta|mdi|dpi|respimat|daily|bid|tid|qid|qd|od|qam|qpm|qhs|hs|prn|once|twice|nightly|weekly|monthly|with|meals|hcl|hydrochloride|sodium|calcium|besylate|cilexetil|etexilate|monohydrate|propanediol|ec|er|sr|xl|cr|cd|la|dr|and)$/;
 function words(s){return String(s||'').toLowerCase().replace(/[\/+\-]/g,' ').replace(/[^a-z0-9. ]/g,' ').split(/\s+/).filter(Boolean);}
 function base(s){var out=[];var w=words(s);for(var i=0;i<w.length;i++){var x=w[i].replace(/^\.+|\.+$/g,'');if(!x)continue;if(/^\d|^q\d/.test(x)){if(out.length)break;continue;}if(!DROP.test(x))out.push(x);}return out.join(' ');}
 function load(d,from){var m=new Map(),ph=[];d.drugs.forEach(function(e){var names=[e.generic].concat(e.brands||[],e.aliases||[]);
@@ -22,7 +22,10 @@ function load(d,from){var m=new Map(),ph=[];d.drugs.forEach(function(e){var name
     var w=words(n),hint=w.indexOf('injection')>=0?'|inj':w.indexOf('nebules')>=0?'|neb':'';if(k&&!m.has(k+hint))m.set(k+hint,e);});});
   data=d;map=m;phrases=ph;source=from||'';return m.size;}
 /* "apixaban 5 mg PO BID" -> the apixaban entry, or null. extra = route text, when it is stored separately from the name. */
-function lookupBCSpecialAuthority(medName,extra){if(!data)return null;var all=String(medName||'')+' '+String(extra||''),low=all.toLowerCase();
+/* HLTH 5826 covers semaglutide injection only: not Wegovy, not Rybelsus or another tablet */
+function lookupBCSpecialAuthority(medName,extra){var e=match(medName,extra);if(e&&e.generic==='semaglutide'){var t=(String(medName||'')+' '+String(extra||'')).toLowerCase();
+    if(/\b(?:rybelsus|wegovy)\b/.test(t)||(!/\bozempic\b/.test(t)&&/\b(?:oral|po|tabs?|tablets?)\b/.test(t)))return null;}return e;}
+function match(medName,extra){if(!data)return null;var all=String(medName||'')+' '+String(extra||''),low=all.toLowerCase();
   if(/\b(granules|enema|rectal)\b/.test(low))return null; /* separate listings */
   var hint=/\b(im|lai|depot|injection|maintena)\b/.test(low)?'|inj':/\bneb(s|ule|ules|uli[sz]er|uli[sz]ed)?\b/.test(low)?'|neb':'';
   var names=[String(medName||'').replace(/\([^)]*\)/g,' ')].concat((String(medName||'').match(/\(([^)]*)\)/g)||[]).map(function(x){return x.slice(1,-1);}));
@@ -43,6 +46,7 @@ function validate(d){if(!d||!Array.isArray(d.drugs)||!d.drugs.length)throw new E
     var url=String(e.criteria_url||'');['criteria_url','form_url'].forEach(function(k){var u=String(e[k]||'');if(u&&!/^https:\/\/([a-z0-9-]+\.)*gov\.bc\.ca(\/|$)/i.test(u))throw new Error(at+'"'+k+'" must be an https gov.bc.ca link');});
     var extra={};['id','form_code','form_version','form_url','approval_period','din_pin','indication'].forEach(function(k){if(e[k])extra[k]=String(e[k]);});
     if(Array.isArray(e.brands))extra.brands=e.brands.map(String);
+    if(Array.isArray(e.dins))extra.dins=e.dins.map(String);
     if(Array.isArray(e.alt_forms))extra.alt_forms=e.alt_forms.map(function(a){var u=String((a&&a.form_url)||'');if(!/^https:\/\/([a-z0-9-]+\.)*gov\.bc\.ca\//i.test(u))throw new Error(at+'"alt_forms" links must be https gov.bc.ca links');
       return {form_code:String(a.form_code||''),form_url:u,label:String(a.label||'')};});
     return Object.assign(extra,{generic:e.generic.toLowerCase().trim(),aliases:e.aliases.map(String),sa_required:e.sa_required,auto_adjudicate:e.auto_adjudicate,category:String(e.category||''),
