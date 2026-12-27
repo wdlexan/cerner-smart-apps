@@ -121,10 +121,12 @@
   const cleanName = (n) => { n = String(n || "").replace(/\s*\([^)]*\)?\s*$/, "").replace(/\(\s*dr\.?\s*\)/ig, "").replace(/^dr\.?\s+/i, "").replace(/\s+/g, " ").trim();
     const m = n.match(/^([^,]+),\s*(.+)$/); return m ? m[2] + " " + m[1] : n; }; // "Daniels, Shay-Anne (Dr)" -> "Shay-Anne Daniels"
   const isNum = (v) => /\d{3}/.test(v || "") && !/@/.test(v);
+  const tabRows = (txt) => String(txt || "").split(/\r?\n/).filter((l) => !/^\s*#/.test(l) && l.trim()).map((l) => l.split("\t").map((x) => x.trim()));
+  const hasHeader = (rows) => rows.length > 0 && rows[0].length > 1 && rows[0].some((h) => /^name$/i.test(h)) && rows[0].some((h) => /pager|\b(cell|mobile|phone)/i.test(h));
   function parseContacts(txt) {
     // rows copied or exported with their header row: the headers say which column is Cell and which is Pager
-    const tab = String(txt || "").split(/\r?\n/).filter((l) => !/^\s*#/.test(l) && l.trim()).map((l) => l.split("\t").map((x) => x.trim()));
-    if (tab.length && tab[0].length > 1 && tab[0].some((h) => /^name$/i.test(h)) && tab[0].some((h) => /pager|\b(cell|mobile|phone)/i.test(h)))
+    const tab = tabRows(txt);
+    if (hasHeader(tab))
       return sheetContacts(Object.fromEntries(tab.map((v, i) => [i + 1, Object.fromEntries(v.map((x, j) => [j, x]).filter((c) => c[1]))])));
     return String(txt || "").split(/\r?\n/).filter((l) => !/^\s*#/.test(l) && l.trim()).map((l) => (l.includes("|") ? l.split("|") : l.split("\t")).map((x) => x.trim()))
       .filter((p) => p[0] && !/^name$/i.test(p[0])).map(([name, svc, cell, pager]) => {
@@ -169,7 +171,7 @@
     return out;
   }
   // what the reader saw in a workbook (tab names, header row, row count): headers only, never the data rows
-  const VERSION = "20261228e";
+  const VERSION = "20261228f";
   function describeSheets(sheets) {
     return sheets.map((x) => {
       const nums = Object.keys(x.rows).map(Number).sort((a, b) => a - b), vals = (n) => Object.values(x.rows[n]);
@@ -221,6 +223,16 @@
       if (same(old)) ["cell", "pager"].forEach((k) => { if (!old[k] && c[k] && !nums(old).includes(num(c[k]))) { old[k] = c[k]; filled++; } });
     });
     return { list: out, added, filled };
+  }
+  // put a new Cell / Pager on one specialist in the list text; only that line changes (comments and other lines are kept)
+  function setNumber(text, who, field, value) {
+    const same = (c) => !!c && ["name", "service", "cell", "pager"].every((k) => c[k] === who[k]);
+    const line = contactLine(Object.assign({}, who, { [field]: String(value || "").replace(/[|\t\r\n]+/g, " ").trim() })), next = parseContacts(line)[0];
+    const lines = String(text || "").split("\n"), i = hasHeader(tabRows(text)) ? -1 : lines.findIndex((l) => same(parseContacts(l)[0]));
+    if (i >= 0) { lines[i] = line; return { text: lines.join("\n"), contact: next }; }
+    const all = parseContacts(text), j = all.findIndex(same); // a list pasted with its header row: rewrite it as plain lines
+    if (j < 0) return null;
+    all[j] = next; return { text: all.map(contactLine).join("\n"), contact: next };
   }
   // Specialist list -> the parts of a one-sheet .xlsx (Name | Specialty | Phone), readable by sheetContacts()
   function xlsxParts(list) {
@@ -333,7 +345,7 @@
       .map((o) => [o.valueString, o.valueCodeableConcept && (o.valueCodeableConcept.text || ((o.valueCodeableConcept.coding || [])[0] || {}).display), ...(o.note || []).map((n) => n.text), o.conclusion].filter(Boolean).join(" "))
       .filter((t) => t && !/no growth|negative|pending/i.test(t));
   }
-  window.ConsultWidget = { describeSheets, hahMessage, hahPronoun, hahRegards, hahSetRegards, sheetNames, setLabsLine, setGreeting, xlsxParts, workbookContacts, build, suggest, microText, summarizeLabs, labLine, shortName, PERTINENT, parseContacts, sheetContacts, smsLink, mergeContacts, SERVICES, parseVcards, guessService, contactLine, readSheet, listPatients };
+  window.ConsultWidget = { describeSheets, hahMessage, hahPronoun, hahRegards, hahSetRegards, sheetNames, setLabsLine, setGreeting, xlsxParts, workbookContacts, build, suggest, microText, summarizeLabs, labLine, shortName, PERTINENT, parseContacts, sheetContacts, smsLink, mergeContacts, setNumber, SERVICES, parseVcards, guessService, contactLine, readSheet, listPatients };
   if (typeof document === "undefined") return;
 
   let pt = null, probs = [], labs = [], labsLoaded = false, micro = [], probsLoaded = false, chartSaved = null, lastOv = null;
@@ -384,7 +396,7 @@
       <div id="cw-sug" style="display:none;margin:4px 0 8px;padding:6px 8px;border:1px solid #f0c36d;background:#fff8e6;border-radius:8px;color:#3d2e00"></div>
       <div class="muted">~50 words. Pick a specialist, then 💬 Text opens Messages with their number and this message filled in – you tap Send.</div>
       <div class="row"><label>Find a specialist<input id="cw-q" type="search" placeholder="type a name or service…" autocomplete="off"></label></div>
-      <div class="row"><label><span>Send to <span id="cw-whonote" class="muted"></span> <a href="#" id="cw-allsvc" style="color:#0b6bcb;font-size:11.5px"></a></span><select id="cw-who"></select></label><label style="max-width:125px;min-width:95px">Cell<input id="cw-cell" inputmode="tel" placeholder="250-555-1234"></label><label style="max-width:125px;min-width:95px">Pager<input id="cw-pager" inputmode="tel" placeholder="pager #"></label></div>
+      <div class="row"><label><span>Send to <span id="cw-whonote" class="muted"></span> <a href="#" id="cw-allsvc" style="color:#0b6bcb;font-size:11.5px"></a></span><select id="cw-who"></select></label><label style="max-width:125px;min-width:95px"><span>Cell <span id="cw-cell-ok" role="status" style="color:#067647;font-size:11px"></span></span><input id="cw-cell" inputmode="tel" placeholder="250-555-1234"></label><label style="max-width:125px;min-width:95px"><span>Pager <span id="cw-pager-ok" role="status" style="color:#067647;font-size:11px"></span></span><input id="cw-pager" inputmode="tel" placeholder="pager #"></label></div>
       <div id="cw-ed" style="display:none;margin:4px 0"><div class="muted">One per line: <b>Name | Service | cell | pager</b> (pager optional) – e.g. <code>Smith | Infectious diseases | 250-555-1234 | 250-555-9999</code>. Or copy rows straight from an Excel list (Name, Specialty, Cell, Pager) and paste them here, or use ⬇ Import list file to open the .xlsx. Saved in this browser/phone only.</div>
         <textarea id="cw-list" style="min-height:90px" placeholder="Smith | Infectious diseases | 250-555-1234"></textarea>
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px"><span><button type="button" class="ghost" id="cw-imp">📇 From Contacts</button><input type="file" id="cw-vcf" accept=".vcf,text/vcard,text/x-vcard" multiple style="display:none"></span><span><button type="button" class="ghost" id="cw-clear" title="Erase the specialist list saved on this device (the Drive file is not touched)">🗑 Clear specialist list</button> <button type="button" id="cw-save">Save list</button></span></div>
@@ -530,7 +542,7 @@
       if (!p.mrn) $("cw-words").textContent = "MRN and sex aren't in the list – type them in.";
     };
     $("cw-qrx").onclick = (ev) => { ev.preventDefault(); $("cw-qr").style.display = "none"; };
-    let contacts = [];
+    let contacts = [], chosen = null; // chosen = the saved specialist now in Dr./Cell/Pager
     let allSvc = false;
     // the Send to list: only the chosen service's specialists, unless searching (search looks through everyone) or "all services" is on
     const drawWho = (autoPick) => {
@@ -546,11 +558,14 @@
       if (keep !== "" && keep !== "edit" && list.some((c) => String(c.i) === keep)) $("cw-who").value = keep;
       else if (autoPick && q && list.length === 1) { $("cw-who").value = String(list[0].i); $("cw-who").onchange(); }
     };
-    const loadContacts = () => { let t = ""; try { t = localStorage.getItem("consult-contacts") || ""; } catch (e) {} $("cw-list").value = t; contacts = parseContacts(t); drawWho(); };
+    const loadContacts = () => { let t = ""; try { t = localStorage.getItem("consult-contacts") || ""; } catch (e) {} $("cw-list").value = t;
+      const was = chosen != null && contacts[chosen]; contacts = parseContacts(t);   // the list may have been reordered: find the selected specialist again
+      const at = was ? contacts.findIndex((c) => c.name === was.name && c.service === was.service) : -1; chosen = at < 0 ? null : at; drawWho(); };
     $("cw-q").addEventListener("input", () => drawWho(true));
     $("cw-allsvc").onclick = (e) => { e.preventDefault(); allSvc = !allSvc; drawWho(); };
-    let chosen = null; // the saved specialist now in Dr./Cell/Pager
-    const setNums = (cell, pager) => { $("cw-cell").value = cell || ""; $("cw-pager").value = pager || ""; };
+    const okTimers = {};
+    const flag = (id, t) => { clearTimeout(okTimers[id]); $(id + "-ok").textContent = t; if (t) okTimers[id] = setTimeout(() => ($(id + "-ok").textContent = ""), 2500); };
+    const setNums = (cell, pager) => { $("cw-cell").value = cell || ""; $("cw-pager").value = pager || ""; flag("cw-cell", ""); flag("cw-pager", ""); };
     // the number to use: Cell, or the Pager only when Cell is blank
     const number = () => $("cw-cell").value.trim() || $("cw-pager").value.trim();
     $("cw-svc").addEventListener("change", () => {
@@ -566,6 +581,20 @@
       if (SERVICES.includes(c.service) && c.service !== $("cw-svc").value) { $("cw-svc").value = c.service; picked = null; drawLabs(); }
       edited = false; refresh(); $("cw-q").value = ""; drawWho();
     };
+    // typing in Cell / Pager updates the selected specialist straight away, so Save to Drive carries the new number
+    const editNumber = (field) => {
+      const id = "cw-" + field, c = chosen != null && contacts[chosen];
+      if (!c || $("cw-dr").value.trim() !== c.name) return; // Dr. was changed by hand: the number is someone else's
+      const shown = setNumber($("cw-list").value, c, field, $(id).value), stored = setNumber(ls("consult-contacts"), c, field, $(id).value);
+      if (!shown && !stored) return;
+      if (shown) $("cw-list").value = shown.text;   // the list box and the stored list are updated separately, so unsaved typing in the box stays unsaved
+      contacts[chosen] = (stored || shown).contact;
+      if (stored) ls("consult-contacts", stored.text);
+      const kept = !!stored && ls("consult-contacts") === stored.text;
+      flag(id, kept ? "✓ Saved" : "Not saved");
+      if (kept) $("cw-gsave").classList.remove("ghost");   // Drive does not have it yet
+    };
+    ["cell", "pager"].forEach((f) => $("cw-" + f).addEventListener("input", () => editNumber(f)));
     // the Rounding notebook patient's own data for the chosen service: Problem, Brief history, Why, and the ticked labs
     const applyOv = () => {
       if (!curOv || !curOv.forService || $("cw-xp").value) return; let r = {}; try { r = curOv.forService($("cw-svc").value) || {}; } catch (e) {}

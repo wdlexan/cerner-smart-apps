@@ -115,4 +115,15 @@ ok("HaH blanks omitted", W.hahRegards("Ann", "") === "Regards to: Ann" && W.hahR
 ok("HaH Regards follows Patient / MRN", ["", "Regards to: A", ""].reduce((x, now) => ({ t: W.hahSetRegards(x.t, x.was, now), was: now }), { t: W.hahMessage("", "B"), was: "Regards to: B" }).t === W.hahMessage(""));
 const rep = W.describeSheets([{ name: "Specialists", rows: { 1: { A: "Name", F: "Phone Number" }, 2: { A: "Zed Person", F: "250-555-0000" } } }]);
 ok("sheet report: name, headers, rows, no data", /"Specialists": 2 rows, 1 contacts/.test(rep) && rep.includes("F: Phone Number") && !/Zed|0000/.test(rep));
+const book = "# mine\nSmith | ICU | 250-555-1111\nLee | Cardiology | 250-555-2222 | 12345";
+const u1 = W.setNumber(book, W.parseContacts(book)[0], "pager", "999-888");
+ok("edit: pager added to that line only, comment kept", u1.text === "# mine\nSmith | ICU | 250-555-1111 | 999-888\nLee | Cardiology | 250-555-2222 | 12345" && u1.contact.pager === "999-888", u1);
+const typed = ["2", "25", "250-555-3333"].reduce((x, v) => W.setNumber(x.text, x.contact, "cell", v), { text: book, contact: W.parseContacts(book)[1] });
+ok("edit: typing key by key keeps hitting the same specialist", typed.text === "# mine\nSmith | ICU | 250-555-1111\nLee | Cardiology | 250-555-3333 | 12345", typed);
+const gone = W.setNumber(typed.text, typed.contact, "cell", "");
+ok("edit: cleared cell stays cleared, pager kept", nums(W.parseContacts(gone.text)[1]) === "/12345", gone);
+const driveXml = W.xlsxParts(W.parseContacts(u1.text))["xl/worksheets/sheet1.xml"];
+ok("edit: Save to Drive sheet carries the new number", nums(W.sheetContacts(W.readSheet(driveXml, ""))[0]) === "250-555-1111/999-888");
+ok("edit: header-row list is rewritten with the new number", W.setNumber("Name\tCell\nRoe\t250-555-3333", { name: "Roe", service: "", cell: "250-555-3333", pager: "" }, "cell", "250-555-4444").text === "Roe |  | 250-555-4444");
+ok("edit: specialist no longer in the list changes nothing", W.setNumber(book, { name: "Nobody", service: "", cell: "", pager: "" }, "cell", "1") === null);
 console.log(fail ? `\n${fail} FAILED` : "\nall passed"); process.exit(fail ? 1 : 0);
