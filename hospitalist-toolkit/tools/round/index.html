@@ -261,7 +261,7 @@ body.popmode header,body.popmode #side,body.popmode #cloudBar,body.popmode #data
 .icut-bn{display:flex;gap:8px;align-items:center;flex-wrap:wrap;border:1px solid #d99a00;background:#fff4d6;border-radius:8px;padding:6px 10px;margin:0 0 8px;font-size:13px}.icut-bn b{color:#7a4b00}.icut-bn button{font-size:12px}
 #icutOv{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:9000;display:flex;justify-content:center;align-items:flex-start;padding:24px 12px;overflow:auto}#icutOv.hidden{display:none}.icut-pn{background:#fff;border-radius:10px;max-width:760px;width:100%;box-shadow:0 8px 30px rgba(0,0,0,.3)}.icut-hd{display:flex;gap:8px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);position:sticky;top:0;background:#fff;border-radius:10px 10px 0 0}.icut-hd h3{margin:0;font-size:15px;flex:1}.icut-bd{padding:10px 14px 14px}.icut-cat{border:1px solid var(--line);border-radius:8px;margin:0 0 8px;background:#fff}.icut-cat>summary{cursor:pointer;padding:7px 10px;font-weight:600;display:flex;gap:8px;align-items:center}.icut-cat.hit{border-left:4px solid #d99a00}.icut-cat.done{opacity:.6}.icut-pr{padding:0 10px 4px;color:var(--mut);font-size:12.5px}.icut-it{margin:4px 10px;padding:5px 8px;border-radius:6px;background:#fff4d6;font-size:13px}.icut-it.info{background:var(--acc2)}.icut-it.warn{background:#fee2e2}.icut-it small{display:block;color:var(--mut)}.icut-src{font-size:10.5px;color:var(--mut);margin-left:6px}.icut-none{margin:4px 10px 8px;color:var(--mut);font-size:12.5px}
 .fallpill{display:inline-block;background:#fee2e2;border:1px solid #dc2626;color:#991b1b;border-radius:12px;padding:0 9px;font-size:12px;font-weight:700;cursor:pointer;margin:0 4px 2px 0;white-space:nowrap}.fallrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
-.labrev{color:var(--mut);font-weight:400;opacity:.85}.tab.on .labrev{color:var(--mut)}.labv{cursor:pointer;border-bottom:1px dashed var(--mut)}.labv:hover,.labv:focus{background:var(--acc2);outline:none}.labin{padding:1px 4px;font:inherit;width:auto}
+.labunrev{color:#b91c1c;font-weight:700}.labrevbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:8px}.labrev{color:var(--mut);font-weight:400;opacity:.85}.tab.on .labrev{color:var(--mut)}.labv{cursor:pointer;border-bottom:1px dashed var(--mut)}.labv:hover,.labv:focus{background:var(--acc2);outline:none}.labin{padding:1px 4px;font:inherit;width:auto}
 .nhxbox{margin:4px 0 2px}.nhxbox>label{font-size:12px;font-weight:600}.nhxrow{display:flex;gap:6px;align-items:flex-start}.nhxrow textarea{flex:1;min-width:0;border:1px solid var(--line);border-radius:6px;padding:4px 6px;font-size:12px;resize:vertical}.nhxbtns{display:flex;flex-direction:column;gap:4px}
 .nhxstrip{margin:6px 0;border:1px solid var(--line);border-radius:6px;padding:4px 8px;background:#fafbfc;font-size:12px}.nhxstrip summary{cursor:pointer}.nhxl{margin:3px 0}.nhxl>b{display:inline-block;min-width:118px;color:var(--mut)}.nhxl ul{margin:2px 0 0;padding-left:130px}
 .bsgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:6px 10px;margin:6px 0}.bsgrid .f{font-size:12px}.bsgrid select{width:100%}.bschips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}.bschip{cursor:pointer;font:inherit;font-size:12px;border-radius:14px;padding:3px 10px;background:#fff;border:1px solid var(--line);color:var(--ink)}.bschip.on{background:#fee2e2;border-color:#dc2626;color:#991b1b;font-weight:600}.bshi{background:#fef2f2;border:1px solid #fecaca;border-left:5px solid #dc2626;border-radius:8px;padding:6px 10px;margin:6px 0;font-size:13px;color:#991b1b}
@@ -641,7 +641,7 @@ function firstSentence(t,max=220){t=String(t||'').replace(/^\s*(S|O|A|P|A\/P|A&P
 function trunc(t,n){t=String(t||'').replace(/\s+/g,' ').trim();return t.length>n?t.slice(0,n-1)+'…':t;}
 
 function template(){return {id:uid(),name:'',room:'',hahAdmitDate:'',mrn:'',age:'',sex:'',dob:'',phn:'',address:'',phone:'',cell:'',admitDate:todayStr(),famFreq:0,reason:'',status:'active',discharged:false,dischargedDate:null,
-  admission:{raw:'',oneLiner:'',summary:'',problems:[],detected:null,meds:[],medsRaw:''},labs:[],labsRaw:'',labsAbnOnly:false,labsRecency:'all',labsByPanel:false,labsReviewed:false,priorHandover:{rawText:'',fromPhysician:'',handoverDate:'',importedAt:''},
+  admission:{raw:'',oneLiner:'',summary:'',problems:[],detected:null,meds:[],medsRaw:''},labs:[],labsRaw:'',labsAbnOnly:false,labsRecency:'all',labsByPanel:false,priorHandover:{rawText:'',fromPhysician:'',handoverDate:'',importedAt:''},
   basics:{code:'',allergies:'',vte:'',diet:'',mobility:'',mobilityNote:'',isolation:'',contacts:'',fp:'',consultants:'',lines:[],sdmName:'',sdmPhone:'',codeConfirmed:'',familyLog:''},
   baseline:{raw:'',living:'',home:'',care:'',aid:'',adl:'',meds:'',cog:'',falls:'',driving:'',sdoh:{},lang:'',summary:''},tools:[],physio:{note:'',summary:null,auto:'',override:'',short:'',updated:'',summarizedNote:'',todos:[]},autoProb:true,imaging:[],imagingRaw:'',contactRaw:'',imgFilter:'',consults:[],consultRaw:'',notes:[],noteDraft:{date:todayStr(),text:'',course:''},tasks:[],pending:[],abx:[],watch:[],
   dcrit:{ov:{}},cvc:{},blister:{status:'Not needed',note:''},icuTransfer:{manual:false,off:false,done:{}},forms:{},discharge:{edd:'',dispo:'',barriers:'',diagnosis:'',checklist:{},custom:[],medChanges:[],followup:[],ptWatch:[]}};}
@@ -1402,7 +1402,7 @@ function labApplyFlag(l,sex){if(!l||l.edited||l.flag||l.rng)return false;   /* a
 function mergeLabs(p,list){let n=0;const added=[];list.forEach(l=>{l.name=slCanon(l.name);   /* Hb / HCO3 / Platelets / CRP -> Hemoglobin / Carbon Dioxide Total / Platelet Count / C Reactive Protein */
   labApplyFlag(l,p.sex);const ex=p.labs.find(x=>labSame(x,l));
   if(ex){if(!ex.flag&&!ex.edited&&l.flag){ex.flag=l.flag;if(l.autoFlag)ex.autoFlag=true;}else labApplyFlag(ex,p.sex);return;}   /* a re-paste of a "date from note" lab keeps / back-fills its H/L flag */
-  p.labs.push(l);n++;added.push(l);});if(n&&p.labsReviewed)p.labsReviewed=false;try{rbcAlertCheck(p,added);}catch(e){}return n;}
+  p.labs.push(l);n++;added.push(l);});try{rbcAlertCheck(p,added);}catch(e){}return n;}
 /* ---- Clinical Safety Alerts: one stacked pop-up for every safety rule that fires (replaces the old Hb-only dialog) ----
    Rules (decision support, UNVERIFIED, written by Claude: check against local protocols):
      anemia  Hb < 70 g/L, or < 80 g/L with cardiac history (ACS / CAD / MI / HFrEF) in the note or problem list
@@ -1588,10 +1588,10 @@ function labCommit(idx,f,raw){const p=curP(),l=p&&p.labs[idx];if(!l)return false
   else if(f==='date'){if(!/^\d{4}-\d{2}-\d{2}$/.test(raw)||raw===l.date)return false;snap();l.date=raw;delete l.src;l.edited=true;}
   else return false;
   if(l.orig&&l.value===l.orig.value&&l.date===l.orig.date)labRestore(l);      // typed the original back: no longer an edit
-  labsUnreview(p);save();render();try{rbcAlertCheck(p,[l]);}catch(e){}
+  save();render();try{rbcAlertCheck(p,[l]);}catch(e){}
   toast(l.edited?`${l.name} ${f==='date'?'date':'value'} changed by hand${f==='value'?' to '+l.value+(l.flag?' ('+l.flag+')':'')+' — flags and alerts re-checked':''}. ↺ restores the original.`:`${l.name} is back to its original value.`);return true;}
-function labReset(idx){const p=curP(),l=p&&p.labs[idx];if(!l||!l.edited)return;labRestore(l);labsUnreview(p);save();render();toast(`${l.name} restored to ${l.value}.`);}
-function labsResetAll(){const p=curP();if(!p)return;const n=p.labs.filter(l=>l.edited).length;if(!n)return;if(!confirmArm('labsreset'))return;p.labs.forEach(l=>{if(l.edited)labRestore(l);});labsUnreview(p);save();render();toast(n+' edited lab'+(n>1?'s':'')+' restored to the original values.');}
+function labReset(idx){const p=curP(),l=p&&p.labs[idx];if(!l||!l.edited)return;labRestore(l);save();render();toast(`${l.name} restored to ${l.value}.`);}
+function labsResetAll(){const p=curP();if(!p)return;const n=p.labs.filter(l=>l.edited).length;if(!n)return;if(!confirmArm('labsreset'))return;p.labs.forEach(l=>{if(l.edited)labRestore(l);});save();render();toast(n+' edited lab'+(n>1?'s':'')+' restored to the original values.');}
 function labEditStart(el){const p=curP(),idx=+el.dataset.lab,f=el.dataset.f,l=p&&p.labs[idx];if(!l)return;
   const inp=document.createElement('input');inp.className='labin';inp.setAttribute('aria-label',f==='date'?'Lab date':'Lab value');
   if(f==='date'){inp.type='date';inp.value=l.date||'';}else{inp.type='text';inp.setAttribute('inputmode','decimal');inp.size=Math.max(5,String(l.value).length+1);inp.value=l.value;}
@@ -1639,7 +1639,8 @@ function egfrChip(p){const e=egfrOf(p);if(!e)return '';const sev=e.num<30?'red':
   const tip='eGFR '+e.value+' '+String(e.unit||'').replace(/m2$/,'m²')+(e.flag?' ('+e.flag+')':'')+(e.date?' — '+fmt(e.date)+(e.time?' '+e.time:''):'');
   return `<span class="badge ${sev} egfr-chip" title="${esc(tip)}">eGFR ${esc(e.value)}${esc(e.flag)}</span>`;}
 /* ---- Labs tab: "Add to Problems" checkbox on abnormal rows + "Labs reviewed" ----
-   p.labsReviewed (bool, per patient, saved in rounding-notebook-v1) is reset by labsUnreview(p) whenever labs are added, edited, restored or cleared.
+   p.labsSeen (per patient, saved in rounding-notebook-v1) lists the abnormal results that were on file when "Mark Labs Reviewed" was pressed; the Labs tab is bold red
+   while there is an abnormal lab that is not in it (a new abnormal, or a hand-edited one). New normal results do not change it; clearLabs drops it.
    A lab on the Problem List is an entry with src:'lab' + labKey (lower-case test name); older hand-typed "Hemoglobin 113 ..." lines are matched by name too. */
 function labProbText(x,fm){const l=x.latest,f=String(l.flag||''),fl=/Critical/.test(f)?(/Low/i.test(f)?'LL':'HH'):f.charAt(0).toUpperCase();
   return String(x.name)+' '+l.value+(x.unit?' '+String(x.unit).replace(/1\.73\s*m2$/i,'1.73m²'):'')+(fl?' ('+fl+')':'')+(fm(l.date)?' — '+fm(l.date):'');}
@@ -1649,11 +1650,18 @@ function labProbSet(p,x,on,fm){p.admission.problems=p.admission.problems||[];con
   const key=gfrAlias(x.name)?'egfr':normalizeLabKey(x.name);
   if(on){if(ix.length){const q=p.admission.problems[ix[0]],t=labProbText(x,fm);if(q&&q.src==='lab'&&q.text!==t){q.text=t;return true;}return false;}p.admission.problems.push({text:labProbText(x,fm),status:'Active',plan:'',course:'',src:'lab',labKey:key});return true;}
   if(!ix.length)return false;p.admission.problems=p.admission.problems.filter((q,i)=>!ix.includes(i));return true;}
-function labsUnreview(p){if(p&&p.labsReviewed)p.labsReviewed=false;}
-function labsTabLabel(p,abn){return p.labs.length?`Labs (${abn} abnormal${p.labsReviewed?' <span class="labrev" title="You marked the labs as reviewed. Adding, editing or clearing a lab clears this.">✓ Reviewed</span>':''})`:'Labs';}
+function labsUnreview(p){if(p)delete p.labsSeen;}
+function labResKey(l){return [normalizeLabKey(l.name),l.date||'',l.time||'',l.value].join('|');}
+function labsAbnKeys(p){return (p.labs||[]).filter(isAbn).map(labResKey);}
+function labsReviewed(p){if(!Array.isArray(p.labsSeen))return false;const seen=new Set(p.labsSeen);return labsAbnKeys(p).every(k=>seen.has(k));}
+function labsTabLabel(p,abn){if(!p.labs.length)return 'Labs';const t=`Labs (${abn} abnormal)`;if(!abn)return t;
+  return labsReviewed(p)?`${t} <span class="labrev" title="You marked the abnormal labs as reviewed. A new abnormal result turns this tab red again.">✓ Reviewed</span>`:`<span class="labunrev" title="Abnormal labs not yet marked reviewed">${t}</span>`;}
+function labsReviewBar(p){if(!labGroups(p).some(x=>isAbn(x.latest)))return '';
+  return labsReviewed(p)?`<div class="labrevbar no-print"><span>✓ Abnormal labs reviewed</span><button type="button" class="sm" onclick="labsReviewToggle(false)">Mark as not reviewed</button></div>`
+    :`<div class="labrevbar no-print"><button type="button" class="pri" onclick="labsReviewToggle(true)">Mark Labs Reviewed</button><span class="mut">The Labs tab stays red until you do.</span></div>`;}
 function labProbToggle(el){const p=curP();if(!p)return;const x=labGroups(p).find(g=>String(g.name).toLowerCase()===String(el.dataset.labp).toLowerCase()||(gfrAlias(g.name)&&gfrAlias(el.dataset.labp)));if(!x)return;
   const ch=labProbSet(p,x,el.checked,fmt);save();renderMain();if(ch)toast(el.checked?`Added “${labProbText(x,fmt)}” to Problems.`:`Removed ${x.name} from Problems.`);else if(el.checked)toast(x.name+' is already on the Problem List.');}
-function labsReviewToggle(on){const p=curP();if(!p)return;p.labsReviewed=!!on;save();render();}
+function labsReviewToggle(on){const p=curP();if(!p)return;if(on)p.labsSeen=labsAbnKeys(p);else labsUnreview(p);save();render();}
 function labLine(x,withFirst){const l=x.latest;const f=l.flag?' '+(/Critical/.test(l.flag)?l.flag.toUpperCase():l.flag[0]):'';
   return `${x.name} ${l.value}${x.unit?' '+x.unit:''}${f} (${fmt(l.date)})${withFirst&&x.vals.length>1?' — was '+x.first.value+' on '+fmt(x.first.date):''}`;}
 function medShort(m){return m.name.replace(/\s*\(.*?\)\s*/g,' ').trim()+(m.dose?' '+m.dose:'')+(m.freq?' '+m.freq.replace(/,?\s*Start:.*$/i,''):'');}
@@ -2867,7 +2875,7 @@ labs(p){if(p.labs.reduce((c,l)=>c+(labApplyFlag(l,p.sex)?1:0),0))save();   /* fl
   const rowOf=x=>`<tr style="border-top:1px solid var(--line)"><td class="lbn" style="padding:4px" title="${esc(x.name+(x.unit?' ('+x.unit+')':''))}">${isAbn(x.latest)?`<input type="checkbox" class="labprob" data-labp="${esc(x.name)}" ${labProbIdx(p,x.name).length?'checked':''} title="Add to Problems" aria-label="${esc('Add '+x.name+' to Problems')}" onchange="labProbToggle(this)"> `:''}<b>${esc(x.name)}</b> <span class="mut">${esc(x.unit||'')}</span></td><td><span class="labv" data-lab="${ix(x.latest)}" data-f="value" tabindex="0" role="button" title="Click to edit this value (to override it or test an alert)">${cell(x.latest)}</span>${eb(x.latest)}</td><td>${arrow(x)}</td><td class="mut"><span class="labv" data-lab="${ix(x.latest)}" data-f="date" tabindex="0" role="button" title="Click to edit the date">${fmtY(x.latest.date)}</span> ${esc(x.latest.time)}${x.latest.src==='note'?' <span class="badge" title="No date was written with this result: the admission date (admission note) or the day it was pasted (Labs box) is used. Check it.">date from note</span>':''}</td>
         <td class="lbe">${x.vals.slice(1,6).map(l=>`<span style="white-space:nowrap">${cell(l)} <span class="mut">${fmtY(l.date)}</span></span>`).join(' · ')}</td></tr>`;
   const body=p.labsByPanel?LAB_PANEL_ORDER.map(pn=>{const r=show.filter(x=>labPanelOf(x.name)===pn);return r.length?`<tr><td colspan="5" style="padding:6px 4px 2px;background:var(--acc2,#eef3fb);font-weight:600">${esc(pn)} <span class="mut">(${r.length})</span></td></tr>`+r.map(rowOf).join(''):'';}).join(''):show.map(rowOf).join('');
-  return sec(`Lab results (${gs.length} tests)`,gs.length?`<label class="mut"><input type="checkbox" data-b="labsAbnOnly" ${p.labsAbnOnly?'checked':''}> Abnormal only</label> <label class="mut" style="margin-left:12px" title="Show only tests whose latest result is inside this window">Show <select data-b="labsRecency">${LAB_RECENCY.map(([v,t])=>`<option value="${v}" ${(p.labsRecency||'all')===v?'selected':''}>${t}</option>`).join('')}</select></label> <label class="mut" style="margin-left:12px" title="Group the tests under CBC, Coags, Renal / Electrolytes, Liver, Endocrine / POC, Other"><input type="checkbox" data-b="labsByPanel" ${p.labsByPanel?'checked':''}> Group by panel</label> <label class="mut" style="margin-left:12px" title="Tick when you have looked at the current labs. Clears itself if a lab is added, edited or cleared."><input type="checkbox" id="labsRev" ${p.labsReviewed?'checked':''} onchange="labsReviewToggle(this.checked)"> Labs reviewed</label>
+  return sec(`Lab results (${gs.length} tests)`,gs.length?labsReviewBar(p)+`<label class="mut"><input type="checkbox" data-b="labsAbnOnly" ${p.labsAbnOnly?'checked':''}> Abnormal only</label> <label class="mut" style="margin-left:12px" title="Show only tests whose latest result is inside this window">Show <select data-b="labsRecency">${LAB_RECENCY.map(([v,t])=>`<option value="${v}" ${(p.labsRecency||'all')===v?'selected':''}>${t}</option>`).join('')}</select></label> <label class="mut" style="margin-left:12px" title="Group the tests under CBC, Coags, Renal / Electrolytes, Liver, Endocrine / POC, Other"><input type="checkbox" data-b="labsByPanel" ${p.labsByPanel?'checked':''}> Group by panel</label> <label class="mut" style="margin-left:12px" title="Tick when you have looked at the current labs. Clears itself if a lab is added, edited or cleared."><input type="checkbox" id="labsRev" ${p.labsReviewed?'checked':''} onchange="labsReviewToggle(this.checked)"> Labs reviewed</label>
       <style>table.labt{border-collapse:collapse;width:100%;table-layout:fixed;margin-top:6px;font-size:13px}table.labt td.lbn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}table.labt td.lbe{overflow-wrap:anywhere}table.labt td,table.labt th{vertical-align:top;padding:4px 4px}</style>
       <div style="overflow-x:auto"><table class="labt"><colgroup><col style="width:25%"><col style="width:15%"><col style="width:7%"><col style="width:15%"><col style="width:38%"></colgroup><tr style="text-align:left;color:var(--mut)"><th>Test</th><th>Latest</th><th>Trend</th><th>Date</th><th>Earlier value</th></tr>
       ${body||'<tr><td colspan="5" class="mut" style="padding:8px">No tests match these filters.</td></tr>'}</table></div>
@@ -7706,8 +7714,8 @@ window.medsPopOpen=function(){const p=curP();if(!p){toast('Open a patient first.
 </script>
 <script src="../../js/gdmt-checker.js?v=20261225b"></script>
 <script src="../../js/dx-comparator.js?v=20261225b"></script>
-<script src="../../js/dx-plan.js?v=20261227u"></script>
-<script src="../../js/dx-plan-popout.js?v=20261227u"></script>
-<script src="../../js/dx-plan-links.js?v=20261227u"></script>
+<script src="../../js/dx-plan.js?v=20261227v"></script>
+<script src="../../js/dx-plan-popout.js?v=20261227v"></script>
+<script src="../../js/dx-plan-links.js?v=20261227v"></script>
 </body>
 </html>
