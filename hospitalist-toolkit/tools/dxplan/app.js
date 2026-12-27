@@ -2,10 +2,10 @@
 (function () {
   "use strict";
   var VER = String((document.currentScript || {}).src || "").split("?")[1] || "";   // same version as this script, so a cached older data file is never paired with newer code
-  var DP = window.DxPlan, NB_KEY = "rounding-notebook-v1";
+  var DP = window.DxPlan, CU = window.DxPlanCustom, NB_KEY = "rounding-notebook-v1";
   var $ = function (s) { return document.querySelector(s); };
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); };
-  var list = [], chart = null, loadError = "", openState = {}, ctx = null;
+  var base = [], list = [], edit = null, chart = null, loadError = "", openState = {}, ctx = null;
 
   var params = new URLSearchParams(location.search), pin = params.get("pid"), curAtLoad = null, lastPid = null;
   function store() { try { return JSON.parse(localStorage.getItem(NB_KEY) || "null"); } catch (e) { return null; } }
@@ -65,19 +65,186 @@
     return sec(g, "b" + i, "Empiric Antibiotics / Therapy: " + b.label, (warn ? alt + first : first + alt) + '<div class="src">Duration: ' + esc(b.duration) + "</div>", true);
   }
 
-  function card(g, m, open) {
-    var checks = '<div class="chk ' + ctx.allergy.level + '">' + esc(ctx.allergy.text) + "</div>" +
-      '<div class="chk ' + ctx.renal.level + '">' + esc(ctx.renal.text) + (ctx.renal.level === "warn" ? " Renal dosing: " + esc(g.renal_notes) : "") + "</div>" +
+  function banners(g) {
+    var renal = g.doc ? CU.renalLines(g).join(" ") : g.renal_notes;
+    return '<div class="chk ' + ctx.allergy.level + '">' + esc(ctx.allergy.text) + "</div>" +
+      '<div class="chk ' + ctx.renal.level + '">' + esc(ctx.renal.text) + (ctx.renal.level === "warn" && renal ? " Renal dosing: " + esc(renal) : "") + "</div>" +
       (ctx.patient ? "" : '<div class="chk unknown">Open this patient in the Rounding notebook to tick items into their lists.</div>');
-    var o = g.id in openState ? openState[g.id] : open;
-    return '<details class="g" data-k="' + esc(g.id) + '"' + (o ? " open" : "") + "><summary>" + esc(g.name) + ' <span class="badge">' + esc(DP.BADGE) + "</span>" +
-      (m ? '<span class="why">Matched ' + esc(m.source) + " problem: " + esc(m.problem) + "</span>" : "") + '</summary><div class="body">' + checks +
-      (g.severity_branches || []).map(function (b, i) { return branch(g, b, i); }).join("") +
+  }
+  function note(t) { return t ? '<div class="src note">' + esc(t) + "</div>" : ""; }
+  /* a section of an edited or pasted plan, drawn like the built-in ones */
+  function docSec(g, s) {
+    if (s.type === "info") return sec(g, s.id, s.title, note(s.note) + ul(s.items), false);
+    if (s.type === "test") {
+      if (!g.custom && !DP.testsOn()) return "";
+      var all = ctx.patient && s.items.length ? '<div class="all"><button type="button" data-all="1" data-g="' + esc(g.id) + '" data-list="' + esc(s.id) + '">Check all</button> <button type="button" data-all="0" data-g="' + esc(g.id) + '" data-list="' + esc(s.id) + '">Clear all</button></div>' : "";
+      return sec(g, s.id, s.title, note(s.note) + all + boxes(g, "test", s.items), true);
+    }
+    var warn = ctx.allergy.level === "warn", bottom = /^duration\b/i.test(s.note);   // a duration line stays under the drugs, any other note sits under the heading
+    var first = (s.safe.length ? '<div class="sub">' + (warn ? "Standard first line, check allergy" : "First line") + "</div>" : "") + boxes(g, "therapy", s.items);
+    var alt = !s.safe.length ? "" : '<div class="' + (warn ? "safe" : "") + '"><div class="sub">' + (warn ? '<span class="tag beta">Beta-lactam allergy: choose from these first</span>' : "Options if beta-lactam allergy") + "</div>" + boxes(g, "therapy", s.safe) + "</div>";
+    return sec(g, s.id, s.title, (bottom ? "" : note(s.note)) + (warn ? alt + first : first + alt) + (bottom ? note(s.note) : ""), true);
+  }
+  function sections(g) {
+    if (g.doc) return note(g.doc.note) + g.doc.sections.map(function (s) { return docSec(g, s); }).join("");
+    return (g.severity_branches || []).map(function (b, i) { return branch(g, b, i); }).join("") +
       (DP.testsOn() ? testSec(g, "workup_immediate", "Immediate Workup Tests") + testSec(g, "follow_up_tests", "Follow-Up / Repeat Tests") : "") +
-      sec(g, "m", "Monitoring", ul(g.monitoring), false) + sec(g, "d", "Discharge readiness", ul(g.discharge_criteria), false) + sec(g, "r", "Renal notes", ul([g.renal_notes]), false) +
+      sec(g, "m", "Monitoring", ul(g.monitoring), false) + sec(g, "d", "Discharge readiness", ul(g.discharge_criteria), false) + sec(g, "r", "Renal notes", ul([g.renal_notes]), false);
+  }
+
+  function card(g, m, open) {
+    var o = g.id in openState ? openState[g.id] : open;
+    return '<details class="g" data-k="' + esc(g.id) + '"' + (o ? " open" : "") + "><summary>" + esc(g.name) + ' <span class="badge">' + esc(DP.BADGE) + "</span>" + (g.edited ? '<span class="badge edited">Edited</span>' : g.custom ? '<span class="badge custom">Pasted</span>' : "") +
+      '<button type="button" class="editBtn" data-edit="' + esc(g.id) + '">Edit</button>' +
+      (m ? '<span class="why">Matched ' + esc(m.source) + " problem: " + esc(m.problem) + "</span>" : "") + '</summary><div class="body">' + banners(g) + sections(g) +
       '<div class="actions"><button type="button" class="act" data-copy="' + esc(g.id) + '">Copy Plan to Clipboard</button>' +
       '<button type="button" data-oe="' + esc(g.id) + '">Copy De-Identified Prompt for OpenEvidence</button></div>' +
-      '<div class="src">' + esc(g.source) + " · reviewed " + esc(g.last_reviewed) + "</div></div></details>";
+      '<div class="src">' + (g.custom ? "Pasted plan, saved in this browser" + (g.doc.updated ? " " + esc(g.doc.updated) : "") : esc(g.source) + " · reviewed " + esc(g.last_reviewed) + (g.edited ? " · edited locally " + esc(g.doc.updated) : "")) + "</div></div></details>";
+  }
+
+  /* ---------- edit mode: the draft lives in memory until Save Changes ---------- */
+  function ta(cls, attrs, value, label) { return '<textarea class="' + cls + '" rows="' + Math.max(1, Math.ceil(String(value).length / 70), String(value).split("\n").length) + '" aria-label="' + esc(label) + '" ' + attrs + ">" + esc(value) + "</textarea>"; }
+  function tool(act, attrs, text, label, off) { return '<button type="button" class="mini" data-ed="' + act + '" ' + attrs + ' title="' + label + '" aria-label="' + label + '"' + (off ? " disabled" : "") + ">" + text + "</button>"; }
+  function editList(s, i, key) {
+    var a = s[key], at = 'data-s="' + i + '" data-l="' + key + '"';
+    return '<ul class="editList">' + a.map(function (x, j) {
+      var here = at + ' data-i="' + j + '"';
+      return "<li>" + ta("grow", here + ' data-f="item"', x, "Item") + tool("up", here, "&#8593;", "Move item up", !j) + tool("down", here, "&#8595;", "Move item down", j === a.length - 1) + tool("del", here, "&#10005;", "Delete item") + "</li>";
+    }).join("") + '</ul><div class="addRow"><input type="text" class="grow" placeholder="+ Add item" aria-label="New item" data-new="' + key + '" data-s="' + i + '"><button type="button" data-ed="add" ' + at + ">+ Add item</button></div>";
+  }
+  function editor(g) {
+    var d = edit.draft, n = d.sections.length;
+    return '<div class="g editing">' + banners(g) +
+      '<label class="fld">Title<input type="text" data-f="title" value="' + esc(d.title) + '"></label>' +
+      (g.custom ? '<label class="fld">Keywords / aliases, comma separated<input type="text" data-f="keywords" value="' + esc(edit.keywords) + '"></label>' : "") +
+      (g.custom || d.note ? '<label class="fld">Note under the title' + ta("", 'data-f="planNote"', d.note, "Note under the title") + "</label>" : "") +
+      d.sections.map(function (s, i) {
+        var at = 'data-s="' + i + '"', k = "edit:" + s.id, open = k in openState ? openState[k] : true;
+        return '<details class="s" data-k="' + esc(k) + '"' + (open ? " open" : "") + "><summary>" + esc(s.title || "Section") + "</summary>" +
+          '<div class="addRow"><input type="text" class="grow head" data-f="stitle" ' + at + ' value="' + esc(s.title) + '" aria-label="Section header">' + tool("sup", at, "&#8593;", "Move section up", !i) + tool("sdown", at, "&#8595;", "Move section down", i === n - 1) + tool("sdel", at, "&#10005;", "Delete section") + "</div>" +
+          ta("noteBox", at + ' data-f="snote" placeholder="Duration or subtitle note"', s.note, "Duration or subtitle note") + editList(s, i, "items") +
+          (s.safe.length || /^b\d+$/.test(s.id) ? '<div class="sub">Options if beta-lactam allergy</div>' + editList(s, i, "safe") : "") + "</details>";
+      }).join("") +
+      '<div class="actions"><button type="button" data-ed="addsec">+ Add section</button></div>' +
+      '<div class="actions"><button type="button" class="act" data-ed="save">Save Changes</button><button type="button" data-ed="cancel">Cancel</button>' +
+      (g.edited ? '<button type="button" data-ed="reset">Reset to Default</button>' : "") + (g.custom ? '<button type="button" class="danger" data-ed="delete">Delete plan</button>' : "") + "</div></div>";
+  }
+  function startEdit(id) {
+    var g = byGuide(id); if (!g) return;
+    var d = JSON.parse(JSON.stringify(g.doc || CU.toDoc(g)));
+    edit = { id: id, draft: d, keywords: (g.keywords || []).join(", "), dirty: false, drawn: false };
+    render();
+  }
+  function stopEdit() { edit = null; render(); }
+  function redraw() { edit.drawn = false; render(); }
+  function move(a, i, by) { var x = a.splice(i, 1)[0]; a.splice(i + by, 0, x); }
+  function editAction(b) {
+    var act = b.getAttribute("data-ed"), g = byGuide(edit.id), d = edit.draft;
+    var i = +b.getAttribute("data-s"), key = b.getAttribute("data-l"), j = +b.getAttribute("data-i"), s = d.sections[i];
+    if (act === "cancel") { if (!edit.dirty || confirm("Discard your unsaved changes?")) stopEdit(); return; }
+    if (act === "reset") { if (confirm("Reset this guideline to the built-in version? Your local edits are removed.")) { CU.resetOverride(g.id); stopEdit(); } return; }
+    if (act === "delete") { if (confirm("Delete this pasted plan? Items already ticked stay in the notebook.")) { CU.removeCustom(g.id); stopEdit(); } return; }
+    if (act === "save") {
+      if (!d.title.trim()) { $("#notice").textContent = "A title is needed before saving."; return; }
+      // text still waiting in an "+ Add item" box is saved too
+      [].forEach.call(document.querySelectorAll("#cards [data-new]"), function (x) { if (x.value.trim()) d.sections[+x.getAttribute("data-s")][x.getAttribute("data-new")].push(x.value.trim()); x.value = ""; });
+      d.updated = localToday();
+      var original = base.filter(function (x) { return x.id === g.id; })[0];
+      var ok = g.custom ? !!CU.saveCustom(g.id, d, edit.keywords) : CU.saveOverride(original, d);
+      if (!ok) { redraw(); $("#notice").textContent = "Could not save: browser storage is full or blocked. Your changes are still on screen."; return; }
+      stopEdit(); return;
+    }
+    if (act === "up") move(s[key], j, -1);
+    else if (act === "down") move(s[key], j, 1);
+    else if (act === "del") s[key].splice(j, 1);
+    else if (act === "add") {
+      var box = document.querySelector('#cards [data-new="' + key + '"][data-s="' + i + '"]'), v = box.value.trim();
+      if (!v) { box.focus(); return; }
+      s[key].push(v);
+    } else if (act === "sup") move(d.sections, i, -1);
+    else if (act === "sdown") move(d.sections, i, 1);
+    else if (act === "sdel") { if (!confirm("Delete the section \"" + s.title + "\" and its items?")) return; d.sections.splice(i, 1); }
+    else if (act === "addsec") d.sections.push({ id: "n" + Date.now().toString(36), type: "therapy", title: "New section", note: "", items: [], safe: [] });
+    edit.dirty = true; redraw();
+    if (act === "add") { var next = document.querySelector('#cards [data-new="' + key + '"][data-s="' + i + '"]'); if (next) next.focus(); }
+  }
+  function editInput(el) {
+    var f = el.getAttribute("data-f"); if (!edit || !f) return false;
+    var s = edit.draft.sections[+el.getAttribute("data-s")];
+    if (f === "title") edit.draft.title = el.value;
+    else if (f === "keywords") edit.keywords = el.value;
+    else if (f === "planNote") edit.draft.note = el.value;
+    else if (f === "stitle") { s.title = el.value; el.closest("details").querySelector("summary").textContent = el.value || "Section"; }
+    else if (f === "snote") s.note = el.value;
+    else if (f === "item") s[el.getAttribute("data-l")][+el.getAttribute("data-i")] = el.value;
+    edit.dirty = true; return true;
+  }
+
+  /* ---------- paste / add a plan, export and import ---------- */
+  function modal() {
+    var m = $("#addModal"); if (m) return m;
+    m = document.createElement("div"); m.id = "addModal"; m.hidden = true;
+    m.innerHTML = '<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="addHead"><div class="top"><h1 id="addHead">Paste / Add Dx Plan</h1><button type="button" data-m="close" aria-label="Close">&#10005;</button></div>' +
+      '<label class="fld">Title<input type="text" id="mTitle" autocomplete="off"></label>' +
+      '<label class="fld">Keywords / aliases (optional, comma separated)<input type="text" id="mKeys" autocomplete="off" placeholder="e.g. cirrhosis, hepatic encephalopathy"></label>' +
+      '<label class="fld">Plan text<textarea id="mText" rows="12" placeholder="1. Ascites\n- Diagnostic paracentesis\n- Sodium restriction\n\nMonitoring:\n- Daily weights"></textarea></label>' +
+      '<div class="src">A line ending in ":" or a numbered heading starts a section. Lines starting with - * or &#8226; become checkboxes. Other lines become notes. Saved in this browser only: do not paste patient identifiers.</div>' +
+      '<div class="actions"><button type="button" data-m="preview">Parse &amp; Preview</button><button type="button" class="act" data-m="save">Save Plan</button><button type="button" data-m="close">Cancel</button></div>' +
+      '<div id="mMsg" class="meta" role="status"></div><div id="mPreview"></div>' +
+      '<div class="actions backup"><span class="src">Backup of edits and pasted plans:</span><button type="button" data-m="export">Export JSON</button><button type="button" data-m="import">Import JSON</button><input type="file" id="mFile" accept=".json,application/json" hidden></div></div>';
+    document.body.appendChild(m);
+    $("#mFile").addEventListener("change", importFile);
+    return m;
+  }
+  function say(t) { $("#mMsg").textContent = t; }
+  function parsed() {
+    var title = $("#mTitle").value.trim(), text = $("#mText").value;
+    if (!title) { say("Enter a title."); $("#mTitle").focus(); return null; }
+    if (!text.trim()) { say("Paste the plan text."); $("#mText").focus(); return null; }
+    var d = CU.parse(text, title);
+    if (!d.sections.length) { say("No sections or bullet points found. Start items with - and headings with a number or a trailing colon."); return null; }
+    return d;
+  }
+  function preview(d) {
+    var n = d.sections.reduce(function (a, s) { return a + s.items.length; }, 0);
+    say(d.sections.length + " section(s), " + n + " checkbox item(s). Check nothing was missed before saving.");
+    $("#mPreview").innerHTML = note(d.note) + d.sections.map(function (s) {
+      return '<details class="s" open><summary>' + esc(s.title) + (s.type === "test" ? ' <span class="tag">tests: also go to Tests to review</span>' : "") + "</summary>" + note(s.note) +
+        '<ul class="pick">' + s.items.map(function (x) { return '<li><label><input type="checkbox" disabled> <span>' + esc(x) + "</span></label></li>"; }).join("") + "</ul></details>";
+    }).join("");
+  }
+  function modalAction(b) {
+    var act = b.getAttribute("data-m"), m = modal();
+    if (act === "close") { m.hidden = true; return; }
+    if (act === "preview") { var p = parsed(); if (p) preview(p); else $("#mPreview").innerHTML = ""; return; }
+    if (act === "save") {
+      var d = parsed(); if (!d) return;
+      d.updated = localToday();
+      var id = CU.saveCustom("", d, $("#mKeys").value);
+      if (!id) { say("Could not save: browser storage is full or blocked."); return; }
+      m.hidden = true; $("#mTitle").value = $("#mKeys").value = $("#mText").value = ""; $("#mPreview").innerHTML = ""; say("");
+      if (!edit) { $("#q").value = d.title; openState = {}; openState[id] = true; }
+      render(); return;
+    }
+    if (act === "export") {
+      var a = document.createElement("a"), url = URL.createObjectURL(new Blob([CU.exportJson()], { type: "application/json" }));
+      a.href = url; a.download = "dxplan-backup-" + localToday() + ".json"; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1500); say("Backup file downloaded."); return;
+    }
+    if (act === "import") $("#mFile").click();
+  }
+  function importFile() {
+    var f = $("#mFile").files[0]; if (!f) return;
+    var r = new FileReader();
+    r.onload = function () {
+      $("#mFile").value = "";
+      var data = CU.readImport(String(r.result)), no = data ? Object.keys(data.overrides).length : 0, nc = data ? data.custom.length : 0;
+      if (!data || !(no + nc)) { say("That file holds no Dx Plan backup."); return; }
+      if (!confirm("Import " + nc + " pasted plan(s) and " + no + " edited guideline(s)? A plan already here with the same id is replaced.")) return;
+      say(CU.applyImport(data) ? "Imported " + nc + " pasted plan(s) and " + no + " edited guideline(s)." : "Could not save: browser storage is full or blocked.");
+      render();
+    };
+    r.readAsText(f);
   }
 
   function localToday() { return new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10); }
@@ -101,7 +268,7 @@
   function apply(g, kind, items, on) {
     if (!DP.active() || !ctx.patient) return;
     var id = ctx.patient.id, frame = notebookWindow();
-    var ops = items.map(function (item) { return { g: { id: g.id, name: g.name, aliases: g.aliases }, kind: kind, item: item, on: on, betaLactam: ctx.allergy.hits.length > 0, eGFR: ctx.renal.level === "warn" ? ctx.renal.value : null }; });
+    var ops = items.map(function (item) { return { g: { id: g.id, name: g.name, aliases: g.aliases, keepText: !!g.doc }, kind: kind, item: item, on: on, betaLactam: ctx.allergy.hits.length > 0, eGFR: ctx.renal.level === "warn" ? ctx.renal.value : null }; });
     var saved = true;
     if (frame) ops.forEach(function (op) { saved = frame.dxPlanApply(id, op) && saved; });
     else {
@@ -121,6 +288,7 @@
 
   function render() {
     var on = DP.active(), lvlOff = DP.level() === 1, q = $("#q").value.trim();
+    list = base.length ? CU.merge(base) : CU.merge([]);
     ctx = context();
     var pid = ctx.patient ? ctx.patient.id : null;   // another patient: drop the last patient's search so their card is not ticked by mistake
     if (lastPid && pid !== lastPid && q) { $("#q").value = q = ""; openState = {}; }
@@ -131,11 +299,20 @@
     $("#notice").textContent = loadError || (lvlOff ? "The Assistant level is Off, so Dx Plan cards are hidden. Change the level to use it."
       : !on ? "Dx Plan Agent is off, so cards are hidden. Items already ticked stay in the notebook. Turning it on here sets the Assistant to Custom." : ctx.notes.join(" "));
     $("#who").textContent = on ? ctx.label : "";
-    $("#clear").hidden = !q;
-    $("#chips").hidden = !!q || !on;
+    $("#clear").hidden = !q || !!edit;
+    $("#q").disabled = !!edit;
+    $("#chips").hidden = !!q || !on || !!edit;
     var byId = {}; if (on) ctx.matches.forEach(function (m) { byId[m.id] = m; });
     var shown = !on ? [] : q ? DP.search(list, q) : list.filter(function (g) { return byId[g.id]; });
     $("#count").textContent = "Showing " + shown.length + " of " + list.length + " guidelines";
+    if (edit && !byGuide(edit.id)) edit = null;   // removed in another window
+    if (edit) {   // only the card being edited; it is redrawn only by editor actions, so typing is never interrupted
+      var cards = $("#cards");
+      if (!on) { cards.innerHTML = ""; edit.drawn = false; }
+      else if (!edit.drawn) { var y = window.scrollY; cards.innerHTML = editor(byGuide(edit.id)); edit.drawn = true; window.scrollTo(0, y || 0); }
+      else { var old = cards.querySelectorAll(".chk"), tmp = document.createElement("div"); tmp.innerHTML = banners(byGuide(edit.id)); [].forEach.call(tmp.children, function (n, i) { if (old[i]) old[i].replaceWith(n); }); }
+      return;
+    }
     var html = shown.map(function (g, i) { return card(g, byId[g.id], q ? i === 0 : true); }).join("");
     if (on && !shown.length && q) html = '<div class="empty">No local guideline matched \'' + esc(q) + "'.</div><button type=\"button\" class=\"act\" data-oe=\"\">Copy De-Identified Prompt for OpenEvidence</button>";
     else if (!shown.length && on && list.length) html = '<div class="empty">No active diagnosis matched a local guideline. Search or pick a condition above.</div>';
@@ -156,15 +333,25 @@
   $("#clear").addEventListener("click", function () { $("#q").value = ""; openState = {}; render(); $("#q").focus(); });
   document.addEventListener("click", function (e) {
     var b = e.target.closest && e.target.closest("button"); if (!b) return;
+    if (b.getAttribute("data-add")) { modal().hidden = false; $("#mTitle").focus(); return; }
+    if (b.getAttribute("data-m")) { modalAction(b); return; }
+    if (b.getAttribute("data-edit")) { e.preventDefault(); startEdit(b.getAttribute("data-edit")); return; }   // the button sits in the card's <summary>
+    if (b.getAttribute("data-ed")) { if (edit) editAction(b); return; }
     var chip = b.getAttribute("data-chip"), id = b.getAttribute("data-copy"), oe = b.getAttribute("data-oe");
     if (chip) { $("#q").value = chip; openState = {}; render(); return; }
     var find = byGuide;
     var on = DP.active();
     var all = b.getAttribute("data-all");
-    if (all !== null) { var g = byGuide(b.getAttribute("data-g")); apply(g, "test", DP.options(g, b.getAttribute("data-list")), all === "1"); return; }
-    if (id) copy(DP.planText(find(id), on ? { allergy: ctx.allergy, renal: ctx.renal } : null));
+    if (all !== null) { var g = byGuide(b.getAttribute("data-g")); var key = b.getAttribute("data-list"); apply(g, "test", g.doc ? (g.doc.sections.filter(function (s) { return s.id === key; })[0] || { items: [] }).items : DP.options(g, key), all === "1"); return; }
+    if (id) { var gc = find(id); copy((gc.doc ? CU : DP).planText(gc, on ? { allergy: ctx.allergy, renal: ctx.renal } : null)); }
     else if (oe !== null) copy(DP.oePrompt({ term: oe ? find(oe).name : $("#q").value, meta: ctx.meta, age: on ? ctx.who.age : null, eGFR: on ? ctx.renal.value : null, betaLactam: on && ctx.allergy.hits.length > 0 }));
   });
+  document.addEventListener("input", function (e) { if (e.target.closest && e.target.closest("#cards")) editInput(e.target); });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && $("#addModal")) $("#addModal").hidden = true;
+    if (e.key === "Enter" && edit && e.target.getAttribute && e.target.getAttribute("data-new")) { e.preventDefault(); var b = e.target.parentNode.querySelector("[data-ed=add]"); if (b) editAction(b); }
+  });
+  window.addEventListener("beforeunload", function (e) { if (edit && edit.dirty) { e.preventDefault(); e.returnValue = ""; } });
   document.addEventListener("change", function (e) {
     var c = e.target; if (!c.getAttribute || !c.getAttribute("data-item")) return;
     apply(byGuide(c.getAttribute("data-g")), c.getAttribute("data-kind"), [c.getAttribute("data-item")], c.checked);
@@ -195,9 +382,10 @@
     }).catch(function () { /* not launched from a chart: notebook only */ });
   }
 
+  $("#count").insertAdjacentHTML("afterend", '<button type="button" class="addBtn" data-add="1">+ Paste / Add Dx Plan</button>');
   takeQuery();
   render();
   fetch("../../data/guidelines.json?" + VER).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
-    .then(function (d) { list = d; render(); }, function () { loadError = "Could not load the local guideline file."; render(); });
+    .then(function (d) { base = d; render(); }, function () { loadError = "Could not load the local guideline file."; render(); });
   loadChart();
 })();

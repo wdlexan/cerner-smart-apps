@@ -18,7 +18,9 @@
   /* ---------- search ---------- */
   function norm(s) { return String(s == null ? "" : s).toLowerCase().replace(/[^a-z0-9%]+/g, " ").trim(); }
   function branchText(g) { return (g.severity_branches || []).map(function (b) { return Object.keys(b).map(function (k) { return b[k]; }).join(" "); }).join(" "); }
-  function hay(g) { return " " + norm([g.id, g.name, (g.aliases || []).join(" "), g.source, (g.workup || []).join(" "), (g.monitoring || []).join(" "), (g.discharge_criteria || []).join(" "), branchText(g)].join(" ")); }
+  function docText(d) { return [d.title, d.note].concat((d.sections || []).map(function (s) { return [s.title, s.note].concat(s.items, s.safe).join(" "); })).join(" "); }
+  function hay(g) { if (g.doc) return " " + norm([g.id, g.name, (g.aliases || []).join(" "), g.source, docText(g.doc)].join(" "));   // edited or pasted plan
+    return " " + norm([g.id, g.name, (g.aliases || []).join(" "), g.source, (g.workup || []).join(" "), (g.monitoring || []).join(" "), (g.discharge_criteria || []).join(" "), branchText(g)].join(" ")); }
   function score(g, q) {
     var names = [g.id, g.name].concat(g.aliases || []).map(norm), h = hay(g), toks = q.split(" ");
     if (!toks.every(function (t) { return h.indexOf(" " + t) >= 0; })) return 0;   // every word, matched at the start of a word
@@ -326,7 +328,7 @@
     if (state) return "";
     var target = route(p, today).target;
     if (target === "daily-note" && editing) return "blocked";   // the draft is a saved note opened for editing, not today's note
-    var item = clean(op.item), extra = "";
+    var item = g.keepText ? keepText(op.item).replace(/\s*;\s*/g, ", ") : clean(op.item), extra = "";   // ";" separates plan entries, so one line must not hold it
     if (kind !== "test" && DRUG.test(op.item)) {
       if (op.betaLactam && betaDrug(op.item)) extra += ", beta-lactam allergy recorded, confirm the reaction";
       if (typeof op.eGFR === "number" && op.eGFR < 50) extra += ", eGFR " + Math.round(op.eGFR) + ", confirm renal dose";
@@ -362,6 +364,10 @@
   function clean(s) {
     return String(s == null ? "" : s).replace(/\*+/g, "").replace(/(^|\n)\s*treat(?:ment)?\s*:\s*/gi, "$1").replace(/\s*\(([^()]*)\)/g, function (m, i) { return /\d/.test(i) ? ", " + i : ""; }).replace(/[()]/g, "").replace(/[ \t]{2,}/g, " ").trim();
   }
+  /* for edited or pasted plans: the words in brackets are the user's own, so they are kept, without the brackets */
+  function keepText(s) {
+    return String(s == null ? "" : s).replace(/\*+/g, "").replace(/(^|\n)\s*treat(?:ment)?\s*:\s*/gi, "$1").replace(/\s*\(([^()]*)\)/g, ", $1").replace(/[()]/g, "").replace(/^[\s,]+/, "").replace(/[ \t]{2,}/g, " ").trim();
+  }
   function bullets(a) { return (a || []).map(function (x) { return "- " + clean(x); }); }
   function planText(g, checks) {
     var out = [clean(g.name) + " - " + BADGE, ""];
@@ -393,7 +399,7 @@
 
   var api = { QUERY_KEY: QUERY_KEY, BADGE: BADGE, CHIPS: CHIPS, isOn: isOn, setOn: setOn, level: level, active: active, testsOn: testsOn, norm: norm, search: search, match: match,
     conditionsToProblems: conditionsToProblems, notebookProblems: notebookProblems, samePatient: samePatient, fhirAllergies: fhirAllergies, notebookAllergies: notebookAllergies,
-    allergyCheck: allergyCheck, renal: renal, ckdEpi: ckdEpi, clean: clean, planLabel: planLabel, betaDrug: betaDrug, options: options, route: route, routeLabel: routeLabel, parseDrug: parseDrug, itemState: itemState, setItem: setItem, planText: planText, oePrompt: oePrompt };
+    allergyCheck: allergyCheck, renal: renal, ckdEpi: ckdEpi, clean: clean, keepText: keepText, planLabel: planLabel, betaDrug: betaDrug, options: options, route: route, routeLabel: routeLabel, parseDrug: parseDrug, itemState: itemState, setItem: setItem, planText: planText, oePrompt: oePrompt };
   root.DxPlan = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);
