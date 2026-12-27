@@ -39,4 +39,8 @@ for (const s of ['Semaglutide', 'Ozempic', 'Ozempic 0.5 mg SC weekly', 'semaglut
   eq(g(s), 'semaglutide', s); assert(/SA Req · HLTH 5826/.test(SA.badge(s)), s); eq(SA.formFor(SA.lookupBCSpecialAuthority(s)).url, 'https://www2.gov.bc.ca/assets/gov/health/forms/5826fil.pdf'); }
 for (const s of ['Rybelsus 7 mg', 'semaglutide 7 mg tablet po daily', 'Wegovy 2.4 mg SC weekly', 'Wegovy (semaglutide)']) eq(g(s), null, s);
 eq(g('semaglutide', 'PO'), null); eq(g('Ozempic', 'SC'), 'semaglutide');
+for (const [s, code] of [['Ivabradine 5 mg PO BID', '5488'], ['Lancora 5 mg', '5488'], ['ivabradine hydrochloride 7.5 mg', '5488'], ['ivabradine HCl', '5488'],
+  ['dabigatran', '5391'], ['ticagrelor', '5395'], ['icosapent ethyl 2 g BID', '5825'], ['Vascepa', '5825'], ['candesartan', '5492'], ['Atacand 8 mg', '5492'], ['enoxaparin', '5338'], ['dalteparin', '5338'],
+  ['tinzaparin', '5338'], ['rifaximin', '5483'], ['iron sucrose', '5818'], ['iron isomaltoside', '5818'], ['ferric carboxymaltose', '5818']]) {
+  const e = SA.lookupBCSpecialAuthority(s); assert(e && e.sa_required, s); eq(SA.formFor(e).url, 'https://www2.gov.bc.ca/assets/gov/health/forms/' + code + 'fil.pdf', s); assert(SA.badge(s).includes('data-bcsa'), s); }
 console.log('bc-sa: ' + n + ' checks passed');

@@ -32,3 +32,5 @@ None of these is a Special Authority request form.
 | HLTH 5492 | no: choose the downloaded file | candesartan |
 | HLTH 5818 | yes | iron sucrose, iron isomaltoside, ferric carboxymaltose |
 | HLTH 5826 | yes | semaglutide |
+| HLTH 5488 | yes | ivabradine |
+| HLTH 5825 | yes | icosapent ethyl |

@@ -38,7 +38,7 @@ function wrap(text,font,size,width){var out=[];ansi(text).split('\n').forEach(fu
 /* ---- Any drug-specific form: prescriber (Section 1) and patient (Section 2) details, matched by field name ---- */
 /* blank forms shipped with the app; for any other form the user picks the downloaded PDF (gov.bc.ca blocks cross-site fetches) */
 var BUNDLED={'HLTH 5328':'hlth-5328-sa.pdf','HLTH 5484':'hlth-5484-sacubitril-valsartan.pdf'};
-['5338','5350','5362','5391','5395','5469','5483','5818','5826'].forEach(function(n){BUNDLED['HLTH '+n]='hlth-'+n+'.pdf';});
+['5338','5350','5362','5391','5395','5469','5483','5488','5818','5825','5826'].forEach(function(n){BUNDLED['HLTH '+n]='hlth-'+n+'.pdf';});
 var ROLES=[['nameAddress',/^(prescriber )?name and mailing address$/],['college',/^(prescriber )?(college|cpsbc)\b/],['phone',/^(prescriber )?phone( number)?$/],
   ['fax',/^(prescriber )?fax( number)?$/],['date',/^date of application$/],['family',/^patient (family|last) name$/],['given',/^patient (given|first) names?$/],
   ['fullName',/^patient full name$/],['dob',/^(patient )?date of birth$/],['phn',/^(patient )?(phn|personal health number)$/]];
@@ -53,9 +53,11 @@ async function fillDemographics(PDFLib,blank,d){
   var doc=await PDFLib.PDFDocument.load(blank),form=doc.getForm(),font=await doc.embedFont(PDFLib.StandardFonts.Helvetica),text=texter(form,font),v=demographics(d),filled=[];
   form.getFields().forEach(function(f){var name=f.getName(),role=roleOf(name);if(!role||!(f instanceof PDFLib.PDFTextField)||!v[role])return;
     text(name,v[role],10);if(filled.indexOf(role)<0)filled.push(role);});
-  /* HLTH 5398 ships with "DEC code" ticked; a College ID needs the other box */
-  if(v.college&&form.getFields().some(function(f){return f.getName()==='College ID or DEC';})){var a=form.getCheckBox('College ID or DEC').acroField,on=PDFLib.PDFName.of('College ID');
-    a.dict.set(PDFLib.PDFName.of('V'),on);a.getWidgets().forEach(function(w){w.setAppearanceState(w.getOnValue()===on?on:PDFLib.PDFName.of('Off'));});}
+  /* some forms ask which kind of number the College ID is (HLTH 5398 even ships with "DEC code" ticked) */
+  if(v.college){var kind=(d.profile||{}).college==='CRNBC'?'CRNBC':'CPSBC';
+    [['Certification Number',kind],['College or MSP Number','College'],['College ID or DEC','College ID']].forEach(function(x){
+      if(!form.getFields().some(function(f){return f.getName()===x[0];}))return;var a=form.getCheckBox(x[0]).acroField,on=PDFLib.PDFName.of(x[1]);
+      a.dict.set(PDFLib.PDFName.of('V'),on);a.getWidgets().forEach(function(w){w.setAppearanceState(w.getOnValue()===on?on:PDFLib.PDFName.of('Off'));});});}
   if(!filled.length)throw new Error('no prescriber or patient fields were recognised on this form');
   return {bytes:await doc.save(),pages:doc.getPageCount(),filled:filled};}
 function formsFor(e){return e&&e.form_code?[{form_code:e.form_code,form_url:e.form_url,label:''}].concat(e.alt_forms||[]):[];}

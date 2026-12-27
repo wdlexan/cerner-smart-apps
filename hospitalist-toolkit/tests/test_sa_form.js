@@ -35,6 +35,10 @@ if (!PDFLib) { console.log('sa-form: ' + n + ' checks passed (PDF fill skipped: 
     eq([code, g.filled.length], [code, 9]);
     eq((await PDFLib.PDFDocument.load(g.bytes)).getForm().getFields().length > 0, true);
   }
+  for (const [n, field, on] of [['5488', 'College or MSP Number', 'College'], ['5395', 'Certification Number', 'CPSBC']]) {
+    const g = await SA.fillDemographics(PDFLib, fs.readFileSync(path.join(__dirname, '../assets/forms/hlth-' + n + '.pdf')), Object.assign({}, d, { profile: { licenseNumber: '00000' } }));
+    eq(String((await PDFLib.PDFDocument.load(g.bytes)).getForm().getCheckBox(field).acroField.dict.get(PDFLib.PDFName.of('V'))), '/' + on);
+  }
   if (process.env.SA_OUT) fs.writeFileSync(process.env.SA_OUT, out.bytes);
   console.log('sa-form: ' + n + ' checks passed');
 })().catch((e) => { console.error(e); process.exit(1); });
