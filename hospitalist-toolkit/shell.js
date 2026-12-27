@@ -4,7 +4,7 @@
    A tab is only loaded the first time you open it, and stays loaded when you switch away. */
 
 // To add a tool: put its files in tools/<folder>/ and add a line here.
-const TOOL_V = "20261227v"; // bump this whenever a tool changes, so browsers do not show a stale cached tab
+const TOOL_V = "20261227w"; // bump this whenever a tool changes, so browsers do not show a stale cached tab
 const TOOLS = [
   { key: "today", label: "Today (what changed)", tags: "what changed daily trends vitals overnight summary", path: "tools/today/index.html" },
   { key: "plist", label: "Patient list (screenshot)", tags: "patient list screenshot excel spreadsheet rounding list census floor ward ocr", path: "tools/plist/index.html" },
@@ -92,7 +92,10 @@ const TOOLS = [
 const POCKET_HIDE = ["today", "plist", "labs", "crit", "notes", "ai", "forms", "consult", "ed", "hah", "risk", "watch", "dx", "cw", "mobility", "discharge", "handouts"];
 const POCKET = window.TK_POCKET === true;
 if (POCKET) for (let i = TOOLS.length - 1; i >= 0; i--) if (POCKET_HIDE.includes(TOOLS[i].key)) TOOLS.splice(i, 1);
-const TAB_KEY = POCKET ? "pocket-tab" : "toolkit-tab";
+// SOLO MODE (index.html?solo=<tool key>): the companion window that the clinical menus open. Same shell, one tool, no menus.
+const SOLO = POCKET ? "" : new URLSearchParams(location.search).get("solo") || "";
+if (SOLO) document.documentElement.classList.add("solo");
+const TAB_KEY = POCKET ? "pocket-tab" : SOLO ? "toolkit-tab-solo" : "toolkit-tab"; // the companion window must not change the main window's last tab
 
 const $ = (id) => document.getElementById(id);
 
@@ -105,12 +108,29 @@ if (_q.get("test") === "1") {
   if (tab) p.set("tab", tab);
   location.replace("launch-test.html" + (p.toString() ? "?" + p : ""));
 } else {
-  FHIR.oauth2.ready().then(start).catch((e) => {
+  borrowSignIn().then(() => FHIR.oauth2.ready()).then(start).catch((e) => {
     $("patient").textContent = "Not connected";
     const tab = location.hash.slice(1);
     $("msg").innerHTML = `<b class="err">Not signed in:</b> ${esc(e.message || e)}<br><br>
       Launch the toolkit from the Cerner sandbox (it opens launch.html), or open it without logging in, using Cerner's public test patients:<br><br>
       <a href="launch-test.html${tab ? "?tab=" + encodeURIComponent(tab) : ""}" style="display:inline-block;background:#0b6bcb;color:#fff;text-decoration:none;border-radius:6px;padding:8px 14px;font-weight:600">Open in test mode (no login)</a>`;
+  });
+}
+
+// A tool opened with Ctrl+click or middle-click starts with an empty sessionStorage (no sign-in). It asks an open toolkit window for a copy.
+// BroadcastChannel stays inside this browser and this site, and nothing extra is stored.
+function borrowSignIn() {
+  if (!window.BroadcastChannel) return Promise.resolve();
+  const ch = new BroadcastChannel("tk-signin");
+  if (!SOLO) {
+    ch.onmessage = (e) => { if (e.data === "need" && sessionStorage.getItem("SMART_KEY")) ch.postMessage({ entries: Object.keys(sessionStorage).map((k) => [k, sessionStorage.getItem(k)]) }); };
+    return Promise.resolve();
+  }
+  if (sessionStorage.getItem("SMART_KEY")) { ch.close(); return Promise.resolve(); }
+  return new Promise((done) => {
+    const end = () => { ch.close(); done(); }, t = setTimeout(end, 1500);
+    ch.onmessage = (e) => { if (!e.data || !e.data.entries) return; clearTimeout(t); e.data.entries.forEach(([k, v]) => sessionStorage.setItem(k, v)); end(); };
+    ch.postMessage("need");
   });
 }
 
@@ -152,15 +172,15 @@ async function start(client) {
   $("msg").remove();
 
   buildNav();
-  setupSearch();
+  if (!SOLO) setupSearch();
   if (window.HTUsage) window.HTUsage.init({ module: "shell" });
 
   // Open the tab named in the address (#labs), else the last one used, else Today
-  let first = (target && target.tab) || location.hash.slice(1);
+  let first = SOLO || (target && target.tab) || location.hash.slice(1);
   if (!TOOLS.some((t) => t.key === first)) { try { first = localStorage.getItem(TAB_KEY); } catch (e) {} }
   if (!TOOLS.some((t) => t.key === first)) first = TOOLS[0].key;
   show(first);
-  if (window.TKSuggest) window.TKSuggest.init(client); // "Which tool?" pop-up (suggest.js): reads the chart and lists the tabs that fit
+  if (window.TKSuggest && !SOLO) window.TKSuggest.init(client); // "Which tool?" pop-up (suggest.js): reads the chart and lists the tabs that fit
 }
 
 // ---- Tool menus: a few pinned tools, then pull-down menus by topic (desktop). The phone keeps one scrolling row.
@@ -184,6 +204,42 @@ function pick(key) {
   if (key === "dxplan" && !POCKET && window.DxPop) window.DxPop.open({ base: "" });
   else show(key);
 }
+// ---- Companion window: a tool picked from a clinical menu opens beside the notebook, in one named window that is reused.
+const POPOUT_GROUPS = ["Heart & lung", "Kidney", "Neuro", "GI & endo", "Infection", "Onc & heme", "Safety"];
+const POPOUT_NAME = "hospitalist_tool_window", POPOUT_FEATURES = "width=900,height=950,resizable=yes,scrollbars=yes";
+const toolUrl = (key) => "index.html?solo=" + encodeURIComponent(key) + "&complete=1"; // complete=1: or fhirclient takes a pop-up for its login window and closes it
+// The sign-in and imported patients live in sessionStorage, which a reused window does not get again, so copy them across on every click.
+function copyContext(w) {
+  const read = (st) => { try { return (JSON.parse(st.getItem(JSON.parse(st.getItem("SMART_KEY")))) || {}).tokenResponse.patient || ""; } catch (e) { return ""; } };
+  const mine = read(sessionStorage), theirs = read(w.sessionStorage);
+  let cur = ""; try { cur = (JSON.parse(localStorage.getItem("rounding-notebook-v1")) || {}).cur || ""; } catch (e) {}
+  // the window already follows the open notebook patient (chosen there with "Use notebook labs"): leave it on that patient
+  if (cur && theirs === "pdfpt-nb-" + cur && !/^pdfpt-/.test(mine)) return theirs;
+  w.sessionStorage.clear();
+  for (let i = 0; i < sessionStorage.length; i++) { const k = sessionStorage.key(i); w.sessionStorage.setItem(k, sessionStorage.getItem(k)); }
+  return mine;
+}
+function openToolWindow(key) {
+  const w = window.open("", POPOUT_NAME, POPOUT_FEATURES);
+  if (!w) { shellToast("Pop-up blocked \u2014 allow pop-ups for this site, or Ctrl+click the tool to open it in a tab"); return; }
+  if (window.__tkTab !== "round" && TOOLS.some((t) => t.key === "round")) show("round"); // the main window stays on the notebook
+  let patient = "", same = false;
+  try { const before = w.__tkPatient; patient = copyContext(w); same = w.__tkTab === key && !!before && before === patient && typeof w.show === "function"; } catch (e) {}
+  try {
+    if (same) w.show(key); // same tool, same patient: keep what was typed there (show() still picks up new notebook labs)
+    else w.location.replace(new URL(toolUrl(key), location.href).href);
+  } catch (e) { window.open(toolUrl(key), POPOUT_NAME, POPOUT_FEATURES); }
+  w.focus();
+}
+// In the companion window, follow the notebook when another patient is opened there (never on a plain note edit, which would reload a form being filled in).
+if (SOLO) {
+  let last = null; const cur = () => { try { return (JSON.parse(localStorage.getItem("rounding-notebook-v1")) || {}).cur || ""; } catch (e) { return ""; } };
+  last = cur();
+  window.addEventListener("storage", (e) => {
+    if (e.key !== "rounding-notebook-v1" || cur() === last) return;
+    last = cur(); if (window.TKSyncNotebook && window.__tkTab) window.TKSyncNotebook(window.__tkTab);
+  });
+}
 function buildNav() {
   const nav = $("tabs"), have = new Set(TOOLS.map((t) => t.key)), lab = (k) => (TOOLS.find((t) => t.key === k) || {}).label || k;
   const flat = TOOLS.map((t) => `<button data-k="${t.key}">${esc(t.label)}</button>`).join("");
@@ -203,15 +259,21 @@ function buildNav() {
   const open = (btn) => {
     if (openBtn === btn) { close(); return; }
     close(); const g = groups[+btn.dataset.g]; openBtn = btn; btn.setAttribute("aria-expanded", "true"); btn.classList.add("open");
-    menu.innerHTML = g.keys.map((k) => `<button role="menuitem" data-k="${k}" class="${k === window.__tkTab ? "on" : ""}">${esc(lab(k))}</button>`).join("");
+    const pop = POPOUT_GROUPS.includes(g.name); // clinical tools are real links, so middle-click / Ctrl+click still open a tab
+    menu.innerHTML = g.keys.map((k) => { const at = `role="menuitem" data-k="${k}" class="${k === window.__tkTab ? "on" : ""}"`;
+      return pop ? `<a ${at} href="${esc(toolUrl(k))}" target="_blank" rel="opener">${esc(lab(k))}</a>` : `<button ${at}>${esc(lab(k))}</button>`; }).join("");
     menu.querySelectorAll("button").forEach((b) => (b.onclick = () => { close(); pick(b.dataset.k); }));
+    menu.querySelectorAll("a").forEach((a) => {
+      a.onclick = (e) => { if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) { setTimeout(close, 0); return; } e.preventDefault(); close(); openToolWindow(a.dataset.k); };
+      a.onauxclick = () => setTimeout(close, 0);
+    });
     const r = btn.getBoundingClientRect(); menu.hidden = false;
     menu.style.top = Math.round(r.bottom + 2) + "px"; menu.style.left = Math.round(Math.min(r.left, window.innerWidth - menu.offsetWidth - 8)) + "px";
-    (menu.querySelector("button.on") || menu.querySelector("button")).focus();
+    (menu.querySelector(".on") || menu.querySelector("[role=menuitem]")).focus();
   };
   nav.querySelectorAll(".gbtn").forEach((b) => { b.onclick = (e) => { e.stopPropagation(); open(b); }; b.onkeydown = (e) => { if (e.key === "ArrowDown") { e.preventDefault(); if (openBtn !== b) open(b); } }; });
   menu.onkeydown = (e) => {
-    const items = Array.from(menu.querySelectorAll("button")), i = items.indexOf(document.activeElement);
+    const items = Array.from(menu.querySelectorAll("[role=menuitem]")), i = items.indexOf(document.activeElement);
     if (e.key === "ArrowDown") { e.preventDefault(); items[(i + 1) % items.length].focus(); }
     else if (e.key === "ArrowUp") { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
     else if (e.key === "Escape") { const b = openBtn; close(); if (b) b.focus(); }
@@ -247,6 +309,11 @@ function shellToast(msg) {
 const NB_KEY = "rounding-notebook-v1";
 const joinNote = (cur, add) => { cur = String(cur || "").replace(/\s+$/, ""); return (cur ? cur + "\n\n" : "") + add + "\n"; };
 function copyText(t) { try { return navigator.clipboard.writeText(t); } catch (e) { const a = document.createElement("textarea"); a.value = t; document.body.appendChild(a); a.select(); try { document.execCommand("copy"); } catch (x) {} a.remove(); return Promise.resolve(); } }
+// from the companion window, the main window does the append (its open note box must be updated, not just the saved copy)
+function appendForSender(d) {
+  if (SOLO) try { const o = window.opener; if (o && !o.closed && typeof o.appendDailyNote === "function") { const st = o.appendDailyNote(JSON.parse(JSON.stringify(d))); if (st === "added" || st === "dup") shellToast(st === "added" ? "Added to Daily Note" : "Already in Daily Note"); return st; } } catch (e) {}
+  return appendDailyNote(d);
+}
 function appendDailyNote(d) {
   const text = String(d.text || "").trim().slice(0, 6000); if (!text) return "empty";   // returns "added" | "dup" | "nopatient" | "error" | "empty" (a sender that passes reqId gets it back and handles the fallback itself)
   let S = null; try { S = JSON.parse(localStorage.getItem(NB_KEY) || "null"); } catch (e) {}
@@ -263,7 +330,7 @@ function appendDailyNote(d) {
   if (f && f.contentWindow) { try { f.contentWindow.postMessage({ type: "HT_DAILY_NOTE_APPENDED", pid: p.id, text, replacePrefix: d.replacePrefix ? String(d.replacePrefix).slice(0, 80) : "" }, location.origin); } catch (e) {} }
   shellToast("Added to Daily Note"); return "added";
 }
-window.addEventListener("message", (e) => { if (e.origin === location.origin && e.data && e.data.type === "HT_APPEND_DAILY_NOTE") { const st = appendDailyNote(e.data); if (e.data.reqId && e.source) { try { e.source.postMessage({ type: "HT_DAILY_NOTE_RESULT", reqId: e.data.reqId, status: st }, e.origin); } catch (x) {} } } });
+window.addEventListener("message", (e) => { if (e.origin === location.origin && e.data && e.data.type === "HT_APPEND_DAILY_NOTE") { const st = appendForSender(e.data); if (e.data.reqId && e.source) { try { e.source.postMessage({ type: "HT_DAILY_NOTE_RESULT", reqId: e.data.reqId, status: st }, e.origin); } catch (x) {} } } });
 
 // ---- Admission + Daily Note bridge (js/tk-note-bridge.js): every clinical tab frame gets window.TKNoteBridge (getContext / applyToDailyNote / "tk-context-ready")
 // and the "Insert Plan into Daily Note" bar, even a NEW module whose page has no <script> tag yet. Utility tabs (today, plist, notes, ai, forms ...) are skipped.
@@ -450,6 +517,8 @@ function notebookConsultPt() {
   return { key: p.id, name: n, age: p.age || "", sex: /^f/i.test(p.sex || "") ? "female" : /^m/i.test(p.sex || "") ? "male" : "", mrn: p.mrn || "", problem: act[0] || String(p.reason || "").slice(0, 60), hx, problems: act };
 }
 function show(key, jump) {
+  // companion window asked for the notebook (a tool's "back to notebook" pill): go to the main window, do not load a second notebook
+  if (SOLO && key === "round" && window.opener && !window.opener.closed) { try { window.opener.focus(); } catch (e) {} shellToast("The Rounding notebook is in your main window"); return; }
   document.body.classList.toggle("own-pts", OWN_PATIENTS.includes(key));
   const tool = TOOLS.find((t) => t.key === key);
   window.__tkTab = key;
@@ -467,6 +536,7 @@ function show(key, jump) {
     $("frames").appendChild(f);
   }
   document.querySelectorAll("#frames iframe").forEach((x) => x.classList.toggle("on", x === f));
+  if (SOLO) { window.__tkPatient = (window.TK && window.TK.patientId) || ""; document.title = tool.label + " \u2014 Hospitalist Toolkit"; }
   if (jump && window.HTDeepLink && f.__htReady !== undefined) window.HTDeepLink.deliver(f, jump); // tab already loaded: message it now
   document.querySelectorAll("#tabs button[data-k]").forEach((b) => b.classList.toggle("on", b.dataset.k === key));
   if (window.__markMenus) window.__markMenus(key);
