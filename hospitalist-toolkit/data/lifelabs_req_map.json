@@ -1,0 +1,340 @@
+{
+ "pdf": "forms/lifelabs_req_d2350.pdf",
+ "form": "D2350 08/25",
+ "status": "unmapped: no field names or coordinates yet",
+ "calibration": {
+  "dx": 0,
+  "dy": 0
+ },
+ "sections": [
+  "Hematology",
+  "Urine",
+  "Microbiology",
+  "Hepatitis Serology",
+  "Chemistry",
+  "Lipids",
+  "Thyroid",
+  "HIV",
+  "Stool",
+  "FIT",
+  "Other Chemistry",
+  "Dermatophytes/Mycology",
+  "Other/Standing Orders"
+ ],
+ "fields": {
+  "surname": {
+   "label": "Surname",
+   "field": null,
+   "page": 0,
+   "x": null,
+   "y": null,
+   "size": 9,
+   "maxWidth": 150
+  },
+  "first": {
+   "label": "First name",
+   "field": null,
+   "page": 0,
+   "x": null,
+   "y": null,
+   "size": 9,
+   "maxWidth": 120
+  },
+  "initials": {
+   "label": "Initials",
+   "field": null,
+   "page": 0,
+   "x": null,
+   "y": null,
+   "size": 9,
+   "maxWidth": 30
+  },
+  "dobDay": {
+   "label": "DOB day",
+   "field": null,
+   "page": 0,
+   "x": null,
+   "y": null,
+   "size": 9,
+   "maxWidth": 18
+  },
+  "dobMonth": {
+   "label": "DOB month",
+   "field": null,
+   "page": 0,
+   "x": null,
+   "y": null,
+   "size": 9,
+   "maxWidth": 18
+  },
+  "dobYear": {
+   "label": "DOB year",
+   "field": null,
+   "page": 0,
+   "x": null,
+   "y": null,
+   "size": 9,
+   "maxWidth": 32
+  },
+  "phn": {
+   "label": "PHN",
+   "field": null,
+   "page": 0,
+   "x": null,
+   "y": null,
+   "size": 9,
+   "maxWidth": 100
+  },
+  "address": {
+   "label": "Address",
+   "field": null,
+   "page": 0,
+   "x": null,
+   "y": null,
+   "size": 9,
+   "maxWidth": 200
+  },
+  "city": {
+   "label": "City, province",
+   "field": null,
+   "page": 0,
+   "x": null,
+   "y": null,
+   "size": 9,
+   "maxWidth": 120
+  },
+  "postal": {
+   "label": "Postal code",
+   "field": null,
+   "page": 0,
+   "x": null,
+   "y": null,
+   "size": 9,
+   "maxWidth": 55
+  },
+  "phone": {
+   "label": "Phone",
+   "field": null,
+   "page": 0,
+   "x": null,
+   "y": null,
+   "size": 9,
+   "maxWidth": 90
+  },
+  "chart": {
+   "label": "Chart #",
+   "field": null,
+   "page": 0,
+   "x": null,
+   "y": null,
+   "size": 9,
+   "maxWidth": 90
+  },
+  "orderingName": {
+   "label": "Ordering physician",
+   "field": null,
+   "page": 0,
+   "x": null,
+   "y": null,
+   "size": 9,
+   "maxWidth": 170
+  },
+  "orderingMsp": {
+   "label": "Ordering MSP #",
+   "field": null,
+   "page": 0,
+   "x": null,
+   "y": null,
+   "size": 9,
+   "maxWidth": 60
+  },
+  "orderingAddress": {
+   "label": "Ordering address",
+   "field": null,
+   "page": 0,
+   "x": null,
+   "y": null,
+   "size": 9,
+   "maxWidth": 200
+  },
+  "orderingPhone": {
+   "label": "Ordering phone",
+   "field": null,
+   "page": 0,
+   "x": null,
+   "y": null,
+   "size": 9,
+   "maxWidth": 90
+  },
+  "orderingFax": {
+   "label": "Ordering fax",
+   "field": null,
+   "page": 0,
+   "x": null,
+   "y": null,
+   "size": 9,
+   "maxWidth": 90
+  },
+  "copyName": {
+   "label": "Copy-to name",
+   "field": null,
+   "page": 0,
+   "x": null,
+   "y": null,
+   "size": 9,
+   "maxWidth": 150
+  },
+  "copyMsp": {
+   "label": "Copy-to MSP #",
+   "field": null,
+   "page": 0,
+   "x": null,
+   "y": null,
+   "size": 9,
+   "maxWidth": 60
+  },
+  "copyFax": {
+   "label": "Copy-to fax",
+   "field": null,
+   "page": 0,
+   "x": null,
+   "y": null,
+   "size": 9,
+   "maxWidth": 90
+  },
+  "date": {
+   "label": "Date",
+   "field": null,
+   "page": 0,
+   "x": null,
+   "y": null,
+   "size": 9,
+   "maxWidth": 70
+  },
+  "time": {
+   "label": "Time",
+   "field": null,
+   "page": 0,
+   "x": null,
+   "y": null,
+   "size": 9,
+   "maxWidth": 40
+  },
+  "diagnosis": {
+   "label": "Diagnosis / indications",
+   "field": null,
+   "page": 0,
+   "x": null,
+   "y": null,
+   "size": 9,
+   "maxWidth": 250,
+   "maxLines": 2
+  },
+  "otherTests": {
+   "label": "Other tests",
+   "field": null,
+   "page": 0,
+   "x": null,
+   "y": null,
+   "size": 9,
+   "maxWidth": 250,
+   "maxLines": 4
+  },
+  "standingExpiry": {
+   "label": "Standing order expiry",
+   "field": null,
+   "page": 0,
+   "x": null,
+   "y": null,
+   "size": 9,
+   "maxWidth": 70
+  },
+  "standingFrequency": {
+   "label": "Frequency",
+   "field": null,
+   "page": 0,
+   "x": null,
+   "y": null,
+   "size": 9,
+   "maxWidth": 90
+  },
+  "sexM": {
+   "label": "Sex M",
+   "field": null,
+   "page": 0,
+   "x": null,
+   "y": null
+  },
+  "sexF": {
+   "label": "Sex F",
+   "field": null,
+   "page": 0,
+   "x": null,
+   "y": null
+  },
+  "billMsp": {
+   "label": "Bill to MSP",
+   "field": null,
+   "page": 0,
+   "x": null,
+   "y": null
+  },
+  "pregnantYes": {
+   "label": "Pregnant yes",
+   "field": null,
+   "page": 0,
+   "x": null,
+   "y": null
+  },
+  "pregnantNo": {
+   "label": "Pregnant no",
+   "field": null,
+   "page": 0,
+   "x": null,
+   "y": null
+  },
+  "fastingYes": {
+   "label": "Fasting yes",
+   "field": null,
+   "page": 0,
+   "x": null,
+   "y": null
+  },
+  "fastingNo": {
+   "label": "Fasting no",
+   "field": null,
+   "page": 0,
+   "x": null,
+   "y": null
+  },
+  "anticoagulantYes": {
+   "label": "Anticoagulant yes",
+   "field": null,
+   "page": 0,
+   "x": null,
+   "y": null
+  },
+  "anticoagulantNo": {
+   "label": "Anticoagulant no",
+   "field": null,
+   "page": 0,
+   "x": null,
+   "y": null
+  },
+  "antibioticsYes": {
+   "label": "Antibiotics yes",
+   "field": null,
+   "page": 0,
+   "x": null,
+   "y": null
+  },
+  "antibioticsNo": {
+   "label": "Antibiotics no",
+   "field": null,
+   "page": 0,
+   "x": null,
+   "y": null
+  }
+ },
+ "tests": []
+}

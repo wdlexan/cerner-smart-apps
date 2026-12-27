@@ -440,6 +440,7 @@ table.plist .plprint .plx>div:last-child{font-size:11px;line-height:1.15} /* Tes
 <script src="../../js/hospital-directory.js?v=20261220q"></script>
 <script src="../../js/gdrive-core.js?v=20261221n"></script>
 <script src="../../js/fp-directory.js?v=20261227zd"></script>
+<script src="../../js/lifelabs-req.js?v=20261227ze"></script>
 </head>
 <body>
 <header>
@@ -2671,7 +2672,7 @@ function renderMain(){
      <span id="addrWrap" style="display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px;flex:1;min-width:280px">${B('address',p.address,'Address: street, city, BC postal code','text','','style="flex:0 1 360px;min-width:180px;max-width:360px"')}<span id="addrDrive">${driveBadge(p)}</span><span id="addrMap">${window.PA?PA.html(p.address,esc):''}</span></span> ${B('phone',window.PP&&p.phone?PP.format(p.phone):p.phone,'Phone, e.g. (250) 555-0199','text','','size="13" inputmode="tel"')} ${B('cell',p.cell,'Cell','text','','size="13" inputmode="tel"')}${p.phn&&!/^9\d{9}$/.test(String(p.phn).replace(/\D/g,''))?'<span class="flag amb">PHN should be 10 digits starting with 9</span>':''}
    </div>
    <div style="margin-top:6px">${B('reason',p.reason,'Reason for admission / working diagnosis','text','','style="width:100%"')}</div>
-   <div class="actions"><button class="pri" onclick="showHandover()">Handover summary</button><button type="button" class="no-print" onclick="medsPopOpen()" title="Open this patient's medication list in its own window">Open Meds</button><button type="button" class="no-print" title="Day-by-day medications and trajectory for this stay (opens a side panel; nothing is added to the note)" onclick="stlOpen()">Stay timeline</button>${toolBar(p)}${famBox(p)}${frmMenu(p)}<details class="ddm actmenu no-print"><summary>Actions ▾</summary><div class="ddp"><button class="pri" onclick="tmOpen()" title="Save a de-identified copy of this case to your teaching / M&amp;M archive">🎓 Save for Teaching / M&amp;M</button>${isHah(p)?'':`<button class="pri" onclick="hpOpen()" title="Diagnosis-driven Hospital at Home screen: investigations, 4-point check, referral text">🏠 HaH Screen</button>`}<button onclick="toggleDischarged()">${p.status==='active'?'Mark discharged':'Move back to my list'}</button><button onclick="delPatient()">Delete</button></div></details></div></div>
+   <div class="actions"><button class="pri" onclick="showHandover()">Handover summary</button><button type="button" class="no-print" onclick="medsPopOpen()" title="Open this patient's medication list in its own window">Open Meds</button><button type="button" class="no-print" title="Fill the LifeLabs BC outpatient lab requisition for this patient (made in this browser; nothing is uploaded)" onclick="llrOpen()">LifeLabs Req</button><button type="button" class="no-print" title="Day-by-day medications and trajectory for this stay (opens a side panel; nothing is added to the note)" onclick="stlOpen()">Stay timeline</button>${toolBar(p)}${famBox(p)}${frmMenu(p)}<details class="ddm actmenu no-print"><summary>Actions ▾</summary><div class="ddp"><button class="pri" onclick="tmOpen()" title="Save a de-identified copy of this case to your teaching / M&amp;M archive">🎓 Save for Teaching / M&amp;M</button>${isHah(p)?'':`<button class="pri" onclick="hpOpen()" title="Diagnosis-driven Hospital at Home screen: investigations, 4-point check, referral text">🏠 HaH Screen</button>`}<button onclick="toggleDischarged()">${p.status==='active'?'Mark discharged':'Move back to my list'}</button><button onclick="delPatient()">Delete</button></div></details></div></div>
    <div class="tabs tabs2">${[['Clinical &amp; notes',tabs.filter(t=>!TAB_ROW2.includes(t[0]))],['Allied, tasks &amp; discharge',tabs.filter(t=>TAB_ROW2.includes(t[0]))]].map(r=>`<div class="trow"><span class="tlab">${r[0]}</span>${r[1].map(t=>`<button class="tab${TAB_KEY.includes(t[0])?' tabkey':''} ${S.tab===t[0]?'on':''}" onclick="setTab('${t[0]}')">${t[1]}</button>`).join('')}</div>`).join('')}</div>
    <div id="tabbody">${(VIEWS[S.tab]||VIEWS.admission)(p)}</div>`;
 }
@@ -2697,6 +2698,9 @@ function demoToggle(){demoShow(!DEMO_OPEN);}
 function demoMissing(p){return !!p&&(!p.dob||!p.phn||!p.address||(!p.phone&&!p.cell));}
 /* Forms and the HaH Screen read these boxes: open the drawer when any is blank */
 (function(){const wrap=n=>{const f0=window[n];if(typeof f0!=='function')return;window[n]=function(){try{if(demoMissing(curP()))demoShow(true);}catch(e){}return f0.apply(this,arguments);};};wrap('frmOpen');wrap('hpOpen');})();
+/* ---- LifeLabs requisition (logic and modal: js/lifelabs-req.js; positions: data/lifelabs_req_map.json) ---- */
+function llrOpen(){const p=curP();if(!p||!window.LLReq)return;const fp=String((p.basics&&p.basics.fp)||'').split('\n')[0].trim(),rec=(window.FPD&&fp&&FPD.lookup(fp))||null;
+  LLReq.open(p,{orderingName:S.settings.full||FRM_MD.split(',')[0],copy:{name:/^(none|unattached)/i.test(fp)?'':fp,number:rec&&rec.number,fax:rec&&rec.fax},antibiotics:counts(p).abxA.length>0});}
 function watchLine(x){return `- [${x.level}] ${x.item}${x.plan?' → '+x.plan:''}`;}
 function watchInNote(p,x){return !!x.item&&String(p.noteDraft.text||'').includes(watchLine(x));}
 function watchNoteToggle(i,on){const p=curP();const x=p.watch[i];if(!x)return;if(on){watchToNote(i);return;}

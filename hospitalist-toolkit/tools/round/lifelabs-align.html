@@ -1,0 +1,30 @@
+<!doctype html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LifeLabs requisition alignment (dev)</title>
+<style>body{font:13px system-ui;margin:12px}textarea{width:100%;height:30vh;font:12px monospace}iframe{width:100%;height:80vh;border:1px solid #ccc}input[type=number]{width:60px}button{margin:4px 4px 4px 0}pre{max-height:30vh;overflow:auto;background:#f3f4f6;padding:8px}</style>
+<h3>LifeLabs requisition alignment (dev helper, dummy data only)</h3>
+<p>1. Load map and PDF. 2. "Inspect" lists AcroForm fields and page sizes. 3. Edit <code>field</code> or <code>x</code>/<code>y</code> (points from the bottom left) in the map, or nudge everything with dx/dy. 4. "Proof" draws every placed entry over a 50 pt grid. 5. Save the map over <code>data/lifelabs_req_map.json</code>.</p>
+<label>Blank PDF (if not at forms/) <input type="file" id="f" accept="application/pdf"></label>
+<label>dx <input type="number" id="dx" value="0"></label> <label>dy <input type="number" id="dy" value="0"></label> <label><input type="checkbox" id="grid" checked> grid</label><br>
+<button id="ins">Inspect</button><button id="proof">Proof</button><button id="save">Download map</button>
+<pre id="out"></pre><textarea id="map" spellcheck="false"></textarea><iframe id="view" title="proof"></iframe>
+<script src="../../js/lifelabs-req.js"></script>
+<script>
+const $=id=>document.getElementById(id),say=t=>$('out').textContent=t;
+const getMap=()=>{const m=JSON.parse($('map').value);m.calibration={dx:+$('dx').value||0,dy:+$('dy').value||0};return m;};
+fetch('../../data/lifelabs_req_map.json',{cache:'no-cache'}).then(r=>r.json()).then(m=>{$('map').value=JSON.stringify(m,null,1);const c=m.calibration||{};$('dx').value=c.dx||0;$('dy').value=c.dy||0;});
+async function blank(){const f=$('f').files[0];if(f)return f.arrayBuffer();const r=await fetch('../../'+getMap().pdf,{cache:'no-cache'});if(!r.ok)throw new Error('blank PDF not found; choose it above');return r.arrayBuffer();}
+const run=fn=>async()=>{try{await fn();}catch(e){say(e.message);}};
+$('ins').onclick=run(async()=>{const r=await LLReq.inspect(await LLReq.loadLib(),await blank());
+  say(r.pages.map((p,i)=>`page ${i}: ${p.w} x ${p.h} pt`).join('\n')+`\n${r.fields.length} AcroForm field widgets\n`+r.fields.map(f=>`p${f.page} ${f.type} "${f.name}" x=${f.x} y=${f.y} w=${f.w} h=${f.h}`).join('\n'));});
+$('proof').onclick=run(async()=>{const L=await LLReq.loadLib(),m=getMap(),all=LLReq.entries(m),data={text:{},checks:[]};
+  const isCheck=k=>(m.tests||[]).some(t=>t.id===k)||/^(sex[MF]|billMsp|.*(Yes|No))$/.test(k);
+  Object.keys(all).filter(k=>LLReq.placed(all[k])).forEach(k=>{if(isCheck(k))data.checks.push(k);else data.text[k]=k;});
+  let bytes=(await LLReq.fill(L,await blank(),m,data)).bytes;
+  if($('grid').checked){const d=await L.PDFDocument.load(bytes),font=await d.embedFont(L.StandardFonts.Helvetica),c=L.rgb(.2,.5,1);
+    d.getPages().forEach(pg=>{const {width:w,height:h}=pg.getSize();for(let x=0;x<=w;x+=50){pg.drawLine({start:{x,y:0},end:{x,y:h},color:c,thickness:.3,opacity:.5});pg.drawText(String(x),{x:x+1,y:3,size:6,font,color:c});}
+      for(let y=0;y<=h;y+=50){pg.drawLine({start:{x:0,y},end:{x:w,y},color:c,thickness:.3,opacity:.5});pg.drawText(String(y),{x:1,y:y+1,size:6,font,color:c});}});bytes=await d.save();}
+  $('view').src=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));
+  say(`${data.checks.length+Object.keys(data.text).length} placed, ${Object.keys(all).filter(k=>!LLReq.placed(all[k])).length} not yet placed`);});
+$('save').onclick=run(async()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(getMap(),null,1)+'\n'],{type:'application/json'}));a.download='lifelabs_req_map.json';a.click();});
+</script>
