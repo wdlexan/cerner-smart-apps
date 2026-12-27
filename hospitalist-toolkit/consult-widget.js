@@ -21,7 +21,7 @@
   const css = `
   #cw-btn{position:fixed;right:16px;bottom:16px;z-index:99998;background:#0b6bcb;color:#fff;border:0;border-radius:22px;padding:9px 15px;font:600 13.5px system-ui,-apple-system,"Segoe UI",sans-serif;box-shadow:0 3px 10px rgba(0,0,0,.25);cursor:pointer}
   #cw-btn:hover{background:#0957a6}
-  #cw-pan{position:fixed;right:16px;bottom:62px;z-index:99999;width:min(460px,calc(100vw - 32px));max-height:calc(100vh - 90px);overflow:auto;background:#fff;color:#1f2933;border:1px solid #cfd6df;border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.25);padding:12px 14px;font:13.5px system-ui,-apple-system,"Segoe UI",sans-serif;display:none}
+  #cw-pan{position:fixed;right:16px;bottom:62px;z-index:99999;width:min(460px,calc(100vw - 32px));max-height:calc(100vh - 90px);max-height:calc(100dvh - 90px);overflow:auto;background:#fff;color:#1f2933;border:1px solid #cfd6df;border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.25);padding:12px 14px;font:13.5px system-ui,-apple-system,"Segoe UI",sans-serif;display:none}
   #cw-pan h3{margin:0 0 6px;font-size:15px} #cw-pan .row{display:flex;gap:6px;flex-wrap:wrap;margin:5px 0;align-items:center}
   #cw-pan label{font-size:12px;color:#5f6c7b;display:flex;flex-direction:column;gap:2px;flex:1;min-width:120px}
   #cw-pan input,#cw-pan select,#cw-pan textarea{font:13px system-ui,sans-serif;padding:4px 6px;border:1px solid #cfd6df;border-radius:6px;background:#fff;color:#1f2933;width:100%;box-sizing:border-box}
@@ -29,6 +29,12 @@
   #cw-pan .acts{display:flex;justify-content:space-between;align-items:center;margin-top:6px} #cw-pan .muted{color:#5f6c7b;font-size:12px}
   #cw-pan button{font:600 13px system-ui,sans-serif;border-radius:6px;padding:5px 12px;cursor:pointer;border:1px solid #0b6bcb;background:#0b6bcb;color:#fff} #cw-pan button.ghost{background:#fff;color:#0b6bcb}
   @media (prefers-color-scheme: dark){#cw-pan{background:#1a1f26;color:#e8edf2;border-color:#2b333d}#cw-pan input,#cw-pan select,#cw-pan textarea{background:#111418;color:#e8edf2;border-color:#2b333d}#cw-pan .muted,#cw-pan label{color:#9aa7b5}#cw-pan button.ghost{background:#1a1f26}}
+  @media (max-width:768px){
+    /* phones: hang from the top, below the status bar / Dynamic Island, and scroll inside */
+    #cw-pan{top:12px;top:max(12px,env(safe-area-inset-top));bottom:auto;left:8px;right:8px;margin:0 auto;width:auto;max-width:460px;box-sizing:border-box;max-height:calc(100vh - env(safe-area-inset-top) - 16px);max-height:calc(100dvh - env(safe-area-inset-top) - 16px);overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding-bottom:0}
+    #cw-pan .acts{position:sticky;bottom:0;z-index:1;flex-wrap:wrap;gap:6px;margin:6px -14px 0;padding:8px 14px;padding-bottom:max(10px,env(safe-area-inset-bottom));background:#fff;border-top:1px solid #cfd6df}
+  }
+  @media (max-width:768px) and (prefers-color-scheme: dark){#cw-pan .acts{background:#1a1f26;border-color:#2b333d}}
   @media print{#cw-btn,#cw-pan{display:none!important}}`;
 
   const words = (t) => (String(t).trim().match(/\S+/g) || []).length;
@@ -171,7 +177,7 @@
     return out;
   }
   // what the reader saw in a workbook (tab names, header row, row count): headers only, never the data rows
-  const VERSION = "20261228f";
+  const VERSION = "20261228g";
   function describeSheets(sheets) {
     return sheets.map((x) => {
       const nums = Object.keys(x.rows).map(Number).sort((a, b) => a - b), vals = (n) => Object.values(x.rows[n]);
