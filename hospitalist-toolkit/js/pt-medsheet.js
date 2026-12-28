@@ -50,22 +50,6 @@ function splitName(n){var s=String(n||''),m=s.match(new RegExp('\\s(?=\\d[\\d.,/
   if(!m)return [s,''];var head=s.slice(0,m.index),rest=s.slice(m.index+1);
   var words=rest.replace(new RegExp('\\b'+FORM+'\\b|\\b(?:mg|mcg|g|mL|units?|IU|mEq|mmol|per|puffs?|dose)\\b','gi'),' ').match(/[a-z]{3,}/i);
   return words?[s,'']:[head,rest];}
-/* a pasted 3-in-1 answer -> {o1,o2,o3}; LaTeX page breaks are dropped */
-function parseOutputs(t){var out={o1:'',o2:'',o3:''},cur='';
-  String(t||'').replace(/\\(?:pagebreak|newpage|clearpage)\b(\{\})?/g,'').split('\n').forEach(function(l){
-    var h=l.match(/^\s*(?:#{1,6}\s*)?\**\s*OUTPUT\s*([123])\b/i);if(h){cur='o'+h[1];return;}
-    if(cur&&!/^\s*-{3,}\s*$/.test(l))out[cur]+=l+'\n';});
-  return out;}
-/* "What It's For" column of the pasted Output 3 tables -> {drug key: reason}. Only this column is taken from the AI: doses stay the chart's. */
-function parseWhatFor(t,key){key=key||defKey;var map={},col=-1,o3=parseOutputs(t).o3;
-  o3.split('\n').forEach(function(l){l=l.trim();if(l.charAt(0)!=='|'){col=-1;return;}
-    var c=l.replace(/^\||\|$/g,'').split('|').map(function(x){return x.trim();});
-    var head=c.map(function(x){return x.toLowerCase().replace(/[*_’']/g,'');}).indexOf('what its for');if(head>=0){col=head;return;}
-    if(col<1||!c[col])return;
-    var name=splitName(clean(c[0].split(/<br\s*\/?>/i)[0].replace(/\*\*|__/g,'')))[0],use=clean(c[col].replace(/\*\*|__/g,''));
-    if(!name||!use||/^(?:[-—–]+|n\/?a|blank|unknown|unclear)$/i.test(use)||/ask your|confirm/i.test(use)||use.split(' ').length>6)return;
-    map[key(name)]=use;});
-  return map;}
 function row(m,note){var sig=clean(m.freq).replace(/,?\s*\bPRN\b(?!\s+[A-Za-z])/i,''),when=plain(sig);
   if(m.prn&&!/as needed/.test(when))when=(when?when+' ':'')+'as needed';
   return {name:clean(m.name),price:price(m),how:plain(m.dose)||ASK,route:route(m.route)||'',when:when||ASK,notes:note?[note]:[]};}
@@ -119,8 +103,7 @@ function build(p,o){o=o||{};var key=o.key||defKey,isHome=o.isHome||function(g){r
   if(!home.length)out.warnings.push('No home medication list is recorded.');
   if(!r)out.warnings.push('Home and inpatient lists could not be compared, so check the home medications yourself.');
   /* what it is for: the pasted AI table, else a reason written in the order itself ("PRN pain") */
-  var uses=parseWhatFor(d.aiText,key);
-  out.neu.concat(out.cont,out.ask).forEach(function(x){var why=x.when.match(/as needed for ([a-z][a-z ]{2,30}?)(?=$|[,;.(])/i);x.use=uses[key(splitName(x.name)[0])]||(why?'for '+why[1].trim():'');});
+    out.neu.concat(out.cont,out.ask).forEach(function(x){var why=x.when.match(/as needed for ([a-z][a-z ]{2,30}?)(?=$|[,;.(])/i);x.use=why?'for '+why[1].trim():'';});
   return out;}
 
 var TITLES=[['neu','New Medications to Start Taking'],['cont','Home Medications — Continue Taking'],['stop','Stop Taking the Following Home Medications']];
@@ -148,7 +131,7 @@ function html(sh,meta){meta=meta||{};
 function text(sh){return TITLES.concat([['ask','Not yet confirmed']]).map(function(t){return t[1]+':\n'+(sh[t[0]].length?sh[t[0]].map(function(x){
   return '- '+(t[0]==='stop'?x.name+' — '+x.why:[x.name+(x.price?' '+x.price:''),x.use,x.how,x.route,x.when,x.notes.filter(Boolean).join('. ')].filter(Boolean).join(' | '));}).join('\n'):'- None');}).join('\n');}
 
-var api={splitName:splitName,parseOutputs:parseOutputs,parseWhatFor:parseWhatFor,clean:clean,plain:plain,route:route,bold:bold,build:build,html:html,text:text,NOTICE:NOTICE};
+var api={splitName:splitName,clean:clean,plain:plain,route:route,bold:bold,build:build,html:html,text:text,NOTICE:NOTICE};
 root.MEDSHEET=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 if(!root.document)return;

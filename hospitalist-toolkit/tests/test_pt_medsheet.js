@@ -66,22 +66,21 @@ eq(s2.neu, []); eq(s2.decide, []); eq(s2.cont[0].how, '4 mg');
 console.log('pt-medsheet: ' + n + ' checks passed');
 // the notebook is one global scope: this feature's functions must not replace existing ones (msOpen did once)
 const page = require('fs').readFileSync(require('path').join(__dirname, '../tools/round/index.html'), 'utf8');
-for (const f of ['msOpen', 'pmlOpen', 'pmlData', 'dcSheetText']) assert.strictEqual(page.split(new RegExp('function ' + f + '\\(')).length - 1, 1, f);
+for (const f of ['msOpen', 'pmlOpen', 'pmlData']) assert.strictEqual(page.split(new RegExp('function ' + f + '\\(')).length - 1, 1, f);
 assert(page.includes('onclick="pmlOpen()"'));
 console.log('pt-medsheet: page wiring ok');
 
-// 3-in-1: parser, two-line names, amber flags and the prompt
-const ans = `# OUTPUT 1: Formal\nx\n\\pagebreak\n---\n# OUTPUT 2: Patient\ny\n---\n## OUTPUT 3: Meds\n| Medication | What It's For | How Much |\n|---|---|---|\n| **alphadrug**<br>5 mg tab | for heart protection | 5 mg |\n| betadrug | | 10 mg |\n| gammadrug | Ask your doctor to confirm | 1 |`;
-const o = M.parseOutputs(ans);
-assert(o.o1.trim() === 'x' && o.o2.trim() === 'y' && !/pagebreak|---\n#/.test(o.o1));
-assert.deepStrictEqual(M.parseWhatFor(ans, x => x.toLowerCase()), { alphadrug: 'for heart protection' });
+// two-line names, amber flags and the combined prompt
 assert.deepStrictEqual(M.splitName('Mint-Furosemide 20 mg oral tab'), ['Mint-Furosemide', '20 mg oral tab']);
 assert.deepStrictEqual(M.splitName('sennosides 8.6 mg-docusate 50 mg tab'), ['sennosides 8.6 mg-docusate 50 mg tab', '']);
 assert.deepStrictEqual(M.splitName('vitamin B12'), ['vitamin B12', '']);
-const r = M.build({ admission: { meds: [med('alphadrug 5 mg tab', '5 mg', 'daily'), med('painodrug', '500 mg', 'q6h PRN pain', { prn: true })] }, discharge: { aiText: ans }, abx: [] }, {});
-assert.deepStrictEqual(r.cont.map(x => x.use), ['for heart protection', 'for pain']);
+const r = M.build({ admission: { meds: [med('alphadrug 5 mg tab', '5 mg', 'daily'), med('painodrug', '500 mg', 'q6h PRN pain', { prn: true })] }, discharge: {}, abx: [] }, {});
+assert.deepStrictEqual(r.cont.map(x => x.use), ['', 'for pain']);
 assert.strictEqual(M.plain('AM & SUPPER'), 'in the morning and at supper');
 const page3 = M.html(sh, {});
 for (const t of ['>START<', '>CONTINUE<', '>STOP<', 'What it’s for', 'Additional instructions', 'class="ms-amber"']) assert(page3.includes(t), t);
-for (const t of ['Flagged Chart & Medication Discrepancies', 'Medication | What It\'s For | How Much | How | When | Additional Instructions', "'3-in-1'", 'Print / Save as PDF']) assert(page.includes(t), t);
-console.log('pt-medsheet: 3-in-1 checks passed');
+for (const t of ['Flagged Chart & Medication Discrepancies', "'2-in-1'", '>Discharge 2-in-1<', 'Produce BOTH outputs', 'Print / Save as PDF']) assert(page.includes(t), t);
+const prompt = page.slice(page.indexOf('const DC_ROLE_MD='), page.indexOf('/* ---- Handover tab: Import Prior Handover'));
+assert(!/3-in-1|OUTPUT 3|all THREE|DC_RULES_MEDS/i.test(prompt));
+assert(!/3-in-1|OUTPUT 3/i.test(page));
+console.log('pt-medsheet: 2-in-1 checks passed');
