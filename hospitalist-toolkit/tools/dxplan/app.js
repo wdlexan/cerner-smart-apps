@@ -6,6 +6,7 @@
   var $ = function (s) { return document.querySelector(s); };
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); };
   var base = [], list = [], edit = null, chart = null, loadError = "", openState = {}, ctx = null;
+  var whyEdit = null, whySeen = {};   // the one rationale being typed; kept here so a redraw does not lose it
 
   var params = new URLSearchParams(location.search), pin = params.get("pid"), curAtLoad = null, lastPid = null;
   function store() { try { return JSON.parse(localStorage.getItem(NB_KEY) || "null"); } catch (e) { return null; } }
@@ -49,8 +50,35 @@
   function box(g, kind, item) {
     var p = ctx.patient, st = p ? DP.itemState(p, g, kind, item) : "";
     var beta = kind === "therapy" && ctx.allergy.hits.length && DP.betaDrug(item) ? ' <span class="tag beta">beta-lactam</span>' : "";
-    return '<li><label><input type="checkbox" data-g="' + esc(g.id) + '" data-kind="' + kind + '" data-item="' + esc(item) + '"' + (st ? " checked" : "") + (!p || st === "listed" ? " disabled" : "") + "> <span>" + esc(item) + beta +
-      (st === "listed" ? ' <span class="tag">already in notebook</span>' : "") + "</span></label></li>";
+    return '<li class="order"><label><input type="checkbox" data-g="' + esc(g.id) + '" data-kind="' + kind + '" data-item="' + esc(item) + '"' + (st ? " checked" : "") + (!p || st === "listed" ? " disabled" : "") + "> <span>" + esc(item) + beta +
+      (st === "listed" ? ' <span class="tag">already in notebook</span>' : "") + "</span></label>" + why(g, item) + "</li>";
+  }
+  /* reference only, beside the checkbox and outside its label. Copy, ticks and prompts use the order label (data-item), never this text. */
+  function why(g, item) {
+    var key = g.id + "\n" + item, n = whySeen[key] = (whySeen[key] || 0) + 1, text = CU.rationale(g.id, item);   // n: the same order can be on a card twice
+    var at = ' data-g="' + esc(g.id) + '" data-order="' + esc(item) + '" data-n="' + n + '"';
+    if (whyEdit && whyEdit.key === key && whyEdit.n === n) {
+      return '<span class="rat editingWhy" data-export="false"><input type="text" class="whyText" value="' + esc(whyEdit.text) + '" aria-label="Why: ' + esc(item) + '" placeholder="Why (no patient details)">' +
+        '<button type="button" class="mini" data-why="save">Save</button><button type="button" class="mini" data-why="cancel">Cancel</button></span>';
+    }
+    return text ? '<span class="rat" data-export="false">\u2014 ' + esc(text) + ' <button type="button" class="whyBtn" data-why="open"' + at + ' title="Edit why" aria-label="Edit why">\u270e</button></span>'
+      : '<span class="rat" data-export="false"><button type="button" class="whyBtn" data-why="open"' + at + ">+ Why</button></span>";
+  }
+  function saveWhy() {
+    if (!whyEdit) return true;
+    var i = whyEdit.key.indexOf("\n");
+    if (!CU.setRationale(whyEdit.key.slice(0, i), whyEdit.key.slice(i + 1), whyEdit.text)) { $("#notice").textContent = "Could not save the why: browser storage is full or blocked."; return false; }
+    whyEdit = null; return true;
+  }
+  function whyAction(b) {
+    var act = b.getAttribute("data-why");
+    if (act === "cancel") { whyEdit = null; render(); return; }
+    if (!saveWhy()) return;   // opening another one saves the one being typed
+    if (act === "open") {
+      var id = b.getAttribute("data-g"), item = b.getAttribute("data-order");
+      whyEdit = { key: id + "\n" + item, n: +b.getAttribute("data-n"), text: CU.rationale(id, item), fresh: true };
+    }
+    render();
   }
   function boxes(g, kind, items, tests) { return '<ul class="pick">' + (items || []).map(function (x) { return box(g, tests && tests.indexOf(x) >= 0 ? "test" : kind, x); }).join("") + "</ul>"; }
   function testSec(g, key, title) {
@@ -133,7 +161,8 @@
   function startEdit(id) {
     var g = byGuide(id); if (!g) return;
     var d = JSON.parse(JSON.stringify(g.doc || CU.toDoc(g)));
-    edit = { id: id, draft: d, keywords: (g.keywords || []).join(", "), dirty: false, drawn: false };
+    whyEdit = null;
+    edit = { id: id, renames: {}, draft: d, keywords: (g.keywords || []).join(", "), dirty: false, drawn: false };
     render();
   }
   function stopEdit() { edit = null; render(); }
@@ -153,6 +182,7 @@
       var original = base.filter(function (x) { return x.id === g.id; })[0];
       var ok = g.custom ? !!CU.saveCustom(g.id, d, edit.keywords) : CU.saveOverride(original, d);
       if (!ok) { redraw(); $("#notice").textContent = "Could not save: browser storage is full or blocked. Your changes are still on screen."; return; }
+      CU.followRenames(g.id, edit.renames);
       stopEdit(); return;
     }
     if (act === "up") move(s[key], j, -1);
@@ -177,7 +207,12 @@
     else if (f === "planNote") edit.draft.note = el.value;
     else if (f === "stitle") { s.title = el.value; el.closest("details").querySelector("summary").textContent = el.value || "Section"; }
     else if (f === "snote") s.note = el.value;
-    else if (f === "item") s[el.getAttribute("data-l")][+el.getAttribute("data-i")] = el.value;
+    else if (f === "item") {
+      var a = s[el.getAttribute("data-l")], i = +el.getAttribute("data-i"), old = a[i];
+      edit.renames[el.value] = Object.prototype.hasOwnProperty.call(edit.renames, old) ? edit.renames[old] : old;
+      delete edit.renames[old];
+      a[i] = el.value;
+    }
     edit.dirty = true; return true;
   }
 
@@ -313,8 +348,8 @@
     var r = new FileReader();
     r.onload = function () {
       $("#mFile").value = "";
-      var data = CU.readImport(String(r.result)), no = data ? Object.keys(data.overrides).length : 0, nc = data ? data.custom.length : 0;
-      if (!data || !(no + nc)) { say("That file holds no Dx Plan backup."); return; }
+      var data = CU.readImport(String(r.result)), no = data ? Object.keys(data.overrides).length : 0, nc = data ? data.custom.length : 0, nw = data ? Object.keys(data.rationale || {}).length : 0;
+      if (!data || !(no + nc + nw)) { say("That file holds no Dx Plan backup."); return; }
       if (!confirm("Import " + nc + " pasted plan(s) and " + no + " edited guideline(s)? A plan already here with the same id is replaced.")) return;
       say(CU.applyImport(data) ? "Imported " + nc + " pasted plan(s) and " + no + " edited guideline(s)." : "Could not save: browser storage is full or blocked.");
       render();
@@ -388,11 +423,16 @@
       else { var old = cards.querySelectorAll(".chk"), tmp = document.createElement("div"); tmp.innerHTML = banners(byGuide(edit.id)); [].forEach.call(tmp.children, function (n, i) { if (old[i]) old[i].replaceWith(n); }); }
       return;
     }
+    var typing = $("#cards .whyText"), focused = typing && document.activeElement === typing, caret = focused ? typing.selectionStart : null;
+    whySeen = {};
     var html = shown.map(function (g, i) { return card(g, byId[g.id], q ? i === 0 : true); }).join("");
     if (on && !shown.length && q.length >= 3) html = emptyState(q);
     else if (on && !shown.length && q) html = '<div class="empty">No local guideline matched \'' + esc(q) + "'.</div><button type=\"button\" class=\"act\" data-oe=\"\">Copy De-Identified Prompt for OpenEvidence</button>" + alsoIn(q);
     else if (!shown.length && on && list.length) html = '<div class="empty">No active diagnosis matched a local guideline. Search or pick a condition above.</div>';
     $("#cards").innerHTML = html;
+    var input = $("#cards .whyText");
+    if (input && (focused || whyEdit.fresh)) { input.focus(); if (caret != null) input.setSelectionRange(caret, caret); }
+    if (whyEdit) whyEdit.fresh = false;
   }
 
   function copy(text) {
@@ -410,6 +450,7 @@
   document.addEventListener("click", function (e) {
     var b = e.target.closest && e.target.closest("button"); if (!b) return;
     if (b.getAttribute("data-add")) { modal().hidden = false; $("#mTitle").focus(); return; }
+    if (b.getAttribute("data-why")) { whyAction(b); return; }
     if (b.getAttribute("data-m")) { modalAction(b); return; }
     if (b.getAttribute("data-gen")) { genAction(b); return; }
     if (b.getAttribute("data-edit")) { e.preventDefault(); startEdit(b.getAttribute("data-edit")); return; }   // the button sits in the card's <summary>
@@ -423,8 +464,11 @@
     if (id) { var gc = find(id); copy((gc.doc ? CU : DP).planText(gc, on ? { allergy: ctx.allergy, renal: ctx.renal } : null)); }
     else if (oe !== null) copy(DP.oePrompt({ term: oe ? find(oe).name : $("#q").value, meta: ctx.meta, age: on ? ctx.who.age : null, eGFR: on ? ctx.renal.value : null, betaLactam: on && ctx.allergy.hits.length > 0 }));
   });
-  document.addEventListener("input", function (e) { if (e.target.closest && e.target.closest("#cards")) editInput(e.target); });
+  document.addEventListener("input", function (e) { if (e.target.classList && e.target.classList.contains("whyText")) { if (whyEdit) whyEdit.text = e.target.value; return; } if (e.target.closest && e.target.closest("#cards")) editInput(e.target); });
   document.addEventListener("keydown", function (e) {
+    if (whyEdit && e.target.classList && e.target.classList.contains("whyText") && (e.key === "Enter" || e.key === "Escape")) {
+      e.preventDefault(); if (e.key === "Escape") whyEdit = null; else if (!saveWhy()) return; render(); return;
+    }
     if (e.key === "Escape") [].forEach.call(document.querySelectorAll(".overlay"), function (m) { m.hidden = true; });
     if (e.key === "Enter" && edit && e.target.getAttribute && e.target.getAttribute("data-new")) { e.preventDefault(); var b = e.target.parentNode.querySelector("[data-ed=add]"); if (b) editAction(b); }
   });

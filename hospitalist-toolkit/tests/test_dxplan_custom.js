@@ -79,4 +79,22 @@ const im = CU.merge(G).filter((x) => x.custom);
 assert(im.length === 1 && im[0].ai && im[0].doc.sections.length === 4 && CU.planText(im[0], null).includes("not verified"));
 const { dxplan_sections, ...plain } = out;
 assert(CU.readImport(JSON.stringify([plain])).custom[0].doc.sections.length > 3);
+/* ---------- rationale ("why"): stored beside the items, backed up, never in an exported text ---------- */
+{
+  const cap = CU.merge(G).find((x) => x.id === "cap"), label = DP.options(cap.doc ? cap.doc.sections[0] : cap.severity_branches[0], cap.doc ? "items" : "first_line_options")[0] || cap.doc.sections[0].items[0];
+  const WHY = "ZZWHY r/o GB wall thickening";
+  assert(CU.setRationale("cap", label, "  " + WHY + " ") && CU.rationale("cap", label) === WHY && CU.rationale("cap", "other order") === "" && CU.rationale("uti", label) === "");
+  const merged = CU.merge(G).find((x) => x.id === "cap");
+  const p = { id: "w", admitDate: "2026-12-28", admission: { problems: [{ text: "CAP", status: "Active", plan: "" }] } };
+  ["therapy", "test"].forEach((kind, i) => DP.setItem(p, { g: merged, kind, item: i ? "U/S abd" : label, on: true }, "2026-12-28"));
+  CU.setRationale("cap", "U/S abd", WHY);
+  const texts = [JSON.stringify(p), JSON.stringify(merged), DP.planText(merged, null), CU.planText(Object.assign({}, merged, { doc: CU.toDoc(merged) }), null), DP.oePrompt({ term: merged.name, meta: {} }), CU.geminiPrompt(merged.name), JSON.stringify(CU.toGuideline(CU.toDoc(merged), [], false))];
+  assert(texts.every((t) => !t.includes("ZZWHY")), "rationale stays out of notes, tasks, copy and prompts");
+  CU.followRenames("cap", { "U/S abdomen": "U/S abd" });
+  assert(CU.rationale("cap", "U/S abdomen") === WHY && CU.rationale("cap", "U/S abd") === WHY);
+  const backup = CU.exportJson();
+  assert(CU.setRationale("cap", label, "") && CU.rationale("cap", label) === "");
+  assert(CU.applyImport(CU.readImport(backup)) && CU.rationale("cap", label) === WHY);
+  assert(CU.applyImport(CU.readImport('{"app":"dxplan","overrides":{},"custom":[]}')) && CU.rationale("cap", label) === WHY, "a backup without rationales still imports");
+}
 console.log("ok: dx plan custom plans and edits");
