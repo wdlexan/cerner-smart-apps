@@ -415,7 +415,7 @@
      If the structured list is missing or empty (for example an older cached guidelines.json), the older text field is used instead. */
   function parts(s) { return String(s || "").split(/[;\n]+/).map(function (x) { return x.trim(); }).filter(function (x) { return x && !/^not applicable\.?$/i.test(x); }); }
   function options(from, key) {
-    var a = [].concat((from && from[key]) || []).map(function (x) { return x && typeof x === "object" ? x.text : x; }).filter(function (x) { return typeof x === "string" && x.trim(); });
+    var a = [].concat((from && from[key]) || []).map(function (x) { var t = x && typeof x === "object" ? x.text : x; return typeof t === "string" ? t.split(/\s*\|\|\s*why\s*:/i)[0] : t; }).filter(function (x) { return typeof x === "string" && x.trim(); });
     if (a.length) return a;
     if (key === "first_line_options") return parts(from && from.first_line);
     if (key === "workup_immediate") return [].concat((from && from.workup) || []);

@@ -116,4 +116,21 @@ assert(CU.readImport(JSON.stringify([plain])).custom[0].doc.sections.length > 3)
   assert(CU.backup() === null && CU.restore(file, true) && CU.rationale(id, "with") === "because");
   CU.setRationale(id, "with", "local"); assert(!CU.restore(file, true) && CU.rationale(id, "with") === "local");
 }
+/* "[ ] order || Why: rationale" in pasted text, and whys inside a built-in guideline's JSON */
+{
+  const d = CU.parse("Plan:\n[ ] Lipase || Why: confirm diagnosis\n- CT abd || why:\n- [ ] Fluids", "P");
+  assert.deepStrictEqual(d.sections[0].items, [{ text: "Lipase", why: "confirm diagnosis" }, "CT abd", "Fluids"]);
+  const id = CU.saveCustom("", d, "p");
+  assert(CU.custom().find((c) => c.id === id).doc.sections[0].items.join() === "Lipase,CT abd,Fluids" && CU.rationale(id, "Lipase") === "confirm diagnosis");
+  const out = CU.toGuideline(d, ["p"], true);
+  assert(out.workup.concat(out.severity_branches.map((b) => b.first_line)).join().indexOf("Why") < 0 && CU.readImport(JSON.stringify(out)).rationale[CU.readImport(JSON.stringify(out)).custom[0].id].Lipase === "confirm diagnosis");
+  const base = { id: "zz", name: "ZZ", source: "s", severity_branches: [{ label: "x", first_line_options: [{ text: "Drug A", why: "first" }] }], monitoring: ["Weights || Why: volume"], discharge_criteria: [] };
+  const g = CU.merge([base]).find((x) => x.id === "zz");
+  assert(g.monitoring[0] === "Weights" && DP.options(g.severity_branches[0], "first_line_options")[0] === "Drug A" && CU.rationale("zz", "Drug A") === "first" && CU.rationale("zz", "Weights") === "volume");
+  assert(!DP.planText(g, null).includes("Why") && !DP.planText(g, null).includes("||"));
+  CU.setRationale("zz", "Drug A", ""); assert(CU.rationale("zz", "Drug A") === "", "a built-in why can be cleared");
+  const p = { id: "w2", admitDate: "2026-12-28", admission: { problems: [{ text: "ZZ", status: "Active", plan: "" }] } };
+  DP.setItem(p, { g: g, kind: "test", item: "Weights", on: true }, "2026-12-28");
+  assert(!/volume|Why/.test(JSON.stringify(p)), "ticks carry the text only");
+}
 console.log("ok: dx plan custom plans and edits");

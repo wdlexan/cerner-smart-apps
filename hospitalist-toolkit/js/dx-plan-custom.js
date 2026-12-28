@@ -15,11 +15,17 @@
   var line = function (s) { return str(s).replace(/\s+/g, " ").trim(); };
   var block = function (s) { return str(s).replace(/\r/g, "").trim(); };
   var okId = function (s) { return typeof s === "string" && /^[A-Za-z0-9_-]{1,80}$/.test(s) && !(s in {}); };
-  var itemText = function (x) { return x && typeof x === "object" ? x.text : x; };
+  /* one item, "order" or "order || Why: rationale" or { text, why } -> { text, why } */
+  var WHY = /\s*\|\|\s*why\s*:\s*/i;
+  function split(x) {
+    var o = x && typeof x === "object", p = str(o ? x.text : x).split(WHY);
+    return { text: line(p[0]), why: line(o && line(x.why) ? x.why : p.slice(1).join(" ")) };
+  }
+  var itemText = function (x) { return split(x).text; };
   var lines = function (a) { return (Array.isArray(a) ? a : []).map(itemText).map(line).filter(Boolean); };
   /* { label: why } from the { text, why } items of a doc (or of a guidelines.json entry) */
   function whysIn(doc) {
-    var out = {}, take = function (a) { (Array.isArray(a) ? a : []).forEach(function (x) { if (x && typeof x === "object" && line(x.text) && line(x.why)) out[line(x.text)] = line(x.why); }); };
+    var out = {}, take = function (a) { (Array.isArray(a) ? a : []).forEach(function (x) { var p = split(x); if (p.text && p.why) out[p.text] = p.why; }); };
     ((doc && Array.isArray(doc.sections) && doc.sections) || []).forEach(function (s) { if (s) { take(s.items); take(s.safe); } });
     return out;
   }
@@ -59,7 +65,7 @@
     }
     rows.forEach(function (row, i) {
       var b = BULLET.exec(row);
-      if (b) { if (!cur) open("Plan"); var item = line(b[1].replace(/^\[\s?[xX]?\]\s*/, "").replace(/\*\*/g, "")); if (item) cur.items.push(item); return; }
+      if (b) { if (!cur) open("Plan"); var item = split(b[1].replace(/^\[\s?[xX]?\]\s*/, "").replace(/\*\*/g, "")); if (item.text) cur.items.push(item.why ? item : item.text); return; }
       if (/:\**$/.test(row) || /^#+\s/.test(row) || NUMBERED.test(row)) { open(row); return; }
       if (cur) { cur.note += (cur.note ? "\n" : "") + row; return; }
       if (!preamble.length && doc.title && DP.norm(row) === DP.norm(doc.title)) return;   // the title pasted again as the first line
@@ -121,7 +127,8 @@
       else if (s.items.length) g.severity_branches.push({ label: t, first_line: s.items.join("; "), allergy_alternatives: s.safe.join("; ") || "Not specified in this draft.",
         duration: s.note.replace(/^duration\s*:\s*/i, "") || "Not specified in this draft.", first_line_options: s.items.slice(), allergy_safe_options: s.safe.length ? s.safe.slice() : undefined });
     });
-    g.dxplan_sections = { note: d.note, sections: d.sections };
+    var why = whysIn(doc), put = function (x) { return why[x] ? { text: x, why: why[x] } : x; };
+    g.dxplan_sections = { note: d.note, sections: d.sections.map(function (s) { return Object.assign({}, s, { items: s.items.map(put), safe: s.safe.map(put) }); }) };
     return g;
   }
   /* a guidelines.json entry (or a file holding a list of them) -> pasted-plan records */
@@ -159,10 +166,25 @@
   var overrides = function () { absorb(); return cleanOverrides(read(OKEY)); };
   var custom = function () { absorb(); return cleanCustom(read(CKEY)); };
 
+  /* a guidelines.json entry whose lines carry a why -> the same entry with plain lines; its whys are the defaults shown until edited here */
+  var defaults = {};
+  var LISTS = ["workup", "workup_immediate", "follow_up_tests", "monitoring", "discharge_criteria"], BRANCH = ["first_line_options", "allergy_safe_options"];
+  function plainGuide(g) {
+    var found = {}, strip = function (from, key) {
+      var a = from[key]; if (!Array.isArray(a)) return;
+      from[key] = a.map(function (x) { var p = split(x); if (p.text && p.why) found[p.text] = p.why; return p.text; }).filter(Boolean);
+    };
+    var c = JSON.parse(JSON.stringify(g));
+    LISTS.forEach(function (k) { strip(c, k); });
+    (c.severity_branches || []).forEach(function (b) { BRANCH.forEach(function (k) { strip(b, k); }); });
+    (c.sections || []).forEach(function (s) { strip(s, "items"); strip(s, "safe"); });
+    return { g: Object.keys(found).length ? c : g, whys: found };
+  }
   /* built-ins with local edits applied, then the pasted plans: what the cards, search and count use */
   function merge(base) {
     var o = overrides();
-    return (base || []).map(function (g) {
+    return (base || []).map(function (entry) {
+      var plain = plainGuide(entry), g = plain.g; defaults[g.id] = plain.whys;
       var d = o[g.id]; if (!d) return g.sections ? Object.assign({}, g, { doc: toDoc(g) }) : g;
       var aliases = (g.aliases || []).slice(); if (aliases.indexOf(g.name) < 0) aliases.push(g.name);
       return Object.assign({}, g, { name: d.title, aliases: aliases, doc: d, edited: true });
@@ -196,16 +218,16 @@
     var out = {};
     Object.keys(w && typeof w === "object" && !Array.isArray(w) ? w : {}).forEach(function (id) {
       var m = w[id]; if (!okId(id) || !m || typeof m !== "object") return;
-      Object.keys(m).forEach(function (k) { var label = line(k), why = line(m[k]); if (label && why && !(label in {})) (out[id] = out[id] || {})[label] = why; });
+      Object.keys(m).forEach(function (k) { var label = line(k), why = line(m[k]); if (label && typeof m[k] === "string" && !(label in {})) (out[id] = out[id] || {})[label] = why; });
     });
     return out;
   }
   var rationales = function () { absorb(); return cleanWhys(read(WKEY)); };
-  function rationale(id, label) { var m = rationales()[id], k = line(label); return m && has(m, k) ? m[k] : ""; }
+  function rationale(id, label) { var m = rationales()[id], d = defaults[id], k = line(label); return m && has(m, k) ? m[k] : d && has(d, k) ? d[k] : ""; }
   function setRationale(id, label, text) {   // empty text removes it
     var w = rationales(), k = line(label), why = line(text);
     if (!okId(id) || !k || k in {}) return false;
-    if (why) (w[id] = w[id] || {})[k] = why;
+    if (why || (defaults[id] && has(defaults[id], k))) (w[id] = w[id] || {})[k] = why;   // "" hides a built-in why
     else if (w[id]) { delete w[id][k]; if (!Object.keys(w[id]).length) delete w[id]; }
     return write(WKEY, w);
   }
@@ -217,7 +239,11 @@
     var found = {}, note = function (id, doc) { var w = whysIn(doc); if (Object.keys(w).length) found[id] = w; };
     if (d.app !== "dxplan") {
       var one = fromGuidelines(d); if (!one.length) return null;
-      [].concat(d).forEach(function (g) { if (g && line(g.name)) note("custom-" + slug(line(g.id) || g.name), g.dxplan_sections || g); });
+      [].concat(d).forEach(function (g) {
+        if (!g || !line(g.name)) return;
+        var id = "custom-" + slug(line(g.id) || g.name), w = Object.assign(plainGuide(g).whys, whysIn(g.dxplan_sections));
+        if (Object.keys(w).length) found[id] = w;
+      });
       var res = { overrides: {}, custom: one }; if (Object.keys(found).length) res.rationale = found; return res;
     }
     Object.keys(d.overrides || {}).forEach(function (id) { note(id, d.overrides[id]); });
@@ -268,7 +294,7 @@
     return out.join("\n");
   }
 
-  var api = { OKEY: OKEY, CKEY: CKEY, WKEY: WKEY, rationales: rationales, rationale: rationale, setRationale: setRationale, cleanDoc: cleanDoc, toDoc: toDoc, sameDoc: sameDoc, parse: parse, keywords: keywords, overrides: overrides, custom: custom, merge: merge,
+  var api = { split: split, OKEY: OKEY, CKEY: CKEY, WKEY: WKEY, rationales: rationales, rationale: rationale, setRationale: setRationale, cleanDoc: cleanDoc, toDoc: toDoc, sameDoc: sameDoc, parse: parse, keywords: keywords, overrides: overrides, custom: custom, merge: merge,
     safeTerm: safeTerm, geminiPrompt: geminiPrompt, parseGemini: parseGemini, slug: slug, toGuideline: toGuideline, saveOverride: saveOverride, resetOverride: resetOverride, saveCustom: saveCustom, removeCustom: removeCustom, exportJson: exportJson, backup: backup, restore: restore, readImport: readImport, applyImport: applyImport, renalLines: renalLines, planText: planText };
   root.DxPlanCustom = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

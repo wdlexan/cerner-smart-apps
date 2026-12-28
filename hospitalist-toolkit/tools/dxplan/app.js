@@ -135,7 +135,7 @@
   /* ---------- edit mode: the draft lives in memory until Save Changes ---------- */
   function ta(cls, attrs, value, label) { return '<textarea class="' + cls + '" rows="' + Math.max(1, Math.ceil(String(value).length / 70), String(value).split("\n").length) + '" aria-label="' + esc(label) + '" ' + attrs + ">" + esc(value) + "</textarea>"; }
   function tool(act, attrs, text, label, off) { return '<button type="button" class="mini" data-ed="' + act + '" ' + attrs + ' title="' + label + '" aria-label="' + label + '"' + (off ? " disabled" : "") + ">" + text + "</button>"; }
-  var WHY_HINT = "Why (optional, no patient details)";
+  var WHY_HINT = "Why / Rationale (optional, no patient details)";
   function editList(s, i, key) {
     var a = s[key], at = 'data-s="' + i + '" data-l="' + key + '"';
     return '<ul class="editList">' + a.map(function (x, j) {
@@ -195,6 +195,8 @@
         var n = +x.getAttribute("data-s"), k = x.getAttribute("data-new"), w = newBox("data-newwhy", k, n);
         if (x.value.trim()) { d.sections[n][k].push(x.value.trim()); d.sections[n][k + "Why"].push(w.value.trim()); x.value = w.value = ""; }
       });
+      // "order || Why: x" typed into an order box moves to its why box (a why already typed there wins)
+      d.sections.forEach(function (s) { ["items", "safe"].forEach(function (k) { s[k].forEach(function (x, j) { var p = CU.split(x); s[k][j] = p.text; if (!s[k + "Why"][j]) s[k + "Why"][j] = p.why; }); }); });
       d.updated = localToday();
       var original = base.filter(function (x) { return x.id === g.id; })[0];
       var ok = g.custom ? !!CU.saveCustom(g.id, d, edit.keywords) : CU.saveOverride(original, d);
@@ -311,7 +313,7 @@
       '<label class="fld">Title<input type="text" id="mTitle" autocomplete="off"></label>' +
       '<label class="fld">Keywords / aliases (optional, comma separated)<input type="text" id="mKeys" autocomplete="off" placeholder="e.g. cirrhosis, hepatic encephalopathy"></label>' +
       '<label class="fld">Plan text<textarea id="mText" rows="12" placeholder="1. Ascites\n- Diagnostic paracentesis\n- Sodium restriction\n\nMonitoring:\n- Daily weights"></textarea></label>' +
-      '<div class="src">A line ending in ":" or a numbered heading starts a section. Lines starting with - * or &#8226; become checkboxes. Other lines become notes. Saved in this browser only: do not paste patient identifiers.</div>' +
+      '<div class="src">A line ending in ":" or a numbered heading starts a section. Lines starting with - * &#8226; or [ ] become checkboxes; add "|| Why: reason" to a line for a rationale. Other lines become notes. Saved in this browser only: do not paste patient identifiers.</div>' +
       '<div class="actions"><button type="button" data-m="preview">Parse &amp; Preview</button><button type="button" class="act" data-m="save">Save Plan</button><button type="button" data-m="close">Cancel</button></div>' +
       '<div id="mMsg" class="meta" role="status"></div><div id="mPreview"></div>' +
       '<div class="actions backup"><span class="src">Backup of edits and pasted plans:</span><button type="button" data-m="export">Export JSON</button><button type="button" data-m="import">Import JSON</button><input type="file" id="mFile" accept=".json,application/json" hidden></div></div>';
@@ -332,7 +334,7 @@
   function previewHtml(d) {
     return note(d.note) + d.sections.map(function (s) {
       return '<details class="s" open><summary>' + esc(s.title) + (s.type === "test" ? ' <span class="tag">tests: also go to Tests to review</span>' : "") + "</summary>" + note(s.note) +
-        '<ul class="pick">' + s.items.map(function (x) { return '<li><label><input type="checkbox" disabled> <span>' + esc(x) + "</span></label></li>"; }).join("") + "</ul></details>";
+        '<ul class="pick">' + s.items.map(function (x) { var p = CU.split(x); return '<li class="order"><label><input type="checkbox" disabled> <span>' + esc(p.text) + "</span></label>" + (p.why ? '<span class="rat">\u2014 ' + esc(p.why) + "</span>" : "") + "</li>"; }).join("") + "</ul></details>";
     }).join("");
   }
   function preview(d) { say(countText(d)); $("#mPreview").innerHTML = previewHtml(d); }
