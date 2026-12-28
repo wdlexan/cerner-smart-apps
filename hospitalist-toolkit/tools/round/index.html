@@ -103,6 +103,10 @@ summary::before{content:"▸ ";display:inline-block;transition:transform .15s}
 details[open]>summary::before{transform:rotate(90deg)}
 .db{padding:2px 12px 12px}
 /* Discharge tab: cards flow into 2 columns (Discharge criteria + Barriers to Discharge first); banners / pills span both; 1 column under 900px */
+.dcsub{display:inline-flex;gap:2px;padding:3px;margin:0 0 8px;border:1px solid var(--line,#d6dbe3);border-radius:999px;background:var(--card,#fff)}.dcsub button{border:0;border-radius:999px;padding:4px 16px;font-weight:600;background:transparent}.dcsub button.on{background:var(--acc);color:#fff}
+.dcs textarea{width:100%;box-sizing:border-box;font-family:ui-monospace,Consolas,monospace;font-size:13px}.dcs summary{cursor:pointer}.dcs .actions{margin-top:6px;flex-wrap:wrap}
+#dcPrint{display:none}
+@media print{body.dcprint>*:not(#dcPrint){display:none!important}body.dcprint{background:#fff}body.dcprint #dcPrint{display:block;color:#000;font:14pt/1.5 Arial,Helvetica,sans-serif}#dcPrint h1{font-size:20pt;margin:0 0 4px}#dcPrint h2{font-size:16pt;margin:14px 0 4px;break-after:avoid}#dcPrint .hd{border-bottom:2px solid #000;padding-bottom:6px;margin-bottom:10px}#dcPrint ul{margin:4px 0;padding-left:22px}#dcPrint p{margin:4px 0}#dcPrint .pre{white-space:pre-wrap}}
 .discharge-cards-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
 .discharge-cards-grid>*{min-width:0;width:100%;box-sizing:border-box;margin:0;overflow-wrap:anywhere}
 .discharge-cards-grid>.dcfull{grid-column:1/-1;order:-2}.discharge-cards-grid>.dc-crit,.discharge-cards-grid>.dc-barr{order:-1}
@@ -491,8 +495,8 @@ table.plist .plprint .plx>div:last-child{font-size:11px;line-height:1.15} /* Tes
   <div id="hoDc" class="no-print" style="display:none;gap:10px;align-items:center;margin:4px 0"></div>
   <textarea id="mtext"></textarea>
   <div id="ccBox" class="no-print" style="display:none"></div>
-  <div class="mbtns"><button class="pri" onclick="copyOut(false)">Copy</button><button id="hoCopy" type="button" style="display:none" onclick="hoCopySummary()">Copy summary</button><button onclick="copyOut(true)">Copy as AI prompt</button><button onclick="openGemini()" title="Copies the AI prompt and opens Gemini in a new tab — press Ctrl+V there, then Enter">Open in Gemini ↗</button><button onclick="window.print()">Print</button><span id="mmsg" class="mut"></span></div>
-  <p class="warn">You can edit the text above before copying. "Copy as AI prompt" adds rewrite instructions. Paste it only into an AI tool Island Health has approved for patient data, or use made-up patients.</p>
+  <div class="mbtns"><button class="pri" onclick="copyOut(false)">Copy</button><button id="hoCopy" type="button" style="display:none" onclick="hoCopySummary()">Copy summary</button><button id="aiBtn" onclick="copyOut(true)">Copy as AI prompt</button><button onclick="openGemini()" title="Copies the AI prompt and opens Gemini in a new tab — press Ctrl+V there, then Enter">Open in Gemini ↗</button><button onclick="window.print()">Print</button><span id="mmsg" class="mut"></span></div>
+  <p class="warn">You can edit the text above before copying. "<span id="aiBtnName">Copy as AI prompt</span>" adds rewrite instructions. Paste it only into an AI tool Island Health has approved for patient data, or use made-up patients.</p>
 </div></div>
 
 <script>
@@ -4469,22 +4473,69 @@ function dischargeText(p){const d=p.discharge,b=p.basics,dc=d.edd||todayStr(),o=
 
 /* ============ modal ============ */
 function openModal(title,text,aiPrefix){{{const hb=document.getElementById('hoFmt'),hc=document.getElementById('hoCopy'),hd=document.getElementById('hoDc');if(hd)hd.style.display='none';if(hb)hb.style.display='none';if(hc)hc.style.display='none';}const cb=document.getElementById('ccBox');if(cb){cb.innerHTML='';cb.style.display='none';}}document.getElementById('mtitle').textContent=title;document.getElementById('mtext').value=text;modalAI=aiPrefix;document.getElementById('mmsg').textContent='';
-  document.querySelector('.mbtns button:nth-child(2)').style.display=aiPrefix?'':'none';document.querySelector('.mbtns button:nth-child(3)').style.display=aiPrefix?'':'none';document.getElementById('modal').classList.remove('hidden');}
+  document.querySelector('.mbtns button:nth-child(2)').style.display=aiPrefix?'':'none';document.querySelector('.mbtns button:nth-child(3)').style.display=aiPrefix?'':'none';aiBtnLabel();document.getElementById('modal').classList.remove('hidden');}
+function aiBtnLabel(){const n=modalAI===AI_DC?'Copy MD AI Prompt':'Copy as AI prompt';['aiBtn','aiBtnName'].forEach(i=>{const e=document.getElementById(i);if(e)e.textContent=n;});}
 function closeModal(){document.getElementById('modal').classList.add('hidden');}
 const BOLD_H=/^(DISPOSITION|FOLLOW UP|FOLLOW-UP NEEDED|WATCH OUT FOR \(SEEK MEDICAL ATTENTION\))$/;
 // Gemini has no supported way to receive a prompt in the link (and patient text in a link would sit in browser history),
 // so: copy the prompt, open Gemini, and the user presses Ctrl+V (Cmd+V on a Mac) and Enter.
 async function openGemini(){const w=window.open('https://gemini.google.com/app','_blank'); // open first, inside the click, so pop-up blockers allow it
-  await copyOut(true);document.getElementById('mmsg').textContent='Copied with AI instructions — in the Gemini tab, click the message box, press Ctrl+V, then Enter.'+(w?'':' (Pop-up blocked: open gemini.google.com yourself.)');}
-async function copyOut(ai){const t=document.getElementById('mtext').value;const txt=ai?modalAI+'\n\n'+t:t;
+  await copyOut(true);toast('Copied!');document.getElementById('mmsg').textContent='Copied with AI instructions — in the Gemini tab, click the message box, press Ctrl+V, then Enter.'+(w?'':' (Pop-up blocked: open gemini.google.com yourself.)');}
+async function copyOut(ai){const t=document.getElementById('mtext').value;const txt=ai?fillPrompt(modalAI,t):t;
   if(!ai&&t.split('\n').some(l=>BOLD_H.test(l.trim()))&&window.ClipboardItem){ // plain text + a formatted copy with the three headings in bold
     const html='<div style="font-family:Arial,sans-serif;font-size:11pt">'+t.split('\n').map(l=>BOLD_H.test(l.trim())?'<b>'+esc(l)+'</b>':esc(l)).join('<br>')+'</div>';
     try{await navigator.clipboard.write([new ClipboardItem({'text/plain':new Blob([txt],{type:'text/plain'}),'text/html':new Blob([html],{type:'text/html'})})]);
       document.getElementById('mmsg').textContent='Copied — DISPOSITION, FOLLOW-UP NEEDED and WATCH OUT FOR paste in bold where the note keeps formatting.';return;}catch(e){}}
   try{await navigator.clipboard.writeText(txt);}catch(e){const ta=document.createElement('textarea');ta.value=txt;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');}catch(_){}ta.remove();}
-  document.getElementById('mmsg').textContent=ai?'Copied with AI instructions.':'Copied.';}
+  document.getElementById('mmsg').textContent=ai?'Copied with AI instructions.':'Copied.';toast('Copied!');}
 const AI_HO='Rewrite the hospitalist handover notes below into a concise, accurate verbal-handover style summary for the next hospitalist. Keep every pending test, to-do, antibiotic day count, code status and if/then contingency. Do not add any fact that is not in the notes. The text ends with SOURCE NOTES labelled by type and date (admission note, daily notes, previous handover notes): use all three, prefer the newest dated source, and explicitly flag any conflict in dates, labs, medication changes, antibiotic day counts or code status, including those under INCONSISTENCIES TO CHECK.';
-const AI_DC='Rewrite the notes below into a concise discharge summary for the family physician (headings: diagnosis, course by problem, medication changes, pending results, then three headings in bold capitals exactly as written — **DISPOSITION** (where the patient is going, with whom/what supports, mobility and equipment, devices or lines going home), **FOLLOW-UP NEEDED** (grouped as general practitioner, outpatient labs / imaging, referrals / services; each with who and when, antibiotic stop dates, and who reviews pending results), and **WATCH OUT FOR (SEEK MEDICAL ATTENTION)** (condition-specific warning signs for this patient and whether to call the family doctor, go to the ER or call 911)). Keep every pending result, follow-up item, antibiotic stop date and medication change. Keep the patient warning signs condition-specific and plain-language. Do not add any fact that is not in the notes.';
+/* Discharge AI prompts. NOTES_PH marks where the current discharge note goes (fillPrompt). */
+const NOTES_PH='[PASTE CLINICAL NOTES HERE]';
+function fillPrompt(pr,notes){return pr.includes(NOTES_PH)?pr.replace(NOTES_PH,()=>notes):pr+'\n\n'+notes;}
+const AI_DC=`You are an inpatient hospitalist physician writing a formal discharge summary for the patient's family physician and receiving care team.
+
+Convert the raw clinical notes I provide into a polished, comprehensive discharge summary using the following strict formatting and content rules:
+
+1. Writing Style & Formatting:
+- Write narrative sections (History of Present Illness, Past Medical History, Disposition and Social Context) in complete, full sentences and structured paragraphs.
+- In the Hospital Course and Clinical Assessment section, use point form (bulleted lists) under each bolded problem heading.
+- Omit the year from dates and use standard three-letter month abbreviations (e.g., Dec 21, Jan 8, Sept). Include the year only if essential for historical context (e.g., DOB or a remote past year with no month/day).
+- Preserve all clinical facts, exact dates, laboratory trends, medication changes/doses (including antibiotic start/stop dates), pending consults/results, disposition, and social context from the source notes without inventing or omitting details.
+- Explicitly flag any conflicting medication doses, unverified details, allergy discrepancies, or undocumented items (e.g., missing discharge destination, missing stop dates).
+
+2. Required Structure & Headings:
+- Header Block: Patient Name, Age/Sex, DOB, PHN, MRN, Admission Date, Discharge Date, Length of Stay, Code Status, Allergies, and CC recipients.
+- Reason for Admission / Most Responsible Diagnosis
+- History of Present Illness (full-sentence paragraphs)
+- Past Medical History and Baseline Functional Status (full-sentence paragraphs)
+- Hospital Course and Clinical Assessment (organized by problem with bold problem headings and bulleted points beneath each problem)
+- Relevant Investigations & Key Lab Results (including imaging summaries and pending results at discharge)
+- Disposition and Social Context (including lines/devices at discharge and barriers to discharge)
+- Discharge Medications (categorized by Continued/Initiated, Active/Adjusted Inpatient Regimens, Held — Restart Later, and Discontinued/Other Antibiotics; flag discrepancies clearly)
+- <u>**Follow-up**</u> (the heading MUST be underlined and bolded exactly as shown; place all required outpatient follow-ups, pending consultations/results, repeat lab monitoring, medication safety checks, and home monitoring plans directly underneath this heading)
+- Safety and Warning Signs (plain-language, tiered red flags indicating when to Call Your Family Doctor, Return to the Emergency Department, or Call 9-1-1)
+
+Here are the patient's clinical notes:
+[PASTE CLINICAL NOTES HERE]`;
+const AI_PT=`You are an inpatient hospitalist physician writing a clear, reassuring, plain-language discharge summary directly for the patient and their family.
+
+Convert the raw clinical notes or discharge summary I provide into an easy-to-read patient handout using the following rules:
+1. Writing Style & Tone:
+- Write at a Grade 6–8 reading level using short sentences, bullet points, and warm, direct language ("you" / "your").
+- Avoid medical jargon; whenever a medical term or diagnosis is needed, explain it simply in plain words inside brackets.
+- Omit the year from dates and use three-letter month abbreviations (e.g., Dec 21, Jan 8, Sept).
+- Do NOT invent details. Only include facts explicitly stated in the source notes.
+- If a follow-up date, test result, discharge destination, or medication stop date is missing or unclear, clearly mark it as: "Ask your doctor or nurse to confirm."
+
+2. Required Structure & Headings:
+- **Why You Were in the Hospital** (1–2 simple sentences explaining the main reason for admission)
+- **What Happened During Your Stay** (3–6 short bullet points covering the main problem, treatments given, and key test results)
+- **Your Medications Going Home** (group into: **New or Changed Medications**, **Medications to Keep Taking**, and **Medications Stopped or On Hold** — state what each medication is for and include exact stop dates for antibiotics or short courses)
+- **Your Follow-Up Plan** (required doctor/clinic appointments, repeat bloodwork or scans, pending results still awaited, and home monitoring instructions)
+- **When to Get Help** (three clear, plain-language tiers: **Call Your Family Doctor**, **Go to the Emergency Department**, and **Call 9-1-1**)
+
+Here are the patient's clinical notes:
+[PASTE CLINICAL NOTES HERE]`;
 
 /* ---- Handover tab: Import Prior Handover (logic js/handover-import.js, window.HI) ----
    Separate from the outgoing Handover summary modal (showHandover / hoRender), which this block never changes. */
@@ -7749,5 +7800,63 @@ window.medsPopOpen=function(){const p=curP();if(!p){toast('Open a patient first.
 <script src="../../js/dx-plan.js?v=20261227x"></script>
 <script src="../../js/dx-plan-popout.js?v=20261227w"></script>
 <script src="../../js/dx-plan-links.js?v=20261227w"></script>
+<script>
+/* ---- Discharge sub-tabs: MD Summary | Patient Summary. Outermost VIEWS.discharge wrapper (keep this block last).
+   State: p.discharge.{mdText,mdBase} (hand edits to the MD note) and p.discharge.ptText (pasted plain-language summary). */
+let DC_SUB='md',DC_PID='',DC_MD_OPEN=true,DC_PR_OPEN=false;const DC_PRED={};
+function dcMdBuild(p){if(p.autoProb!==false&&syncProblemsFromNotes(p).changed)save();if(ccRefresh(p))save();return dischargeText(p);}
+function dcMdText(p){const d=p.discharge;return d.mdText!=null?d.mdText:dcMdBuild(p);}   /* hand-edited copy wins until Rebuild */
+function dcPtPrompt(p){const e=DC_PRED[p.id];return e?e.text:fillPrompt(AI_PT,dcMdText(p));}
+async function dcClip(t,html){try{if(html&&window.ClipboardItem){await navigator.clipboard.write([new ClipboardItem({'text/plain':new Blob([t],{type:'text/plain'}),'text/html':new Blob([html],{type:'text/html'})})]);toast('Copied!');return true;}}catch(e){}
+  try{await navigator.clipboard.writeText(t);}catch(e){const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();let ok=false;try{ok=document.execCommand('copy');}catch(_){}a.remove();if(!ok){toast('Copy was blocked by the browser.');return false;}}
+  toast('Copied!');return true;}
+function dcMdEdit(v){const p=curP();if(!p)return;const d=p.discharge;if(d.mdText==null)d.mdBase=dcMdBuild(p);d.mdText=v;save();const b=document.getElementById('dcMdStale');if(b)b.hidden=false;}
+function dcMdRebuild(){const p=curP();if(!p||(p.discharge.mdText!=null&&!confirm('Replace your edited summary with a fresh one from the chart?')))return;delete p.discharge.mdText;delete p.discharge.mdBase;save();renderMain();}
+function dcMdCopy(){const p=curP();if(!p)return;const t=dcMdText(p),bold=t.split('\n').some(l=>BOLD_H.test(l.trim()));
+  dcClip(t,bold?'<div style="font-family:Arial,sans-serif;font-size:11pt">'+t.split('\n').map(l=>BOLD_H.test(l.trim())?'<b>'+esc(l)+'</b>':esc(l)).join('<br>')+'</div>':'');}
+function dcMdPrompt(){const p=curP();if(p)dcClip(fillPrompt(AI_DC,dcMdText(p)));}
+async function dcGemini(which){const p=curP();if(!p)return;const t=which==='pt'?dcPtPrompt(p):fillPrompt(AI_DC,dcMdText(p));
+  const w=window.open('https://gemini.google.com/app','_blank');   /* open inside the click so pop-up blockers allow it */
+  if(await dcClip(t))toast('Copied! In Gemini press Ctrl+V, then Enter.'+(w?'':' Pop-up blocked: open gemini.google.com yourself.'));}
+function dcPrEdit(v){const p=curP();if(!p)return;DC_PRED[p.id]={text:v,base:DC_PRED[p.id]?DC_PRED[p.id].base:fillPrompt(AI_PT,dcMdText(p))};const b=document.getElementById('dcPrReset');if(b)b.hidden=false;}
+function dcPrReset(){const p=curP();if(!p)return;delete DC_PRED[p.id];renderMain();}
+function dcPtPaste(v){const p=curP();if(!p)return;p.discharge.ptText=v;save();}
+/* Pasted AI text uses light markdown: headings, bold, bullets */
+function dcPlain(t){return String(t||'').replace(/<\/?u>/gi,'').replace(/^[ \t]*#{1,6}[ \t]*/gm,'').replace(/\*\*(.+?)\*\*/g,'$1').replace(/__(.+?)__/g,'$1').replace(/^([ \t]*)[*•][ \t]+/gm,'$1- ').replace(/\n{3,}/g,'\n\n').trim();}
+function dcHtml(t){const out=[];let ul=false;const close=()=>{if(ul){out.push('</ul>');ul=false;}};
+  String(t||'').replace(/<\/?u>/gi,'').split('\n').forEach(raw=>{const l=raw.trim();if(!l||/^-{3,}$/.test(l)){close();return;}
+    const inline=x=>esc(x).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');
+    const h=l.match(/^#{1,6}\s*(.+)$/)||l.match(/^\*\*([^*]+)\*\*:?$/),li=l.match(/^(?:[-*•]|\d+[.)])\s+(.*)$/);
+    if(h){close();out.push('<h2>'+esc(h[1].replace(/\*\*/g,''))+'</h2>');}
+    else if(li){if(!ul){out.push('<ul>');ul=true;}out.push('<li>'+inline(li[1])+'</li>');}
+    else{close();out.push('<p>'+inline(l)+'</p>');}});
+  close();return out.join('');}
+function dcPrintDoc(title,p,body){let el=document.getElementById('dcPrint');if(!el){el=document.createElement('div');el.id='dcPrint';document.body.appendChild(el);}
+  const d=p.discharge;el.innerHTML='<div class="hd"><h1>'+esc(title)+'</h1><div><b>Patient:</b> '+esc(p.name||'______')+' &nbsp; <b>Room:</b> '+esc(p.room||'______')+' &nbsp; <b>'+(d.edd?'Discharge date':'Date')+':</b> '+esc(fmt(d.edd||todayStr()))+'</div></div>'+body;
+  document.body.classList.add('dcprint');window.addEventListener('afterprint',()=>document.body.classList.remove('dcprint'),{once:true});window.print();}
+function dcMdPrint(){const p=curP();if(p)dcPrintDoc('Discharge Summary',p,'<div class="pre">'+esc(dcMdText(p))+'</div>');}
+function dcPtPrint(){const p=curP();if(!p)return;const t=(p.discharge.ptText||'').trim();if(!t){toast('Paste the patient summary first.');return;}dcPrintDoc('Your Hospital Discharge Summary',p,dcHtml(t));}
+function dcPtCopy(){const p=curP();if(!p)return;const t=dcPlain(p.discharge.ptText);if(!t){toast('Paste the patient summary first.');return;}dcClip(t);}
+function dcSet(v){DC_SUB=v;renderMain();}
+function dcMdCard(p){const d=p.discharge,t=dcMdText(p),edited=d.mdText!=null,stale=edited&&d.mdBase!==dcMdBuild(p);
+  return `<details class="card dcs" ${DC_MD_OPEN?'open':''} ontoggle="DC_MD_OPEN=this.open"><summary><b>Discharge summary note</b> <span class="mut">${edited?'edited by hand':'built from the chart'}</span></summary>
+   <div id="dcMdStale" class="mut" style="margin:4px 0" ${edited?'':'hidden'}>${stale?'The chart has changed since you edited this note. ':''}<button type="button" onclick="dcMdRebuild()">Rebuild from chart</button></div>
+   <textarea id="dcMdText" rows="16" aria-label="Discharge summary note" oninput="dcMdEdit(this.value)">${esc(t)}</textarea>
+   <div class="actions"><button type="button" class="pri" onclick="dcMdCopy()">Copy</button><button type="button" onclick="dcMdPrompt()">Copy MD AI Prompt</button><button type="button" onclick="dcGemini('md')" title="Copies the MD AI prompt and opens Gemini in a new tab">Open in Gemini ↗</button><button type="button" onclick="dcMdPrint()">Print</button></div>
+   <p class="warn">"Copy MD AI Prompt" copies the formal physician prompt with this note in it. The note has patient identifiers: paste it only into an AI tool Island Health has approved for patient data, or use made-up patients.</p></details>`;}
+function dcPtView(p){const e=DC_PRED[p.id],stale=e&&e.base!==fillPrompt(AI_PT,dcMdText(p));
+  return `<details class="card dcs" ${DC_PR_OPEN?'open':''} ontoggle="DC_PR_OPEN=this.open"><summary><b>Patient AI prompt</b> <span class="mut">preview / edit what gets copied</span></summary>
+   <div class="mut" style="margin:4px 0">The note from the MD Summary tab is filled in at the end. ${stale?'<b>That note has changed since you edited this prompt.</b> ':''}<button type="button" id="dcPrReset" onclick="dcPrReset()" ${e?'':'hidden'}>Reset prompt</button></div>
+   <textarea rows="14" aria-label="Patient AI prompt" oninput="dcPrEdit(this.value)">${esc(dcPtPrompt(p))}</textarea></details>
+  <div class="card dcs"><div class="actions" style="margin-top:0"><button type="button" class="pri" onclick="dcClip(dcPtPrompt(curP()))">Copy Patient AI Prompt</button><button type="button" onclick="dcGemini('pt')" title="Copies the Patient AI prompt and opens Gemini in a new tab">Open in Gemini ↗</button></div>
+   <p class="warn">"Copy Patient AI Prompt" copies the plain-language prompt with the current discharge note in it. The note has patient identifiers: paste it only into an AI tool Island Health has approved for patient data, or use made-up patients.</p>
+   <label class="f">Patient summary (paste Gemini's answer here, then check it)<textarea rows="16" placeholder="Paste the plain-language summary here…" oninput="dcPtPaste(this.value)">${esc(p.discharge.ptText||'')}</textarea></label>
+   <div class="actions"><button type="button" class="pri" onclick="dcPtCopy()">Copy Plain Text</button><button type="button" onclick="dcPtPrint()">Print Patient Handout</button></div></div>`;}
+(function(){const o=VIEWS.discharge;if(!o)return;VIEWS.discharge=function(p){if(DC_PID!==p.id){DC_PID=p.id;DC_SUB='md';}
+  const bar=`<div class="dcsub no-print" role="tablist">${[['md','MD Summary'],['pt','Patient Summary']].map(([k,l])=>`<button type="button" role="tab" aria-selected="${DC_SUB===k}" class="${DC_SUB===k?'on':''}" onclick="dcSet('${k}')">${l}</button>`).join('')}</div>`;
+  return bar+(DC_SUB==='pt'?dcPtView(p):dcMdCard(p)+o.apply(this,arguments));};})();
+/* ---- end Discharge sub-tabs ---- */
+try{render();}catch(e){console.error(e);}
+</script>
 </body>
 </html>
