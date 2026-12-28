@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dx Plan</title>
-<link rel="stylesheet" href="dxplan.css?v=20261228w">
+<link rel="stylesheet" href="dxplan.css?v=20261228x">
 </head>
 <body>
 <main>
@@ -18,11 +18,13 @@
     <button type="button" id="clear" title="Clear search" aria-label="Clear search" hidden>&#10005;</button>
   </div>
   <div class="meta"><span id="count" role="status"></span><span id="who"></span></div>
-  <div id="chips"></div>
+  <div id="scroll">
   <div id="notice" class="meta"></div>
   <div id="cards"></div>
   <div id="previewBox" hidden><div id="copied" class="meta" role="status"></div><textarea id="preview" readonly aria-label="Copied text"></textarea></div>
   <p class="src">Local summaries for decision support only. Not verified against the current source editions: check the cited guideline, local stewardship policy and pharmacy before ordering.</p>
+  </div>
+  <nav id="chips" aria-label="All guidelines" hidden></nav>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/fhirclient@2.5.2/build/fhir-client.js"></script>
 <script src="../../pdf-overlay.js?v=20261129a"></script>
@@ -30,7 +32,7 @@
 <script src="../../js/assist-prefs.js?v=20261228s"></script>
 <script src="../../js/dx-plan.js?v=20261228w"></script>
 <script src="../../js/dx-plan-custom.js?v=20261228w"></script>
-<script src="app.js?v=20261228w"></script>
+<script src="app.js?v=20261228x"></script>
 <script src="../../js/return-pill.js?v=20261204a"></script>
 </body>
 </html>

@@ -5,6 +5,7 @@
   var DP = window.DxPlan, CU = window.DxPlanCustom, NB_KEY = "rounding-notebook-v1";
   var $ = function (s) { return document.querySelector(s); };
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); };
+  var active = "", lit = "", barHtml = "";   // ids: picked from the bottom bar; highlighted now (the pick, else the top search hit)
   var base = [], list = [], edit = null, chart = null, loadError = "", openState = {}, ctx = null;
   var whyEdit = null, whySeen = {};   // the one rationale being typed; kept here so a redraw does not lose it
 
@@ -123,7 +124,7 @@
 
   function card(g, m, open) {
     var o = g.id in openState ? openState[g.id] : open;
-    return '<details class="g" data-k="' + esc(g.id) + '"' + (o ? " open" : "") + "><summary>" + esc(g.name) + ' <span class="badge">' + esc(DP.BADGE) + "</span>" + (g.edited ? '<span class="badge edited">Edited</span>' : g.ai ? '<span class="badge ai">AI draft, not verified</span>' : g.custom ? '<span class="badge custom">Pasted</span>' : "") +
+    return '<details class="g' + (g.id === lit ? " on" : "") + '" data-k="' + esc(g.id) + '"' + (o ? " open" : "") + "><summary>" + esc(g.name) + ' <span class="badge">' + esc(DP.BADGE) + "</span>" + (g.edited ? '<span class="badge edited">Edited</span>' : g.ai ? '<span class="badge ai">AI draft, not verified</span>' : g.custom ? '<span class="badge custom">Pasted</span>' : "") +
       '<button type="button" class="editBtn" data-edit="' + esc(g.id) + '">Edit</button>' +
       (m ? '<span class="why">Matched ' + esc(m.source) + " problem: " + esc(m.problem) + "</span>" : "") + '</summary><div class="body">' + banners(g) + sections(g) +
       '<div class="actions"><button type="button" class="act" data-copy="' + esc(g.id) + '">Copy Plan to Clipboard</button>' +
@@ -412,6 +413,7 @@
     ctx = context();
     var pid = ctx.patient ? ctx.patient.id : null;   // another patient: drop the last patient's search so their card is not ticked by mistake
     if (lastPid && pid !== lastPid && q) { $("#q").value = q = ""; openState = {}; }
+    if (lastPid && pid !== lastPid) active = "";
     lastPid = pid;
     var rt = $("#route"); rt.hidden = !(on && ctx.patient); rt.textContent = rt.hidden ? "" : DP.routeLabel(ctx.patient, localToday());
     var t = $("#toggle");
@@ -421,9 +423,12 @@
     $("#who").textContent = on ? ctx.label : "";
     $("#clear").hidden = !q || !!edit;
     $("#q").disabled = !!edit;
-    $("#chips").hidden = !!q || !on || !!edit;
+    $("#chips").hidden = !on || !!edit;
     var byId = {}; if (on) ctx.matches.forEach(function (m) { byId[m.id] = m; });
-    var shown = !on ? [] : q ? DP.search(list, q) : list.filter(function (g) { return byId[g.id]; });
+    // no search: every guideline, the ones matching this patient first and open, the rest closed
+    var shown = !on ? [] : q ? DP.search(list, q) : list.filter(function (g) { return byId[g.id]; }).concat(list.filter(function (g) { return !byId[g.id]; }));
+    lit = active || (q && shown.length ? shown[0].id : "");
+    drawBar();
     $("#count").textContent = "Showing " + shown.length + " of " + list.length + " guidelines";
     if (edit && !byGuide(edit.id)) edit = null;   // removed in another window
     if (edit) {   // only the card being edited; it is redrawn only by editor actions, so typing is never interrupted
@@ -435,30 +440,49 @@
     }
     var typing = $("#cards .whyText"), focused = typing && document.activeElement === typing, caret = focused ? typing.selectionStart : null;
     whySeen = {};
-    var html = shown.map(function (g, i) { return card(g, byId[g.id], q ? i === 0 : true); }).join("");
+    var html = shown.map(function (g, i) { return card(g, byId[g.id], q ? i === 0 : !!byId[g.id]); }).join("");
+    if (on && !q && shown.length && !Object.keys(byId).length) html = '<div class="empty">No active diagnosis matched a local guideline. All guidelines are listed below.</div>' + html;
     if (on && !shown.length && q.length >= 3) html = emptyState(q);
     else if (on && !shown.length && q) html = '<div class="empty">No local guideline matched \'' + esc(q) + "'.</div><button type=\"button\" class=\"act\" data-oe=\"\">Copy De-Identified Prompt for OpenEvidence</button>" + alsoIn(q);
-    else if (!shown.length && on && list.length) html = '<div class="empty">No active diagnosis matched a local guideline. Search or pick a condition above.</div>';
     $("#cards").innerHTML = html;
     var input = $("#cards .whyText");
     if (input && (focused || whyEdit.fresh)) { input.focus(); if (caret != null) input.setSelectionRange(caret, caret); }
     if (whyEdit) whyEdit.fresh = false;
   }
 
+  /* one button per guideline (built-in, edited, pasted, AI draft, restored from a backup): rebuilt from the same list as the cards */
+  function drawBar() {
+    var html = list.map(function (g) {
+      var on = g.id === lit;
+      return '<button type="button" data-g="' + esc(g.id) + '" data-jump="1" title="' + esc(g.name) + '"' + (on ? ' class="on" aria-current="true"' : "") + ">" + esc(g.name) + "</button>";
+    }).join("");
+    var bar = $("#chips");
+    if (html !== barHtml) { var y = bar.scrollTop; bar.innerHTML = barHtml = html; bar.scrollTop = y; }   // unchanged buttons keep keyboard focus
+  }
+  function jump(id) {
+    if (edit || !byGuide(id)) return;
+    active = id; openState[id] = true;
+    if ($("#q").value.trim()) $("#q").value = "";   // the picked guideline must be on screen, whatever was searched
+    render();
+    var box = $("#scroll"), c = [].filter.call(document.querySelectorAll("#cards details.g"), function (d) { return d.getAttribute("data-k") === id; })[0];
+    if (c) { c.open = true; box.scrollTop += c.getBoundingClientRect().top - box.getBoundingClientRect().top - 4; }
+  }
+
   function copy(text) {
     var box = $("#previewBox"), area = $("#preview");
     box.hidden = false; area.value = text;
+    box.scrollIntoView({ block: "nearest" });
     var done = function (ok) { $("#copied").textContent = ok ? "Copied. Review the text below before pasting." : "Could not copy. Select the text below and copy it."; };
     var fallback = function () { area.select(); var ok = false; try { ok = document.execCommand("copy"); } catch (e) {} done(ok); };
     try { navigator.clipboard.writeText(text).then(function () { done(true); }, fallback); } catch (e) { fallback(); }
   }
 
-  $("#chips").innerHTML = DP.CHIPS.map(function (c) { return '<button type="button" data-chip="' + c + '">' + c + "</button>"; }).join("");
   $("#toggle").addEventListener("click", function () { DP.setOn(!DP.isOn()); render(); });
-  $("#q").addEventListener("input", function () { openState = {}; render(); });
-  $("#clear").addEventListener("click", function () { $("#q").value = ""; openState = {}; render(); $("#q").focus(); });
+  $("#q").addEventListener("input", function () { openState = {}; active = ""; render(); });
+  $("#clear").addEventListener("click", function () { $("#q").value = ""; openState = {}; active = ""; render(); $("#q").focus(); });
   document.addEventListener("click", function (e) {
     var b = e.target.closest && e.target.closest("button"); if (!b) return;
+    if (b.getAttribute("data-jump")) { jump(b.getAttribute("data-g")); return; }
     if (b.getAttribute("data-add")) { modal().hidden = false; $("#mTitle").focus(); return; }
     if (b.getAttribute("data-why")) { whyAction(b); return; }
     if (b.getAttribute("data-m")) { modalAction(b); return; }
@@ -495,7 +519,7 @@
     var h = /^#q=(.*)$/.exec(location.hash);
     if (h) { try { q = decodeURIComponent(h[1]); } catch (e) {} history.replaceState(null, "", location.pathname + location.search); }
     try { if (!q) { q = localStorage.getItem(DP.QUERY_KEY); if (q) localStorage.removeItem(DP.QUERY_KEY); } } catch (e) {}
-    if (q) { $("#q").value = q; openState = {}; }
+    if (q) { $("#q").value = q; openState = {}; active = ""; }
   }
   var timer = 0;
   window.addEventListener("hashchange", function () { if (/^#q=/.test(location.hash)) { takeQuery(); render(); } });
