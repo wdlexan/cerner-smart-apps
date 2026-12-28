@@ -435,21 +435,16 @@
     return String(s == null ? "" : s).replace(/\*+/g, "").replace(/(^|\n)\s*treat(?:ment)?\s*:\s*/gi, "$1").replace(/\s*\(([^()]*)\)/g, ", $1").replace(/[()]/g, "").replace(/^[\s,]+/, "").replace(/[ \t]{2,}/g, " ").trim();
   }
   function bullets(a) { return (a || []).map(function (x) { return "- " + clean(x); }); }
-  /* why: function (item label) -> rationale or "". Added to a line only when there is one. */
-  function planText(g, checks, why) {
-    var W = function (x) { var y = why && why(x); return y ? " \u2014 Why: " + keepText(y) : ""; };
-    var list = function (a) { return (a || []).map(function (x) { return "- " + clean(x) + W(x); }); };
-    /* items with a why that the printed list does not already show */
-    var extra = function (items, shown) { return items.filter(function (x) { return W(x) && (shown || []).indexOf(x) < 0; }).map(function (x) { return "  - " + clean(x) + W(x); }); };
+  function planText(g, checks) {
     if (g.sections) {   // a guideline laid out as titled sections
       var o = [clean(g.name) + " - " + BADGE, ""];
       if (checks) o.push("Safety checks", "- " + clean(checks.allergy.text), "- " + clean(checks.renal.text));
       else o.push("Allergies and renal function not checked. Verify before ordering.");
-      if (checks && checks.renal.level === "warn") o.push("- Renal dosing: " + keepText(g.renal_notes) + W(g.renal_notes));
+      if (checks && checks.renal.level === "warn") o.push("- Renal dosing: " + keepText(g.renal_notes));
       g.sections.forEach(function (s) {
         o.push("", keepText(s.title));
-        o = o.concat((s.items || []).map(function (x) { return "- " + keepText(x) + W(x); }));
-        if (s.safe) o = o.concat("Options if beta-lactam allergy", s.safe.map(function (x) { return "- " + keepText(x) + W(x); }));
+        o = o.concat((s.items || []).map(function (x) { return "- " + keepText(x); }));
+        if (s.safe) o = o.concat("Options if beta-lactam allergy", s.safe.map(function (x) { return "- " + keepText(x); }));
       });
       return o.concat("", "Source: " + clean(g.source) + ". Reviewed " + g.last_reviewed + ".").join("\n");
     }
@@ -457,14 +452,13 @@
     if (checks) {
       out.push("Safety checks");
       out.push("- " + clean(checks.allergy.text), "- " + clean(checks.renal.text));
-      if (checks.renal.level === "warn") out.push("- Renal dosing: " + clean(g.renal_notes) + W(g.renal_notes));
+      if (checks.renal.level === "warn") out.push("- Renal dosing: " + clean(g.renal_notes));
       out.push("");
     } else out.push("Allergies and renal function not checked. Verify before ordering.", "");
     (g.severity_branches || []).forEach(function (b) {
-      out = out.concat(clean(b.label), "- First line: " + clean(b.first_line), extra(options(b, "first_line_options")), "- Allergy alternative: " + clean(b.allergy_alternatives), extra(options(b, "allergy_safe_options")), "- Duration: " + clean(b.duration), "");
+      out = out.concat(clean(b.label), "- First line: " + clean(b.first_line), "- Allergy alternative: " + clean(b.allergy_alternatives), "- Duration: " + clean(b.duration), "");
     });
-    out = out.concat("Workup", list(g.workup), extra(options(g, "workup_immediate"), g.workup), "", "Follow-up and repeat tests", list(g.follow_up_tests), "", "Monitoring", list(g.monitoring), "", "Discharge readiness", list(g.discharge_criteria), "",
-      checks && checks.renal.level === "warn" ? [] : extra([g.renal_notes || ""]).length ? ["Renal notes", list([g.renal_notes])[0], ""] : [], "Source: " + clean(g.source) + ". Reviewed " + g.last_reviewed + ".");
+    out = out.concat("Workup", bullets(g.workup), "", "Follow-up and repeat tests", bullets(g.follow_up_tests), "", "Monitoring", bullets(g.monitoring), "", "Discharge readiness", bullets(g.discharge_criteria), "", "Source: " + clean(g.source) + ". Reviewed " + g.last_reviewed + ".");
     return out.join("\n");
   }
   /* De-identified question. Built only from the guideline name (or the typed search term, scrubbed) and coarse flags: no name, MRN, DOB or dates.

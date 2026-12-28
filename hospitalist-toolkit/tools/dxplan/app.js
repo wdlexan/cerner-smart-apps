@@ -54,7 +54,7 @@
     return '<li class="order"><label><input type="checkbox" data-g="' + esc(g.id) + '" data-kind="' + kind + '" data-item="' + esc(item) + '"' + (st ? " checked" : "") + (!p || st === "listed" ? " disabled" : "") + "> <span>" + esc(item) + beta +
       (st === "listed" ? ' <span class="tag">already in notebook</span>' : "") + "</span></label>" + why(g, item) + "</li>";
   }
-  /* beside the checkbox and outside its label. Copied plan text appends it; ticks and prompts use the order label (data-item) alone. */
+  /* beside the checkbox and outside its label. Copied text, ticks and prompts use the order label (data-item) alone. */
   function why(g, item) {
     var key = g.id + "\n" + item, n = whySeen[key] = (whySeen[key] || 0) + 1, text = CU.rationale(g.id, item);   // n: the same order can be on a card twice
     var at = ' data-g="' + esc(g.id) + '" data-order="' + esc(item) + '" data-n="' + n + '"';
@@ -502,7 +502,7 @@
     var on = DP.active();
     var all = b.getAttribute("data-all");
     if (all !== null) { var g = byGuide(b.getAttribute("data-g")); var key = b.getAttribute("data-list"); apply(g, "test", g.doc ? (g.doc.sections.filter(function (s) { return s.id === key; })[0] || { items: [] }).items : DP.options(g, key), all === "1"); return; }
-    if (id) { var gc = find(id); copy((gc.doc ? CU : DP).planText(gc, on ? { allergy: ctx.allergy, renal: ctx.renal } : null, function (x) { return CU.rationale(id, x); })); }
+    if (id) { var gc = find(id); copy((gc.doc ? CU : DP).planText(gc, on ? { allergy: ctx.allergy, renal: ctx.renal } : null)); }
     else if (oe !== null) copy(DP.oePrompt({ term: oe ? find(oe).name : $("#q").value, meta: ctx.meta, age: on ? ctx.who.age : null, eGFR: on ? ctx.renal.value : null, betaLactam: on && ctx.allergy.hits.length > 0 }));
   });
   document.addEventListener("input", function (e) { if (e.target.classList && e.target.classList.contains("whyText")) { if (whyEdit) whyEdit.text = e.target.value; return; } if (e.target.closest && e.target.closest("#cards")) editInput(e.target); });

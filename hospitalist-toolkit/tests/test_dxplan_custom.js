@@ -79,7 +79,7 @@ const im = CU.merge(G).filter((x) => x.custom);
 assert(im.length === 1 && im[0].ai && im[0].doc.sections.length === 4 && CU.planText(im[0], null).includes("not verified"));
 const { dxplan_sections, ...plain } = out;
 assert(CU.readImport(JSON.stringify([plain])).custom[0].doc.sections.length > 3);
-/* ---------- rationale ("why"): stored beside the items, backed up, in copied text only ---------- */
+/* ---------- rationale ("why"): stored beside the items, backed up, never in any exported text ---------- */
 {
   const cap = CU.merge(G).find((x) => x.id === "cap"), label = DP.options(cap.doc ? cap.doc.sections[0] : cap.severity_branches[0], cap.doc ? "items" : "first_line_options")[0] || cap.doc.sections[0].items[0];
   const WHY = "ZZWHY r/o GB wall thickening";
@@ -89,14 +89,9 @@ assert(CU.readImport(JSON.stringify([plain])).custom[0].doc.sections.length > 3)
   ["therapy", "test"].forEach((kind, i) => DP.setItem(p, { g: merged, kind, item: i ? "U/S abd" : label, on: true }, "2026-12-28"));
   CU.setRationale("cap", "U/S abd", WHY);
   const texts = [JSON.stringify(p), JSON.stringify(merged), DP.planText(merged, null), CU.planText(Object.assign({}, merged, { doc: CU.toDoc(merged) }), null), DP.oePrompt({ term: merged.name, meta: {} }), CU.geminiPrompt(merged.name), JSON.stringify(CU.toGuideline(CU.toDoc(merged), [], false))];
-  assert(texts.every((t) => !t.includes("ZZWHY")), "rationale stays out of notes, tasks and prompts, and of a copy that is not given it");
-  /* copy: " \u2014 Why: " only on lines that have one */
-  const why = (x) => CU.rationale("cap", x), tag = " \u2014 Why: " + WHY;
-  const plain = DP.planText(G.find((x) => x.id === "cap"), null), withWhy = DP.planText(G.find((x) => x.id === "cap"), null, why);
-  assert(!plain.includes("Why:") && withWhy.includes(tag), "built-in copy");
-  assert(DP.planText(G.find((x) => x.id === "cap"), null, () => "") === plain, "blank why changes nothing");
-  const doc = CU.toDoc(G.find((x) => x.id === "cap"));
-  assert(CU.planText(Object.assign({}, merged, { doc: doc }), null, why).includes("- " + DP.keepText(label) + tag), "edited plan copy");
+  assert(texts.every((t) => !t.includes("ZZWHY")), "rationale stays out of notes, tasks and prompts, and of copied text");
+  const copied = [DP.planText(G.find((x) => x.id === "cap"), null), CU.planText(Object.assign({}, merged, { doc: CU.toDoc(merged) }), null)];
+  assert(copied.every((t) => t.includes(DP.keepText(label)) || t.includes(DP.clean(label))) && copied.every((t) => !/Why:|ZZWHY/.test(t)), "copied plan has no why");
   const backup = CU.exportJson();
   assert(CU.setRationale("cap", label, "") && CU.rationale("cap", label) === "");
   assert(CU.applyImport(CU.readImport(backup)) && CU.rationale("cap", label) === WHY);

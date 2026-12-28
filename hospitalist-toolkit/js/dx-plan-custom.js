@@ -4,7 +4,7 @@
      dxplan_custom_plans_v1 [ { id, keywords, doc } ]   pasted plans
      dxplan_rationale_v1    { guidelineId: { orderLabel: rationale } }   optional "why" per checklist item (edit screen and card).
    Items are kept as plain strings; { text, why } items are accepted anywhere a plan is read and their why is moved here.
-   The why is added to copied plan text (" \u2014 Why: \u2026") only; notebook ticks and prompts use the label alone.
+   The why is on-screen help only: copied plan text, notebook ticks and prompts use the label alone.
    doc = { title, note, updated, sections: [{ id, type: "therapy" | "test" | "info", title, note, items: [], safe: [] }] }
    ("safe" = the "options if beta-lactam allergy" list of a therapy section). Nothing here touches the network. */
 (function (root) {
@@ -273,8 +273,7 @@
 
   /* ---------- plain text copy of an edited or pasted plan ---------- */
   function renalLines(g) { var s = g.doc && g.doc.sections.filter(function (x) { return x.id === "r"; })[0]; return s ? s.items : g.renal_notes ? [g.renal_notes] : []; }
-  function planText(g, checks, why) {
-    var W = function (x) { var y = why && why(x); return y ? " \u2014 Why: " + DP.keepText(y) : ""; };
+  function planText(g, checks) {
     var d = g.doc, K = DP.keepText, out = [K(d.title) + " - " + DP.BADGE, ""], renal = renalLines(g);
     if (checks) {
       out.push("Safety checks", "- " + DP.clean(checks.allergy.text), "- " + DP.clean(checks.renal.text));
@@ -285,8 +284,8 @@
     d.sections.forEach(function (s) {
       out.push(K(s.title));
       if (s.note) out = out.concat(s.note.split("\n").map(K));
-      out = out.concat(s.items.map(function (x) { return "- " + K(x) + W(x); }));
-      if (s.safe.length) out = out.concat("Options if beta-lactam allergy", s.safe.map(function (x) { return "- " + K(x) + W(x); }));
+      out = out.concat(s.items.map(function (x) { return "- " + K(x); }));
+      if (s.safe.length) out = out.concat("Options if beta-lactam allergy", s.safe.map(function (x) { return "- " + K(x); }));
       out.push("");
     });
     var when = d.updated ? " " + d.updated : "";
