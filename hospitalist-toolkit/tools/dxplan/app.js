@@ -438,10 +438,13 @@
   /* the notebook's inline "Dx Plan" links leave the condition to show here */
   function takeQuery() {
     var q = params.get("q"); params.delete("q");
+    var h = /^#q=(.*)$/.exec(location.hash);
+    if (h) { try { q = decodeURIComponent(h[1]); } catch (e) {} history.replaceState(null, "", location.pathname + location.search); }
     try { if (!q) { q = localStorage.getItem(DP.QUERY_KEY); if (q) localStorage.removeItem(DP.QUERY_KEY); } } catch (e) {}
     if (q) { $("#q").value = q; openState = {}; }
   }
   var timer = 0;
+  window.addEventListener("hashchange", function () { if (/^#q=/.test(location.hash)) { takeQuery(); render(); } });
   window.addEventListener("storage", function (e) { clearTimeout(timer); timer = setTimeout(function () { if (e.key === DP.QUERY_KEY) takeQuery(); render(); }, 200); });
 
   function loadChart() {

@@ -7,7 +7,7 @@
   var BADGE = "Suggested Plan - Clinician Review Required";
   var CHIPS = ["CAP", "HAP", "AECOPD", "UTI", "Cellulitis", "ADHF", "AFib", "VTE"];
 
-  /* ---------- ON / OFF: the Assistant "Dx Plan Agent" switch (js/assist-prefs.js): off in Off and Safety, on in Full, or set by hand (Custom) ---------- */
+  /* ---------- ON / OFF: the Assistant "Dx Plan Agent" switch (js/assist-prefs.js): off in Off, on by default in Safety and Full, or unticked by hand (Custom) ---------- */
   var assist = root.TKAssist || (typeof require === "function" ? require("./assist-prefs.js") : null);
   function isOn() { return !!assist && assist.has("dxPlanAgent"); }
   function setOn(v) { if (assist) assist.setFeature("dxPlanAgent", !!v); }
