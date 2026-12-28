@@ -110,11 +110,16 @@ details[open]>summary::before{transform:rotate(90deg)}
 #msOv .ms-card{background:#fff;color:#0f172a;border-radius:10px;width:fit-content;max-width:100%;margin:0 auto;padding:12px}
 #msOv .ms-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}#msOv .ms-todo{max-width:7.5in;border:1px solid #d9a21b;background:#fff4d6;border-radius:8px;padding:8px 10px;margin-bottom:8px;font-size:13px}
 #msOv .ms-dec{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:4px}#msOv .ms-warn{margin-top:4px}
-.ms-sheet{width:7.5in;background:#fff;color:#000;font:10.5pt/1.3 Arial,Helvetica,sans-serif;overflow-x:auto}.ms-head{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #0b6e7f;padding-bottom:4px}
-.ms-sheet h1{font-size:17pt;margin:0}.ms-sub{color:#333;font-size:10pt}.ms-badge{border:2px solid #0b6e7f;color:#0b6e7f;border-radius:6px;padding:2px 8px;font-weight:700;font-size:10pt;white-space:nowrap}
-.ms-who{margin:6px 0}.ms-notice{border:1px solid #0b6e7f;background:#e6f3f5;border-radius:6px;padding:5px 8px;font-weight:600}
-.ms-sheet h2{font-size:11.5pt;margin:10px 0 3px}.ms-sheet table{width:100%;border-collapse:collapse;table-layout:fixed}.ms-sheet th,.ms-sheet td{border:1px solid #666;padding:2px 5px;text-align:left;vertical-align:top;overflow-wrap:anywhere}.ms-sheet th{background:#eef1f3;font-size:9pt}
-.ms-sheet th:first-child{width:26%}.ms-sheet th:nth-child(2){width:16%}.ms-sheet th:nth-child(3){width:13%}.ms-sheet th:nth-child(4){width:21%}.ms-sheet table.stop th:nth-child(2){width:74%}
+.ms-sheet{width:7.5in;box-sizing:border-box;background:#fff;color:#111827;font:10pt/1.3 Arial,Helvetica,sans-serif;overflow-x:auto}.ms-head{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #0b6e7f;padding-bottom:4px}
+.ms-sheet h1{font-size:17pt;margin:0}.ms-sub{color:#4b5563;font-size:10pt}.ms-badge{background:#0b6e7f;color:#fff;border-radius:999px;padding:3px 11px;font-weight:700;font-size:9pt;letter-spacing:.04em;white-space:nowrap}
+.ms-who{margin:5px 0}.ms-notice{margin-top:6px;border:1px solid #0b6e7f;background:#e6f3f5;border-radius:6px;padding:5px 8px;font-weight:600}
+.ms-sheet h2{font-size:11.5pt;margin:9px 0 3px;display:flex;align-items:center;gap:7px;break-after:avoid;page-break-after:avoid}.ms-pill{color:#fff;background:var(--c);border-radius:999px;padding:1px 9px;font-size:8.5pt;letter-spacing:.05em}
+.ms-start{--c:#15803d;--t:#dcfce7}.ms-cont{--c:#1d4ed8;--t:#dbeafe}.ms-stop{--c:#b91c1c;--t:#fee2e2}.ms-chk{--c:#92400e;--t:#fef3c7}
+.ms-sheet table{width:100%;border-collapse:collapse;table-layout:fixed}.ms-sheet th,.ms-sheet td{border:1px solid #cbd5e1;padding:3px 5px;text-align:left;vertical-align:top;overflow-wrap:anywhere}.ms-sheet th{background:var(--t,#eef1f3);border-bottom:2px solid var(--c,#666);font-size:7.5pt;text-transform:uppercase;letter-spacing:.03em;overflow-wrap:normal}
+.ms-sheet tr{break-inside:avoid;page-break-inside:avoid}.ms-sheet table.go th:nth-child(1){width:22%}.ms-sheet table.go th:nth-child(2){width:13%}.ms-sheet table.go th:nth-child(3){width:14%}.ms-sheet table.go th:nth-child(4){width:12%}.ms-sheet table.go th:nth-child(5){width:17%}.ms-sheet table.stop th:nth-child(1){width:37%}
+.ms-str,.ms-price{display:block;color:#6b7280;font-size:8.5pt;font-weight:400;font-variant-numeric:tabular-nums}.ms-price{font-size:7.5pt}.ms-pnote{margin-top:6px;font-size:8pt;color:#4b5563}
+.ms-amber{display:inline-block;background:#FEF3C7;color:#92400E;border-radius:7px;padding:0 5px}
+.ms-sheet,.ms-sheet *{-webkit-print-color-adjust:exact;print-color-adjust:exact}.dc3prev{border:1px solid var(--line,#d6dbe3);border-radius:8px;padding:12px;background:#fff;overflow:auto;margin-top:6px}
 @media print{body.msprint>*:not(#msOv){display:none!important}body.msprint{background:#fff}body.msprint #msOv{position:static;background:none;padding:0;overflow:visible}body.msprint #msOv .ms-card{padding:0;border-radius:0;width:auto}body.msprint .ms-sheet{overflow:visible}.ms-sheet *{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 @media print{body.dcprint>*:not(#dcPrint){display:none!important}body.dcprint{background:#fff}body.dcprint #dcPrint{display:block;color:#000;font:14pt/1.5 Arial,Helvetica,sans-serif}#dcPrint h1{font-size:20pt;margin:0 0 4px}#dcPrint h2{font-size:16pt;margin:14px 0 4px;break-after:avoid}#dcPrint .hd{border-bottom:2px solid #000;padding-bottom:6px;margin-bottom:10px}#dcPrint ul{margin:4px 0;padding-left:22px}#dcPrint p{margin:4px 0}#dcPrint .pre{white-space:pre-wrap}}
 .discharge-cards-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
@@ -212,7 +217,6 @@ table.mt td.mn{width:34%}table.mt td.md{color:var(--mut)}table.mt td.mx{text-ali
 table.mt select,table.mt input{font-size:12px;padding:1px 4px}
 table.mt .badge{font-size:10px;margin:0 0 0 3px}
 .medprice{display:inline-block;margin:0 2px 0 6px;padding:0 6px;border:1px solid var(--line);border-radius:9px;font-size:11px;font-weight:400;font-variant-numeric:tabular-nums;color:var(--mut);white-space:nowrap;cursor:help}
-.ms-price{font-size:8.5pt;font-weight:400;color:#333;font-variant-numeric:tabular-nums}.ms-pnote{margin-top:6px;font-size:8.5pt;color:#333}
 table.mt tr.mchg td{background:#fdecea}
 .mstart{display:inline-flex;align-items:center;gap:1px;margin-left:4px;white-space:nowrap;font-size:11.5px;color:var(--mut);vertical-align:middle}
 .mstart .mschip{position:relative;padding:0 6px;border:1px solid var(--line);border-radius:10px;line-height:16px}
@@ -435,12 +439,12 @@ table.plist .plprint .plx>div:last-child{font-size:11px;line-height:1.15} /* Tes
 <script src="../../js/vitals-parser.js?v=20261220z"></script>
 <script src="../../js/plan-gap.js?v=20261227r"></script>
 <script src="../../js/med-actions.js?v=20261227r"></script>
-<script>const MEDSPOP_V='20261228n';</script>
+<script>const MEDSPOP_V='20261228q';</script>
 <script src="../../js/lab-lookback.js?v=20261217a"></script>
 <script src="../../js/baseline-sdoh.js?v=20261203zl"></script>
-<script src="../../js/medPricing.js?v=20261228n"></script>
-<script>if(window.MedPricing)MedPricing.load('../../data/bc_med_prices.json?v=20261228n',()=>{const a=document.activeElement;if(window.renderMain&&(!a||!/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)))try{renderMain();}catch(e){}});</script>
-<script src="../../js/pt-medsheet.js?v=20261228n"></script>
+<script src="../../js/medPricing.js?v=20261228q"></script>
+<script>if(window.MedPricing)MedPricing.load('../../data/bc_med_prices.json?v=20261228q',()=>{const a=document.activeElement;if(window.renderMain&&(!a||!/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)))try{renderMain();}catch(e){}});</script>
+<script src="../../js/pt-medsheet.js?v=20261228q"></script>
 <script src="../../js/nursing-hx.js?v=20261203zk"></script>
 <script src="../../js/field-notes.js?v=20261203e"></script>
 <script src="../../js/note-evaluator.js?v=20261207b"></script>
@@ -4550,22 +4554,24 @@ const DC_RULES_PT=`Convert the raw clinical notes or discharge summary I provide
 const DC_RULES_MEDS=`Make a printable patient medication document that fits on ONE page, using the medication list and notes provided.
 - Header: "Patient Friendly Medication List". Subtitle: "Personalized Clinical Medication Instructions". Add a "PATIENT COPY" badge.
 - Directly under the header, word for word: "Please take all medications according to directions provided by your pharmacy. Review any questions or concerns with your pharmacist."
-- Three tables: (1) **New Medications to Start Taking** and (2) **Home Medications — Continue Taking**, both with columns Medication (Brand/Generic) | What It's For | How Much | How (Route) | When (Timing) | Important Notes / Stop Date; (3) **Stop Taking the Following Home Medications** with columns Medication | Reason to Stop (give a reason only if it is clearly documented; otherwise leave blank or write "Per hospital team").
-- For "What It's For": write a 2–5 word plain-language reason ONLY when clearly supported by the discharge notes or EHR text (e.g., "for heart protection", "for blood sugar", "for shortness of breath"). If unclear or ambiguous, leave blank rather than guessing.
+- Three sections, each a Markdown table, in this order: (1) START: **New Medications to Start Taking**; (2) CONTINUE: **Home Medications — Continue Taking**; (3) STOP: **Stop Taking the Following Home Medications**.
+- START and CONTINUE columns, exactly: Medication | What It's For | How Much | How | When | Additional Instructions. In the Medication cell put the generic/brand name in bold first, then <br> and the full strength and formulation.
+- STOP columns, exactly: Medication | Reason to Stop (give a reason only if it is clearly documented; otherwise leave blank or write "Per hospital team").
 - Strip out all EHR interface text, HTML tags, paste residue and system warnings (e.g., WFTC deletion notices).
 - Translate all prescription shorthand into plain words (e.g., "od" = once a day, "bid" = 2 times a day, "q 4 to 6hr prn" = every 4 to 6 hours as needed, "po" = by mouth, "hs" = at bedtime, "ac" = before meals, "pc" = after meals). Never change a dose.
-- **Bold** every stop date, every split dose (e.g., 0.5 tablet) and every food instruction.
+- **Bold** every stop date, every split dose (e.g., **0.5 tablet**) and every food instruction (e.g., **with supper**).
+- Omit the year from dates and use three-letter month abbreviations.
 - Do NOT invent medications, doses, reasons or dates. If anything is missing, unclear or conflicting, write "Ask your doctor or pharmacist to confirm." (except "What It's For" and "Reason to Stop", which follow their own rules above).
 - Now generate the printable medication summary document (in Canvas / document view).`;
 const AI_DC=DC_ROLE_MD+'\n\n'+DC_RULES_MD+"\n\nHere are the patient's clinical notes:\n"+NOTES_PH;
 const AI_PT=DC_ROLE_PT+'\n\n'+DC_RULES_PT+"\n\nHere are the patient's clinical notes:\n"+NOTES_PH;
-const AI_3IN1=`You are an inpatient hospitalist physician preparing a patient's discharge paperwork. Produce THREE separate outputs from the same source notes and medication list, in this order, each under its own "# OUTPUT" heading. Separate the 3 outputs with a standard Markdown horizontal rule (---) only; do NOT use LaTeX or any page-break commands. Follow each output's rules only within that output.
+const AI_3IN1=`You are an inpatient hospitalist physician preparing a patient's discharge paperwork. Produce all THREE outputs in this one response from the same source notes and medication list, in this order, each under its own "# OUTPUT" heading. Separate the 3 outputs with a standard Markdown horizontal rule (---) only; do NOT use LaTeX or any page-break commands. Follow each output's rules only within that output.
 
 # OUTPUT 1: Formal Physician Discharge Summary
 `+DC_ROLE_MD+'\n\n'+DC_RULES_MD+`
 
 Additional rules for this output (these override the rules above where they differ):
-- Put all chart and medication discrepancies in a clearly flagged list at the very top of the summary for clinician review.
+- Start this output, above the header block, with a bulleted list headed **Flagged Chart & Medication Discrepancies** holding every chart and medication discrepancy for clinician review (write "- None identified" if there are none).
 - List pending tests/results, and include specific return precautions written for clinicians (not a patient handout).
 
 ---
@@ -7906,6 +7912,18 @@ function dcMdPrint(){const p=curP();if(p)dcPrintDoc('Discharge Summary',p,'<div 
 function dcPtPrint(){const p=curP();if(!p)return;const t=(p.discharge.ptText||'').trim();if(!t){toast('Paste the patient summary first.');return;}dcPrintDoc('Your Hospital Discharge Summary',p,dcHtml(t));}
 function dcPtCopy(){const p=curP();if(!p)return;const t=dcPlain(p.discharge.ptText);if(!t){toast('Paste the patient summary first.');return;}dcClip(t);}
 function dcSet(v){DC_SUB=v;renderMain();}
+/* 3-in-1 sub-tab: copy the prompt, paste the answer back, preview and print Output 3 (the sheet is built from the chart by js/pt-medsheet.js) */
+function dc3Sheet(p){const d=pmlData(p),sh=MEDSHEET.build(p,d.opts),n=sh.neu.concat(sh.cont,sh.ask).filter(x=>x.use).length;
+  const t=(p.discharge.aiText||'').trim(),o=MEDSHEET.parseOutputs(t),warn=(sh.decide.length?[sh.decide.length+' medication'+(sh.decide.length===1?'':'s')+' still to decide (open the preview with Print Med Sheet)']:[]).concat(sh.warnings);
+  return (t&&!o.o3.trim()?'<div class="warn">No "# OUTPUT 3" heading found in the pasted text.</div>':'')+(warn.length?'<div class="warn">'+warn.map(esc).join('<br>')+'</div>':'')
+    +'<div class="mut">'+n+' "What it’s for" reason'+(n===1?'':'s')+' filled. Doses and timing come from the Meds tab, not from the pasted text.</div><div class="dc3prev"><div class="ms-sheet">'+MEDSHEET.html(sh,d.meta)+'</div></div>';}
+function dc3Paste(v){const p=curP();if(!p)return;p.discharge.aiText=v;save();const b=document.getElementById('dc3Out');if(b)b.innerHTML=dc3Sheet(p);}
+function dc3Print(){const p=curP();if(p&&window.MEDSHEET)MEDSHEET.print(()=>{const q=curP();return q&&pmlData(q);});}
+function dc3View(p){if(!window.MEDSHEET)return '<div class="card dcs warn">The medication sheet script did not load. Reload the page.</div>';
+  return `<div class="card dcs"><div class="actions" style="margin-top:0"><button type="button" class="pri" onclick="dcSend('all')" title="Copies the 3-output prompt with the notes and medication list, then opens Gemini">Discharge 3-in-1</button><button type="button" onclick="dc3Print()">Print / Save as PDF</button></div>
+   <p class="warn">The prompt has patient identifiers: paste it only into an AI tool Island Health has approved for patient data, or use made-up patients.</p>
+   <label class="f">Paste the 3-in-1 answer here (optional: fills "What it’s for")<textarea rows="6" placeholder="# OUTPUT 1 … # OUTPUT 3 …" oninput="dc3Paste(this.value)">${esc(p.discharge.aiText||'')}</textarea></label></div>
+  <details class="card dcs" open><summary><b>Output 3: Patient Friendly Medication List</b></summary><div id="dc3Out">${dc3Sheet(p)}</div></details>`;}
 function dcMdCard(p){const d=p.discharge,t=dcMdText(p),edited=d.mdText!=null,stale=edited&&d.mdBase!==dcMdBuild(p);
   return `<details class="card dcs" ${DC_MD_OPEN?'open':''} ontoggle="DC_MD_OPEN=this.open"><summary><b>Discharge summary note</b> <span class="mut">${edited?'edited by hand':'built from the chart'}</span></summary>
    <div id="dcMdStale" class="mut" style="margin:4px 0" ${edited?'':'hidden'}>${stale?'The chart has changed since you edited this note. ':''}<button type="button" onclick="dcMdRebuild()">Rebuild from chart</button></div>
@@ -7921,8 +7939,8 @@ function dcPtView(p){const e=DC_PRED[p.id],stale=e&&e.base!==fillPrompt(AI_PT,dc
    <label class="f">Patient summary (paste Gemini's answer here, then check it)<textarea rows="16" placeholder="Paste the plain-language summary here…" oninput="dcPtPaste(this.value)">${esc(p.discharge.ptText||'')}</textarea></label>
    <div class="actions"><button type="button" class="pri" onclick="dcPtCopy()">Copy Plain Text</button><button type="button" onclick="dcPtPrint()">Print Patient Handout</button></div></div>`;}
 (function(){const o=VIEWS.discharge;if(!o)return;VIEWS.discharge=function(p){if(DC_PID!==p.id){DC_PID=p.id;DC_SUB='md';}
-  const bar=`<div class="dcsub no-print" role="tablist">${[['md','MD Summary'],['pt','Patient Summary']].map(([k,l])=>`<button type="button" role="tab" aria-selected="${DC_SUB===k}" class="${DC_SUB===k?'on':''}" onclick="dcSet('${k}')">${l}</button>`).join('')}</div>`;
-  return bar+(DC_SUB==='pt'?dcPtView(p):dcMdCard(p)+o.apply(this,arguments));};})();
+  const bar=`<div class="dcsub no-print" role="tablist">${[['md','MD Summary'],['pt','Patient Summary'],['3in1','3-in-1']].map(([k,l])=>`<button type="button" role="tab" aria-selected="${DC_SUB===k}" class="${DC_SUB===k?'on':''}" onclick="dcSet('${k}')">${l}</button>`).join('')}</div>`;
+  return bar+(DC_SUB==='3in1'?dc3View(p):DC_SUB==='pt'?dcPtView(p):dcMdCard(p)+o.apply(this,arguments));};})();
 /* ---- end Discharge sub-tabs ---- */
 try{render();}catch(e){console.error(e);}
 </script>

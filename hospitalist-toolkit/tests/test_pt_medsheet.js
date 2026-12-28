@@ -69,3 +69,19 @@ const page = require('fs').readFileSync(require('path').join(__dirname, '../tool
 for (const f of ['msOpen', 'pmlOpen', 'pmlData', 'dcSheetText']) assert.strictEqual(page.split(new RegExp('function ' + f + '\\(')).length - 1, 1, f);
 assert(page.includes('onclick="pmlOpen()"'));
 console.log('pt-medsheet: page wiring ok');
+
+// 3-in-1: parser, two-line names, amber flags and the prompt
+const ans = `# OUTPUT 1: Formal\nx\n\\pagebreak\n---\n# OUTPUT 2: Patient\ny\n---\n## OUTPUT 3: Meds\n| Medication | What It's For | How Much |\n|---|---|---|\n| **alphadrug**<br>5 mg tab | for heart protection | 5 mg |\n| betadrug | | 10 mg |\n| gammadrug | Ask your doctor to confirm | 1 |`;
+const o = M.parseOutputs(ans);
+assert(o.o1.trim() === 'x' && o.o2.trim() === 'y' && !/pagebreak|---\n#/.test(o.o1));
+assert.deepStrictEqual(M.parseWhatFor(ans, x => x.toLowerCase()), { alphadrug: 'for heart protection' });
+assert.deepStrictEqual(M.splitName('Mint-Furosemide 20 mg oral tab'), ['Mint-Furosemide', '20 mg oral tab']);
+assert.deepStrictEqual(M.splitName('sennosides 8.6 mg-docusate 50 mg tab'), ['sennosides 8.6 mg-docusate 50 mg tab', '']);
+assert.deepStrictEqual(M.splitName('vitamin B12'), ['vitamin B12', '']);
+const r = M.build({ admission: { meds: [med('alphadrug 5 mg tab', '5 mg', 'daily'), med('painodrug', '500 mg', 'q6h PRN pain', { prn: true })] }, discharge: { aiText: ans }, abx: [] }, {});
+assert.deepStrictEqual(r.cont.map(x => x.use), ['for heart protection', 'for pain']);
+assert.strictEqual(M.plain('AM & SUPPER'), 'in the morning and at supper');
+const page3 = M.html(sh, {});
+for (const t of ['>START<', '>CONTINUE<', '>STOP<', 'What it’s for', 'Additional instructions', 'class="ms-amber"']) assert(page3.includes(t), t);
+for (const t of ['Flagged Chart & Medication Discrepancies', 'Medication | What It\'s For | How Much | How | When | Additional Instructions', "'3-in-1'", 'Print / Save as PDF']) assert(page.includes(t), t);
+console.log('pt-medsheet: 3-in-1 checks passed');

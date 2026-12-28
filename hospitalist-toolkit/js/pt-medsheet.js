@@ -7,7 +7,7 @@
 var ASK='Ask your doctor or pharmacist';
 /* EHR screen text, HTML and reader warnings that come along with a paste */
 function clean(s){return String(s==null?'':s).replace(/<[^>]*>/g,' ').replace(/&nbsp;/gi,' ').replace(/&amp;/gi,'&')
-  .replace(/⚠\s*check\b|⚠[^,;|]*/gi,' ').replace(/\s*-\s*RANGE DOSE/gi,'')
+  .replace(/⚠\s*check\b|⚠[^,;|]*/gi,' ').replace(/\bWFTC\b[^|;\n]*/g,' ').replace(/\s*-\s*RANGE DOSE/gi,'')
   .replace(/\b(?:start|stop date\/time|last (?:dose|given|filled|taken)|refills?|order(?:ed)? (?:details|date|by)|dispensed?|prescriber|indication for use)\s*:[^,;|\n]*/gi,' ')
   .replace(/[\[(]\s*(?:un)?(?:reconciled|documented|ordered|active|taking|not taking|verified|suspended|pending)\s*[\])]/gi,' ')
   .replace(/\b(?:order details|unreconciled|duplicate(?: therapy)? (?:warning|alert)|interaction (?:warning|alert))\b/gi,' ')
@@ -19,6 +19,7 @@ var ROUTES=[[/^(po|oral|orally|by mouth)$/i,'by mouth'],[/^(sl|sublingual)$/i,'u
 function route(s){return clean(s).split(/\s*[\/,]\s*/).filter(Boolean).map(function(x){for(var i=0;i<ROUTES.length;i++)if(ROUTES[i][0].test(x))return ROUTES[i][1];return x;}).join(' or ');}
 var H='(?:h|hr|hrs|hour|hours)\\b';
 var SIG=[
+  [/\bAM\s*(?:&|and)\s*(?:at )?supper\b/gi,'in the morning and at supper'],
   [/\bonce\s+(?:daily|a day|per day)\b/gi,'once a day'],[/\bonce\s+weekly\b/gi,'once a week'],[/\btwice\s+(?:daily|a day)\b/gi,'2 times a day'],
   [/\bthree times\s+(?:daily|a day)\b/gi,'3 times a day'],[/\bfour times\s+(?:daily|a day)\b/gi,'4 times a day'],[/\btimes\s+daily\b/gi,'times a day'],[/\bqod\b/gi,'every other day'],
   [new RegExp('\\bq\\.?\\s*(\\d+)\\s*(?:-|–|to)\\s*(\\d+)\\s*'+H,'gi'),'every $1 to $2 hours'],
@@ -43,6 +44,28 @@ function defKey(n){var mn=root.MedNotes||(typeof require==='function'?require('.
 /* a typed "Medication and dose" line -> name + the rest */
 function splitMed(s){var t=clean(s),m=t.match(/\s(?=\d|½|¼|(?:po|oral|iv|sc|sl)\b)/i);return m?{name:t.slice(0,m.index),sig:t.slice(m.index+1)}:{name:t,sig:''};}
 function price(m){var P=root.MedPricing;return P?P.suffix(m).trim():'';}
+/* "Mint-Furosemide 20 mg oral tab" -> ['Mint-Furosemide','20 mg oral tab']. A second ingredient after the strength keeps the name whole. */
+var FORM='(?:oral|tablets?|tabs?|capsules?|caps?|inhaler|nebules?|solution|suspension|patch|cream|ointment|drops|injection|EC|SR|XL|MR)';
+function splitName(n){var s=String(n||''),m=s.match(new RegExp('\\s(?=\\d[\\d.,/-]*\\s*(?:mg|mcg|g|mL|units?|IU|mEq|mmol|%)(?![a-z])|'+FORM+'\\b)','i'));
+  if(!m)return [s,''];var head=s.slice(0,m.index),rest=s.slice(m.index+1);
+  var words=rest.replace(new RegExp('\\b'+FORM+'\\b|\\b(?:mg|mcg|g|mL|units?|IU|mEq|mmol|per|puffs?|dose)\\b','gi'),' ').match(/[a-z]{3,}/i);
+  return words?[s,'']:[head,rest];}
+/* a pasted 3-in-1 answer -> {o1,o2,o3}; LaTeX page breaks are dropped */
+function parseOutputs(t){var out={o1:'',o2:'',o3:''},cur='';
+  String(t||'').replace(/\\(?:pagebreak|newpage|clearpage)\b(\{\})?/g,'').split('\n').forEach(function(l){
+    var h=l.match(/^\s*(?:#{1,6}\s*)?\**\s*OUTPUT\s*([123])\b/i);if(h){cur='o'+h[1];return;}
+    if(cur&&!/^\s*-{3,}\s*$/.test(l))out[cur]+=l+'\n';});
+  return out;}
+/* "What It's For" column of the pasted Output 3 tables -> {drug key: reason}. Only this column is taken from the AI: doses stay the chart's. */
+function parseWhatFor(t,key){key=key||defKey;var map={},col=-1,o3=parseOutputs(t).o3;
+  o3.split('\n').forEach(function(l){l=l.trim();if(l.charAt(0)!=='|'){col=-1;return;}
+    var c=l.replace(/^\||\|$/g,'').split('|').map(function(x){return x.trim();});
+    var head=c.map(function(x){return x.toLowerCase().replace(/[*_’']/g,'');}).indexOf('what its for');if(head>=0){col=head;return;}
+    if(col<1||!c[col])return;
+    var name=splitName(clean(c[0].split(/<br\s*\/?>/i)[0].replace(/\*\*|__/g,'')))[0],use=clean(c[col].replace(/\*\*|__/g,''));
+    if(!name||!use||/^(?:[-—–]+|n\/?a|blank|unknown|unclear)$/i.test(use)||/ask your|confirm/i.test(use)||use.split(' ').length>6)return;
+    map[key(name)]=use;});
+  return map;}
 function row(m,note){var sig=clean(m.freq).replace(/,?\s*\bPRN\b(?!\s+[A-Za-z])/i,''),when=plain(sig);
   if(m.prn&&!/as needed/.test(when))when=(when?when+' ':'')+'as needed';
   return {name:clean(m.name),price:price(m),how:plain(m.dose)||ASK,route:route(m.route)||'',when:when||ASK,notes:note?[note]:[]};}
@@ -95,27 +118,37 @@ function build(p,o){o=o||{};var key=o.key||defKey,isHome=o.isHome||function(g){r
     out.decide.push({key:k,name:clean(m.name),why:'new in hospital',opts:[['start','Send home on it'],['omit','Hospital only']]});});
   if(!home.length)out.warnings.push('No home medication list is recorded.');
   if(!r)out.warnings.push('Home and inpatient lists could not be compared, so check the home medications yourself.');
+  /* what it is for: the pasted AI table, else a reason written in the order itself ("PRN pain") */
+  var uses=parseWhatFor(d.aiText,key);
+  out.neu.concat(out.cont,out.ask).forEach(function(x){var why=x.when.match(/as needed for ([a-z][a-z ]{2,30}?)(?=$|[,;.(])/i);x.use=uses[key(splitName(x.name)[0])]||(why?'for '+why[1].trim():'');});
   return out;}
 
 var TITLES=[['neu','New Medications to Start Taking'],['cont','Home Medications — Continue Taking'],['stop','Stop Taking the Following Home Medications']];
 var NOTICE='Please take all medications according to directions provided by your pharmacy. Review any questions or concerns with your pharmacist.';
-function table(rows,stop){var head=stop?['Medication','Reason to Stop']:['Medication (Brand/Generic)','How Much','How (Route)','When (Timing)','Important Notes / Stop Date'];
-  return '<table class="'+(stop?'stop':'')+'"><thead><tr>'+head.map(function(h){return '<th>'+h+'</th>';}).join('')+'</tr></thead><tbody>'
-    +(rows.length?rows.map(function(x){return '<tr><td><b>'+esc(x.name)+'</b>'+(x.price&&!stop?' <span class="ms-price">'+esc(x.price)+'</span>':'')+'</td>'+(stop?'<td>'+bold(x.why)+'</td>'
-      :'<td>'+bold(x.how)+'</td><td>'+esc(x.route)+'</td><td>'+bold(x.when)+'</td><td>'+x.notes.filter(Boolean).map(bold).join('. ')+'</td>')+'</tr>';}).join('')
+var PILL={neu:['start','START'],cont:['cont','CONTINUE'],stop:['stop','STOP'],ask:['chk','CHECK']};
+function amber(h){return '<span class="ms-amber">'+h+'</span>';}
+/* bold + amber for anything unconfirmed, conflicting or with a stop date */
+var FLAG=/ask your doctor|ask when|confirm|was different in hospital|not given in hospital|\bstop (?:after|on)\b/i;
+function cell(v){return v?(FLAG.test(v)?amber(bold(v)):bold(v)):'';}
+function medCell(x){var n=splitName(x.name);return '<td><b>'+esc(n[0])+'</b>'+(n[1]?'<span class="ms-str">'+bold(n[1])+'</span>':'')+(x.price?'<span class="ms-price">'+esc(x.price)+'</span>':'')+'</td>';}
+function table(rows,stop){var head=stop?['Medication','Reason to Stop']:['Medication','What it’s for','How much','How','When','Additional instructions'];
+  return '<table class="'+(stop?'stop':'go')+'"><thead><tr>'+head.map(function(h){return '<th>'+h+'</th>';}).join('')+'</tr></thead><tbody>'
+    +(rows.length?rows.map(function(x){if(stop){var n=splitName(x.name);return '<tr><td><b>'+esc(n[0])+'</b>'+(n[1]?'<span class="ms-str">'+esc(n[1])+'</span>':'')+'</td><td>'+cell(x.why)+'</td></tr>';}
+      return '<tr>'+medCell(x)+'<td>'+esc(x.use||'')+'</td><td>'+cell(x.how)+'</td><td>'+esc(x.route)+'</td><td>'+cell(x.when)+'</td><td>'+x.notes.filter(Boolean).map(cell).join(' ')+'</td></tr>';}).join('')
     :'<tr><td colspan="'+head.length+'">None</td></tr>')+'</tbody></table>';}
+function section(k,title,rows){return '<section class="ms-sec ms-'+PILL[k][0]+'"><h2><span class="ms-pill">'+PILL[k][1]+'</span> '+title+'</h2>'+table(rows,k==='stop')+'</section>';}
 /* meta = {name, date} */
 function html(sh,meta){meta=meta||{};
   return '<div class="ms-head"><div><h1>Patient Friendly Medication List</h1><div class="ms-sub">Personalized Clinical Medication Instructions</div></div><span class="ms-badge">PATIENT COPY</span></div>'
-    +'<div class="ms-who"><b>Name:</b> '+esc(meta.name||'______________')+' &nbsp; <b>Date:</b> '+esc(meta.date||'______________')+'</div><div class="ms-notice">'+NOTICE+'</div>'
-    +TITLES.map(function(t){return '<h2>'+t[1]+'</h2>'+table(sh[t[0]],t[0]==='stop');}).join('')
-    +(sh.ask.length?'<h2>Check With Your Doctor or Pharmacist Before Taking</h2>'+table(sh.ask):'')
+    +'<div class="ms-notice">'+NOTICE+'</div><div class="ms-who"><b>Name:</b> '+esc(meta.name||'______________')+' &nbsp; <b>Date:</b> '+esc(meta.date||'______________')+'</div>'
+    +TITLES.map(function(t){return section(t[0],t[1],sh[t[0]]);}).join('')
+    +(sh.ask.length?section('ask','Check With Your Doctor or Pharmacist Before Taking',sh.ask):'')
     +(sh.neu.concat(sh.cont,sh.ask).some(function(x){return x.price;})?'<div class="ms-pnote">Prices are BC PharmaCare list estimates before dispensing fees. Your pharmacy cost and coverage may differ. SA = needs Special Authority. Non-Ben = not covered by PharmaCare.</div>':'');}
 /* the same list as text, for the AI prompt */
 function text(sh){return TITLES.concat([['ask','Not yet confirmed']]).map(function(t){return t[1]+':\n'+(sh[t[0]].length?sh[t[0]].map(function(x){
-  return '- '+(t[0]==='stop'?x.name+' — '+x.why:[x.name+(x.price?' '+x.price:''),x.how,x.route,x.when,x.notes.filter(Boolean).join('. ')].filter(Boolean).join(' | '));}).join('\n'):'- None');}).join('\n');}
+  return '- '+(t[0]==='stop'?x.name+' — '+x.why:[x.name+(x.price?' '+x.price:''),x.use,x.how,x.route,x.when,x.notes.filter(Boolean).join('. ')].filter(Boolean).join(' | '));}).join('\n'):'- None');}).join('\n');}
 
-var api={clean:clean,plain:plain,route:route,bold:bold,build:build,html:html,text:text,NOTICE:NOTICE};
+var api={splitName:splitName,parseOutputs:parseOutputs,parseWhatFor:parseWhatFor,clean:clean,plain:plain,route:route,bold:bold,build:build,html:html,text:text,NOTICE:NOTICE};
 root.MEDSHEET=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 if(!root.document)return;
@@ -124,7 +157,10 @@ if(!root.document)return;
 var doc=root.document,box=null,src=null;
 function close(){if(box)box.remove();box=null;doc.body.classList.remove('msprint');}
 /* shrink until the sheet fits one letter page (10 in of printable height) */
-function fit(){var s=box.querySelector('.ms-sheet');s.style.zoom='';var h=s.scrollHeight;if(h>955)s.style.zoom=String(955/h);return h;}
+function fit(){var s=box.querySelector('.ms-sheet');s.style.zoom='';s.style.width='';var h=s.scrollHeight,z=1;
+  /* widen as it shrinks, so the text reflows to the full page instead of leaving a margin */
+  for(var i=0;i<6&&s.scrollHeight*z>940;i++){z=Math.max(.3,z*Math.min(.98,940/(s.scrollHeight*z)));s.style.width=(720/z)+'px';s.style.zoom=String(z);}
+  return h;}
 function draw(){var v=src(),sh=build(v.p,v.opts);
   box.innerHTML='<div class="ms-card" role="dialog" aria-modal="true" aria-label="Patient medication list"><div class="ms-bar no-print">'
     +'<button type="button" class="pri" data-ms="print">Print / Save PDF</button><button type="button" data-ms="close">Close</button>'
@@ -142,8 +178,11 @@ function open(getter){close();src=getter;if(!src())return;box=doc.createElement(
     if(a==='dec'||a==='undo'){v=src();v.p.discharge=v.p.discharge||{};if(a==='undo')delete v.p.discharge.msDecide;else{v.p.discharge.msDecide=v.p.discharge.msDecide||{};v.p.discharge.msDecide[b.dataset.k]=b.dataset.v;}v.save();draw();return;}
     if(a==='print'){var n=box.ms.decide.length;
       if(n&&!root.confirm(n+' medication'+(n===1?' is':'s are')+' still undecided. Home medicines print under "check before taking"; new hospital medicines are left off. Print anyway?'))return;
-      fit();doc.body.classList.add('msprint');root.addEventListener('afterprint',function(){doc.body.classList.remove('msprint');},{once:true});root.print();}});
+      fit();doc.body.classList.add('msprint');var pg=doc.createElement('style');pg.textContent='@page{size:letter portrait;margin:0.5in}';doc.head.appendChild(pg);
+      root.addEventListener('afterprint',function(){doc.body.classList.remove('msprint');pg.remove();},{once:true});root.print();}});
   draw();}
 api.open=open;api.close=close;
+/* open the sheet and go straight to the print dialog */
+api.print=function(getter){open(getter);var b=box&&box.querySelector('[data-ms="print"]');if(b)b.click();};
 doc.addEventListener('keydown',function(ev){if(ev.key==='Escape'&&box)close();});
 })(typeof window!=='undefined'?window:globalThis);
