@@ -1,6 +1,23 @@
 {
   "version": 1,
   "medications": {
+    "abacavir": {
+      "name": "abacavir",
+      "brand": "Ziagen",
+      "aliases": [
+        "Ziagen"
+      ],
+      "indication": "HIV",
+      "start": "300 mg BID or 600 mg daily",
+      "titration": "With other agents",
+      "reducedStart": "Reduce in mild liver disease",
+      "avoid": "HLA-B*5701 positive, prior reaction",
+      "preDose": "HLA-B*5701",
+      "sideEffects": "Hypersensitivity, possible MI risk",
+      "monitor": "Rash, fever",
+      "notes": "Never rechallenge after reaction",
+      "source": "Draft - verify"
+    },
     "abatacept": {
       "name": "abatacept",
       "brand": "Orencia",
@@ -138,6 +155,23 @@
       "notes": "Check combination products",
       "source": "Draft - verify"
     },
+    "acetaminophen codeine": {
+      "name": "acetaminophen-codeine",
+      "brand": "Tylenol No. 3",
+      "aliases": [
+        "Tylenol No. 3"
+      ],
+      "indication": "Mild to moderate pain",
+      "start": "1-2 tablets q4-6h PRN",
+      "titration": "Count all acetaminophen",
+      "reducedStart": "Reduce in renal or liver disease",
+      "avoid": "Under 12, breastfeeding, ultra-rapid metabolizers",
+      "preDose": "Total daily acetaminophen",
+      "sideEffects": "Constipation, sedation",
+      "monitor": "RR, bowels",
+      "notes": "Codeine effect is unpredictable",
+      "source": "Draft - verify"
+    },
     "acetazolamide": {
       "name": "acetazolamide",
       "brand": "Diamox",
@@ -259,6 +293,19 @@
       "notes": "Warn patient first",
       "source": "Draft - verify"
     },
+    "afatinib": {
+      "name": "afatinib",
+      "indication": "EGFR mutated lung cancer",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "ILD, severe renal impairment",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Severe diarrhea, rash, ILD",
+      "monitor": "SCr, lytes, stool",
+      "notes": "Empty stomach",
+      "source": "Draft - verify"
+    },
     "albendazole": {
       "name": "albendazole",
       "brand": "Albenza",
@@ -274,6 +321,50 @@
       "sideEffects": "LFT rise, cytopenias",
       "monitor": "CBC, LFTs",
       "notes": "Specialist for CNS disease",
+      "source": "Draft - verify"
+    },
+    "albumin human": {
+      "name": "albumin human",
+      "brand": "Albutein, Plasbumin",
+      "aliases": [
+        "Albutein",
+        "Plasbumin"
+      ],
+      "indication": "Large volume paracentesis, SBP, HRS, resuscitation",
+      "start": "SBP 1.5 g/kg day 1, 1 g/kg day 3; LVP 6-8 g per L removed",
+      "titration": "By indication",
+      "reducedStart": "Caution in heart or kidney failure",
+      "avoid": "Volume overload, severe anemia",
+      "preDose": "Volume status",
+      "sideEffects": "Pulmonary edema, hypersensitivity",
+      "monitor": "SpO2, JVP, BP",
+      "notes": "Consent as blood product",
+      "source": "Draft - verify"
+    },
+    "alectinib": {
+      "name": "alectinib",
+      "indication": "ALK-positive lung cancer",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Severe liver disease caution",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Bradycardia, myalgia, liver injury, hemolysis",
+      "monitor": "HR, CK, LFTs",
+      "notes": "Take with food",
+      "source": "Draft - verify"
+    },
+    "alemtuzumab": {
+      "name": "alemtuzumab",
+      "indication": "MS, T-cell disorders",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Active infection, HIV",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Severe immunosuppression, autoimmunity, stroke",
+      "monitor": "CBC, SCr, TSH",
+      "notes": "Prophylaxis against viral and PJP infection",
       "source": "Draft - verify"
     },
     "alendronate": {
@@ -412,6 +503,24 @@
       "notes": "Taper; short half-life",
       "source": "Draft - verify"
     },
+    "alprostadil": {
+      "name": "alprostadil",
+      "brand": "Prostin VR, Caverject",
+      "aliases": [
+        "Prostin VR",
+        "Caverject"
+      ],
+      "indication": "Ductus patency (neonates), erectile dysfunction",
+      "start": "Indication specific",
+      "titration": "By response",
+      "reducedStart": "Caution in bleeding risk",
+      "avoid": "Sickle cell disease for intracavernosal use",
+      "preDose": "Apnea monitoring in neonates",
+      "sideEffects": "Apnea, hypotension, priapism",
+      "monitor": "Vitals",
+      "notes": "Confirm indication and route",
+      "source": "Draft - verify"
+    },
     "alteplase": {
       "name": "alteplase",
       "brand": "Activase",
@@ -460,6 +569,24 @@
       "notes": "Do not interrupt; involve PAH team",
       "source": "Draft - verify"
     },
+    "amifampridine": {
+      "name": "amifampridine",
+      "brand": "Firdapse, Ruzurgi",
+      "aliases": [
+        "Firdapse",
+        "Ruzurgi"
+      ],
+      "indication": "Lambert-Eaton syndrome",
+      "start": "10 mg TID",
+      "titration": "To max about 80-100 mg daily",
+      "reducedStart": "Lower in renal or liver disease",
+      "avoid": "Seizure history",
+      "preDose": "ECG",
+      "sideEffects": "Paresthesia, seizures",
+      "monitor": "Strength, ECG",
+      "notes": "Continue home dose to avoid weakness",
+      "source": "Draft - verify"
+    },
     "amikacin": {
       "name": "amikacin",
       "indication": "Resistant Gram-negatives, mycobacteria",
@@ -488,6 +615,23 @@
       "sideEffects": "Hyperkalemia",
       "monitor": "K, SCr",
       "notes": "Also for lithium-induced nephrogenic DI",
+      "source": "Draft - verify"
+    },
+    "amiloride hctz": {
+      "name": "amiloride-hctz",
+      "brand": "Moduret",
+      "aliases": [
+        "Moduret"
+      ],
+      "indication": "HTN, edema",
+      "start": "0.5-1 tablet daily",
+      "titration": "By BP and K",
+      "reducedStart": "Avoid if CrCl <30",
+      "avoid": "High K, anuria",
+      "preDose": "Na, K, SCr",
+      "sideEffects": "High K, low Na",
+      "monitor": "Na, K, SCr",
+      "notes": "Older patients at risk of low Na",
       "source": "Draft - verify"
     },
     "aminophylline": {
@@ -540,6 +684,23 @@
       "sideEffects": "Bradycardia, hypotension, thyroid, lung, liver toxicity",
       "monitor": "ECG, HR, BP, TSH, LFTs",
       "notes": "Raises warfarin and digoxin levels",
+      "source": "Draft - verify"
+    },
+    "amisulpride": {
+      "name": "amisulpride",
+      "brand": "Solian",
+      "aliases": [
+        "Solian"
+      ],
+      "indication": "Schizophrenia",
+      "start": "400 mg daily in divided doses",
+      "titration": "To 800-1200 mg",
+      "reducedStart": "Halve if CrCl 30-60; avoid <10",
+      "avoid": "Long QT, prolactin tumour, pheochromocytoma",
+      "preDose": "ECG, SCr",
+      "sideEffects": "QT, high prolactin, EPS",
+      "monitor": "ECG, SCr",
+      "notes": "Renally cleared",
       "source": "Draft - verify"
     },
     "amitriptyline": {
@@ -613,6 +774,23 @@
       "notes": "Give with food",
       "source": "Draft - verify"
     },
+    "amphotericin b": {
+      "name": "amphotericin b",
+      "brand": "Fungizone",
+      "aliases": [
+        "Fungizone"
+      ],
+      "indication": "Serious fungal infection",
+      "start": "0.25-1 mg/kg IV daily",
+      "titration": "By organism",
+      "reducedStart": "Avoid in renal disease if possible",
+      "avoid": "Overdose risk from confusing with liposomal form",
+      "preDose": "Confirm formulation, K, Mg, SCr",
+      "sideEffects": "Nephrotoxicity, low K and Mg, rigors",
+      "monitor": "SCr, K, Mg daily",
+      "notes": "Never dose as liposomal product",
+      "source": "Draft - verify"
+    },
     "amphotericin b liposomal": {
       "name": "amphotericin b liposomal",
       "brand": "AmBisome",
@@ -641,6 +819,19 @@
       "sideEffects": "Rash, diarrhea",
       "monitor": "SCr",
       "notes": "Add for Listeria risk in meningitis",
+      "source": "Draft - verify"
+    },
+    "anagrelide": {
+      "name": "anagrelide",
+      "indication": "Essential thrombocythemia",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Severe liver disease, long QT",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Headache, palpitations, HF, QT",
+      "monitor": "Platelets, ECG",
+      "notes": "Abrupt stop causes platelet rebound",
       "source": "Draft - verify"
     },
     "anakinra": {
@@ -692,6 +883,23 @@
       "sideEffects": "Infusion reaction, LFT rise",
       "monitor": "LFTs",
       "notes": "No renal or hepatic adjustment",
+      "source": "Draft - verify"
+    },
+    "anti thymocyte globulin rabbit": {
+      "name": "anti-thymocyte globulin rabbit",
+      "brand": "Thymoglobulin",
+      "aliases": [
+        "Thymoglobulin"
+      ],
+      "indication": "Transplant induction, rejection, aplastic anemia",
+      "start": "1-1.5 mg/kg IV daily per protocol",
+      "titration": "Adjust by WBC and platelets",
+      "reducedStart": "No adjustment",
+      "avoid": "Active acute infection, rabbit protein allergy",
+      "preDose": "Premedication, CBC",
+      "sideEffects": "Cytokine release, cytopenias, infection, serum sickness",
+      "monitor": "CBC, temp",
+      "notes": "Transplant team only",
       "source": "Draft - verify"
     },
     "apalutamide": {
@@ -795,6 +1003,19 @@
       "notes": "Verify long-acting injection timing",
       "source": "Draft - verify"
     },
+    "arsenic trioxide": {
+      "name": "arsenic trioxide",
+      "indication": "Acute promyelocytic leukemia",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Long QT, low K or Mg",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "QT prolongation, differentiation syndrome",
+      "monitor": "ECG, K, Mg, weight",
+      "notes": "Differentiation syndrome needs urgent steroids",
+      "source": "Draft - verify"
+    },
     "artesunate": {
       "name": "artesunate",
       "indication": "Severe malaria",
@@ -827,6 +1048,19 @@
       "notes": "Consider PPI with other antithrombotics",
       "source": "Draft - verify"
     },
+    "asciminib": {
+      "name": "asciminib",
+      "indication": "CML",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Pancreatitis history caution",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Cytopenias, high lipase, HTN",
+      "monitor": "CBC, lipase, BP",
+      "notes": "Food timing matters",
+      "source": "Draft - verify"
+    },
     "asenapine": {
       "name": "asenapine",
       "brand": "Saphris",
@@ -842,6 +1076,23 @@
       "sideEffects": "Sedation, EPS, mouth numbness",
       "monitor": "QTc, BP, glucose",
       "notes": "No food or drink for 10 min after",
+      "source": "Draft - verify"
+    },
+    "atazanavir": {
+      "name": "atazanavir",
+      "brand": "Reyataz",
+      "aliases": [
+        "Reyataz"
+      ],
+      "indication": "HIV",
+      "start": "300 mg with ritonavir daily with food",
+      "titration": "With booster",
+      "reducedStart": "Avoid in severe liver disease",
+      "avoid": "PPIs at high dose, many CYP3A4 drugs",
+      "preDose": "Interaction check",
+      "sideEffects": "Jaundice, kidney stones, PR prolongation",
+      "monitor": "Bilirubin, ECG",
+      "notes": "Acid suppression blocks absorption",
       "source": "Draft - verify"
     },
     "atenolol": {
@@ -960,6 +1211,19 @@
       "notes": "Pace if no response",
       "source": "Draft - verify"
     },
+    "avapritinib": {
+      "name": "avapritinib",
+      "indication": "GIST, mastocytosis",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Low platelets, bleeding risk",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Intracranial bleed, cognitive effects, edema",
+      "monitor": "CBC, neuro",
+      "notes": "New neuro symptoms: image",
+      "source": "Draft - verify"
+    },
     "avatrombopag": {
       "name": "avatrombopag",
       "brand": "Doptelet",
@@ -977,6 +1241,45 @@
       "notes": "Take with food",
       "source": "Draft - verify"
     },
+    "avelumab": {
+      "name": "avelumab",
+      "indication": "Urothelial, renal, Merkel cell cancer",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Severe prior immune toxicity",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Immune toxicities, infusion reaction",
+      "monitor": "TSH, LFTs, SCr",
+      "notes": "Think immune toxicity in new illness",
+      "source": "Draft - verify"
+    },
+    "axitinib": {
+      "name": "axitinib",
+      "indication": "Renal cell carcinoma",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Uncontrolled HTN, recent bleeding",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "HTN, diarrhea, hypothyroid, clots",
+      "monitor": "BP, TSH, LFTs",
+      "notes": "Hold around surgery",
+      "source": "Draft - verify"
+    },
+    "azacitidine": {
+      "name": "azacitidine",
+      "indication": "MDS, AML",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Advanced liver tumours",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Cytopenias, injection reactions, renal tubular effects",
+      "monitor": "CBC, SCr, HCO3",
+      "notes": "Early counts often fall before response",
+      "source": "Draft - verify"
+    },
     "azathioprine": {
       "name": "azathioprine",
       "brand": "Imuran",
@@ -992,6 +1295,23 @@
       "sideEffects": "Marrow suppression, pancreatitis, hepatitis",
       "monitor": "CBC, LFTs",
       "notes": "Allopurinol interaction can be fatal",
+      "source": "Draft - verify"
+    },
+    "azilsartan": {
+      "name": "azilsartan",
+      "brand": "Edarbi",
+      "aliases": [
+        "Edarbi"
+      ],
+      "indication": "HTN",
+      "start": "40 mg daily",
+      "titration": "To 80 mg",
+      "reducedStart": "No adjustment mild to moderate",
+      "avoid": "Pregnancy",
+      "preDose": "BP, K, SCr",
+      "sideEffects": "Dizziness, high K",
+      "monitor": "K, SCr",
+      "notes": "Hold in AKI",
       "source": "Draft - verify"
     },
     "azithromycin": {
@@ -1058,6 +1378,23 @@
       "notes": "Needs VTE prophylaxis in COVID",
       "source": "Draft - verify"
     },
+    "basiliximab": {
+      "name": "basiliximab",
+      "brand": "Simulect",
+      "aliases": [
+        "Simulect"
+      ],
+      "indication": "Transplant induction",
+      "start": "20 mg IV day 0 and day 4",
+      "titration": "Two doses only",
+      "reducedStart": "No adjustment",
+      "avoid": "Prior hypersensitivity",
+      "preDose": "Transplant plan",
+      "sideEffects": "Hypersensitivity",
+      "monitor": "Vitals",
+      "notes": "Transplant team only",
+      "source": "Draft - verify"
+    },
     "bedaquiline": {
       "name": "bedaquiline",
       "brand": "Sirturo",
@@ -1075,6 +1412,23 @@
       "notes": "TB specialist only",
       "source": "Draft - verify"
     },
+    "belatacept": {
+      "name": "belatacept",
+      "brand": "Nulojix",
+      "aliases": [
+        "Nulojix"
+      ],
+      "indication": "Kidney transplant maintenance",
+      "start": "Weight-based IV per protocol",
+      "titration": "Monthly maintenance",
+      "reducedStart": "No adjustment",
+      "avoid": "EBV seronegative",
+      "preDose": "EBV status",
+      "sideEffects": "PTLD, infection, anemia",
+      "monitor": "CBC, SCr",
+      "notes": "Record due date of next dose",
+      "source": "Draft - verify"
+    },
     "benazepril": {
       "name": "benazepril",
       "brand": "Lotensin",
@@ -1090,6 +1444,19 @@
       "sideEffects": "Cough, high K, AKI, angioedema",
       "monitor": "K, SCr, BP",
       "notes": "Hold in AKI or hypotension",
+      "source": "Draft - verify"
+    },
+    "bendamustine": {
+      "name": "bendamustine",
+      "indication": "CLL, lymphoma",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Severe infection",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Cytopenias, rash, infection, infusion reaction",
+      "monitor": "CBC, SCr",
+      "notes": "Irradiated blood products and prophylaxis as per protocol",
       "source": "Draft - verify"
     },
     "benztropine": {
@@ -1141,6 +1508,19 @@
       "sideEffects": "Flushing, cramps, bradycardia",
       "monitor": "HR, residual",
       "notes": "Limited evidence",
+      "source": "Draft - verify"
+    },
+    "bevacizumab": {
+      "name": "bevacizumab",
+      "indication": "Colorectal, lung, ovarian and other cancers",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Recent surgery, active bleeding, perforation",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "HTN, proteinuria, bleeding, clots, perforation",
+      "monitor": "BP, urine protein",
+      "notes": "Delays wound healing",
       "source": "Draft - verify"
     },
     "bezafibrate": {
@@ -1212,6 +1592,19 @@
       "notes": "Continue home drops",
       "source": "Draft - verify"
     },
+    "binimetinib": {
+      "name": "binimetinib",
+      "indication": "BRAF mutated melanoma",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Retinal vein occlusion history",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Retinopathy, CK rise, cardiomyopathy",
+      "monitor": "LVEF, CK, eyes",
+      "notes": "Given with encorafenib",
+      "source": "Draft - verify"
+    },
     "bisacodyl": {
       "name": "bisacodyl",
       "brand": "Dulcolax",
@@ -1264,6 +1657,45 @@
       "notes": "Short half-life",
       "source": "Draft - verify"
     },
+    "bleomycin": {
+      "name": "bleomycin",
+      "indication": "Germ cell tumours, Hodgkin, pleurodesis",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Significant lung disease",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Pulmonary fibrosis, fever, skin changes",
+      "monitor": "Resp status, PFTs",
+      "notes": "Avoid unnecessary high oxygen",
+      "source": "Draft - verify"
+    },
+    "bleomycin sulfate": {
+      "name": "bleomycin sulfate",
+      "indication": "Germ cell tumours, pleurodesis",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Significant lung disease",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Pulmonary toxicity, fever",
+      "monitor": "Resp status",
+      "notes": "Avoid unnecessary high oxygen",
+      "source": "Draft - verify"
+    },
+    "bortezomib": {
+      "name": "bortezomib",
+      "indication": "Myeloma, mantle cell lymphoma",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Severe neuropathy, intrathecal route is fatal",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Neuropathy, thrombocytopenia, hypotension, zoster",
+      "monitor": "CBC, neuro exam",
+      "notes": "Give zoster prophylaxis",
+      "source": "Draft - verify"
+    },
     "bosentan": {
       "name": "bosentan",
       "brand": "Tracleer",
@@ -1279,6 +1711,32 @@
       "sideEffects": "Liver injury, anemia, edema",
       "monitor": "LFTs monthly, Hb",
       "notes": "Many CYP interactions; involve PAH team",
+      "source": "Draft - verify"
+    },
+    "bosutinib": {
+      "name": "bosutinib",
+      "indication": "CML",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Liver disease caution",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Diarrhea, liver injury, cytopenias, fluid",
+      "monitor": "CBC, LFTs, SCr",
+      "notes": "CYP3A4 interactions",
+      "source": "Draft - verify"
+    },
+    "brentuximab vedotin": {
+      "name": "brentuximab vedotin",
+      "indication": "Hodgkin and T-cell lymphoma",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Bleomycin co-use",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Neuropathy, neutropenia, PML",
+      "monitor": "CBC, neuro exam",
+      "notes": "Watch for new neuro deficit",
       "source": "Draft - verify"
     },
     "brexpiprazole": {
@@ -1314,6 +1772,19 @@
       "sideEffects": "Pneumonia, thrush, urinary retention",
       "monitor": "Symptoms, HR, voiding",
       "notes": "Rinse mouth; stop other LAMA/LABA/ICS",
+      "source": "Draft - verify"
+    },
+    "brigatinib": {
+      "name": "brigatinib",
+      "indication": "ALK-positive lung cancer",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Significant lung disease caution",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Early pneumonitis, HTN, bradycardia",
+      "monitor": "Resp status, BP, CK",
+      "notes": "Restart needs ramp-up after long gap",
       "source": "Draft - verify"
     },
     "brimonidine": {
@@ -1468,6 +1939,24 @@
       "notes": "About 1 mg = furosemide 40 mg",
       "source": "Draft - verify"
     },
+    "bupivacaine": {
+      "name": "bupivacaine",
+      "brand": "Marcaine, Sensorcaine",
+      "aliases": [
+        "Marcaine",
+        "Sensorcaine"
+      ],
+      "indication": "Regional and local anesthesia",
+      "start": "Procedure dependent",
+      "titration": "Max about 2.5 mg/kg",
+      "reducedStart": "Reduce in frail or liver disease",
+      "avoid": "IV injection, amide allergy",
+      "preDose": "Total local anesthetic dose",
+      "sideEffects": "Cardiac toxicity, seizures, hypotension",
+      "monitor": "ECG, BP, neuro",
+      "notes": "Track all local anesthetic sources; lipid emulsion for toxicity",
+      "source": "Draft - verify"
+    },
     "buprenorphine": {
       "name": "buprenorphine",
       "brand": "Butrans, Belbuca, Sublocade",
@@ -1541,6 +2030,45 @@
       "notes": "Not useful PRN",
       "source": "Draft - verify"
     },
+    "busulfan": {
+      "name": "busulfan",
+      "indication": "Transplant conditioning, myeloproliferative disease",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Severe marrow suppression",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Seizures, veno-occlusive disease, cytopenias",
+      "monitor": "CBC, LFTs, weight",
+      "notes": "Seizure prophylaxis with high dose",
+      "source": "Draft - verify"
+    },
+    "butorphanol": {
+      "name": "butorphanol",
+      "indication": "Pain, migraine (nasal)",
+      "start": "1 mg intranasal q3-4h PRN",
+      "titration": "Limit use",
+      "reducedStart": "Lower in renal or liver disease",
+      "avoid": "Opioid dependence (withdrawal)",
+      "preDose": "Opioid history",
+      "sideEffects": "Sedation, dysphoria",
+      "monitor": "Sedation",
+      "notes": "Mixed agonist-antagonist",
+      "source": "Draft - verify"
+    },
+    "cabazitaxel": {
+      "name": "cabazitaxel",
+      "indication": "Prostate cancer",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Severe liver disease, neutropenia",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Neutropenia, severe diarrhea, AKI",
+      "monitor": "CBC, SCr",
+      "notes": "G-CSF often used",
+      "source": "Draft - verify"
+    },
     "cabergoline": {
       "name": "cabergoline",
       "brand": "Dostinex",
@@ -1573,6 +2101,19 @@
       "sideEffects": "HTN, diarrhea, perforation, VTE",
       "monitor": "BP, LFTs",
       "notes": "Hold before surgery",
+      "source": "Draft - verify"
+    },
+    "caffeine citrate": {
+      "name": "caffeine citrate",
+      "indication": "Apnea of prematurity",
+      "start": "20 mg/kg load",
+      "titration": "5-10 mg/kg daily",
+      "reducedStart": "Caution in renal or liver disease",
+      "avoid": "Necrotizing enterocolitis caution",
+      "preDose": "Heart rate",
+      "sideEffects": "Tachycardia, feeding intolerance",
+      "monitor": "HR, apnea events",
+      "notes": "Neonatal use",
       "source": "Draft - verify"
     },
     "calcitonin salmon": {
@@ -1740,6 +2281,23 @@
       "notes": "No cough",
       "source": "Draft - verify"
     },
+    "candesartan hctz": {
+      "name": "candesartan-hctz",
+      "brand": "Atacand Plus",
+      "aliases": [
+        "Atacand Plus"
+      ],
+      "indication": "HTN",
+      "start": "16/12.5 mg daily",
+      "titration": "To 32/25 mg",
+      "reducedStart": "Avoid if CrCl <30",
+      "avoid": "Pregnancy, anuria",
+      "preDose": "Na, K, SCr, BP",
+      "sideEffects": "AKI, low Na, dizziness",
+      "monitor": "Na, K, SCr",
+      "notes": "Hold in AKI",
+      "source": "Draft - verify"
+    },
     "capecitabine": {
       "name": "capecitabine",
       "brand": "Xeloda",
@@ -1755,6 +2313,19 @@
       "sideEffects": "Diarrhea, hand-foot syndrome, mucositis",
       "monitor": "CBC, SCr",
       "notes": "Hold if febrile or diarrhea; call oncology",
+      "source": "Draft - verify"
+    },
+    "capivasertib": {
+      "name": "capivasertib",
+      "indication": "HR-positive breast cancer",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Poorly controlled diabetes",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Hyperglycemia, diarrhea, rash",
+      "monitor": "Glucose, stool",
+      "notes": "Intermittent weekly schedule",
       "source": "Draft - verify"
     },
     "capsaicin": {
@@ -1809,6 +2380,66 @@
       "notes": "Strong enzyme inducer",
       "source": "Draft - verify"
     },
+    "carbetocin": {
+      "name": "carbetocin",
+      "brand": "Duratocin",
+      "aliases": [
+        "Duratocin"
+      ],
+      "indication": "Prevention of postpartum hemorrhage",
+      "start": "100 mcg IV or IM once",
+      "titration": "Single dose",
+      "reducedStart": "No adjustment",
+      "avoid": "Before delivery, epilepsy, serious CV disease",
+      "preDose": "Delivery completed",
+      "sideEffects": "Flushing, hypotension, nausea",
+      "monitor": "BP, bleeding",
+      "notes": "Obstetrics only",
+      "source": "Draft - verify"
+    },
+    "carboplatin": {
+      "name": "carboplatin",
+      "indication": "Ovarian, lung and other cancers",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Severe marrow suppression",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Thrombocytopenia, nausea, hypersensitivity",
+      "monitor": "CBC, SCr",
+      "notes": "Dosed by AUC using kidney function",
+      "source": "Draft - verify"
+    },
+    "carboprost": {
+      "name": "carboprost",
+      "brand": "Hemabate",
+      "aliases": [
+        "Hemabate"
+      ],
+      "indication": "Postpartum hemorrhage",
+      "start": "250 mcg IM",
+      "titration": "Repeat q15-90 min, max 2 mg",
+      "reducedStart": "Caution in renal or liver disease",
+      "avoid": "Asthma, active cardiac or lung disease",
+      "preDose": "Asthma history",
+      "sideEffects": "Bronchospasm, diarrhea, fever",
+      "monitor": "SpO2, BP",
+      "notes": "Obstetrics only",
+      "source": "Draft - verify"
+    },
+    "carfilzomib": {
+      "name": "carfilzomib",
+      "indication": "Myeloma",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Decompensated HF",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Heart failure, HTN, AKI, thrombosis",
+      "monitor": "BP, volume, SCr, CBC",
+      "notes": "Careful with IV fluids",
+      "source": "Draft - verify"
+    },
     "cariprazine": {
       "name": "cariprazine",
       "brand": "Vraylar",
@@ -1824,6 +2455,19 @@
       "sideEffects": "Akathisia, EPS, insomnia",
       "monitor": "EPS, glucose",
       "notes": "Long half-life; effects persist weeks",
+      "source": "Draft - verify"
+    },
+    "carmustine": {
+      "name": "carmustine",
+      "indication": "Brain tumours, conditioning",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Significant lung disease",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Delayed cytopenias, pulmonary fibrosis",
+      "monitor": "CBC, PFTs",
+      "notes": "Toxicity can appear weeks later",
       "source": "Draft - verify"
     },
     "carvedilol": {
@@ -2126,6 +2770,19 @@
       "notes": "Less GI bleeding than nonselective NSAIDs",
       "source": "Draft - verify"
     },
+    "cemiplimab": {
+      "name": "cemiplimab",
+      "indication": "Skin and lung cancer",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Severe prior immune toxicity",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Immune toxicities",
+      "monitor": "TSH, LFTs, SCr",
+      "notes": "Think immune toxicity in new illness",
+      "source": "Draft - verify"
+    },
     "cenobamate": {
       "name": "cenobamate",
       "brand": "Xcopri",
@@ -2194,6 +2851,19 @@
       "notes": "Preferred over diphenhydramine",
       "source": "Draft - verify"
     },
+    "cetuximab": {
+      "name": "cetuximab",
+      "indication": "Colorectal, head and neck cancer",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "RAS mutated colorectal cancer",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Rash, low Mg, infusion reaction",
+      "monitor": "Mg, K, skin",
+      "notes": "Check Mg on admission",
+      "source": "Draft - verify"
+    },
     "chloral hydrate": {
       "name": "chloral hydrate",
       "indication": "Sedation, insomnia (rarely used)",
@@ -2207,6 +2877,19 @@
       "notes": "Narrow margin; safer options preferred",
       "source": "Draft - verify"
     },
+    "chlorambucil": {
+      "name": "chlorambucil",
+      "indication": "CLL, lymphoma",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Severe marrow suppression, seizure history caution",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Cytopenias, rash",
+      "monitor": "CBC",
+      "notes": "Oral agent; hold with serious infection",
+      "source": "Draft - verify"
+    },
     "chlordiazepoxide": {
       "name": "chlordiazepoxide",
       "indication": "Alcohol withdrawal, anxiety",
@@ -2218,6 +2901,24 @@
       "sideEffects": "Oversedation, accumulation",
       "monitor": "Sedation, RR",
       "notes": "Long acting metabolites; lorazepam preferred in liver disease",
+      "source": "Draft - verify"
+    },
+    "chloroprocaine": {
+      "name": "chloroprocaine",
+      "brand": "Nesacaine, Clorotekal",
+      "aliases": [
+        "Nesacaine",
+        "Clorotekal"
+      ],
+      "indication": "Short regional or spinal anesthesia",
+      "start": "Procedure dependent",
+      "titration": "Per anesthesia",
+      "reducedStart": "Reduce in frail",
+      "avoid": "Ester local anesthetic allergy",
+      "preDose": "Allergy",
+      "sideEffects": "Hypotension, LAST",
+      "monitor": "BP, neuro",
+      "notes": "Very short acting",
       "source": "Draft - verify"
     },
     "chlorpromazine": {
@@ -2367,6 +3068,36 @@
       "notes": "Weak pneumococcal cover; chelates with minerals",
       "source": "Draft - verify"
     },
+    "cisatracurium": {
+      "name": "cisatracurium",
+      "brand": "Nimbex",
+      "aliases": [
+        "Nimbex"
+      ],
+      "indication": "Neuromuscular blockade (ICU/OR)",
+      "start": "0.15-0.2 mg/kg IV",
+      "titration": "Infusion by train-of-four",
+      "reducedStart": "No adjustment",
+      "avoid": "Without airway and sedation",
+      "preDose": "Deep sedation in place",
+      "sideEffects": "Weakness, bradycardia",
+      "monitor": "Train of four, sedation depth",
+      "notes": "Never give without sedation; high alert",
+      "source": "Draft - verify"
+    },
+    "cisplatin": {
+      "name": "cisplatin",
+      "indication": "Solid tumours",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Renal impairment, hearing loss, neuropathy",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Nephrotoxicity, severe nausea, ototoxicity, low Mg and K",
+      "monitor": "SCr, Mg, K, hearing",
+      "notes": "Needs hydration; check electrolytes on any admission",
+      "source": "Draft - verify"
+    },
     "citalopram": {
       "name": "citalopram",
       "brand": "Celexa",
@@ -2382,6 +3113,19 @@
       "sideEffects": "QT, hyponatremia",
       "monitor": "QTc, Na",
       "notes": "Dose limit is for QT",
+      "source": "Draft - verify"
+    },
+    "cladribine": {
+      "name": "cladribine",
+      "indication": "Hairy cell leukemia, MS",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Active infection",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Prolonged lymphopenia, fever",
+      "monitor": "CBC",
+      "notes": "PJP and zoster prophylaxis as indicated",
       "source": "Draft - verify"
     },
     "clarithromycin": {
@@ -2450,6 +3194,19 @@
       "sideEffects": "Sedation, drooling",
       "monitor": "Seizures, sedation",
       "notes": "Cannabidiol raises metabolite",
+      "source": "Draft - verify"
+    },
+    "clofarabine": {
+      "name": "clofarabine",
+      "indication": "Relapsed ALL",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Severe renal or liver disease",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Capillary leak, liver injury, cytopenias",
+      "monitor": "CBC, LFTs, SCr",
+      "notes": "Specialist only",
       "source": "Draft - verify"
     },
     "clofazimine": {
@@ -2588,6 +3345,19 @@
       "notes": "Raises warfarin effect",
       "source": "Draft - verify"
     },
+    "cobimetinib": {
+      "name": "cobimetinib",
+      "indication": "BRAF mutated melanoma",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Significant LV dysfunction",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Diarrhea, CK rise, retinopathy, bleeding",
+      "monitor": "LVEF, CK",
+      "notes": "Given with vemurafenib",
+      "source": "Draft - verify"
+    },
     "codeine": {
       "name": "codeine",
       "indication": "Mild-moderate pain, cough",
@@ -2695,6 +3465,32 @@
       "notes": "Hydrocortisone interferes",
       "source": "Draft - verify"
     },
+    "crisantaspase": {
+      "name": "crisantaspase",
+      "indication": "ALL after asparaginase allergy",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Prior severe pancreatitis",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Hypersensitivity, pancreatitis, thrombosis",
+      "monitor": "Levels, fibrinogen, glucose",
+      "notes": "Specialist only",
+      "source": "Draft - verify"
+    },
+    "crizotinib": {
+      "name": "crizotinib",
+      "indication": "ALK or ROS1 lung cancer",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Long QT",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Vision changes, liver injury, bradycardia, ILD",
+      "monitor": "LFTs, ECG, HR",
+      "notes": "CYP3A4 interactions",
+      "source": "Draft - verify"
+    },
     "cyanocobalamin": {
       "name": "cyanocobalamin",
       "brand": "Vitamin B12",
@@ -2729,6 +3525,19 @@
       "notes": "Avoid in older adults",
       "source": "Draft - verify"
     },
+    "cyclophosphamide": {
+      "name": "cyclophosphamide",
+      "indication": "Cancers, vasculitis, lupus nephritis",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Active infection, bladder outlet obstruction",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Cytopenias, hemorrhagic cystitis, SIADH",
+      "monitor": "CBC, urinalysis, Na",
+      "notes": "Hydrate and void often; PJP prophylaxis as indicated",
+      "source": "Draft - verify"
+    },
     "cyclosporine": {
       "name": "cyclosporine",
       "brand": "Neoral",
@@ -2759,6 +3568,32 @@
       "notes": "Supportive care is the mainstay",
       "source": "Draft - verify"
     },
+    "cyproterone": {
+      "name": "cyproterone",
+      "indication": "Prostate cancer, hyperandrogenism",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Liver disease, meningioma",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Liver injury, clots, meningioma, fatigue",
+      "monitor": "LFTs",
+      "notes": "Long-term high dose raises meningioma risk",
+      "source": "Draft - verify"
+    },
+    "cytarabine": {
+      "name": "cytarabine",
+      "indication": "Leukemia, lymphoma",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Severe renal or liver disease with high dose",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Myelosuppression, cerebellar toxicity, conjunctivitis",
+      "monitor": "CBC, cerebellar exam, SCr",
+      "notes": "Steroid eye drops with high dose",
+      "source": "Draft - verify"
+    },
     "dabigatran": {
       "name": "dabigatran",
       "brand": "Pradaxa",
@@ -2775,6 +3610,45 @@
       "sideEffects": "Bleeding, dyspepsia",
       "monitor": "CBC, SCr",
       "notes": "Do not open capsules; reversal idarucizumab",
+      "source": "Draft - verify"
+    },
+    "dabrafenib": {
+      "name": "dabrafenib",
+      "indication": "BRAF mutated cancers",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "RAS mutated tumours",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Fever syndrome, skin cancers, hyperglycemia",
+      "monitor": "Temp, skin, glucose",
+      "notes": "Fever: interrupt and assess",
+      "source": "Draft - verify"
+    },
+    "dacarbazine": {
+      "name": "dacarbazine",
+      "indication": "Hodgkin lymphoma, melanoma, sarcoma",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Severe marrow suppression",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Nausea, cytopenias, liver injury",
+      "monitor": "CBC, LFTs",
+      "notes": "Irritant",
+      "source": "Draft - verify"
+    },
+    "dactinomycin": {
+      "name": "dactinomycin",
+      "indication": "Sarcoma, germ cell, trophoblastic",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Active varicella or zoster",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Myelosuppression, mucositis, liver injury",
+      "monitor": "CBC, LFTs",
+      "notes": "Vesicant",
       "source": "Draft - verify"
     },
     "dalbavancin": {
@@ -2909,6 +3783,19 @@
       "notes": "Consider holding statin",
       "source": "Draft - verify"
     },
+    "daratumumab": {
+      "name": "daratumumab",
+      "indication": "Myeloma, amyloidosis",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Prior severe reaction",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Infusion reactions, infection, cytopenias",
+      "monitor": "CBC",
+      "notes": "Interferes with blood crossmatch; tell transfusion lab",
+      "source": "Draft - verify"
+    },
     "darbepoetin": {
       "name": "darbepoetin",
       "brand": "Aranesp",
@@ -3012,6 +3899,45 @@
       "notes": "Check every new drug",
       "source": "Draft - verify"
     },
+    "dasatinib": {
+      "name": "dasatinib",
+      "indication": "CML, Ph-positive ALL",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Uncontrolled effusion, bleeding risk",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Pleural effusion, cytopenias, PAH, QT",
+      "monitor": "CBC, ECG, chest symptoms",
+      "notes": "Acid suppression lowers absorption",
+      "source": "Draft - verify"
+    },
+    "daunorubicin": {
+      "name": "daunorubicin",
+      "indication": "Acute leukemia",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "LV dysfunction",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Cardiomyopathy, myelosuppression, tumour lysis",
+      "monitor": "LVEF, CBC, TLS labs",
+      "notes": "Red urine is expected",
+      "source": "Draft - verify"
+    },
+    "decitabine cedazuridine": {
+      "name": "decitabine-cedazuridine",
+      "indication": "MDS",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Severe cytopenia without support",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Myelosuppression, infection",
+      "monitor": "CBC",
+      "notes": "Oral; empty stomach",
+      "source": "Draft - verify"
+    },
     "deferasirox": {
       "name": "deferasirox",
       "brand": "Jadenu, Exjade",
@@ -3098,6 +4024,23 @@
       "sideEffects": "Nausea, weight gain",
       "monitor": "SCr",
       "notes": "Stopping can flare hepatitis B",
+      "source": "Draft - verify"
+    },
+    "desflurane": {
+      "name": "desflurane inhaled",
+      "brand": "Suprane",
+      "aliases": [
+        "Suprane"
+      ],
+      "indication": "General anesthesia maintenance",
+      "start": "Anesthesia titration",
+      "titration": "By depth",
+      "reducedStart": "No adjustment",
+      "avoid": "Malignant hyperthermia history",
+      "preDose": "MH history",
+      "sideEffects": "Hypotension, airway irritation",
+      "monitor": "Anesthesia monitoring",
+      "notes": "Anesthesia use only",
       "source": "Draft - verify"
     },
     "desipramine": {
@@ -3248,6 +4191,19 @@
       "sideEffects": "Hyperglycemia, phlebitis",
       "monitor": "Glucose q15 min",
       "notes": "Thiamine first if deficiency risk",
+      "source": "Draft - verify"
+    },
+    "diacetylmorphine": {
+      "name": "diacetylmorphine",
+      "indication": "Injectable opioid agonist treatment",
+      "start": "Verified program dose only",
+      "titration": "By addiction medicine",
+      "reducedStart": "Caution in renal or liver disease",
+      "avoid": "Unverified dose, unmonitored use",
+      "preDose": "Confirm last dose with program",
+      "sideEffects": "Respiratory depression",
+      "monitor": "RR, sedation",
+      "notes": "Involve addiction medicine early",
       "source": "Draft - verify"
     },
     "diazepam": {
@@ -3402,6 +4358,24 @@
       "notes": "Avoid in older adults",
       "source": "Draft - verify"
     },
+    "dinoprostone": {
+      "name": "dinoprostone",
+      "brand": "Cervidil, Prepidil",
+      "aliases": [
+        "Cervidil",
+        "Prepidil"
+      ],
+      "indication": "Cervical ripening",
+      "start": "Obstetric protocol",
+      "titration": "Per protocol",
+      "reducedStart": "No adjustment",
+      "avoid": "Prior uterine surgery",
+      "preDose": "Fetal monitoring",
+      "sideEffects": "Tachysystole, fever",
+      "monitor": "Uterine activity",
+      "notes": "Obstetrics only",
+      "source": "Draft - verify"
+    },
     "diphenhydramine": {
       "name": "diphenhydramine",
       "brand": "Benadryl",
@@ -3477,6 +4451,19 @@
       "sideEffects": "Tachycardia, arrhythmia, ischemia",
       "monitor": "Telemetry, BP, perfusion",
       "notes": "Correct volume first",
+      "source": "Draft - verify"
+    },
+    "docetaxel": {
+      "name": "docetaxel",
+      "indication": "Breast, lung, prostate cancer",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Severe liver disease, neutropenia",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Febrile neutropenia, fluid retention, neuropathy",
+      "monitor": "CBC, LFTs, weight",
+      "notes": "Steroid premedication",
       "source": "Draft - verify"
     },
     "docusate": {
@@ -3594,6 +4581,23 @@
       "notes": "Norepinephrine preferred in sepsis",
       "source": "Draft - verify"
     },
+    "doravirine": {
+      "name": "doravirine",
+      "brand": "Pifeltro",
+      "aliases": [
+        "Pifeltro"
+      ],
+      "indication": "HIV",
+      "start": "100 mg daily",
+      "titration": "BID with rifabutin",
+      "reducedStart": "No adjustment",
+      "avoid": "Strong CYP3A inducers",
+      "preDose": "Interaction check",
+      "sideEffects": "Nausea, sleep changes",
+      "monitor": "LFTs",
+      "notes": "Few food restrictions",
+      "source": "Draft - verify"
+    },
     "dornase alfa": {
       "name": "dornase alfa",
       "brand": "Pulmozyme",
@@ -3629,6 +4633,19 @@
       "notes": "Sulfonamide moiety; systemic beta blockade possible",
       "source": "Draft - verify"
     },
+    "dostarlimab": {
+      "name": "dostarlimab",
+      "indication": "Endometrial and dMMR cancers",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Severe prior immune toxicity",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Immune toxicities, anemia",
+      "monitor": "TSH, LFTs, CBC",
+      "notes": "Think immune toxicity in new illness",
+      "source": "Draft - verify"
+    },
     "doxazosin": {
       "name": "doxazosin",
       "brand": "Cardura",
@@ -3662,6 +4679,32 @@
       "sideEffects": "Sedation, anticholinergic",
       "monitor": "Sedation",
       "notes": "Low dose for sleep",
+      "source": "Draft - verify"
+    },
+    "doxorubicin": {
+      "name": "doxorubicin",
+      "indication": "Lymphoma, breast, sarcoma",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "LV dysfunction, maximum lifetime dose reached",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Cardiomyopathy, cytopenias, mucositis, red urine",
+      "monitor": "LVEF, CBC",
+      "notes": "Ask about cumulative dose",
+      "source": "Draft - verify"
+    },
+    "doxorubicin liposomal": {
+      "name": "doxorubicin liposomal",
+      "indication": "Ovarian cancer, myeloma, Kaposi sarcoma",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Severe LV dysfunction",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Hand-foot syndrome, infusion reaction, cytopenias",
+      "monitor": "LVEF, CBC",
+      "notes": "Not interchangeable with conventional doxorubicin",
       "source": "Draft - verify"
     },
     "doxycycline": {
@@ -3801,6 +4844,23 @@
       "notes": "Treat fever urgently with antibiotics",
       "source": "Draft - verify"
     },
+    "edaravone": {
+      "name": "edaravone",
+      "brand": "Radicava",
+      "aliases": [
+        "Radicava"
+      ],
+      "indication": "ALS",
+      "start": "IV or oral in 28-day cycles",
+      "titration": "Per neurology",
+      "reducedStart": "No adjustment",
+      "avoid": "Sulfite allergy (IV)",
+      "preDose": "Cycle day",
+      "sideEffects": "Bruising, gait change",
+      "monitor": "Symptoms",
+      "notes": "Keep home cycle schedule",
+      "source": "Draft - verify"
+    },
     "edoxaban": {
       "name": "edoxaban",
       "brand": "Lixiana",
@@ -3933,6 +4993,32 @@
       "notes": "Switch to oral when able",
       "source": "Draft - verify"
     },
+    "enasidenib": {
+      "name": "enasidenib",
+      "indication": "IDH2 AML",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Severe liver disease caution",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Differentiation syndrome, high bilirubin, TLS",
+      "monitor": "CBC, bilirubin, TLS labs",
+      "notes": "Differentiation syndrome needs steroids",
+      "source": "Draft - verify"
+    },
+    "encorafenib": {
+      "name": "encorafenib",
+      "indication": "BRAF mutated melanoma and colorectal cancer",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Long QT",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Fatigue, QT, bleeding",
+      "monitor": "ECG, lytes",
+      "notes": "CYP3A4 interactions",
+      "source": "Draft - verify"
+    },
     "enerzair": {
       "name": "enerzair",
       "brand": "Enerzair Breezhaler",
@@ -3949,6 +5035,19 @@
       "sideEffects": "Thrush, tachycardia, urinary retention",
       "monitor": "Symptoms, HR",
       "notes": "Stop other LAMA/LABA/ICS",
+      "source": "Draft - verify"
+    },
+    "enfortumab vedotin": {
+      "name": "enfortumab vedotin",
+      "indication": "Urothelial cancer",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Uncontrolled diabetes, moderate or severe liver disease",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Severe skin reactions, hyperglycemia, neuropathy",
+      "monitor": "Glucose, skin",
+      "notes": "Rash can be serious (SJS/TEN)",
       "source": "Draft - verify"
     },
     "enoxaparin": {
@@ -4004,6 +5103,19 @@
       "notes": "Never stop without a plan (flare)",
       "source": "Draft - verify"
     },
+    "entrectinib": {
+      "name": "entrectinib",
+      "indication": "NTRK or ROS1 tumours",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Long QT, HF caution",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "HF, QT, cognitive effects, fractures",
+      "monitor": "LVEF, ECG",
+      "notes": "CYP3A4 interactions",
+      "source": "Draft - verify"
+    },
     "enzalutamide": {
       "name": "enzalutamide",
       "brand": "Xtandi",
@@ -4019,6 +5131,19 @@
       "sideEffects": "Fatigue, seizures, HTN",
       "monitor": "BP, falls",
       "notes": "Strong inducer (lowers apixaban, warfarin)",
+      "source": "Draft - verify"
+    },
+    "epcoritamab": {
+      "name": "epcoritamab",
+      "indication": "Relapsed B-cell lymphoma",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Active infection",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "CRS, neurotoxicity, infection",
+      "monitor": "Temp, ICE score, CBC",
+      "notes": "Call oncology for fever",
       "source": "Draft - verify"
     },
     "ephedrine": {
@@ -4051,6 +5176,19 @@
       "sideEffects": "Arrhythmia, ischemia, HTN, lactate",
       "monitor": "BP, ECG",
       "notes": "IM 1 mg/mL; never give that IV push",
+      "source": "Draft - verify"
+    },
+    "epirubicin": {
+      "name": "epirubicin",
+      "indication": "Breast and gastric cancer",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "LV dysfunction, severe liver disease",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Cardiomyopathy, cytopenias",
+      "monitor": "LVEF, CBC",
+      "notes": "Ask about cumulative anthracycline dose",
       "source": "Draft - verify"
     },
     "eplerenone": {
@@ -4157,6 +5295,45 @@
       "notes": "Weekly, not daily",
       "source": "Draft - verify"
     },
+    "ergonovine": {
+      "name": "ergonovine",
+      "indication": "Postpartum hemorrhage",
+      "start": "0.2 mg IM",
+      "titration": "Repeat q2-4h",
+      "reducedStart": "Caution in renal or liver disease",
+      "avoid": "HTN, preeclampsia, CAD",
+      "preDose": "BP",
+      "sideEffects": "Severe HTN, vasospasm",
+      "monitor": "BP",
+      "notes": "Never give with uncontrolled BP",
+      "source": "Draft - verify"
+    },
+    "eribulin": {
+      "name": "eribulin",
+      "indication": "Breast cancer, liposarcoma",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Long QT caution",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Neutropenia, neuropathy, QT",
+      "monitor": "CBC, ECG",
+      "notes": "Reduce in liver or kidney impairment",
+      "source": "Draft - verify"
+    },
+    "erlotinib": {
+      "name": "erlotinib",
+      "indication": "Lung and pancreatic cancer",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "ILD",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Rash, diarrhea, ILD, liver injury",
+      "monitor": "LFTs, resp symptoms",
+      "notes": "Acid suppression and smoking lower levels",
+      "source": "Draft - verify"
+    },
     "ertapenem": {
       "name": "ertapenem",
       "brand": "Invanz",
@@ -4208,6 +5385,23 @@
       "sideEffects": "QT, hyponatremia, bleeding",
       "monitor": "QTc, Na",
       "notes": "Few CYP interactions",
+      "source": "Draft - verify"
+    },
+    "esketamine": {
+      "name": "esketamine",
+      "brand": "Spravato",
+      "aliases": [
+        "Spravato"
+      ],
+      "indication": "Treatment-resistant depression",
+      "start": "56 mg intranasal",
+      "titration": "By schedule to 84 mg",
+      "reducedStart": "Caution in liver disease",
+      "avoid": "Aneurysm, intracerebral bleed history",
+      "preDose": "BP before dose",
+      "sideEffects": "Dissociation, sedation, BP rise",
+      "monitor": "2 h observation, BP",
+      "notes": "Restricted monitored program",
       "source": "Draft - verify"
     },
     "eslicarbazepine": {
@@ -4398,6 +5592,32 @@
       "notes": "Hemodynamically stable",
       "source": "Draft - verify"
     },
+    "etoposide": {
+      "name": "etoposide",
+      "indication": "Lung, testicular cancer, lymphoma, HLH",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Severe marrow suppression",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Myelosuppression, hypotension with fast infusion",
+      "monitor": "CBC, BP",
+      "notes": "Adjust for kidney function and low albumin",
+      "source": "Draft - verify"
+    },
+    "etoposide phosphate": {
+      "name": "etoposide phosphate",
+      "indication": "Alternative etoposide formulation",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Severe marrow suppression",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Myelosuppression, hypersensitivity",
+      "monitor": "CBC",
+      "notes": "Check dose is expressed as etoposide",
+      "source": "Draft - verify"
+    },
     "etrasimod": {
       "name": "etrasimod",
       "brand": "Velsipity",
@@ -4413,6 +5633,23 @@
       "sideEffects": "Infection, bradycardia, macular edema",
       "monitor": "HR, CBC, LFTs",
       "notes": "Hold with serious infection",
+      "source": "Draft - verify"
+    },
+    "etravirine": {
+      "name": "etravirine",
+      "brand": "Intelence",
+      "aliases": [
+        "Intelence"
+      ],
+      "indication": "Resistant HIV",
+      "start": "200 mg BID after meals",
+      "titration": "With boosted agents",
+      "reducedStart": "No adjustment",
+      "avoid": "Many CYP drugs",
+      "preDose": "Interaction check",
+      "sideEffects": "Severe rash",
+      "monitor": "Skin, LFTs",
+      "notes": "Stop for severe rash",
       "source": "Draft - verify"
     },
     "everolimus": {
@@ -4536,6 +5773,23 @@
       "notes": "Alternative to PPI",
       "source": "Draft - verify"
     },
+    "fampridine": {
+      "name": "fampridine",
+      "brand": "Fampyra",
+      "aliases": [
+        "Fampyra"
+      ],
+      "indication": "Walking in MS",
+      "start": "10 mg BID, 12 h apart",
+      "titration": "Fixed dose",
+      "reducedStart": "Avoid if CrCl <50",
+      "avoid": "Seizure history",
+      "preDose": "SCr",
+      "sideEffects": "Seizures, insomnia, UTI",
+      "monitor": "SCr",
+      "notes": "Never double a dose",
+      "source": "Draft - verify"
+    },
     "febuxostat": {
       "name": "febuxostat",
       "brand": "Uloric",
@@ -4551,6 +5805,19 @@
       "sideEffects": "LFT rise, CV events, flare",
       "monitor": "Urate",
       "notes": "Cover with flare prophylaxis",
+      "source": "Draft - verify"
+    },
+    "fedratinib": {
+      "name": "fedratinib",
+      "indication": "Myelofibrosis",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Thiamine deficiency",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Wernicke encephalopathy, anemia, GI upset",
+      "monitor": "Thiamine, CBC, LFTs",
+      "notes": "Check thiamine; urgent if confusion",
       "source": "Draft - verify"
     },
     "felodipine": {
@@ -4826,6 +6093,32 @@
       "notes": "ID only",
       "source": "Draft - verify"
     },
+    "fludarabine": {
+      "name": "fludarabine",
+      "indication": "CLL, conditioning",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "CrCl <30, hemolytic anemia",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Infection, neurotoxicity, hemolysis",
+      "monitor": "CBC, SCr",
+      "notes": "Irradiated blood products required",
+      "source": "Draft - verify"
+    },
+    "fludarabine phosphate": {
+      "name": "fludarabine phosphate",
+      "indication": "CLL, conditioning",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "CrCl <30",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Infection, neurotoxicity, hemolysis",
+      "monitor": "CBC, SCr",
+      "notes": "Irradiated blood products required",
+      "source": "Draft - verify"
+    },
     "fludrocortisone": {
       "name": "fludrocortisone",
       "brand": "Florinef",
@@ -4858,6 +6151,19 @@
       "sideEffects": "Seizures, resedation",
       "monitor": "RR, sedation",
       "notes": "Rarely appropriate",
+      "source": "Draft - verify"
+    },
+    "fluorouracil": {
+      "name": "fluorouracil",
+      "indication": "GI, breast, head and neck cancer",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "DPD deficiency",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Mucositis, diarrhea, cytopenias, coronary vasospasm",
+      "monitor": "CBC, lytes, chest pain",
+      "notes": "Severe early toxicity suggests DPD deficiency; uridine triacetate is the antidote",
       "source": "Draft - verify"
     },
     "fluoxetine": {
@@ -4927,6 +6233,19 @@
       "sideEffects": "Hangover, falls, delirium",
       "monitor": "Cognition, falls",
       "notes": "Very long half-life; taper if long term",
+      "source": "Draft - verify"
+    },
+    "flutamide": {
+      "name": "flutamide",
+      "indication": "Prostate cancer",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Severe liver disease",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Liver injury, diarrhea, gynecomastia",
+      "monitor": "LFTs",
+      "notes": "Can raise INR with warfarin",
       "source": "Draft - verify"
     },
     "fluticasone": {
@@ -5180,6 +6499,19 @@
       "notes": "Do not combine with ergots",
       "source": "Draft - verify"
     },
+    "fruquintinib": {
+      "name": "fruquintinib",
+      "indication": "Colorectal cancer",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Recent bleeding, surgery",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "HTN, proteinuria, hand-foot reaction",
+      "monitor": "BP, urine protein",
+      "notes": "Hold around surgery",
+      "source": "Draft - verify"
+    },
     "fulvestrant": {
       "name": "fulvestrant",
       "brand": "Faslodex",
@@ -5299,6 +6631,32 @@
       "notes": "Cytotoxic handling",
       "source": "Draft - verify"
     },
+    "gefitinib": {
+      "name": "gefitinib",
+      "indication": "EGFR mutated lung cancer",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "ILD",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Rash, diarrhea, liver injury, ILD",
+      "monitor": "LFTs, resp symptoms",
+      "notes": "Acid suppression lowers absorption",
+      "source": "Draft - verify"
+    },
+    "gemcitabine": {
+      "name": "gemcitabine",
+      "indication": "Pancreas, lung, bladder cancer",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Severe marrow suppression",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Cytopenias, flu-like illness, pneumonitis, HUS",
+      "monitor": "CBC, SCr, resp symptoms",
+      "notes": "Consider HUS with new AKI and anemia",
+      "source": "Draft - verify"
+    },
     "gemfibrozil": {
       "name": "gemfibrozil",
       "brand": "Lopid",
@@ -5345,6 +6703,19 @@
       "sideEffects": "Nausea, lipids",
       "monitor": "SCr",
       "notes": "Check every new drug for interactions",
+      "source": "Draft - verify"
+    },
+    "gilteritinib": {
+      "name": "gilteritinib",
+      "indication": "Relapsed FLT3 AML",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Long QT, pancreatitis",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Differentiation syndrome, QT, PRES, pancreatitis",
+      "monitor": "ECG, CK, LFTs",
+      "notes": "Differentiation syndrome needs steroids",
       "source": "Draft - verify"
     },
     "glatiramer": {
@@ -5414,6 +6785,19 @@
       "sideEffects": "Hypoglycemia",
       "monitor": "POC glucose",
       "notes": "Hold if intake poor",
+      "source": "Draft - verify"
+    },
+    "glofitamab": {
+      "name": "glofitamab",
+      "indication": "Relapsed large B-cell lymphoma",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Active infection",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "CRS, tumour flare, infection",
+      "monitor": "Temp, ICE score, CBC",
+      "notes": "Call oncology for fever",
       "source": "Draft - verify"
     },
     "glucagon": {
@@ -5626,6 +7010,37 @@
       "sideEffects": "Hyponatremia, hypokalemia, hyperuricemia",
       "monitor": "Na, K, SCr",
       "notes": "Common cause of hyponatremia on admission",
+      "source": "Draft - verify"
+    },
+    "hydrochlorothiazide losartan": {
+      "name": "hydrochlorothiazide-losartan",
+      "brand": "Hyzaar",
+      "aliases": [
+        "Hyzaar",
+        "losartan-hydrochlorothiazide"
+      ],
+      "indication": "HTN",
+      "start": "50/12.5 mg daily",
+      "titration": "To 100/25 mg",
+      "reducedStart": "Avoid if CrCl <30",
+      "avoid": "Pregnancy, anuria",
+      "preDose": "Na, K, SCr, BP",
+      "sideEffects": "AKI, low Na, gout",
+      "monitor": "Na, K, SCr",
+      "notes": "Hold in AKI",
+      "source": "Draft - verify"
+    },
+    "hydrocodone": {
+      "name": "hydrocodone",
+      "indication": "Cough, pain",
+      "start": "Per home dose",
+      "titration": "Short term",
+      "reducedStart": "Lower in older",
+      "avoid": "Respiratory depression",
+      "preDose": "Fill history",
+      "sideEffects": "Sedation, constipation",
+      "monitor": "RR, bowels",
+      "notes": "Verify formulation",
       "source": "Draft - verify"
     },
     "hydrocortisone": {
@@ -5853,6 +7268,49 @@
       "notes": "Restart anticoagulation when safe",
       "source": "Draft - verify"
     },
+    "idelalisib": {
+      "name": "idelalisib",
+      "indication": "CLL, follicular lymphoma",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Active infection, liver disease",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Liver injury, colitis, pneumonitis, infection",
+      "monitor": "LFTs, CBC, stool",
+      "notes": "PJP prophylaxis",
+      "source": "Draft - verify"
+    },
+    "ifosfamide": {
+      "name": "ifosfamide",
+      "indication": "Sarcoma, lymphoma",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Severe renal impairment, low albumin caution",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Encephalopathy, hemorrhagic cystitis, Fanconi syndrome",
+      "monitor": "Neuro status, urinalysis, lytes",
+      "notes": "New confusion may be ifosfamide neurotoxicity",
+      "source": "Draft - verify"
+    },
+    "iloprost": {
+      "name": "iloprost",
+      "brand": "Ventavis",
+      "aliases": [
+        "Ventavis"
+      ],
+      "indication": "PAH, critical limb ischemia, frostbite",
+      "start": "Specialist protocol",
+      "titration": "By tolerance",
+      "reducedStart": "Reduce in liver disease and dialysis",
+      "avoid": "SBP <85, active bleeding, unstable angina",
+      "preDose": "BP",
+      "sideEffects": "Hypotension, headache, flushing",
+      "monitor": "BP, HR",
+      "notes": "Route differs by indication",
+      "source": "Draft - verify"
+    },
     "imatinib": {
       "name": "imatinib",
       "brand": "Gleevec",
@@ -5972,6 +7430,19 @@
       "sideEffects": "Infusion reaction, infection",
       "monitor": "Vitals during infusion",
       "notes": "Specialist to order",
+      "source": "Draft - verify"
+    },
+    "inotuzumab ozogamicin": {
+      "name": "inotuzumab ozogamicin",
+      "indication": "Relapsed B-cell ALL",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Prior veno-occlusive disease",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Liver veno-occlusive disease, cytopenias, QT",
+      "monitor": "LFTs, weight, ECG",
+      "notes": "Weight gain or bilirubin rise needs urgent review",
       "source": "Draft - verify"
     },
     "insulin aspart": {
@@ -6205,6 +7676,36 @@
       "notes": "Hold in AKI",
       "source": "Draft - verify"
     },
+    "irbesartan hctz": {
+      "name": "irbesartan-hctz",
+      "brand": "Avalide",
+      "aliases": [
+        "Avalide"
+      ],
+      "indication": "HTN",
+      "start": "150/12.5 mg daily",
+      "titration": "To 300/25 mg",
+      "reducedStart": "Avoid if CrCl <30",
+      "avoid": "Pregnancy, anuria",
+      "preDose": "Na, K, SCr, BP",
+      "sideEffects": "AKI, low Na",
+      "monitor": "Na, K, SCr",
+      "notes": "Hold in AKI",
+      "source": "Draft - verify"
+    },
+    "irinotecan": {
+      "name": "irinotecan",
+      "indication": "Colorectal and pancreatic cancer",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Severe diarrhea, bowel obstruction",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Early cholinergic and late diarrhea, neutropenia",
+      "monitor": "Stool, lytes, CBC",
+      "notes": "Atropine for early, loperamide for late diarrhea",
+      "source": "Draft - verify"
+    },
     "iron sucrose": {
       "name": "iron sucrose",
       "brand": "Venofer",
@@ -6222,6 +7723,19 @@
       "notes": "Smaller doses per visit",
       "source": "Draft - verify"
     },
+    "isatuximab": {
+      "name": "isatuximab",
+      "indication": "Myeloma",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Prior severe reaction",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Infusion reactions, infection, neutropenia",
+      "monitor": "CBC",
+      "notes": "Interferes with crossmatch",
+      "source": "Draft - verify"
+    },
     "isavuconazole": {
       "name": "isavuconazole",
       "brand": "Cresemba",
@@ -6237,6 +7751,23 @@
       "sideEffects": "Nausea, LFT rise",
       "monitor": "LFTs",
       "notes": "Shortens QT",
+      "source": "Draft - verify"
+    },
+    "isoflurane": {
+      "name": "isoflurane inhaled",
+      "brand": "Forane",
+      "aliases": [
+        "Forane"
+      ],
+      "indication": "General anesthesia",
+      "start": "Anesthesia titration",
+      "titration": "By depth",
+      "reducedStart": "No adjustment",
+      "avoid": "Malignant hyperthermia history",
+      "preDose": "MH history",
+      "sideEffects": "Hypotension, tachycardia",
+      "monitor": "Anesthesia monitoring",
+      "notes": "Anesthesia use only",
       "source": "Draft - verify"
     },
     "isoniazid": {
@@ -6350,6 +7881,19 @@
       "notes": "Screen before steroids if risk",
       "source": "Draft - verify"
     },
+    "ixazomib": {
+      "name": "ixazomib",
+      "indication": "Myeloma",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Severe liver disease caution",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Thrombocytopenia, GI upset, neuropathy, rash",
+      "monitor": "CBC, LFTs",
+      "notes": "Weekly oral; zoster prophylaxis",
+      "source": "Draft - verify"
+    },
     "ixekizumab": {
       "name": "ixekizumab",
       "brand": "Taltz",
@@ -6444,6 +7988,40 @@
       "notes": "Rectal enema if unable to swallow",
       "source": "Draft - verify"
     },
+    "lamivudine": {
+      "name": "lamivudine",
+      "brand": "3TC",
+      "aliases": [
+        "3TC"
+      ],
+      "indication": "HIV, hepatitis B",
+      "start": "300 mg daily (HBV 100 mg)",
+      "titration": "With other agents for HIV",
+      "reducedStart": "Reduce by CrCl",
+      "avoid": "HIV monotherapy",
+      "preDose": "SCr, HIV status",
+      "sideEffects": "Headache, GI upset",
+      "monitor": "SCr, LFTs",
+      "notes": "Stopping can flare hepatitis B",
+      "source": "Draft - verify"
+    },
+    "lamivudine zidovudine": {
+      "name": "lamivudine-zidovudine",
+      "brand": "Combivir",
+      "aliases": [
+        "Combivir"
+      ],
+      "indication": "HIV",
+      "start": "1 tablet BID",
+      "titration": "With third agent",
+      "reducedStart": "Avoid if CrCl <50",
+      "avoid": "Severe anemia or neutropenia",
+      "preDose": "CBC",
+      "sideEffects": "Anemia, neutropenia",
+      "monitor": "CBC",
+      "notes": "Check counts",
+      "source": "Draft - verify"
+    },
     "lamotrigine": {
       "name": "lamotrigine",
       "brand": "Lamictal",
@@ -6512,6 +8090,32 @@
       "sideEffects": "Nausea, obstruction",
       "monitor": "PO4",
       "notes": "Chew tablets thoroughly",
+      "source": "Draft - verify"
+    },
+    "lapatinib": {
+      "name": "lapatinib",
+      "indication": "HER2-positive breast cancer",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "LV dysfunction",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Diarrhea, liver injury, QT",
+      "monitor": "LFTs, LVEF",
+      "notes": "Empty stomach",
+      "source": "Draft - verify"
+    },
+    "larotrectinib": {
+      "name": "larotrectinib",
+      "indication": "NTRK fusion tumours",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Severe liver disease caution",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Dizziness, liver injury",
+      "monitor": "LFTs, neuro",
+      "notes": "Withdrawal pain possible if stopped",
       "source": "Draft - verify"
     },
     "latanoprost": {
@@ -6686,6 +8290,23 @@
       "notes": "IV = PO dose",
       "source": "Draft - verify"
     },
+    "levocarnitine": {
+      "name": "levocarnitine",
+      "brand": "Carnitor",
+      "aliases": [
+        "Carnitor"
+      ],
+      "indication": "Carnitine deficiency, valproate toxicity",
+      "start": "Valproate: 100 mg/kg IV load then 15 mg/kg q4h",
+      "titration": "By levels",
+      "reducedStart": "Caution in renal disease",
+      "avoid": "Hypersensitivity",
+      "preDose": "Ammonia",
+      "sideEffects": "GI upset, body odour, seizures rare",
+      "monitor": "Ammonia, mental status",
+      "notes": "Poison centre for valproate toxicity",
+      "source": "Draft - verify"
+    },
     "levodopa carbidopa": {
       "name": "levodopa-carbidopa",
       "brand": "Sinemet",
@@ -6771,6 +8392,23 @@
       "sideEffects": "Confusion, seizures, bradycardia",
       "monitor": "Levels if >24 h, neuro",
       "notes": "Confusion is an early toxicity sign",
+      "source": "Draft - verify"
+    },
+    "lidocaine epinephrine": {
+      "name": "lidocaine-epinephrine",
+      "brand": "Xylocaine with epinephrine",
+      "aliases": [
+        "Xylocaine with epinephrine"
+      ],
+      "indication": "Local infiltration anesthesia",
+      "start": "Infiltrate to effect",
+      "titration": "Max 7 mg/kg lidocaine with epinephrine",
+      "reducedStart": "Lower max in frail or liver disease",
+      "avoid": "Amide allergy; caution in end-artery areas",
+      "preDose": "Weight, allergy",
+      "sideEffects": "LAST, tachycardia",
+      "monitor": "HR, BP, neuro",
+      "notes": "Lipid emulsion for systemic toxicity",
       "source": "Draft - verify"
     },
     "linaclotide": {
@@ -6931,6 +8569,19 @@
       "notes": "NSAIDs, ACEi/ARB and thiazides raise levels",
       "source": "Draft - verify"
     },
+    "lomustine": {
+      "name": "lomustine",
+      "indication": "Brain tumours, lymphoma",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Severe marrow suppression",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Delayed cytopenias (4-6 weeks)",
+      "monitor": "CBC",
+      "notes": "Given about every 6 weeks; verify last dose",
+      "source": "Draft - verify"
+    },
     "loperamide": {
       "name": "loperamide",
       "brand": "Imodium",
@@ -6946,6 +8597,23 @@
       "sideEffects": "Constipation, ileus, QT at high dose",
       "monitor": "Stools",
       "notes": "Test first if new in hospital",
+      "source": "Draft - verify"
+    },
+    "lopinavir ritonavir": {
+      "name": "lopinavir-ritonavir",
+      "brand": "Kaletra",
+      "aliases": [
+        "Kaletra"
+      ],
+      "indication": "HIV",
+      "start": "400/100 mg BID",
+      "titration": "By resistance and interactions",
+      "reducedStart": "No adjustment",
+      "avoid": "Many CYP3A4 substrates",
+      "preDose": "Interaction check, ECG",
+      "sideEffects": "Diarrhea, lipids, QT, pancreatitis",
+      "monitor": "Lipids, ECG",
+      "notes": "Check every new drug",
       "source": "Draft - verify"
     },
     "loratadine": {
@@ -6980,6 +8648,19 @@
       "sideEffects": "Sedation, falls, delirium, respiratory depression",
       "monitor": "RR, sedation",
       "notes": "No active metabolites; good in liver disease",
+      "source": "Draft - verify"
+    },
+    "lorlatinib": {
+      "name": "lorlatinib",
+      "indication": "ALK-positive lung cancer",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Strong CYP3A4 inducers",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "High lipids, cognitive and mood effects, AV block",
+      "monitor": "Lipids, ECG, mood",
+      "notes": "Strong inducers cause liver injury",
       "source": "Draft - verify"
     },
     "losartan": {
@@ -7096,6 +8777,23 @@
       "sideEffects": "Flushing, hypotension, weakness",
       "monitor": "Mg, reflexes, BP",
       "notes": "Slower infusion retains more",
+      "source": "Draft - verify"
+    },
+    "mannitol": {
+      "name": "mannitol",
+      "brand": "Osmitrol",
+      "aliases": [
+        "Osmitrol"
+      ],
+      "indication": "Raised intracranial pressure",
+      "start": "0.5-1 g/kg IV",
+      "titration": "Repeat by osmolality",
+      "reducedStart": "Avoid in anuria",
+      "avoid": "Anuria, severe dehydration, pulmonary edema",
+      "preDose": "Osmolality, lytes",
+      "sideEffects": "AKI, lyte shifts, volume overload",
+      "monitor": "Osmolality, Na, SCr, urine output",
+      "notes": "Use a filter; check for crystals",
       "source": "Draft - verify"
     },
     "maribavir": {
@@ -7231,6 +8929,19 @@
       "notes": "Slow onset",
       "source": "Draft - verify"
     },
+    "melphalan": {
+      "name": "melphalan",
+      "indication": "Myeloma, transplant conditioning",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Severe marrow suppression",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Myelosuppression, mucositis",
+      "monitor": "CBC",
+      "notes": "Reduce in kidney impairment",
+      "source": "Draft - verify"
+    },
     "memantine": {
       "name": "memantine",
       "brand": "Ebixa",
@@ -7265,6 +8976,24 @@
       "notes": "Not for routine analgesia",
       "source": "Draft - verify"
     },
+    "mepivacaine": {
+      "name": "mepivacaine",
+      "brand": "Carbocaine, Polocaine",
+      "aliases": [
+        "Carbocaine",
+        "Polocaine"
+      ],
+      "indication": "Local and regional anesthesia",
+      "start": "Procedure dependent",
+      "titration": "Max about 7 mg/kg",
+      "reducedStart": "Reduce in liver disease",
+      "avoid": "Amide allergy",
+      "preDose": "Weight",
+      "sideEffects": "LAST, hypotension",
+      "monitor": "BP, neuro",
+      "notes": "Intermediate duration",
+      "source": "Draft - verify"
+    },
     "mepolizumab": {
       "name": "mepolizumab",
       "brand": "Nucala",
@@ -7280,6 +9009,19 @@
       "sideEffects": "Headache, injection reaction, zoster",
       "monitor": "Symptoms",
       "notes": "Not for acute attacks",
+      "source": "Draft - verify"
+    },
+    "mercaptopurine": {
+      "name": "mercaptopurine",
+      "indication": "ALL, IBD",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "TPMT or NUDT15 deficiency, allopurinol without dose cut",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Myelosuppression, liver injury, pancreatitis",
+      "monitor": "CBC, LFTs",
+      "notes": "Allopurinol needs a large dose reduction",
       "source": "Draft - verify"
     },
     "meropenem": {
@@ -7384,6 +9126,23 @@
       "notes": "Limited evidence",
       "source": "Draft - verify"
     },
+    "methohexital": {
+      "name": "methohexital",
+      "brand": "Brevital",
+      "aliases": [
+        "Brevital"
+      ],
+      "indication": "Procedural sedation, ECT",
+      "start": "1-1.5 mg/kg IV",
+      "titration": "Per anesthesia",
+      "reducedStart": "Lower in older",
+      "avoid": "Porphyria",
+      "preDose": "Airway support",
+      "sideEffects": "Apnea, hypotension, hiccups",
+      "monitor": "SpO2, BP",
+      "notes": "Trained provider only",
+      "source": "Draft - verify"
+    },
     "methotrexate": {
       "name": "methotrexate",
       "brand": "Metoject",
@@ -7416,6 +9175,23 @@
       "sideEffects": "Sedation, hypotension, anticholinergic",
       "monitor": "BP, sedation",
       "notes": "Useful in palliative care",
+      "source": "Draft - verify"
+    },
+    "methoxyflurane inhalation": {
+      "name": "methoxyflurane inhalation",
+      "brand": "Penthrox",
+      "aliases": [
+        "Penthrox"
+      ],
+      "indication": "Short-term trauma and procedural pain",
+      "start": "3 mL inhaler",
+      "titration": "May repeat once",
+      "reducedStart": "No adjustment in frail; avoid in renal disease",
+      "avoid": "Renal disease, MH history, liver injury with prior use",
+      "preDose": "SCr history",
+      "sideEffects": "Dizziness, renal toxicity",
+      "monitor": "Sedation, SCr",
+      "notes": "Self-administered; limit total dose",
       "source": "Draft - verify"
     },
     "methyldopa": {
@@ -7637,6 +9413,19 @@
       "notes": "Last dose >=4 h before bed",
       "source": "Draft - verify"
     },
+    "midostaurin": {
+      "name": "midostaurin",
+      "indication": "FLT3 AML, mastocytosis",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Strong CYP3A4 modifiers",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Nausea, QT, pneumonitis",
+      "monitor": "ECG, CBC",
+      "notes": "Take with food",
+      "source": "Draft - verify"
+    },
     "milrinone": {
       "name": "milrinone",
       "brand": "Primacor",
@@ -7705,6 +9494,19 @@
       "notes": "Less sedating at higher dose",
       "source": "Draft - verify"
     },
+    "mirvetuximab soravtansine": {
+      "name": "mirvetuximab soravtansine",
+      "indication": "Ovarian cancer",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Significant eye disease caution",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Blurred vision, keratopathy, pneumonitis",
+      "monitor": "Eye exam, resp symptoms",
+      "notes": "Steroid eye drops per protocol",
+      "source": "Draft - verify"
+    },
     "misoprostol": {
       "name": "misoprostol",
       "brand": "Cytotec",
@@ -7720,6 +9522,45 @@
       "sideEffects": "Diarrhea, cramps",
       "monitor": "Stools",
       "notes": "Abortifacient",
+      "source": "Draft - verify"
+    },
+    "mitomycin": {
+      "name": "mitomycin",
+      "indication": "GI, anal, bladder cancer",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Cytopenias, renal impairment",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Delayed marrow suppression, HUS, lung toxicity",
+      "monitor": "CBC, SCr",
+      "notes": "Vesicant",
+      "source": "Draft - verify"
+    },
+    "mitotane": {
+      "name": "mitotane",
+      "indication": "Adrenocortical carcinoma",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Severe liver disease",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Adrenal insufficiency, neurotoxicity, GI upset",
+      "monitor": "Levels, cortisol, LFTs",
+      "notes": "Needs steroid replacement; stress dose when ill",
+      "source": "Draft - verify"
+    },
+    "mitoxantrone": {
+      "name": "mitoxantrone",
+      "indication": "Leukemia, prostate cancer, MS",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "LV dysfunction",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Cardiomyopathy, cytopenias, blue urine",
+      "monitor": "LVEF, CBC",
+      "notes": "Cumulative dose limit",
       "source": "Draft - verify"
     },
     "moclobemide": {
@@ -7754,6 +9595,32 @@
       "sideEffects": "Headache, SJS, insomnia",
       "monitor": "BP",
       "notes": "Reduces hormonal contraception",
+      "source": "Draft - verify"
+    },
+    "mogamulizumab": {
+      "name": "mogamulizumab",
+      "indication": "Cutaneous T-cell lymphoma",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Recent allograft caution",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Rash, infusion reaction, infection",
+      "monitor": "Skin, CBC",
+      "notes": "Can worsen GVHD",
+      "source": "Draft - verify"
+    },
+    "momelotinib": {
+      "name": "momelotinib",
+      "indication": "Myelofibrosis with anemia",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Active infection",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Thrombocytopenia, infection, neuropathy",
+      "monitor": "CBC, LFTs",
+      "notes": "JAK inhibitor; taper rather than stop",
       "source": "Draft - verify"
     },
     "mometasone formoterol": {
@@ -8116,6 +9983,32 @@
       "notes": "Do not crush XL",
       "source": "Draft - verify"
     },
+    "nilotinib": {
+      "name": "nilotinib",
+      "indication": "CML",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Long QT, low K or Mg",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "QT prolongation, vascular events, high lipase",
+      "monitor": "ECG, K, Mg, lipids",
+      "notes": "Take on an empty stomach",
+      "source": "Draft - verify"
+    },
+    "nilutamide": {
+      "name": "nilutamide",
+      "indication": "Prostate cancer",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Severe liver or respiratory disease",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Pneumonitis, liver injury, night vision change",
+      "monitor": "LFTs, resp symptoms",
+      "notes": "Rarely used",
+      "source": "Draft - verify"
+    },
     "nimodipine": {
       "name": "nimodipine",
       "brand": "Nimotop",
@@ -8148,6 +10041,19 @@
       "sideEffects": "Diarrhea, LFT rise, bleeding",
       "monitor": "LFTs",
       "notes": "Hold around surgery",
+      "source": "Draft - verify"
+    },
+    "niraparib": {
+      "name": "niraparib",
+      "indication": "Ovarian cancer",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Uncontrolled HTN",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Thrombocytopenia, anemia, HTN",
+      "monitor": "CBC, BP",
+      "notes": "Dose by weight and platelets",
       "source": "Draft - verify"
     },
     "nirmatrelvir ritonavir": {
@@ -8255,6 +10161,19 @@
       "notes": "Contact oncology early; steroids for toxicity",
       "source": "Draft - verify"
     },
+    "nivolumab relatlimab": {
+      "name": "nivolumab-relatlimab",
+      "indication": "Melanoma",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Severe prior immune toxicity",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Immune toxicities including myocarditis",
+      "monitor": "Troponin, LFTs, TSH",
+      "notes": "Chest symptoms need urgent workup",
+      "source": "Draft - verify"
+    },
     "norepinephrine": {
       "name": "norepinephrine",
       "brand": "Levophed",
@@ -8337,6 +10256,19 @@
       "notes": "Market status has changed; confirm with hepatology",
       "source": "Draft - verify"
     },
+    "obinutuzumab": {
+      "name": "obinutuzumab",
+      "indication": "CLL, follicular lymphoma",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Active infection, unscreened HBV",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Infusion reaction, TLS, neutropenia",
+      "monitor": "CBC, TLS labs, HBV",
+      "notes": "HBV reactivation risk",
+      "source": "Draft - verify"
+    },
     "octreotide": {
       "name": "octreotide",
       "brand": "Sandostatin",
@@ -8371,6 +10303,19 @@
       "sideEffects": "Sedation, hypotension, hyperglycemia",
       "monitor": "Glucose, sedation",
       "notes": "Avoid in Lewy body dementia when possible",
+      "source": "Draft - verify"
+    },
+    "olaparib": {
+      "name": "olaparib",
+      "indication": "BRCA related cancers",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Severe renal impairment",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Anemia, nausea, pneumonitis, MDS",
+      "monitor": "CBC, SCr",
+      "notes": "CYP3A4 interactions",
       "source": "Draft - verify"
     },
     "olmesartan": {
@@ -8424,6 +10369,23 @@
       "notes": "Prefer pantoprazole with clopidogrel",
       "source": "Draft - verify"
     },
+    "onabotulinumtoxina": {
+      "name": "onabotulinumtoxina",
+      "brand": "Botox",
+      "aliases": [
+        "Botox"
+      ],
+      "indication": "Spasticity, migraine, bladder",
+      "start": "Procedure dependent",
+      "titration": "Every 3 months or longer",
+      "reducedStart": "No adjustment",
+      "avoid": "Infection at site, neuromuscular disease caution",
+      "preDose": "Date of last injection",
+      "sideEffects": "Weakness, dysphagia",
+      "monitor": "Swallow, breathing",
+      "notes": "Units differ between toxin brands",
+      "source": "Draft - verify"
+    },
     "ondansetron": {
       "name": "ondansetron",
       "brand": "Zofran",
@@ -8473,6 +10435,19 @@
       "sideEffects": "Rash, diarrhea, QT, ILD, cardiomyopathy",
       "monitor": "ECG, LVEF, resp symptoms",
       "notes": "Stop and assess for new dyspnea",
+      "source": "Draft - verify"
+    },
+    "oxaliplatin": {
+      "name": "oxaliplatin",
+      "indication": "Colorectal and GI cancers",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Significant neuropathy",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Cold-triggered neuropathy, cytopenias, laryngeal dysesthesia",
+      "monitor": "CBC, neuro exam",
+      "notes": "Avoid cold drinks around infusion",
       "source": "Draft - verify"
     },
     "oxazepam": {
@@ -8544,6 +10519,62 @@
       "notes": "About 1.5x oral morphine",
       "source": "Draft - verify"
     },
+    "oxycodone acetaminophen": {
+      "name": "oxycodone-acetaminophen",
+      "brand": "Percocet",
+      "aliases": [
+        "Percocet"
+      ],
+      "indication": "Moderate to severe pain",
+      "start": "1 tablet q6h PRN",
+      "titration": "Count all acetaminophen",
+      "reducedStart": "Lower in older or renal disease",
+      "avoid": "Respiratory depression, ileus",
+      "preDose": "Opioid history, acetaminophen total",
+      "sideEffects": "Sedation, constipation",
+      "monitor": "RR, sedation, bowels",
+      "notes": "Add a bowel regimen",
+      "source": "Draft - verify"
+    },
+    "oxytocin": {
+      "name": "oxytocin",
+      "indication": "Labour induction, postpartum hemorrhage",
+      "start": "Obstetric protocol",
+      "titration": "By protocol",
+      "reducedStart": "No adjustment",
+      "avoid": "Vaginal delivery contraindications",
+      "preDose": "Fetal monitoring",
+      "sideEffects": "Tachysystole, water intoxication, hypotension",
+      "monitor": "Uterine activity, BP, Na",
+      "notes": "High alert; obstetrics only",
+      "source": "Draft - verify"
+    },
+    "paclitaxel": {
+      "name": "paclitaxel",
+      "indication": "Breast, ovarian, lung cancer",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Severe neutropenia, prior severe hypersensitivity",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Hypersensitivity, neuropathy, cytopenias",
+      "monitor": "CBC, neuro exam",
+      "notes": "Premedication required",
+      "source": "Draft - verify"
+    },
+    "paclitaxel protein bound nab": {
+      "name": "paclitaxel protein-bound nab",
+      "indication": "Breast, lung, pancreatic cancer",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Severe neutropenia",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Neuropathy, neutropenia, pneumonitis",
+      "monitor": "CBC, resp symptoms",
+      "notes": "Not interchangeable with conventional paclitaxel",
+      "source": "Draft - verify"
+    },
     "palbociclib": {
       "name": "palbociclib",
       "brand": "Ibrance",
@@ -8582,6 +10613,23 @@
       "notes": "Confirm depot schedule before any dose",
       "source": "Draft - verify"
     },
+    "palivizumab": {
+      "name": "palivizumab",
+      "brand": "Synagis",
+      "aliases": [
+        "Synagis"
+      ],
+      "indication": "RSV prophylaxis in high risk infants",
+      "start": "15 mg/kg IM monthly in season",
+      "titration": "Seasonal",
+      "reducedStart": "No adjustment",
+      "avoid": "Prior anaphylaxis",
+      "preDose": "Weight",
+      "sideEffects": "Fever, injection reaction",
+      "monitor": "Vitals",
+      "notes": "Pediatric program",
+      "source": "Draft - verify"
+    },
     "pamidronate": {
       "name": "pamidronate",
       "brand": "Aredia",
@@ -8615,6 +10663,19 @@
       "sideEffects": "Constipation, abdominal pain",
       "monitor": "Weight, stools",
       "notes": "Must be with food",
+      "source": "Draft - verify"
+    },
+    "panitumumab": {
+      "name": "panitumumab",
+      "indication": "Colorectal cancer",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "RAS mutated tumour",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Rash, low Mg, diarrhea",
+      "monitor": "Mg, skin",
+      "notes": "Check Mg on admission",
       "source": "Draft - verify"
     },
     "pantoprazole": {
@@ -8705,6 +10766,19 @@
       "notes": "Acid suppression lowers absorption",
       "source": "Draft - verify"
     },
+    "pegaspargase": {
+      "name": "pegaspargase",
+      "indication": "ALL",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Prior pancreatitis, serious thrombosis or bleeding with asparaginase",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Thrombosis, pancreatitis, liver injury, hyperglycemia",
+      "monitor": "Fibrinogen, LFTs, glucose, lipase",
+      "notes": "Ask about recent dose with new clot or abdominal pain",
+      "source": "Draft - verify"
+    },
     "pembrolizumab": {
       "name": "pembrolizumab",
       "brand": "Keytruda",
@@ -8737,6 +10811,36 @@
       "sideEffects": "Myelosuppression, rash, mucositis",
       "monitor": "CBC, SCr",
       "notes": "Hold NSAIDs around dose with renal impairment",
+      "source": "Draft - verify"
+    },
+    "pemigatinib": {
+      "name": "pemigatinib",
+      "indication": "FGFR2 cholangiocarcinoma",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Significant eye disease caution",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "High phosphate, retinal changes, nail and mouth changes",
+      "monitor": "PO4, eye exam",
+      "notes": "Phosphate management",
+      "source": "Draft - verify"
+    },
+    "penicillamine": {
+      "name": "penicillamine",
+      "brand": "Cuprimine",
+      "aliases": [
+        "Cuprimine"
+      ],
+      "indication": "Wilson disease, cystinuria, RA",
+      "start": "250 mg daily-BID empty stomach",
+      "titration": "By response",
+      "reducedStart": "Avoid in renal disease",
+      "avoid": "Pregnancy in RA, marrow disorder",
+      "preDose": "CBC, urine protein",
+      "sideEffects": "Cytopenias, proteinuria, rash",
+      "monitor": "CBC, urinalysis",
+      "notes": "Give pyridoxine",
       "source": "Draft - verify"
     },
     "penicillin g": {
@@ -8800,6 +10904,36 @@
       "notes": "Infuse over 60 min",
       "source": "Draft - verify"
     },
+    "pentazocine": {
+      "name": "pentazocine",
+      "brand": "Talwin",
+      "aliases": [
+        "Talwin"
+      ],
+      "indication": "Pain (rarely used)",
+      "start": "50 mg q3-4h PRN",
+      "titration": "Max 600 mg daily",
+      "reducedStart": "Avoid in older",
+      "avoid": "Opioid dependence, head injury",
+      "preDose": "Opioid history",
+      "sideEffects": "Hallucinations, withdrawal",
+      "monitor": "Mental status",
+      "notes": "Poor choice in hospital",
+      "source": "Draft - verify"
+    },
+    "pentostatin": {
+      "name": "pentostatin",
+      "indication": "Hairy cell leukemia",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "CrCl low, with fludarabine",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Infection, renal toxicity",
+      "monitor": "CBC, SCr",
+      "notes": "Hydration needed",
+      "source": "Draft - verify"
+    },
     "pentoxifylline": {
       "name": "pentoxifylline",
       "indication": "Claudication",
@@ -8830,6 +10964,23 @@
       "notes": "Long half-life",
       "source": "Draft - verify"
     },
+    "pericyazine": {
+      "name": "pericyazine",
+      "brand": "Neuleptil",
+      "aliases": [
+        "Neuleptil"
+      ],
+      "indication": "Psychosis, agitation",
+      "start": "5-10 mg at bedtime",
+      "titration": "By response",
+      "reducedStart": "Lower in older",
+      "avoid": "CNS depression, marrow disorder",
+      "preDose": "BP",
+      "sideEffects": "Sedation, hypotension, EPS",
+      "monitor": "BP, QTc",
+      "notes": "Sedating phenothiazine",
+      "source": "Draft - verify"
+    },
     "perindopril": {
       "name": "perindopril",
       "brand": "Coversyl",
@@ -8847,6 +10998,23 @@
       "sideEffects": "Cough, hyperkalemia, AKI",
       "monitor": "K, SCr, BP",
       "notes": "Erbumine and arginine salt strengths differ",
+      "source": "Draft - verify"
+    },
+    "perindopril amlodipine": {
+      "name": "perindopril-amlodipine",
+      "brand": "Viacoram",
+      "aliases": [
+        "Viacoram"
+      ],
+      "indication": "HTN",
+      "start": "1 tablet daily",
+      "titration": "By BP",
+      "reducedStart": "Caution in renal or liver disease",
+      "avoid": "Angioedema, pregnancy, shock",
+      "preDose": "BP, K, SCr",
+      "sideEffects": "Edema, cough, high K",
+      "monitor": "BP, K, SCr",
+      "notes": "Check component strengths",
       "source": "Draft - verify"
     },
     "permethrin": {
@@ -8878,6 +11046,32 @@
       "sideEffects": "EPS, sedation",
       "monitor": "EPS",
       "notes": "Older agent",
+      "source": "Draft - verify"
+    },
+    "pertuzumab": {
+      "name": "pertuzumab",
+      "indication": "HER2-positive breast cancer",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "LV dysfunction",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Diarrhea, cardiomyopathy",
+      "monitor": "LVEF",
+      "notes": "Given with trastuzumab",
+      "source": "Draft - verify"
+    },
+    "pertuzumab trastuzumab": {
+      "name": "pertuzumab-trastuzumab",
+      "indication": "HER2-positive breast cancer",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "LV dysfunction",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Diarrhea, cardiomyopathy, injection reaction",
+      "monitor": "LVEF",
+      "notes": "Subcutaneous combination",
       "source": "Draft - verify"
     },
     "phenazopyridine": {
@@ -8925,6 +11119,23 @@
       "sideEffects": "Sedation, respiratory depression, hypotension",
       "monitor": "Levels, RR, BP",
       "notes": "Very long half-life",
+      "source": "Draft - verify"
+    },
+    "phentolamine": {
+      "name": "phentolamine",
+      "brand": "Rogitine",
+      "aliases": [
+        "Rogitine"
+      ],
+      "indication": "Vasopressor extravasation, pheochromocytoma crisis",
+      "start": "5-10 mg diluted SC around site",
+      "titration": "Repeat as needed",
+      "reducedStart": "Caution in CAD",
+      "avoid": "Recent MI, angina",
+      "preDose": "BP",
+      "sideEffects": "Hypotension, tachycardia",
+      "monitor": "BP, site",
+      "notes": "Use promptly after extravasation",
       "source": "Draft - verify"
     },
     "phenylephrine": {
@@ -8986,6 +11197,23 @@
       "sideEffects": "Anaphylactoid reaction (IV)",
       "monitor": "INR",
       "notes": "Add PCC for life-threatening bleeding",
+      "source": "Draft - verify"
+    },
+    "pimozide": {
+      "name": "pimozide",
+      "brand": "Orap",
+      "aliases": [
+        "Orap"
+      ],
+      "indication": "Tourette, psychosis",
+      "start": "1-2 mg daily",
+      "titration": "Slowly to 10 mg",
+      "reducedStart": "Lower in older",
+      "avoid": "Long QT, CYP3A4 inhibitors, some SSRIs",
+      "preDose": "ECG, lytes, interactions",
+      "sideEffects": "QT, EPS",
+      "monitor": "ECG, K, Mg",
+      "notes": "High interaction risk",
       "source": "Draft - verify"
     },
     "pinaverium": {
@@ -9075,6 +11303,19 @@
       "notes": "Retitrate after >14 d gap",
       "source": "Draft - verify"
     },
+    "pirtobrutinib": {
+      "name": "pirtobrutinib",
+      "indication": "Mantle cell lymphoma, CLL",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Active bleeding caution",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Bleeding, infection, AF, cytopenias",
+      "monitor": "CBC, HR",
+      "notes": "Hold around procedures",
+      "source": "Draft - verify"
+    },
     "plecanatide": {
       "name": "plecanatide",
       "brand": "Trulance",
@@ -9090,6 +11331,19 @@
       "sideEffects": "Diarrhea, dehydration",
       "monitor": "Stool frequency, volume",
       "notes": "Hold for diarrhea",
+      "source": "Draft - verify"
+    },
+    "polatuzumab vedotin": {
+      "name": "polatuzumab vedotin",
+      "indication": "Large B-cell lymphoma",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Active serious infection",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Cytopenias, neuropathy, infection",
+      "monitor": "CBC, neuro exam",
+      "notes": "PJP and zoster prophylaxis",
       "source": "Draft - verify"
     },
     "polyethylene glycol": {
@@ -9110,6 +11364,32 @@
       "sideEffects": "Bloating, diarrhea",
       "monitor": "Stools",
       "notes": "First line with opioids",
+      "source": "Draft - verify"
+    },
+    "pomalidomide": {
+      "name": "pomalidomide",
+      "indication": "Myeloma",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Pregnancy",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "VTE, cytopenias, infection",
+      "monitor": "CBC",
+      "notes": "VTE prophylaxis; controlled distribution program",
+      "source": "Draft - verify"
+    },
+    "ponatinib": {
+      "name": "ponatinib",
+      "indication": "CML, Ph-positive ALL",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Recent vascular event",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Arterial and venous thrombosis, HTN, pancreatitis, liver injury",
+      "monitor": "BP, lipase, LFTs",
+      "notes": "High vascular risk",
       "source": "Draft - verify"
     },
     "posaconazole": {
@@ -9315,6 +11595,23 @@
       "notes": "Renally cleared",
       "source": "Draft - verify"
     },
+    "prilocaine lidocaine": {
+      "name": "prilocaine-lidocaine",
+      "brand": "EMLA",
+      "aliases": [
+        "EMLA"
+      ],
+      "indication": "Topical skin anesthesia",
+      "start": "1-2.5 g under occlusion 1 h before",
+      "titration": "Once per procedure",
+      "reducedStart": "Limit area in infants",
+      "avoid": "Methemoglobinemia risk",
+      "preDose": "Intact skin",
+      "sideEffects": "Blanching, methemoglobinemia",
+      "monitor": "SpO2 if large area",
+      "notes": "Avoid large areas",
+      "source": "Draft - verify"
+    },
     "primaquine": {
       "name": "primaquine",
       "indication": "Malaria radical cure; PJP with clindamycin",
@@ -9365,6 +11662,19 @@
       "sideEffects": "Hypotension, QRS/QT widening, lupus",
       "monitor": "BP, QRS, QTc",
       "notes": "Stop if QRS widens 50%",
+      "source": "Draft - verify"
+    },
+    "procarbazine": {
+      "name": "procarbazine",
+      "indication": "Lymphoma, brain tumours",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Serotonergic drugs, severe disease",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Cytopenias, nausea, neurotoxicity",
+      "monitor": "CBC",
+      "notes": "Weak MAOI; avoid alcohol",
       "source": "Draft - verify"
     },
     "prochlorperazine": {
@@ -9645,6 +11955,36 @@
       "notes": "Hold during immobility",
       "source": "Draft - verify"
     },
+    "raltegravir": {
+      "name": "raltegravir",
+      "brand": "Isentress",
+      "aliases": [
+        "Isentress"
+      ],
+      "indication": "HIV",
+      "start": "400 mg BID or 1200 mg daily",
+      "titration": "Higher with rifampin",
+      "reducedStart": "No adjustment",
+      "avoid": "Aluminum or magnesium antacids",
+      "preDose": "Interaction check",
+      "sideEffects": "Headache, CK rise",
+      "monitor": "CK",
+      "notes": "Few CYP interactions",
+      "source": "Draft - verify"
+    },
+    "raltitrexed": {
+      "name": "raltitrexed",
+      "indication": "Colorectal cancer",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "CrCl <65 needs change",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Diarrhea, cytopenias",
+      "monitor": "CBC, SCr",
+      "notes": "Toxicity worse in kidney impairment",
+      "source": "Draft - verify"
+    },
     "ramipril": {
       "name": "ramipril",
       "brand": "Altace",
@@ -9660,6 +12000,36 @@
       "sideEffects": "Cough, hyperkalemia, AKI, angioedema",
       "monitor": "K, SCr, BP",
       "notes": "Hold in AKI, sepsis, hypovolemia",
+      "source": "Draft - verify"
+    },
+    "ramipril hydrochlorothiazide": {
+      "name": "ramipril-hydrochlorothiazide",
+      "brand": "Altace HCT",
+      "aliases": [
+        "Altace HCT"
+      ],
+      "indication": "HTN",
+      "start": "2.5/12.5 mg daily",
+      "titration": "To 10/25 mg",
+      "reducedStart": "Avoid if CrCl <30",
+      "avoid": "Angioedema, pregnancy",
+      "preDose": "Na, K, SCr",
+      "sideEffects": "Cough, AKI, low Na",
+      "monitor": "Na, K, SCr",
+      "notes": "Hold in AKI",
+      "source": "Draft - verify"
+    },
+    "ramucirumab": {
+      "name": "ramucirumab",
+      "indication": "Gastric, colorectal, lung, liver cancer",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Recent surgery, uncontrolled HTN",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "HTN, proteinuria, bleeding, clots",
+      "monitor": "BP, urine protein",
+      "notes": "Hold around surgery",
       "source": "Draft - verify"
     },
     "ranolazine": {
@@ -9713,6 +12083,19 @@
       "notes": "Check G6PD first",
       "source": "Draft - verify"
     },
+    "regorafenib": {
+      "name": "regorafenib",
+      "indication": "Colorectal, GIST, liver cancer",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Severe liver disease",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Liver injury, hand-foot reaction, HTN",
+      "monitor": "LFTs, BP",
+      "notes": "Low-fat meal",
+      "source": "Draft - verify"
+    },
     "relugolix": {
       "name": "relugolix",
       "brand": "Orgovyx",
@@ -9745,6 +12128,23 @@
       "sideEffects": "Bradycardia, raised ALT, infusion reaction",
       "monitor": "HR, LFTs",
       "notes": "Check current local criteria",
+      "source": "Draft - verify"
+    },
+    "remifentanil": {
+      "name": "remifentanil",
+      "brand": "Ultiva",
+      "aliases": [
+        "Ultiva"
+      ],
+      "indication": "Anesthesia analgesic infusion",
+      "start": "Anesthesia protocol",
+      "titration": "Weight-based infusion",
+      "reducedStart": "Lower in older",
+      "avoid": "Epidural or spinal route, unmonitored settings",
+      "preDose": "Airway support",
+      "sideEffects": "Apnea, chest rigidity, bradycardia",
+      "monitor": "Continuous monitoring",
+      "notes": "Offset in minutes; plan other analgesia",
       "source": "Draft - verify"
     },
     "repaglinide": {
@@ -9831,6 +12231,23 @@
       "sideEffects": "Edema, nausea",
       "monitor": "Mental status",
       "notes": "Add to lactulose; check coverage",
+      "source": "Draft - verify"
+    },
+    "rilpivirine": {
+      "name": "rilpivirine",
+      "brand": "Edurant",
+      "aliases": [
+        "Edurant"
+      ],
+      "indication": "HIV",
+      "start": "25 mg daily with a meal",
+      "titration": "With other agents",
+      "reducedStart": "No adjustment",
+      "avoid": "PPIs, strong inducers",
+      "preDose": "Interaction check",
+      "sideEffects": "Depression, QT",
+      "monitor": "ECG if risk",
+      "notes": "Never with a PPI",
       "source": "Draft - verify"
     },
     "riluzole": {
@@ -10039,6 +12456,19 @@
       "notes": "Not a bronchodilator",
       "source": "Draft - verify"
     },
+    "romidepsin": {
+      "name": "romidepsin",
+      "indication": "T-cell lymphoma",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Long QT, low K or Mg",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "QT, cytopenias, infection",
+      "monitor": "ECG, K, Mg",
+      "notes": "CYP3A4 interactions",
+      "source": "Draft - verify"
+    },
     "romiplostim": {
       "name": "romiplostim",
       "brand": "Nplate",
@@ -10088,6 +12518,23 @@
       "sideEffects": "Hallucinations, orthostasis, impulse control",
       "monitor": "BP",
       "notes": "Retitrate after long gap",
+      "source": "Draft - verify"
+    },
+    "ropivacaine": {
+      "name": "ropivacaine",
+      "brand": "Naropin",
+      "aliases": [
+        "Naropin"
+      ],
+      "indication": "Nerve block and epidural analgesia",
+      "start": "Procedure or infusion protocol",
+      "titration": "By block level and pain",
+      "reducedStart": "Reduce in frail or liver disease",
+      "avoid": "IV injection, amide allergy",
+      "preDose": "Weight, anticoagulant timing",
+      "sideEffects": "Hypotension, motor block, LAST",
+      "monitor": "BP, sensory level, motor strength",
+      "notes": "New leg weakness with epidural: urgent assessment",
       "source": "Draft - verify"
     },
     "rosuvastatin": {
@@ -10157,6 +12604,19 @@
       "sideEffects": "Cytopenias, infection, zoster",
       "monitor": "CBC, infection",
       "notes": "Abrupt stop can cause rebound symptoms; taper",
+      "source": "Draft - verify"
+    },
+    "sacituzumab govitecan": {
+      "name": "sacituzumab govitecan",
+      "indication": "Breast and urothelial cancer",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Severe neutropenia",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Neutropenia, severe diarrhea",
+      "monitor": "CBC, stool",
+      "notes": "UGT1A1 poor metabolizers have more toxicity",
       "source": "Draft - verify"
     },
     "sacubitril valsartan": {
@@ -10292,6 +12752,19 @@
       "notes": "Retitrate if 3 or more days missed; involve PAH team",
       "source": "Draft - verify"
     },
+    "selinexor": {
+      "name": "selinexor",
+      "indication": "Myeloma, lymphoma",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Severe hyponatremia",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Low Na, nausea, cytopenias",
+      "monitor": "Na, CBC, weight",
+      "notes": "Antiemetics needed",
+      "source": "Draft - verify"
+    },
     "semaglutide": {
       "name": "semaglutide",
       "brand": "Ozempic, Rybelsus, Wegovy",
@@ -10365,6 +12838,23 @@
       "notes": "Skip if not eating",
       "source": "Draft - verify"
     },
+    "sevoflurane": {
+      "name": "sevoflurane inhaled",
+      "brand": "Sevorane",
+      "aliases": [
+        "Sevorane"
+      ],
+      "indication": "General anesthesia",
+      "start": "Anesthesia titration",
+      "titration": "By depth",
+      "reducedStart": "No adjustment",
+      "avoid": "Malignant hyperthermia history",
+      "preDose": "MH history",
+      "sideEffects": "Hypotension, emergence agitation",
+      "monitor": "Anesthesia monitoring",
+      "notes": "Anesthesia use only",
+      "source": "Draft - verify"
+    },
     "sildenafil": {
       "name": "sildenafil",
       "brand": "Viagra, Revatio",
@@ -10398,6 +12888,19 @@
       "sideEffects": "Ejaculation problems, orthostasis",
       "monitor": "BP",
       "notes": "Tell eye surgeon (floppy iris)",
+      "source": "Draft - verify"
+    },
+    "siltuximab": {
+      "name": "siltuximab",
+      "indication": "Castleman disease",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Active serious infection",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Infection, pruritus, high hematocrit",
+      "monitor": "CBC",
+      "notes": "Masks fever and CRP",
       "source": "Draft - verify"
     },
     "silver sulfadiazine": {
@@ -10532,6 +13035,23 @@
       "notes": "Usually avoid during active infection",
       "source": "Draft - verify"
     },
+    "sodium phenylbutyrate": {
+      "name": "sodium phenylbutyrate",
+      "brand": "Pheburane",
+      "aliases": [
+        "Pheburane"
+      ],
+      "indication": "Urea cycle disorders",
+      "start": "Weight or surface area based with meals",
+      "titration": "By ammonia",
+      "reducedStart": "Caution in renal or liver disease",
+      "avoid": "Acute hyperammonemia as sole therapy",
+      "preDose": "Ammonia",
+      "sideEffects": "Acidosis, lyte changes, taste",
+      "monitor": "Ammonia, lytes",
+      "notes": "Metabolic team; do not miss doses",
+      "source": "Draft - verify"
+    },
     "sodium phosphate": {
       "name": "sodium phosphate",
       "brand": "Fleet",
@@ -10618,6 +13138,19 @@
       "notes": "Long half-life",
       "source": "Draft - verify"
     },
+    "sorafenib": {
+      "name": "sorafenib",
+      "indication": "Liver, renal, thyroid cancer",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Recent bleeding, squamous lung cancer with chemotherapy",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Hand-foot reaction, HTN, diarrhea, bleeding",
+      "monitor": "BP, LFTs, TSH",
+      "notes": "Hold around surgery",
+      "source": "Draft - verify"
+    },
     "sotalol": {
       "name": "sotalol",
       "indication": "AF, VT",
@@ -10629,6 +13162,19 @@
       "sideEffects": "Torsades, bradycardia, fatigue",
       "monitor": "Telemetry and QTc after doses",
       "notes": "Start in monitored bed",
+      "source": "Draft - verify"
+    },
+    "sotorasib": {
+      "name": "sotorasib",
+      "indication": "KRAS G12C lung cancer",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Severe liver disease caution",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Liver injury, diarrhea, ILD",
+      "monitor": "LFTs",
+      "notes": "PPIs reduce absorption",
       "source": "Draft - verify"
     },
     "spironolactone": {
@@ -10646,6 +13192,23 @@
       "sideEffects": "Hyperkalemia, gynecomastia, AKI",
       "monitor": "K and SCr at 3 d and 1 wk",
       "notes": "Hold in AKI or diarrhea",
+      "source": "Draft - verify"
+    },
+    "stiripentol": {
+      "name": "stiripentol",
+      "brand": "Diacomit",
+      "aliases": [
+        "Diacomit"
+      ],
+      "indication": "Dravet syndrome",
+      "start": "Weight-based with clobazam",
+      "titration": "Per neurology",
+      "reducedStart": "Avoid in renal or liver disease",
+      "avoid": "Psychosis history",
+      "preDose": "Home dose",
+      "sideEffects": "Somnolence, weight loss, neutropenia",
+      "monitor": "CBC, LFTs, drug levels",
+      "notes": "Raises clobazam levels",
       "source": "Draft - verify"
     },
     "streptomycin": {
@@ -10710,6 +13273,23 @@
       "sideEffects": "Dark stool, diarrhea",
       "monitor": "PO4, iron",
       "notes": "Chewable",
+      "source": "Draft - verify"
+    },
+    "sufentanil": {
+      "name": "sufentanil",
+      "brand": "Sufenta",
+      "aliases": [
+        "Sufenta"
+      ],
+      "indication": "Anesthesia and epidural analgesia",
+      "start": "Anesthesia protocol",
+      "titration": "Per anesthesia",
+      "reducedStart": "Lower in older",
+      "avoid": "Unmonitored settings",
+      "preDose": "Opioid history",
+      "sideEffects": "Respiratory depression",
+      "monitor": "RR, sedation",
+      "notes": "High potency opioid",
       "source": "Draft - verify"
     },
     "sugammadex": {
@@ -10900,6 +13480,32 @@
       "notes": "Serotonergic caution",
       "source": "Draft - verify"
     },
+    "tebentafusp": {
+      "name": "tebentafusp",
+      "indication": "Uveal melanoma",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "HLA-A*02:01 negative",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "CRS, rash, liver test rise",
+      "monitor": "BP, temp, LFTs",
+      "notes": "Watch for hypotension after dosing",
+      "source": "Draft - verify"
+    },
+    "teclistamab": {
+      "name": "teclistamab",
+      "indication": "Relapsed myeloma",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Active infection",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "CRS, neurotoxicity, infection, cytopenias",
+      "monitor": "Temp, ICE score, CBC, IgG",
+      "notes": "Call oncology for fever: possible CRS",
+      "source": "Draft - verify"
+    },
     "telmisartan": {
       "name": "telmisartan",
       "brand": "Micardis",
@@ -10915,6 +13521,23 @@
       "sideEffects": "Hyperkalemia, AKI",
       "monitor": "K, SCr, BP",
       "notes": "Long half-life",
+      "source": "Draft - verify"
+    },
+    "telmisartan hctz": {
+      "name": "telmisartan-hctz",
+      "brand": "Micardis Plus",
+      "aliases": [
+        "Micardis Plus"
+      ],
+      "indication": "HTN",
+      "start": "80/12.5 mg daily",
+      "titration": "To 80/25 mg",
+      "reducedStart": "Avoid if CrCl <30",
+      "avoid": "Pregnancy, anuria",
+      "preDose": "Na, K, SCr",
+      "sideEffects": "AKI, low Na",
+      "monitor": "Na, K, SCr",
+      "notes": "Hold in AKI",
       "source": "Draft - verify"
     },
     "temazepam": {
@@ -10949,6 +13572,19 @@
       "sideEffects": "Cytopenias, nausea, PJP",
       "monitor": "CBC, LFTs",
       "notes": "PJP prophylaxis with radiation course",
+      "source": "Draft - verify"
+    },
+    "temsirolimus": {
+      "name": "temsirolimus",
+      "indication": "Renal cell carcinoma",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Bilirubin >1.5x ULN",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Hyperglycemia, pneumonitis, infection",
+      "monitor": "Glucose, lipids, resp symptoms",
+      "notes": "Infusion reaction premedication",
       "source": "Draft - verify"
     },
     "tenecteplase": {
@@ -11091,6 +13727,23 @@
       "notes": "Ask about mood each admission",
       "source": "Draft - verify"
     },
+    "tetracaine": {
+      "name": "tetracaine",
+      "brand": "Ametop",
+      "aliases": [
+        "Ametop"
+      ],
+      "indication": "Topical eye or skin anesthesia",
+      "start": "1-2 drops or skin gel 30-45 min",
+      "titration": "Single use",
+      "reducedStart": "No adjustment",
+      "avoid": "Ester allergy, open corneal injury at home",
+      "preDose": "Allergy",
+      "sideEffects": "Stinging, corneal injury with repeated use",
+      "monitor": "Eye",
+      "notes": "Do not send home eye drops",
+      "source": "Draft - verify"
+    },
     "tetracycline": {
       "name": "tetracycline",
       "indication": "H. pylori quadruple therapy",
@@ -11102,6 +13755,19 @@
       "sideEffects": "Esophagitis, photosensitivity",
       "monitor": "Tolerance",
       "notes": "Separate from dairy and cations",
+      "source": "Draft - verify"
+    },
+    "thalidomide": {
+      "name": "thalidomide",
+      "indication": "Myeloma, ENL",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Pregnancy",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "VTE, neuropathy, sedation, bradycardia",
+      "monitor": "CBC, neuro exam",
+      "notes": "VTE prophylaxis; controlled distribution program",
       "source": "Draft - verify"
     },
     "theophylline": {
@@ -11137,6 +13803,36 @@
       "sideEffects": "Rare anaphylaxis",
       "monitor": "Neuro status",
       "notes": "Give before or with glucose",
+      "source": "Draft - verify"
+    },
+    "thioguanine": {
+      "name": "thioguanine",
+      "indication": "AML",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "TPMT deficiency, liver disease",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Myelosuppression, veno-occlusive disease",
+      "monitor": "CBC, LFTs",
+      "notes": "Specialist only",
+      "source": "Draft - verify"
+    },
+    "thiothixene": {
+      "name": "thiothixene",
+      "brand": "Navane",
+      "aliases": [
+        "Navane"
+      ],
+      "indication": "Schizophrenia",
+      "start": "2 mg TID",
+      "titration": "To 20-30 mg daily",
+      "reducedStart": "Lower in older",
+      "avoid": "Parkinson disease, CNS depression",
+      "preDose": "EPS baseline",
+      "sideEffects": "EPS, sedation",
+      "monitor": "EPS",
+      "notes": "Market supply limited",
       "source": "Draft - verify"
     },
     "ticagrelor": {
@@ -11206,6 +13902,23 @@
       "sideEffects": "Bleeding, HIT",
       "monitor": "Platelets, SCr",
       "notes": "Once-daily treatment dosing",
+      "source": "Draft - verify"
+    },
+    "tiopronin": {
+      "name": "tiopronin",
+      "brand": "Thiola",
+      "aliases": [
+        "Thiola"
+      ],
+      "indication": "Cystinuria",
+      "start": "800 mg daily in 3 doses",
+      "titration": "By urine cystine",
+      "reducedStart": "Caution in renal disease",
+      "avoid": "Marrow disorder",
+      "preDose": "Urine protein",
+      "sideEffects": "Proteinuria, rash",
+      "monitor": "Urine protein",
+      "notes": "High fluid intake",
       "source": "Draft - verify"
     },
     "tiotropium": {
@@ -11376,6 +14089,19 @@
       "notes": "Hydrate well",
       "source": "Draft - verify"
     },
+    "topotecan": {
+      "name": "topotecan",
+      "indication": "Ovarian and small cell lung cancer",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Severe marrow suppression",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Myelosuppression",
+      "monitor": "CBC, SCr",
+      "notes": "Reduce in kidney impairment",
+      "source": "Draft - verify"
+    },
     "tramadol": {
       "name": "tramadol",
       "brand": "Ultram, Durela",
@@ -11392,6 +14118,36 @@
       "sideEffects": "Seizures, serotonin syndrome, hypoglycemia, hyponatremia",
       "monitor": "Na, glucose, mental status",
       "notes": "Variable CYP2D6 effect",
+      "source": "Draft - verify"
+    },
+    "tramadol acetaminophen": {
+      "name": "tramadol-acetaminophen",
+      "brand": "Tramacet",
+      "aliases": [
+        "Tramacet"
+      ],
+      "indication": "Pain",
+      "start": "1-2 tablets q4-6h PRN",
+      "titration": "Max 8 tablets daily",
+      "reducedStart": "q12h max 4 if CrCl <30",
+      "avoid": "MAOI, seizures, under 12",
+      "preDose": "Serotonergic drug review",
+      "sideEffects": "Seizures, serotonin syndrome, hypoglycemia",
+      "monitor": "Glucose, mental status",
+      "notes": "Interaction prone",
+      "source": "Draft - verify"
+    },
+    "trametinib": {
+      "name": "trametinib",
+      "indication": "BRAF mutated cancers",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Retinal vein occlusion history",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Rash, cardiomyopathy, retinopathy, ILD",
+      "monitor": "LVEF, eyes, CK",
+      "notes": "Refrigerated product",
       "source": "Draft - verify"
     },
     "trandolapril": {
@@ -11462,6 +14218,32 @@
       "notes": "Not interchangeable with trastuzumab emtansine or deruxtecan",
       "source": "Draft - verify"
     },
+    "trastuzumab deruxtecan": {
+      "name": "trastuzumab deruxtecan",
+      "indication": "HER2 expressing cancers",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "History of ILD",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "ILD, neutropenia, nausea",
+      "monitor": "Resp symptoms, CBC, LVEF",
+      "notes": "New cough or dyspnea: hold and image",
+      "source": "Draft - verify"
+    },
+    "trastuzumab emtansine": {
+      "name": "trastuzumab emtansine",
+      "indication": "HER2-positive breast cancer",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "LV dysfunction",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Thrombocytopenia, liver injury, neuropathy",
+      "monitor": "CBC, LFTs, LVEF",
+      "notes": "Not interchangeable with trastuzumab",
+      "source": "Draft - verify"
+    },
     "travoprost": {
       "name": "travoprost",
       "brand": "Travatan Z",
@@ -11514,6 +14296,19 @@
       "notes": "Rinse mouth; do not add a second LAMA such as tiotropium",
       "source": "Draft - verify"
     },
+    "tremelimumab": {
+      "name": "tremelimumab",
+      "indication": "Liver and lung cancer",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Severe autoimmune disease caution",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Colitis, hepatitis, endocrinopathy",
+      "monitor": "LFTs, TSH, cortisol",
+      "notes": "Given with durvalumab",
+      "source": "Draft - verify"
+    },
     "treprostinil": {
       "name": "treprostinil",
       "brand": "Remodulin",
@@ -11531,6 +14326,40 @@
       "notes": "Do not interrupt; call PAH team",
       "source": "Draft - verify"
     },
+    "triamterene": {
+      "name": "triamterene",
+      "brand": "Dyrenium",
+      "aliases": [
+        "Dyrenium"
+      ],
+      "indication": "Edema, K sparing",
+      "start": "50-100 mg daily",
+      "titration": "Max 300 mg",
+      "reducedStart": "Avoid if CrCl <30",
+      "avoid": "High K, severe renal disease",
+      "preDose": "K, SCr",
+      "sideEffects": "High K, stones",
+      "monitor": "K, SCr",
+      "notes": "Hold in AKI",
+      "source": "Draft - verify"
+    },
+    "triamterene hctz": {
+      "name": "triamterene-hctz",
+      "brand": "Dyazide",
+      "aliases": [
+        "Dyazide"
+      ],
+      "indication": "HTN, edema",
+      "start": "0.5-1 tablet daily",
+      "titration": "By BP",
+      "reducedStart": "Avoid if CrCl <30",
+      "avoid": "High K, anuria",
+      "preDose": "Na, K, SCr",
+      "sideEffects": "High or low K, low Na",
+      "monitor": "Na, K, SCr",
+      "notes": "Hold in AKI or volume depletion",
+      "source": "Draft - verify"
+    },
     "triazolam": {
       "name": "triazolam",
       "indication": "Short-term insomnia",
@@ -11542,6 +14371,50 @@
       "sideEffects": "Amnesia, falls, delirium",
       "monitor": "Cognition",
       "notes": "Avoid in older adults",
+      "source": "Draft - verify"
+    },
+    "trientine": {
+      "name": "trientine",
+      "brand": "Syprine, Cuprior",
+      "aliases": [
+        "Syprine",
+        "Cuprior"
+      ],
+      "indication": "Wilson disease",
+      "start": "Product-specific dose 2-4 times daily",
+      "titration": "By copper studies",
+      "reducedStart": "No formal adjustment",
+      "avoid": "Hypersensitivity",
+      "preDose": "Confirm salt form",
+      "sideEffects": "Iron deficiency, neuro worsening",
+      "monitor": "CBC, urine copper",
+      "notes": "Separate from iron; salts not interchangeable",
+      "source": "Draft - verify"
+    },
+    "trifluoperazine": {
+      "name": "trifluoperazine",
+      "indication": "Psychosis, anxiety",
+      "start": "2-5 mg BID",
+      "titration": "To 15-20 mg daily",
+      "reducedStart": "Lower in older",
+      "avoid": "Parkinson disease, CNS depression",
+      "preDose": "EPS baseline",
+      "sideEffects": "EPS, QT, sedation",
+      "monitor": "EPS, QTc",
+      "notes": "Dementia mortality warning",
+      "source": "Draft - verify"
+    },
+    "trifluridine tipiracil": {
+      "name": "trifluridine-tipiracil",
+      "indication": "Colorectal and gastric cancer",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Severe marrow suppression",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Neutropenia, fatigue, diarrhea",
+      "monitor": "CBC",
+      "notes": "Cycle schedule; verify days taken",
       "source": "Draft - verify"
     },
     "trihexyphenidyl": {
@@ -11600,6 +14473,19 @@
       "notes": "Sedating; falls risk",
       "source": "Draft - verify"
     },
+    "triptorelin": {
+      "name": "triptorelin",
+      "indication": "Prostate cancer, endometriosis",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Pregnancy",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Hot flashes, initial flare, bone loss",
+      "monitor": "Date of last dose",
+      "notes": "Flare can worsen cord compression",
+      "source": "Draft - verify"
+    },
     "triumeq": {
       "name": "triumeq",
       "brand": "Triumeq",
@@ -11651,6 +14537,19 @@
       "sideEffects": "Renal injury, bone loss",
       "monitor": "SCr, PO4",
       "notes": "Stopping can flare hepatitis B",
+      "source": "Draft - verify"
+    },
+    "tucatinib": {
+      "name": "tucatinib",
+      "indication": "HER2-positive breast and colorectal cancer",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Severe liver disease caution",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Diarrhea, liver injury, creatinine rise",
+      "monitor": "LFTs, SCr",
+      "notes": "CYP interactions",
       "source": "Draft - verify"
     },
     "ubrogepant": {
@@ -11892,6 +14791,19 @@
       "notes": "Gut selective; record next due date",
       "source": "Draft - verify"
     },
+    "vemurafenib": {
+      "name": "vemurafenib",
+      "indication": "BRAF mutated melanoma",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Long QT",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "QT, photosensitivity, joint pain, skin cancers",
+      "monitor": "ECG, lytes, LFTs",
+      "notes": "Sun protection",
+      "source": "Draft - verify"
+    },
     "venetoclax": {
       "name": "venetoclax",
       "brand": "Venclexta",
@@ -11961,6 +14873,23 @@
       "notes": "Add-on only",
       "source": "Draft - verify"
     },
+    "vigabatrin": {
+      "name": "vigabatrin",
+      "brand": "Sabril",
+      "aliases": [
+        "Sabril"
+      ],
+      "indication": "Refractory epilepsy, infantile spasms",
+      "start": "500 mg BID",
+      "titration": "By 500 mg weekly to 3 g daily",
+      "reducedStart": "Reduce by CrCl",
+      "avoid": "Existing visual field loss",
+      "preDose": "Vision testing status",
+      "sideEffects": "Permanent visual field loss, sedation",
+      "monitor": "Vision, mood",
+      "notes": "Specialist use; do not stop abruptly",
+      "source": "Draft - verify"
+    },
     "vilazodone": {
       "name": "vilazodone",
       "brand": "Viibryd",
@@ -11976,6 +14905,58 @@
       "sideEffects": "Diarrhea, nausea, serotonin syndrome",
       "monitor": "Na, mood",
       "notes": "Do not stop abruptly",
+      "source": "Draft - verify"
+    },
+    "vinblastine": {
+      "name": "vinblastine",
+      "indication": "Lymphoma, germ cell tumours",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Intrathecal route is fatal",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Myelosuppression, constipation",
+      "monitor": "CBC, bowels",
+      "notes": "IV only",
+      "source": "Draft - verify"
+    },
+    "vincristine": {
+      "name": "vincristine",
+      "indication": "Leukemia, lymphoma",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Intrathecal route is fatal, neuropathy, azole antifungals",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Neuropathy, constipation, ileus, SIADH",
+      "monitor": "Bowels, neuro exam, Na",
+      "notes": "Start a bowel regimen; IV only",
+      "source": "Draft - verify"
+    },
+    "vinorelbine": {
+      "name": "vinorelbine",
+      "indication": "Lung and breast cancer",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Intrathecal route is fatal, severe neutropenia",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Neutropenia, constipation, injection pain",
+      "monitor": "CBC, bowels",
+      "notes": "Strong CYP3A4 inhibitors raise toxicity",
+      "source": "Draft - verify"
+    },
+    "vismodegib": {
+      "name": "vismodegib",
+      "indication": "Basal cell carcinoma",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Pregnancy",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Muscle spasms, taste loss, hair loss",
+      "monitor": "CK if symptoms",
+      "notes": "Strict pregnancy prevention",
       "source": "Draft - verify"
     },
     "voriconazole": {
@@ -12063,6 +15044,23 @@
       "notes": "Hold around procedures",
       "source": "Draft - verify"
     },
+    "zidovudine": {
+      "name": "zidovudine",
+      "brand": "Retrovir",
+      "aliases": [
+        "Retrovir"
+      ],
+      "indication": "HIV, perinatal prophylaxis",
+      "start": "300 mg BID; IV in labour per protocol",
+      "titration": "By indication",
+      "reducedStart": "Reduce if CrCl <15",
+      "avoid": "Severe cytopenias",
+      "preDose": "CBC",
+      "sideEffects": "Anemia, neutropenia, myopathy",
+      "monitor": "CBC",
+      "notes": "Perinatal protocol in labour",
+      "source": "Draft - verify"
+    },
     "ziprasidone": {
       "name": "ziprasidone",
       "brand": "Zeldox",
@@ -12078,6 +15076,19 @@
       "sideEffects": "QT, sedation, EPS",
       "monitor": "QTc",
       "notes": "Absorption depends on food",
+      "source": "Draft - verify"
+    },
+    "zolbetuximab": {
+      "name": "zolbetuximab",
+      "indication": "Gastric cancer (claudin 18.2)",
+      "start": "Dose per current cancer protocol",
+      "titration": "Per protocol toxicity rules",
+      "reducedStart": "Per protocol for kidney, liver and count limits",
+      "avoid": "Gastric outlet problems caution",
+      "preDose": "Confirm regimen, cycle day, last dose and CBC",
+      "sideEffects": "Severe nausea and vomiting, low albumin",
+      "monitor": "Weight, albumin",
+      "notes": "Antiemetics before infusion",
       "source": "Draft - verify"
     },
     "zoledronic acid": {
