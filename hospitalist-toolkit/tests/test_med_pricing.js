@@ -40,9 +40,15 @@ assert.strictEqual(MP.estimate({ name: "Ozempic", dose: "0.5 mg", route: "SC", f
 assert.strictEqual(t({ name: "Rybelsus semaglutide 3 mg tab", freq: "daily" }), null);
 
 // never guess
-[{ name: "empagliflozin 10 mg", freq: "daily" }, { name: "furosemide 500 mg tab", freq: "daily" },
+[{ name: "furosemide 500 mg tab", freq: "daily" },
  { name: "metoprolol SR 100 mg", freq: "daily" }, { name: "metformin 1000 mg", freq: "BID" },
  { name: "ceftriaxone", dose: "1 g", freq: "daily" }].forEach((m) => assert.strictEqual(t(m), null, m.name));
+
+// single-source and non-benefit entries from the PharmaCare data file
+assert.strictEqual(t({ name: "Jardiance", dose: "10 mg", freq: "daily" }), line("empagliflozin|10mg", 30));
+assert.ok(/not listed for Fair PharmaCare/.test(MP.estimate({ name: "Jardiance 10 mg", freq: "daily" }).title));
+assert.strictEqual(t({ name: "Resotran", dose: "2 mg", freq: "daily" }), "Non-Ben (no list price)");
+assert.strictEqual(t({ name: "RestoraLAX", dose: "17 g", freq: "daily" }), "Non-Ben (no list price)");
 
 // discharge text
 assert.strictEqual(MP.annotate("atorvastatin 20 mg daily"), `atorvastatin ${line("atorvastatin|20mg", 30)} 20 mg daily`);

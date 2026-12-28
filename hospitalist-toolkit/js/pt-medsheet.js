@@ -110,7 +110,7 @@ function html(sh,meta){meta=meta||{};
     +'<div class="ms-who"><b>Name:</b> '+esc(meta.name||'______________')+' &nbsp; <b>Date:</b> '+esc(meta.date||'______________')+'</div><div class="ms-notice">'+NOTICE+'</div>'
     +TITLES.map(function(t){return '<h2>'+t[1]+'</h2>'+table(sh[t[0]],t[0]==='stop');}).join('')
     +(sh.ask.length?'<h2>Check With Your Doctor or Pharmacist Before Taking</h2>'+table(sh.ask):'')
-    +(sh.neu.concat(sh.cont,sh.ask).some(function(x){return x.price;})?'<div class="ms-pnote">Prices are BC PharmaCare list estimates before dispensing fees. Your pharmacy cost and coverage may differ. SA = needs Special Authority.</div>':'');}
+    +(sh.neu.concat(sh.cont,sh.ask).some(function(x){return x.price;})?'<div class="ms-pnote">Prices are BC PharmaCare list estimates before dispensing fees. Your pharmacy cost and coverage may differ. SA = needs Special Authority. Non-Ben = not covered by PharmaCare.</div>':'');}
 /* the same list as text, for the AI prompt */
 function text(sh){return TITLES.concat([['ask','Not yet confirmed']]).map(function(t){return t[1]+':\n'+(sh[t[0]].length?sh[t[0]].map(function(x){
   return '- '+(t[0]==='stop'?x.name+' — '+x.why:[x.name+(x.price?' '+x.price:''),x.how,x.route,x.when,x.notes.filter(Boolean).join('. ')].filter(Boolean).join(' | '));}).join('\n'):'- None');}).join('\n');}

@@ -104,7 +104,9 @@ function estimate(m){
   if(na&&na.per&&g==='budesonide')na={v:na.v/na.per*2,u:na.u}; /* 0.25 mg/mL nebuamp = 0.5 mg/2 mL */
   if(na&&g==='potassium chloride'){if(na.u==='mg'&&na.v!==1500)return null;na={v:20,u:'mmol'};}
   var p=pick(g,na,dose);
-  if(!p||typeof p.e.unit_price!=='number')return null;
+  if(!p)return null;
+  if(typeof p.e.unit_price!=='number')return p.e.coverage==='Non-Benefit'?{text:'Non-Ben (no list price)',unitPrice:null,qty:null,monthly:null,coverage:'Non-Benefit',prn:!!m.prn,
+    title:'BC PharmaCare: Non-Benefit (not covered); PharmaCare lists no price'+(p.e.as_of?' · data file '+p.e.as_of:'')}:null;
   var e=p.e,prn=!!m.prn||/\bprn\b/.test(freq+' '+dose),label=e.unit_label||'tab';
   var n=p.n,dpm=prn||p.range?null:perMonth(freq||(dose.match(/\b(?:daily|od|bid|tid|qid|qam|qhs)\b/)||[''])[0]),qty=null;
   if(dpm!=null&&n>0){
@@ -116,7 +118,7 @@ function estimate(m){
   var text=unit+(prn?' (PRN)':monthly==null?'':' (~'+money(monthly)+'/mo)')+(SUFFIX[e.coverage]||'');
   var title='BC PharmaCare: '+(COVER[e.coverage]||'coverage not checked')+(e.notes&&e.notes!=='Special Authority'?' · '+e.notes:'')
     +(qty==null?'':' · '+(Math.round(qty*100)/100)+' '+label+(qty===1?'':'s')+' per 30 days')
-    +' · LCA list price'+(DATA.effective?' effective '+DATA.effective:'')+', excl. dispensing fee';
+    +' · list price'+(e.as_of?' as of '+e.as_of:DATA.effective?' effective '+DATA.effective:'')+', excl. dispensing fee';
   return {text:text,unitPrice:e.unit_price,unitLabel:label,qty:qty,monthly:monthly,coverage:e.coverage,prn:prn,title:title};}
 
 /* a typed line such as "atorvastatin 40 mg daily" -> {name, dose, freq, at: where the name ends} */

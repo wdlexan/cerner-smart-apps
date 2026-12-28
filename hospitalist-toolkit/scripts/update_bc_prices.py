@@ -12,8 +12,13 @@ For every entry in the JSON that has "lca_chemical" (the spreadsheet's "Chemical
   coverage    "SA" if any matching product is flagged SA (limited coverage), otherwise "Reg"
 Entries without "lca_chemical", or with no matching row, are left as they are (and reported).
 To add a drug: add {"lca_chemical": [...], "unit_label": "tab"} under its "generic|strength" key and re-run.
+
+Drugs that are not in the LCA spreadsheet (single-source brands, non-benefits) come from the PharmaCare Downloadable
+Data File (pddf.zip from the "Downloadable drug data files" page). Pass the .zip or the .csv inside it the same way;
+it updates the entries that have "pddf_generic" (the file's "Generic Nm" values): highest price among current
+benefit records (brand products), coverage "Reg", "SA" (only a Special Authority plan) or "Non-Benefit" (no price).
 """
-import argparse, collections, csv, json, os, re, sys
+import argparse, collections, csv, io, json, os, re, sys, zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -64,6 +69,65 @@ def parse(rows):
     return out
 
 
+def pddf_rows(path, wanted):
+    """-> (as-of date, {generic name: current records}) from the PharmaCare Downloadable Data File"""
+    if path.lower().endswith(".zip"):
+        z = zipfile.ZipFile(path)
+        stream = io.TextIOWrapper(z.open(z.namelist()[0]), encoding="latin-1", newline="")
+    else:
+        stream = open(path, newline="", encoding="latin-1")
+    with stream:
+        rd = csv.reader(stream)
+        head = [norm(c) for c in next(rd)]
+        col = {n: head.index(n) for n in ("DIN/PIN", "PLAN", "REC EFF DATE", "REC END DATE", "GENERIC NM", "MAX PRICE", "LCA PRICE")}
+        latest, asof = {}, ""
+        for r in rd:
+            d = {n: r[i].strip() for n, i in col.items()}
+            asof = max(asof, d["REC EFF DATE"])
+            if norm(d["GENERIC NM"]) in wanted:
+                k = (d["DIN/PIN"], d["PLAN"])
+                if k not in latest or d["REC EFF DATE"] > latest[k]["REC EFF DATE"]:
+                    latest[k] = d
+    out = collections.defaultdict(list)
+    for d in latest.values():
+        if d["REC END DATE"] >= asof:
+            out[norm(d["GENERIC NM"])].append(d)
+    return asof, out
+
+
+def is_pddf(path):
+    if path.lower().endswith(".zip"):
+        return True
+    if not path.lower().endswith(".csv"):
+        return False
+    with open(path, encoding="latin-1") as f:
+        return "GENERIC NM" in norm(f.readline())
+
+
+def refresh_pddf(data, path):
+    entries = {k: e for k, e in data["prices"].items() if e.get("pddf_generic")}
+    asof, table = pddf_rows(path, {norm(g) for e in entries.values() for g in e["pddf_generic"]})
+    updated, missing = [], []
+    for key, e in entries.items():
+        rows = [x for g in e["pddf_generic"] for x in table.get(norm(g), [])]
+        if not rows:
+            missing.append(key)
+            continue
+        benefit = [x for x in rows if x["PLAN"] not in ("NB", "SA")]
+        covered = benefit or [x for x in rows if x["PLAN"] == "SA"]
+        prices = [p for p in (price(x["MAX PRICE"]) for x in covered) if p]
+        e["coverage"] = "Reg" if benefit else "SA" if covered else "Non-Benefit"
+        e["unit_price"] = round(max(prices) * e.get("lca_units", 1), 4) if prices else None
+        e["as_of"] = "%s-%s-%s" % (asof[:4], asof[4:6], asof[6:8])
+        notes = [e.get("remark", "")]
+        plans = sorted({x["PLAN"] for x in benefit})
+        if benefit and "I" not in plans:
+            notes.append("benefit under Plans %s; not listed for Fair PharmaCare" % ", ".join(plans))
+        e["notes"] = "; ".join(n for n in notes if n)
+        updated.append(key)
+    return updated, missing
+
+
 def refresh(data, table):
     updated, missing = [], []
     for key, e in data["prices"].items():
@@ -89,16 +153,17 @@ def refresh(data, table):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("source", help="LCA master spreadsheet (.csv or .xlsx)")
+    ap.add_argument("source", help="LCA master spreadsheet (.csv or .xlsx), or the PharmaCare data file (.zip or .csv)")
     ap.add_argument("--data", default=os.path.join(HERE, "..", "data", "bc_med_prices.json"))
     ap.add_argument("--effective", help="effective date of the spreadsheet, YYYY-MM-DD")
     a = ap.parse_args()
     with open(a.data, encoding="utf-8") as f:
         data = json.load(f)
-    updated, missing = refresh(data, parse(read_rows(a.source)))
+    pddf = is_pddf(a.source)
+    updated, missing = refresh_pddf(data, a.source) if pddf else refresh(data, parse(read_rows(a.source)))
     if not updated:
         sys.exit("Nothing matched; %s was not changed." % a.data)
-    if a.effective:
+    if a.effective and not pddf:
         data["effective"] = a.effective
     with open(a.data, "w", encoding="utf-8") as f:
         f.write("{\n" + "".join(" %s: %s,\n" % (json.dumps(k), json.dumps(v)) for k, v in data.items() if k != "prices"))
