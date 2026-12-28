@@ -4546,27 +4546,37 @@ const DC_RULES_PT=`Convert the raw clinical notes or discharge summary I provide
 - **What We Found and Treated**
 - **Follow-Up Appointments & Next Steps**
 - **When to Seek Medical Attention** (three clear, plain-language tiers: **Call Your Family Doctor**, **Return to the Emergency Department**, and **Call 9-1-1**)`;
-/* Output 3 matches the printed sheet (js/pt-medsheet.js). */
+/* Output 3 follows the printed sheet (js/pt-medsheet.js), plus a "What It's For" column. Used by the 3-in-1 only. */
 const DC_RULES_MEDS=`Make a printable patient medication document that fits on ONE page, using the medication list and notes provided.
 - Header: "Patient Friendly Medication List". Subtitle: "Personalized Clinical Medication Instructions". Add a "PATIENT COPY" badge.
 - Directly under the header, word for word: "Please take all medications according to directions provided by your pharmacy. Review any questions or concerns with your pharmacist."
-- Three tables: (1) **New Medications to Start Taking** and (2) **Home Medications — Continue Taking**, both with columns Medication (Brand/Generic) | How Much | How (Route) | When (Timing) | Important Notes / Stop Date; (3) **Stop Taking the Following Home Medications** with columns Medication | Reason to Stop (write "Per hospital team" if no reason is given).
+- Three tables: (1) **New Medications to Start Taking** and (2) **Home Medications — Continue Taking**, both with columns Medication (Brand/Generic) | What It's For | How Much | How (Route) | When (Timing) | Important Notes / Stop Date; (3) **Stop Taking the Following Home Medications** with columns Medication | Reason to Stop (give a reason only if it is clearly documented; otherwise leave blank or write "Per hospital team").
+- For "What It's For": write a 2–5 word plain-language reason ONLY when clearly supported by the discharge notes or EHR text (e.g., "for heart protection", "for blood sugar", "for shortness of breath"). If unclear or ambiguous, leave blank rather than guessing.
+- Strip out all EHR interface text, HTML tags, paste residue and system warnings (e.g., WFTC deletion notices).
 - Translate all prescription shorthand into plain words (e.g., "od" = once a day, "bid" = 2 times a day, "q 4 to 6hr prn" = every 4 to 6 hours as needed, "po" = by mouth, "hs" = at bedtime, "ac" = before meals, "pc" = after meals). Never change a dose.
 - **Bold** every stop date, every split dose (e.g., 0.5 tablet) and every food instruction.
-- Do NOT invent medications, doses, reasons or dates. If anything is missing, unclear or conflicting, write "Ask your doctor or pharmacist to confirm."
+- Do NOT invent medications, doses, reasons or dates. If anything is missing, unclear or conflicting, write "Ask your doctor or pharmacist to confirm." (except "What It's For" and "Reason to Stop", which follow their own rules above).
 - Now generate the printable medication summary document (in Canvas / document view).`;
 const AI_DC=DC_ROLE_MD+'\n\n'+DC_RULES_MD+"\n\nHere are the patient's clinical notes:\n"+NOTES_PH;
 const AI_PT=DC_ROLE_PT+'\n\n'+DC_RULES_PT+"\n\nHere are the patient's clinical notes:\n"+NOTES_PH;
-const AI_3IN1=`You are an inpatient hospitalist physician preparing a patient's discharge paperwork. Produce THREE separate outputs from the same source notes and medication list, in this order, each under its own title and each starting on a new page. Follow each output's rules only within that output.
+const AI_3IN1=`You are an inpatient hospitalist physician preparing a patient's discharge paperwork. Produce THREE separate outputs from the same source notes and medication list, in this order, each under its own "# OUTPUT" heading. Separate the 3 outputs with a standard Markdown horizontal rule (---) only; do NOT use LaTeX or any page-break commands. Follow each output's rules only within that output.
 
-=== OUTPUT 1: Formal Physician Discharge Summary ===
+# OUTPUT 1: Formal Physician Discharge Summary
 `+DC_ROLE_MD+'\n\n'+DC_RULES_MD+`
 
-=== OUTPUT 2: Patient Discharge Summary (without medications) ===
+Additional rules for this output (these override the rules above where they differ):
+- Put all chart and medication discrepancies in a clearly flagged list at the very top of the summary for clinician review.
+- List pending tests/results, and include specific return precautions written for clinicians (not a patient handout).
+
+---
+
+# OUTPUT 2: Patient Discharge Summary (without medications)
 `+DC_ROLE_PT+'\n\n'+DC_RULES_PT+`
 
-=== OUTPUT 3: Printable 1-Page Patient Medication Summary ===
-`+DC_RULES_MEDS+"\n\nHere are the patient's clinical notes and medication list:\n"+NOTES_PH;
+---
+
+# OUTPUT 3: Printable 1-Page Patient Medication Summary
+`+DC_RULES_MEDS+"\n\nHere are the patient's clinical notes and medication list:\n"+NOTES_PH+"\n\nCRITICAL: You must complete all 3 outputs in full in this single response. Do NOT stop, truncate, or omit the medication tables after the OUTPUT 3 heading.";
 
 /* ---- Handover tab: Import Prior Handover (logic js/handover-import.js, window.HI) ----
    Separate from the outgoing Handover summary modal (showHandover / hoRender), which this block never changes. */
