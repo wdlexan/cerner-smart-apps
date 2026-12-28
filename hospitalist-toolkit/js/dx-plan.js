@@ -220,14 +220,69 @@
   function problemsOf(p) { return (p && p.admission && p.admission.problems) || []; }
   function fits(g, text) { return match([g], [{ text: String(text || "").replace(/^\s*#+\s*/, "").replace(/:.*$/, ""), source: "x" }]).length > 0; }
   function findProblem(p, g) { return problemsOf(p).filter(function (x) { return x && x.status !== "Resolved" && fits(g, x.text); })[0] || null; }
-  function segments(s) { return String(s || "").split(/[;\n]+/); }
+  /* In a problem's plan each section is its own line, "Heading: item; item". Lines with no heading (older plans, typed text) are read as before. */
+  var STD_HEADS = ["Workup", "Follow-up", "Therapy", "Therapy/Management", "Consults", "Monitoring"];
+  function headName(t) { return keepText(t).replace(/\s*;\s*/g, ", ").replace(/[\s:]+$/, "").trim(); }
+  function heads(p) { return STD_HEADS.concat(((p && p.dxPlan) || []).map(function (r) { return r.section; }).filter(Boolean)); }
+  /* "Workup: CBC; CXR" -> { head: "Workup:", body: " CBC; CXR" } */
+  function splitHead(line, hs) {
+    var t = line.replace(/^\s+/, "").toLowerCase(), best = "";
+    hs.forEach(function (h) { if (h.length > best.length && t.indexOf(h.toLowerCase() + ":") === 0) best = h; });
+    var n = best ? line.length - t.length + best.length + 1 : 0;
+    return { head: line.slice(0, n).trim(), body: line.slice(n) };
+  }
+  function segments(s, hs) {
+    return String(s || "").split(/\n+/).reduce(function (a, l) { return a.concat(splitHead(l, hs || STD_HEADS).body.split(";")); }, []);
+  }
+  /* add one item to a plan: at the end of its section's line, or on a new line for a new section */
+  function planAdd(plan, section, item, hs) {
+    var lines = String(plan || "").replace(/[;\s]+$/, "").split("\n");
+    if (lines.length === 1 && !lines[0]) lines = [];
+    var last = lines.length - 1;
+    if (section) {
+      for (var i = last; i >= 0; i--) {
+        var h = splitHead(lines[i], hs);
+        if (h.head.toLowerCase() !== section.toLowerCase() + ":") continue;
+        var body = lines[i].replace(/[;\s]+$/, "");
+        lines[i] = body + (h.body.trim() ? "; " : " ") + item;
+        return lines.join("\n");
+      }
+      lines.push(section + ": " + item);
+    } else if (last < 0 || splitHead(lines[last], hs).head) lines.push(item);
+    else lines[last] += "; " + item;
+    return lines.join("\n");
+  }
+  /* take one item out, dropping a section line left empty -> the new plan, or null when the item is not there */
+  function planRemove(plan, item, hs) {
+    var lines = String(plan || "").split("\n");
+    for (var i = 0; i < lines.length; i++) {
+      var h = splitHead(lines[i], hs), parts = h.body.split(";").map(function (x) { return x.trim(); }), at = parts.indexOf(item);
+      if (at < 0) continue;
+      parts.splice(at, 1);
+      var rest = parts.filter(Boolean).join("; ");
+      if (rest) lines[i] = (h.head ? h.head + " " : "") + rest; else lines.splice(i, 1);
+      return lines.join("\n").replace(/^[;\s]+/, "").replace(/[;\s]+$/, "");
+    }
+    return null;
+  }
+  /* which heading of guideline g a ticked line sits under */
+  function sectionOf(g, item, kind) {
+    var list = (g && ((g.doc && g.doc.sections) || g.sections)) || null;
+    if (list) {
+      var s = list.filter(function (x) { return [].concat(x.items || [], x.safe || []).indexOf(item) >= 0; })[0];
+      if (s) return headName(s.title);
+    }
+    if (kind === "test") return options(g, "follow_up_tests").indexOf(item) >= 0 ? "Follow-up" : "Workup";
+    return kind === "monitor" ? "Monitoring" : "Therapy";
+  }
   var bare = function (l) { return String(l).replace(/^\s*[-*\u2022]\s*/, "").trim(); };
   function draftLines(p) { return String((p && p.noteDraft && p.noteDraft.text) || "").split("\n"); }
   function records(p, g, key) { return ((p && p.dxPlan) || []).filter(function (r) { return r.guidelineId === g.id && r.dxKey === key; }); }
   /* is the written line still there, untouched? */
   function present(p, r) {
     if (r.target === "daily-note") return draftLines(p).some(function (l) { return bare(l) === r.line; });
-    return problemsOf(p).some(function (x) { return segments(x.plan).some(function (s) { return s.trim() === r.line; }); });
+    var hs = heads(p);
+    return problemsOf(p).some(function (x) { return segments(x.plan, hs).some(function (s) { return s.trim() === r.line; }); });
   }
   function ownEntry(e, g, key, field) { return !!e && e.source === "dx-plan" && e.guidelineId === g.id && e.dxKey === key && norm(e[field]) === e.dxText; }
   function ownTest(p, g, key) { return ((p && p.pending) || []).filter(function (e) { return ownEntry(e, g, key, "test"); })[0]; }
@@ -247,11 +302,11 @@
     var said = function (s) { var n = norm(bare(s)); return n === key || n.indexOf(key + " ") === 0 || n === full || n === norm(planLabel(g) + " " + item) || n.indexOf(norm(planLabel(g) + " " + item) + " ") === 0; };
     var saved = ((p && p.notes) || []).some(function (x) { return String((x && x.text) || "").split("\n").some(said); });
     var inTasks = tasks.some(function (e) { return said(e.text) || (e.source === "dx-plan" && e.guidelineId === g.id && e.dxKey === key); });
-    return saved || inTasks || draftLines(p).some(said) || problemsOf(p).some(function (x) { return segments(x.plan).some(said); }) ? "listed" : "";
+    return saved || inTasks || draftLines(p).some(said) || problemsOf(p).some(function (x) { return segments(x.plan, heads(p)).some(said); }) ? "listed" : "";
   }
 
   /* put one line into the chosen place -> the record to remember */
-  function writeLine(p, g, item, extra, target, today, unlabelled) {
+  function writeLine(p, g, item, extra, target, today, unlabelled, section) {
     var prob = findProblem(p, g), line = (prob || unlabelled ? "" : planLabel(g) + ": ") + item + extra, rec = { target: target, line: line, date: today };
     if (target === "problem-list") {
       p.admission = p.admission || {}; var list = p.admission.problems = p.admission.problems || [];
@@ -259,7 +314,8 @@
         prob = list.filter(function (x) { return x && x.text === GENERAL && x.status !== "Resolved"; })[0];
         if (!prob) { prob = { text: GENERAL, status: "Active", plan: "", source: "dx-plan" }; list.push(prob); }
       }
-      prob.plan = String(prob.plan || "").trim() ? String(prob.plan).replace(/[;\s]+$/, "") + "; " + line : line;
+      if (section) rec.section = section;
+      prob.plan = planAdd(prob.plan, section, line, heads(p).concat(section || []));
       return rec;
     }
     var d = p.noteDraft = p.noteDraft || { date: today, text: "", course: "" };
@@ -284,9 +340,9 @@
     }
     var list = problemsOf(p);
     for (var k = 0; k < list.length; k++) {
-      var plan = String(list[k].plan || ""), esc = r.line.replace(/[.*+?^${}()|[\]\\\/]/g, "\\$&"), m = new RegExp("(^|[;\\n])[ \\t]*" + esc + "[ \\t]*(?=[;\\n]|$)").exec(plan);
-      if (!m) continue;
-      list[k].plan = (plan.slice(0, m.index) + plan.slice(m.index + m[0].length)).replace(/^[;\s]+/, "").replace(/[;\s]+$/, "");
+      var next = planRemove(list[k].plan, r.line, heads(p));
+      if (next == null) continue;
+      list[k].plan = next;
       if (list[k].source === "dx-plan" && list[k].text === GENERAL && !list[k].plan && !(list[k].course || "").length) list.splice(k, 1);
       return;
     }
@@ -320,7 +376,7 @@
     if (p.admission && p.admission.meds) p.admission.meds = p.admission.meds.filter(function (x) { return !(x.source === "dx-plan" && x.guidelineId === g.id && x.dxKey === key && !x.edited && (!x.dc || x.dc === "Continue")); });
   }
 
-  /* op: { g, kind: "test" | "therapy" | "monitor", item, on, betaLactam, eGFR (only when under 50) } -> "added" | "removed" | "blocked" | "" */
+  /* op: { g, kind: "test" | "therapy" | "monitor", item, section (heading for the problem plan), on, betaLactam, eGFR (only when under 50) } -> "added" | "removed" | "blocked" | "" */
   function setItem(p, op, today) {
     if (!p) return "";
     var g = op.g, kind = op.kind, key = norm(op.item), state = itemState(p, g, kind, op.item), editing = !!(p.noteDraft && p.noteDraft.editId);
@@ -343,7 +399,7 @@
       if (op.betaLactam && betaDrug(op.item)) extra += ", beta-lactam allergy recorded, confirm the reaction";
       if (typeof op.eGFR === "number" && op.eGFR < 50) extra += ", eGFR " + Math.round(op.eGFR) + ", confirm renal dose";
     }
-    var rec = writeLine(p, g, item, extra, target, today, kind === "monitor");
+    var rec = writeLine(p, g, item, extra, target, today, kind === "monitor", headName(op.section || ""));
     rec.source = "dx-plan"; rec.guidelineId = g.id; rec.dxKey = key; rec.kind = kind;
     p.dxPlan = (p.dxPlan || []).filter(function (r) { return mine.indexOf(r) < 0; }).concat(rec);
     if (kind === "therapy") addMed(p, g, op, key, today);
@@ -427,7 +483,7 @@
 
   var api = { QUERY_KEY: QUERY_KEY, BADGE: BADGE, CHIPS: CHIPS, isOn: isOn, setOn: setOn, level: level, active: active, testsOn: testsOn, norm: norm, search: search, mentions: mentions, match: match,
     conditionsToProblems: conditionsToProblems, notebookProblems: notebookProblems, samePatient: samePatient, fhirAllergies: fhirAllergies, notebookAllergies: notebookAllergies,
-    allergyCheck: allergyCheck, renal: renal, ckdEpi: ckdEpi, clean: clean, keepText: keepText, planLabel: planLabel, betaDrug: betaDrug, options: options, route: route, routeLabel: routeLabel, parseDrug: parseDrug, itemState: itemState, setItem: setItem, planText: planText, oePrompt: oePrompt };
+    allergyCheck: allergyCheck, renal: renal, ckdEpi: ckdEpi, clean: clean, keepText: keepText, planLabel: planLabel, betaDrug: betaDrug, options: options, route: route, routeLabel: routeLabel, sectionOf: sectionOf, parseDrug: parseDrug, itemState: itemState, setItem: setItem, planText: planText, oePrompt: oePrompt };
   root.DxPlan = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

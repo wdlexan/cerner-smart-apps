@@ -136,6 +136,27 @@ ok(!/\*|Treat:/.test(JSON.stringify(G)), "plain text");
   ok(p.noteDraft.text === "# Community-acquired pneumonia:\n- " + line, "daily note " + p.noteDraft.text); tick(p, "monitor", item, false); ok(p.noteDraft.text === "", "daily removed");
   p = mk(TODAY); p.admission.problems = []; tick(p, "monitor", item, true); ok(p.admission.problems[0].plan === line, "no label without a matching problem"); }
 
+/* problem plan: one line per section heading */
+{ const put = (p, kind, item, on) => DP.setItem(p, { g: { id: cap.id, aliases: cap.aliases }, kind, item, section: DP.sectionOf(cap, item, kind), on }, TODAY);
+  const lab = cap.workup_immediate[0], lab2 = cap.workup_immediate[1], mon = cap.monitoring[0], one = (x) => DP.clean(x).replace(/\s*;\s*/g, ", ");
+  ok(DP.sectionOf(cap, lab, "test") === "Workup" && DP.sectionOf(cap, CXR, "test") === "Follow-up" && DP.sectionOf(cap, levo, "therapy") === "Therapy" && DP.sectionOf(cap, mon, "monitor") === "Monitoring", "built-in headings");
+  ok(DP.sectionOf({ doc: { sections: [{ title: "Consults:", items: ["ID consult"], safe: [] }] } }, "ID consult", "therapy") === "Consults", "own heading");
+  p = mk(TODAY); put(p, "test", lab, true); put(p, "therapy", levo, true); put(p, "test", lab2, true); put(p, "monitor", mon, true);
+  const want = "Admit to medicine\nWorkup: " + one(lab) + "; " + one(lab2) + "\nTherapy: " + levo + "\nMonitoring: " + one(mon);
+  ok(p.admission.problems[0].plan === want && plain(p), "sectioned plan: " + p.admission.problems[0].plan);
+  ok([lab, lab2].every((x) => DP.itemState(p, cap, "test", x) === "own") && DP.itemState(p, cap, "therapy", levo) === "own", "stays ticked");
+  put(p, "test", lab, false); ok(p.admission.problems[0].plan.includes("\nWorkup: " + one(lab2) + "\n"), "first item of a line removed");
+  put(p, "test", lab2, false); put(p, "therapy", levo, false); put(p, "monitor", mon, false);
+  ok(p.admission.problems[0].plan === "Admit to medicine", "empty headings removed: " + p.admission.problems[0].plan);
+  p = mk(TODAY, [], []); put(p, "therapy", cef, true); ok(/^Therapy: CAP: Ceftriaxone/.test(p.admission.problems[0].plan) && DP.itemState(p, cap, "therapy", cef) === "own", "general plan heading");
+  put(p, "therapy", cef, false); ok(!p.admission.problems.length, "general plan removed");
+  p = mk(TODAY, [], [{ text: "CAP", status: "Active", plan: "Workup: " + one(lab) + " \u2014 Why: source; typed" }]);
+  p.admission.problems[0].plan = "Monitoring: " + one(mon) + " \u2014 Why: source"; ok(DP.itemState(p, cap, "monitor", mon) === "listed", "pasted why suffix still recognised");
+  p.admission.problems[0].plan = "Workup: " + one(lab) + " \u2014 Why: source; typed";
+  put(p, "test", lab2, true); ok(p.admission.problems[0].plan === "Workup: " + one(lab) + " \u2014 Why: source; typed; " + one(lab2), "joins a pasted heading, why kept");
+  tick(p, "monitor", mon, true); ok(p.admission.problems[0].plan.endsWith("\n" + one(mon)), "no heading: own line, not under Workup");
+  tick(p, "monitor", mon, false); put(p, "test", lab2, false); ok(p.admission.problems[0].plan === "Workup: " + one(lab) + " \u2014 Why: source; typed", "removed cleanly"); }
+
 console.log("test_dxplan: " + n + " checks passed");
 
 /* sectioned guidelines: only real drug lines become medication orders, and the copied text carries every section */
