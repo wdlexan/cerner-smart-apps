@@ -41,7 +41,7 @@
     return { patient: p, matches: DP.match(list, problems), allergy: allergy, renal: renal, who: who, label: label, notes: notes, meta: meta };
   }
 
-  function ul(a) { return "<ul>" + (a || []).map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>"; }
+  function ul(g, a) { return "<ul>" + (a || []).map(function (x) { var w = CU.rationale(g.id, x); return "<li>" + esc(x) + (w ? ' <span class="rat">\u2014 ' + esc(w) + "</span>" : "") + "</li>"; }).join("") + "</ul>"; }
   function sec(g, key, title, html, open) {
     var k = g.id + ":" + key, o = k in openState ? openState[k] : open;
     return '<details class="s" data-k="' + esc(k) + '"' + (o ? " open" : "") + "><summary>" + esc(title) + "</summary>" + html + "</details>";
@@ -53,7 +53,7 @@
     return '<li class="order"><label><input type="checkbox" data-g="' + esc(g.id) + '" data-kind="' + kind + '" data-item="' + esc(item) + '"' + (st ? " checked" : "") + (!p || st === "listed" ? " disabled" : "") + "> <span>" + esc(item) + beta +
       (st === "listed" ? ' <span class="tag">already in notebook</span>' : "") + "</span></label>" + why(g, item) + "</li>";
   }
-  /* reference only, beside the checkbox and outside its label. Copy, ticks and prompts use the order label (data-item), never this text. */
+  /* beside the checkbox and outside its label. Copied plan text appends it; ticks and prompts use the order label (data-item) alone. */
   function why(g, item) {
     var key = g.id + "\n" + item, n = whySeen[key] = (whySeen[key] || 0) + 1, text = CU.rationale(g.id, item);   // n: the same order can be on a card twice
     var at = ' data-g="' + esc(g.id) + '" data-order="' + esc(item) + '" data-n="' + n + '"';
@@ -103,7 +103,7 @@
   /* a section of an edited or pasted plan, drawn like the built-in ones */
   function docSec(g, s) {
     var mon = s.type !== "test" && /monitor/i.test(s.title);   // monitoring lines are ticked into the notebook, never as drugs
-    if (s.type === "info") return sec(g, s.id, s.title, note(s.note) + (mon ? boxes(g, "monitor", s.items) : ul(s.items)), false);
+    if (s.type === "info") return sec(g, s.id, s.title, note(s.note) + (mon ? boxes(g, "monitor", s.items) : ul(g, s.items)), false);
     if (s.type === "test") {
       if (!g.custom && !DP.testsOn()) return "";
       var all = ctx.patient && s.items.length ? '<div class="all"><button type="button" data-all="1" data-g="' + esc(g.id) + '" data-list="' + esc(s.id) + '">Check all</button> <button type="button" data-all="0" data-g="' + esc(g.id) + '" data-list="' + esc(s.id) + '">Clear all</button></div>' : "";
@@ -118,7 +118,7 @@
     if (g.doc) return note(g.doc.note) + g.doc.sections.map(function (s) { return docSec(g, s); }).join("");
     return (g.severity_branches || []).map(function (b, i) { return branch(g, b, i); }).join("") +
       (DP.testsOn() ? testSec(g, "workup_immediate", "Immediate Workup Tests") + testSec(g, "follow_up_tests", "Follow-Up / Repeat Tests") : "") +
-      sec(g, "m", "Monitoring", boxes(g, "monitor", g.monitoring), false) + sec(g, "d", "Discharge readiness", ul(g.discharge_criteria), false) + sec(g, "r", "Renal notes", ul([g.renal_notes]), false);
+      sec(g, "m", "Monitoring", boxes(g, "monitor", g.monitoring), false) + sec(g, "d", "Discharge readiness", ul(g, g.discharge_criteria), false) + sec(g, "r", "Renal notes", ul(g, [g.renal_notes]), false);
   }
 
   function card(g, m, open) {
@@ -134,12 +134,13 @@
   /* ---------- edit mode: the draft lives in memory until Save Changes ---------- */
   function ta(cls, attrs, value, label) { return '<textarea class="' + cls + '" rows="' + Math.max(1, Math.ceil(String(value).length / 70), String(value).split("\n").length) + '" aria-label="' + esc(label) + '" ' + attrs + ">" + esc(value) + "</textarea>"; }
   function tool(act, attrs, text, label, off) { return '<button type="button" class="mini" data-ed="' + act + '" ' + attrs + ' title="' + label + '" aria-label="' + label + '"' + (off ? " disabled" : "") + ">" + text + "</button>"; }
+  var WHY_HINT = "Why (optional, no patient details)";
   function editList(s, i, key) {
     var a = s[key], at = 'data-s="' + i + '" data-l="' + key + '"';
     return '<ul class="editList">' + a.map(function (x, j) {
       var here = at + ' data-i="' + j + '"';
-      return "<li>" + ta("grow", here + ' data-f="item"', x, "Item") + tool("up", here, "&#8593;", "Move item up", !j) + tool("down", here, "&#8595;", "Move item down", j === a.length - 1) + tool("del", here, "&#10005;", "Delete item") + "</li>";
-    }).join("") + '</ul><div class="addRow"><input type="text" class="grow" placeholder="+ Add item" aria-label="New item" data-new="' + key + '" data-s="' + i + '"><button type="button" data-ed="add" ' + at + ">+ Add item</button></div>";
+      return '<li><div class="grow">' + ta("itemBox", here + ' data-f="item"', x, "Item") + '<input type="text" class="whyIn" data-f="why" ' + here + ' value="' + esc(s[key + "Why"][j]) + '" placeholder="' + WHY_HINT + '" aria-label="Why for item ' + (j + 1) + '"></div>' + tool("up", here, "&#8593;", "Move item up", !j) + tool("down", here, "&#8595;", "Move item down", j === a.length - 1) + tool("del", here, "&#10005;", "Delete item") + "</li>";
+    }).join("") + '</ul><div class="addRow"><div class="grow"><input type="text" class="itemBox" placeholder="+ Add item" aria-label="New item" data-new="' + key + '" data-s="' + i + '"><input type="text" class="whyIn" placeholder="' + WHY_HINT + '" aria-label="Why for new item" data-newwhy="' + key + '" data-s="' + i + '"></div><button type="button" data-ed="add" ' + at + ">+ Add item</button></div>";
   }
   function editor(g) {
     var d = edit.draft, n = d.sections.length;
@@ -162,12 +163,24 @@
     var g = byGuide(id); if (!g) return;
     var d = JSON.parse(JSON.stringify(g.doc || CU.toDoc(g)));
     whyEdit = null;
-    edit = { id: id, renames: {}, draft: d, keywords: (g.keywords || []).join(", "), dirty: false, drawn: false };
+    d.sections.forEach(function (s) { ["items", "safe"].forEach(function (k) { s[k + "Why"] = s[k].map(function (x) { return CU.rationale(id, x); }); }); });
+    edit = { id: id, draft: d, keywords: (g.keywords || []).join(", "), dirty: false, drawn: false };
     render();
   }
   function stopEdit() { edit = null; render(); }
   function redraw() { edit.drawn = false; render(); }
   function move(a, i, by) { var x = a.splice(i, 1)[0]; a.splice(i + by, 0, x); }
+  function newBox(attr, key, i) { return document.querySelector("#cards [" + attr + '="' + key + '"][data-s="' + i + '"]'); }
+  /* what was typed against each line; only a changed why is written, so a line listed twice is not wiped by its untouched copy */
+  function saveWhys(id, d) {
+    var changed = {}, ok = true;
+    d.sections.forEach(function (s) { ["items", "safe"].forEach(function (k) { s[k].forEach(function (x, j) {
+      var label = x.replace(/\s+/g, " ").trim(), why = String(s[k + "Why"][j] || "").replace(/\s+/g, " ").trim();
+      if (label && why !== CU.rationale(id, label) && !changed["=" + label]) changed["=" + label] = { label: label, why: why };
+    }); }); });
+    Object.keys(changed).forEach(function (k) { ok = CU.setRationale(id, changed[k].label, changed[k].why) && ok; });
+    return ok;
+  }
   function editAction(b) {
     var act = b.getAttribute("data-ed"), g = byGuide(edit.id), d = edit.draft;
     var i = +b.getAttribute("data-s"), key = b.getAttribute("data-l"), j = +b.getAttribute("data-i"), s = d.sections[i];
@@ -177,25 +190,27 @@
     if (act === "save") {
       if (!d.title.trim()) { $("#notice").textContent = "A title is needed before saving."; return; }
       // text still waiting in an "+ Add item" box is saved too
-      [].forEach.call(document.querySelectorAll("#cards [data-new]"), function (x) { if (x.value.trim()) d.sections[+x.getAttribute("data-s")][x.getAttribute("data-new")].push(x.value.trim()); x.value = ""; });
+      [].forEach.call(document.querySelectorAll("#cards [data-new]"), function (x) {
+        var n = +x.getAttribute("data-s"), k = x.getAttribute("data-new"), w = newBox("data-newwhy", k, n);
+        if (x.value.trim()) { d.sections[n][k].push(x.value.trim()); d.sections[n][k + "Why"].push(w.value.trim()); x.value = w.value = ""; }
+      });
       d.updated = localToday();
       var original = base.filter(function (x) { return x.id === g.id; })[0];
       var ok = g.custom ? !!CU.saveCustom(g.id, d, edit.keywords) : CU.saveOverride(original, d);
-      if (!ok) { redraw(); $("#notice").textContent = "Could not save: browser storage is full or blocked. Your changes are still on screen."; return; }
-      CU.followRenames(g.id, edit.renames);
+      if (!ok || !saveWhys(g.id, d)) { redraw(); $("#notice").textContent = "Could not save: browser storage is full or blocked. Your changes are still on screen."; return; }
       stopEdit(); return;
     }
-    if (act === "up") move(s[key], j, -1);
-    else if (act === "down") move(s[key], j, 1);
-    else if (act === "del") s[key].splice(j, 1);
+    if (act === "up") { move(s[key], j, -1); move(s[key + "Why"], j, -1); }
+    else if (act === "down") { move(s[key], j, 1); move(s[key + "Why"], j, 1); }
+    else if (act === "del") { s[key].splice(j, 1); s[key + "Why"].splice(j, 1); }
     else if (act === "add") {
-      var box = document.querySelector('#cards [data-new="' + key + '"][data-s="' + i + '"]'), v = box.value.trim();
+      var box = newBox("data-new", key, i), v = box.value.trim();
       if (!v) { box.focus(); return; }
-      s[key].push(v);
+      s[key].push(v); s[key + "Why"].push(newBox("data-newwhy", key, i).value.trim());
     } else if (act === "sup") move(d.sections, i, -1);
     else if (act === "sdown") move(d.sections, i, 1);
     else if (act === "sdel") { if (!confirm("Delete the section \"" + s.title + "\" and its items?")) return; d.sections.splice(i, 1); }
-    else if (act === "addsec") d.sections.push({ id: "n" + Date.now().toString(36), type: "therapy", title: "New section", note: "", items: [], safe: [] });
+    else if (act === "addsec") d.sections.push({ id: "n" + Date.now().toString(36), type: "therapy", title: "New section", note: "", items: [], safe: [], itemsWhy: [], safeWhy: [] });
     edit.dirty = true; redraw();
     if (act === "add") { var next = document.querySelector('#cards [data-new="' + key + '"][data-s="' + i + '"]'); if (next) next.focus(); }
   }
@@ -207,12 +222,7 @@
     else if (f === "planNote") edit.draft.note = el.value;
     else if (f === "stitle") { s.title = el.value; el.closest("details").querySelector("summary").textContent = el.value || "Section"; }
     else if (f === "snote") s.note = el.value;
-    else if (f === "item") {
-      var a = s[el.getAttribute("data-l")], i = +el.getAttribute("data-i"), old = a[i];
-      edit.renames[el.value] = Object.prototype.hasOwnProperty.call(edit.renames, old) ? edit.renames[old] : old;
-      delete edit.renames[old];
-      a[i] = el.value;
-    }
+    else if (f === "item" || f === "why") s[el.getAttribute("data-l") + (f === "why" ? "Why" : "")][+el.getAttribute("data-i")] = el.value;
     edit.dirty = true; return true;
   }
 
@@ -461,7 +471,7 @@
     var on = DP.active();
     var all = b.getAttribute("data-all");
     if (all !== null) { var g = byGuide(b.getAttribute("data-g")); var key = b.getAttribute("data-list"); apply(g, "test", g.doc ? (g.doc.sections.filter(function (s) { return s.id === key; })[0] || { items: [] }).items : DP.options(g, key), all === "1"); return; }
-    if (id) { var gc = find(id); copy((gc.doc ? CU : DP).planText(gc, on ? { allergy: ctx.allergy, renal: ctx.renal } : null)); }
+    if (id) { var gc = find(id); copy((gc.doc ? CU : DP).planText(gc, on ? { allergy: ctx.allergy, renal: ctx.renal } : null, function (x) { return CU.rationale(id, x); })); }
     else if (oe !== null) copy(DP.oePrompt({ term: oe ? find(oe).name : $("#q").value, meta: ctx.meta, age: on ? ctx.who.age : null, eGFR: on ? ctx.renal.value : null, betaLactam: on && ctx.allergy.hits.length > 0 }));
   });
   document.addEventListener("input", function (e) { if (e.target.classList && e.target.classList.contains("whyText")) { if (whyEdit) whyEdit.text = e.target.value; return; } if (e.target.closest && e.target.closest("#cards")) editInput(e.target); });
@@ -470,7 +480,7 @@
       e.preventDefault(); if (e.key === "Escape") whyEdit = null; else if (!saveWhy()) return; render(); return;
     }
     if (e.key === "Escape") [].forEach.call(document.querySelectorAll(".overlay"), function (m) { m.hidden = true; });
-    if (e.key === "Enter" && edit && e.target.getAttribute && e.target.getAttribute("data-new")) { e.preventDefault(); var b = e.target.parentNode.querySelector("[data-ed=add]"); if (b) editAction(b); }
+    if (e.key === "Enter" && edit && e.target.getAttribute && (e.target.getAttribute("data-new") || e.target.getAttribute("data-newwhy"))) { e.preventDefault(); var b = e.target.closest(".addRow").querySelector("[data-ed=add]"); if (b) editAction(b); }
   });
   window.addEventListener("beforeunload", function (e) { if (edit && edit.dirty) { e.preventDefault(); e.returnValue = ""; } });
   document.addEventListener("change", function (e) {

@@ -2,8 +2,9 @@
    Stored in this browser only:
      dxplan_overrides_v1    { guidelineId: doc }   local edits of a built-in guideline
      dxplan_custom_plans_v1 [ { id, keywords, doc } ]   pasted plans
-     dxplan_rationale_v1    { guidelineId: { orderLabel: rationale } }   optional "why" shown beside a checkbox in the Dx Plan tab.
-   Rationales are reference only. They live apart from the items on purpose: cards' orders, notebook ticks, copied text and prompts read the label alone.
+     dxplan_rationale_v1    { guidelineId: { orderLabel: rationale } }   optional "why" per checklist item (edit screen and card).
+   Items are kept as plain strings; { text, why } items are accepted anywhere a plan is read and their why is moved here.
+   The why is added to copied plan text (" \u2014 Why: \u2026") only; notebook ticks and prompts use the label alone.
    doc = { title, note, updated, sections: [{ id, type: "therapy" | "test" | "info", title, note, items: [], safe: [] }] }
    ("safe" = the "options if beta-lactam allergy" list of a therapy section). Nothing here touches the network. */
 (function (root) {
@@ -14,7 +15,14 @@
   var line = function (s) { return str(s).replace(/\s+/g, " ").trim(); };
   var block = function (s) { return str(s).replace(/\r/g, "").trim(); };
   var okId = function (s) { return typeof s === "string" && /^[A-Za-z0-9_-]{1,80}$/.test(s) && !(s in {}); };
-  var lines = function (a) { return (Array.isArray(a) ? a : []).map(line).filter(Boolean); };
+  var itemText = function (x) { return x && typeof x === "object" ? x.text : x; };
+  var lines = function (a) { return (Array.isArray(a) ? a : []).map(itemText).map(line).filter(Boolean); };
+  /* { label: why } from the { text, why } items of a doc (or of a guidelines.json entry) */
+  function whysIn(doc) {
+    var out = {}, take = function (a) { (Array.isArray(a) ? a : []).forEach(function (x) { if (x && typeof x === "object" && line(x.text) && line(x.why)) out[line(x.text)] = line(x.why); }); };
+    ((doc && Array.isArray(doc.sections) && doc.sections) || []).forEach(function (s) { if (s) { take(s.items); take(s.safe); } });
+    return out;
+  }
 
   /* anything read from storage or an imported file is forced into the doc shape */
   function cleanDoc(d) {
@@ -137,8 +145,19 @@
   function cleanCustom(a) {
     return (Array.isArray(a) ? a : []).map(function (c) { var d = c && okId(c.id) && /^custom-/.test(c.id) && cleanDoc(c.doc); if (!d) return null; var r = { id: c.id, keywords: keywords(c.keywords), doc: d }; if (c.origin === "gemini") r.origin = "gemini"; return r; }).filter(Boolean);
   }
-  var overrides = function () { return cleanOverrides(read(OKEY)); };
-  var custom = function () { return cleanCustom(read(CKEY)); };
+  /* a stored plan holding { text, why } items: move each why to the rationale store (one already there wins) and keep plain strings */
+  function absorb() {
+    var o = read(OKEY), c = read(CKEY), found = {};
+    Object.keys(o && typeof o === "object" ? o : {}).forEach(function (id) { var w = whysIn(o[id]); if (Object.keys(w).length) found[id] = w; });
+    (Array.isArray(c) ? c : []).forEach(function (r) { var w = r && whysIn(r.doc); if (w && Object.keys(w).length) found[r.id] = w; });
+    if (!Object.keys(found).length) return;
+    var have = cleanWhys(read(WKEY));
+    Object.keys(found).forEach(function (id) { have[id] = Object.assign(found[id], have[id]); });
+    if (write(WKEY, have)) { if (o) write(OKEY, cleanOverrides(o)); if (c) write(CKEY, cleanCustom(c)); }
+  }
+  function keepWhys(id, doc) { var w = whysIn(doc); Object.keys(w).forEach(function (k) { setRationale(id, k, w[k]); }); }
+  var overrides = function () { absorb(); return cleanOverrides(read(OKEY)); };
+  var custom = function () { absorb(); return cleanCustom(read(CKEY)); };
 
   /* built-ins with local edits applied, then the pasted plans: what the cards, search and count use */
   function merge(base) {
@@ -152,6 +171,7 @@
   /* saving a built-in that equals its repo definition removes the override */
   function saveOverride(g, doc) {
     var o = overrides(), d = cleanDoc(doc); if (!d) return false;
+    keepWhys(g.id, doc);
     if (sameDoc(d, toDoc(g))) delete o[g.id]; else o[g.id] = d;
     return write(OKEY, o);
   }
@@ -162,6 +182,7 @@
     var rec = { id: at >= 0 ? id : "custom-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 7), keywords: kw === undefined && at >= 0 ? a[at].keywords : keywords(kw), doc: d };
     if (origin === "gemini" || (at >= 0 && a[at].origin === "gemini")) rec.origin = "gemini";
     if (at >= 0) a[at] = rec; else a.push(rec);
+    keepWhys(rec.id, doc);
     return write(CKEY, a) ? rec.id : "";
   }
   function removeCustom(id) {
@@ -179,7 +200,7 @@
     });
     return out;
   }
-  var rationales = function () { return cleanWhys(read(WKEY)); };
+  var rationales = function () { absorb(); return cleanWhys(read(WKEY)); };
   function rationale(id, label) { var m = rationales()[id], k = line(label); return m && has(m, k) ? m[k] : ""; }
   function setRationale(id, label, text) {   // empty text removes it
     var w = rationales(), k = line(label), why = line(text);
@@ -188,18 +209,21 @@
     else if (w[id]) { delete w[id][k]; if (!Object.keys(w[id]).length) delete w[id]; }
     return write(WKEY, w);
   }
-  /* renames from the card editor, { newLabel: oldLabel }: the why follows the order. Copied, not moved, so Reset to Default still finds it. */
-  function followRenames(id, renames) {
-    Object.keys(renames || {}).forEach(function (k) { var why = rationale(id, renames[k]); if (why && !rationale(id, k)) setRationale(id, k, why); });
-  }
-
   /* ---------- backup ---------- */
   function exportJson(now) { return JSON.stringify({ app: "dxplan", version: 1, exportedAt: (now || new Date()).toISOString(), overrides: overrides(), custom: custom(), rationale: rationales() }, null, 2); }
   function readImport(text) {
     var d; try { d = JSON.parse(text); } catch (e) { return null; }
     if (!d || typeof d !== "object") return null;
-    if (d.app !== "dxplan") { var one = fromGuidelines(d); return one.length ? { overrides: {}, custom: one } : null; }
-    var out = { overrides: cleanOverrides(d.overrides), custom: cleanCustom(d.custom) }, w = cleanWhys(d.rationale);
+    var found = {}, note = function (id, doc) { var w = whysIn(doc); if (Object.keys(w).length) found[id] = w; };
+    if (d.app !== "dxplan") {
+      var one = fromGuidelines(d); if (!one.length) return null;
+      [].concat(d).forEach(function (g) { if (g && line(g.name)) note("custom-" + slug(line(g.id) || g.name), g.dxplan_sections || g); });
+      var res = { overrides: {}, custom: one }; if (Object.keys(found).length) res.rationale = found; return res;
+    }
+    Object.keys(d.overrides || {}).forEach(function (id) { note(id, d.overrides[id]); });
+    [].concat(d.custom || []).forEach(function (c) { if (c) note(c.id, c.doc); });
+    Object.keys(cleanWhys(d.rationale)).forEach(function (id) { found[id] = Object.assign(found[id] || {}, cleanWhys(d.rationale)[id]); });
+    var out = { overrides: cleanOverrides(d.overrides), custom: cleanCustom(d.custom) }, w = cleanWhys(found);
     if (Object.keys(w).length) out.rationale = w;
     return out;
   }
@@ -213,9 +237,18 @@
     return write(OKEY, o) && write(CKEY, a) && write(WKEY, w);
   }
 
+  /* for the notebook file (OneDrive / Google Drive / Export backup): null when there is nothing to back up */
+  function backup() { return Object.keys(overrides()).length || custom().length || Object.keys(rationales()).length ? JSON.parse(exportJson()) : null; }
+  /* onlyIfEmpty: an automatic load must never overwrite or bring back plans in a browser that already has its own */
+  function restore(obj, onlyIfEmpty) {
+    if (!obj || (onlyIfEmpty && backup())) return false;
+    var data = readImport(JSON.stringify(obj)); return !!data && applyImport(data);
+  }
+
   /* ---------- plain text copy of an edited or pasted plan ---------- */
   function renalLines(g) { var s = g.doc && g.doc.sections.filter(function (x) { return x.id === "r"; })[0]; return s ? s.items : g.renal_notes ? [g.renal_notes] : []; }
-  function planText(g, checks) {
+  function planText(g, checks, why) {
+    var W = function (x) { var y = why && why(x); return y ? " \u2014 Why: " + DP.keepText(y) : ""; };
     var d = g.doc, K = DP.keepText, out = [K(d.title) + " - " + DP.BADGE, ""], renal = renalLines(g);
     if (checks) {
       out.push("Safety checks", "- " + DP.clean(checks.allergy.text), "- " + DP.clean(checks.renal.text));
@@ -226,8 +259,8 @@
     d.sections.forEach(function (s) {
       out.push(K(s.title));
       if (s.note) out = out.concat(s.note.split("\n").map(K));
-      out = out.concat(s.items.map(function (x) { return "- " + K(x); }));
-      if (s.safe.length) out = out.concat("Options if beta-lactam allergy", s.safe.map(function (x) { return "- " + K(x); }));
+      out = out.concat(s.items.map(function (x) { return "- " + K(x) + W(x); }));
+      if (s.safe.length) out = out.concat("Options if beta-lactam allergy", s.safe.map(function (x) { return "- " + K(x) + W(x); }));
       out.push("");
     });
     var when = d.updated ? " " + d.updated : "";
@@ -235,8 +268,8 @@
     return out.join("\n");
   }
 
-  var api = { OKEY: OKEY, CKEY: CKEY, WKEY: WKEY, rationales: rationales, rationale: rationale, setRationale: setRationale, followRenames: followRenames, cleanDoc: cleanDoc, toDoc: toDoc, sameDoc: sameDoc, parse: parse, keywords: keywords, overrides: overrides, custom: custom, merge: merge,
-    safeTerm: safeTerm, geminiPrompt: geminiPrompt, parseGemini: parseGemini, slug: slug, toGuideline: toGuideline, saveOverride: saveOverride, resetOverride: resetOverride, saveCustom: saveCustom, removeCustom: removeCustom, exportJson: exportJson, readImport: readImport, applyImport: applyImport, renalLines: renalLines, planText: planText };
+  var api = { OKEY: OKEY, CKEY: CKEY, WKEY: WKEY, rationales: rationales, rationale: rationale, setRationale: setRationale, cleanDoc: cleanDoc, toDoc: toDoc, sameDoc: sameDoc, parse: parse, keywords: keywords, overrides: overrides, custom: custom, merge: merge,
+    safeTerm: safeTerm, geminiPrompt: geminiPrompt, parseGemini: parseGemini, slug: slug, toGuideline: toGuideline, saveOverride: saveOverride, resetOverride: resetOverride, saveCustom: saveCustom, removeCustom: removeCustom, exportJson: exportJson, backup: backup, restore: restore, readImport: readImport, applyImport: applyImport, renalLines: renalLines, planText: planText };
   root.DxPlanCustom = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

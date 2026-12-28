@@ -71,6 +71,8 @@
   ul.editList{list-style:none;padding-left:0}
   ul.editList li,.addRow{display:flex;gap:5px;align-items:flex-start;margin:4px 0}
   .mini{padding:3px 8px}
+  .editList .itemBox,.addRow .itemBox{display:block;width:100%}
+  .whyIn{display:block;width:100%;margin-top:2px;font-size:12px}
   button:disabled{opacity:.4;cursor:default}
   .danger{color:#9b1c1c;border-color:#f5b5b5}
   .overlay{position:fixed;inset:0;z-index:50;background:rgba(20,25,35,.45);overflow:auto;padding:20px 12px}

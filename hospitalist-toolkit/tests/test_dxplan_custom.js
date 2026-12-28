@@ -79,7 +79,7 @@ const im = CU.merge(G).filter((x) => x.custom);
 assert(im.length === 1 && im[0].ai && im[0].doc.sections.length === 4 && CU.planText(im[0], null).includes("not verified"));
 const { dxplan_sections, ...plain } = out;
 assert(CU.readImport(JSON.stringify([plain])).custom[0].doc.sections.length > 3);
-/* ---------- rationale ("why"): stored beside the items, backed up, never in an exported text ---------- */
+/* ---------- rationale ("why"): stored beside the items, backed up, in copied text only ---------- */
 {
   const cap = CU.merge(G).find((x) => x.id === "cap"), label = DP.options(cap.doc ? cap.doc.sections[0] : cap.severity_branches[0], cap.doc ? "items" : "first_line_options")[0] || cap.doc.sections[0].items[0];
   const WHY = "ZZWHY r/o GB wall thickening";
@@ -89,12 +89,31 @@ assert(CU.readImport(JSON.stringify([plain])).custom[0].doc.sections.length > 3)
   ["therapy", "test"].forEach((kind, i) => DP.setItem(p, { g: merged, kind, item: i ? "U/S abd" : label, on: true }, "2026-12-28"));
   CU.setRationale("cap", "U/S abd", WHY);
   const texts = [JSON.stringify(p), JSON.stringify(merged), DP.planText(merged, null), CU.planText(Object.assign({}, merged, { doc: CU.toDoc(merged) }), null), DP.oePrompt({ term: merged.name, meta: {} }), CU.geminiPrompt(merged.name), JSON.stringify(CU.toGuideline(CU.toDoc(merged), [], false))];
-  assert(texts.every((t) => !t.includes("ZZWHY")), "rationale stays out of notes, tasks, copy and prompts");
-  CU.followRenames("cap", { "U/S abdomen": "U/S abd" });
-  assert(CU.rationale("cap", "U/S abdomen") === WHY && CU.rationale("cap", "U/S abd") === WHY);
+  assert(texts.every((t) => !t.includes("ZZWHY")), "rationale stays out of notes, tasks and prompts, and of a copy that is not given it");
+  /* copy: " \u2014 Why: " only on lines that have one */
+  const why = (x) => CU.rationale("cap", x), tag = " \u2014 Why: " + WHY;
+  const plain = DP.planText(G.find((x) => x.id === "cap"), null), withWhy = DP.planText(G.find((x) => x.id === "cap"), null, why);
+  assert(!plain.includes("Why:") && withWhy.includes(tag), "built-in copy");
+  assert(DP.planText(G.find((x) => x.id === "cap"), null, () => "") === plain, "blank why changes nothing");
+  const doc = CU.toDoc(G.find((x) => x.id === "cap"));
+  assert(CU.planText(Object.assign({}, merged, { doc: doc }), null, why).includes("- " + DP.keepText(label) + tag), "edited plan copy");
   const backup = CU.exportJson();
   assert(CU.setRationale("cap", label, "") && CU.rationale("cap", label) === "");
   assert(CU.applyImport(CU.readImport(backup)) && CU.rationale("cap", label) === WHY);
   assert(CU.applyImport(CU.readImport('{"app":"dxplan","overrides":{},"custom":[]}')) && CU.rationale("cap", label) === WHY, "a backup without rationales still imports");
+}
+/* { text, why } items: accepted from storage, save and import; kept as strings, why moved to the rationale store */
+{
+  const obj = { title: "Obj", sections: [{ id: "s0", type: "therapy", title: "T", items: ["plain", { text: "with", why: "because" }, { text: "blank", why: "" }], safe: [] }] };
+  store[CU.CKEY] = JSON.stringify([{ id: "custom-obj", keywords: [], doc: obj }]);
+  assert.deepStrictEqual(CU.custom()[0].doc.sections[0].items, ["plain", "with", "blank"]);
+  assert(CU.rationale("custom-obj", "with") === "because" && CU.rationale("custom-obj", "plain") === "" && !store[CU.CKEY].includes('"why"'));
+  const id = CU.saveCustom("", obj, "x"); assert(CU.rationale(id, "with") === "because");
+  const im = CU.readImport(JSON.stringify({ app: "dxplan", custom: [{ id: "custom-imp", doc: obj }] }));
+  assert(im.rationale["custom-imp"].with === "because" && im.custom[0].doc.sections[0].items[1] === "with");
+  /* notebook file backup: restores into an empty browser, never over existing plans on an automatic load */
+  const file = CU.backup(); Object.keys(store).forEach((k) => delete store[k]);
+  assert(CU.backup() === null && CU.restore(file, true) && CU.rationale(id, "with") === "because");
+  CU.setRationale(id, "with", "local"); assert(!CU.restore(file, true) && CU.rationale(id, "with") === "local");
 }
 console.log("ok: dx plan custom plans and edits");
