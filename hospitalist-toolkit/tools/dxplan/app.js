@@ -370,6 +370,95 @@
     r.readAsText(f);
   }
 
+  /* ---------- Google Drive: save / load the plans (../../js/dx-plan-drive.js; sign-in helpers ../../js/gdrive-core.js) ---------- */
+  var DR = window.DxPlanDrive, driveBusy = false, driveFiles = [], driveName = "", driveRetry = null;
+  var RESET = '<button type="button" data-drive="cid">\ud83d\udd11 Client ID</button> <button type="button" data-drive="reset">\u27f2 Reset Drive auth</button>';
+  function driveShow(html, warn) {
+    var el = $("#drive"); el.hidden = !html; el.className = "drive" + (warn ? " warn" : "");
+    el.innerHTML = html ? html + ' <button type="button" data-drive="close" aria-label="Close">\u2715</button>' : "";
+  }
+  function driveSay(msg, warn) { driveShow("<span>" + esc(msg) + "</span> " + RESET, warn); }
+  function driveCidForm() {
+    var cur = ""; try { cur = localStorage.getItem(GD_CID) || ""; } catch (e) {}
+    driveShow('<label class="grow"><b>Google OAuth Client ID</b> (type: Web application). Kept only in this browser.<input type="text" id="driveCid" value="' + esc(cur) + '" placeholder="123456-abc.apps.googleusercontent.com"></label> <button type="button" class="act" data-drive="cidsave">Save</button>');
+    $("#driveCid").focus();
+  }
+  function driveFail(e, what, retry) {
+    if (e && e.needCid) { driveRetry = retry; driveCidForm(); return; }
+    driveSay(what + ": " + (e && e.taken ? e.message : gdExplain(e)) + " Your plans are still saved in this browser.", true);
+  }
+  /* gdToken has to start straight from the tap, so nothing is awaited before it */
+  function driveRun(busyText, what, retry, work) {
+    if (driveBusy) return;
+    var token = gdToken(true);
+    driveBusy = true; driveShow("<span>" + esc(busyText) + "</span>");
+    token.then(work).catch(function (e) { driveFail(e, what, retry); }).then(function () { driveBusy = false; });
+  }
+  function driveForm() {
+    if (edit && edit.dirty) { driveSay("Save or cancel the plan you are editing first.", true); return; }
+    gdLoad().catch(function () {});
+    driveShow('<label class="grow">File name<input type="text" id="driveName" autocomplete="off" value="' + esc(driveName || DR.DEF) + '"></label> <button type="button" class="act" data-drive="save">Save</button>');
+    $("#driveName").focus(); $("#driveName").select();
+  }
+  function driveSave() {
+    var f = $("#driveName"); if (f) driveName = f.value;
+    if (!saveWhy()) return;
+    if (!base.length) { driveSay("The guidelines are still loading. Try again in a moment.", true); return; }
+    var name = DR.fileName(driveName);
+    driveRun("Saving to Google Drive\u2026", "Google Drive save failed", driveSave, function () {
+      return DR.save(name, DR.snapshot(CU.merge(base))).then(function (r) {
+        driveName = r.name;
+        driveSay((r.created ? "Saved to Drive: " : "Updated in Drive: ") + GD_FOLDER_NAME + " / " + r.name + " (" + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + ")");
+        render();
+      });
+    });
+  }
+  function drivePick() {
+    if (edit && edit.dirty) { driveSay("Save or cancel the plan you are editing first.", true); return; }
+    driveRun("Looking in the Drive folder\u2026", "Could not list the Drive folder", drivePick, function () {
+      return DR.list().then(function (files) {
+        driveFiles = files;
+        if (!files.length) { driveSay("No Dx Plan files in " + GD_FOLDER_NAME + " yet."); return; }
+        driveShow('<span class="grow">Choose a Dx Plan file to load:</span><span class="files">' + files.map(function (f, i) {
+          return '<button type="button" data-drive="load" data-i="' + i + '">' + esc(f.name) + ' <span class="when">' + esc(new Date(f.modifiedTime).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })) + "</span></button>";
+        }).join("") + "</span>");
+      });
+    });
+  }
+  function driveLoad(i) {
+    var f = driveFiles[i]; if (!f) return;
+    if (!confirm("Load \u201c" + f.name + "\u201d from Google Drive? A plan already here with the same id is replaced; your other plans are kept.")) return;
+    driveRun("Loading from Google Drive\u2026", "Could not load that file", function () { driveLoad(i); }, function () {
+      return DR.load(f.id).then(function (data) {
+        if (!data) { driveSay("\u201c" + f.name + "\u201d holds no saved Dx Plans.", true); return; }
+        if (!CU.applyImport(data)) { driveSay("Could not save: browser storage is full or blocked.", true); return; }
+        driveName = f.name; edit = null; whyEdit = null; render();
+        driveSay("Loaded " + f.name + ": " + data.custom.length + " pasted plan(s), " + Object.keys(data.overrides).length + " edited guideline(s).");
+      });
+    });
+  }
+  function driveAction(b) {
+    var act = b.getAttribute("data-drive");
+    if (act === "open-save") driveForm();
+    else if (act === "save") driveSave();
+    else if (act === "open-load") drivePick();
+    else if (act === "load") driveLoad(+b.getAttribute("data-i"));
+    else if (act === "close") driveShow("");
+    else if (act === "cid") { driveRetry = null; driveCidForm(); }
+    else if (act === "cidsave") {
+      var v = $("#driveCid").value.trim(); if (!v) { $("#driveCid").focus(); return; }
+      try { localStorage.setItem(GD_CID, v); } catch (e) {}
+      gdTok = null; gdExp = 0; var next = driveRetry; driveRetry = null;
+      if (next) next(); else driveSay("Client ID saved.");
+    } else if (act === "reset") {
+      try { if (gdTok && window.google && google.accounts && google.accounts.oauth2) google.accounts.oauth2.revoke(gdTok, function () {}); } catch (e) {}
+      gdTok = null; gdExp = 0;
+      try { [GD_CID, "tk_gdrive_token", "tk_gdrive_token_exp"].forEach(function (k) { localStorage.removeItem(k); }); } catch (e) {}
+      driveRetry = null; driveCidForm();
+    }
+  }
+  setTimeout(function () { if (navigator.onLine) gdLoad().catch(function () {}); }, 1500);
+
   function localToday() { return new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10); }
   function byGuide(id) { return list.filter(function (g) { return g.id === id; })[0]; }
   /* The notebook page that can save for us: this tab's parent (toolkit) or the window that opened the pop-out, either the notebook itself or the toolkit holding it */
@@ -489,6 +578,7 @@
   $("#clear").addEventListener("click", function () { $("#q").value = ""; openState = {}; active = ""; render(); $("#q").focus(); });
   document.addEventListener("click", function (e) {
     var b = e.target.closest && e.target.closest("button"); if (!b) return;
+    if (b.getAttribute("data-drive")) { driveAction(b); return; }
     if (b.getAttribute("data-jump")) { jump(b.getAttribute("data-g")); return; }
     if (b.getAttribute("data-add")) { modal().hidden = false; $("#mTitle").focus(); return; }
     if (b.getAttribute("data-why")) { whyAction(b); return; }
@@ -510,6 +600,7 @@
     if (whyEdit && e.target.classList && e.target.classList.contains("whyText") && (e.key === "Enter" || e.key === "Escape")) {
       e.preventDefault(); if (e.key === "Escape") whyEdit = null; else if (!saveWhy()) return; render(); return;
     }
+    if (e.key === "Enter" && (e.target.id === "driveName" || e.target.id === "driveCid")) { e.preventDefault(); driveAction($("#drive .act")); return; }
     if (e.key === "Escape") [].forEach.call(document.querySelectorAll(".overlay"), function (m) { m.hidden = true; });
     if (e.key === "Enter" && edit && e.target.getAttribute && (e.target.getAttribute("data-new") || e.target.getAttribute("data-newwhy"))) { e.preventDefault(); var b = e.target.closest(".addRow").querySelector("[data-ed=add]"); if (b) editAction(b); }
   });
