@@ -106,6 +106,16 @@ details[open]>summary::before{transform:rotate(90deg)}
 .dcsub{display:inline-flex;gap:2px;padding:3px;margin:0 0 8px;border:1px solid var(--line,#d6dbe3);border-radius:999px;background:var(--card,#fff)}.dcsub button{border:0;border-radius:999px;padding:4px 16px;font-weight:600;background:transparent}.dcsub button.on{background:var(--acc);color:#fff}
 .dcs textarea{width:100%;box-sizing:border-box;font-family:ui-monospace,Consolas,monospace;font-size:13px}.dcs summary{cursor:pointer}.dcs .actions{margin-top:6px;flex-wrap:wrap}
 #dcPrint{display:none}
+#msOv{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:100;overflow:auto;padding:16px}
+#msOv .ms-card{background:#fff;color:#0f172a;border-radius:10px;width:fit-content;max-width:100%;margin:0 auto;padding:12px}
+#msOv .ms-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}#msOv .ms-todo{max-width:7.5in;border:1px solid #d9a21b;background:#fff4d6;border-radius:8px;padding:8px 10px;margin-bottom:8px;font-size:13px}
+#msOv .ms-dec{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:4px}#msOv .ms-warn{margin-top:4px}
+.ms-sheet{width:7.5in;background:#fff;color:#000;font:10.5pt/1.3 Arial,Helvetica,sans-serif;overflow-x:auto}.ms-head{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #0b6e7f;padding-bottom:4px}
+.ms-sheet h1{font-size:17pt;margin:0}.ms-sub{color:#333;font-size:10pt}.ms-badge{border:2px solid #0b6e7f;color:#0b6e7f;border-radius:6px;padding:2px 8px;font-weight:700;font-size:10pt;white-space:nowrap}
+.ms-who{margin:6px 0}.ms-notice{border:1px solid #0b6e7f;background:#e6f3f5;border-radius:6px;padding:5px 8px;font-weight:600}
+.ms-sheet h2{font-size:11.5pt;margin:10px 0 3px}.ms-sheet table{width:100%;border-collapse:collapse;table-layout:fixed}.ms-sheet th,.ms-sheet td{border:1px solid #666;padding:2px 5px;text-align:left;vertical-align:top;overflow-wrap:anywhere}.ms-sheet th{background:#eef1f3;font-size:9pt}
+.ms-sheet th:first-child{width:26%}.ms-sheet th:nth-child(2){width:16%}.ms-sheet th:nth-child(3){width:13%}.ms-sheet th:nth-child(4){width:21%}.ms-sheet table.stop th:nth-child(2){width:74%}
+@media print{body.msprint>*:not(#msOv){display:none!important}body.msprint{background:#fff}body.msprint #msOv{position:static;background:none;padding:0;overflow:visible}body.msprint #msOv .ms-card{padding:0;border-radius:0;width:auto}body.msprint .ms-sheet{overflow:visible}.ms-sheet *{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 @media print{body.dcprint>*:not(#dcPrint){display:none!important}body.dcprint{background:#fff}body.dcprint #dcPrint{display:block;color:#000;font:14pt/1.5 Arial,Helvetica,sans-serif}#dcPrint h1{font-size:20pt;margin:0 0 4px}#dcPrint h2{font-size:16pt;margin:14px 0 4px;break-after:avoid}#dcPrint .hd{border-bottom:2px solid #000;padding-bottom:6px;margin-bottom:10px}#dcPrint ul{margin:4px 0;padding-left:22px}#dcPrint p{margin:4px 0}#dcPrint .pre{white-space:pre-wrap}}
 .discharge-cards-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
 .discharge-cards-grid>*{min-width:0;width:100%;box-sizing:border-box;margin:0;overflow-wrap:anywhere}
@@ -426,6 +436,7 @@ table.plist .plprint .plx>div:last-child{font-size:11px;line-height:1.15} /* Tes
 <script>const MEDSPOP_V='20261227r';</script>
 <script src="../../js/lab-lookback.js?v=20261217a"></script>
 <script src="../../js/baseline-sdoh.js?v=20261203zl"></script>
+<script src="../../js/pt-medsheet.js?v=20261228a"></script>
 <script src="../../js/nursing-hx.js?v=20261203zk"></script>
 <script src="../../js/field-notes.js?v=20261203e"></script>
 <script src="../../js/note-evaluator.js?v=20261207b"></script>
@@ -913,7 +924,7 @@ function fillDischargeMeds(){const p=curP();const r=compareMeds(p.admission.meds
     const why=(x.kind==='verify'?'Verify manually: ':x.kind==='lower'?'Lower':x.kind==='higher'?'Higher':'Changed')+(x.kind==='verify'?'':' vs home: ')+kdesc(x)+' (home '+mdesc(x.h)+')';
     add('Dose changed',mname(x.i)+' '+mdesc(x.i),why);});
   r.newIn.filter(m=>!m.prn&&!/continuous/i.test(m.group||'')).forEach(m=>add('Started',mname(m)+' '+mdesc(m),'New in hospital — continue at discharge?'));
-  save();renderMain();toast(`Refreshed: ${n} change${n===1?'':'s'} from the med lists${kept?`, ${kept} line${kept===1?'':'s'} you typed kept`:''}.`+(n?' Review each line.':' Home and inpatient lists match.'));}
+  save();renderMain();toast(`Refreshed: ${n} change${n===1?'':'s'} from the med lists${kept?`, ${kept} line${kept===1?'':'s'} you typed kept`:''}.`+(n?' Review each line.':' Home and inpatient lists match.'));msOpen();}
 let MOPEN={};
 /* Medications section, matched DDI pairs list and each pair card: collapsed by default; what you open stays open through re-renders until the patient changes */
 let MEDK={pid:null,open:{}};
@@ -4528,14 +4539,15 @@ const DC_RULES_PT=`Convert the raw clinical notes or discharge summary I provide
 - **What We Found and Treated**
 - **Follow-Up Appointments & Next Steps**
 - **When to Seek Medical Attention** (three clear, plain-language tiers: **Call Your Family Doctor**, **Return to the Emergency Department**, and **Call 9-1-1**)`;
-/* Output 3: the three table groups and the disclaimer wording are a draft; replace with the pharmacy's approved text if it differs. */
-const DC_RULES_MEDS=`Make a printable patient medication summary that fits on ONE page, using the medication list and notes provided.
-- Use three tables: **New or Changed Medications**, **Medications to Keep Taking**, and **Medications Stopped or On Hold**.
-- Columns: Medication | What it is for | How and when to take it | Stop date / notes.
-- Translate all prescription shorthand into plain words (e.g., "od" = once a day, "bid" = 2 times a day, "tid" = 3 times a day, "qid" = 4 times a day, "prn" = only when needed, "po" = by mouth, "hs" = at bedtime, "ac" = before meals, "pc" = after meals).
-- **Bold** every stop date, every split dose (different amounts at different times of day) and every food instruction.
+/* Output 3 matches the printed sheet (js/pt-medsheet.js). */
+const DC_RULES_MEDS=`Make a printable patient medication document that fits on ONE page, using the medication list and notes provided.
+- Header: "Patient Friendly Medication List". Subtitle: "Personalized Clinical Medication Instructions". Add a "PATIENT COPY" badge.
+- Directly under the header, word for word: "Please take all medications according to directions provided by your pharmacy. Review any questions or concerns with your pharmacist."
+- Three tables: (1) **New Medications to Start Taking** and (2) **Home Medications — Continue Taking**, both with columns Medication (Brand/Generic) | How Much | How (Route) | When (Timing) | Important Notes / Stop Date; (3) **Stop Taking the Following Home Medications** with columns Medication | Reason to Stop (write "Per hospital team" if no reason is given).
+- Translate all prescription shorthand into plain words (e.g., "od" = once a day, "bid" = 2 times a day, "q 4 to 6hr prn" = every 4 to 6 hours as needed, "po" = by mouth, "hs" = at bedtime, "ac" = before meals, "pc" = after meals). Never change a dose.
+- **Bold** every stop date, every split dose (e.g., 0.5 tablet) and every food instruction.
 - Do NOT invent medications, doses, reasons or dates. If anything is missing, unclear or conflicting, write "Ask your doctor or pharmacist to confirm."
-- End the page with this disclaimer, word for word: "This sheet is a summary to help you. It is not a prescription. Your pharmacy label and your pharmacist have the final instructions. Bring this sheet and all your medicines to your pharmacist and family doctor, and check with them before you stop, restart or change any medicine."`;
+- Now generate the printable medication summary document (in Canvas / document view).`;
 const AI_DC=DC_ROLE_MD+'\n\n'+DC_RULES_MD+"\n\nHere are the patient's clinical notes:\n"+NOTES_PH;
 const AI_PT=DC_ROLE_PT+'\n\n'+DC_RULES_PT+"\n\nHere are the patient's clinical notes:\n"+NOTES_PH;
 const AI_3IN1=`You are an inpatient hospitalist physician preparing a patient's discharge paperwork. Produce THREE separate outputs from the same source notes and medication list, in this order, each under its own title and each starting on a new page. Follow each output's rules only within that output.
@@ -6064,7 +6076,7 @@ function dcBadge(p){const d=p&&p.discharge&&p.discharge.edd;if(!d)return '';retu
 function dcInput(p){return `<input type="date" id="dcDateIn" value="${esc((p.discharge&&p.discharge.edd)||'')}" onchange="dcDateSet(this.value)">`;}
 function dcDateSet(v){const p=curP();if(!p)return;p.discharge.edd=String(v||'');p.discharge.eddManual=true;delete p.discharge.eddAuto;save();render();toast(v?'Discharge Date set to '+fmt(v)+'.':'Discharge Date cleared (the notes will not refill it until you press Re-read from notes).');}
 function dcDateReread(){const p=curP();if(!p)return;p.discharge.eddManual=false;p.discharge.edd='';delete p.discharge.eddAuto;p._dcKey='';const ch=dcAuto(p);save();render();toast(ch?'Discharge Date read from the notes: '+fmt(p.discharge.edd)+'.':'No discharge date found in the notes.');}
-function dcCard(p){const d=p.discharge||{};return `<div class="card dcfull dc-date-card" style="order:-2"><h3 style="margin:0 0 6px">Discharge Date</h3><div class="actions"><label class="f" style="display:inline-flex;align-items:center;gap:6px">Planned / target discharge ${dcInput(p)}</label>${d.edd?`<button class="sm" onclick="dcDateSet('')">Clear</button>`:''}<button class="sm" onclick="dcDateReread()" title="Look for a plan such as 'planning for DC Wed Dec 23' in the notes">↻ Re-read from notes</button>${dcBadge(p)}</div><div class="actions no-print" style="margin-top:6px"><button type="button" class="pri" onclick="dcSend('all')" title="MD summary + patient summary + 1-page medication sheet, with the raw notes and medication list; copies, then opens Gemini">Discharge 3-in-1</button><button type="button" onclick="dcSend('md')" title="Physician discharge summary prompt with the raw notes; copies, then opens Gemini">MD Summary</button><button type="button" onclick="dcSend('pt')" title="Patient summary prompt (no medications) with the raw notes; copies, then opens Gemini">Pt Summary</button><span class="mut">Includes patient identifiers: use only an AI tool approved for patient data.</span></div><div class="mut" style="margin-top:4px">${d.eddManual?'Set by you.':(d.eddAuto&&d.eddAuto===d.edd?'Read from the notes — change it any time.':'Type a date, or write “planning for DC Wed Dec 23” in a note.')}</div></div>`;}
+function dcCard(p){const d=p.discharge||{};return `<div class="card dcfull dc-date-card" style="order:-2"><h3 style="margin:0 0 6px">Discharge Date</h3><div class="actions"><label class="f" style="display:inline-flex;align-items:center;gap:6px">Planned / target discharge ${dcInput(p)}</label>${d.edd?`<button class="sm" onclick="dcDateSet('')">Clear</button>`:''}<button class="sm" onclick="dcDateReread()" title="Look for a plan such as 'planning for DC Wed Dec 23' in the notes">↻ Re-read from notes</button>${dcBadge(p)}</div><div class="actions no-print" style="margin-top:6px"><button type="button" class="pri" onclick="dcSend('all')" title="MD summary + patient summary + 1-page medication sheet, with the raw notes and medication list; copies, then opens Gemini">Discharge 3-in-1</button><button type="button" onclick="dcSend('md')" title="Physician discharge summary prompt with the raw notes; copies, then opens Gemini">MD Summary</button><button type="button" onclick="dcSend('pt')" title="Patient summary prompt (no medications) with the raw notes; copies, then opens Gemini">Pt Summary</button><button type="button" onclick="msOpen()" title="1-page Patient Friendly Medication List: preview, then Print / Save PDF">Print Med Sheet</button><span class="mut">Includes patient identifiers: use only an AI tool approved for patient data.</span></div><div class="mut" style="margin-top:4px">${d.eddManual?'Set by you.':(d.eddAuto&&d.eddAuto===d.edd?'Read from the notes — change it any time.':'Type a date, or write “planning for DC Wed Dec 23” in a note.')}</div></div>`;}
 /* ---- Blister pack / compliance packaging: p.blister = {status, note} (saved by save(), so it is in localStorage, the JSON export and the Drive file).
    Reminder when still Considering / Requested and the planned discharge is today, tomorrow or past on an active patient. ---- */
 const BP_STATUS=['Not needed','Considering','Requested','Confirmed'];
@@ -7833,9 +7845,13 @@ function dcMedList(p,fhir){const a=p.admission||{},d=p.discharge||{},o=['--- EHR
   add('Discharge medication changes',(d.medChanges||[]).map(x=>x.type+': '+x.med+(x.reason?' — '+x.reason:'')));
   add('Antibiotics',(p.abx||[]).map(x=>{const i=abxInfo(x,d.edd||todayStr());return [x.drug,x.route].filter(Boolean).join(' ')+(x.start?', started '+x.start:'')+(x.days?', '+x.days+'-day course':'')+(i&&i.last?', last dose '+i.last:', stop date [__]');}));
   if(o.length===1)o.push('[__] No medication list is recorded.');return o.join('\n');}
+/* Patient Friendly Medication List (logic + preview in ../../js/pt-medsheet.js) */
+function msData(p){return {p,opts:{isHome:isHomeG,isIVF,isJunk:isNonMedEntry,cmp:compareMeds(p.admission.meds||[]),today:todayStr(),fmt,abxLast:a=>{const i=abxInfo(a,p.discharge.edd||todayStr());return i?i.last:'';}},meta:{name:p.name,date:fmt(p.discharge.edd||todayStr())},save};}
+function msOpen(){if(window.MEDSHEET&&curP())MEDSHEET.open(()=>{const p=curP();return p&&msData(p);});}
+function dcSheetText(p){if(!window.MEDSHEET)return '';const d=msData(p);return '\n\n--- DISCHARGE MEDICATION LIST FROM THE NOTEBOOK (use this for Output 3; flag anything that disagrees) ---\n'+MEDSHEET.text(MEDSHEET.build(p,d.opts));}
 /* The three discharge buttons: copy the prompt with its sources, then open Gemini. The clipboard write and the new tab both start inside the click. */
 function dcSend(kind){const p=curP();if(!p)return;const notes=dcSources(p);
-  const text=kind==='all'?tplFhirData(p).then(f=>fillPrompt(AI_3IN1,notes+'\n\n'+dcMedList(p,f))):Promise.resolve(fillPrompt(kind==='pt'?AI_PT:AI_DC,notes));
+  const text=kind==='all'?tplFhirData(p).then(f=>fillPrompt(AI_3IN1,notes+'\n\n'+dcMedList(p,f)+dcSheetText(p))):Promise.resolve(fillPrompt(kind==='pt'?AI_PT:AI_DC,notes));
   let w=null;const done=()=>toast('Copied! In Gemini press Ctrl+V, then Enter.'+(w?'':' Pop-up blocked: open gemini.google.com yourself.'));
   const plain=()=>text.then(t=>dcClip(t)).then(ok=>{if(ok)done();});
   let job=null;try{if(window.ClipboardItem&&navigator.clipboard&&navigator.clipboard.write)job=navigator.clipboard.write([new ClipboardItem({'text/plain':text.then(t=>new Blob([t],{type:'text/plain'}))})]);}catch(e){}
