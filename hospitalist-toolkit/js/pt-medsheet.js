@@ -42,9 +42,10 @@ function bold(s){return esc(s).replace(BOLD,'<b>$1</b>');}
 function defKey(n){var mn=root.MedNotes||(typeof require==='function'?require('./med-notes.js'):null);return mn?mn.normalize(n):String(n||'').toLowerCase().trim();}
 /* a typed "Medication and dose" line -> name + the rest */
 function splitMed(s){var t=clean(s),m=t.match(/\s(?=\d|½|¼|(?:po|oral|iv|sc|sl)\b)/i);return m?{name:t.slice(0,m.index),sig:t.slice(m.index+1)}:{name:t,sig:''};}
+function price(m){var P=root.MedPricing;return P?P.suffix(m).trim():'';}
 function row(m,note){var sig=clean(m.freq).replace(/,?\s*\bPRN\b(?!\s+[A-Za-z])/i,''),when=plain(sig);
   if(m.prn&&!/as needed/.test(when))when=(when?when+' ':'')+'as needed';
-  return {name:clean(m.name),how:plain(m.dose)||ASK,route:route(m.route)||'',when:when||ASK,notes:note?[note]:[]};}
+  return {name:clean(m.name),price:price(m),how:plain(m.dose)||ASK,route:route(m.route)||'',when:when||ASK,notes:note?[note]:[]};}
 var AUTO=/Home med not ordered in hospital — confirm|Verify manually:|vs home:|formulary swap|New in hospital — continue at discharge\?/i;
 
 /* p = notebook patient. o = {key, isHome(group), isJunk(m), cmp (compareMeds result or null), abxLast(a) -> 'YYYY-MM-DD'|'', fmt(iso), today} */
@@ -61,7 +62,7 @@ function build(p,o){o=o||{};var key=o.key||defKey,isHome=o.isHome||function(g){r
   home.forEach(function(m){var k=key(m.name);if(done[k])return;done[k]=true;var t=typed[k],dc=t?t.x.type:(m.dc||'Continue'),why=clean(t?t.x.reason:m.why),pick=dec[k];
     if(/^Stopped/.test(dc))return stopRow(m.name,why);
     if(/^Held/.test(dc))return stopRow(m.name,'On hold — ask when to restart'+(why?'. '+why:''));
-    if(t&&dc==='Dose changed'){out.cont.push({name:clean(m.name),how:plain(t.sig)||ASK,route:route(m.route),when:/\b(od|daily|bid|tid|qid|qod|q\d|q\.|qam|qpm|qhs|hs|weekly|prn|once|twice|times|every|morning|evening|bedtime)/i.test(t.sig)?'':row(m).when,notes:['New dose'+(why?': '+plain(why):'')]});return;}
+    if(t&&dc==='Dose changed'){out.cont.push({name:clean(m.name),price:price({name:m.name,dose:t.sig,route:m.route,freq:t.sig}),how:plain(t.sig)||ASK,route:route(m.route),when:/\b(od|daily|bid|tid|qid|qod|q\d|q\.|qam|qpm|qhs|hs|weekly|prn|once|twice|times|every|morning|evening|bedtime)/i.test(t.sig)?'':row(m).when,notes:['New dose'+(why?': '+plain(why):'')]});return;}
     if(dc==='New this admission'){out.neu.push(row(m,plain(why)));return;}
     if(pick==='stop')return stopRow(m.name,why);
     if(pick==='hosp'&&changed[k]){out.cont.push(row(Object.assign({},changed[k],{name:m.name}),'Dose changed in hospital'));return;}
@@ -76,7 +77,7 @@ function build(p,o){o=o||{};var key=o.key||defKey,isHome=o.isHome||function(g){r
   inpt.forEach(function(m){if(m.dc==='New this admission')startNew(m,plain(m.why));});
   Object.keys(typed).forEach(function(k){var t=typed[k];if(done[k])return;done[k]=true;var m=inpt.filter(function(i){return key(i.name)===k;})[0],why=plain(t.x.reason);
     if(/^Stopped|^Held/.test(t.x.type))stopRow(t.name,/^Held/.test(t.x.type)?'On hold — ask when to restart'+(why?'. '+why:''):why);
-    else{var r2=m&&!t.sig?row(m):{name:t.name,how:plain(t.sig)||ASK,route:'',when:'',notes:[]};if(why)r2.notes.push(why);
+    else{var r2=m&&!t.sig?row(m):{name:t.name,price:price(root.MedPricing?{name:t.name,dose:t.sig,freq:t.sig}:null),how:plain(t.sig)||ASK,route:'',when:'',notes:[]};if(why)r2.notes.push(why);
       (t.x.type==='Dose changed'?out.cont:out.neu).push(r2);}});
   /* antibiotics: stop dates; a finished course is not listed */
   var until=d.edd||o.today||'';
@@ -100,7 +101,7 @@ var TITLES=[['neu','New Medications to Start Taking'],['cont','Home Medications 
 var NOTICE='Please take all medications according to directions provided by your pharmacy. Review any questions or concerns with your pharmacist.';
 function table(rows,stop){var head=stop?['Medication','Reason to Stop']:['Medication (Brand/Generic)','How Much','How (Route)','When (Timing)','Important Notes / Stop Date'];
   return '<table class="'+(stop?'stop':'')+'"><thead><tr>'+head.map(function(h){return '<th>'+h+'</th>';}).join('')+'</tr></thead><tbody>'
-    +(rows.length?rows.map(function(x){return '<tr><td><b>'+esc(x.name)+'</b></td>'+(stop?'<td>'+bold(x.why)+'</td>'
+    +(rows.length?rows.map(function(x){return '<tr><td><b>'+esc(x.name)+'</b>'+(x.price&&!stop?' <span class="ms-price">'+esc(x.price)+'</span>':'')+'</td>'+(stop?'<td>'+bold(x.why)+'</td>'
       :'<td>'+bold(x.how)+'</td><td>'+esc(x.route)+'</td><td>'+bold(x.when)+'</td><td>'+x.notes.filter(Boolean).map(bold).join('. ')+'</td>')+'</tr>';}).join('')
     :'<tr><td colspan="'+head.length+'">None</td></tr>')+'</tbody></table>';}
 /* meta = {name, date} */
@@ -108,10 +109,11 @@ function html(sh,meta){meta=meta||{};
   return '<div class="ms-head"><div><h1>Patient Friendly Medication List</h1><div class="ms-sub">Personalized Clinical Medication Instructions</div></div><span class="ms-badge">PATIENT COPY</span></div>'
     +'<div class="ms-who"><b>Name:</b> '+esc(meta.name||'______________')+' &nbsp; <b>Date:</b> '+esc(meta.date||'______________')+'</div><div class="ms-notice">'+NOTICE+'</div>'
     +TITLES.map(function(t){return '<h2>'+t[1]+'</h2>'+table(sh[t[0]],t[0]==='stop');}).join('')
-    +(sh.ask.length?'<h2>Check With Your Doctor or Pharmacist Before Taking</h2>'+table(sh.ask):'');}
+    +(sh.ask.length?'<h2>Check With Your Doctor or Pharmacist Before Taking</h2>'+table(sh.ask):'')
+    +(sh.neu.concat(sh.cont,sh.ask).some(function(x){return x.price;})?'<div class="ms-pnote">Prices are BC PharmaCare list estimates before dispensing fees. Your pharmacy cost and coverage may differ. SA = needs Special Authority.</div>':'');}
 /* the same list as text, for the AI prompt */
 function text(sh){return TITLES.concat([['ask','Not yet confirmed']]).map(function(t){return t[1]+':\n'+(sh[t[0]].length?sh[t[0]].map(function(x){
-  return '- '+(t[0]==='stop'?x.name+' — '+x.why:[x.name,x.how,x.route,x.when,x.notes.filter(Boolean).join('. ')].filter(Boolean).join(' | '));}).join('\n'):'- None');}).join('\n');}
+  return '- '+(t[0]==='stop'?x.name+' — '+x.why:[x.name+(x.price?' '+x.price:''),x.how,x.route,x.when,x.notes.filter(Boolean).join('. ')].filter(Boolean).join(' | '));}).join('\n'):'- None');}).join('\n');}
 
 var api={clean:clean,plain:plain,route:route,bold:bold,build:build,html:html,text:text,NOTICE:NOTICE};
 root.MEDSHEET=api;

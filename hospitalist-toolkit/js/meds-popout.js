@@ -47,6 +47,7 @@
     function row(m) {
       const d = el("div", null, "med"), s = MA.status(m);
       d.appendChild(el("span", m.name || "(no name)", "nm"));
+      const pr = win.MedPricing && win.MedPricing.estimate(m); if (pr) { const t = el("span", pr.text, "medprice"); t.title = pr.title; d.appendChild(t); }
       if (s !== "active") d.appendChild(el("span", s.toUpperCase(), "badge " + s));
       d.appendChild(el("span", " " + [m.dose, m.route, m.freq].filter(Boolean).join(" ") + (m.prn ? " PRN" : "") + (m.group ? "  ·  " + m.group : "")));
       if (m.why) d.appendChild(el("div", m.why, "why"));
@@ -81,6 +82,7 @@
     });
     /* do not redraw under the cursor while a row form is being typed in */
     const typing = () => { const a = doc.activeElement; return !!(a && a.tagName === "INPUT" && a.closest && a.closest("#lists")); };
+    if (win.MedPricing) win.MedPricing.load("../../data/bc_med_prices.json", () => { if (typing()) stale = true; else render(); });
     win.addEventListener("storage", (e) => { if (e.key !== KEY && e.key !== null) return; if (typing()) { stale = true; return; } render(); });
     doc.addEventListener("focusout", () => { if (stale) win.setTimeout(() => { if (!typing()) render(); }, 60); });
     render();

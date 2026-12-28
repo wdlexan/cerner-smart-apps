@@ -211,6 +211,8 @@ table.mt tr:last-child td{border-bottom:0}
 table.mt td.mn{width:34%}table.mt td.md{color:var(--mut)}table.mt td.mx{text-align:right;white-space:nowrap;width:1%}
 table.mt select,table.mt input{font-size:12px;padding:1px 4px}
 table.mt .badge{font-size:10px;margin:0 0 0 3px}
+.medprice{display:inline-block;margin:0 2px 0 6px;padding:0 6px;border:1px solid var(--line);border-radius:9px;font-size:11px;font-weight:400;font-variant-numeric:tabular-nums;color:var(--mut);white-space:nowrap;cursor:help}
+.ms-price{font-size:8.5pt;font-weight:400;color:#333;font-variant-numeric:tabular-nums}.ms-pnote{margin-top:6px;font-size:8.5pt;color:#333}
 table.mt tr.mchg td{background:#fdecea}
 .mstart{display:inline-flex;align-items:center;gap:1px;margin-left:4px;white-space:nowrap;font-size:11.5px;color:var(--mut);vertical-align:middle}
 .mstart .mschip{position:relative;padding:0 6px;border:1px solid var(--line);border-radius:10px;line-height:16px}
@@ -433,10 +435,12 @@ table.plist .plprint .plx>div:last-child{font-size:11px;line-height:1.15} /* Tes
 <script src="../../js/vitals-parser.js?v=20261220z"></script>
 <script src="../../js/plan-gap.js?v=20261227r"></script>
 <script src="../../js/med-actions.js?v=20261227r"></script>
-<script>const MEDSPOP_V='20261227r';</script>
+<script>const MEDSPOP_V='20261228m';</script>
 <script src="../../js/lab-lookback.js?v=20261217a"></script>
 <script src="../../js/baseline-sdoh.js?v=20261203zl"></script>
-<script src="../../js/pt-medsheet.js?v=20261228a"></script>
+<script src="../../js/medPricing.js?v=20261228m"></script>
+<script>if(window.MedPricing)MedPricing.load('../../data/bc_med_prices.json?v=20261228m',()=>{const a=document.activeElement;if(window.renderMain&&(!a||!/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)))try{renderMain();}catch(e){}});</script>
+<script src="../../js/pt-medsheet.js?v=20261228m"></script>
 <script src="../../js/nursing-hx.js?v=20261203zk"></script>
 <script src="../../js/field-notes.js?v=20261203e"></script>
 <script src="../../js/note-evaluator.js?v=20261207b"></script>
@@ -1696,6 +1700,9 @@ function labsReviewToggle(on){const p=curP();if(!p)return;if(on)p.labsSeen=labsA
 function labLine(x,withFirst){const l=x.latest;const f=l.flag?' '+(/Critical/.test(l.flag)?l.flag.toUpperCase():l.flag[0]):'';
   return `${x.name} ${l.value}${x.unit?' '+x.unit:''}${f} (${fmt(l.date)})${withFirst&&x.vals.length>1?' — was '+x.first.value+' on '+fmt(x.first.date):''}`;}
 function medShort(m){return m.name.replace(/\s*\(.*?\)\s*/g,' ').trim()+(m.dose?' '+m.dose:'')+(m.freq?' '+m.freq.replace(/,?\s*Start:.*$/i,''):'');}
+/* medShort with the BC PharmaCare price right after the name (../../js/medPricing.js); not for stopped / held lines */
+function medPriced(m){const x=window.MedPricing&&!/stop|held|discontinu/i.test(m.dc||'')?MedPricing.suffix(m):'';return x?medShort(Object.assign({},m,{dose:'',freq:''}))+x+medShort(Object.assign({},m,{name:''})):medShort(m);}
+function medLinePriced(x){return window.MedPricing&&!/stop|held|discontinu/i.test(x.type||'')?MedPricing.annotate(x.med):x.med;}
 
 /* Problems: in the plan, each block after a blank line is one problem — its first few words are the problem, the rest is the plan.
    With no blank lines, fall back to one problem per #/numbered/bulleted line. */
@@ -2853,7 +2860,7 @@ meds(p){tidyMeds(p);const ms=p.admission.meds;
   const dupBanner=list=>{const gs=DUPDET?DUPDET.groups.filter(g=>g.members.some(x=>list.indexOf(x.med)>=0)):[];return gs.map(g=>`<div class="dupban ${g.sev}" role="alert"><b>⚠ ${esc(g.title)}</b> — ${esc(g.detail)}<span class="dtip">${esc(g.tip)}</span></div>`).join('');};
   const oldDup=a=>(window.MC?MC.dupWarnings(a,abxN,isInptG):[]).filter(x=>!MC.DUP_COVERED[x.cls]);
   const kmShown=new Set(keyMeds(p).map(e=>e.key));
-  const row=(m,i,tag)=>`<tr class="${m.dc&&m.dc!=='Continue'?'mchg':''}"><td class="mkc">${keyMedStar(p,m,i,kmShown)}</td><td class="mn">${m.added&&!m.nameSet?L('admission.meds',i,'name',m.name,'Medication name','text','med grow','size="26" data-r="1"'):`<b>${esc(m.name.replace(/\s*\((.*?)\)/,(x,y)=>' ('+y+')'))}</b>`}${badgeHtml(m,tag)}${window.MedAct&&MedAct.status(m)!=='active'?` <span class="badge ${MedAct.status(m)==='held'?'amb':'red'}">${MedAct.status(m).toUpperCase()}</span>`:''}${isInptG(m.group)?fbadge(m):''}${window.BCSA?BCSA.badge(m.name,m.route):''}${window.MedNotes?MedNotes.button(m.name):''}${dupBadge(m)}${isInptG(m.group)?medStartCtl(m,i):''}</td>
+  const row=(m,i,tag)=>`<tr class="${m.dc&&m.dc!=='Continue'?'mchg':''}"><td class="mkc">${keyMedStar(p,m,i,kmShown)}</td><td class="mn">${m.added&&!m.nameSet?L('admission.meds',i,'name',m.name,'Medication name','text','med grow','size="26" data-r="1"'):`<b>${esc(m.name.replace(/\s*\((.*?)\)/,(x,y)=>' ('+y+')'))}</b>`}${window.MedPricing?MedPricing.badge(m):''}${badgeHtml(m,tag)}${window.MedAct&&MedAct.status(m)!=='active'?` <span class="badge ${MedAct.status(m)==='held'?'amb':'red'}">${MedAct.status(m).toUpperCase()}</span>`:''}${isInptG(m.group)?fbadge(m):''}${window.BCSA?BCSA.badge(m.name,m.route):''}${window.MedNotes?MedNotes.button(m.name):''}${dupBadge(m)}${isInptG(m.group)?medStartCtl(m,i):''}</td>
       <td class="md">${L('admission.meds',i,'dose',m.dose,'dose','text','med','size="13" data-r="1" title="Dose — edit if wrong"')}${L('admission.meds',i,'route',m.route,'route','text','med','size="6" data-r="1"')}${L('admission.meds',i,'freq',String(m.freq||'').replace(/,?\s*PRN\b(?!\s+[A-Za-z])/i,''),'how often','text','med','size="14" data-r="1"')}<label class="mut" style="font-size:12px;white-space:nowrap"><input type="checkbox" data-l="admission.meds" data-i="${i}" data-k="prn" ${m.prn?'checked':''}> PRN</label>${m.edited?' <span class="badge" title="You changed this line">edited</span>':''}</td>
       <td class="mx">${LS('admission.meds',i,'dc',DCO,m.dc||'Continue')}${m.dc&&m.dc!=='Continue'?L('admission.meds',i,'why',m.why||'','Reason','text','','size="14"'):''}${isHomeG(m.group)&&!isIVF(m)?promoCtl(m,i):''}${X('admission.meds',i)}</td></tr>`;
   const ivf=ms.map((m,i)=>({m,i})).filter(o=>isIVF(o.m));const ivfIdx=new Set(ivf.map(o=>o.i));
@@ -4446,7 +4453,7 @@ function dischargeText(p){const d=p.discharge,b=p.basics,dc=d.edd||todayStr(),o=
   const un=untrackedAbx(p);if(un.length){if(!p.abx.length)H('Antibiotics');o.push('Also mentioned in notes (not in the countdown — check dates/stop date): '+un.join(', '));}
   const mc=p.admission.meds.filter(m=>m.dc&&m.dc!=='Continue');
   const heldL=window.RW?RW.heldReassessLine(p,{now:dc}):'';   // CIHI: sick-day drugs held in hospital must not be silently dropped
-  if(d.medChanges.length||mc.length||heldL){H('Medication changes');(window.MC?MC.groupMeds(mc,(p.abx||[]).map(a=>a.drug)).reduce((a,g)=>a.concat(g.items.map(x=>x.m)),[]):mc).forEach(m=>o.push(`- ${m.dc}: ${medShort(m)}${m.why?' — '+m.why:''}`));d.medChanges.forEach(x=>o.push(`- ${x.type}: ${x.med}${x.reason?' — '+x.reason:''}`));if(heldL)o.push(heldL);}
+  if(d.medChanges.length||mc.length||heldL){H('Medication changes');(window.MC?MC.groupMeds(mc,(p.abx||[]).map(a=>a.drug)).reduce((a,g)=>a.concat(g.items.map(x=>x.m)),[]):mc).forEach(m=>o.push(`- ${m.dc}: ${medPriced(m)}${m.why?' — '+m.why:''}`));d.medChanges.forEach(x=>o.push(`- ${x.type}: ${medLinePriced(x)}${x.reason?' — '+x.reason:''}`));if(heldL)o.push(heldL);}
   const labA=labGroups(p).filter(x=>x.vals.some(isAbn));if(labA.length){H('Key lab results');labA.forEach(x=>o.push('- '+labLine(x,true)));}
   const il=imagingLines(p,0,400).map(l=>l.replace('  <-- not yet reviewed',''));if(il.length){H('Imaging');o.push(...il);}
   if((p.consults||[]).length){H('Consultations');o.push(...consultLines(p,false));}
@@ -7840,9 +7847,9 @@ function dcSources(p){const a=p.admission||{},o=[],add=(h,t)=>{if(String(t||'').
 function dcMedList(p,fhir){const a=p.admission||{},d=p.discharge||{},o=['--- EHR MEDICATION LIST ---'],add=(h,l)=>{if(l.length)o.push(h+':',...l.map(x=>'- '+x));};
   const nm=c=>c&&(c.text||((c.coding||[]).find(x=>x.display)||{}).display)||'';
   add('Active in the chart',((fhir&&fhir.meds)||[]).map(m=>{const n=nm(m.medicationCodeableConcept)||(m.medicationReference&&m.medicationReference.display)||nm((m.contained&&m.contained[0]||{}).code),sig=((m.dosageInstruction||m.dosage||[])[0]||{}).text;return n?n+(sig?' — '+sig:''):'';}).filter(Boolean));
-  add('Notebook medication list',(a.meds||[]).filter(m=>m.name).map(m=>[m.name,m.dose,m.route,m.freq].filter(Boolean).join(' ')+(m.dc?' ['+m.dc+']':'')+(m.why?' — '+m.why:'')));
+  add('Notebook medication list',(a.meds||[]).filter(m=>m.name).map(m=>[m.name+(window.MedPricing&&!/stop|held|discontinu/i.test(m.dc||'')?MedPricing.suffix(m):''),m.dose,m.route,m.freq].filter(Boolean).join(' ')+(m.dc?' ['+m.dc+']':'')+(m.why?' — '+m.why:'')));
   if(String(a.medsRaw||'').trim())o.push('Pasted medication list:',a.medsRaw.trim());
-  add('Discharge medication changes',(d.medChanges||[]).map(x=>x.type+': '+x.med+(x.reason?' — '+x.reason:'')));
+  add('Discharge medication changes',(d.medChanges||[]).map(x=>x.type+': '+medLinePriced(x)+(x.reason?' — '+x.reason:'')));
   add('Antibiotics',(p.abx||[]).map(x=>{const i=abxInfo(x,d.edd||todayStr());return [x.drug,x.route].filter(Boolean).join(' ')+(x.start?', started '+x.start:'')+(x.days?', '+x.days+'-day course':'')+(i&&i.last?', last dose '+i.last:', stop date [__]');}));
   if(o.length===1)o.push('[__] No medication list is recorded.');return o.join('\n');}
 /* Patient Friendly Medication List (logic + preview in ../../js/pt-medsheet.js) */
