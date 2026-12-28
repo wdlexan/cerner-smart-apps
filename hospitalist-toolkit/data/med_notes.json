@@ -18,6 +18,23 @@
       "notes": "Never rechallenge after reaction",
       "source": "Draft - verify"
     },
+    "abacavir lamivudine": {
+      "name": "abacavir-lamivudine",
+      "brand": "Kivexa",
+      "aliases": [
+        "Kivexa"
+      ],
+      "indication": "HIV",
+      "start": "1 tablet daily",
+      "titration": "With third agent",
+      "reducedStart": "Check renal dosing",
+      "avoid": "HLA-B*5701 positive",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Hypersensitivity",
+      "monitor": "Rash, fever",
+      "notes": "Never rechallenge",
+      "source": "Draft - verify"
+    },
     "abatacept": {
       "name": "abatacept",
       "brand": "Orencia",
@@ -155,6 +172,19 @@
       "notes": "Check combination products",
       "source": "Draft - verify"
     },
+    "acetaminophen caffeine": {
+      "name": "acetaminophen-caffeine",
+      "indication": "Pain, headache",
+      "start": "1-2 tablets q6h PRN",
+      "titration": "Max per acetaminophen",
+      "reducedStart": "Caution in liver disease",
+      "avoid": "Severe liver disease",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Insomnia, rebound headache",
+      "monitor": "Acetaminophen total",
+      "notes": "Count all acetaminophen",
+      "source": "Draft - verify"
+    },
     "acetaminophen codeine": {
       "name": "acetaminophen-codeine",
       "brand": "Tylenol No. 3",
@@ -189,6 +219,19 @@
       "notes": "Avoid in cirrhosis",
       "source": "Draft - verify"
     },
+    "acetic acid": {
+      "name": "acetic acid",
+      "indication": "Ear infection, wound or bladder irrigation",
+      "start": "Per order",
+      "titration": "Short course",
+      "reducedStart": "No adjustment",
+      "avoid": "Perforated eardrum for ear use",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Stinging",
+      "monitor": "Site",
+      "notes": "Confirm route and strength",
+      "source": "Draft - verify"
+    },
     "acetylcysteine": {
       "name": "acetylcysteine",
       "brand": "Mucomyst",
@@ -205,6 +248,23 @@
       "sideEffects": "Anaphylactoid reaction, bronchospasm",
       "monitor": "LFTs, INR",
       "notes": "Follow poison centre protocol",
+      "source": "Draft - verify"
+    },
+    "acitretin": {
+      "name": "acitretin",
+      "brand": "Soriatane",
+      "aliases": [
+        "Soriatane"
+      ],
+      "indication": "Psoriasis",
+      "start": "25-50 mg daily",
+      "titration": "By response",
+      "reducedStart": "Avoid in liver or renal disease",
+      "avoid": "Pregnancy, methotrexate, tetracyclines",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Teratogenic, liver injury, lipids",
+      "monitor": "LFTs, lipids",
+      "notes": "Avoid pregnancy for 3 years after",
       "source": "Draft - verify"
     },
     "aclidinium bromide": {
@@ -306,6 +366,40 @@
       "notes": "Empty stomach",
       "source": "Draft - verify"
     },
+    "agalsidase alfa": {
+      "name": "agalsidase alfa",
+      "brand": "Replagal",
+      "aliases": [
+        "Replagal"
+      ],
+      "indication": "Fabry disease",
+      "start": "0.2 mg/kg IV q2 weeks",
+      "titration": "Fixed",
+      "reducedStart": "No adjustment",
+      "avoid": "Severe prior reaction",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Infusion reaction",
+      "monitor": "Vitals",
+      "notes": "Keep schedule",
+      "source": "Draft - verify"
+    },
+    "agalsidase beta": {
+      "name": "agalsidase beta",
+      "brand": "Fabrazyme",
+      "aliases": [
+        "Fabrazyme"
+      ],
+      "indication": "Fabry disease",
+      "start": "1 mg/kg IV q2 weeks",
+      "titration": "Fixed",
+      "reducedStart": "No adjustment",
+      "avoid": "Severe prior reaction",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Infusion reaction",
+      "monitor": "Vitals",
+      "notes": "Keep schedule",
+      "source": "Draft - verify"
+    },
     "albendazole": {
       "name": "albendazole",
       "brand": "Albenza",
@@ -321,6 +415,19 @@
       "sideEffects": "LFT rise, cytopenias",
       "monitor": "CBC, LFTs",
       "notes": "Specialist for CNS disease",
+      "source": "Draft - verify"
+    },
+    "albrioza": {
+      "name": "albrioza",
+      "indication": "ALS",
+      "start": "1 sachet daily then BID",
+      "titration": "After 3 weeks",
+      "reducedStart": "Caution in renal or liver disease",
+      "avoid": "Bile acid sequestrants, aluminum antacids",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Diarrhea, sodium load",
+      "monitor": "Volume",
+      "notes": "Market status has changed; confirm with neurology",
       "source": "Draft - verify"
     },
     "albumin human": {
@@ -416,6 +523,53 @@
       "sideEffects": "Dizziness, hypotension",
       "monitor": "BP, voiding",
       "notes": "Do not crush",
+      "source": "Draft - verify"
+    },
+    "alginate aluminum hydroxide": {
+      "name": "alginate-aluminum hydroxide",
+      "indication": "Reflux symptoms",
+      "start": "2-4 tablets after meals and bedtime",
+      "titration": "PRN",
+      "reducedStart": "Caution in CKD",
+      "avoid": "Severe renal failure",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Constipation",
+      "monitor": "Symptoms",
+      "notes": "Chew well",
+      "source": "Draft - verify"
+    },
+    "alginate magnesium carbonate": {
+      "name": "alginate-magnesium carbonate",
+      "brand": "Gaviscon",
+      "aliases": [
+        "Gaviscon"
+      ],
+      "indication": "Reflux symptoms",
+      "start": "10-20 mL after meals and bedtime",
+      "titration": "PRN",
+      "reducedStart": "Caution in CKD (sodium, Mg)",
+      "avoid": "Severe renal failure",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Bloating",
+      "monitor": "Symptoms",
+      "notes": "Separate other drugs",
+      "source": "Draft - verify"
+    },
+    "alglucosidase alfa": {
+      "name": "alglucosidase alfa",
+      "brand": "Myozyme",
+      "aliases": [
+        "Myozyme"
+      ],
+      "indication": "Pompe disease",
+      "start": "20 mg/kg IV q2 weeks",
+      "titration": "Fixed",
+      "reducedStart": "No adjustment",
+      "avoid": "Severe prior reaction",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Anaphylaxis",
+      "monitor": "Vitals",
+      "notes": "Specialist",
       "source": "Draft - verify"
     },
     "alirocumab": {
@@ -537,6 +691,37 @@
       "sideEffects": "Bleeding, angioedema",
       "monitor": "Neuro vitals, BP",
       "notes": "Stroke team protocol",
+      "source": "Draft - verify"
+    },
+    "aluminum hydroxide": {
+      "name": "aluminum hydroxide",
+      "indication": "Hyperphosphatemia (short term), antacid",
+      "start": "15-30 mL with meals",
+      "titration": "Days only",
+      "reducedStart": "Avoid prolonged use in CKD",
+      "avoid": "Aluminum toxicity risk, obstruction",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Constipation, low PO4",
+      "monitor": "PO4",
+      "notes": "Short term only",
+      "source": "Draft - verify"
+    },
+    "aluminum magnesium simeth": {
+      "name": "aluminum-magnesium-simeth",
+      "brand": "Diovol Plus, Almagel",
+      "aliases": [
+        "Diovol Plus",
+        "Almagel"
+      ],
+      "indication": "Dyspepsia",
+      "start": "15-30 mL PRN",
+      "titration": "Max per label",
+      "reducedStart": "Avoid if CrCl <30",
+      "avoid": "Renal failure",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Diarrhea or constipation",
+      "monitor": "Mg in CKD",
+      "notes": "Separate other drugs by 2 h",
       "source": "Draft - verify"
     },
     "amantadine": {
@@ -791,6 +976,19 @@
       "notes": "Never dose as liposomal product",
       "source": "Draft - verify"
     },
+    "amphotericin b heparin": {
+      "name": "amphotericin b-heparin",
+      "indication": "Bladder or catheter instillation per order",
+      "start": "Per order",
+      "titration": "Specialist",
+      "reducedStart": "Confirm route",
+      "avoid": "Never for IV use unless ordered so",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Local irritation",
+      "monitor": "Cultures",
+      "notes": "Check indication and route",
+      "source": "Draft - verify"
+    },
     "amphotericin b liposomal": {
       "name": "amphotericin b liposomal",
       "brand": "AmBisome",
@@ -936,6 +1134,23 @@
       "notes": "Reversal per local protocol; time holds around procedures by renal function",
       "source": "Draft - verify"
     },
+    "apraclonidine": {
+      "name": "apraclonidine",
+      "brand": "Iopidine",
+      "aliases": [
+        "Iopidine"
+      ],
+      "indication": "Eye pressure control",
+      "start": "1-2 drops TID",
+      "titration": "Short term",
+      "reducedStart": "Caution in CV disease",
+      "avoid": "MAOI",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Allergy, dry mouth",
+      "monitor": "BP",
+      "notes": "Effect wanes",
+      "source": "Draft - verify"
+    },
     "apremilast": {
       "name": "apremilast",
       "brand": "Otezla",
@@ -1029,6 +1244,23 @@
       "notes": "Urgent; ID involvement",
       "source": "Draft - verify"
     },
+    "arthrotec": {
+      "name": "arthrotec",
+      "brand": "Arthrotec",
+      "aliases": [
+        "Arthrotec"
+      ],
+      "indication": "Arthritis with GI protection",
+      "start": "50-75 mg BID",
+      "titration": "By response",
+      "reducedStart": "Avoid if CrCl <30",
+      "avoid": "Pregnancy, bleeding, HF, CKD",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "AKI, diarrhea, GI bleed",
+      "monitor": "SCr, BP, Hb",
+      "notes": "diclofenac-misoprostol",
+      "source": "Draft - verify"
+    },
     "asa": {
       "name": "asa",
       "brand": "Aspirin",
@@ -1048,6 +1280,36 @@
       "notes": "Consider PPI with other antithrombotics",
       "source": "Draft - verify"
     },
+    "asa butalbital caff cod": {
+      "name": "asa butalbital caff cod",
+      "brand": "Fiorinal C",
+      "aliases": [
+        "Fiorinal C"
+      ],
+      "indication": "Headache (discouraged)",
+      "start": "Per home dose",
+      "titration": "Taper if long term",
+      "reducedStart": "Avoid in renal or liver disease",
+      "avoid": "Porphyria, bleeding, respiratory depression",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Sedation, dependence, rebound headache",
+      "monitor": "Sedation",
+      "notes": "Butalbital withdrawal can cause seizures",
+      "source": "Draft - verify"
+    },
+    "asa oxycodone": {
+      "name": "asa-oxycodone",
+      "indication": "Pain",
+      "start": "Per home dose",
+      "titration": "Short term",
+      "reducedStart": "Avoid in CKD",
+      "avoid": "Bleeding, respiratory depression",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Sedation, GI bleed",
+      "monitor": "RR, Hb",
+      "notes": "Contains ASA",
+      "source": "Draft - verify"
+    },
     "asciminib": {
       "name": "asciminib",
       "indication": "CML",
@@ -1059,6 +1321,19 @@
       "sideEffects": "Cytopenias, high lipase, HTN",
       "monitor": "CBC, lipase, BP",
       "notes": "Food timing matters",
+      "source": "Draft - verify"
+    },
+    "ascorbic acid": {
+      "name": "ascorbic acid",
+      "indication": "Vitamin C deficiency, wound healing",
+      "start": "250-500 mg daily-BID",
+      "titration": "Short course",
+      "reducedStart": "No adjustment in mild CKD",
+      "avoid": "Oxalate stones, iron overload",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "GI upset, stones",
+      "monitor": "Symptoms",
+      "notes": "Can affect some glucose meters at high IV dose",
       "source": "Draft - verify"
     },
     "asenapine": {
@@ -1196,6 +1471,19 @@
       "sideEffects": "GI upset, rash",
       "monitor": "Response",
       "notes": "Poor absorption without fat",
+      "source": "Draft - verify"
+    },
+    "atripla": {
+      "name": "atripla",
+      "indication": "HIV",
+      "start": "1 tablet at bedtime",
+      "titration": "Fixed",
+      "reducedStart": "Avoid if CrCl <50",
+      "avoid": "Many CYP drugs",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "CNS effects, renal injury",
+      "monitor": "SCr, mood",
+      "notes": "efavirenz-emtricitabine-tenofovir",
       "source": "Draft - verify"
     },
     "atropine": {
@@ -1395,6 +1683,36 @@
       "notes": "Transplant team only",
       "source": "Draft - verify"
     },
+    "bcg": {
+      "name": "bcg",
+      "indication": "Bladder cancer instillation, TB vaccine",
+      "start": "Per protocol",
+      "titration": "By schedule",
+      "reducedStart": "Avoid if immunosuppressed",
+      "avoid": "Immunosuppression, traumatic catheterization, UTI",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "BCG sepsis, cystitis",
+      "monitor": "Fever",
+      "notes": "Fever after instillation may be BCG infection",
+      "source": "Draft - verify"
+    },
+    "beclomethasone": {
+      "name": "beclomethasone",
+      "brand": "Qvar",
+      "aliases": [
+        "Qvar"
+      ],
+      "indication": "Asthma, rhinitis",
+      "start": "Inhaled 100-200 mcg BID",
+      "titration": "Step by control",
+      "reducedStart": "No adjustment",
+      "avoid": "Acute attack",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Thrush, hoarseness",
+      "monitor": "Symptoms",
+      "notes": "Rinse mouth",
+      "source": "Draft - verify"
+    },
     "bedaquiline": {
       "name": "bedaquiline",
       "brand": "Sirturo",
@@ -1429,6 +1747,19 @@
       "notes": "Record due date of next dose",
       "source": "Draft - verify"
     },
+    "belladonna": {
+      "name": "belladonna",
+      "indication": "Spasm, analgesic suppository component",
+      "start": "Per order",
+      "titration": "Short term",
+      "reducedStart": "Avoid in older",
+      "avoid": "Glaucoma, retention",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Anticholinergic",
+      "monitor": "Cognition",
+      "notes": "Confirm product",
+      "source": "Draft - verify"
+    },
     "benazepril": {
       "name": "benazepril",
       "brand": "Lotensin",
@@ -1459,6 +1790,36 @@
       "notes": "Irradiated blood products and prophylaxis as per protocol",
       "source": "Draft - verify"
     },
+    "benzocaine": {
+      "name": "benzocaine",
+      "brand": "Cetacaine",
+      "aliases": [
+        "Cetacaine"
+      ],
+      "indication": "Topical mouth or skin anesthesia",
+      "start": "Single short spray",
+      "titration": "Do not repeat",
+      "reducedStart": "No adjustment",
+      "avoid": "Methemoglobinemia history, G6PD",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Methemoglobinemia",
+      "monitor": "SpO2",
+      "notes": "Low SpO2 after spray: check methemoglobin",
+      "source": "Draft - verify"
+    },
+    "benzoyl peroxide": {
+      "name": "benzoyl peroxide",
+      "indication": "Acne",
+      "start": "Apply daily",
+      "titration": "To BID",
+      "reducedStart": "No adjustment",
+      "avoid": "Hypersensitivity",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Dryness, bleaching",
+      "monitor": "Skin",
+      "notes": "Home product",
+      "source": "Draft - verify"
+    },
     "benztropine": {
       "name": "benztropine",
       "brand": "Cogentin",
@@ -1476,6 +1837,40 @@
       "notes": "Avoid long term in elderly",
       "source": "Draft - verify"
     },
+    "benzydamine": {
+      "name": "benzydamine",
+      "brand": "Tantum",
+      "aliases": [
+        "Tantum"
+      ],
+      "indication": "Mouth and throat pain",
+      "start": "15 mL rinse q1.5-3h PRN",
+      "titration": "Short course",
+      "reducedStart": "Caution in renal disease",
+      "avoid": "NSAID sensitivity",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Numbness, stinging",
+      "monitor": "Symptoms",
+      "notes": "Do not swallow",
+      "source": "Draft - verify"
+    },
+    "beractant": {
+      "name": "beractant",
+      "brand": "BLES",
+      "aliases": [
+        "BLES"
+      ],
+      "indication": "Neonatal respiratory distress",
+      "start": "By weight intratracheal",
+      "titration": "Repeat per protocol",
+      "reducedStart": "No adjustment",
+      "avoid": "None absolute",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Transient desaturation",
+      "monitor": "SpO2",
+      "notes": "Neonatal only",
+      "source": "Draft - verify"
+    },
     "betahistine": {
       "name": "betahistine",
       "brand": "Serc",
@@ -1491,6 +1886,36 @@
       "sideEffects": "Headache, dyspepsia",
       "monitor": "Symptoms",
       "notes": "Can continue home dose",
+      "source": "Draft - verify"
+    },
+    "betamethasone": {
+      "name": "betamethasone",
+      "indication": "Skin inflammation; systemic steroid",
+      "start": "Apply thin layer BID",
+      "titration": "Taper potency",
+      "reducedStart": "No adjustment",
+      "avoid": "Untreated skin infection",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Skin atrophy",
+      "monitor": "Skin",
+      "notes": "Confirm topical or injection",
+      "source": "Draft - verify"
+    },
+    "betaxolol": {
+      "name": "betaxolol",
+      "brand": "Betoptic S",
+      "aliases": [
+        "Betoptic S"
+      ],
+      "indication": "Glaucoma",
+      "start": "1 drop BID",
+      "titration": "Fixed",
+      "reducedStart": "No adjustment",
+      "avoid": "Heart block, severe HF",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Stinging, bradycardia",
+      "monitor": "HR",
+      "notes": "More beta-1 selective",
       "source": "Draft - verify"
     },
     "bethanechol": {
@@ -1575,6 +2000,23 @@
       "notes": "Do not interrupt; separate from iron, calcium, Mg",
       "source": "Draft - verify"
     },
+    "bilastine": {
+      "name": "bilastine",
+      "brand": "Blexten",
+      "aliases": [
+        "Blexten"
+      ],
+      "indication": "Allergy, urticaria",
+      "start": "20 mg daily empty stomach",
+      "titration": "Fixed",
+      "reducedStart": "Caution in renal impairment with P-gp inhibitors",
+      "avoid": "Long QT caution",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Headache",
+      "monitor": "Symptoms",
+      "notes": "Non-sedating",
+      "source": "Draft - verify"
+    },
     "bimatoprost": {
       "name": "bimatoprost",
       "brand": "Lumigan",
@@ -1605,6 +2047,19 @@
       "notes": "Given with encorafenib",
       "source": "Draft - verify"
     },
+    "biotin": {
+      "name": "biotin",
+      "indication": "Deficiency, hair and nails supplement",
+      "start": "Per home dose",
+      "titration": "None",
+      "reducedStart": "No adjustment",
+      "avoid": "None significant",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Rare",
+      "monitor": "None",
+      "notes": "Interferes with troponin and thyroid lab tests; tell the lab",
+      "source": "Draft - verify"
+    },
     "bisacodyl": {
       "name": "bisacodyl",
       "brand": "Dulcolax",
@@ -1620,6 +2075,23 @@
       "sideEffects": "Cramping",
       "monitor": "Stools",
       "notes": "PR acts within 1 h",
+      "source": "Draft - verify"
+    },
+    "bismuth subsalicylate": {
+      "name": "bismuth subsalicylate",
+      "brand": "Pepto-Bismol",
+      "aliases": [
+        "Pepto-Bismol"
+      ],
+      "indication": "Dyspepsia, diarrhea, H. pylori",
+      "start": "524 mg QID",
+      "titration": "Short term",
+      "reducedStart": "Avoid in CKD",
+      "avoid": "Salicylate allergy, anticoagulants caution, children",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Black stool and tongue",
+      "monitor": "Bleeding",
+      "notes": "Contains salicylate",
       "source": "Draft - verify"
     },
     "bisoprolol": {
@@ -1838,6 +2310,23 @@
       "notes": "Continue home drops",
       "source": "Draft - verify"
     },
+    "brinzolamide brimonidine": {
+      "name": "brinzolamide-brimonidine",
+      "brand": "Simbrinza",
+      "aliases": [
+        "Simbrinza"
+      ],
+      "indication": "Glaucoma",
+      "start": "1 drop BID",
+      "titration": "Fixed",
+      "reducedStart": "Avoid if CrCl <30",
+      "avoid": "MAOI",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Bitter taste, drowsiness",
+      "monitor": "IOP, BP",
+      "notes": "Continue home drops",
+      "source": "Draft - verify"
+    },
     "brivaracetam": {
       "name": "brivaracetam",
       "brand": "Brivlera",
@@ -1870,6 +2359,23 @@
       "sideEffects": "Sedation, falls, delirium",
       "monitor": "RR, cognition, withdrawal",
       "notes": "Do not stop abruptly if long term",
+      "source": "Draft - verify"
+    },
+    "bromfenac": {
+      "name": "bromfenac",
+      "brand": "Prolensa",
+      "aliases": [
+        "Prolensa"
+      ],
+      "indication": "Eye surgery inflammation",
+      "start": "1 drop daily",
+      "titration": "Short course",
+      "reducedStart": "No adjustment",
+      "avoid": "NSAID sensitivity",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Irritation",
+      "monitor": "Eye",
+      "notes": "Follow surgeon schedule",
       "source": "Draft - verify"
     },
     "bromocriptine": {
@@ -2013,6 +2519,23 @@
       "notes": "Lowers seizure threshold",
       "source": "Draft - verify"
     },
+    "bupropion naltrexone": {
+      "name": "bupropion-naltrexone",
+      "brand": "Contrave",
+      "aliases": [
+        "Contrave"
+      ],
+      "indication": "Weight management",
+      "start": "1 tablet daily",
+      "titration": "Weekly increase to 2 BID",
+      "reducedStart": "1 BID in renal impairment",
+      "avoid": "Seizures, opioid use, MAOI, uncontrolled HTN",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Nausea, BP rise",
+      "monitor": "BP",
+      "notes": "Blocks opioid analgesia; hold before surgery",
+      "source": "Draft - verify"
+    },
     "buspirone": {
       "name": "buspirone",
       "brand": "Buspar",
@@ -2114,6 +2637,41 @@
       "sideEffects": "Tachycardia, feeding intolerance",
       "monitor": "HR, apnea events",
       "notes": "Neonatal use",
+      "source": "Draft - verify"
+    },
+    "calcipotriol": {
+      "name": "calcipotriol",
+      "brand": "Dovonex",
+      "aliases": [
+        "Dovonex"
+      ],
+      "indication": "Psoriasis",
+      "start": "Apply BID",
+      "titration": "Max 100 g weekly",
+      "reducedStart": "Caution in renal disease",
+      "avoid": "High calcium",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Irritation, high Ca",
+      "monitor": "Ca if large area",
+      "notes": "Avoid face",
+      "source": "Draft - verify"
+    },
+    "calcipotriol betamethasone": {
+      "name": "calcipotriol-betamethasone",
+      "brand": "Dovobet, Enstilar",
+      "aliases": [
+        "Dovobet",
+        "Enstilar"
+      ],
+      "indication": "Psoriasis",
+      "start": "Apply daily",
+      "titration": "Max 4 weeks",
+      "reducedStart": "Caution in renal disease",
+      "avoid": "High calcium, skin infection",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Irritation",
+      "monitor": "Skin, Ca",
+      "notes": "Avoid face",
       "source": "Draft - verify"
     },
     "calcitonin salmon": {
@@ -2427,6 +2985,23 @@
       "notes": "Obstetrics only",
       "source": "Draft - verify"
     },
+    "carboxymethylcellulose": {
+      "name": "carboxymethylcellulose",
+      "brand": "Refresh Tears",
+      "aliases": [
+        "Refresh Tears"
+      ],
+      "indication": "Dry eyes",
+      "start": "1-2 drops PRN",
+      "titration": "By symptoms",
+      "reducedStart": "No adjustment",
+      "avoid": "Hypersensitivity",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Blurred vision",
+      "monitor": "Symptoms",
+      "notes": "Continue home product",
+      "source": "Draft - verify"
+    },
     "carfilzomib": {
       "name": "carfilzomib",
       "indication": "Myeloma",
@@ -2485,6 +3060,32 @@
       "sideEffects": "Orthostasis, bradycardia",
       "monitor": "HR, BP, weight",
       "notes": "Give with food",
+      "source": "Draft - verify"
+    },
+    "cascara sagrada": {
+      "name": "cascara sagrada",
+      "indication": "Constipation",
+      "start": "Per home dose",
+      "titration": "Short term",
+      "reducedStart": "Caution in renal disease",
+      "avoid": "Obstruction",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Cramps, lyte loss",
+      "monitor": "Lytes",
+      "notes": "Older stimulant; substitute senna",
+      "source": "Draft - verify"
+    },
+    "casirivimab imdevimab": {
+      "name": "casirivimab-imdevimab",
+      "indication": "COVID-19 antibody (little current use)",
+      "start": "Confirm current guidance",
+      "titration": "None",
+      "reducedStart": "No adjustment",
+      "avoid": "Variant resistance",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Infusion reaction",
+      "monitor": "Vitals",
+      "notes": "Generally not effective against current variants",
       "source": "Draft - verify"
     },
     "caspofungin": {
@@ -2817,6 +3418,23 @@
       "notes": "Common IV to PO step-down",
       "source": "Draft - verify"
     },
+    "cerliponase alfa": {
+      "name": "cerliponase alfa",
+      "brand": "Brineura",
+      "aliases": [
+        "Brineura"
+      ],
+      "indication": "CLN2 disease",
+      "start": "300 mg intraventricular q2 weeks",
+      "titration": "Fixed",
+      "reducedStart": "No adjustment",
+      "avoid": "CSF shunt, device infection",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Fever, device infection",
+      "monitor": "Neuro",
+      "notes": "Specialist",
+      "source": "Draft - verify"
+    },
     "certolizumab pegol": {
       "name": "certolizumab pegol",
       "brand": "Cimzia",
@@ -2864,6 +3482,36 @@
       "notes": "Check Mg on admission",
       "source": "Draft - verify"
     },
+    "charcoal aqueous": {
+      "name": "charcoal aqueous",
+      "brand": "Charcodote",
+      "aliases": [
+        "Charcodote"
+      ],
+      "indication": "Toxic ingestion",
+      "start": "50 g once",
+      "titration": "Multiple doses for some drugs",
+      "reducedStart": "No adjustment",
+      "avoid": "Unprotected airway, ileus, caustics, hydrocarbons",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Aspiration, constipation",
+      "monitor": "Airway, bowel sounds",
+      "notes": "Poison centre advice",
+      "source": "Draft - verify"
+    },
+    "charcoal sorbitol": {
+      "name": "charcoal sorbitol",
+      "indication": "Toxic ingestion",
+      "start": "50 g once",
+      "titration": "Do not repeat sorbitol doses",
+      "reducedStart": "No adjustment",
+      "avoid": "Unprotected airway, ileus",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Diarrhea, lyte loss",
+      "monitor": "Lytes, airway",
+      "notes": "Use aqueous for repeat doses",
+      "source": "Draft - verify"
+    },
     "chloral hydrate": {
       "name": "chloral hydrate",
       "indication": "Sedation, insomnia (rarely used)",
@@ -2903,6 +3551,41 @@
       "notes": "Long acting metabolites; lorazepam preferred in liver disease",
       "source": "Draft - verify"
     },
+    "chlordiazepoxide clidinium": {
+      "name": "chlordiazepoxide-clidinium",
+      "brand": "Librax",
+      "aliases": [
+        "Librax"
+      ],
+      "indication": "IBS, GI spasm",
+      "start": "1-2 capsules TID-QID",
+      "titration": "Short term",
+      "reducedStart": "Avoid in older",
+      "avoid": "Glaucoma, retention",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Sedation, anticholinergic",
+      "monitor": "Cognition",
+      "notes": "Taper benzodiazepine if long term",
+      "source": "Draft - verify"
+    },
+    "chlorhexidine": {
+      "name": "chlorhexidine",
+      "brand": "Hibitane, Peridex",
+      "aliases": [
+        "Hibitane",
+        "Peridex"
+      ],
+      "indication": "Antiseptic, oral care",
+      "start": "Per product",
+      "titration": "PRN",
+      "reducedStart": "No adjustment",
+      "avoid": "Eyes, ears, anaphylaxis history",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Irritation, anaphylaxis",
+      "monitor": "Allergy",
+      "notes": "External or rinse only",
+      "source": "Draft - verify"
+    },
     "chloroprocaine": {
       "name": "chloroprocaine",
       "brand": "Nesacaine, Clorotekal",
@@ -2919,6 +3602,23 @@
       "sideEffects": "Hypotension, LAST",
       "monitor": "BP, neuro",
       "notes": "Very short acting",
+      "source": "Draft - verify"
+    },
+    "chlorpheniramine": {
+      "name": "chlorpheniramine",
+      "brand": "Chlor-Tripolon",
+      "aliases": [
+        "Chlor-Tripolon"
+      ],
+      "indication": "Allergy",
+      "start": "4 mg q4-6h PRN",
+      "titration": "Max 24 mg daily",
+      "reducedStart": "Avoid in older",
+      "avoid": "Glaucoma, retention",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Sedation, anticholinergic",
+      "monitor": "Cognition",
+      "notes": "Prefer non-sedating agents",
       "source": "Draft - verify"
     },
     "chlorpromazine": {
@@ -2983,6 +3683,19 @@
       "notes": "Binds many drugs",
       "source": "Draft - verify"
     },
+    "chorionic gonadotropin": {
+      "name": "chorionic gonadotropin",
+      "indication": "Fertility, hypogonadism",
+      "start": "Per specialist",
+      "titration": "By response",
+      "reducedStart": "No adjustment",
+      "avoid": "Hormone-dependent tumour",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Headache, ovarian hyperstimulation",
+      "monitor": "Symptoms",
+      "notes": "Specialist",
+      "source": "Draft - verify"
+    },
     "ciclesonide": {
       "name": "ciclesonide",
       "brand": "Alvesco",
@@ -2998,6 +3711,24 @@
       "sideEffects": "Hoarseness",
       "monitor": "Symptoms",
       "notes": "Prodrug, little thrush",
+      "source": "Draft - verify"
+    },
+    "ciclopirox": {
+      "name": "ciclopirox",
+      "brand": "Loprox, Penlac",
+      "aliases": [
+        "Loprox",
+        "Penlac"
+      ],
+      "indication": "Fungal skin or nail infection",
+      "start": "Apply BID (nail daily)",
+      "titration": "Weeks to months",
+      "reducedStart": "No adjustment",
+      "avoid": "Hypersensitivity",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Irritation",
+      "monitor": "Skin",
+      "notes": "Nail course is long",
       "source": "Draft - verify"
     },
     "cidofovir": {
@@ -3034,6 +3765,19 @@
       "notes": "Low starting doses",
       "source": "Draft - verify"
     },
+    "cimetidine": {
+      "name": "cimetidine",
+      "indication": "GERD, ulcer",
+      "start": "300-400 mg BID",
+      "titration": "Short term",
+      "reducedStart": "Reduce in CKD",
+      "avoid": "Many interactions (warfarin, phenytoin)",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Confusion, gynecomastia",
+      "monitor": "INR, levels",
+      "notes": "Prefer another H2 blocker",
+      "source": "Draft - verify"
+    },
     "cinacalcet": {
       "name": "cinacalcet",
       "brand": "Sensipar",
@@ -3066,6 +3810,40 @@
       "sideEffects": "Tendinopathy, delirium, QT",
       "monitor": "SCr, glucose",
       "notes": "Weak pneumococcal cover; chelates with minerals",
+      "source": "Draft - verify"
+    },
+    "ciprofloxacin dexamethasone": {
+      "name": "ciprofloxacin dexamethasone",
+      "brand": "Ciprodex",
+      "aliases": [
+        "Ciprodex"
+      ],
+      "indication": "Ear infection",
+      "start": "4 drops BID x7 days",
+      "titration": "Fixed",
+      "reducedStart": "No adjustment",
+      "avoid": "Viral or fungal ear infection",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Irritation",
+      "monitor": "Symptoms",
+      "notes": "Warm before use",
+      "source": "Draft - verify"
+    },
+    "ciprofloxacin ophth": {
+      "name": "ciprofloxacin ophth",
+      "brand": "Ciloxan",
+      "aliases": [
+        "Ciloxan"
+      ],
+      "indication": "Corneal ulcer, conjunctivitis",
+      "start": "1-2 drops q2-4h then QID",
+      "titration": "By response",
+      "reducedStart": "No adjustment",
+      "avoid": "Quinolone allergy",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Irritation, deposits",
+      "monitor": "Eye",
+      "notes": "Ulcers need ophthalmology",
       "source": "Draft - verify"
     },
     "cisatracurium": {
@@ -3196,6 +3974,23 @@
       "notes": "Cannabidiol raises metabolite",
       "source": "Draft - verify"
     },
+    "clobetasol": {
+      "name": "clobetasol",
+      "brand": "Dermovate",
+      "aliases": [
+        "Dermovate"
+      ],
+      "indication": "Severe dermatoses",
+      "start": "Apply thin layer BID",
+      "titration": "Max 2 weeks",
+      "reducedStart": "No adjustment",
+      "avoid": "Face, groin, skin infection",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Skin atrophy, adrenal suppression",
+      "monitor": "Skin",
+      "notes": "Very potent",
+      "source": "Draft - verify"
+    },
     "clofarabine": {
       "name": "clofarabine",
       "indication": "Relapsed ALL",
@@ -3294,6 +4089,36 @@
       "notes": "Stroke DAPT usually short course",
       "source": "Draft - verify"
     },
+    "clorazepate": {
+      "name": "clorazepate",
+      "indication": "Anxiety, withdrawal",
+      "start": "7.5 mg BID",
+      "titration": "By response",
+      "reducedStart": "Halve in older",
+      "avoid": "Sleep apnea, severe liver disease",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Sedation, falls",
+      "monitor": "RR, cognition",
+      "notes": "Long acting",
+      "source": "Draft - verify"
+    },
+    "clotrimazole": {
+      "name": "clotrimazole",
+      "brand": "Canesten",
+      "aliases": [
+        "Canesten"
+      ],
+      "indication": "Fungal skin or vaginal infection",
+      "start": "Apply BID",
+      "titration": "2-4 weeks",
+      "reducedStart": "No adjustment",
+      "avoid": "Hypersensitivity",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Irritation",
+      "monitor": "Skin",
+      "notes": "OTC",
+      "source": "Draft - verify"
+    },
     "cloxacillin": {
       "name": "cloxacillin",
       "indication": "MSSA bacteremia, endocarditis",
@@ -3332,7 +4157,11 @@
         "Bactrim",
         "cotrimoxazole",
         "sulfamethoxazole-trimethoprim",
-        "TMP-SMX"
+        "TMP-SMX",
+        "co-trimoxazole ds",
+        "co-trimoxazole ss",
+        "cotrimoxazole ds",
+        "cotrimoxazole ss"
       ],
       "indication": "UTI, MRSA skin, PJP",
       "start": "1 DS tab BID",
@@ -3343,6 +4172,19 @@
       "sideEffects": "Hyperkalemia, AKI, rash, cytopenias",
       "monitor": "K, SCr, CBC",
       "notes": "Raises warfarin effect",
+      "source": "Draft - verify"
+    },
+    "co trimoxazole pediatric": {
+      "name": "co-trimoxazole pediatric",
+      "indication": "Bacterial infections in children",
+      "start": "By trimethoprim mg/kg BID",
+      "titration": "By indication",
+      "reducedStart": "Reduce in renal impairment",
+      "avoid": "Under 1-2 months, sulfa allergy",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Rash, high K",
+      "monitor": "CBC, K",
+      "notes": "Dose on trimethoprim",
       "source": "Draft - verify"
     },
     "cobimetinib": {
@@ -3369,6 +4211,19 @@
       "sideEffects": "Constipation, sedation",
       "monitor": "RR, bowels",
       "notes": "Variable metabolism; other opioids preferred",
+      "source": "Draft - verify"
+    },
+    "coenzyme q": {
+      "name": "coenzyme q",
+      "indication": "Supplement",
+      "start": "Per home dose",
+      "titration": "None",
+      "reducedStart": "No adjustment",
+      "avoid": "None significant",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "GI upset",
+      "monitor": "INR if on warfarin",
+      "notes": "Can hold in hospital",
       "source": "Draft - verify"
     },
     "colchicine": {
@@ -3418,6 +4273,36 @@
       "notes": "Binds many drugs",
       "source": "Draft - verify"
     },
+    "collagenase": {
+      "name": "collagenase",
+      "brand": "Santyl",
+      "aliases": [
+        "Santyl"
+      ],
+      "indication": "Wound debridement",
+      "start": "Apply daily",
+      "titration": "Until clean",
+      "reducedStart": "No adjustment",
+      "avoid": "Silver or iodine dressings inactivate it",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Local irritation",
+      "monitor": "Wound",
+      "notes": "Wound care plan",
+      "source": "Draft - verify"
+    },
+    "complera": {
+      "name": "complera",
+      "indication": "HIV",
+      "start": "1 tablet daily with a meal",
+      "titration": "Fixed",
+      "reducedStart": "Avoid if CrCl <50",
+      "avoid": "PPIs, strong inducers",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Renal injury, mood",
+      "monitor": "SCr",
+      "notes": "Never with a PPI",
+      "source": "Draft - verify"
+    },
     "conjugated estrogens": {
       "name": "conjugated estrogens",
       "brand": "Premarin",
@@ -3433,6 +4318,23 @@
       "sideEffects": "VTE, stroke, breast tenderness",
       "monitor": "VTE symptoms",
       "notes": "Consider holding with VTE, stroke or immobility",
+      "source": "Draft - verify"
+    },
+    "conjugated estrogens bazedoxifene": {
+      "name": "conjugated estrogens-bazedoxifene",
+      "brand": "Duavive",
+      "aliases": [
+        "Duavive"
+      ],
+      "indication": "Menopause symptoms",
+      "start": "1 tablet daily",
+      "titration": "Fixed",
+      "reducedStart": "Avoid in liver or renal disease",
+      "avoid": "VTE, stroke, breast cancer",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "VTE",
+      "monitor": "VTE signs",
+      "notes": "Hold with immobility",
       "source": "Draft - verify"
     },
     "cortisone": {
@@ -3465,6 +4367,19 @@
       "notes": "Hydrocortisone interferes",
       "source": "Draft - verify"
     },
+    "cranberry": {
+      "name": "cranberry",
+      "indication": "UTI prevention supplement",
+      "start": "Per home dose",
+      "titration": "None",
+      "reducedStart": "Caution with stones",
+      "avoid": "None significant",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "GI upset",
+      "monitor": "None",
+      "notes": "Can hold in hospital",
+      "source": "Draft - verify"
+    },
     "crisantaspase": {
       "name": "crisantaspase",
       "indication": "ALL after asparaginase allergy",
@@ -3489,6 +4404,36 @@
       "sideEffects": "Vision changes, liver injury, bradycardia, ILD",
       "monitor": "LFTs, ECG, HR",
       "notes": "CYP3A4 interactions",
+      "source": "Draft - verify"
+    },
+    "cromoglycate": {
+      "name": "cromoglycate",
+      "indication": "Allergic eye or nose symptoms, asthma",
+      "start": "Per product QID",
+      "titration": "Regular use",
+      "reducedStart": "No adjustment",
+      "avoid": "Hypersensitivity",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Irritation",
+      "monitor": "Symptoms",
+      "notes": "Not a reliever",
+      "source": "Draft - verify"
+    },
+    "crotamiton": {
+      "name": "crotamiton",
+      "brand": "Eurax",
+      "aliases": [
+        "Eurax"
+      ],
+      "indication": "Itch, scabies",
+      "start": "Apply neck down",
+      "titration": "Repeat in 24 h",
+      "reducedStart": "No adjustment",
+      "avoid": "Broken or inflamed skin",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Irritation",
+      "monitor": "Skin",
+      "notes": "Permethrin preferred for scabies",
       "source": "Draft - verify"
     },
     "cyanocobalamin": {
@@ -3523,6 +4468,23 @@
       "sideEffects": "Anticholinergic, sedation",
       "monitor": "Sedation",
       "notes": "Avoid in older adults",
+      "source": "Draft - verify"
+    },
+    "cyclopentolate": {
+      "name": "cyclopentolate",
+      "brand": "Cyclogyl",
+      "aliases": [
+        "Cyclogyl"
+      ],
+      "indication": "Pupil dilation, uveitis",
+      "start": "1 drop",
+      "titration": "Repeat once",
+      "reducedStart": "Caution in frail and infants",
+      "avoid": "Narrow-angle glaucoma",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Confusion, blurred vision",
+      "monitor": "Mental status",
+      "notes": "Document for pupil exams",
       "source": "Draft - verify"
     },
     "cyclophosphamide": {
@@ -3700,6 +4662,23 @@
       "sideEffects": "Bleeding",
       "monitor": "Anti-Xa, platelets",
       "notes": "Long half-life; hematology advice",
+      "source": "Draft - verify"
+    },
+    "danazol": {
+      "name": "danazol",
+      "brand": "Cyclomen",
+      "aliases": [
+        "Cyclomen"
+      ],
+      "indication": "Endometriosis, angioedema, ITP",
+      "start": "200-800 mg daily",
+      "titration": "Lowest effective",
+      "reducedStart": "Avoid in severe disease",
+      "avoid": "Pregnancy, VTE, liver disease",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Liver injury, virilization, VTE",
+      "monitor": "LFTs, lipids",
+      "notes": "Interacts with warfarin and statins",
       "source": "Draft - verify"
     },
     "dantrolene": {
@@ -3990,6 +4969,19 @@
       "notes": "Record next due date",
       "source": "Draft - verify"
     },
+    "delstrigo": {
+      "name": "delstrigo",
+      "indication": "HIV",
+      "start": "1 tablet daily",
+      "titration": "Fixed",
+      "reducedStart": "Avoid if CrCl <50",
+      "avoid": "Strong CYP3A inducers",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Sleep changes, renal effects",
+      "monitor": "SCr",
+      "notes": "doravirine-lamivudine-tenofovir",
+      "source": "Draft - verify"
+    },
     "denosumab": {
       "name": "denosumab",
       "brand": "Prolia, Xgeva",
@@ -4056,6 +5048,23 @@
       "notes": "High overdose risk",
       "source": "Draft - verify"
     },
+    "desloratadine": {
+      "name": "desloratadine",
+      "brand": "Aerius",
+      "aliases": [
+        "Aerius"
+      ],
+      "indication": "Allergy, urticaria",
+      "start": "5 mg daily",
+      "titration": "Fixed",
+      "reducedStart": "Alternate days in severe renal or liver disease",
+      "avoid": "Hypersensitivity",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Dry mouth",
+      "monitor": "Symptoms",
+      "notes": "Non-sedating",
+      "source": "Draft - verify"
+    },
     "desmopressin": {
       "name": "desmopressin",
       "brand": "DDAVP, Octostim",
@@ -4072,6 +5081,36 @@
       "sideEffects": "Hyponatremia, seizures",
       "monitor": "Na, urine output",
       "notes": "Route doses differ greatly",
+      "source": "Draft - verify"
+    },
+    "desogestrel ethinyl estradiol": {
+      "name": "desogestrel ethinyl estradiol",
+      "brand": "Marvelon",
+      "aliases": [
+        "Marvelon"
+      ],
+      "indication": "Contraception",
+      "start": "1 tablet daily",
+      "titration": "Fixed",
+      "reducedStart": "Avoid in liver disease",
+      "avoid": "VTE, stroke, migraine with aura",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "VTE, nausea",
+      "monitor": "BP, VTE signs",
+      "notes": "Consider holding if VTE risk",
+      "source": "Draft - verify"
+    },
+    "desonide": {
+      "name": "desonide",
+      "indication": "Mild dermatitis",
+      "start": "Apply BID",
+      "titration": "Short course",
+      "reducedStart": "No adjustment",
+      "avoid": "Skin infection",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Irritation",
+      "monitor": "Skin",
+      "notes": "Low potency",
       "source": "Draft - verify"
     },
     "desvenlafaxine": {
@@ -4176,6 +5215,19 @@
       "notes": "Controlled drug; hold with arrhythmia or psychosis",
       "source": "Draft - verify"
     },
+    "dextromethorphan": {
+      "name": "dextromethorphan",
+      "indication": "Cough",
+      "start": "10-20 mg q4h PRN",
+      "titration": "Max 120 mg daily",
+      "reducedStart": "Caution in liver disease",
+      "avoid": "MAOI, serotonergic drugs caution",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Dizziness, serotonin syndrome",
+      "monitor": "Mental status",
+      "notes": "Check interactions",
+      "source": "Draft - verify"
+    },
     "dextrose": {
       "name": "dextrose",
       "brand": "D50W",
@@ -4272,6 +5324,70 @@
       "sideEffects": "Dry mouth, confusion, constipation",
       "monitor": "Cognition, bowels",
       "notes": "Anticholinergic; avoid in delirium",
+      "source": "Draft - verify"
+    },
+    "dienogest": {
+      "name": "dienogest",
+      "brand": "Visanne",
+      "aliases": [
+        "Visanne"
+      ],
+      "indication": "Endometriosis",
+      "start": "2 mg daily",
+      "titration": "Fixed",
+      "reducedStart": "Avoid in severe liver disease",
+      "avoid": "VTE, liver disease",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Bleeding changes, mood",
+      "monitor": "Mood",
+      "notes": "Not reliable contraception",
+      "source": "Draft - verify"
+    },
+    "diethylpropion": {
+      "name": "diethylpropion",
+      "brand": "Tenuate",
+      "aliases": [
+        "Tenuate"
+      ],
+      "indication": "Weight management",
+      "start": "25 mg TID",
+      "titration": "Short term",
+      "reducedStart": "Caution in renal disease",
+      "avoid": "CV disease, HTN, MAOI",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Insomnia, tachycardia",
+      "monitor": "BP, HR",
+      "notes": "Hold in hospital",
+      "source": "Draft - verify"
+    },
+    "difluprednate": {
+      "name": "difluprednate",
+      "brand": "Durezol",
+      "aliases": [
+        "Durezol"
+      ],
+      "indication": "Eye inflammation",
+      "start": "1 drop BID-QID",
+      "titration": "Taper",
+      "reducedStart": "No adjustment",
+      "avoid": "Viral or fungal eye infection",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Raised IOP",
+      "monitor": "IOP",
+      "notes": "Potent",
+      "source": "Draft - verify"
+    },
+    "digestive enzymes": {
+      "name": "digestive enzymes",
+      "indication": "Digestive supplement",
+      "start": "Per home dose with meals",
+      "titration": "None",
+      "reducedStart": "No adjustment",
+      "avoid": "Pork allergy caution",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "GI upset",
+      "monitor": "Stool",
+      "notes": "Not a substitute for pancrelipase",
       "source": "Draft - verify"
     },
     "digoxin": {
@@ -4393,6 +5509,23 @@
       "notes": "Not a substitute for epinephrine",
       "source": "Draft - verify"
     },
+    "diphenoxylate atropine": {
+      "name": "diphenoxylate-atropine",
+      "brand": "Lomotil",
+      "aliases": [
+        "Lomotil"
+      ],
+      "indication": "Diarrhea",
+      "start": "2 tablets then after loose stools",
+      "titration": "Max 8 tablets daily",
+      "reducedStart": "Avoid in older",
+      "avoid": "C. difficile, bacterial colitis, ileus",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Sedation, anticholinergic",
+      "monitor": "Bowels, abdomen",
+      "notes": "Exclude infection first",
+      "source": "Draft - verify"
+    },
     "dipyridamole": {
       "name": "dipyridamole",
       "brand": "Persantine",
@@ -4483,6 +5616,19 @@
       "notes": "Little evidence; deprescribe",
       "source": "Draft - verify"
     },
+    "docusate senna": {
+      "name": "docusate-senna",
+      "indication": "Constipation",
+      "start": "1-2 tablets at bedtime",
+      "titration": "Max 4 BID",
+      "reducedStart": "No adjustment",
+      "avoid": "Bowel obstruction",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Cramps",
+      "monitor": "Bowels",
+      "notes": "Docusate adds little",
+      "source": "Draft - verify"
+    },
     "dofetilide": {
       "name": "dofetilide",
       "brand": "Tikosyn",
@@ -4534,6 +5680,23 @@
       "notes": "Separate from cations",
       "source": "Draft - verify"
     },
+    "dolutegravir rilpivirine": {
+      "name": "dolutegravir-rilpivirine",
+      "brand": "Juluca",
+      "aliases": [
+        "Juluca"
+      ],
+      "indication": "HIV",
+      "start": "1 tablet daily with a meal",
+      "titration": "Fixed",
+      "reducedStart": "No adjustment if CrCl >30",
+      "avoid": "PPIs, dofetilide, strong inducers",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Headache, mood",
+      "monitor": "Mood",
+      "notes": "Separate from cations",
+      "source": "Draft - verify"
+    },
     "domperidone": {
       "name": "domperidone",
       "brand": "Motilium",
@@ -4566,6 +5729,23 @@
       "sideEffects": "Nausea, diarrhea, bradycardia",
       "monitor": "HR, falls",
       "notes": "Hold if syncope",
+      "source": "Draft - verify"
+    },
+    "donepezil rdt": {
+      "name": "donepezil rdt",
+      "brand": "Aricept RDT",
+      "aliases": [
+        "Aricept RDT"
+      ],
+      "indication": "Alzheimer dementia",
+      "start": "5 mg daily",
+      "titration": "10 mg after 4-6 weeks",
+      "reducedStart": "No adjustment",
+      "avoid": "Bradycardia, heart block, active ulcer",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Diarrhea, syncope, bradycardia",
+      "monitor": "HR, weight",
+      "notes": "Same as donepezil tablets",
       "source": "Draft - verify"
     },
     "dopamine": {
@@ -4613,6 +5793,23 @@
       "sideEffects": "Hoarseness",
       "monitor": "Sputum",
       "notes": "Do not mix in nebulizer",
+      "source": "Draft - verify"
+    },
+    "dorzolamide": {
+      "name": "dorzolamide",
+      "brand": "Trusopt",
+      "aliases": [
+        "Trusopt"
+      ],
+      "indication": "Glaucoma",
+      "start": "1 drop TID",
+      "titration": "Fixed",
+      "reducedStart": "Avoid if CrCl <30",
+      "avoid": "Sulfonamide hypersensitivity caution",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Stinging, bitter taste",
+      "monitor": "IOP",
+      "notes": "Continue home drops",
       "source": "Draft - verify"
     },
     "dorzolamide timolol": {
@@ -4740,6 +5937,41 @@
       "sideEffects": "Liver injury, HF worsening, SCr rise",
       "monitor": "ECG, LFTs",
       "notes": "Raises dabigatran and digoxin levels",
+      "source": "Draft - verify"
+    },
+    "drospirenone": {
+      "name": "drospirenone",
+      "brand": "Slynd",
+      "aliases": [
+        "Slynd"
+      ],
+      "indication": "Contraception",
+      "start": "4 mg daily",
+      "titration": "Fixed",
+      "reducedStart": "Avoid if renal impairment",
+      "avoid": "High K, adrenal insufficiency",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Irregular bleeding, high K",
+      "monitor": "K",
+      "notes": "Progestin only",
+      "source": "Draft - verify"
+    },
+    "drospirenone ethinyl estradiol": {
+      "name": "drospirenone-ethinyl estradiol",
+      "brand": "Yaz, Yasmin",
+      "aliases": [
+        "Yaz",
+        "Yasmin"
+      ],
+      "indication": "Contraception",
+      "start": "1 tablet daily",
+      "titration": "Fixed",
+      "reducedStart": "Avoid in renal or adrenal disease",
+      "avoid": "VTE, high K, migraine with aura",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "VTE, high K",
+      "monitor": "K, BP",
+      "notes": "Check K with ACE, ARB or spironolactone",
       "source": "Draft - verify"
     },
     "dulaglutide": {
@@ -4876,6 +6108,40 @@
       "sideEffects": "Bleeding, anemia",
       "monitor": "CBC, SCr",
       "notes": "Less reliable in AF with very high CrCl",
+      "source": "Draft - verify"
+    },
+    "efavirenz": {
+      "name": "efavirenz",
+      "brand": "Sustiva",
+      "aliases": [
+        "Sustiva"
+      ],
+      "indication": "HIV",
+      "start": "600 mg at bedtime empty stomach",
+      "titration": "Fixed",
+      "reducedStart": "Caution in liver disease",
+      "avoid": "Severe liver disease, psychiatric history caution",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Vivid dreams, mood, rash, QT",
+      "monitor": "Mood, LFTs",
+      "notes": "Many interactions",
+      "source": "Draft - verify"
+    },
+    "elagolix": {
+      "name": "elagolix",
+      "brand": "Orilissa",
+      "aliases": [
+        "Orilissa"
+      ],
+      "indication": "Endometriosis pain",
+      "start": "150 mg daily or 200 mg BID",
+      "titration": "Time limited",
+      "reducedStart": "Avoid in severe liver disease",
+      "avoid": "Pregnancy, osteoporosis",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Hot flashes, bone loss",
+      "monitor": "Bone health",
+      "notes": "CYP interactions",
       "source": "Draft - verify"
     },
     "eletriptan": {
@@ -5474,6 +6740,36 @@
       "notes": "Hold oral estrogen if VTE or immobile",
       "source": "Draft - verify"
     },
+    "estrone": {
+      "name": "estrone",
+      "indication": "Menopause symptoms",
+      "start": "Per home dose",
+      "titration": "Lowest dose",
+      "reducedStart": "Avoid in liver disease",
+      "avoid": "VTE, breast cancer, stroke",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "VTE",
+      "monitor": "VTE signs",
+      "notes": "Hold with VTE or immobility",
+      "source": "Draft - verify"
+    },
+    "estropipate": {
+      "name": "estropipate",
+      "brand": "Ogen",
+      "aliases": [
+        "Ogen"
+      ],
+      "indication": "Menopause symptoms",
+      "start": "0.625-1.25 mg daily",
+      "titration": "Lowest dose",
+      "reducedStart": "Avoid in liver disease",
+      "avoid": "VTE, breast cancer, stroke",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "VTE",
+      "monitor": "VTE signs",
+      "notes": "Hold with VTE or immobility",
+      "source": "Draft - verify"
+    },
     "eszopiclone": {
       "name": "eszopiclone",
       "brand": "Lunesta",
@@ -5545,6 +6841,58 @@
       "notes": "Stop with visual change",
       "source": "Draft - verify"
     },
+    "ethinyl estradiol etonogestrel": {
+      "name": "ethinyl estradiol-etonogestrel",
+      "brand": "NuvaRing",
+      "aliases": [
+        "NuvaRing"
+      ],
+      "indication": "Contraception",
+      "start": "1 ring for 3 weeks",
+      "titration": "Fixed",
+      "reducedStart": "Avoid in liver disease",
+      "avoid": "VTE, stroke, migraine with aura",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "VTE",
+      "monitor": "VTE signs",
+      "notes": "Ask about ring; often missed on history",
+      "source": "Draft - verify"
+    },
+    "ethinyl estradiol levonorgestrel": {
+      "name": "ethinyl estradiol-levonorgestrel",
+      "brand": "Alesse, Min-Ovral",
+      "aliases": [
+        "Alesse",
+        "Min-Ovral"
+      ],
+      "indication": "Contraception",
+      "start": "1 tablet daily",
+      "titration": "Fixed",
+      "reducedStart": "Avoid in liver disease",
+      "avoid": "VTE, stroke, migraine with aura, smoker over 35",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "VTE, nausea",
+      "monitor": "BP, VTE signs",
+      "notes": "Consider holding if immobile or VTE risk",
+      "source": "Draft - verify"
+    },
+    "ethinyl estradiol norelgestromin": {
+      "name": "ethinyl estradiol-norelgestromin",
+      "brand": "Evra",
+      "aliases": [
+        "Evra"
+      ],
+      "indication": "Contraception",
+      "start": "Patch weekly x3",
+      "titration": "Fixed",
+      "reducedStart": "Avoid in liver disease",
+      "avoid": "VTE, stroke, migraine with aura",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "VTE, skin reaction",
+      "monitor": "VTE signs",
+      "notes": "Higher estrogen exposure",
+      "source": "Draft - verify"
+    },
     "ethionamide": {
       "name": "ethionamide",
       "brand": "Trecator",
@@ -5560,6 +6908,23 @@
       "sideEffects": "GI upset, hepatitis, hypothyroid, neuropathy",
       "monitor": "LFTs, TSH, glucose",
       "notes": "Give pyridoxine",
+      "source": "Draft - verify"
+    },
+    "ethopropazine": {
+      "name": "ethopropazine",
+      "brand": "Parsitan",
+      "aliases": [
+        "Parsitan"
+      ],
+      "indication": "Parkinsonism, EPS",
+      "start": "50 mg daily-BID",
+      "titration": "To 100-400 mg",
+      "reducedStart": "Avoid in older",
+      "avoid": "Glaucoma, retention",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Anticholinergic, confusion",
+      "monitor": "Cognition",
+      "notes": "Taper",
       "source": "Draft - verify"
     },
     "ethosuximide": {
@@ -5837,6 +7202,23 @@
       "notes": "Do not crush; grapefruit interaction",
       "source": "Draft - verify"
     },
+    "fenfluramine": {
+      "name": "fenfluramine",
+      "brand": "Fintepla",
+      "aliases": [
+        "Fintepla"
+      ],
+      "indication": "Dravet and Lennox-Gastaut syndromes",
+      "start": "0.1 mg/kg BID",
+      "titration": "By response",
+      "reducedStart": "Lower in renal or liver disease",
+      "avoid": "MAOI, PAH, valvular disease",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Appetite loss, sedation",
+      "monitor": "Echo, weight",
+      "notes": "Restricted program",
+      "source": "Draft - verify"
+    },
     "fenofibrate micronized": {
       "name": "fenofibrate micronized",
       "brand": "Lipidil",
@@ -5954,6 +7336,40 @@
       "sideEffects": "Dry mouth, constipation",
       "monitor": "Voiding, cognition",
       "notes": "Do not crush",
+      "source": "Draft - verify"
+    },
+    "fexofenadine": {
+      "name": "fexofenadine",
+      "brand": "Allegra",
+      "aliases": [
+        "Allegra"
+      ],
+      "indication": "Allergy",
+      "start": "60 mg BID or 120 mg daily",
+      "titration": "Fixed",
+      "reducedStart": "60 mg daily if CrCl low",
+      "avoid": "Hypersensitivity",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Headache",
+      "monitor": "Symptoms",
+      "notes": "Avoid juice around dose",
+      "source": "Draft - verify"
+    },
+    "fibrin sealant": {
+      "name": "fibrin sealant",
+      "brand": "Tisseel",
+      "aliases": [
+        "Tisseel"
+      ],
+      "indication": "Surgical hemostasis",
+      "start": "Topical by surgeon",
+      "titration": "Procedure",
+      "reducedStart": "No adjustment",
+      "avoid": "Intravascular injection",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Allergy, embolism if injected",
+      "monitor": "Vitals",
+      "notes": "Procedure use",
       "source": "Draft - verify"
     },
     "fidaxomicin": {
@@ -6153,6 +7569,41 @@
       "notes": "Rarely appropriate",
       "source": "Draft - verify"
     },
+    "fluocinonide": {
+      "name": "fluocinonide",
+      "brand": "Lidemol, Tiamol",
+      "aliases": [
+        "Lidemol",
+        "Tiamol"
+      ],
+      "indication": "Dermatoses",
+      "start": "Apply BID",
+      "titration": "Max 2 weeks",
+      "reducedStart": "No adjustment",
+      "avoid": "Face, skin infection",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Atrophy",
+      "monitor": "Skin",
+      "notes": "High potency",
+      "source": "Draft - verify"
+    },
+    "fluorometholone": {
+      "name": "fluorometholone",
+      "brand": "FML",
+      "aliases": [
+        "FML"
+      ],
+      "indication": "Eye inflammation",
+      "start": "1 drop BID-QID",
+      "titration": "Taper",
+      "reducedStart": "No adjustment",
+      "avoid": "Viral or fungal eye infection",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Raised IOP",
+      "monitor": "IOP",
+      "notes": "Taper per eye specialist",
+      "source": "Draft - verify"
+    },
     "fluorouracil": {
       "name": "fluorouracil",
       "indication": "GI, breast, head and neck cancer",
@@ -6233,6 +7684,19 @@
       "sideEffects": "Hangover, falls, delirium",
       "monitor": "Cognition, falls",
       "notes": "Very long half-life; taper if long term",
+      "source": "Draft - verify"
+    },
+    "flurbiprofen": {
+      "name": "flurbiprofen",
+      "indication": "Pain; eye drops for surgery",
+      "start": "50-100 mg BID-TID",
+      "titration": "Lowest dose",
+      "reducedStart": "Avoid if CrCl <30",
+      "avoid": "Ulcer, CKD, HF",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "GI bleed, AKI",
+      "monitor": "SCr",
+      "notes": "Confirm oral or eye",
       "source": "Draft - verify"
     },
     "flutamide": {
@@ -6631,6 +8095,23 @@
       "notes": "Cytotoxic handling",
       "source": "Draft - verify"
     },
+    "gatifloxacin ophth": {
+      "name": "gatifloxacin ophth",
+      "brand": "Zymar",
+      "aliases": [
+        "Zymar"
+      ],
+      "indication": "Eye infection",
+      "start": "1 drop q2h then QID",
+      "titration": "About 7 days",
+      "reducedStart": "No adjustment",
+      "avoid": "Quinolone allergy",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Irritation",
+      "monitor": "Eye",
+      "notes": "Short course",
+      "source": "Draft - verify"
+    },
     "gefitinib": {
       "name": "gefitinib",
       "indication": "EGFR mutated lung cancer",
@@ -6818,6 +8299,19 @@
       "notes": "Give carbohydrate once awake",
       "source": "Draft - verify"
     },
+    "glucosamine sulfate": {
+      "name": "glucosamine sulfate",
+      "indication": "Osteoarthritis supplement",
+      "start": "500 mg TID",
+      "titration": "None",
+      "reducedStart": "No adjustment",
+      "avoid": "Shellfish allergy caution",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "GI upset",
+      "monitor": "None",
+      "notes": "Can hold in hospital",
+      "source": "Draft - verify"
+    },
     "glyburide": {
       "name": "glyburide",
       "brand": "Diabeta",
@@ -6862,6 +8356,24 @@
       "notes": "Less delirium than scopolamine",
       "source": "Draft - verify"
     },
+    "glycopyrronium bromide": {
+      "name": "glycopyrronium bromide",
+      "brand": "Seebri, Cuvposa",
+      "aliases": [
+        "Seebri",
+        "Cuvposa"
+      ],
+      "indication": "COPD (inhaled), secretions (oral or SC)",
+      "start": "COPD 50 mcg inhaled daily; secretions 0.2-0.4 mg SC q4-6h PRN",
+      "titration": "By response",
+      "reducedStart": "Reduce systemic dose in CKD",
+      "avoid": "Glaucoma, retention",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Dry mouth, retention",
+      "monitor": "Voiding",
+      "notes": "Confirm route",
+      "source": "Draft - verify"
+    },
     "golimumab": {
       "name": "golimumab",
       "brand": "Simponi",
@@ -6894,6 +8406,19 @@
       "sideEffects": "Hot flashes, flare, bone loss",
       "monitor": "Glucose, bone health",
       "notes": "Initial tumour flare can cause cord compression",
+      "source": "Draft - verify"
+    },
+    "guaifenesin": {
+      "name": "guaifenesin",
+      "indication": "Productive cough",
+      "start": "200-400 mg q4h PRN",
+      "titration": "Max 2400 mg daily",
+      "reducedStart": "No adjustment",
+      "avoid": "Hypersensitivity",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Nausea",
+      "monitor": "Symptoms",
+      "notes": "Limited benefit",
       "source": "Draft - verify"
     },
     "guanfacine": {
@@ -6930,6 +8455,23 @@
       "notes": "Record last dose",
       "source": "Draft - verify"
     },
+    "haemophilus b conjugate": {
+      "name": "haemophilus b conjugate",
+      "brand": "Act-HIB",
+      "aliases": [
+        "Act-HIB"
+      ],
+      "indication": "Hib vaccine, asplenia",
+      "start": "0.5 mL IM",
+      "titration": "By schedule",
+      "reducedStart": "No adjustment",
+      "avoid": "Prior anaphylaxis",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Sore arm",
+      "monitor": "None",
+      "notes": "Asplenia indication",
+      "source": "Draft - verify"
+    },
     "haloperidol": {
       "name": "haloperidol",
       "brand": "Haldol",
@@ -6964,6 +8506,23 @@
       "notes": "IM only; not for acute agitation",
       "source": "Draft - verify"
     },
+    "heme iron polypeptide": {
+      "name": "heme iron polypeptide",
+      "brand": "Proferrin",
+      "aliases": [
+        "Proferrin"
+      ],
+      "indication": "Iron deficiency",
+      "start": "1 tablet daily-BID",
+      "titration": "None",
+      "reducedStart": "No adjustment",
+      "avoid": "Iron overload",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "GI upset less than iron salts",
+      "monitor": "Hb, ferritin",
+      "notes": "Home supply",
+      "source": "Draft - verify"
+    },
     "heparin": {
       "name": "heparin",
       "indication": "VTE prophylaxis; therapeutic anticoagulation",
@@ -6975,6 +8534,59 @@
       "sideEffects": "Bleeding, HIT, hyperkalemia",
       "monitor": "Platelets; anti-Xa/aPTT",
       "notes": "Preferred with severe AKI or if rapid offset needed",
+      "source": "Draft - verify"
+    },
+    "hepatitis a": {
+      "name": "hepatitis a",
+      "brand": "Havrix, Vaqta",
+      "aliases": [
+        "Havrix",
+        "Vaqta"
+      ],
+      "indication": "Hepatitis A vaccine",
+      "start": "IM, second dose in 6-12 months",
+      "titration": "Two doses",
+      "reducedStart": "No adjustment",
+      "avoid": "Prior anaphylaxis",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Sore arm",
+      "monitor": "None",
+      "notes": "Record lot",
+      "source": "Draft - verify"
+    },
+    "hepatitis b": {
+      "name": "hepatitis b",
+      "brand": "Engerix-B, Recombivax",
+      "aliases": [
+        "Engerix-B",
+        "Recombivax"
+      ],
+      "indication": "Hepatitis B vaccine",
+      "start": "IM by schedule",
+      "titration": "Higher dose in dialysis",
+      "reducedStart": "Dialysis formulation",
+      "avoid": "Yeast allergy, prior anaphylaxis",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Sore arm",
+      "monitor": "Anti-HBs",
+      "notes": "Check serology and history",
+      "source": "Draft - verify"
+    },
+    "hyaluronidase": {
+      "name": "hyaluronidase",
+      "brand": "Hylenex",
+      "aliases": [
+        "Hylenex"
+      ],
+      "indication": "Hypodermoclysis, extravasation",
+      "start": "150 units SC",
+      "titration": "Once per site",
+      "reducedStart": "No adjustment",
+      "avoid": "Infected area",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Local reaction",
+      "monitor": "Site",
+      "notes": "Helps subcutaneous fluids",
       "source": "Draft - verify"
     },
     "hydralazine": {
@@ -7060,6 +8672,23 @@
       "sideEffects": "Hyperglycemia, delirium, infection",
       "monitor": "Glucose, BP, lytes",
       "notes": "Stress dose chronic steroid users",
+      "source": "Draft - verify"
+    },
+    "hydrocortisone valerate": {
+      "name": "hydrocortisone valerate",
+      "brand": "Hydroval",
+      "aliases": [
+        "Hydroval"
+      ],
+      "indication": "Dermatitis",
+      "start": "Apply BID",
+      "titration": "By response",
+      "reducedStart": "No adjustment",
+      "avoid": "Skin infection",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Atrophy",
+      "monitor": "Skin",
+      "notes": "Mild to moderate potency",
       "source": "Draft - verify"
     },
     "hydromorphone": {
@@ -7180,6 +8809,19 @@
       "sideEffects": "Delirium, sedation, retention",
       "monitor": "Mental status",
       "notes": "Differs from butylbromide",
+      "source": "Draft - verify"
+    },
+    "hypromellose": {
+      "name": "hypromellose",
+      "indication": "Dry eyes",
+      "start": "1-2 drops PRN",
+      "titration": "By symptoms",
+      "reducedStart": "No adjustment",
+      "avoid": "Hypersensitivity",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Blurred vision",
+      "monitor": "Symptoms",
+      "notes": "Continue home product",
       "source": "Draft - verify"
     },
     "ibrutinib": {
@@ -7328,6 +8970,23 @@
       "notes": "Confirm with oncology before holding",
       "source": "Draft - verify"
     },
+    "imiglucerase": {
+      "name": "imiglucerase",
+      "brand": "Cerezyme",
+      "aliases": [
+        "Cerezyme"
+      ],
+      "indication": "Gaucher disease",
+      "start": "Weight-based IV q2 weeks",
+      "titration": "By response",
+      "reducedStart": "No adjustment",
+      "avoid": "Severe prior reaction",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Infusion reaction",
+      "monitor": "CBC",
+      "notes": "Specialist",
+      "source": "Draft - verify"
+    },
     "imipenem cilastatin": {
       "name": "imipenem-cilastatin",
       "brand": "Primaxin",
@@ -7362,6 +9021,24 @@
       "notes": "Rarely first line",
       "source": "Draft - verify"
     },
+    "imiquimod": {
+      "name": "imiquimod",
+      "brand": "Aldara, Zyclara",
+      "aliases": [
+        "Aldara",
+        "Zyclara"
+      ],
+      "indication": "Warts, actinic keratosis",
+      "start": "Apply per schedule",
+      "titration": "Weeks",
+      "reducedStart": "No adjustment",
+      "avoid": "Autoimmune flare caution",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Skin reaction, flu-like symptoms",
+      "monitor": "Skin",
+      "notes": "Home course usually paused",
+      "source": "Draft - verify"
+    },
     "indacaterol glycopyrronium": {
       "name": "indacaterol-glycopyrronium",
       "brand": "Ultibro",
@@ -7377,6 +9054,23 @@
       "sideEffects": "Cough, retention",
       "monitor": "Symptoms",
       "notes": "Capsule for inhaler, not swallowing",
+      "source": "Draft - verify"
+    },
+    "indacaterol mometasone": {
+      "name": "indacaterol-mometasone",
+      "brand": "Atectura",
+      "aliases": [
+        "Atectura"
+      ],
+      "indication": "Asthma",
+      "start": "1 capsule inhaled daily",
+      "titration": "Fixed strengths",
+      "reducedStart": "No adjustment",
+      "avoid": "Acute bronchospasm",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Thrush, tachycardia",
+      "monitor": "Symptoms",
+      "notes": "Capsule inhaled, not swallowed",
       "source": "Draft - verify"
     },
     "indapamide": {
@@ -7430,6 +9124,19 @@
       "sideEffects": "Infusion reaction, infection",
       "monitor": "Vitals during infusion",
       "notes": "Specialist to order",
+      "source": "Draft - verify"
+    },
+    "influenza": {
+      "name": "influenza",
+      "indication": "Influenza vaccine",
+      "start": "0.5 mL IM",
+      "titration": "Yearly",
+      "reducedStart": "No adjustment",
+      "avoid": "Prior anaphylaxis to vaccine",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Sore arm, fever",
+      "monitor": "Vitals",
+      "notes": "Check current season history",
       "source": "Draft - verify"
     },
     "inotuzumab ozogamicin": {
@@ -7706,6 +9413,23 @@
       "notes": "Atropine for early, loperamide for late diarrhea",
       "source": "Draft - verify"
     },
+    "iron polysaccharide complex": {
+      "name": "iron polysaccharide complex",
+      "brand": "FeraMAX",
+      "aliases": [
+        "FeraMAX"
+      ],
+      "indication": "Iron deficiency",
+      "start": "150 mg daily",
+      "titration": "Alternate days reasonable",
+      "reducedStart": "No adjustment",
+      "avoid": "Iron overload",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Constipation, dark stool",
+      "monitor": "Hb, ferritin",
+      "notes": "Separate from levothyroxine and quinolones",
+      "source": "Draft - verify"
+    },
     "iron sucrose": {
       "name": "iron sucrose",
       "brand": "Venofer",
@@ -7830,6 +9554,24 @@
       "notes": "Do not crush ER tablets",
       "source": "Draft - verify"
     },
+    "isotretinoin": {
+      "name": "isotretinoin",
+      "brand": "Accutane, Epuris",
+      "aliases": [
+        "Accutane",
+        "Epuris"
+      ],
+      "indication": "Severe acne",
+      "start": "0.5-1 mg/kg daily",
+      "titration": "By response",
+      "reducedStart": "Lower in liver or renal disease",
+      "avoid": "Pregnancy, tetracyclines",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Teratogenic, lipids, mood",
+      "monitor": "Lipids, LFTs, mood",
+      "notes": "Pregnancy prevention program",
+      "source": "Draft - verify"
+    },
     "itraconazole": {
       "name": "itraconazole",
       "brand": "Sporanox",
@@ -7924,6 +9666,36 @@
       "notes": "Follow local policy",
       "source": "Draft - verify"
     },
+    "ketoconazole": {
+      "name": "ketoconazole",
+      "brand": "Nizoral",
+      "aliases": [
+        "Nizoral"
+      ],
+      "indication": "Fungal skin infection, dandruff",
+      "start": "Apply daily",
+      "titration": "2-4 weeks",
+      "reducedStart": "No adjustment for topical",
+      "avoid": "Oral form: liver disease, many drugs",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Irritation; oral hepatotoxicity",
+      "monitor": "Skin",
+      "notes": "Confirm topical versus oral",
+      "source": "Draft - verify"
+    },
+    "ketoprofen": {
+      "name": "ketoprofen",
+      "indication": "Pain, arthritis",
+      "start": "50 mg TID",
+      "titration": "Max 300 mg daily",
+      "reducedStart": "Reduce in CKD or older",
+      "avoid": "Ulcer, CKD, HF",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "GI bleed, AKI",
+      "monitor": "SCr",
+      "notes": "Short term preferred",
+      "source": "Draft - verify"
+    },
     "ketorolac": {
       "name": "ketorolac",
       "brand": "Toradol",
@@ -7939,6 +9711,23 @@
       "sideEffects": "GI bleeding, AKI",
       "monitor": "SCr",
       "notes": "Higher doses add little analgesia",
+      "source": "Draft - verify"
+    },
+    "ketotifen": {
+      "name": "ketotifen",
+      "brand": "Zaditor",
+      "aliases": [
+        "Zaditor"
+      ],
+      "indication": "Allergic conjunctivitis",
+      "start": "1 drop BID",
+      "titration": "Fixed",
+      "reducedStart": "No adjustment",
+      "avoid": "Hypersensitivity",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Stinging",
+      "monitor": "Symptoms",
+      "notes": "Remove contacts",
       "source": "Draft - verify"
     },
     "labetalol": {
@@ -7973,6 +9762,49 @@
       "sideEffects": "Dizziness, PR prolongation",
       "monitor": "ECG, HR",
       "notes": "IV = PO dose",
+      "source": "Draft - verify"
+    },
+    "lactase enzyme": {
+      "name": "lactase enzyme",
+      "brand": "Lactaid",
+      "aliases": [
+        "Lactaid"
+      ],
+      "indication": "Lactose intolerance",
+      "start": "1-3 tablets with dairy",
+      "titration": "PRN",
+      "reducedStart": "No adjustment",
+      "avoid": "None significant",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Rare",
+      "monitor": "Symptoms",
+      "notes": "Take with first bite",
+      "source": "Draft - verify"
+    },
+    "lactobacillus reuteri": {
+      "name": "lactobacillus reuteri",
+      "indication": "Probiotic",
+      "start": "Per product",
+      "titration": "Short course",
+      "reducedStart": "No adjustment",
+      "avoid": "Severe immunosuppression",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Bloating",
+      "monitor": "Fever",
+      "notes": "Home supply",
+      "source": "Draft - verify"
+    },
+    "lactobacillus rhamnosus": {
+      "name": "lactobacillus rhamnosus",
+      "indication": "Probiotic",
+      "start": "1 capsule daily-BID",
+      "titration": "Short course",
+      "reducedStart": "No adjustment",
+      "avoid": "Severe immunosuppression, central line, critical illness",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Bloating; rare bacteremia",
+      "monitor": "Fever",
+      "notes": "Separate from antibiotics",
       "source": "Draft - verify"
     },
     "lactulose": {
@@ -8105,6 +9937,23 @@
       "notes": "Empty stomach",
       "source": "Draft - verify"
     },
+    "laronidase": {
+      "name": "laronidase",
+      "brand": "Aldurazyme",
+      "aliases": [
+        "Aldurazyme"
+      ],
+      "indication": "MPS I",
+      "start": "0.58 mg/kg IV weekly",
+      "titration": "Fixed",
+      "reducedStart": "No adjustment",
+      "avoid": "Severe prior reaction",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Infusion reaction",
+      "monitor": "Vitals",
+      "notes": "Specialist",
+      "source": "Draft - verify"
+    },
     "larotrectinib": {
       "name": "larotrectinib",
       "indication": "NTRK fusion tumours",
@@ -8133,6 +9982,40 @@
       "sideEffects": "Iris darkening, lash growth, redness",
       "monitor": "Intraocular pressure as outpatient",
       "notes": "Continue home drops in hospital",
+      "source": "Draft - verify"
+    },
+    "latanoprost timolol": {
+      "name": "latanoprost-timolol",
+      "brand": "Xalacom",
+      "aliases": [
+        "Xalacom"
+      ],
+      "indication": "Glaucoma",
+      "start": "1 drop daily",
+      "titration": "Fixed",
+      "reducedStart": "No adjustment",
+      "avoid": "Asthma, heart block",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Redness, bradycardia",
+      "monitor": "HR",
+      "notes": "Contains a beta blocker",
+      "source": "Draft - verify"
+    },
+    "latanoprostene bunod": {
+      "name": "latanoprostene bunod",
+      "brand": "Vyzulta",
+      "aliases": [
+        "Vyzulta"
+      ],
+      "indication": "Glaucoma",
+      "start": "1 drop at bedtime",
+      "titration": "Once daily",
+      "reducedStart": "No adjustment",
+      "avoid": "Active eye inflammation caution",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Redness",
+      "monitor": "IOP",
+      "notes": "Continue home drops",
       "source": "Draft - verify"
     },
     "ledipasvir sofosbuvir": {
@@ -8307,6 +10190,23 @@
       "notes": "Poison centre for valproate toxicity",
       "source": "Draft - verify"
     },
+    "levodopa benserazide": {
+      "name": "levodopa-benserazide",
+      "brand": "Prolopa",
+      "aliases": [
+        "Prolopa"
+      ],
+      "indication": "Parkinson disease",
+      "start": "Continue verified home dose and times",
+      "titration": "By motor response",
+      "reducedStart": "Caution in renal or liver disease",
+      "avoid": "MAOI, narrow-angle glaucoma",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Orthostasis, hallucinations",
+      "monitor": "BP, motor function",
+      "notes": "Never miss doses; risk of NMS-like syndrome",
+      "source": "Draft - verify"
+    },
     "levodopa carbidopa": {
       "name": "levodopa-carbidopa",
       "brand": "Sinemet",
@@ -8358,6 +10258,24 @@
       "notes": "Do not stop abruptly",
       "source": "Draft - verify"
     },
+    "levonorgestrel": {
+      "name": "levonorgestrel",
+      "brand": "Plan B, Mirena",
+      "aliases": [
+        "Plan B",
+        "Mirena"
+      ],
+      "indication": "Emergency contraception, IUD",
+      "start": "1.5 mg once (emergency)",
+      "titration": "Single dose",
+      "reducedStart": "No major adjustment",
+      "avoid": "Pregnancy (IUD)",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Nausea, bleeding",
+      "monitor": "Pregnancy test",
+      "notes": "Enzyme inducers reduce effect",
+      "source": "Draft - verify"
+    },
     "levothyroxine": {
       "name": "levothyroxine",
       "brand": "Synthroid, Eltroxin",
@@ -8375,6 +10293,19 @@
       "sideEffects": "Tachycardia, AF, angina",
       "monitor": "TSH after 6 wk",
       "notes": "Separate from calcium, iron, feeds",
+      "source": "Draft - verify"
+    },
+    "lido": {
+      "name": "lido",
+      "indication": "Topical lidocaine products",
+      "start": "Per product",
+      "titration": "PRN",
+      "reducedStart": "Lower in liver disease",
+      "avoid": "Amide allergy",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Numbness, systemic toxicity if excess",
+      "monitor": "Neuro",
+      "notes": "Count all lidocaine sources",
       "source": "Draft - verify"
     },
     "lidocaine": {
@@ -8681,6 +10612,23 @@
       "notes": "Mild uricosuric",
       "source": "Draft - verify"
     },
+    "loteprednol": {
+      "name": "loteprednol",
+      "brand": "Lotemax",
+      "aliases": [
+        "Lotemax"
+      ],
+      "indication": "Eye inflammation",
+      "start": "1 drop QID",
+      "titration": "Taper",
+      "reducedStart": "No adjustment",
+      "avoid": "Viral or fungal eye infection",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Raised IOP",
+      "monitor": "IOP",
+      "notes": "Short course",
+      "source": "Draft - verify"
+    },
     "lovastatin": {
       "name": "lovastatin",
       "brand": "Mevacor",
@@ -8749,6 +10697,58 @@
       "notes": "Do not interrupt; involve PAH team",
       "source": "Draft - verify"
     },
+    "magnesium citrate": {
+      "name": "magnesium citrate",
+      "indication": "Constipation, bowel preparation",
+      "start": "150-300 mL once",
+      "titration": "Single dose",
+      "reducedStart": "Avoid if CrCl <30",
+      "avoid": "Renal failure, obstruction, HF caution",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Dehydration, high Mg",
+      "monitor": "Lytes, volume",
+      "notes": "Avoid repeated use",
+      "source": "Draft - verify"
+    },
+    "magnesium glucoheptonate": {
+      "name": "magnesium glucoheptonate",
+      "indication": "Low magnesium",
+      "start": "15-30 mL daily-TID",
+      "titration": "By level",
+      "reducedStart": "Reduce in CKD",
+      "avoid": "Severe renal failure",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Diarrhea",
+      "monitor": "Mg, SCr",
+      "notes": "Liquid option for tubes",
+      "source": "Draft - verify"
+    },
+    "magnesium gluconate": {
+      "name": "magnesium gluconate",
+      "indication": "Low magnesium",
+      "start": "500-1000 mg BID-TID",
+      "titration": "By level",
+      "reducedStart": "Reduce in CKD",
+      "avoid": "Severe renal failure",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Diarrhea",
+      "monitor": "Mg, SCr",
+      "notes": "Check elemental amount",
+      "source": "Draft - verify"
+    },
+    "magnesium glycinate": {
+      "name": "magnesium glycinate",
+      "indication": "Magnesium supplement",
+      "start": "Per home dose",
+      "titration": "None",
+      "reducedStart": "Reduce in CKD",
+      "avoid": "Severe renal failure",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Less diarrhea than oxide",
+      "monitor": "Mg",
+      "notes": "Non-formulary supplements vary in content",
+      "source": "Draft - verify"
+    },
     "magnesium hydroxide": {
       "name": "magnesium hydroxide",
       "brand": "Milk of Magnesia",
@@ -8764,6 +10764,19 @@
       "sideEffects": "Hypermagnesemia, diarrhea",
       "monitor": "Mg if CKD",
       "notes": "Avoid in CKD",
+      "source": "Draft - verify"
+    },
+    "magnesium oxide": {
+      "name": "magnesium oxide",
+      "indication": "Low magnesium, constipation",
+      "start": "420 mg daily-BID",
+      "titration": "By level and bowels",
+      "reducedStart": "Avoid or reduce if CrCl <30",
+      "avoid": "Severe renal failure, bowel obstruction",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Diarrhea, high Mg",
+      "monitor": "Mg, SCr",
+      "notes": "Poorly absorbed; diarrhea limits dose",
       "source": "Draft - verify"
     },
     "magnesium sulfate": {
@@ -8794,6 +10807,23 @@
       "sideEffects": "AKI, lyte shifts, volume overload",
       "monitor": "Osmolality, Na, SCr, urine output",
       "notes": "Use a filter; check for crystals",
+      "source": "Draft - verify"
+    },
+    "maraviroc": {
+      "name": "maraviroc",
+      "brand": "Celsentri",
+      "aliases": [
+        "Celsentri"
+      ],
+      "indication": "HIV (CCR5 tropic)",
+      "start": "150-600 mg BID by interactions",
+      "titration": "Fixed",
+      "reducedStart": "Reduce or avoid in renal impairment with inhibitors",
+      "avoid": "Severe renal disease with CYP3A modifiers",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Liver injury, orthostasis",
+      "monitor": "LFTs, BP",
+      "notes": "Dose depends on other drugs",
       "source": "Draft - verify"
     },
     "maribavir": {
@@ -8882,6 +10912,23 @@
       "notes": "Check depot timing",
       "source": "Draft - verify"
     },
+    "mefenamic acid": {
+      "name": "mefenamic acid",
+      "brand": "Ponstan",
+      "aliases": [
+        "Ponstan"
+      ],
+      "indication": "Dysmenorrhea, pain",
+      "start": "500 mg then 250 mg q6h",
+      "titration": "Max 7 days",
+      "reducedStart": "Avoid in CKD",
+      "avoid": "Ulcer, CKD, HF",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "GI upset, AKI, diarrhea",
+      "monitor": "SCr",
+      "notes": "Short term only",
+      "source": "Draft - verify"
+    },
     "megestrol": {
       "name": "megestrol",
       "brand": "Megace",
@@ -8957,6 +11004,42 @@
       "sideEffects": "Dizziness, confusion, headache",
       "monitor": "Mental status",
       "notes": "Continue home dose",
+      "source": "Draft - verify"
+    },
+    "meningococal group b": {
+      "name": "meningococal group b",
+      "brand": "Bexsero, Trumenba",
+      "aliases": [
+        "Bexsero",
+        "Trumenba"
+      ],
+      "indication": "Meningococcal B vaccine",
+      "start": "0.5 mL IM",
+      "titration": "Series by product",
+      "reducedStart": "No adjustment",
+      "avoid": "Prior anaphylaxis",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Fever, sore arm",
+      "monitor": "Temp",
+      "notes": "Asplenia and complement inhibitor patients",
+      "source": "Draft - verify"
+    },
+    "meningococcal group acyw": {
+      "name": "meningococcal group acyw",
+      "brand": "Menactra, Nimenrix",
+      "aliases": [
+        "Menactra",
+        "Nimenrix"
+      ],
+      "indication": "Meningococcal ACYW vaccine",
+      "start": "0.5 mL IM",
+      "titration": "Booster by risk",
+      "reducedStart": "No adjustment",
+      "avoid": "Prior anaphylaxis",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Sore arm, fever",
+      "monitor": "None",
+      "notes": "Asplenia and complement inhibitor patients",
       "source": "Draft - verify"
     },
     "meperidine": {
@@ -9075,6 +11158,19 @@
       "notes": "Often held in acute illness",
       "source": "Draft - verify"
     },
+    "methacholine": {
+      "name": "methacholine",
+      "indication": "Bronchial challenge test",
+      "start": "Per lab protocol",
+      "titration": "Test only",
+      "reducedStart": "No adjustment",
+      "avoid": "Severe airflow obstruction, recent MI or stroke",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Bronchospasm",
+      "monitor": "FEV1",
+      "notes": "Diagnostic only",
+      "source": "Draft - verify"
+    },
     "methadone": {
       "name": "methadone",
       "brand": "Metadol",
@@ -9124,6 +11220,23 @@
       "sideEffects": "Sedation, dizziness",
       "monitor": "Sedation",
       "notes": "Limited evidence",
+      "source": "Draft - verify"
+    },
+    "methocarbamol acetaminophen": {
+      "name": "methocarbamol-acetaminophen",
+      "brand": "Robaxacet",
+      "aliases": [
+        "Robaxacet"
+      ],
+      "indication": "Muscle pain",
+      "start": "1-2 tablets q6h PRN",
+      "titration": "Short term",
+      "reducedStart": "Caution in liver disease",
+      "avoid": "Liver disease",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Drowsiness",
+      "monitor": "Acetaminophen total",
+      "notes": "Count all acetaminophen",
       "source": "Draft - verify"
     },
     "methohexital": {
@@ -9192,6 +11305,19 @@
       "sideEffects": "Dizziness, renal toxicity",
       "monitor": "Sedation, SCr",
       "notes": "Self-administered; limit total dose",
+      "source": "Draft - verify"
+    },
+    "methylcellulose": {
+      "name": "methylcellulose",
+      "indication": "Constipation",
+      "start": "1 scoop daily-TID",
+      "titration": "By response",
+      "reducedStart": "Caution with fluid restriction",
+      "avoid": "Obstruction",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Bloating",
+      "monitor": "Bowels",
+      "notes": "Give with water",
       "source": "Draft - verify"
     },
     "methyldopa": {
@@ -9349,6 +11475,23 @@
       "notes": "Raises warfarin effect",
       "source": "Draft - verify"
     },
+    "metyrapone": {
+      "name": "metyrapone",
+      "brand": "Metopirone",
+      "aliases": [
+        "Metopirone"
+      ],
+      "indication": "Cushing syndrome, adrenal testing",
+      "start": "250 mg BID-TID",
+      "titration": "By cortisol",
+      "reducedStart": "Caution in liver disease",
+      "avoid": "Adrenal insufficiency",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Hypotension, low K",
+      "monitor": "Cortisol, K, BP",
+      "notes": "Endocrinology",
+      "source": "Draft - verify"
+    },
     "mexiletine": {
       "name": "mexiletine",
       "indication": "Ventricular arrhythmia",
@@ -9377,6 +11520,24 @@
       "sideEffects": "Raised LFTs, infusion reaction",
       "monitor": "LFTs",
       "notes": "Poor urine and CNS levels",
+      "source": "Draft - verify"
+    },
+    "miconazole": {
+      "name": "miconazole",
+      "brand": "Monistat, Micatin",
+      "aliases": [
+        "Monistat",
+        "Micatin"
+      ],
+      "indication": "Fungal infection",
+      "start": "Apply BID",
+      "titration": "2-4 weeks",
+      "reducedStart": "No adjustment",
+      "avoid": "Hypersensitivity",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Irritation",
+      "monitor": "INR if on warfarin",
+      "notes": "Even topical or vaginal use can raise INR",
       "source": "Draft - verify"
     },
     "midazolam": {
@@ -9441,6 +11602,19 @@
       "sideEffects": "Arrhythmia, hypotension",
       "monitor": "Telemetry, BP, K, Mg",
       "notes": "Usually no bolus",
+      "source": "Draft - verify"
+    },
+    "mineral oil": {
+      "name": "mineral oil",
+      "indication": "Fecal impaction",
+      "start": "Enema once",
+      "titration": "Avoid oral use",
+      "reducedStart": "No adjustment",
+      "avoid": "Swallowing problems (aspiration pneumonia)",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Leakage",
+      "monitor": "Bowels",
+      "notes": "Do not give by mouth in frail patients",
       "source": "Draft - verify"
     },
     "minocycline": {
@@ -9623,6 +11797,24 @@
       "notes": "JAK inhibitor; taper rather than stop",
       "source": "Draft - verify"
     },
+    "mometasone": {
+      "name": "mometasone",
+      "brand": "Elocom, Nasonex",
+      "aliases": [
+        "Elocom",
+        "Nasonex"
+      ],
+      "indication": "Dermatitis, rhinitis",
+      "start": "Apply daily or 2 sprays each nostril daily",
+      "titration": "By response",
+      "reducedStart": "No adjustment",
+      "avoid": "Untreated infection",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Atrophy, nosebleed",
+      "monitor": "Symptoms",
+      "notes": "Confirm route",
+      "source": "Draft - verify"
+    },
     "mometasone formoterol": {
       "name": "mometasone-formoterol",
       "brand": "Zenhale",
@@ -9692,6 +11884,32 @@
       "sideEffects": "QT, delirium, dysglycemia",
       "monitor": "QTc",
       "notes": "Also covers anaerobes partly",
+      "source": "Draft - verify"
+    },
+    "multivitamin": {
+      "name": "multivitamin",
+      "indication": "Nutritional supplement",
+      "start": "1 tablet daily",
+      "titration": "None",
+      "reducedStart": "Use renal formula in dialysis",
+      "avoid": "Iron overload for iron forms",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Constipation, nausea",
+      "monitor": "Intake",
+      "notes": "Low priority; reduce pill burden",
+      "source": "Draft - verify"
+    },
+    "multivitamin with minerals": {
+      "name": "multivitamin with minerals",
+      "indication": "Nutritional support, refeeding",
+      "start": "1 tablet daily",
+      "titration": "None",
+      "reducedStart": "Use renal formula in dialysis",
+      "avoid": "Iron overload",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "GI upset",
+      "monitor": "Intake",
+      "notes": "Separate from levothyroxine and quinolones",
       "source": "Draft - verify"
     },
     "mupirocin": {
@@ -9898,6 +12116,23 @@
       "notes": "New neuro deficit: consider PML",
       "source": "Draft - verify"
     },
+    "natamycin": {
+      "name": "natamycin",
+      "brand": "Natacyn",
+      "aliases": [
+        "Natacyn"
+      ],
+      "indication": "Fungal keratitis",
+      "start": "1 drop q1-2h",
+      "titration": "Taper by response",
+      "reducedStart": "No adjustment",
+      "avoid": "Hypersensitivity",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Irritation",
+      "monitor": "Eye",
+      "notes": "Special access",
+      "source": "Draft - verify"
+    },
     "nebivolol": {
       "name": "nebivolol",
       "brand": "Bystolic",
@@ -9926,6 +12161,67 @@
       "sideEffects": "Bradycardia, secretions, cramps",
       "monitor": "Continuous HR",
       "notes": "Monitored setting",
+      "source": "Draft - verify"
+    },
+    "nepafenac": {
+      "name": "nepafenac",
+      "brand": "Nevanac, Ilevro",
+      "aliases": [
+        "Nevanac",
+        "Ilevro"
+      ],
+      "indication": "Eye surgery pain",
+      "start": "1 drop daily-TID",
+      "titration": "Short course",
+      "reducedStart": "No adjustment",
+      "avoid": "NSAID sensitivity",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Corneal injury",
+      "monitor": "Eye",
+      "notes": "Follow surgeon schedule",
+      "source": "Draft - verify"
+    },
+    "nevirapine": {
+      "name": "nevirapine",
+      "brand": "Viramune",
+      "aliases": [
+        "Viramune"
+      ],
+      "indication": "HIV",
+      "start": "200 mg daily x14 days then BID",
+      "titration": "After lead-in",
+      "reducedStart": "Avoid in moderate liver disease",
+      "avoid": "Liver disease, rifampin",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Severe rash, hepatotoxicity",
+      "monitor": "LFTs, skin",
+      "notes": "Restart lead-in after a long gap",
+      "source": "Draft - verify"
+    },
+    "niacin": {
+      "name": "niacin",
+      "indication": "Deficiency, dyslipidemia (rarely)",
+      "start": "Per home dose",
+      "titration": "Slow increase",
+      "reducedStart": "Avoid in liver disease",
+      "avoid": "Active liver disease, ulcer, gout caution",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Flushing, liver injury, high glucose",
+      "monitor": "LFTs, glucose",
+      "notes": "Can usually hold in hospital",
+      "source": "Draft - verify"
+    },
+    "niacinamide": {
+      "name": "niacinamide",
+      "indication": "Niacin deficiency, skin cancer prevention",
+      "start": "500 mg daily-BID",
+      "titration": "None",
+      "reducedStart": "Caution in liver or kidney disease",
+      "avoid": "Severe liver disease",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "GI upset",
+      "monitor": "LFTs if long term",
+      "notes": "Does not cause flushing like niacin",
       "source": "Draft - verify"
     },
     "nicardipine": {
@@ -10073,6 +12369,36 @@
       "notes": "Check interactions every time",
       "source": "Draft - verify"
     },
+    "nirsevimab": {
+      "name": "nirsevimab",
+      "brand": "Beyfortus",
+      "aliases": [
+        "Beyfortus"
+      ],
+      "indication": "RSV prevention in infants",
+      "start": "50 or 100 mg IM by weight",
+      "titration": "Once a season",
+      "reducedStart": "No adjustment",
+      "avoid": "Prior anaphylaxis",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Injection reaction",
+      "monitor": "Vitals",
+      "notes": "Antibody, not a vaccine",
+      "source": "Draft - verify"
+    },
+    "nitazoxanide": {
+      "name": "nitazoxanide",
+      "indication": "Giardia, cryptosporidium",
+      "start": "500 mg BID x3 days with food",
+      "titration": "Longer if immunocompromised",
+      "reducedStart": "Caution in renal or liver disease",
+      "avoid": "Hypersensitivity",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "GI upset, yellow urine",
+      "monitor": "Stool",
+      "notes": "Special access",
+      "source": "Draft - verify"
+    },
     "nitrazepam": {
       "name": "nitrazepam",
       "brand": "Mogadon",
@@ -10174,6 +12500,23 @@
       "notes": "Chest symptoms need urgent workup",
       "source": "Draft - verify"
     },
+    "nizatidine": {
+      "name": "nizatidine",
+      "brand": "Axid",
+      "aliases": [
+        "Axid"
+      ],
+      "indication": "GERD, ulcer",
+      "start": "150 mg BID",
+      "titration": "Short term",
+      "reducedStart": "150 mg daily if CrCl 20-50",
+      "avoid": "H2 blocker allergy",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Confusion in older",
+      "monitor": "Cognition",
+      "notes": "Renally cleared",
+      "source": "Draft - verify"
+    },
     "norepinephrine": {
       "name": "norepinephrine",
       "brand": "Levophed",
@@ -10190,6 +12533,23 @@
       "sideEffects": "Ischemia, extravasation, arrhythmia",
       "monitor": "Arterial BP, limbs",
       "notes": "ICU; peripheral only briefly per protocol",
+      "source": "Draft - verify"
+    },
+    "norethindrone": {
+      "name": "norethindrone",
+      "brand": "Micronor",
+      "aliases": [
+        "Micronor"
+      ],
+      "indication": "Contraception, bleeding",
+      "start": "0.35 mg daily same time",
+      "titration": "Fixed",
+      "reducedStart": "Avoid in liver disease",
+      "avoid": "Breast cancer, liver tumour",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Irregular bleeding",
+      "monitor": "Pregnancy status",
+      "notes": "Missed by 3 h needs backup",
       "source": "Draft - verify"
     },
     "norfloxacin": {
@@ -10286,6 +12646,23 @@
       "notes": "Start before endoscopy if varices suspected",
       "source": "Draft - verify"
     },
+    "ofloxacin": {
+      "name": "ofloxacin",
+      "brand": "Ocuflox",
+      "aliases": [
+        "Ocuflox"
+      ],
+      "indication": "Eye or ear infection",
+      "start": "1-2 drops QID",
+      "titration": "5-7 days",
+      "reducedStart": "No adjustment",
+      "avoid": "Quinolone allergy",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Irritation",
+      "monitor": "Symptoms",
+      "notes": "Confirm site",
+      "source": "Draft - verify"
+    },
     "olanzapine": {
       "name": "olanzapine",
       "brand": "Zyprexa, Zydis",
@@ -10335,6 +12712,24 @@
       "notes": "Consider if unexplained chronic diarrhea",
       "source": "Draft - verify"
     },
+    "olopatadine": {
+      "name": "olopatadine",
+      "brand": "Patanol, Pataday",
+      "aliases": [
+        "Patanol",
+        "Pataday"
+      ],
+      "indication": "Allergic conjunctivitis",
+      "start": "1 drop daily-BID",
+      "titration": "Fixed",
+      "reducedStart": "No adjustment",
+      "avoid": "Hypersensitivity",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Stinging",
+      "monitor": "Symptoms",
+      "notes": "Remove contacts",
+      "source": "Draft - verify"
+    },
     "omalizumab": {
       "name": "omalizumab",
       "brand": "Xolair",
@@ -10350,6 +12745,19 @@
       "sideEffects": "Anaphylaxis, injection reaction",
       "monitor": "Allergy signs",
       "notes": "Record last dose",
+      "source": "Draft - verify"
+    },
+    "omega": {
+      "name": "omega",
+      "indication": "Supplement, hypertriglyceridemia",
+      "start": "Per home dose",
+      "titration": "None",
+      "reducedStart": "No adjustment",
+      "avoid": "Fish allergy caution",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Fishy taste, bleeding",
+      "monitor": "Lipids",
+      "notes": "Can hold in hospital",
       "source": "Draft - verify"
     },
     "omeprazole": {
@@ -10401,6 +12809,40 @@
       "sideEffects": "Constipation, headache, QT",
       "monitor": "QTc",
       "notes": "Serotonergic",
+      "source": "Draft - verify"
+    },
+    "orlistat": {
+      "name": "orlistat",
+      "brand": "Xenical",
+      "aliases": [
+        "Xenical"
+      ],
+      "indication": "Weight management",
+      "start": "120 mg TID with meals",
+      "titration": "Fixed",
+      "reducedStart": "Caution with kidney stones",
+      "avoid": "Cholestasis, malabsorption",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Oily stool",
+      "monitor": "Stool, INR",
+      "notes": "Affects cyclosporine and levothyroxine absorption",
+      "source": "Draft - verify"
+    },
+    "orphenadrine": {
+      "name": "orphenadrine",
+      "brand": "Norflex",
+      "aliases": [
+        "Norflex"
+      ],
+      "indication": "Muscle spasm",
+      "start": "100 mg BID",
+      "titration": "Short term",
+      "reducedStart": "Avoid in older",
+      "avoid": "Glaucoma, retention, myasthenia",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Anticholinergic, sedation",
+      "monitor": "Cognition",
+      "notes": "Usually hold in hospital",
       "source": "Draft - verify"
     },
     "oseltamivir": {
@@ -10534,6 +12976,24 @@
       "sideEffects": "Sedation, constipation",
       "monitor": "RR, sedation, bowels",
       "notes": "Add a bowel regimen. Count all acetaminophen (max 4 g/day; 3 g if frail or liver disease)",
+      "source": "Draft - verify"
+    },
+    "oxymetazoline": {
+      "name": "oxymetazoline",
+      "brand": "Dristan, Drixoral",
+      "aliases": [
+        "Dristan",
+        "Drixoral"
+      ],
+      "indication": "Nasal congestion, epistaxis",
+      "start": "2 sprays BID",
+      "titration": "Max 3 days",
+      "reducedStart": "No adjustment",
+      "avoid": "Severe HTN caution",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Rebound congestion, BP",
+      "monitor": "BP",
+      "notes": "Short term only",
       "source": "Draft - verify"
     },
     "oxytocin": {
@@ -10777,6 +13237,40 @@
       "sideEffects": "Thrombosis, pancreatitis, liver injury, hyperglycemia",
       "monitor": "Fibrinogen, LFTs, glucose, lipase",
       "notes": "Ask about recent dose with new clot or abdominal pain",
+      "source": "Draft - verify"
+    },
+    "peginterferon alfa a": {
+      "name": "peginterferon alfa a",
+      "brand": "Pegasys",
+      "aliases": [
+        "Pegasys"
+      ],
+      "indication": "Hepatitis B, myeloproliferative disease",
+      "start": "180 mcg SC weekly",
+      "titration": "Reduce for toxicity",
+      "reducedStart": "135 mcg in dialysis",
+      "avoid": "Decompensated cirrhosis, autoimmune disease, severe depression",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Flu-like illness, cytopenias, mood",
+      "monitor": "CBC, TSH, mood",
+      "notes": "Specialist",
+      "source": "Draft - verify"
+    },
+    "pegvisomant": {
+      "name": "pegvisomant",
+      "brand": "Somavert",
+      "aliases": [
+        "Somavert"
+      ],
+      "indication": "Acromegaly",
+      "start": "40 mg SC load then 10 mg daily",
+      "titration": "By IGF-1",
+      "reducedStart": "Caution in liver disease",
+      "avoid": "Hypersensitivity",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Liver injury",
+      "monitor": "LFTs, IGF-1",
+      "notes": "Specialist",
       "source": "Draft - verify"
     },
     "pembrolizumab": {
@@ -11199,6 +13693,41 @@
       "notes": "Add PCC for life-threatening bleeding",
       "source": "Draft - verify"
     },
+    "pilocarpine": {
+      "name": "pilocarpine",
+      "brand": "Salagen, Isopto Carpine",
+      "aliases": [
+        "Salagen",
+        "Isopto Carpine"
+      ],
+      "indication": "Glaucoma (drops), dry mouth (oral)",
+      "start": "Oral 5 mg TID-QID; eye 1 drop QID",
+      "titration": "By response",
+      "reducedStart": "Lower in liver disease",
+      "avoid": "Uncontrolled asthma, iritis",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Sweating, blurred vision",
+      "monitor": "HR, symptoms",
+      "notes": "Confirm route",
+      "source": "Draft - verify"
+    },
+    "pimecrolimus": {
+      "name": "pimecrolimus",
+      "brand": "Elidel",
+      "aliases": [
+        "Elidel"
+      ],
+      "indication": "Eczema",
+      "start": "Apply BID",
+      "titration": "PRN",
+      "reducedStart": "No adjustment",
+      "avoid": "Skin infection, immunosuppression caution",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Burning",
+      "monitor": "Skin",
+      "notes": "Non-steroid",
+      "source": "Draft - verify"
+    },
     "pimozide": {
       "name": "pimozide",
       "brand": "Orap",
@@ -11303,6 +13832,19 @@
       "notes": "Retitrate after >14 d gap",
       "source": "Draft - verify"
     },
+    "piroxicam": {
+      "name": "piroxicam",
+      "indication": "Arthritis",
+      "start": "10-20 mg daily",
+      "titration": "Lowest dose",
+      "reducedStart": "Avoid in CKD and older",
+      "avoid": "Ulcer, CKD, HF",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "GI bleed, AKI",
+      "monitor": "SCr, Hb",
+      "notes": "Long half-life; high GI risk",
+      "source": "Draft - verify"
+    },
     "pirtobrutinib": {
       "name": "pirtobrutinib",
       "indication": "Mantle cell lymphoma, CLL",
@@ -11333,6 +13875,19 @@
       "notes": "Hold for diarrhea",
       "source": "Draft - verify"
     },
+    "pneumococcal": {
+      "name": "pneumococcal",
+      "indication": "Pneumococcal vaccine",
+      "start": "0.5 mL IM",
+      "titration": "By age and risk schedule",
+      "reducedStart": "No adjustment",
+      "avoid": "Prior anaphylaxis",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Sore arm, fever",
+      "monitor": "Vitals",
+      "notes": "Check history before giving",
+      "source": "Draft - verify"
+    },
     "polatuzumab vedotin": {
       "name": "polatuzumab vedotin",
       "indication": "Large B-cell lymphoma",
@@ -11344,6 +13899,19 @@
       "sideEffects": "Cytopenias, neuropathy, infection",
       "monitor": "CBC, neuro exam",
       "notes": "PJP and zoster prophylaxis",
+      "source": "Draft - verify"
+    },
+    "polycarbophil": {
+      "name": "polycarbophil",
+      "indication": "Constipation, diarrhea",
+      "start": "625 mg-1.25 g daily-QID",
+      "titration": "By response",
+      "reducedStart": "Caution with hypercalcemia",
+      "avoid": "Obstruction",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Bloating",
+      "monitor": "Bowels, Ca",
+      "notes": "Contains calcium",
       "source": "Draft - verify"
     },
     "polyethylene glycol": {
@@ -11364,6 +13932,41 @@
       "sideEffects": "Bloating, diarrhea",
       "monitor": "Stools",
       "notes": "First line with opioids",
+      "source": "Draft - verify"
+    },
+    "polyethylene glycol w lytes btl": {
+      "name": "polyethylene glycol w lytes btl",
+      "brand": "GoLYTELY, PegLyte",
+      "aliases": [
+        "GoLYTELY",
+        "PegLyte"
+      ],
+      "indication": "Bowel preparation",
+      "start": "Up to 4 L by protocol",
+      "titration": "Fixed",
+      "reducedStart": "No adjustment",
+      "avoid": "Obstruction, perforation, aspiration risk",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Bloating, nausea",
+      "monitor": "Lytes, abdomen",
+      "notes": "Watch aspiration with NG delivery",
+      "source": "Draft - verify"
+    },
+    "polymyxin b trimethoprim ophth": {
+      "name": "polymyxin b-trimethoprim ophth",
+      "brand": "Polytrim",
+      "aliases": [
+        "Polytrim"
+      ],
+      "indication": "Conjunctivitis",
+      "start": "1 drop q3-6h",
+      "titration": "7-10 days",
+      "reducedStart": "No adjustment",
+      "avoid": "Hypersensitivity",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Irritation",
+      "monitor": "Symptoms",
+      "notes": "Short course",
       "source": "Draft - verify"
     },
     "pomalidomide": {
@@ -11392,6 +13995,23 @@
       "notes": "High vascular risk",
       "source": "Draft - verify"
     },
+    "poractant alfa": {
+      "name": "poractant alfa",
+      "brand": "Curosurf",
+      "aliases": [
+        "Curosurf"
+      ],
+      "indication": "Neonatal respiratory distress",
+      "start": "2.5 mL/kg intratracheal",
+      "titration": "Repeat 1.25 mL/kg",
+      "reducedStart": "No adjustment",
+      "avoid": "None absolute",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Transient bradycardia",
+      "monitor": "SpO2, HR",
+      "notes": "Neonatal only",
+      "source": "Draft - verify"
+    },
     "posaconazole": {
       "name": "posaconazole",
       "brand": "Posanol",
@@ -11407,6 +14027,36 @@
       "sideEffects": "Low K, HTN, hepatitis",
       "monitor": "Levels, K",
       "notes": "Tablets and suspension not interchangeable",
+      "source": "Draft - verify"
+    },
+    "potassium acetate": {
+      "name": "potassium acetate",
+      "indication": "Potassium replacement with acidosis (IV)",
+      "start": "10-20 mmol IV in fluid",
+      "titration": "By K level",
+      "reducedStart": "Reduce in AKI or CKD",
+      "avoid": "High K, alkalosis",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Arrhythmia, high K",
+      "monitor": "K, HCO3, ECG",
+      "notes": "Never IV push",
+      "source": "Draft - verify"
+    },
+    "potassium bicarbonate citrate": {
+      "name": "potassium bicarbonate-citrate",
+      "brand": "K-Lyte",
+      "aliases": [
+        "K-Lyte"
+      ],
+      "indication": "Potassium replacement",
+      "start": "25 mmol dissolved daily-BID",
+      "titration": "By K level",
+      "reducedStart": "Reduce in CKD",
+      "avoid": "High K, alkalosis",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "GI upset, high K",
+      "monitor": "K, HCO3",
+      "notes": "Less suitable for chloride-depleted alkalosis",
       "source": "Draft - verify"
     },
     "potassium chloride": {
@@ -11446,6 +14096,19 @@
       "notes": "Take with meals",
       "source": "Draft - verify"
     },
+    "potassium iodide": {
+      "name": "potassium iodide",
+      "indication": "Thyroid storm, radiation protection",
+      "start": "Thyroid storm: 5 drops SSKI q6h, 1 h after antithyroid drug",
+      "titration": "Short course",
+      "reducedStart": "Caution in renal disease",
+      "avoid": "Iodine allergy history caution",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Rash, high K, thyroid effects",
+      "monitor": "TSH, K",
+      "notes": "Give antithyroid drug first in storm",
+      "source": "Draft - verify"
+    },
     "potassium phosphate": {
       "name": "potassium phosphate",
       "brand": "K-Phos",
@@ -11461,6 +14124,23 @@
       "sideEffects": "Hyperkalemia, hypocalcemia, AKI",
       "monitor": "PO4, K, Ca",
       "notes": "Order in mmol phosphate; note K content",
+      "source": "Draft - verify"
+    },
+    "povidone iodine": {
+      "name": "povidone iodine",
+      "brand": "Betadine",
+      "aliases": [
+        "Betadine"
+      ],
+      "indication": "Skin antiseptic",
+      "start": "Apply to skin",
+      "titration": "PRN",
+      "reducedStart": "Caution on large burns in renal disease",
+      "avoid": "Iodine reaction, large burns in neonates",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Irritation",
+      "monitor": "Thyroid if large",
+      "notes": "External only",
       "source": "Draft - verify"
     },
     "pralidoxime": {
@@ -11495,6 +14175,23 @@
       "sideEffects": "Hallucinations, impulse control, sleep attacks, orthostasis",
       "monitor": "BP, behaviour",
       "notes": "Do not stop abruptly",
+      "source": "Draft - verify"
+    },
+    "prasterone": {
+      "name": "prasterone",
+      "brand": "Intrarosa",
+      "aliases": [
+        "Intrarosa"
+      ],
+      "indication": "Vulvovaginal atrophy",
+      "start": "6.5 mg vaginally at bedtime",
+      "titration": "Fixed",
+      "reducedStart": "No adjustment",
+      "avoid": "Unexplained bleeding, breast cancer caution",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Discharge",
+      "monitor": "Symptoms",
+      "notes": "Can hold in hospital",
       "source": "Draft - verify"
     },
     "prasugrel": {
@@ -11563,6 +14260,23 @@
       "sideEffects": "First dose syncope",
       "monitor": "Orthostatic BP",
       "notes": "Retitrate after interruption",
+      "source": "Draft - verify"
+    },
+    "prednisolone": {
+      "name": "prednisolone",
+      "brand": "Pred Forte",
+      "aliases": [
+        "Pred Forte"
+      ],
+      "indication": "Eye inflammation (drops), systemic steroid",
+      "start": "Eye: 1 drop QID; taper",
+      "titration": "By ophthalmology",
+      "reducedStart": "No adjustment",
+      "avoid": "Viral or fungal eye infection for drops",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Raised IOP, cataract",
+      "monitor": "IOP, glucose",
+      "notes": "Confirm eye versus oral",
       "source": "Draft - verify"
     },
     "prednisone": {
@@ -11728,6 +14442,23 @@
       "notes": "Pair with AV nodal blocker",
       "source": "Draft - verify"
     },
+    "proparacaine": {
+      "name": "proparacaine",
+      "brand": "Alcaine",
+      "aliases": [
+        "Alcaine"
+      ],
+      "indication": "Eye anesthesia",
+      "start": "1-2 drops",
+      "titration": "Single use",
+      "reducedStart": "No adjustment",
+      "avoid": "Ester allergy",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Stinging",
+      "monitor": "Eye",
+      "notes": "Never send home",
+      "source": "Draft - verify"
+    },
     "propofol": {
       "name": "propofol",
       "brand": "Diprivan",
@@ -11806,11 +14537,29 @@
       "notes": "Stop if no response in 4 wk",
       "source": "Draft - verify"
     },
+    "pseudoephedrine": {
+      "name": "pseudoephedrine",
+      "brand": "Sudafed",
+      "aliases": [
+        "Sudafed"
+      ],
+      "indication": "Nasal congestion",
+      "start": "30-60 mg q6h PRN",
+      "titration": "Short term",
+      "reducedStart": "Reduce in CKD",
+      "avoid": "Uncontrolled HTN, CAD, MAOI, retention",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "HTN, tachycardia, insomnia",
+      "monitor": "BP, HR",
+      "notes": "Avoid in older with CV disease",
+      "source": "Draft - verify"
+    },
     "psyllium": {
       "name": "psyllium",
       "brand": "Metamucil",
       "aliases": [
-        "Metamucil"
+        "Metamucil",
+        "psyllium hydrophilic"
       ],
       "indication": "Constipation, stool bulking",
       "start": "1 dose daily with water",
@@ -11821,6 +14570,40 @@
       "sideEffects": "Bloating, obstruction",
       "monitor": "Stools",
       "notes": "Needs adequate fluid",
+      "source": "Draft - verify"
+    },
+    "purgative pico salax or purg odan": {
+      "name": "purgative pico-salax or purg-odan",
+      "brand": "Pico-Salax",
+      "aliases": [
+        "Pico-Salax"
+      ],
+      "indication": "Bowel preparation",
+      "start": "1 sachet for 2 doses per protocol",
+      "titration": "Fixed",
+      "reducedStart": "Avoid if CrCl <30",
+      "avoid": "HF, renal failure, obstruction",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Low Na, high Mg, dehydration",
+      "monitor": "Lytes, volume",
+      "notes": "Give clear fluids; review diuretics",
+      "source": "Draft - verify"
+    },
+    "pyrantel": {
+      "name": "pyrantel",
+      "brand": "Combantrin",
+      "aliases": [
+        "Combantrin"
+      ],
+      "indication": "Pinworm",
+      "start": "11 mg/kg once (max 1 g)",
+      "titration": "Repeat in 2 weeks",
+      "reducedStart": "Caution in liver disease",
+      "avoid": "Hypersensitivity",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "GI upset",
+      "monitor": "Symptoms",
+      "notes": "Treat household",
       "source": "Draft - verify"
     },
     "pyrazinamide": {
@@ -11855,6 +14638,19 @@
       "sideEffects": "Cramps, diarrhea, secretions, bradycardia",
       "monitor": "FVC in myasthenia",
       "notes": "Keep home timing",
+      "source": "Draft - verify"
+    },
+    "pyridoxine": {
+      "name": "pyridoxine",
+      "indication": "B6 deficiency, isoniazid prophylaxis, isoniazid overdose",
+      "start": "25-50 mg daily",
+      "titration": "Overdose: gram for gram with isoniazid",
+      "reducedStart": "No adjustment",
+      "avoid": "None significant",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Neuropathy with high dose",
+      "monitor": "Neuro",
+      "notes": "Give with isoniazid",
       "source": "Draft - verify"
     },
     "pyrimethamine": {
@@ -11936,6 +14732,24 @@
       "sideEffects": "C. difficile, low Mg",
       "monitor": "Mg",
       "notes": "Do not crush",
+      "source": "Draft - verify"
+    },
+    "rabies ig": {
+      "name": "rabies ig",
+      "brand": "HyperRAB, Imogam",
+      "aliases": [
+        "HyperRAB",
+        "Imogam"
+      ],
+      "indication": "Rabies post-exposure",
+      "start": "20 IU/kg once, infiltrate wound",
+      "titration": "Single dose",
+      "reducedStart": "No adjustment",
+      "avoid": "Previously immunized persons",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Pain, fever",
+      "monitor": "Wound",
+      "notes": "Give with rabies vaccine at a different site",
       "source": "Draft - verify"
     },
     "raloxifene": {
@@ -12030,6 +14844,19 @@
       "sideEffects": "HTN, proteinuria, bleeding, clots",
       "monitor": "BP, urine protein",
       "notes": "Hold around surgery",
+      "source": "Draft - verify"
+    },
+    "ranitidine": {
+      "name": "ranitidine",
+      "indication": "GERD, ulcer",
+      "start": "150 mg BID",
+      "titration": "Short term",
+      "reducedStart": "150 mg daily if CrCl <50",
+      "avoid": "Market recalls; confirm supply",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Confusion, cytopenia rare",
+      "monitor": "Cognition",
+      "notes": "Famotidine usually substituted",
       "source": "Draft - verify"
     },
     "ranolazine": {
@@ -12164,6 +14991,19 @@
       "notes": "Skip if meal skipped",
       "source": "Draft - verify"
     },
+    "ribavirin": {
+      "name": "ribavirin",
+      "indication": "Hepatitis C, some viral infections",
+      "start": "Weight-based BID",
+      "titration": "By Hb",
+      "reducedStart": "Reduce or avoid if CrCl <50",
+      "avoid": "Pregnancy, hemoglobinopathy, severe heart disease",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Hemolytic anemia",
+      "monitor": "CBC",
+      "notes": "Teratogenic",
+      "source": "Draft - verify"
+    },
     "ribociclib": {
       "name": "ribociclib",
       "brand": "Kisqali",
@@ -12179,6 +15019,19 @@
       "sideEffects": "QT, neutropenia, liver injury, ILD",
       "monitor": "ECG, CBC, LFTs",
       "notes": "Hold with infection",
+      "source": "Draft - verify"
+    },
+    "riboflavin": {
+      "name": "riboflavin",
+      "indication": "B2 deficiency, migraine prevention",
+      "start": "Migraine 400 mg daily",
+      "titration": "None",
+      "reducedStart": "No adjustment",
+      "avoid": "None significant",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Yellow urine",
+      "monitor": "None",
+      "notes": "Benefit takes months",
       "source": "Draft - verify"
     },
     "rifabutin": {
@@ -12589,6 +15442,23 @@
       "notes": "Do not stop abruptly",
       "source": "Draft - verify"
     },
+    "rupatadine": {
+      "name": "rupatadine",
+      "brand": "Rupall",
+      "aliases": [
+        "Rupall"
+      ],
+      "indication": "Allergy, urticaria",
+      "start": "10 mg daily",
+      "titration": "Fixed",
+      "reducedStart": "Avoid in renal or liver disease",
+      "avoid": "Strong CYP3A4 inhibitors, QT",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Drowsiness",
+      "monitor": "Symptoms",
+      "notes": "Interaction check",
+      "source": "Draft - verify"
+    },
     "ruxolitinib": {
       "name": "ruxolitinib",
       "brand": "Jakavi",
@@ -12604,6 +15474,23 @@
       "sideEffects": "Cytopenias, infection, zoster",
       "monitor": "CBC, infection",
       "notes": "Abrupt stop can cause rebound symptoms; taper",
+      "source": "Draft - verify"
+    },
+    "saccharomyces boulardii lyo": {
+      "name": "saccharomyces boulardii lyo",
+      "brand": "Florastor",
+      "aliases": [
+        "Florastor"
+      ],
+      "indication": "Probiotic",
+      "start": "250-500 mg BID",
+      "titration": "Short course",
+      "reducedStart": "No adjustment",
+      "avoid": "Central line, immunosuppression, critical illness",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Fungemia risk",
+      "monitor": "Fever",
+      "notes": "Do not open near central lines",
       "source": "Draft - verify"
     },
     "sacituzumab govitecan": {
@@ -12652,6 +15539,24 @@
       "sideEffects": "Tachycardia, tremor, hypokalemia, lactate",
       "monitor": "HR, SpO2, K",
       "notes": "MDI with spacer preferred",
+      "source": "Draft - verify"
+    },
+    "saliva substitute": {
+      "name": "saliva substitute",
+      "brand": "Biotene, Moi-Stir",
+      "aliases": [
+        "Biotene",
+        "Moi-Stir"
+      ],
+      "indication": "Dry mouth",
+      "start": "Spray or rinse PRN",
+      "titration": "PRN",
+      "reducedStart": "No adjustment",
+      "avoid": "None significant",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Rare",
+      "monitor": "Mouth",
+      "notes": "Good for palliative care",
       "source": "Draft - verify"
     },
     "salmeterol": {
@@ -12722,6 +15627,19 @@
       "notes": "Saxagliptin linked to HF admission",
       "source": "Draft - verify"
     },
+    "secobarbital": {
+      "name": "secobarbital",
+      "indication": "Sedation (obsolete)",
+      "start": "Verify indication",
+      "titration": "Avoid",
+      "reducedStart": "Avoid in liver disease",
+      "avoid": "Porphyria, respiratory depression",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Respiratory depression, dependence",
+      "monitor": "RR",
+      "notes": "Withdrawal risk",
+      "source": "Draft - verify"
+    },
     "selegiline": {
       "name": "selegiline",
       "indication": "Parkinson disease",
@@ -12733,6 +15651,19 @@
       "sideEffects": "Insomnia, orthostasis",
       "monitor": "BP",
       "notes": "Morning and noon dosing",
+      "source": "Draft - verify"
+    },
+    "selenium": {
+      "name": "selenium",
+      "indication": "Deficiency, parenteral nutrition",
+      "start": "Per level",
+      "titration": "Short course",
+      "reducedStart": "Caution in CKD",
+      "avoid": "Toxicity",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Nausea, hair loss",
+      "monitor": "Level",
+      "notes": "Narrow range at high doses",
       "source": "Draft - verify"
     },
     "selexipag": {
@@ -13005,6 +15936,19 @@
       "notes": "Hold around contrast or acute illness",
       "source": "Draft - verify"
     },
+    "sodium acetate": {
+      "name": "sodium acetate",
+      "indication": "Sodium and base replacement (IV)",
+      "start": "By deficit in fluid",
+      "titration": "By labs",
+      "reducedStart": "Caution in HF, renal failure",
+      "avoid": "Alkalosis, hypernatremia",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Volume overload",
+      "monitor": "Na, HCO3",
+      "notes": "Used in parenteral nutrition",
+      "source": "Draft - verify"
+    },
     "sodium bicarbonate": {
       "name": "sodium bicarbonate",
       "indication": "Metabolic acidosis; TCA toxicity",
@@ -13038,6 +15982,19 @@
       "notes": "Limit Na rise to 8 mmol/L in 24 h if high demyelination risk. High alert. IV use; nebulised saline is a different use",
       "source": "Draft - verify"
     },
+    "sodium citrate citric acid": {
+      "name": "sodium citrate-citric acid",
+      "indication": "Metabolic acidosis, pre-anesthesia antacid",
+      "start": "15-30 mL",
+      "titration": "By HCO3",
+      "reducedStart": "Caution in CKD",
+      "avoid": "Sodium restriction, severe renal failure",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Diarrhea, alkalosis",
+      "monitor": "HCO3, Na, K",
+      "notes": "Avoid with aluminum products",
+      "source": "Draft - verify"
+    },
     "sodium ferric gluconate complex": {
       "name": "sodium ferric gluconate complex",
       "brand": "Ferrlecit",
@@ -13053,6 +16010,19 @@
       "sideEffects": "Hypotension, hypersensitivity",
       "monitor": "BP, iron indices",
       "notes": "Usually avoid during active infection",
+      "source": "Draft - verify"
+    },
+    "sodium nitrite": {
+      "name": "sodium nitrite",
+      "indication": "Cyanide poisoning",
+      "start": "300 mg IV over 5-20 min",
+      "titration": "May repeat half dose",
+      "reducedStart": "Lower in anemia",
+      "avoid": "G6PD deficiency, carbon monoxide co-poisoning",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Methemoglobinemia, hypotension",
+      "monitor": "BP, methemoglobin",
+      "notes": "Poison centre",
       "source": "Draft - verify"
     },
     "sodium phenylbutyrate": {
@@ -13109,6 +16079,19 @@
       "notes": "Avoid sorbitol",
       "source": "Draft - verify"
     },
+    "sodium thiosulfate": {
+      "name": "sodium thiosulfate",
+      "indication": "Calciphylaxis, cyanide poisoning, cisplatin protection",
+      "start": "Calciphylaxis 25 g IV after dialysis; cyanide 12.5 g IV",
+      "titration": "By indication",
+      "reducedStart": "Caution in renal disease",
+      "avoid": "Hypersensitivity",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Nausea, hypotension, acidosis",
+      "monitor": "BP, HCO3, Ca",
+      "notes": "Confirm indication",
+      "source": "Draft - verify"
+    },
     "sodium zirconium cyclosilicate": {
       "name": "sodium zirconium cyclosilicate",
       "brand": "Lokelma",
@@ -13160,6 +16143,19 @@
       "notes": "Long half-life",
       "source": "Draft - verify"
     },
+    "somatropin": {
+      "name": "somatropin",
+      "indication": "Growth hormone deficiency",
+      "start": "Individualized SC daily",
+      "titration": "By IGF-1",
+      "reducedStart": "Lower in older",
+      "avoid": "Active cancer, acute critical illness",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Edema, glucose rise",
+      "monitor": "Glucose",
+      "notes": "Usually hold in critical illness",
+      "source": "Draft - verify"
+    },
     "sorafenib": {
       "name": "sorafenib",
       "indication": "Liver, renal, thyroid cancer",
@@ -13171,6 +16167,19 @@
       "sideEffects": "Hand-foot reaction, HTN, diarrhea, bleeding",
       "monitor": "BP, LFTs, TSH",
       "notes": "Hold around surgery",
+      "source": "Draft - verify"
+    },
+    "sorbitol": {
+      "name": "sorbitol",
+      "indication": "Constipation",
+      "start": "15-30 mL daily-BID",
+      "titration": "By response",
+      "reducedStart": "No adjustment",
+      "avoid": "Obstruction",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Cramps, gas, lyte loss",
+      "monitor": "Lytes, bowels",
+      "notes": "Alternative to lactulose",
       "source": "Draft - verify"
     },
     "sotalol": {
@@ -13244,6 +16253,19 @@
       "sideEffects": "Ototoxicity, nephrotoxicity",
       "monitor": "Levels, SCr, hearing",
       "notes": "Special access supply",
+      "source": "Draft - verify"
+    },
+    "stribild": {
+      "name": "stribild",
+      "indication": "HIV",
+      "start": "1 tablet daily with food",
+      "titration": "Fixed",
+      "reducedStart": "Avoid starting if CrCl <70",
+      "avoid": "Many CYP3A4 substrates",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Renal injury, GI upset",
+      "monitor": "SCr, urine",
+      "notes": "Check every new drug",
       "source": "Draft - verify"
     },
     "succinylcholine": {
@@ -13359,6 +16381,32 @@
       "sideEffects": "Cytopenias, rash, hepatitis",
       "monitor": "CBC, LFTs",
       "notes": "Supplement folate",
+      "source": "Draft - verify"
+    },
+    "sulindac": {
+      "name": "sulindac",
+      "indication": "Arthritis",
+      "start": "150-200 mg BID",
+      "titration": "Lowest dose",
+      "reducedStart": "Caution in CKD and liver disease",
+      "avoid": "Ulcer, severe CKD, HF",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "GI bleed, AKI",
+      "monitor": "SCr, LFTs",
+      "notes": "Short term preferred",
+      "source": "Draft - verify"
+    },
+    "sulpiride": {
+      "name": "sulpiride",
+      "indication": "Psychosis",
+      "start": "100-200 mg BID",
+      "titration": "To 800 mg daily",
+      "reducedStart": "Reduce in CKD",
+      "avoid": "Prolactin tumour, pheochromocytoma",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "EPS, high prolactin, QT",
+      "monitor": "ECG",
+      "notes": "Non-formulary in most places",
       "source": "Draft - verify"
     },
     "sumatriptan": {
@@ -13502,6 +16550,24 @@
       "notes": "Serotonergic caution",
       "source": "Draft - verify"
     },
+    "tdap": {
+      "name": "tdap",
+      "brand": "Adacel, Boostrix",
+      "aliases": [
+        "Adacel",
+        "Boostrix"
+      ],
+      "indication": "Tetanus, diphtheria, pertussis booster",
+      "start": "0.5 mL IM",
+      "titration": "Once per schedule",
+      "reducedStart": "No adjustment",
+      "avoid": "Prior anaphylaxis, encephalopathy after pertussis vaccine",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Sore arm, fever",
+      "monitor": "Vitals",
+      "notes": "Record lot number",
+      "source": "Draft - verify"
+    },
     "tebentafusp": {
       "name": "tebentafusp",
       "indication": "Uveal melanoma",
@@ -13526,6 +16592,40 @@
       "sideEffects": "CRS, neurotoxicity, infection, cytopenias",
       "monitor": "Temp, ICE score, CBC, IgG",
       "notes": "Call oncology for fever: possible CRS",
+      "source": "Draft - verify"
+    },
+    "tecovirimat": {
+      "name": "tecovirimat",
+      "brand": "TPOXX",
+      "aliases": [
+        "TPOXX"
+      ],
+      "indication": "Mpox, smallpox",
+      "start": "600 mg BID with fatty food x14 days",
+      "titration": "Fixed",
+      "reducedStart": "Check renal for IV",
+      "avoid": "Hypoglycemia with repaglinide",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Headache, nausea",
+      "monitor": "Glucose",
+      "notes": "Special access",
+      "source": "Draft - verify"
+    },
+    "teduglutide": {
+      "name": "teduglutide",
+      "brand": "Revestive",
+      "aliases": [
+        "Revestive"
+      ],
+      "indication": "Short bowel syndrome",
+      "start": "0.05 mg/kg SC daily",
+      "titration": "Fixed",
+      "reducedStart": "Halve if CrCl <50",
+      "avoid": "GI cancer",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Volume overload, obstruction",
+      "monitor": "Volume, lytes",
+      "notes": "Watch fluid overload as absorption rises",
       "source": "Draft - verify"
     },
     "telmisartan": {
@@ -13560,6 +16660,23 @@
       "sideEffects": "AKI, low Na",
       "monitor": "Na, K, SCr",
       "notes": "Hold in AKI",
+      "source": "Draft - verify"
+    },
+    "telotristat ethyl": {
+      "name": "telotristat ethyl",
+      "brand": "Xermelo",
+      "aliases": [
+        "Xermelo"
+      ],
+      "indication": "Carcinoid syndrome diarrhea",
+      "start": "250 mg TID with food",
+      "titration": "Fixed",
+      "reducedStart": "Lower in liver disease",
+      "avoid": "Severe constipation",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Constipation, liver tests",
+      "monitor": "LFTs, bowels",
+      "notes": "Given with somatostatin analogue",
       "source": "Draft - verify"
     },
     "temazepam": {
@@ -13679,6 +16796,23 @@
       "notes": "Can usually pause in admission",
       "source": "Draft - verify"
     },
+    "terbutaline": {
+      "name": "terbutaline",
+      "brand": "Bricanyl",
+      "aliases": [
+        "Bricanyl"
+      ],
+      "indication": "Asthma reliever",
+      "start": "1 inhalation PRN",
+      "titration": "Max 6 daily",
+      "reducedStart": "No adjustment",
+      "avoid": "Tachyarrhythmia",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Tremor, low K",
+      "monitor": "HR, K",
+      "notes": "Not for long-term labour suppression",
+      "source": "Draft - verify"
+    },
     "teriflunomide": {
       "name": "teriflunomide",
       "brand": "Aubagio",
@@ -13730,6 +16864,40 @@
       "sideEffects": "Polycythemia, edema, VTE",
       "monitor": "Hct, levels",
       "notes": "Consider holding with acute thrombosis",
+      "source": "Draft - verify"
+    },
+    "tetanus diphtheria": {
+      "name": "tetanus-diphtheria",
+      "brand": "Td Adsorbed",
+      "aliases": [
+        "Td Adsorbed"
+      ],
+      "indication": "Tetanus booster, wound care",
+      "start": "0.5 mL IM",
+      "titration": "By immunization history",
+      "reducedStart": "No adjustment",
+      "avoid": "Prior anaphylaxis",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Sore arm, fever",
+      "monitor": "Vitals",
+      "notes": "Record lot number",
+      "source": "Draft - verify"
+    },
+    "tetanus imm glob hum": {
+      "name": "tetanus imm glob hum",
+      "brand": "HyperTET",
+      "aliases": [
+        "HyperTET"
+      ],
+      "indication": "Tetanus prophylaxis or treatment",
+      "start": "250 units IM (treatment higher)",
+      "titration": "Single dose",
+      "reducedStart": "No adjustment",
+      "avoid": "IgA deficiency caution",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Pain",
+      "monitor": "Wound",
+      "notes": "Separate site from vaccine",
       "source": "Draft - verify"
     },
     "tetrabenazine": {
@@ -13855,6 +17023,23 @@
       "sideEffects": "EPS, sedation",
       "monitor": "EPS",
       "notes": "Market supply limited",
+      "source": "Draft - verify"
+    },
+    "thyrotropin alfa": {
+      "name": "thyrotropin alfa",
+      "brand": "Thyrogen",
+      "aliases": [
+        "Thyrogen"
+      ],
+      "indication": "Thyroid cancer testing and ablation",
+      "start": "0.9 mg IM daily x2",
+      "titration": "Two doses",
+      "reducedStart": "Caution in renal disease",
+      "avoid": "Hypersensitivity",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Nausea, headache",
+      "monitor": "TSH",
+      "notes": "Nuclear medicine protocol",
       "source": "Draft - verify"
     },
     "ticagrelor": {
@@ -14058,6 +17243,40 @@
       "sideEffects": "Infection, VTE, zoster",
       "monitor": "CBC, lipids",
       "notes": "Hold in serious infection",
+      "source": "Draft - verify"
+    },
+    "tofersen": {
+      "name": "tofersen",
+      "brand": "Qalsody",
+      "aliases": [
+        "Qalsody"
+      ],
+      "indication": "SOD1 ALS",
+      "start": "100 mg intrathecal per schedule",
+      "titration": "Monthly maintenance",
+      "reducedStart": "No adjustment",
+      "avoid": "Coagulopathy for lumbar puncture",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Headache, myelitis",
+      "monitor": "Neuro",
+      "notes": "Specialist",
+      "source": "Draft - verify"
+    },
+    "tolnaftate": {
+      "name": "tolnaftate",
+      "brand": "Tinactin",
+      "aliases": [
+        "Tinactin"
+      ],
+      "indication": "Tinea",
+      "start": "Apply BID",
+      "titration": "2-4 weeks",
+      "reducedStart": "No adjustment",
+      "avoid": "Hypersensitivity",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Irritation",
+      "monitor": "Skin",
+      "notes": "OTC",
       "source": "Draft - verify"
     },
     "tolterodine": {
@@ -14283,6 +17502,23 @@
       "notes": "Continue home drops",
       "source": "Draft - verify"
     },
+    "travoprost timolol": {
+      "name": "travoprost-timolol",
+      "brand": "DuoTrav",
+      "aliases": [
+        "DuoTrav"
+      ],
+      "indication": "Glaucoma",
+      "start": "1 drop daily",
+      "titration": "Fixed",
+      "reducedStart": "No adjustment",
+      "avoid": "Asthma, heart block",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Redness, bradycardia",
+      "monitor": "HR",
+      "notes": "Contains a beta blocker",
+      "source": "Draft - verify"
+    },
     "trazodone": {
       "name": "trazodone",
       "brand": "Desyrel",
@@ -14346,6 +17582,40 @@
       "sideEffects": "Site pain, headache, hypotension",
       "monitor": "BP, pump, line",
       "notes": "Do not interrupt; call PAH team",
+      "source": "Draft - verify"
+    },
+    "tretinoin": {
+      "name": "tretinoin",
+      "brand": "Retin-A",
+      "aliases": [
+        "Retin-A"
+      ],
+      "indication": "Acne; APL (oral)",
+      "start": "Topical at bedtime; oral per protocol",
+      "titration": "By indication",
+      "reducedStart": "Per protocol for oral",
+      "avoid": "Pregnancy",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Irritation; oral differentiation syndrome",
+      "monitor": "CBC, resp status for oral",
+      "notes": "Confirm topical versus oral chemotherapy",
+      "source": "Draft - verify"
+    },
+    "triamcinolone": {
+      "name": "triamcinolone",
+      "brand": "Kenalog",
+      "aliases": [
+        "Kenalog"
+      ],
+      "indication": "Dermatitis; joint or IM injection",
+      "start": "Topical BID-TID; injection by site",
+      "titration": "By response",
+      "reducedStart": "No adjustment",
+      "avoid": "Skin or joint infection",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Atrophy, glucose rise",
+      "monitor": "Glucose after injection",
+      "notes": "Confirm route",
       "source": "Draft - verify"
     },
     "triamterene": {
@@ -14469,6 +17739,23 @@
       "notes": "Can hold in hospital",
       "source": "Draft - verify"
     },
+    "trimeprazine": {
+      "name": "trimeprazine",
+      "brand": "Panectyl",
+      "aliases": [
+        "Panectyl"
+      ],
+      "indication": "Pruritus",
+      "start": "2.5 mg QID",
+      "titration": "By response",
+      "reducedStart": "Avoid in older",
+      "avoid": "CNS depression, glaucoma",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Sedation, hypotension",
+      "monitor": "BP, cognition",
+      "notes": "Phenothiazine",
+      "source": "Draft - verify"
+    },
     "trimethoprim": {
       "name": "trimethoprim",
       "indication": "UTI, alternative with sulfa allergy",
@@ -14524,6 +17811,23 @@
       "sideEffects": "Hypersensitivity, insomnia",
       "monitor": "SCr, LFTs",
       "notes": "Never rechallenge after abacavir reaction",
+      "source": "Draft - verify"
+    },
+    "tropicamide": {
+      "name": "tropicamide",
+      "brand": "Mydriacyl",
+      "aliases": [
+        "Mydriacyl"
+      ],
+      "indication": "Pupil dilation",
+      "start": "1-2 drops before exam",
+      "titration": "Single use",
+      "reducedStart": "No adjustment",
+      "avoid": "Narrow-angle glaucoma",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Blurred vision",
+      "monitor": "Eye",
+      "notes": "Affects neuro pupil exam; document",
       "source": "Draft - verify"
     },
     "trospium": {
@@ -14783,6 +18087,23 @@
       "notes": "Can start in hospital",
       "source": "Draft - verify"
     },
+    "varicella": {
+      "name": "varicella",
+      "brand": "Varivax",
+      "aliases": [
+        "Varivax"
+      ],
+      "indication": "Chickenpox vaccine (live)",
+      "start": "0.5 mL SC",
+      "titration": "Two doses",
+      "reducedStart": "Avoid if immunosuppressed",
+      "avoid": "Pregnancy, immunosuppression",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Rash, fever",
+      "monitor": "Rash",
+      "notes": "Live vaccine",
+      "source": "Draft - verify"
+    },
     "vasopressin": {
       "name": "vasopressin",
       "indication": "Septic shock adjunct",
@@ -14811,6 +18132,23 @@
       "sideEffects": "Infusion reaction, infection",
       "monitor": "Symptoms, infection",
       "notes": "Gut selective; record next due date",
+      "source": "Draft - verify"
+    },
+    "velaglucerase alfa": {
+      "name": "velaglucerase alfa",
+      "brand": "VPRIV",
+      "aliases": [
+        "VPRIV"
+      ],
+      "indication": "Gaucher disease",
+      "start": "60 units/kg IV q2 weeks",
+      "titration": "By response",
+      "reducedStart": "No adjustment",
+      "avoid": "Severe prior reaction",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Infusion reaction",
+      "monitor": "CBC",
+      "notes": "Specialist",
       "source": "Draft - verify"
     },
     "vemurafenib": {
@@ -14981,6 +18319,75 @@
       "notes": "Strict pregnancy prevention",
       "source": "Draft - verify"
     },
+    "vitamin a": {
+      "name": "vitamin a",
+      "indication": "Deficiency",
+      "start": "Per deficiency level",
+      "titration": "Short course",
+      "reducedStart": "Avoid high dose in CKD and liver disease",
+      "avoid": "Pregnancy at high dose",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Toxicity, headache, liver injury",
+      "monitor": "LFTs, level",
+      "notes": "Fat soluble; accumulates",
+      "source": "Draft - verify"
+    },
+    "vitamin b complex": {
+      "name": "vitamin b complex",
+      "indication": "Nutritional supplement, alcohol use",
+      "start": "1 tablet daily",
+      "titration": "None",
+      "reducedStart": "No adjustment",
+      "avoid": "None significant",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Yellow urine",
+      "monitor": "Intake",
+      "notes": "Does not replace high-dose thiamine",
+      "source": "Draft - verify"
+    },
+    "vitamin b complex with c": {
+      "name": "vitamin b complex with c",
+      "indication": "Nutritional supplement",
+      "start": "1 tablet daily",
+      "titration": "None",
+      "reducedStart": "No adjustment",
+      "avoid": "None significant",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "GI upset",
+      "monitor": "Intake",
+      "notes": "Does not replace high-dose thiamine",
+      "source": "Draft - verify"
+    },
+    "vitamin b complex with c renal": {
+      "name": "vitamin b complex with c renal",
+      "brand": "Replavite",
+      "aliases": [
+        "Replavite"
+      ],
+      "indication": "Dialysis vitamin replacement",
+      "start": "1 tablet daily",
+      "titration": "None",
+      "reducedStart": "Designed for dialysis",
+      "avoid": "None significant",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "GI upset",
+      "monitor": "Intake",
+      "notes": "Give after dialysis",
+      "source": "Draft - verify"
+    },
+    "vitamin e": {
+      "name": "vitamin e",
+      "indication": "Deficiency",
+      "start": "Per home dose",
+      "titration": "None",
+      "reducedStart": "No adjustment",
+      "avoid": "Bleeding risk at high dose",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Bleeding with anticoagulants",
+      "monitor": "INR if on warfarin",
+      "notes": "Can usually hold in hospital",
+      "source": "Draft - verify"
+    },
     "voriconazole": {
       "name": "voriconazole",
       "brand": "Vfend",
@@ -15032,6 +18439,23 @@
       "notes": "Bridge acute VTE with parenteral agent >=5 d and INR >=2 for 24 h",
       "source": "Draft - verify"
     },
+    "xylometazoline": {
+      "name": "xylometazoline",
+      "brand": "Otrivin",
+      "aliases": [
+        "Otrivin"
+      ],
+      "indication": "Nasal congestion",
+      "start": "1 spray q8-10h",
+      "titration": "Max 3-5 days",
+      "reducedStart": "No adjustment",
+      "avoid": "Recent nasal or pituitary surgery",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Rebound congestion, BP",
+      "monitor": "BP",
+      "notes": "Short term only",
+      "source": "Draft - verify"
+    },
     "zanamivir": {
       "name": "zanamivir",
       "brand": "Relenza",
@@ -15081,6 +18505,32 @@
       "sideEffects": "Anemia, neutropenia, myopathy",
       "monitor": "CBC",
       "notes": "Perinatal protocol in labour",
+      "source": "Draft - verify"
+    },
+    "zinc oxide": {
+      "name": "zinc oxide",
+      "indication": "Skin barrier",
+      "start": "Apply PRN",
+      "titration": "PRN",
+      "reducedStart": "No adjustment",
+      "avoid": "Hypersensitivity",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Rare",
+      "monitor": "Skin",
+      "notes": "Barrier for incontinence dermatitis",
+      "source": "Draft - verify"
+    },
+    "zinc sulfate": {
+      "name": "zinc sulfate",
+      "indication": "Zinc deficiency, wound healing",
+      "start": "220 mg daily",
+      "titration": "Limit to 2-3 weeks",
+      "reducedStart": "No major adjustment",
+      "avoid": "Copper deficiency",
+      "preDose": "Allergies, indication and home use",
+      "sideEffects": "Nausea, copper depletion",
+      "monitor": "Zinc, copper if long",
+      "notes": "Separate from quinolones and tetracyclines",
       "source": "Draft - verify"
     },
     "ziprasidone": {
