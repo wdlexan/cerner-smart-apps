@@ -44,7 +44,7 @@
   "gliclazide|60mg": {"unit_price": 0.0683, "unit_label": "tab", "coverage": "SA", "notes": "Special Authority", "lca_chemical": ["GLICLAZIDE 60MG SR TAB"]},
   "semaglutide|0.5mg": {"unit_price": 84.3924, "unit_label": "pen", "coverage": "SA", "notes": "Generic pen, about 4 doses of 0.5 mg; Special Authority", "lca_chemical": ["SEMAGLUTIDE INJ 4MG"], "lca_units": 3, "doses_per_unit": 4, "remark": "Generic pen, about 4 doses of 0.5 mg"},
   "prucalopride|2mg": {"unit_price": null, "unit_label": "tab", "coverage": "Non-Benefit", "notes": "", "pddf_generic": ["PRUCALOPRIDE SUCCINATE 2 MG TA"], "as_of": "2026-12-15"},
-  "polyethylene glycol 3350|17g": {"unit_price": 0.0575, "unit_label": "pkt", "coverage": "Reg", "notes": "benefit under Plans W; not listed for Fair PharmaCare", "pddf_generic": ["POLYETHYLENE GLYCOL 3350 17 G/DOSE PA", "POLYETHYLENE GLYCOL 3350 17 G JL"], "as_of": "2026-12-15"},
+  "polyethylene glycol 3350|17g": {"unit_price": 0.9775, "unit_label": "dose", "coverage": "Non-Benefit", "notes": "Per 17 g of powder; covered for Plan W (First Nations Health Benefits) only", "pddf_generic": ["POLYETHYLENE GLYCOL 3350 17 G/DOSE PA"], "as_of": "2026-12-15", "lca_units": 17, "remark": "Per 17 g of powder"},
   "sennosides|8.6mg": {"unit_price": 0.0501, "unit_label": "tab", "coverage": "Reg", "notes": "", "lca_chemical": ["SENNOSIDES TAB 8.6MG"]},
   "sennosides|12mg": {"unit_price": 0.0711, "unit_label": "tab", "coverage": "Reg", "notes": "", "lca_chemical": ["SENNOSIDES TAB 12MG"]},
   "prednisone|5mg": {"unit_price": 0.0433, "unit_label": "tab", "coverage": "Reg", "notes": "", "lca_chemical": ["PREDNISONE TAB 5MG"]},

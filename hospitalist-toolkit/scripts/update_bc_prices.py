@@ -16,7 +16,8 @@ To add a drug: add {"lca_chemical": [...], "unit_label": "tab"} under its "gener
 Drugs that are not in the LCA spreadsheet (single-source brands, non-benefits) come from the PharmaCare Downloadable
 Data File (pddf.zip from the "Downloadable drug data files" page). Pass the .zip or the .csv inside it the same way;
 it updates the entries that have "pddf_generic" (the file's "Generic Nm" values): highest price among current
-benefit records (brand products), coverage "Reg", "SA" (only a Special Authority plan) or "Non-Benefit" (no price).
+benefit records (brand products), coverage "Reg", "SA" (only a Special Authority plan) or "Non-Benefit" (no plan, or Plan W only). "lca_units" multiplies
+here too (PEG 3350 powder is priced per gram, so 17).
 """
 import argparse, collections, csv, io, json, os, re, sys, zipfile
 
@@ -116,12 +117,14 @@ def refresh_pddf(data, path):
         benefit = [x for x in rows if x["PLAN"] not in ("NB", "SA")]
         covered = benefit or [x for x in rows if x["PLAN"] == "SA"]
         prices = [p for p in (price(x["MAX PRICE"]) for x in covered) if p]
-        e["coverage"] = "Reg" if benefit else "SA" if covered else "Non-Benefit"
+        plans = sorted({x["PLAN"] for x in benefit})
+        e["coverage"] = "Non-Benefit" if plans == ["W"] or not covered else "Reg" if benefit else "SA"
         e["unit_price"] = round(max(prices) * e.get("lca_units", 1), 4) if prices else None
         e["as_of"] = "%s-%s-%s" % (asof[:4], asof[4:6], asof[6:8])
         notes = [e.get("remark", "")]
-        plans = sorted({x["PLAN"] for x in benefit})
-        if benefit and "I" not in plans:
+        if plans == ["W"]:
+            notes.append("covered for Plan W (First Nations Health Benefits) only")
+        elif benefit and "I" not in plans:
             notes.append("benefit under Plans %s; not listed for Fair PharmaCare" % ", ".join(plans))
         e["notes"] = "; ".join(n for n in notes if n)
         updated.append(key)

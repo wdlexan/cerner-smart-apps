@@ -48,7 +48,8 @@ assert.strictEqual(t({ name: "Rybelsus semaglutide 3 mg tab", freq: "daily" }), 
 assert.strictEqual(t({ name: "Jardiance", dose: "10 mg", freq: "daily" }), line("empagliflozin|10mg", 30));
 assert.ok(/not listed for Fair PharmaCare/.test(MP.estimate({ name: "Jardiance 10 mg", freq: "daily" }).title));
 assert.strictEqual(t({ name: "Resotran", dose: "2 mg", freq: "daily" }), "Non-Ben (no list price)");
-assert.strictEqual(t({ name: "RestoraLAX", dose: "17 g", freq: "daily" }), "Non-Ben (no list price)");
+assert.strictEqual(t({ name: "RestoraLAX", dose: "17 g", freq: "daily" }), line("polyethylene glycol 3350|17g", 30, " • Non-Ben"));
+assert.ok(P["polyethylene glycol 3350|17g"].unit_price > 0.5, "priced per dose, not per gram");
 
 // discharge text
 assert.strictEqual(MP.annotate("atorvastatin 20 mg daily"), `atorvastatin ${line("atorvastatin|20mg", 30)} 20 mg daily`);
