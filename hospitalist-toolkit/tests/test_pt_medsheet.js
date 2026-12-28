@@ -64,3 +64,8 @@ q.discharge.msDecide = { kappacillin: 'omit', iotadrug: 'hosp' };
 s2 = M.build(q, { cmp: c2 });
 eq(s2.neu, []); eq(s2.decide, []); eq(s2.cont[0].how, '4 mg');
 console.log('pt-medsheet: ' + n + ' checks passed');
+// the notebook is one global scope: this feature's functions must not replace existing ones (msOpen did once)
+const page = require('fs').readFileSync(require('path').join(__dirname, '../tools/round/index.html'), 'utf8');
+for (const f of ['msOpen', 'pmlOpen', 'pmlData', 'dcSheetText']) assert.strictEqual(page.split(new RegExp('function ' + f + '\\(')).length - 1, 1, f);
+assert(page.includes('onclick="pmlOpen()"'));
+console.log('pt-medsheet: page wiring ok');
