@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dx Plan</title>
-<link rel="stylesheet" href="dxplan.css?v=20261228y">
+<link rel="stylesheet" href="dxplan.css?v=20261229b">
 <style>
   /* pop-out: white like the Daily note window; the patient stays in view while scrolling */
   html{color-scheme:only light}
@@ -18,8 +18,11 @@
 <main>
   <div class="top">
     <h1>Dx Plan</h1>
+    <button type="button" data-drive="open-save">&#9729; Save to Drive</button>
+    <button type="button" data-drive="open-load">&#128194; Load from Drive</button>
     <button type="button" id="toggle" role="switch" aria-checked="false">Dx Plan: OFF</button>
   </div>
+  <div id="drive" class="drive" role="status" hidden></div>
   <div class="searchRow">
     <input id="q" type="text" autocomplete="off" aria-label="Search guidelines" placeholder="Search guidelines (e.g., pneumonia, CAP, COPD, UTI, cirrhosis)...">
     <button type="button" id="clear" title="Clear search" aria-label="Clear search" hidden>&#10005;</button>
@@ -37,8 +40,10 @@
 <script src="../../pdf-overlay.js?v=20261129a"></script>
 <script src="../../js/oe-handoff.js?v=20261226z"></script>
 <script src="../../js/assist-prefs.js?v=20261228s"></script>
-<script src="../../js/dx-plan.js?v=20261229a"></script>
-<script src="../../js/dx-plan-custom.js?v=20261229a"></script>
-<script src="app.js?v=20261229a"></script>
+<script src="../../js/dx-plan.js?v=20261229b"></script>
+<script src="../../js/dx-plan-custom.js?v=20261229b"></script>
+<script src="../../js/gdrive-core.js?v=20261229b"></script>
+<script src="../../js/dx-plan-drive.js?v=20261229b"></script>
+<script src="app.js?v=20261229b"></script>
 </body>
 </html>

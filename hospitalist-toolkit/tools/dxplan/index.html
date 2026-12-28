@@ -4,14 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dx Plan</title>
-<link rel="stylesheet" href="dxplan.css?v=20261228y">
+<link rel="stylesheet" href="dxplan.css?v=20261229b">
 </head>
 <body>
 <main>
   <div class="top">
     <h1>Dx Plan</h1>
+    <button type="button" data-drive="open-save">&#9729; Save to Drive</button>
+    <button type="button" data-drive="open-load">&#128194; Load from Drive</button>
     <button type="button" id="toggle" role="switch" aria-checked="false">Dx Plan: OFF</button>
   </div>
+  <div id="drive" class="drive" role="status" hidden></div>
   <div id="route" class="route" role="status" hidden></div>
   <div class="searchRow">
     <input id="q" type="text" autocomplete="off" aria-label="Search guidelines" placeholder="Search guidelines (e.g., pneumonia, CAP, COPD, UTI, cirrhosis)...">
@@ -30,9 +33,11 @@
 <script src="../../pdf-overlay.js?v=20261129a"></script>
 <script src="../../js/oe-handoff.js?v=20261226z"></script>
 <script src="../../js/assist-prefs.js?v=20261228s"></script>
-<script src="../../js/dx-plan.js?v=20261229a"></script>
-<script src="../../js/dx-plan-custom.js?v=20261229a"></script>
-<script src="app.js?v=20261229a"></script>
+<script src="../../js/dx-plan.js?v=20261229b"></script>
+<script src="../../js/dx-plan-custom.js?v=20261229b"></script>
+<script src="../../js/gdrive-core.js?v=20261229b"></script>
+<script src="../../js/dx-plan-drive.js?v=20261229b"></script>
+<script src="app.js?v=20261229b"></script>
 <script src="../../js/return-pill.js?v=20261204a"></script>
 </body>
 </html>
