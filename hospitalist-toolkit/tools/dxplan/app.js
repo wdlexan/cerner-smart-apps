@@ -457,7 +457,12 @@
       return '<button type="button" data-g="' + esc(g.id) + '" data-jump="1" title="' + esc(g.name) + '"' + (on ? ' class="on" aria-current="true"' : "") + ">" + esc(g.name) + "</button>";
     }).join("");
     var bar = $("#chips");
-    if (html !== barHtml) { var y = bar.scrollTop; bar.innerHTML = barHtml = html; bar.scrollTop = y; }   // unchanged buttons keep keyboard focus
+    if (html !== barHtml) { var y = bar.scrollTop, x = bar.scrollLeft; bar.innerHTML = barHtml = html; bar.scrollTop = y; bar.scrollLeft = x; }   // unchanged buttons keep keyboard focus
+    var b = bar.querySelector(".on");   // one-row bar: keep the highlighted button in sight (no page scroll)
+    if (b && bar.scrollWidth > bar.clientWidth) {
+      var br = b.getBoundingClientRect(), r = bar.getBoundingClientRect();
+      if (br.left < r.left) bar.scrollLeft -= r.left - br.left; else if (br.right > r.right) bar.scrollLeft += br.right - r.right;
+    }
   }
   function jump(id) {
     if (edit || !byGuide(id)) return;

@@ -23,6 +23,13 @@
   #chips button{border-radius:14px;color:var(--brand);font-size:12.5px;padding:3px 10px;max-width:18em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   #chips button.on{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:700}
   details.g.on{border:2px solid var(--brand)}
+  /* narrow screens: one swipeable row, so the list keeps its height */
+  @media (max-width:640px){
+    #chips{flex-wrap:nowrap;white-space:nowrap;overflow-x:auto;overflow-y:hidden;max-height:none;padding-bottom:6px;overscroll-behavior-x:contain}
+    #chips button{flex-shrink:0}
+  }
+  /* the floating "Rounding Notebook" button (js/return-pill.js) gets its own strip above the heading */
+  body:has(#htRetPill) main{padding-top:42px}
   details.g{background:var(--card);border:1px solid var(--line);border-radius:8px;margin:10px 0}
   details.g>summary{cursor:pointer;padding:10px 12px;font-weight:700;font-size:15px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
   .badge{font-size:11px;font-weight:700;background:#fff1d6;color:#8a5200;border-radius:10px;padding:1px 8px}
