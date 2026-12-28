@@ -163,13 +163,13 @@
       ],
       "indication": "Mild to moderate pain",
       "start": "1-2 tablets q4-6h PRN",
-      "titration": "Count all acetaminophen",
+      "titration": "Adjust by pain and function; switch agents if poorly effective rather than escalating",
       "reducedStart": "Reduce in renal or liver disease",
       "avoid": "Under 12, breastfeeding, ultra-rapid metabolizers",
       "preDose": "Total daily acetaminophen",
       "sideEffects": "Constipation, sedation",
       "monitor": "RR, bowels",
-      "notes": "Codeine effect is unpredictable",
+      "notes": "Codeine effect is unpredictable. Count all acetaminophen (max 4 g/day; 3 g if frail or liver disease)",
       "source": "Draft - verify"
     },
     "acetazolamide": {
@@ -7034,7 +7034,7 @@
       "name": "hydrocodone",
       "indication": "Cough, pain",
       "start": "Per home dose",
-      "titration": "Short term",
+      "titration": "Reassess daily; raise only after review, shortest duration",
       "reducedStart": "Lower in older",
       "avoid": "Respiratory depression",
       "preDose": "Fill history",
@@ -10527,13 +10527,13 @@
       ],
       "indication": "Moderate to severe pain",
       "start": "1 tablet q6h PRN",
-      "titration": "Count all acetaminophen",
+      "titration": "Adjust by pain and function; use separate drugs if more opioid is needed",
       "reducedStart": "Lower in older or renal disease",
       "avoid": "Respiratory depression, ileus",
       "preDose": "Opioid history, acetaminophen total",
       "sideEffects": "Sedation, constipation",
       "monitor": "RR, sedation, bowels",
-      "notes": "Add a bowel regimen",
+      "notes": "Add a bowel regimen. Count all acetaminophen (max 4 g/day; 3 g if frail or liver disease)",
       "source": "Draft - verify"
     },
     "oxytocin": {
@@ -13018,6 +13018,26 @@
       "notes": "Not routine in lactic acidosis",
       "source": "Draft - verify"
     },
+    "sodium chloride 3%": {
+      "name": "sodium chloride 3%",
+      "aliases": [
+        "sodium chloride 3 %",
+        "hypertonic saline",
+        "hypertonic saline 3%",
+        "3% saline",
+        "sodium chloride hypertonic 3%"
+      ],
+      "indication": "Severe symptomatic hyponatremia; raised intracranial pressure",
+      "start": "Symptomatic hyponatremia: 100-150 mL IV over 10-20 min",
+      "titration": "Recheck Na after each bolus; repeat up to 3 times until symptoms improve or Na up 4-6 mmol/L",
+      "reducedStart": "Smaller, closely monitored boluses in HF, renal failure or low body weight",
+      "avoid": "Hypernatremia, volume overload, stable asymptomatic chronic hyponatremia",
+      "preDose": "Na, K, volume status, urine output; set a 24 h correction limit",
+      "sideEffects": "Overcorrection with osmotic demyelination, volume overload, phlebitis",
+      "monitor": "Na every 2-4 h, urine output, neuro status",
+      "notes": "Limit Na rise to 8 mmol/L in 24 h if high demyelination risk. High alert. IV use; nebulised saline is a different use",
+      "source": "Draft - verify"
+    },
     "sodium ferric gluconate complex": {
       "name": "sodium ferric gluconate complex",
       "brand": "Ferrlecit",
@@ -13056,17 +13076,19 @@
       "name": "sodium phosphate",
       "brand": "Fleet",
       "aliases": [
-        "Fleet"
+        "Fleet",
+        "Fleet enema",
+        "sodium phosphates"
       ],
-      "indication": "Constipation (enema), phosphate replacement",
-      "start": "One enema PR once",
-      "titration": "Do not repeat in 24 h",
-      "reducedStart": "Avoid in CKD, elderly",
-      "avoid": "CKD, HF, obstruction",
-      "preDose": "SCr, lytes",
-      "sideEffects": "Hyperphosphatemia, AKI, hypocalcemia",
-      "monitor": "Lytes",
-      "notes": "High-risk in frail patients",
+      "indication": "Phosphate replacement (IV or oral); constipation (enema). Check the route",
+      "start": "IV: 15-30 mmol phosphate over 4-6 h. Oral: by product and phosphate level. Enema: one PR once",
+      "titration": "IV and oral: repeat by phosphate level. Enema: do not repeat within 24 h",
+      "reducedStart": "IV: lower dose if CKD. Enema: avoid in CKD or frail older adults",
+      "avoid": "High phosphate, low calcium, severe renal failure. Enema also: CKD, HF, bowel obstruction",
+      "preDose": "PO4, Ca, SCr, Na. State the dose in mmol of phosphate",
+      "sideEffects": "High phosphate, low Ca, AKI, sodium and volume load",
+      "monitor": "PO4, Ca, Na, SCr",
+      "notes": "Prefer potassium phosphate only if K is also low. Enema and IV are very different uses",
       "source": "Draft - verify"
     },
     "sodium polystyrene sulfonate": {
