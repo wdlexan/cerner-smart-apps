@@ -20,10 +20,12 @@ assert(!/\*/.test(build({problems:[{text:'**CHF**',plan:'**bold** plan'}]})));
 assert(!/^\d+\./m.test(L.slice(0,i).join('\n')));
 assert(/\(Target: TBD\)/.test(build({})));
 assert(/^- \[__\]$/m.test(build({})));
-// Copy summary copies the textarea verbatim -> numbering preserved
+// Gemini summary copies instructions + the textarea verbatim (numbering preserved) and opens Gemini without an opener
 const fs=require('fs');const h=fs.readFileSync(__dirname+'/../tools/round/index.html','utf8');
-const k=h.indexOf('function hoCopySummary');const fn=h.slice(k,h.indexOf('function showHandover',k));
-let copied='';const el={value:t,textContent:''};
-new Function('document','navigator',fn+';hoCopySummary();')({getElementById:()=>el},{clipboard:{writeText:x=>{copied=x;return {then:f=>f()};}}});
-assert.strictEqual(copied,t);assert(/^- Pneumonia:$/m.test(copied));
+const k=h.indexOf('function hoGemini');const fn=h.slice(k,h.indexOf('function showHandover',k));
+let copied='',opened=null;const el={value:t,textContent:''};
+new Function('document','navigator','window','fillPrompt','AI_HO',fn+';hoGemini();')({getElementById:()=>el},{clipboard:{writeText:x=>{copied=x;return {then:f=>f()};}}},{open:(...a)=>{opened=a;}},(p,n)=>p+'\n\n'+n,'RULES');
+assert.strictEqual(copied,'RULES\n\n'+t);assert(/^- Pneumonia:$/m.test(copied));
+assert.deepStrictEqual(opened,['https://gemini.google.com/app','_blank','noopener,noreferrer']);
+assert(!h.includes('id="hoCopy"')&&!h.includes('hoCopySummary'));
 console.log('overview-dc ok');
