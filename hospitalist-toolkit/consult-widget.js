@@ -708,7 +708,7 @@
     const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem(k) || ""; localStorage.setItem(k, v); } catch (e) {} return ""; };
     let coreP = null, gBusy = false;
     const loadCore = () => coreP || (coreP = new Promise((ok, no) => { if (typeof gdToken === "function") return ok(); const sc = document.createElement("script");
-      sc.src = new URL("js/gdrive-core.js?v=20261229c", SRC || location.href).href; sc.onload = () => ok(); sc.onerror = () => { coreP = null; sc.remove(); no(new Error("Could not load the Drive code (offline?)")); }; document.head.appendChild(sc); }));
+      sc.src = new URL("js/gdrive-core.js?v=20261229d", SRC || location.href).href; sc.onload = () => ok(); sc.onerror = () => { coreP = null; sc.remove(); no(new Error("Could not load the Drive code (offline?)")); }; document.head.appendChild(sc); }));
     const gNote = (t, bad) => { $("cw-gnote").textContent = t; $("cw-gnote").style.color = bad ? "#d92d20" : ""; };
     const synced = () => { const at = ls(SP_AT); gNote(at ? "Specialist list · Drive synced " + new Date(at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : ""); };
     const readyDrive = () => loadCore().then(() => gdLoad()).catch(() => {}); // loaded before the tap, so the sign-in popup is not blocked

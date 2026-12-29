@@ -65,5 +65,21 @@ globalThis.gdApi = async (url, opt = {}) => {
     const html = fs.readFileSync(path.join(__dirname, "../tools/dxplan", page), "utf8");
     assert(/data-drive="open-save"/.test(html) && /data-drive="open-load"/.test(html) && html.indexOf("gdrive-core.js") < html.indexOf("dx-plan-drive.js") && html.indexOf("dx-plan-drive.js") < html.indexOf("app.js?"), page);
   }
+  // as in a browser: GD_FOLDER is a const (not a window property), so the module has to read it by name
+  const vm = require("vm"), src = fs.readFileSync(path.join(__dirname, "../js/dx-plan-drive.js"), "utf8");
+  const browser = (decl) => {
+    const c = vm.createContext({ urls: [] }); vm.runInContext("var window = this;" + decl + "function gdApi(u) { urls.push(decodeURIComponent(u)); return Promise.resolve({ files: [] }); }", c);
+    vm.runInContext(src, c); return c;
+  };
+  let b = browser("const GD_FOLDER = '" + FOLDER + "';");
+  await b.DxPlanDrive.list(); await b.DxPlanDrive.save("dx-plans", "{}");
+  assert(b.urls.length === 3 && b.urls[0].includes("'" + FOLDER + "' in parents") && !b.urls.join().includes("undefined"), b.urls.join("\n"));
+  b = browser("");
+  await assert.rejects(b.DxPlanDrive.list(), /folderId/);
+  await assert.rejects(b.DxPlanDrive.save("dx-plans", "{}"), /folderId/);
+  b = browser("const GD_FOLDER = '" + FOLDER + "';");
+  for (const name of [undefined, "", "  ", "undefined"]) await assert.rejects(b.DxPlanDrive.save(name, "{}"), /fileName/);
+  assert.strictEqual(b.urls.length, 0, "nothing is sent without a folder and a file name");
+
   console.log("test_dxplan_drive: all passed");
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -28,11 +28,21 @@
   function query(q, fields, size) {
     return root.gdApi(FILES + "?spaces=drive&supportsAllDrives=true&includeItemsFromAllDrives=true&orderBy=modifiedTime%20desc&fields=files(" + fields + ")&pageSize=" + size + "&q=" + encodeURIComponent(q));
   }
-  var inFolder = function () { return "'" + root.GD_FOLDER + "' in parents and trashed=false"; };
+  /* GD_FOLDER is a top-level const in gdrive-core.js: visible by name to every classic script, but never a property of window */
+  var folderId = function () { return typeof GD_FOLDER === "string" ? GD_FOLDER.trim() : ""; };
+  var inFolder = function () { return "'" + folderId() + "' in parents and trashed=false"; };
+  /* an Error when a query would be sent without its folder or file name, else null */
+  function missing(name) {
+    var bad = function (v) { var s = String(v == null ? "" : v).trim(); return !s || s === "undefined" || s === "null"; };
+    var what = bad(folderId()) ? "Drive folder ID (folderId)" : name !== undefined && bad(name) ? "file name (fileName)" : "";
+    return what ? new Error("The " + what + " is missing, so nothing was sent to Google Drive. Reload the page and try again.") : null;
+  }
   function read(id) { return root.gdApi(FILES + "/" + encodeURIComponent(id) + "?alt=media&supportsAllDrives=true"); }
   function taken(name) { var e = new Error("\u201c" + name + "\u201d is used by another part of the toolkit or is not a Dx Plan file. Choose a different name."); e.taken = true; return e; }
   /* create in the folder, or update the same-named Dx Plan file; anything else under that name is left alone */
   function save(name, body) {
+    var err = missing(name === undefined ? null : name);
+    if (err) return Promise.reject(err);
     var n = fileName(name);
     if (OTHER.indexOf(n.toLowerCase()) >= 0) return Promise.reject(taken(n));
     return query("name='" + n.replace(/'/g, "\\'") + "' and " + inFolder(), "id,name", 1).then(function (j) {
@@ -40,7 +50,7 @@
       if (hit) return read(hit.id).then(function (old) { if (!old || old.app !== "dxplan") throw taken(n); }, function (e) { if (e && e.name === "SyntaxError") throw taken(n); throw e; })
         .then(function () { return root.gdApi(UP + "/" + hit.id + "?uploadType=media&supportsAllDrives=true&fields=id,name", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: body }); })
         .then(function () { return { name: n, created: false }; });
-      var bd = "tkdx" + Date.now(), meta = { name: n, parents: [root.GD_FOLDER], mimeType: "application/json" };
+      var bd = "tkdx" + Date.now(), meta = { name: n, parents: [folderId()], mimeType: "application/json" };
       var mp = "--" + bd + "\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n" + JSON.stringify(meta) + "\r\n--" + bd + "\r\nContent-Type: application/json\r\n\r\n" + body + "\r\n--" + bd + "--";
       return root.gdApi(UP + "?uploadType=multipart&supportsAllDrives=true&fields=id,name", { method: "POST", headers: { "Content-Type": "multipart/related; boundary=" + bd }, body: mp })
         .then(function () { return { name: n, created: true }; });
@@ -48,6 +58,8 @@
   }
   /* JSON files in the folder that could be Dx Plans, newest first */
   function list() {
+    var err = missing();
+    if (err) return Promise.reject(err);
     return query(inFolder() + " and (mimeType='application/json' or name contains '.json')", "id,name,modifiedTime", 100).then(function (j) {
       return (j.files || []).filter(function (f) { return OTHER.indexOf(String(f.name).toLowerCase()) < 0; });
     });
