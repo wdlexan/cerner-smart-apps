@@ -18,7 +18,7 @@ function rig(script) {   // fake Drive: files = [{id,name,parent}]; every fetch 
     if (method === "PATCH") { const id = u.match(/files\/([^?]+)/)[1], f = files.find((x) => x.id === id); if (!f) return res(404, { error: { message: "not found" } }); return res(200, { id, name: f.name }); }
     if (method === "POST") { const meta = JSON.parse(opt.body.split("\r\n\r\n")[1].split("\r\n--")[0]); const f = { id: "new" + nextId++, name: meta.name, parents: meta.parents }; files.push(f); return res(200, { id: f.id, name: f.name }); }
   };
-  const src = core + m[0] + "\ngdTok='tok';gdExp=Date.now()+3e6;\nreturn {gdSave,gdClick,gdPick,gdLoadFile,gdExplain,GD_SCOPE,GD_FOLDER,setBad:()=>{gdTok=null;},msg:()=>gdMsg,files:()=>gdFiles};";
+  const src = core + m[0] + "\ngdTok='tok';gdExp=Date.now()+3e6;\nreturn {gdSave,gdClick,gdReset,gdCid,gdCidStore,gdPick,gdLoadFile,gdExplain,GD_SCOPE,GD_FOLDER,setBad:()=>{gdTok=null;},msg:()=>gdMsg,files:()=>gdFiles};";
   const api = new Function("fetch", "localStorage", "navigator", "document", "window", "wrap", "cloudUI", "esc", "fh", "fhOK", "cloudWrite", "unwrap", "KEY", "S", "pearlMerge", "adopt", "toast", "confirm", "prompt", src)(
     fetch, localStorage, { onLine: true }, { createElement() {} }, {}, () => '{"app":"rounding-notebook"}', (h, w) => ui.push({ h, w }), (x) => String(x), null, false, () => {},
     (t) => JSON.parse(t).data, "rounding-notebook-v1", { patients: [] }, () => {}, (d) => { adopted = d; }, () => {}, () => true, () => "");
@@ -53,6 +53,12 @@ function rig(script) {   // fake Drive: files = [{id,name,parent}]; every fetch 
   ok("picker lists the folder's JSON files (query scoped to the folder)", r.calls[0].url.includes("'" + FOLDER + "' in parents") && r.api.files().length === 1 && /round dec 19\.json/.test(r.ui[r.ui.length - 1].h), r.ui.map((x) => x.h));
   await r.api.gdLoadFile(0);
   ok("loading adopts the notebook and links the file for later in-place saves", r.adopted() && r.adopted().patients.length === 1 && r.store.tk_gdrive_file_id === "abc" && r.store.tk_gdrive_file_name === "round dec 19.json");
+  // Reset Drive auth keeps the saved Client ID; a refused write is reported, not swallowed
+  r = rig({ files: [] }); ok("Client ID is trimmed and stored", r.api.gdCidStore("  abc.apps.googleusercontent.com ") && r.store.tk_gdrive_client_id === "abc.apps.googleusercontent.com");
+  r.api.gdReset();
+  ok("Reset Drive auth keeps the Client ID", r.store.tk_gdrive_client_id === "abc.apps.googleusercontent.com" && /Client ID is kept/.test(r.ui[r.ui.length - 1].h), r.ui.map((x) => x.h));
+  Object.defineProperty(r.store, "tk_gdrive_client_id", { set() { }, get: () => "old", configurable: true });
+  ok("a Client ID the browser will not store returns false and is still used", r.api.gdCidStore("new-id") === false && r.api.gdCid() === "new-id");
   // other code paths untouched
   ok("OAuth client id uses an inline form (no native prompt) and is kept in localStorage", /tk_gdrive_client_id/.test(core) && !/prompt\('Paste your Google OAuth Client ID/.test(html) && /function gdCidForm\(/.test(html));
   ok("local autosave and Export / Import still present", /function exportData\(/.test(html) && /function importData\(/.test(html) && /localStorage\.setItem\(KEY,JSON\.stringify\(S\)\)/.test(html));

@@ -461,7 +461,7 @@ table.plist .plprint .plx>div:last-child{font-size:11px;line-height:1.15} /* Tes
 <script src="../../js/ddi-checker.js?v=20261210g"></script>
 <script src="../../js/stay-timeline.js?v=20261212q"></script>
 <script src="../../js/hospital-directory.js?v=20261220q"></script>
-<script src="../../js/gdrive-core.js?v=20261221n"></script>
+<script src="../../js/gdrive-core.js?v=20261229c"></script>
 <script src="../../js/fp-directory.js?v=20261227zd"></script>
 <script src="../../js/lifelabs-req.js?v=20261227zf"></script>
 </head>
@@ -478,7 +478,7 @@ table.plist .plprint .plx>div:last-child{font-size:11px;line-height:1.15} /* Tes
   <button id="cloudBtn" onclick="cloudClick()" title="Save the notebook to your Google Drive folder (rounding-notebook.json); the local save continues as a fallback">☁ Save to Google Drive</button>
   <button id="mpBtn" type="button" onclick="mpOpen()" style="margin-left:-2px" title="My Pearls: your own personal clinical pearls and reminders, searchable by tool or health issue (stored only in this browser, synced in the OneDrive notebook file)">📌 My Pearls<span id="mpCount" class="mpc" hidden></span></button>
   <button id="gdPickBtn" type="button" onclick="gdPick()" title="Load a rounding notebook JSON from your Google Drive folder “hospitalist toolkit rounding” (e.g. round dec 19.json); later saves update that file">📂 Load from Drive</button>
-  <button id="gdResetBtn" type="button" onclick="gdReset()" title="Forget the saved Google sign-in and Client ID on this device, then ask for the Client ID again (use if Drive sign-in fails, e.g. on iPhone Safari)">⟲ Reset Drive auth</button>
+  <button id="gdResetBtn" type="button" onclick="gdReset()" title="Forget the Google sign-in on this device (the Client ID is kept). Use if Drive sign-in fails, e.g. on iPhone Safari">⟲ Reset Drive auth</button>
   <a id="gdriveBtn" class="gdlink" href="https://drive.google.com/drive/folders/1bzeFDmIMtNV9EsUMprliFqBcuWTpAvBv" target="_blank" rel="noopener noreferrer" onclick="gdriveNote()" title="Open your Google Drive folder in a new tab">📁 Google Drive</a>
   <details id="adminMenu" class="ddm hdm" style="margin-left:auto"><summary title="MRP Rules, Guide, token / cost counter, Settings / backup, Field Notes">⚙ Admin &amp; Rules ▾</summary><div class="ddp">
   <button id="fnBtn" class="hidden" onclick="fnOpen()" title="Private preceptor field notes (stored only in this browser)">Field Notes</button>
@@ -612,20 +612,21 @@ if(window.addEventListener){gdAutoStart();window.addEventListener('pagehide',gdA
 const gdOkMsg=r=>'Saved to Drive: '+GD_FOLDER_NAME+' / '+r.name+' ('+gdWhen()+')';
 /* Google OAuth Client ID: inline (non-blocking) form in the status bar instead of a native prompt(). Kept in localStorage GD_CID; asked only when missing or when "Change Client ID" is pressed. */
 let gdAfterCid=null;
-function gdCidForm(after){gdAfterCid=typeof after==='function'?after:null;let cur='';try{cur=localStorage.getItem(GD_CID)||'';}catch(e){}
+function gdCidForm(after){gdAfterCid=typeof after==='function'?after:null;const cur=gdCid();
   cloudUI(`<b>Google OAuth Client ID</b> (type: Web application; add this page's address as an authorized JavaScript origin). Kept only in this browser. <input id="gdCidIn" type="text" value="${esc(cur)}" placeholder="123456-abc.apps.googleusercontent.com" style="min-width:300px" onkeydown="if(event.key==='Enter')gdCidSave()"> <button onclick="gdCidSave()">Save</button> <button class="x" onclick="cloudUI()" title="Close">✕</button>`,true);
   setTimeout(()=>{const i=document.getElementById('gdCidIn');if(i)i.focus();},0);}
 function gdCidSave(){const i=document.getElementById('gdCidIn'),v=((i&&i.value)||'').trim();if(!v){toast('Paste the Client ID first.');return;}
-  try{localStorage.setItem(GD_CID,v);}catch(e){}gdTok=null;gdExp=0;const f=gdAfterCid;gdAfterCid=null;cloudUI('Client ID saved. '+(f?'Continuing…':''));if(f)f();else setTimeout(()=>cloudUI(),1500);}
-/* clear the in-memory token (and revoke it) and the saved Client ID, then ask for the Client ID again; the linked file name is kept */
-function gdReset(){const t=gdTok;gdTok=null;gdExp=0;gdBusy=false;gdMsg='';clearTimeout(gdTimer);
-  try{if(t&&window.google&&google.accounts&&google.accounts.oauth2)google.accounts.oauth2.revoke(t,()=>{});}catch(e){}
-  try{localStorage.removeItem(GD_CID);['tk_gdrive_token','tk_gdrive_token_exp'].forEach(k=>localStorage.removeItem(k));}catch(e){}
-  gdCidForm(gdClick);toast('Drive sign-in cleared. Paste the Client ID again, then Save.');}
+  const kept=gdCidStore(v);gdTok=null;gdExp=0;const f=gdAfterCid;gdAfterCid=null;
+  const note=kept?'Client ID saved. ':'⚠ This browser would not store the Client ID (storage blocked or full); it is used until you reload. ';
+  if(!kept)toast(note);cloudUI(note+(f?'Continuing…':''),!kept);if(f)f();else if(kept)setTimeout(()=>cloudUI(),1500);}
+/* clear the sign-in token; the saved Client ID and linked file name are kept */
+function gdReset(){gdForget();gdBusy=false;gdMsg='';clearTimeout(gdTimer);
+  if(!gdCid()){gdCidForm(gdClick);toast('Drive sign-in cleared. Paste the Client ID, then Save.');return;}
+  cloudUI('Drive sign-in cleared; the Client ID is kept. <button onclick="gdClick()">Sign in and save</button> <button onclick="gdCidForm(gdClick)">🔑 Client ID</button> <button class="x" onclick="cloudUI()" title="Close">✕</button>',true);}
 async function gdClick(){if(gdBusy)return;gdBusy=true;gdMsg='☁ Saving to Google Drive…';cloudUI();
   try{const r=await gdSave(true);gdMsg=gdOkMsg(r);cloudUI(`${esc(gdMsg)}${r.created?' (new file created)':''} <button onclick="gdPick()">📂 Load another file from this folder…</button> <button onclick="gdCidForm()" title="Paste or update the Google OAuth Client ID">🔑 Client ID</button> <button onclick="gdReset()">⟲ Reset Drive auth</button> <button class="x" onclick="cloudUI()" title="Close">✕</button>`);}
   catch(e){if(e&&e.needCid){gdMsg='';gdBusy=false;gdCidForm(gdClick);return;}gdMsg='⚠ Google Drive failed';
-    cloudUI(`Google Drive save failed: <b>${esc(gdExplain(e))}</b> The notebook is still saved in this browser${fh&&fhOK?' and in <b>'+esc(fh.name)+'</b>':''}. <button onclick="cloudClick()">Retry</button> <button onclick="gdReset()" title="Clear the saved token and Client ID, then paste the Client ID again">⟲ Reset Drive auth</button> <button onclick="cloudClickLocal()">OneDrive / local file options…</button> <button class="x" onclick="cloudUI()" title="Close">✕</button>`,true);
+    cloudUI(`Google Drive save failed: <b>${esc(gdExplain(e))}</b> The notebook is still saved in this browser${fh&&fhOK?' and in <b>'+esc(fh.name)+'</b>':''}. <button onclick="cloudClick()">Retry</button> <button onclick="gdReset()" title="Clear the sign-in token; the Client ID is kept">⟲ Reset Drive auth</button> <button onclick="cloudClickLocal()">OneDrive / local file options…</button> <button class="x" onclick="cloudUI()" title="Close">✕</button>`,true);
     if(fh&&fhOK)cloudWrite();}
   finally{gdBusy=false;}}
 function gdSchedule(){if(!gdTok||Date.now()>=gdExp-60000)return;clearTimeout(gdTimer);gdTimer=setTimeout(async()=>{if(gdBusy)return;gdBusy=true;try{const r=await gdSave(false);gdMsg=gdOkMsg(r);}catch(e){gdMsg=e&&e.status===401?'⚠ Google sign-in expired (click to sign in)':'⚠ Google Drive sync failed (click to retry)';gdWarn=gdExplain(e)||String(e&&e.message||e);}finally{gdBusy=false;cloudUI(gdWarn?'Google Drive: <b>'+esc(gdWarn)+'</b> <button onclick="cloudClick()">Sign in / retry</button> <button onclick="gdReset()">⟲ Reset Drive auth</button> <button class="x" onclick="cloudUI()" title="Close">✕</button>':undefined,!!gdWarn);gdWarn='';}},3000);}

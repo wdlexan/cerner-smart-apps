@@ -379,7 +379,7 @@
   }
   function driveSay(msg, warn) { driveShow("<span>" + esc(msg) + "</span> " + RESET, warn); }
   function driveCidForm() {
-    var cur = ""; try { cur = localStorage.getItem(GD_CID) || ""; } catch (e) {}
+    var cur = gdCid();
     driveShow('<label class="grow"><b>Google OAuth Client ID</b> (type: Web application). Kept only in this browser.<input type="text" id="driveCid" value="' + esc(cur) + '" placeholder="123456-abc.apps.googleusercontent.com"></label> <button type="button" class="act" data-drive="cidsave">Save</button>');
     $("#driveCid").focus();
   }
@@ -447,14 +447,12 @@
     else if (act === "cid") { driveRetry = null; driveCidForm(); }
     else if (act === "cidsave") {
       var v = $("#driveCid").value.trim(); if (!v) { $("#driveCid").focus(); return; }
-      try { localStorage.setItem(GD_CID, v); } catch (e) {}
+      var kept = gdCidStore(v);
       gdTok = null; gdExp = 0; var next = driveRetry; driveRetry = null;
-      if (next) next(); else driveSay("Client ID saved.");
+      if (next) next(); else driveSay(kept ? "Client ID saved." : "This browser would not store the Client ID; it is used until you reload.", !kept);
     } else if (act === "reset") {
-      try { if (gdTok && window.google && google.accounts && google.accounts.oauth2) google.accounts.oauth2.revoke(gdTok, function () {}); } catch (e) {}
-      gdTok = null; gdExp = 0;
-      try { [GD_CID, "tk_gdrive_token", "tk_gdrive_token_exp"].forEach(function (k) { localStorage.removeItem(k); }); } catch (e) {}
-      driveRetry = null; driveCidForm();
+      gdForget(); driveRetry = null;
+      if (gdCid()) driveSay("Drive sign-in cleared; the Client ID is kept."); else driveCidForm();
     }
   }
   setTimeout(function () { if (navigator.onLine) gdLoad().catch(function () {}); }, 1500);

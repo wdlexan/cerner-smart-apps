@@ -221,7 +221,8 @@
       }
       const CK = "tk-fhirdata:" + pid;
       if (!local) { try { const c = JSON.parse(sessionStorage.getItem(CK) || "null"); if (c && Date.now() - c.at < 5 * 60 * 1000) return c.data; } catch (e) {} }
-      const get = async (u) => { try { const r = await client.request(u, { flat: true }); return Array.isArray(r) ? r : []; } catch (e) { return []; } };
+      let failed = false;
+      const get = async (u) => { try { const r = await client.request(u, { flat: true }); return Array.isArray(r) ? r : []; } catch (e) { failed = true; return []; } };
       const [vit, lab, mr, ms, cond, sreq] = await Promise.all([get("Observation?patient=" + pid + "&category=vital-signs&_count=100"), get("Observation?patient=" + pid + "&category=laboratory&_count=100"),
         get("MedicationRequest?patient=" + pid + "&_count=100"), get("MedicationStatement?patient=" + pid + "&_count=100"),
         get("Condition?patient=" + pid + "&category=problem-list-item&_count=100"), get("ServiceRequest?patient=" + pid + "&_count=100")]);
@@ -271,7 +272,7 @@
         ct.forEach((c) => (c.participant || []).forEach((q) => { const m = q.member || {}; if (/^Practitioner/.test(m.reference || "Practitioner")) addP(m.display, ((q.role || [])[0] || {}).text || (((q.role || [])[0] || {}).coding || [{}])[0].display, "FHIR CareTeam"); }));
       }
       const data = { observations, bp, meds, orders, conditions, reports: reports.slice(0, 10), practitioners, birthDate, phone: (function () { var ph = ((pat0 && pat0.telecom) || []).filter(function (t) { return t && t.system === "phone" && t.value; }); var t = ph.filter(function (x) { return x.use === "home"; })[0] || ph.filter(function (x) { return x.use === "mobile"; })[0] || ph[0]; return t ? String(t.value) : ""; })(), source: local ? "notebook-copy" : "cerner" };
-      if (!local) try { sessionStorage.setItem(CK, JSON.stringify({ at: Date.now(), data })); } catch (e) {}
+      if (!local && !failed) try { sessionStorage.setItem(CK, JSON.stringify({ at: Date.now(), data })); } catch (e) {}
       return data;
     } catch (e) { return none; }
   };

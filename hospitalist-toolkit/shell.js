@@ -4,7 +4,7 @@
    A tab is only loaded the first time you open it, and stays loaded when you switch away. */
 
 // To add a tool: put its files in tools/<folder>/ and add a line here.
-const TOOL_V = "20261229b"; // bump this whenever a tool changes, so browsers do not show a stale cached tab
+const TOOL_V = "20261229c"; // bump this whenever a tool changes, so browsers do not show a stale cached tab
 const TOOLS = [
   { key: "today", label: "Today (what changed)", tags: "what changed daily trends vitals overnight summary", path: "tools/today/index.html" },
   { key: "plist", label: "Patient list (screenshot)", tags: "patient list screenshot excel spreadsheet rounding list census floor ward ocr", path: "tools/plist/index.html" },
@@ -159,8 +159,12 @@ async function start(client) {
       try { if (sessionStorage.getItem("toolkit-test") === "1") { const r = document.querySelector('#frames iframe[data-k="round"]'); if (r && r.contentWindow.consultPatient) return r.contentWindow.consultPatient(); return notebookConsultPt(); } } catch (e) {}
       return null; }, tabKey: () => window.__tkTab || "", topic: () => { const t = TOOLS.find((x) => x.key === window.__tkTab); return t ? t.label.replace(/\s*\(.*?\)/, "") : ""; } };
   window.TK = { patientId: client.patient.id, isPdfPatient: /^pdfpt-/.test(client.patient.id), switchPatient, backToCerner }; // used by the PDF import button
-  try { $("patient").textContent = describe(await client.patient.read()); }
-  catch (e) { $("patient").textContent = "Patient " + client.patient.id; }
+  // A slow or failing server (e.g. 504 from the open sandbox) must not hold up the tabs: wait 4 s at most, then fill the name in if it arrives.
+  const noName = "Patient " + client.patient.id;
+  const nameRead = client.patient.read().then(describe).catch(() => noName);
+  const quickName = await Promise.race([nameRead, new Promise((done) => setTimeout(done, 4000, ""))]);
+  $("patient").textContent = quickName || noName;
+  if (!quickName) nameRead.then((t) => { if ($("patient").textContent === noName) $("patient").textContent = t; });
   const ptName = $("patient").textContent, nbPt = /^pdfpt-nb-/.test(client.patient.id); // nbPt: the tabs are on a Rounding notebook patient
   if (POCKET) pocketChip(nbPt ? ptName : "");
   else if (window.TK.isPdfPatient) pdfPatientChip();
