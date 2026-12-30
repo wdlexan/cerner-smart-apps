@@ -1,0 +1,113 @@
+{
+  "schemaVersion": 1,
+  "exportedAt": "2026-12-30T12:00:00Z",
+  "patients": [
+    {
+      "id": "sample-pt-1",
+      "name": "Sample, Patient A",
+      "mrn": "TEST0001",
+      "room": "T1",
+      "age": "61",
+      "admitDate": "2026-12-27",
+      "reason": "Synthetic pneumonia"
+    },
+    {
+      "id": "sample-pt-2",
+      "name": "Sample, Patient B",
+      "mrn": "TEST0002",
+      "room": "T2",
+      "age": "62",
+      "admitDate": "2026-12-28",
+      "reason": "Synthetic heart failure"
+    },
+    {
+      "id": "sample-pt-3",
+      "name": "Sample, Patient C",
+      "mrn": "TEST0003",
+      "room": "T3",
+      "age": "63",
+      "admitDate": "2026-12-29",
+      "reason": "Synthetic cellulitis"
+    }
+  ],
+  "specialists": [
+    {
+      "name": "Sample Cardiologist",
+      "service": "Cardiology",
+      "cell": "250-555-0101"
+    },
+    {
+      "name": "Sample Nephrologist",
+      "service": "Nephrology",
+      "cell": "250-555-0102",
+      "pager": "250-555-0112"
+    },
+    {
+      "name": "Sample Infectiologist",
+      "service": "Infectious diseases",
+      "cell": "250-555-0103"
+    }
+  ],
+  "dxPlans": [
+    {
+      "id": "sample-pneumonia",
+      "title": "Sample Pneumonia Plan",
+      "keywords": [
+        "sample pneumonia"
+      ],
+      "sections": [
+        {
+          "title": "Immediate Workup Tests",
+          "type": "test",
+          "items": [
+            "CBC, lytes, Cr || Why: Synthetic example only.",
+            "CXR || Why: Synthetic example only."
+          ]
+        },
+        {
+          "title": "Empiric Therapy / Management",
+          "type": "therapy",
+          "items": [
+            "Ceftriaxone 1 g IV q24h || Why: Synthetic example only."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sample-heart-failure",
+      "title": "Sample Heart Failure Plan",
+      "keywords": [
+        "sample heart failure"
+      ],
+      "sections": [
+        {
+          "title": "Immediate Workup Tests",
+          "type": "test",
+          "items": [
+            "BNP || Why: Synthetic example only."
+          ]
+        },
+        {
+          "title": "Empiric Therapy / Management",
+          "type": "therapy",
+          "items": [
+            "Daily weights || Why: Synthetic example only."
+          ]
+        }
+      ]
+    }
+  ],
+  "savedNotes": [
+    {
+      "patientId": "sample-pt-1",
+      "date": "2026-12-29",
+      "text": "Synthetic daily note for Patient A."
+    },
+    {
+      "id": "sample-work-1",
+      "cat": "Bug / Toolkit Idea",
+      "text": "Synthetic work note: check the bundle loader."
+    }
+  ],
+  "extras": {}
+}

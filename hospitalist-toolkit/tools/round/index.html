@@ -480,6 +480,7 @@ table.plist .plprint .plx>div:last-child{font-size:11px;line-height:1.15} /* Tes
   <button id="gdPickBtn" type="button" onclick="gdPick()" title="Load a rounding notebook JSON from your Google Drive folder “hospitalist toolkit rounding” (e.g. round dec 19.json); later saves update that file">📂 Load from Drive</button>
   <button id="gdResetBtn" type="button" onclick="gdReset()" title="Forget the Google sign-in on this device (the Client ID is kept). Use if Drive sign-in fails, e.g. on iPhone Safari">⟲ Reset Drive auth</button>
   <a id="gdriveBtn" class="gdlink" href="https://drive.google.com/drive/folders/1bzeFDmIMtNV9EsUMprliFqBcuWTpAvBv" target="_blank" rel="noopener noreferrer" onclick="gdriveNote()" title="Open your Google Drive folder in a new tab">📁 Google Drive</a>
+  <span id="bundleWrap" style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap"><button id="bundleBtn" type="button" onclick="document.getElementById('bundleFile').click()" title="Load patients, the specialist list, Dx plans and saved notes from one bundle .json file">📦 Load Bundle</button><span id="bundleBadge" class="hidden" role="status" style="font-size:12px;border:1px solid rgba(127,127,127,.6);border-radius:999px;padding:1px 8px;white-space:nowrap"></span><input type="file" id="bundleFile" accept=".json,application/json" class="hidden" onchange="bundlePick(this)"></span>
   <details id="adminMenu" class="ddm hdm" style="margin-left:auto"><summary title="MRP Rules, Guide, token / cost counter, Settings / backup, Field Notes">⚙ Admin &amp; Rules ▾</summary><div class="ddp">
   <button id="fnBtn" class="hidden" onclick="fnOpen()" title="Private preceptor field notes (stored only in this browser)">Field Notes</button>
   <button id="tmBtn" onclick="fnToggleMode()" title="Teaching Mode (shows the private Field Notes button)">🎓</button>
@@ -7851,6 +7852,26 @@ window.medsPopOpen=function(){const p=curP();if(!p){toast('Open a patient first.
 <script src="../../js/dx-comparator.js?v=20261225b"></script>
 <script src="../../js/dx-plan.js?v=20261230c"></script>
 <script src="../../js/dx-plan-custom.js?v=20261229b"></script>
+<script src="../../js/bundle-loader.js?v=20261230d"></script>
+<script>/* ---- Load Bundle button (logic: ../../js/bundle-loader.js, window.TKBundle) ---- */
+function bundleBadge(t,title){const b=document.getElementById('bundleBadge');b.textContent=t;b.title=title||'';b.classList.toggle('hidden',!t);}
+function bundlePick(inp){const f=inp.files[0];inp.value='';if(!f)return;const r=new FileReader();r.onerror=()=>bundleBadge('⚠ Could not read the file');r.onload=()=>bundleApply(String(r.result));r.readAsText(f);}
+function bundleApply(text){try{
+  const b=TKBundle.parse(text),chk=TKBundle.check(b,{template:template(),existing:S.patients});
+  if(chk.errors.length)throw new Error('Nothing was loaded: '+chk.errors.slice(0,3).join('; ')+(chk.errors.length>3?' (+'+(chk.errors.length-3)+' more)':''));
+  const have=(Array.isArray(b.patients)?b.patients:[]).filter(x=>S.patients.some(p=>TKBundle.matches(p,x.id,x.mrn))).length;
+  if(!confirm('Load this bundle?\n\n'+TKBundle.label(chk.counts)+(have?'\n\n'+have+' patient(s) already here will be updated with the bundle values.':'')))return;
+  const res=TKBundle.load(b,{storage:localStorage,state:S,template:template});
+  if(res.counts.patients||res.counts.savedNotes){S=res.state;syncSettings();save();render();}
+  const msg='Loaded '+res.label+(res.warnings.length?' · '+res.warnings.length+' warning(s)':'');
+  bundleBadge('✓ '+res.label,msg+(res.warnings.length?'\n'+res.warnings.join('\n'):''));toast(msg);
+  try{localStorage.setItem('tk_bundle_last',res.label);}catch(e){}
+}catch(e){bundleBadge('⚠ Bundle not loaded',e.message);toast(e.message);}}
+/* narrow screens: the header wraps, so the control moves into the Admin menu */
+(function(){const w=document.getElementById('bundleWrap'),home=document.getElementById('gdriveBtn'),menu=document.querySelector('#adminMenu .ddp'),mq=window.matchMedia&&window.matchMedia('(max-width:900px)');
+  const place=()=>{if(mq.matches)menu.prepend(w);else home.after(w);};if(mq){if(mq.addEventListener)mq.addEventListener('change',place);place();}
+  try{const l=localStorage.getItem('tk_bundle_last');if(l)bundleBadge('✓ '+l,'Counts from the last bundle loaded');}catch(e){}})();
+</script>
 <script src="../../js/dx-plan-popout.js?v=20261228s"></script>
 <script src="../../js/dx-plan-links.js?v=20261230a"></script>
 <script>

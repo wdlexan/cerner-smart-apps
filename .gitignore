@@ -1,0 +1,5 @@
+# Patient bundles may contain PHI: never commit them. Only synthetic samples are tracked.
+local-bundle/*
+*.bundle.json
+!*.sample.json
+!local-bundle/sample.bundle.json

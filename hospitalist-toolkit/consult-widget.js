@@ -764,6 +764,7 @@
     btn.addEventListener("click", () => { readyDrive(); synced(); });
 
     loadContacts();
+    window.addEventListener("storage", (e) => { if (e.key === "consult-contacts") loadContacts(); });   // Load Bundle in the notebook frame
     $("cw-save").onclick = () => { try { localStorage.setItem("consult-contacts", $("cw-list").value); } catch (e) {} loadContacts(); $("cw-ed").style.display = "none"; };
     $("cw-text").onclick = () => {
       const cell = number();
