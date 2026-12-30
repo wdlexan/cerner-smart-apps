@@ -128,4 +128,19 @@ assert(CU.readImport(JSON.stringify([plain])).custom[0].doc.sections.length > 3)
   DP.setItem(p, { g: g, kind: "test", item: "Weights", on: true }, "2026-12-28");
   assert(!/volume|Why/.test(JSON.stringify(p)), "ticks carry the text only");
 }
+/* section paragraph (notes / paragraph): line breaks kept through save, backup and bundle; why stays out of copied text */
+{
+  const B = require("../js/bundle-loader.js");
+  const doc = { title: "Para", sections: [{ id: "s0", title: "T", note: "5 days", paragraph: "First line || Why: ZZWHY\n\n- pearl two", items: ["order"] }, { id: "s1", title: "U", items: ["x"] }] };
+  const c = CU.cleanDoc(doc);
+  assert(c.sections[0].notes === doc.sections[0].paragraph && !("paragraph" in c.sections[0]) && !("notes" in c.sections[1]));
+  const id = CU.saveCustom("", doc, "para"), file = CU.exportJson();
+  CU.removeCustom(id); assert(CU.applyImport(CU.readImport(file)));
+  const g = CU.merge(G).find((x) => x.id === id);
+  assert(g.doc.sections[0].notes === c.sections[0].notes && DP.mentions(CU.merge(G), "pearl two").some((x) => x.id === id));
+  for (const copied of [CU.planText(g, null), DP.planText({ name: "P", source: "s", last_reviewed: "x", sections: g.doc.sections }, null)]) assert(copied.includes("First line\n") && copied.includes("pearl two") && !/Why|ZZWHY/.test(copied), copied);
+  const bundle = (notes) => ({ schemaVersion: 1, exportedAt: "2026-12-30", dxPlans: [{ title: "P", sections: [{ title: "T", notes, items: ["a || Why: b"] }] }] });
+  assert.deepStrictEqual(B.check(bundle("text")).errors, []);
+  assert(B.check(bundle(["no"])).errors[0].includes("notes should be string"));
+}
 console.log("ok: dx plan custom plans and edits");

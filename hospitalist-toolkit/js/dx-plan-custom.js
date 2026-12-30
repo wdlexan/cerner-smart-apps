@@ -5,7 +5,8 @@
      dxplan_rationale_v1    { guidelineId: { orderLabel: rationale } }   optional "why" per checklist item (edit screen and card).
    Items are kept as plain strings; { text, why } items are accepted anywhere a plan is read and their why is moved here.
    The why is on-screen help only: copied plan text, notebook ticks and prompts use the label alone.
-   doc = { title, note, updated, sections: [{ id, type: "therapy" | "test" | "info", title, note, items: [], safe: [] }], attachments: [] }
+   doc = { title, note, updated, sections: [{ id, type: "therapy" | "test" | "info", title, note, notes?, items: [], safe: [] }], attachments: [] }
+   (note = short duration / subtitle; notes = optional paragraph, line breaks kept, also accepted as "paragraph").
    ("safe" = the "options if beta-lactam allergy" list of a therapy section). Nothing here touches the network.
    attachments = reference PDFs, metadata only: { id, name, type: "pdf", source: "drive" | "url" | "local-idb", url, size, addedAt }.
    A local file's bytes live in IndexedDB (js/dx-plan-files.js), never here. Attachments stay out of copied text and the notebook.
@@ -66,6 +67,7 @@
     return { title: line(d.title), note: block(d.note), updated: line(d.updated), sections: d.sections.filter(function (s) { return s && typeof s === "object"; }).map(function (s, i) {
       var id = okId(s.id) && !used[s.id] ? s.id : "s" + i; while (used[id]) id += "x"; used[id] = 1;
       var out = { id: id, type: s.type === "test" || s.type === "info" ? s.type : "therapy", title: line(s.title) || "Section", note: block(s.note), items: lines(s.items), safe: lines(s.safe) };
+      var para = block(s.notes) || block(s.paragraph); if (para) out.notes = para;
       var tests = lines(s.tests); if (tests.length) out.tests = tests;   // items that also go to Tests to review
       return out;
     }), attachments: cleanAttachments(d.attachments) };
@@ -246,7 +248,7 @@
     var add = function (a, x) { if (x && a.map(DP.norm).indexOf(DP.norm(x)) < 0) a.push(x); };
     var each = function (d, fn) { d.sections.forEach(function (s) { s.items.concat(s.safe).forEach(fn); }); };
     each(doc, function (x) { seen["=" + DP.norm(x)] = x; });
-    doc.sections.forEach(function (s) { if (s.note) notes["=" + DP.norm(s.note)] = 1; });
+    doc.sections.forEach(function (s) { [s.note, s.notes].forEach(function (t) { if (t) notes["=" + DP.norm(t)] = 1; }); });
     if (doc.note) notes["=" + DP.norm(doc.note)] = 1;
     set.slice(1).forEach(function (other, n) {
       var d = other.doc || toDoc(other);
@@ -260,13 +262,14 @@
       var extra = function (j, s, items, safe, note) {
         var out = { id: "merged" + n + "-" + j, type: s.type, title: s.title + MERGED, note: note, items: items, safe: safe };
         if (s.tests) out.tests = s.tests;
+        if (s.notes && !notes["=" + DP.norm(s.notes)]) { notes["=" + DP.norm(s.notes)] = 1; out.notes = s.notes; }
         doc.sections.push(out);
       };
       if (d.note && !notes["=" + DP.norm(d.note)]) { notes["=" + DP.norm(d.note)] = 1; extra("n", { type: "info", title: "Notes" }, [], [], d.note); }
       d.sections.forEach(function (s, j) {
         var items = fresh(s.items), safe = fresh(s.safe), note = s.note && !notes["=" + DP.norm(s.note)] ? s.note : "";
         if (note) notes["=" + DP.norm(note)] = 1;
-        if (items.length || safe.length || note) extra(j, s, items, safe, note);
+        if (items.length || safe.length || note || (s.notes && !notes["=" + DP.norm(s.notes)])) extra(j, s, items, safe, note);
       });
       (other.aliases || []).forEach(function (a) { add(lead.custom ? aliases : words, a); });   // a built-in does not start auto-matching on a copy's broader words
       (other.keywords || []).forEach(function (a) { add(words, a); });
@@ -395,6 +398,7 @@
     d.sections.forEach(function (s) {
       out.push(K(s.title.replace(MERGED, "")));
       if (s.note) out = out.concat(s.note.split("\n").map(K));
+      if (s.notes) out = out.concat(DP.paraLines(s.notes));
       out = out.concat(s.items.map(function (x) { return "- " + K(x); }));
       if (s.safe.length) out = out.concat("Options if beta-lactam allergy", s.safe.map(function (x) { return "- " + K(x); }));
       out.push("");

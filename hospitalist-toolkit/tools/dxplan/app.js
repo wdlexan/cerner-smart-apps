@@ -103,19 +103,21 @@
       (ctx.patient ? "" : '<div class="chk unknown">Open this patient in the Rounding notebook to tick items into their lists.</div>');
   }
   function note(t) { return t ? '<div class="src note">' + esc(t) + "</div>" : ""; }
+  /* a section's paragraph, line breaks kept; "|| Why:" rationale is not shown as part of it */
+  function para(t) { t = String(t || "").replace(/[ \t]*\|\|[ \t]*why[ \t]*:.*$/gim, "").trim(); return t ? '<div class="para">' + esc(t) + "</div>" : ""; }
   /* a section of an edited or pasted plan, drawn like the built-in ones */
   function docSec(g, s) {
     var mon = s.type !== "test" && /monitor/i.test(s.title);   // monitoring lines are ticked into the notebook, never as drugs
-    if (s.type === "info") return sec(g, s.id, s.title, note(s.note) + (mon ? boxes(g, "monitor", s.items) : ul(g, s.items)), false);
+    if (s.type === "info") return sec(g, s.id, s.title, note(s.note) + para(s.notes) + (mon ? boxes(g, "monitor", s.items) : ul(g, s.items)), false);
     if (s.type === "test") {
       if (!g.custom && !DP.testsOn()) return "";
       var all = ctx.patient && s.items.length ? '<div class="all"><button type="button" data-all="1" data-g="' + esc(g.id) + '" data-list="' + esc(s.id) + '">Check all</button> <button type="button" data-all="0" data-g="' + esc(g.id) + '" data-list="' + esc(s.id) + '">Clear all</button></div>' : "";
-      return sec(g, s.id, s.title, note(s.note) + all + boxes(g, "test", s.items), true);
+      return sec(g, s.id, s.title, note(s.note) + para(s.notes) + all + boxes(g, "test", s.items), true);
     }
     var warn = ctx.allergy.level === "warn", std = g.sections ? "Standard" : "First line", bottom = /^duration\b/i.test(s.note);   // a duration line stays under the drugs, any other note sits under the heading
     var first = (s.safe.length ? '<div class="sub">' + (warn ? (g.sections ? "Standard" : "Standard first line") + ", check allergy" : std) + "</div>" : "") + boxes(g, mon ? "monitor" : "therapy", s.items, s.tests);
     var alt = !s.safe.length ? "" : '<div class="' + (warn ? "safe" : "") + '"><div class="sub">' + (warn ? '<span class="tag beta">Beta-lactam allergy: choose from these first</span>' : "Options if beta-lactam allergy") + "</div>" + boxes(g, mon ? "monitor" : "therapy", s.safe) + "</div>";
-    return sec(g, s.id, s.title, (bottom ? "" : note(s.note)) + (warn ? alt + first : first + alt) + (bottom ? note(s.note) : ""), true);
+    return sec(g, s.id, s.title, (bottom ? "" : note(s.note)) + para(s.notes) + (warn ? alt + first : first + alt) + (bottom ? note(s.note) : ""), true);
   }
   function sections(g) {
     if (g.doc) return note(g.doc.note) + g.doc.sections.map(function (s) { return docSec(g, s); }).join("");
@@ -237,7 +239,7 @@
     return '<ul class="editList">' + a.map(function (x, j) {
       var here = at + ' data-i="' + j + '"';
       return '<li><div class="grow">' + ta("itemBox", here + ' data-f="item"', x, "Item") + '<input type="text" class="whyIn" data-f="why" ' + here + ' value="' + esc(s[key + "Why"][j]) + '" placeholder="' + WHY_HINT + '" aria-label="Why for item ' + (j + 1) + '"></div>' + tool("up", here, "&#8593;", "Move item up", !j) + tool("down", here, "&#8595;", "Move item down", j === a.length - 1) + tool("del", here, "&#10005;", "Delete item") + "</li>";
-    }).join("") + '</ul><div class="addRow"><div class="grow"><input type="text" class="itemBox" placeholder="+ Add item" aria-label="New item" data-new="' + key + '" data-s="' + i + '"><input type="text" class="whyIn" placeholder="' + WHY_HINT + '" aria-label="Why for new item" data-newwhy="' + key + '" data-s="' + i + '"></div><button type="button" data-ed="add" ' + at + ">+ Add item</button></div>";
+    }).join("") + '</ul><div class="addRow"><div class="grow"><textarea class="itemBox" rows="4" placeholder="+ Add item (Enter adds it)" aria-label="New item" data-new="' + key + '" data-s="' + i + '"></textarea><input type="text" class="whyIn" placeholder="' + WHY_HINT + '" aria-label="Why for new item" data-newwhy="' + key + '" data-s="' + i + '"></div><button type="button" data-ed="add" ' + at + ">+ Add item</button></div>";
   }
   function editor(g) {
     var d = edit.draft, n = d.sections.length;
@@ -250,7 +252,9 @@
         var at = 'data-s="' + i + '"', k = "edit:" + s.id, open = k in openState ? openState[k] : true;
         return '<details class="s" data-k="' + esc(k) + '"' + (open ? " open" : "") + "><summary>" + esc(s.title || "Section") + "</summary>" +
           '<div class="addRow"><input type="text" class="grow head" data-f="stitle" ' + at + ' value="' + esc(s.title) + '" aria-label="Section header">' + tool("sup", at, "&#8593;", "Move section up", !i) + tool("sdown", at, "&#8595;", "Move section down", i === n - 1) + tool("sdel", at, "&#10005;", "Delete section") + "</div>" +
-          ta("noteBox", at + ' data-f="snote" placeholder="Duration or subtitle note"', s.note, "Duration or subtitle note") + editList(s, i, "items") +
+          (/\n/.test(s.note) ? ta("noteBox", at + ' data-f="snote" placeholder="Duration or subtitle note"', s.note, "Duration or subtitle note")
+            : '<input type="text" class="noteBox" data-f="snote" ' + at + ' value="' + esc(s.note) + '" placeholder="Duration or subtitle note" aria-label="Duration or subtitle note">') +
+          '<textarea class="paraBox" rows="5" data-f="snotes" ' + at + ' placeholder="Paragraph notes (optional, no patient details)" aria-label="Paragraph notes">' + esc(s.notes) + "</textarea>" + editList(s, i, "items") +
           (s.safe.length || /^b\d+$/.test(s.id) ? '<div class="sub">Options if beta-lactam allergy</div>' + editList(s, i, "safe") : "") + "</details>";
       }).join("") +
       '<div class="actions"><button type="button" data-ed="addsec">+ Add section</button></div>' +
@@ -280,6 +284,7 @@
     Object.keys(changed).forEach(function (k) { ok = CU.setRationale(id, changed[k].label, changed[k].why) && ok; });
     return ok;
   }
+  function oneLine(t) { return t.replace(/\s+/g, " ").trim(); }
   function editAction(b) {
     if (edit.saving) return;
     var act = b.getAttribute("data-ed"), g = byGuide(edit.id), d = edit.draft;
@@ -293,7 +298,7 @@
       // text still waiting in an "+ Add item" box is saved too
       [].forEach.call(document.querySelectorAll("#cards [data-new]"), function (x) {
         var n = +x.getAttribute("data-s"), k = x.getAttribute("data-new"), w = newBox("data-newwhy", k, n);
-        if (x.value.trim()) { d.sections[n][k].push(x.value.trim()); d.sections[n][k + "Why"].push(w.value.trim()); x.value = w.value = ""; }
+        if (x.value.trim()) { d.sections[n][k].push(oneLine(x.value)); d.sections[n][k + "Why"].push(w.value.trim()); x.value = w.value = ""; }
       });
       // "order || Why: x" typed into an order box moves to its why box (a why already typed there wins)
       d.sections.forEach(function (s) { ["items", "safe"].forEach(function (k) { s[k].forEach(function (x, j) { var p = CU.split(x); s[k][j] = p.text; if (!s[k + "Why"][j]) s[k + "Why"][j] = p.why; }); }); });
@@ -323,7 +328,7 @@
     else if (act === "down") { move(s[key], j, 1); move(s[key + "Why"], j, 1); }
     else if (act === "del") { s[key].splice(j, 1); s[key + "Why"].splice(j, 1); }
     else if (act === "add") {
-      var box = newBox("data-new", key, i), v = box.value.trim();
+      var box = newBox("data-new", key, i), v = oneLine(box.value);
       if (!v) { box.focus(); return; }
       s[key].push(v); s[key + "Why"].push(newBox("data-newwhy", key, i).value.trim());
     } else if (act === "sup") move(d.sections, i, -1);
@@ -341,6 +346,7 @@
     else if (f === "planNote") edit.draft.note = el.value;
     else if (f === "stitle") { s.title = el.value; el.closest("details").querySelector("summary").textContent = el.value || "Section"; }
     else if (f === "snote") s.note = el.value;
+    else if (f === "snotes") s.notes = el.value;
     else if (f === "item" || f === "why") s[el.getAttribute("data-l") + (f === "why" ? "Why" : "")][+el.getAttribute("data-i")] = el.value;
     edit.dirty = true; return true;
   }
@@ -449,7 +455,7 @@
   function countText(d) { return d.sections.length + " section(s), " + d.sections.reduce(function (a, s) { return a + s.items.length; }, 0) + " checkbox item(s). Check nothing was missed before saving."; }
   function previewHtml(d) {
     return note(d.note) + d.sections.map(function (s) {
-      return '<details class="s" open><summary>' + esc(s.title) + (s.type === "test" ? ' <span class="tag">tests: also go to Tests to review</span>' : "") + "</summary>" + note(s.note) +
+      return '<details class="s" open><summary>' + esc(s.title) + (s.type === "test" ? ' <span class="tag">tests: also go to Tests to review</span>' : "") + "</summary>" + note(s.note) + para(s.notes) +
         '<ul class="pick">' + s.items.map(function (x) { var p = CU.split(x); return '<li class="order"><label><input type="checkbox" disabled> <span>' + esc(p.text) + "</span></label>" + (p.why ? '<span class="rat">\u2014 ' + esc(p.why) + "</span>" : "") + "</li>"; }).join("") + "</ul></details>";
     }).join("");
   }
@@ -731,7 +737,7 @@
     if (e.key === "Enter" && edit && (e.target.id === "attName" || e.target.id === "attUrl")) { e.preventDefault(); addUrl(); return; }
     if (e.key === "Enter" && (e.target.id === "driveName" || e.target.id === "driveCid")) { e.preventDefault(); driveAction($("#drive .act")); return; }
     if (e.key === "Escape") [].forEach.call(document.querySelectorAll(".overlay"), function (m) { m.hidden = true; });
-    if (e.key === "Enter" && edit && e.target.getAttribute && (e.target.getAttribute("data-new") || e.target.getAttribute("data-newwhy"))) { e.preventDefault(); var b = e.target.closest(".addRow").querySelector("[data-ed=add]"); if (b) editAction(b); }
+    if (e.key === "Enter" && !e.shiftKey && !e.isComposing && edit && e.target.getAttribute && (e.target.getAttribute("data-new") || e.target.getAttribute("data-newwhy"))) { e.preventDefault(); var b = e.target.closest(".addRow").querySelector("[data-ed=add]"); if (b) editAction(b); }
   });
   window.addEventListener("beforeunload", function (e) { if (edit && edit.dirty) { e.preventDefault(); e.returnValue = ""; } });
   document.addEventListener("change", function (e) {

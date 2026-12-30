@@ -94,6 +94,8 @@
   .grow{flex:1;min-width:0}
   input.head{font-weight:600}
   .noteBox{width:100%;margin:4px 0;font-size:12.5px}
+  .paraBox{display:block;width:100%;margin:4px 0 8px;line-height:1.4}
+  .para{white-space:pre-wrap;overflow-wrap:anywhere;margin:5px 0;line-height:1.45}
   ul.editList{list-style:none;padding-left:0}
   ul.editList li,.addRow{display:flex;gap:5px;align-items:flex-start;margin:4px 0}
   .mini{padding:3px 8px}
