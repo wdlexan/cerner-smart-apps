@@ -481,7 +481,7 @@
   function apply(g, kind, items, on) {
     if (!DP.active() || !ctx.patient) return;
     var id = ctx.patient.id, frame = notebookWindow();
-    var ops = items.map(function (item) { return { g: { id: g.id, name: g.name, aliases: g.aliases, keepText: !!g.doc }, kind: kind, item: item, section: DP.sectionOf(g, item, kind), on: on, betaLactam: ctx.allergy.hits.length > 0, eGFR: ctx.renal.level === "warn" ? ctx.renal.value : null }; });
+    var ops = items.map(function (item) { return { g: { id: g.id, name: g.name, aliases: g.aliases, keepText: !!g.doc }, kind: kind, item: item, why: CU.rationale(g.id, item), section: DP.sectionOf(g, item, kind), on: on, betaLactam: ctx.allergy.hits.length > 0, eGFR: ctx.renal.level === "warn" ? ctx.renal.value : null }; });
     var saved = true;
     if (frame) ops.forEach(function (op) { saved = frame.dxPlanApply(id, op) && saved; });
     else {

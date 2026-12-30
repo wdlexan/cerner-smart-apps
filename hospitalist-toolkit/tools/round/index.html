@@ -380,7 +380,7 @@ table.plist .plprint .plx>div:last-child{font-size:11px;line-height:1.15} /* Tes
 <script src="../../js/drive-time.js?v=20261223h"></script>
 <script src="../../js/handover-import.js?v=20261219s"></script>
 <script src="../../js/sepsis-watch.js?v=20261209r"></script>
-<script src="../../js/consult-threads.js?v=20261204y"></script>
+<script src="../../js/consult-threads.js?v=20261230l"></script>
 <script src="../../js/consult-request.js?v=20261205c"></script>
 <script src="../../js/soap-scaffold.js?v=20261221p"></script>
 <script src="../../js/heidi-import.js?v=20261211f"></script>
@@ -459,7 +459,7 @@ table.plist .plprint .plx>div:last-child{font-size:11px;line-height:1.15} /* Tes
 <script src="../../js/my-pearls-ui.js?v=20261224a"></script>
 <script src="../../js/quiz-generator.js?v=20261212n"></script>
 <script src="../../js/ddi-checker.js?v=20261210g"></script>
-<script src="../../js/stay-timeline.js?v=20261230j"></script>
+<script src="../../js/stay-timeline.js?v=20261230l"></script>
 <script src="../../js/hospital-directory.js?v=20261220q"></script>
 <script src="../../js/gdrive-core.js?v=20261229d"></script>
 <script src="../../js/fp-directory.js?v=20261227zd"></script>
@@ -3826,14 +3826,17 @@ function consultEscAck(i){const p=curP();if(!p||!CT.ack(p,i,todayStr()))return;s
 function recToTask(ci,ri){const p=curP();const c=p.consults[ci],r=c&&c.recs[ri];if(!r)return;p.tasks.push({cat:'Other',text:`${c.service}: ${trunc(r.text,140)}`,due:todayStr(),done:false});save();renderMain();toast('Added to To-do.');}
 function consultToFollowup(ci){const p=curP();const c=p.consults[ci];if(!c)return;p.discharge.followup.push({type:'Specialist',what:trunc(`${c.service}${c.consultant?' ('+c.consultant+')':''}${c.followup?' — '+c.followup:''}`,250),when:'',status:'To book'});save();renderMain();toast('Added to Discharge → Follow-up.');}
 const CSTAT=['Requested','Seen','Following','Signed off'];
+const CHIP_SVC={gi:/^(Gastroenterology|Hepatology)$/,id:/^Infectious Diseases$/,cards:/^Cardiology$/,neph:/^Nephrology$/,surg:/Surgery|^Orthopedics$/,icu:/^(ICU|CCU)\b/};
 VIEWS.consults=function(p){p.consults=p.consults||[];CT.ensure(p);
   const list=p.consults.map((c,i)=>({c,i})).sort((a,b)=>(b.c.date||'9').localeCompare(a.c.date||'9'));
-  const k=CT.counts(p),bar=`<div id="crqBar" class="no-print" style="position:sticky;top:0;z-index:5;background:var(--bg,#fff);padding:6px 0;margin-bottom:6px;border-bottom:1px solid var(--line)"><div class="chips" style="align-items:center"><button class="pri" onclick="addConsultBlank()" title="Write a tailored consult request; you can add as many as you need">+ Consult requested</button>${[['gi','+ GI'],['id','+ ID'],['cards','+ Cardiology'],['neph','+ Nephrology'],['surg','+ Surgery'],['icu','+ ICU / Outreach']].map(([i,l])=>`<button class="chip" onclick="crqQuick('${i}')">${l}</button>`).join('')}<span class="mut">${k.n?k.n+' consult'+(k.n>1?'s':'')+(k.awaiting?' · '+k.awaiting+' awaiting':''):'No consults yet'}</span></div></div><div id="crqHost"></div>`;
+  const dxn=p.consults.filter(CT.planned).length;
+  const k=CT.counts(p),bar=`<div id="crqBar" class="no-print" style="position:sticky;top:0;z-index:5;background:var(--bg,#fff);padding:6px 0;margin-bottom:6px;border-bottom:1px solid var(--line)"><div class="chips" style="align-items:center"><button class="pri" onclick="addConsultBlank()" title="Write a tailored consult request; you can add as many as you need">+ Consult requested</button>${[['gi','+ GI'],['id','+ ID'],['cards','+ Cardiology'],['neph','+ Nephrology'],['surg','+ Surgery'],['icu','+ ICU / Outreach']].map(([i,l])=>{const on=p.consults.some(c=>c.status!=='Signed off'&&CHIP_SVC[i].test(c.service));return `<button class="chip"${on?' style="background:var(--acc);color:#fff" aria-pressed="true" title="Already on this patient\u2019s consult list"':''} onclick="crqQuick('${i}')">${l}${on?' ✓':''}</button>`;}).join('')}<span class="mut">${k.n?k.n+' consult'+(k.n>1?'s':'')+(k.awaiting-dxn?' · '+(k.awaiting-dxn)+' awaiting':'')+(dxn?' · '+dxn+' from Dx Plan, not yet requested':''):'No consults yet'}</span></div></div><div id="crqHost"></div>`;
   return bar+rtStrip(p)+sec('Paste a specialist consult note',`<textarea data-b="consultRaw" rows="7" placeholder="Paste the consult note (e.g. Cardiology, Nephrology, ID). The service, consultant, date, recommendations and any clinic follow-up are pulled out.">${esc(p.consultRaw||'')}</textarea>
      <div class="actions"><button class="pri" onclick="addConsultFromBox()">Add consult</button><button onclick="addConsultBlank()" title="Save the request / SBAR you sent before the specialist replies">+ Consult requested</button><button onclick="document.getElementById('conShotFile').click()">📷 Read a screenshot</button><button onclick="curP().consultRaw='';save();renderMain();">Clear box</button><input type="file" id="conShotFile" accept="image/*" multiple style="display:none" onchange="imgShotFiles(this.files);this.value=''"><span class="mut">Runs in this browser only — nothing is sent anywhere.</span></div>${shotZone('consult note')}`,!p.consults.length)
   +list.map(({c,i})=>{const open=c.recs.filter(r=>!r.done).length;
-    const aw=CT.awaiting(c),title=`${esc(c.service)}${c.consultant?' — '+esc(c.consultant):''} · ${c.date?fmt(c.date):'<span class="flag amb">no date</span>'} <span class="flag ${aw?'amb':'grn'}">${CT.badge(c)}</span> <span class="mut">${esc(c.status)}</span>${c.esc?' <span class="flag red" title="Logged from the ward escalation SBAR">🚨 escalation</span>':''}${open?` <span class="flag amb">${open} rec${open>1?'s':''} to action</span>`:''}`;
+    const aw=CT.awaiting(c),title=`${esc(CT.name(c))}${c.source==='dx-plan'?' <span class="flag" title="Ticked in a Dx Plan">from Dx Plan</span>':''}${c.consultant?' — '+esc(c.consultant):''} · ${c.date?fmt(c.date):'<span class="flag amb">no date</span>'} <span class="flag ${aw?'amb':'grn'}">${CT.badge(c)}</span> <span class="mut">${esc(c.status)}</span>${c.esc?' <span class="flag red" title="Logged from the ward escalation SBAR">🚨 escalation</span>':''}${open?` <span class="flag amb">${open} rec${open>1?'s':''} to action</span>`:''}`;
     return sec(title,`<div class="row">${LS('consults',i,'service',SERVICES,c.service)}${L('consults',i,'consultant',c.consultant,'Consultant','text','','size="16"')}<label class="mut">Date ${L('consults',i,'date',c.date,'','date')}</label>${LS('consults',i,'status',CSTAT,c.status)}${X('consults',i)}</div>
+      ${c.source==='dx-plan'?`<div class="mut" style="margin:6px 0">${(c.dxRefs||[]).map(r=>`From Dx Plan — ${esc(r.dx)}: <b>${esc(r.label)}</b>${r.why?' <span class="mut">('+esc(r.why)+')</span>':''}`).join('<br>')||'From Dx Plan'}${c.dxKept?'<br>Unticked in the Dx Plan; kept here because it was edited.':''}</div>`:''}
       ${c.request?`<div style="border-left:3px solid #f59e0b;padding:4px 10px;margin:8px 0;background:#fffbeb"><div class="row"><b>📤 Stage 1 — Request sent</b> <span class="flag ${aw?'amb':'grn'}">${CT.badge(c)}</span> <button class="sm pri" style="margin-left:auto" onclick="consultSendToMessage(${i})" title="Open the Consult message drawer with this request's service, consultant, problem, history, question and labs filled in">📲 Send to Consult Message</button></div><span class="mut">${esc(c.request.at||'')}${c.request.to?' · '+esc(c.request.to):''}${c.request.via==='sbar'?' · SBAR escalation':''}</span>
         <textarea rows="${Math.min(12,Math.max(3,(c.request.text||'').split('\n').length+1))}" style="width:100%;margin-top:4px" onchange="consultReqEdit(${i},this.value)" placeholder="The message you sent to the specialist">${esc(c.request.text||'')}</textarea></div>`:''}
       ${aw?`<div class="actions"><button class="pri sm" onclick="consultAttachToggle(${i})">+ Attach Specialist Consult Note</button>${c.request?'':`<button class="sm" onclick="consultSendToMessage(${i})">📲 Send to Consult Message</button>`}</div>
@@ -7850,9 +7853,9 @@ window.medsPopOpen=function(){const p=curP();if(!p){toast('Open a patient first.
 </script>
 <script src="../../js/gdmt-checker.js?v=20261225b"></script>
 <script src="../../js/dx-comparator.js?v=20261225b"></script>
-<script src="../../js/dx-plan.js?v=20261230j"></script>
-<script src="../../js/dx-plan-custom.js?v=20261230j"></script>
-<script src="../../js/bundle-loader.js?v=20261230j"></script>
+<script src="../../js/dx-plan.js?v=20261230l"></script>
+<script src="../../js/dx-plan-custom.js?v=20261230l"></script>
+<script src="../../js/bundle-loader.js?v=20261230l"></script>
 <script>/* ---- Load Bundle button (logic: ../../js/bundle-loader.js, window.TKBundle) ---- */
 function bundleBadge(t,title){const b=document.getElementById('bundleBadge');b.textContent=t;b.title=title||'';b.classList.toggle('hidden',!t);}
 function bundlePick(inp){const f=inp.files[0];inp.value='';if(!f)return;const r=new FileReader();r.onerror=()=>bundleBadge('⚠ Could not read the file');r.onload=()=>bundleApply(String(r.result));r.readAsText(f);}
@@ -7873,7 +7876,7 @@ function bundleApply(text){try{
   try{const l=localStorage.getItem('tk_bundle_last');if(l)bundleBadge('✓ '+l,'Counts from the last bundle loaded');}catch(e){}})();
 </script>
 <script src="../../js/dx-plan-popout.js?v=20261228s"></script>
-<script src="../../js/dx-plan-links.js?v=20261230j"></script>
+<script src="../../js/dx-plan-links.js?v=20261230l"></script>
 <script>
 /* ---- Discharge sub-tabs: MD Summary | Patient Summary. Outermost VIEWS.discharge wrapper (keep this block last).
    State: p.discharge.{mdText,mdBase} (hand edits to the MD note) and p.discharge.ptText (pasted plain-language summary). */

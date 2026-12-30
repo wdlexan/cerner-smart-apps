@@ -377,6 +377,7 @@
     if (p.admission && p.admission.meds) p.admission.meds = p.admission.meds.filter(function (x) { return !(x.source === "dx-plan" && x.guidelineId === g.id && x.dxKey === key && !x.edited && (!x.dc || x.dc === "Continue")); });
   }
 
+  function consults() { return root.CT || (typeof require === "function" ? require("./consult-threads.js") : null); }   // consult / referral ticks also go to the Consults tab
   /* op: { g, kind: "test" | "therapy" | "monitor", item, section (heading for the problem plan), on, betaLactam, eGFR (only when under 50) } -> "added" | "removed" | "blocked" | "" */
   function setItem(p, op, today) {
     if (!p) return "";
@@ -390,6 +391,7 @@
       p.tasks = (p.tasks || []).filter(function (e) { return !(ownEntry(e, g, key, "text") && !e.done); });
       p.dxPlan = (p.dxPlan || []).filter(function (r) { return mine.indexOf(r) < 0; });
       dropMed(p, g, key);
+      if (consults()) consults().dropDx(p, g.id, key);
       return "removed";
     }
     if (state) return "";
@@ -404,6 +406,7 @@
     rec.source = "dx-plan"; rec.guidelineId = g.id; rec.dxKey = key; rec.kind = kind;
     p.dxPlan = (p.dxPlan || []).filter(function (r) { return mine.indexOf(r) < 0; }).concat(rec);
     if (kind === "therapy") addMed(p, g, op, key, today);
+    if (kind !== "test" && consults()) consults().fromDx(p, { item: item, why: op.why, section: op.section, g: g.id, key: key, dx: g.name }, today);
     if (kind === "test") {
       p.pending = p.pending || [];
       p.pending.push({ test: item, ordered: today, expected: "", status: "Pending", result: "", src: "dx", source: "dx-plan", guidelineId: g.id, target: target, dxKey: key, dxText: norm(item) });

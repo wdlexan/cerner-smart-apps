@@ -46,8 +46,13 @@
   /* Echo reports pasted in the notebook's Imaging tab: copied as "Echo report <date>" documents so the Aortic stenosis tab (and any tab that reads echo documents) finds them */
   const echoReports = (p) => (p.imaging || []).filter((x) => x && (x.text || x.impression) && /\becho|\btte\b|\btee\b/i.test((x.exam || "") + " " + (x.mod || "")));
   /* Fingerprint of everything build() copies, so a tab can tell when labs/meds/notes were added in the notebook since the last copy */
+  /* the Consults list as plain text: service (or the ordered consult), status and source. A Dx Plan "why" is left out. */
+  function consultDoc(p) {
+    const l = (p.consults || []).filter(Boolean).map((c) => "- " + (c.service === "Other" && c.label ? c.label : c.service) + " [" + c.status + (c.source === "dx-plan" ? ", from Dx Plan" : "") + "]" + (c.consultant ? " " + c.consultant : ""));
+    return l.length ? "Consults:\n" + l.join("\n") : "";
+  }
   function sig(p) {
-    const a = p.admission || {}, s = JSON.stringify([p.id, p.name, p.age, p.sex, p.dob, p.phn, p.mrn, p.labs || [], a.meds || [], a.raw || "", (a.problems || []).map((x) => x && x.text), p.admitDate || "", (p.baseline && p.baseline.summary) || "", (p.basics && p.basics.o2) || null, (p.rt && p.rt.on ? p.rt.note || "on" : ""), (p.ccDoctors || []).filter((d) => d && d.selected).map((d) => [d.name, d.role]), Array.isArray(p.pmhxList) ? p.pmhxList : null, (p.notes || []).map((n) => [n.date, n.text]), echoReports(p).map((x) => [x.date, x.exam, x.text])]);
+    const a = p.admission || {}, s = JSON.stringify([p.id, p.name, p.age, p.sex, p.dob, p.phn, p.mrn, p.labs || [], a.meds || [], a.raw || "", (a.problems || []).map((x) => x && x.text), p.admitDate || "", (p.baseline && p.baseline.summary) || "", consultDoc(p), (p.basics && p.basics.o2) || null, (p.rt && p.rt.on ? p.rt.note || "on" : ""), (p.ccDoctors || []).filter((d) => d && d.selected).map((d) => [d.name, d.role]), Array.isArray(p.pmhxList) ? p.pmhxList : null, (p.notes || []).map((n) => [n.date, n.text]), echoReports(p).map((x) => [x.date, x.exam, x.text])]);
     let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
     return (h >>> 0).toString(36) + "." + s.length;
   }
@@ -94,6 +99,8 @@
     (p.notes || []).forEach((n) => { if ((n.text || "").trim()) fromNote(n.text, n.date ? new Date(n.date + "T12:00:00").getTime() : Date.now()); });
     if (adm.trim()) push(X().docResource(adm, Object.assign({}, ctx, { fileName: "Admission note" }), p.admitDate ? new Date(p.admitDate + "T12:00:00").getTime() : null));
     if (Array.isArray(p.pmhxList) && p.pmhxList.length) push(X().docResource("Past Medical History:\n" + p.pmhxList.map((x) => "- " + x).join("\n"), Object.assign({}, ctx, { fileName: "Past Medical History (notebook)" }), Date.now()));   // PMHx tab of the notebook
+    const cons = consultDoc(p);
+    if (cons) push(X().docResource(cons, Object.assign({}, ctx, { fileName: "Consults (notebook)" }), Date.now()));
     const bsum = (p.baseline && p.baseline.summary) || "";   // "Baseline & Social:" line from the notebook's Basics card (js/baseline-sdoh.js)
     if (bsum.trim()) push(X().docResource(bsum, Object.assign({}, ctx, { fileName: "Baseline & Social (notebook)" }), Date.now()));
     const o2t = window.WardO2 ? [WardO2.line(p.basics && p.basics.o2), WardO2.rtLine(p.rt)].filter(Boolean).join("\n") : "";   // Oxygen + RT line (js/ward-o2.js), shared with the COPD tool
