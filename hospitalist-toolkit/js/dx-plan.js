@@ -350,11 +350,11 @@
 
   /* ---------- ticked drugs -> the Medication list (p.admission.meds, the list the Meds tab draws) ----------
      A therapy line that starts with a drug name and a dose becomes an inpatient med, in the same shape as one added by hand there. */
-  var DOSE = "\\d[\\d./]*(?:\\s*to\\s*\\d[\\d.]*)?\\s*(?:(?:mg|mcg|units)\\/kg|mg|mcg|g|units|DS tablet)(?![A-Za-z])";
-  var DRUGLINE = new RegExp("^([A-Z][A-Za-z\\- ]*?)\\s+(" + DOSE + ")\\s*(PO or IV|IV or PO|PO or SC|IV|PO|SC|nebulized)?\\s*(.*)$");
+  var DOSE = "\\d[\\d./]*(?:\\s*(?:to|-)\\s*\\d[\\d.]*)?\\s*(?:mg PE\\/kg|(?:mg|mcg|g|units)\\/kg|mg|mcg|g|units|DS tablet)(?![A-Za-z])";
+  var DRUGLINE = new RegExp("^([A-Z][A-Za-z\\- ]*?)\\s+(" + DOSE + ")\\s*(PO or IV|IV or PO|PO or SC|IV\\/PO|PO\\/IV|IV\\/IM|IV\\/SC|SC\\/IM|PO\\/NG|IV|IM|PO|SC|nebulized)?\\s*(.*)$");
   function parseDrug(item) {
     var m = DRUGLINE.exec(String(item || "").split(",")[0].trim());   // words after the first comma are conditions, not the order
-    return m ? { name: m[1].trim(), dose: m[2], route: m[3] || "", freq: m[4].trim() } : null;
+    return m && !/^per\b/i.test(m[4]) ? { name: m[1].trim(), dose: m[2], route: m[3] || "", freq: m[4].trim() } : null;
   }
   var isHome = function (x) { return /home|documented|prescri|outpatient/i.test((x && x.group) || ""); };
   function sameMed(a, b) {

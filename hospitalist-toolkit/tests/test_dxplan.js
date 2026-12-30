@@ -4,7 +4,7 @@ const DP = require("../js/dx-plan.js");
 const G = JSON.parse(fs.readFileSync(path.join(__dirname, "../data/guidelines.json"), "utf8"));
 let n = 0; const ok = (c, m) => { assert(c, m); n++; };
 
-ok(G.length === 13, "13 guidelines");
+ok(G.length === 31, "31 guidelines");
 G.forEach((g) => {
   (g.sections ? ["id", "name", "aliases", "source", "last_reviewed", "renal_notes", "sections"] : ["id", "name", "aliases", "source", "last_reviewed", "severity_branches", "renal_notes", "workup", "monitoring", "discharge_criteria"]).forEach((k) => ok(g[k] && g[k].length, g.id + " has " + k));
   (g.severity_branches || []).forEach((b) => ok(["label", "first_line", "allergy_alternatives", "duration"].every((k) => b[k]), g.id + " branch fields"));
@@ -16,8 +16,8 @@ G.forEach((g) => {
 const ids = (q) => DP.search(G, q).map((g) => g.id);
 ok(ids("CAP")[0] === "cap" && ids("copd")[0] === "aecopd" && ids("uti")[0] === "cuti" && ids("vte")[0] === "vte" && ids("AFib")[0] === "afrvr", "exact alias ranks first");
 DP.CHIPS.forEach((c) => ok(ids(c).length, "chip " + c));
-ok(ids("ceftriaxone").length === 0 && ids("community pneumonia")[0] === "cap" && ids("cirrhosis").join() === "cirrhosis", "title / alias search only");
-ok(ids("zzzz").length === 0 && ids("").length === 13, "none / all");
+ok(ids("ceftriaxone").length === 0 && ids("community pneumonia")[0] === "cap" && ids("cirrhosis")[0] === "cirrhosis", "title / alias search only");
+ok(ids("zzzz").length === 0 && ids("").length === 31, "none / all");
 
 const m = (t) => DP.match(G, [{ text: t, source: "notebook" }]).map((x) => x.id).join(",");
 ["no pulmonary embolus", "no pneumonia on CXR", "negative for DVT", "PE ruled out", "Ruled out PE", "without pneumonia", "resolved AKI", "AKI resolved", "no evidence of cellulitis",
@@ -54,12 +54,12 @@ DP.setOn(true); ok(DP.active(), "on");
 store.tk_assistant_level = "1"; ok(!DP.active(), "Assistant Off overrides");
 store.tk_assistant_level = "3"; delete store.tk_assist_features; DP.setOn(false); ok(!DP.active(), "Full can switch it off"); 
 delete global.localStorage;
-ok(m("Decompensated cirrhosis") === "cirrhosis" && m("SBP < 90") === "" && m("SBP 82") === "" && m("Malignant ascites") === "" && m("he fell") === "" && m("48 hrs of fever") === "" && m("HE grade 2") === "cirrhosis", "cirrhosis matching");
+ok(m("Decompensated cirrhosis") === "cirrhosis" && m("SBP < 90") === "" && m("SBP 82") === "" && m("Malignant ascites") === "" && m("he fell") === "" && m("48 hrs of fever") === "" && m("HE grade 2") === "cirrhosis,hepatic-encephalopathy", "cirrhosis matching");
 ok(DP.mentions(G, "octreotide").map((g) => g.id).join() === "ugib,cirrhosis" && !DP.mentions(G, "cirrhosis").some((g) => g.id === "cirrhosis"), "mentions");
 /* checkbox sync: CAP + AKI + penicillin allergy + eGFR 38 */
 G.forEach((g) => {
   ok(!/\*|Treat:/.test(JSON.stringify(g)), g.id + " data is plain text");
-  if (g.sections) return ok(g.sections.length === 6 && g.sections.every((s) => s.title && s.items.length && (s.tests || []).every((t) => s.items.includes(t))), g.id + " sections");
+  if (g.sections) return ok(g.sections.length === (g.id === "cirrhosis" ? 6 : 4) && g.sections.every((s) => s.title && s.items.length && (s.tests || []).every((t) => s.items.includes(t))), g.id + " sections");
   ok(g.workup_immediate.length && g.follow_up_tests.length, g.id + " test lists");
   g.severity_branches.forEach((b) => ok(b.first_line_options.length && (!("allergy_safe_options" in b) || b.allergy_safe_options.length), g.id + " option lists, none empty"));
   ok(!/\*|Treat:/.test(JSON.stringify(g)), g.id + " data is plain text");
@@ -158,6 +158,17 @@ ok(!/\*|Treat:/.test(JSON.stringify(G)), "plain text");
   tick(p, "monitor", mon, false); put(p, "test", lab2, false); ok(p.admission.problems[0].plan === "Workup: " + one(lab) + " \u2014 Why: source; typed", "removed cleanly"); }
 
 console.log("test_dxplan: " + n + " checks passed");
+
+/* clinician-provided plans: symptom keywords search but never auto-match; a why never reaches a note; ranged doses and slash routes reach the Meds list */
+{ const CU = require("../js/dx-plan-custom.js"), M = CU.merge(G);
+  ["chest pain", "sepsis", "ACS", "HCM", "AI", "RUQ pain", "malignancy"].forEach((t) => ok(!/pericarditis|febrile-neutropenia|sickle-cell|hypercalcemia|adrenal|cholecystitis/.test(m(t)), "symptom keyword does not auto-match: " + t));
+  ok(DP.search(G, "chest pain").some((g) => g.id === "pericarditis") && m("Acute cholecystitis") === "cholecystitis", "keyword search and title match");
+  const g = M.find((x) => x.id === "diverticulitis"), item = g.doc.sections[1].items.find((x) => /^Clear liquid/.test(x)), q = { admitDate: TODAY, notes: [], pending: [], tasks: [], admission: { problems: [{ text: "Acute diverticulitis", status: "Active", plan: "" }] } };
+  ok(item && !/why/i.test(item) && /Bowel rest/.test(CU.rationale(g.id, item)), "why is split from the order");
+  DP.setItem(q, { g, kind: "therapy", item, section: g.doc.sections[1].title, on: true }, TODAY);
+  ok(/NPO if perforation or ileus/.test(q.admission.problems[0].plan) && !/Why|Bowel rest without/.test(q.admission.problems[0].plan), "bracketed caveat kept, why left out: " + q.admission.problems[0].plan);
+  const d = DP.parseDrug("Ceftriaxone 1-2 g IV q24h"), r = DP.parseDrug("Metronidazole 500 mg IV/PO q8h");
+  ok(d.dose === "1-2 g" && d.route === "IV" && d.freq === "q24h" && r.route === "IV/PO" && r.freq === "q8h", "range and slash route"); }
 
 /* sectioned guidelines: only real drug lines become medication orders, and the copied text carries every section */
 { const c = G.find((g) => g.id === "cirrhosis"), items = [].concat(...c.sections.map((s) => s.items.concat(s.safe || [])));

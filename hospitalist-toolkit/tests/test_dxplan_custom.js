@@ -24,7 +24,7 @@ assert.strictEqual(CU.parse("- a\n- b", "X").sections[0].title, "Plan");
 
 const id = CU.saveCustom("", d, "liver failure, cirrhosis");
 let list = CU.merge(G);
-assert(list.length === G.length + 1 && DP.search(list, "cirrhosis").some((g) => g.id === id) && !DP.search(list, "paracentesis").length && DP.mentions(list, "paracentesis").some((g) => g.id === id));
+assert(list.length === G.length + 1 && DP.search(list, "cirrhosis").some((g) => g.id === id) && !DP.search(list, "paracentesis").some((g) => g.id === id) && DP.mentions(list, "paracentesis").some((g) => g.id === id));
 const g = list[list.length - 1], copy = CU.planText(g, null);
 assert(copy.includes("(before antibiotics); send cell count") === false && copy.includes("before antibiotics; send cell count") && copy.includes(DP.BADGE));
 
