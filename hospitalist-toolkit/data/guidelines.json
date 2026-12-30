@@ -3303,13 +3303,13 @@
         "title": "Empiric Therapy / Management",
         "note": "",
         "items": [
-          "Furosemide 40 mg IV BID, for edema, titrate || Why: Relieve overload and watch intravascular depletion.",
-          "Furosemide 40 mg PO daily, step-down or mild edema || Why: Oral option.",
-          "Ramipril 2.5 mg PO daily, once stable and K safe || Why: Reduce intraglomerular pressure and proteinuria.",
-          "Losartan 25 mg PO daily, ARB alternative, not with ACEi || Why: Same purpose.",
-          "Enoxaparin 40 mg SC daily, if albumin under 20-25 g/L and bleeding risk acceptable || Why: VTE risk in nephrotic state.",
-          "Unfractionated heparin 5000 units SC BID, alternative for low eGFR || Why: VTE prophylaxis.",
-          "Atorvastatin 20 mg PO daily, per Nephrology || Why: Nephrotic dyslipidemia."
+          "Furosemide IV, for edema || Why: Relieve overload and watch intravascular depletion.",
+          "Furosemide PO, for edema || Why: Oral option.",
+          "ACE inhibitor, once stable and eGFR and K safe || Why: Reduce intraglomerular pressure and proteinuria.",
+          "ARB, alternative to ACE inhibitor, once stable and eGFR and K safe || Why: Same purpose.",
+          "Enoxaparin VTE prophylaxis, if severe hypoalbuminemia under 20-25 g/L || Why: VTE risk in nephrotic state.",
+          "Unfractionated heparin VTE prophylaxis, alternative if severe hypoalbuminemia || Why: VTE prophylaxis.",
+          "Statin therapy, per Nephrology || Why: Nephrotic dyslipidemia."
         ]
       },
       {
