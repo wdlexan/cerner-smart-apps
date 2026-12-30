@@ -21,18 +21,18 @@ const p = { admitDate: "2026-12-01", discharge: { edd: "2026-12-07" },
   abx: [{ drug: "Ceftriaxone", route: "IV", start: "2026-12-01", days: 5 }],
   imaging: [{ date: "2026-12-02", type: "CT head" }], consults: [{ service: "GI", date: "2026-12-03", status: "Requested" }] };
 const m = S.build(p), at = (d, lane) => m.events.filter((e) => e.date === d && e.lane === lane).map((e) => e.text);
-ok(!m.empty && m.days.join() === "2026-12-01,2026-12-02,2026-12-03,2026-12-04,2026-12-06,2026-12-07", "days sorted, only days with events: " + m.days);
+ok(!m.empty && m.days.join() === "2026-12-01,2026-12-02,2026-12-03,2026-12-04,2026-12-07", "days sorted, only days with events: " + m.days);
 ok(at("2026-12-01", "meds").join() === "Started Ceftriaxone IV" && at("2026-12-02", "meds").some((t) => /^Started IV furosemide/.test(t)) && at("2026-12-02", "meds").includes("Held amlodipine"), "meds lane by day");
 ok(at("2026-12-04", "meds").some((t) => /^Changed ceftriaxone/.test(t)) && m.undated.some((u) => u.text === "Started amlodipine"), "a line's own date places it; undated lines of an undated note go to Date unknown ('restarted' = start)");
 ok(at("2026-12-03", "meds").some((t) => /hip protectors/.test(t)), "hip protection / physio treatment");
 ok(at("2026-12-03", "traj").includes("Net fluid −1.8 L") && at("2026-12-03", "traj").some((t) => /^Weight 82.6 kg \(down 1.4\)/.test(t)), "net fluid + weight shift");
-ok(at("2026-12-02", "traj").includes("Orthostatic positive") && at("2026-12-02", "traj").includes("Imaging: CT head") && at("2026-12-03", "traj").includes("Consult: GI (Requested)"), "orthostatic, imaging, consult milestones");
+ok(at("2026-12-02", "traj").includes("Orthostatic positive") && at("2026-12-02", "traj").includes("CT Head") && at("2026-12-03", "traj").includes("Consult: GI (Requested)"), "orthostatic, imaging, consult milestones");
 ok(at("2026-12-03", "traj").some((t) => /^Cr 142/.test(t)) && at("2026-12-02", "traj").includes("Lactate cleared: 1.4 (was 3.1)") && at("2026-12-04", "traj").some((t) => /^Hb 99/.test(t)), "lab inflections (Cr rise, lactate cleared, Hb drop)");
-ok(at("2026-12-01", "traj").includes("Admitted") && at("2026-12-07", "traj").includes("Target discharge") && at("2026-12-06", "meds").some((t) => /^Planned end: Ceftriaxone/.test(t)), "admission / target discharge / planned antibiotic end");
+ok(at("2026-12-01", "traj").includes("Admitted") && at("2026-12-07", "traj").includes("Target discharge") && !m.events.some((e) => /Planned end/.test(e.text)), "admission / target discharge; no standalone planned-end rows");
 ok(!m.events.some((e) => /platelet/i.test(e.text)), "routine normal labs are not listed");
 // rendering: both lane headings, plain text, no Markdown symbols, escaped
 const h = S.html(m); ok(/Meds &amp; Interventions/.test(h) && /Trajectory &amp; Milestones/.test(h) && !/[*#`_]/.test(h.replace(/<[^>]*>/g, "")), "html lanes, no Markdown symbols");
-ok(!/\*\*|^#|^- /m.test(S.text(m)) && /Dec 2 \(D2\) \| Meds:/.test(S.text(m)), "text copy is plain");
+ok(!/\*\*|^#/m.test(S.text(m)) && /- Dec 2 \(D2\): .*Orthostatic positive/.test(S.text(m)), "text copy is plain");
 ok(!/<script/.test(S.html(S.build({ admitDate: "2026-12-01", notes: [{ date: "2026-12-02", text: "start furosemide <script>x</script>" }, { date: "2026-12-03", text: "start insulin" }] }))), "html escaped");
 // sparse / broken data: never throws, clear fallback
 [undefined, null, {}, { notes: "x", labs: {}, abx: [null, 3], snaps: 5 }, { admitDate: "garbage", notes: [null, { text: 5 }, { date: "??", text: "started furosemide" }] }, { notes: [{ date: "2026-12-02", text: "start furosemide" }] }].forEach((r, i) => {
@@ -48,8 +48,22 @@ ok(/\+2 more/.test(S.html(many)), "max 4 per lane per day with +n more");
 // Inputs tab: every extracted event with its source, source counts, undated rows, no cap, escaped
 const ih = S.inputsHtml(m), it = ih.replace(/<[^>]*>/g, " ");
 ok(/Labs 7/.test(it) && /Daily notes 3/.test(it) && /Antibiotics 1/.test(it) && m.inputs.length === 7, "input source counts");
-ok(m.events.every((e) => e.src) && /Started Ceftriaxone IV\s+Antibiotics/.test(it) && /Cr 142[^|]*Labs/.test(it) && /Daily note Dec 2/.test(it), "each event shows its source");
+ok(m.events.every((e) => e.src) && /Started Ceftriaxone IV\s+Antibiotics/.test(it) && /Cr 142[^|]*Lab entry Dec 3/.test(it) && /Daily note Dec 2/.test(it), "each event shows its source");
 ok(/No date\s+Meds\s+Started amlodipine/.test(it), "undated inputs listed");
 ok(/\+2 more/.test(S.html(many)) && (S.inputsHtml(many).match(/stlIn/g) || []).length >= 8, "inputs tab is not capped");
 ok(/No timeline inputs found/.test(S.inputsHtml(S.build({}))) && S.inputsHtml(S.build(null)).length > 0 && !/<script/.test(S.inputsHtml(S.build({ notes: [{ date: "2026-12-02", text: "start furosemide <script>" }] }))), "inputs fallback + escaping");
+// imaging labels: modality + finding, never "Imaging: Imaging"
+ok(S.imgLabel({ mod: "X-ray", exam: "XR Chest 2 Views", impression: "1. RLL infiltrate. No effusion." }) === "CXR: RLL infiltrate", "CXR label");
+ok(S.imgLabel({ type: "CT head", status: "pending" }) === "CT Head: pending" && S.imgLabel({}) === "Imaging (unspecified)" && S.imgLabel({ type: "Imaging", mod: "Other" }) === "Imaging (unspecified)", "pending / unspecified");
+// therapy spans, stop flags, holds, today divider, filters, handover text
+const q = { admitDate: "2026-12-24", abx: [{ drug: "Azithromycin", route: "IV", start: "2026-12-24", days: 3 }, { drug: "Ceftriaxone", route: "IV", start: "2026-12-25", days: 7 }, { drug: "Vancomycin", route: "IV", start: "2026-12-24", days: 2 }, { drug: "Doxycycline", route: "PO", start: "2026-12-24", days: 2 }],
+  notes: [{ date: "2026-12-26", text: "Held dapagliflozin for AKI\nHold metformin today\nstopped doxycycline" }, { date: "2026-12-28", text: "Continue vancomycin\nrestarted metformin" }], consults: [{ service: "ID consult", date: "2026-12-27" }], discharge: { edd: "2027-01-02" } };
+const r = S.build(q, { today: "2026-12-30" }), st = (n) => r.therapies.find((c) => c.drug === n);
+ok(st("Azithromycin").status === "due" && st("Azithromycin").end === "2026-12-26" && st("Vancomycin").status === "extended" && st("Ceftriaxone").status === "active" && st("Ceftriaxone").day === 6 && st("Doxycycline").status === "done", "course status");
+ok(r.holds.find((h) => h.drug === "dapagliflozin").why === "AKI" && r.holds.find((h) => h.drug === "metformin").resumed === "2026-12-28", "hold reason and resume");
+const rh = S.html(r), rx = S.text(r);
+ok(/Active &amp; Planned Therapies/.test(rh) && /D2–D8/.test(rh) && /Day 6 of 7/.test(rh) && /STOP DUE/.test(rh) && /EXTENDED/.test(rh) && /Today · D7/.test(rh), "strip, badges, today divider");
+ok(rh.indexOf("Today · D7") < rh.indexOf("Target discharge") && /stlF-cons/.test(rh) && /Daily note Dec 26: Held dapagliflozin for AKI/.test(rh) && /Consult: ID</.test(rh), "future below divider, filters, provenance, no doubled Consult");
+ok(!/2026|\d:\d\d/.test(rx) && rx.indexOf("Antibiotics") < rx.indexOf("Holds / changes") && rx.indexOf("Holds / changes") < rx.indexOf("Milestones") && /Azithromycin IV: Day 7 of 3 .* - STOP DUE/.test(rx) && /Held dapagliflozin \(AKI\)/.test(rx) && !/Doxycycline PO: /.test(rx), "handover text: " + rx);
+ok(!/2026/.test(S.text(S.build({ notes: [{ date: "2026-12-02", text: "Transfer to ICU\nStart furosemide 2026-12-02 14:30" }, { date: "2026-12-03", text: "stop furosemide on Dec 3, 2026 08:00" }] }))), "years and times scrubbed");
 console.log("test_stay_timeline.js: " + n + " checks passed");
