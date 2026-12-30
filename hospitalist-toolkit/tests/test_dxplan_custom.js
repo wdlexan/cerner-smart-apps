@@ -63,15 +63,15 @@ assert.deepStrictEqual(CU.readImport('{"app":"dxplan","overrides":{"__proto__":{
 store[CU.CKEY] = "{bad"; assert.strictEqual(CU.custom().length, 0);
 /* Gemini: the prompt carries no identifiers; the answer parses; the download matches guidelines.json and re-imports */
 const meta = { name: "Jane Doe", mrn: "1234567", phn: "9123456789", dob: "1950-02-03" };
-const term = CU.safeTerm("Jane Doe's pancreatitis MRN 1234567 PHN 9123 456 789 DOB 1950-02-03 76F", meta);
-assert.strictEqual(term, "pancreatitis", term);
-assert(CU.geminiPrompt(term).includes("Dx Plan for pancreatitis tailored to Canadian/BC practice") && CU.safeTerm("type 2 diabetes", meta) === "type 2 diabetes");
-const answer = "```\nTitle: Acute Pancreatitis\nKeywords: [pancreatitis, AP]\n**1. Immediate Workup Tests:**\n- Lipase\n2. Empiric Therapy / Management:\n* Treat: Lactated Ringer's (goal directed)\n3. Monitoring & Consults:\n- Urine output\n4. Discharge / Follow-up & Safety Flags:\n- Eating\n```";
-const r = CU.parseGemini(answer, "pancreatitis");
-assert(r.doc.title === "Acute Pancreatitis" && r.keywords.join() === "pancreatitis,AP" && r.doc.sections.length === 4 && r.doc.sections[0].type === "test");
+const term = CU.safeTerm("Jane Doe's mesenteric ischemia MRN 1234567 PHN 9123 456 789 DOB 1950-02-03 76F", meta);
+assert.strictEqual(term, "mesenteric ischemia", term);
+assert(CU.geminiPrompt(term).includes("Dx Plan for mesenteric ischemia tailored to Canadian/BC practice") && CU.safeTerm("type 2 diabetes", meta) === "type 2 diabetes");
+const answer = "```\nTitle: Acute Mesenteric Ischemia\nKeywords: [mesenteric ischemia, AP]\n**1. Immediate Workup Tests:**\n- Lipase\n2. Empiric Therapy / Management:\n* Treat: Lactated Ringer's (goal directed)\n3. Monitoring & Consults:\n- Urine output\n4. Discharge / Follow-up & Safety Flags:\n- Eating\n```";
+const r = CU.parseGemini(answer, "mesenteric ischemia");
+assert(r.doc.title === "Acute Mesenteric Ischemia" && r.keywords.join() === "mesenteric ischemia,AP" && r.doc.sections.length === 4 && r.doc.sections[0].type === "test");
 assert(!/\*|Treat:|```/.test(JSON.stringify(r.doc)));
 const out = CU.toGuideline(r.doc, r.keywords, true);
-assert(out.id === "acute-pancreatitis" && out.workup_immediate[0] === "Lipase" && out.severity_branches[0].first_line_options.length === 1 && out.monitoring[0] === "Urine output" && out.discharge_criteria[0] === "Eating");
+assert(out.id === "acute-mesenteric-ischemia" && out.workup_immediate[0] === "Lipase" && out.severity_branches[0].first_line_options.length === 1 && out.monitoring[0] === "Urine output" && out.discharge_criteria[0] === "Eating");
 Object.keys(G[0]).forEach((k) => assert(k in out, "guidelines.json key " + k));
 delete store[CU.CKEY]; delete store[CU.OKEY];
 assert(CU.applyImport(CU.readImport(JSON.stringify(out))) && CU.applyImport(CU.readImport(JSON.stringify(out))));

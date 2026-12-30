@@ -50,7 +50,7 @@
   var POST_NEG = /^\s*(?:[,(\-–]\s*)?(?:(?:is|was|has been|now)\s+)?(?:ruled out|excluded|resolved|negative|unlikely|not (?:present|found|suspected|likely)|prophylaxis|ppx|precautions|prevention|screen(?:ing)?\b|risk\b|without (?:acute )?exacerbation|history\b)/i;
   var UPPER_ONLY = { he: 1, sbp: 1, hrs: 1, cap: 1, pe: 1, hap: 1, af: 1, vap: 1, arf: 1, gib: 1 };   // ordinary words or units in lower case
   function clauses(text) {
-    return String(text || "").replace(/\b(resolved|ruled out|excluded|negative)\b\s*,/gi, "$1;")
+    return String(text || "").replace(/\bC\.\s*(?=diff)/gi, "C ").replace(/\b(resolved|ruled out|excluded|negative)\b\s*,/gi, "$1;")
       .split(/[.;\n:!]+|\b(?:but|however|although|except)\b/i).filter(function (c) { return c && c.trim(); });
   }
   function aliasRx(a) { return new RegExp("(^|[^A-Za-z0-9])(" + a.trim().split(/[\s\-]+/).map(function (w) { return w.replace(/[.*+?^${}()|[\]\\\/]/g, "\\$&"); }).join("[\\s\\-]+") + ")(?![A-Za-z0-9])", "gi"); }
@@ -350,11 +350,11 @@
 
   /* ---------- ticked drugs -> the Medication list (p.admission.meds, the list the Meds tab draws) ----------
      A therapy line that starts with a drug name and a dose becomes an inpatient med, in the same shape as one added by hand there. */
-  var DOSE = "\\d[\\d./]*(?:\\s*(?:to|-)\\s*\\d[\\d.]*)?\\s*(?:mg PE\\/kg|(?:mg|mcg|g|units)\\/kg|mg|mcg|g|units|DS tablet)(?![A-Za-z])";
-  var DRUGLINE = new RegExp("^([A-Z][A-Za-z\\- ]*?)\\s+(" + DOSE + ")\\s*(PO or IV|IV or PO|PO or SC|IV\\/PO|PO\\/IV|IV\\/IM|IV\\/SC|SC\\/IM|PO\\/NG|IV|IM|PO|SC|nebulized)?\\s*(.*)$");
+  var DOSE = "\\d[\\d./]*(?:\\s*(?:to|-)\\s*\\d[\\d.]*)?\\s*(?:mg PE\\/kg|(?:mg|mcg|g|units)\\/kg(?:\\/(?:h|day))?|mg|mcg|g|units|DS tablet)(?![A-Za-z])";
+  var DRUGLINE = new RegExp("^([A-Z][A-Za-z\\- ]*?)\\s+(" + DOSE + ")\\s*(PO or IV|IV or PO|PO or SC|IV\\/PO|PO\\/IV|IV\\/IM|IV\\/SC|SC\\/IM|PO\\/SC|SC\\/PO|SC\\/IV|PO\\/NG|IV|IM|PO|SC|nebulized)?\\s*(.*)$");
   function parseDrug(item) {
     var m = DRUGLINE.exec(String(item || "").split(",")[0].trim());   // words after the first comma are conditions, not the order
-    return m && !/^per\b/i.test(m[4]) ? { name: m[1].trim(), dose: m[2], route: m[3] || "", freq: m[4].trim() } : null;
+    return m && !/^per\b/i.test(m[4]) && !/\s\+\s/.test(m[4]) ? { name: m[1].trim(), dose: m[2], route: m[3] || "", freq: m[4].trim() } : null;
   }
   var isHome = function (x) { return /home|documented|prescri|outpatient/i.test((x && x.group) || ""); };
   function sameMed(a, b) {

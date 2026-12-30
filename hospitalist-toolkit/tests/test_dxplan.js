@@ -4,7 +4,7 @@ const DP = require("../js/dx-plan.js");
 const G = JSON.parse(fs.readFileSync(path.join(__dirname, "../data/guidelines.json"), "utf8"));
 let n = 0; const ok = (c, m) => { assert(c, m); n++; };
 
-ok(G.length === 32, "32 guidelines");
+ok(G.length === 48, "48 guidelines");
 G.forEach((g) => {
   (g.sections ? ["id", "name", "aliases", "source", "last_reviewed", "renal_notes", "sections"] : ["id", "name", "aliases", "source", "last_reviewed", "severity_branches", "renal_notes", "workup", "monitoring", "discharge_criteria"]).forEach((k) => ok(g[k] && g[k].length, g.id + " has " + k));
   (g.severity_branches || []).forEach((b) => ok(["label", "first_line", "allergy_alternatives", "duration"].every((k) => b[k]), g.id + " branch fields"));
@@ -17,14 +17,14 @@ const ids = (q) => DP.search(G, q).map((g) => g.id);
 ok(ids("CAP")[0] === "cap" && ids("copd")[0] === "aecopd" && ids("uti")[0] === "cuti" && ids("vte")[0] === "vte" && ids("AFib")[0] === "afrvr", "exact alias ranks first");
 DP.CHIPS.forEach((c) => ok(ids(c).length, "chip " + c));
 ok(ids("ceftriaxone").length === 0 && ids("community pneumonia")[0] === "cap" && ids("cirrhosis")[0] === "cirrhosis", "title / alias search only");
-ok(ids("zzzz").length === 0 && ids("").length === 32, "none / all");
+ok(ids("zzzz").length === 0 && ids("").length === 48, "none / all");
 
 const m = (t) => DP.match(G, [{ text: t, source: "notebook" }]).map((x) => x.id).join(",");
 ["no pulmonary embolus", "no pneumonia on CXR", "negative for DVT", "PE ruled out", "Ruled out PE", "without pneumonia", "resolved AKI", "AKI resolved", "no evidence of cellulitis",
   "DVT prophylaxis", "Chest pain, no PE", "no fever, cough or pneumonia", "history of DVT", "delirium precautions", "cap refill normal", "rule out UTI", "COPD without exacerbation", "r/o PE"]
   .forEach((t) => ok(m(t) === "", "no match: " + t + " -> " + m(t)));
 ok(m("CAP") === "cap" && m("cap") === "cap" && m("Hospital-acquired pneumonia") === "hap" && m("Community acquired pneumonia") === "cap", "pneumonia kinds");
-ok(m("AKI resolved, CAP") === "cap" && m("No PE but has DVT") === "vte", "negation stops at the clause");
+ok(m("AKI resolved, CAP") === "cap" && m("No PE but has DVT") === "vte,dvt", "negation stops at the clause");
 ok(m("Acute PE") === "vte" && m("AECOPD") === "aecopd" && m("Afib with RVR") === "afrvr" && m("Upper GI bleed") === "ugib" && m("Hyponatremia") === "hyponatremia", "matches");
 
 const cond = (text, st, v) => ({ resourceType: "Condition", code: { text }, clinicalStatus: { coding: [{ code: st }] }, verificationStatus: { coding: [{ code: v || "confirmed" }] } });
@@ -54,7 +54,7 @@ DP.setOn(true); ok(DP.active(), "on");
 store.tk_assistant_level = "1"; ok(!DP.active(), "Assistant Off overrides");
 store.tk_assistant_level = "3"; delete store.tk_assist_features; DP.setOn(false); ok(!DP.active(), "Full can switch it off"); 
 delete global.localStorage;
-ok(m("Decompensated cirrhosis") === "cirrhosis" && m("SBP < 90") === "" && m("SBP 82") === "" && m("Malignant ascites") === "" && m("he fell") === "" && m("48 hrs of fever") === "" && m("HE grade 2") === "cirrhosis,hepatic-encephalopathy", "cirrhosis matching");
+ok(m("Decompensated cirrhosis") === "cirrhosis,cirrhosis-ascites" && m("SBP < 90") === "" && m("SBP 82") === "" && m("Malignant ascites") === "" && m("he fell") === "" && m("48 hrs of fever") === "" && m("HE grade 2") === "cirrhosis,hepatic-encephalopathy", "cirrhosis matching");
 ok(DP.mentions(G, "octreotide").map((g) => g.id).join() === "ugib,cirrhosis" && !DP.mentions(G, "cirrhosis").some((g) => g.id === "cirrhosis"), "mentions");
 /* checkbox sync: CAP + AKI + penicillin allergy + eGFR 38 */
 G.forEach((g) => {
@@ -174,3 +174,8 @@ console.log("test_dxplan: " + n + " checks passed");
 { const c = G.find((g) => g.id === "cirrhosis"), items = [].concat(...c.sections.map((s) => s.items.concat(s.safe || [])));
   assert(items.map(DP.parseDrug).filter(Boolean).every((d) => /^(Cefotaxime|Ceftriaxone|Spironolactone|Furosemide|Ciprofloxacin|Rifaximin|Carvedilol|Octreotide)$/.test(d.name)), "cirrhosis drug names");
   const t = DP.planText(c, null); assert(c.sections.every((s) => t.includes(s.title)) && !/\*|\(/.test(t), "cirrhosis copy text"); }
+
+/* second batch of clinician-provided plans: titles match, "C. diff" is one term, combination lines are not one medication */
+ok(m("C. diff colitis") === "cdiff" && m("Delirium tremens") === "alcohol-withdrawal" && m("Post-renal AKI") === "post-renal-aki" && m("DKA") === "dka-hhs", "new plan matching");
+ok(DP.parseDrug("Spironolactone 100 mg PO daily + Furosemide 40 mg PO daily") === null && DP.parseDrug("Haloperidol 0.5-1 mg PO/SC PRN").route === "PO/SC", "combination line and PO/SC route");
+console.log("test_dxplan batch 2: " + n + " checks passed");

@@ -9,7 +9,9 @@
   var BY_ID = { cap: "id cp", hap: "id cp", aecopd: "cp", cuti: "id renal", cellulitis: "id", adhf: "cp", afrvr: "cp", vte: "cp", aki: "renal", delirium: "neuro", ugib: "gi", hyponatremia: "renal",
     cirrhosis: "gi", cholecystitis: "gi id", diverticulitis: "gi id", cholangitis: "gi id", seizure: "neuro", asthma: "cp", sah: "neuro", pericarditis: "cp", "renal-colic": "renal",
     "febrile-neutropenia": "id", hypercalcemia: "renal", "hepatic-encephalopathy": "gi neuro", sbp: "gi id", meningitis: "id neuro", "sickle-cell": "other", gout: "id other", syncope: "cp neuro",
-    "pleural-effusion": "cp id", adrenal: "other renal", "htn-emergency": "cp" };
+    "pleural-effusion": "cp id", adrenal: "other renal", "htn-emergency": "cp",
+    cdiff: "id gi", pancreatitis: "gi", "bowel-obstruction": "gi", "alcohol-withdrawal": "neuro other", "dka-hhs": "renal other", "hip-fracture": "other", gbs: "neuro", "cirrhosis-ascites": "gi",
+    typhlitis: "gi id", "post-renal-aki": "renal", choledocholithiasis: "gi", "cardiogenic-shock": "cp", "flash-pulmonary-edema": "cp", "drug-aki": "renal", dvt: "cp", palliative: "other" };
   /* pasted and drafted plans: by words in the title and keywords */
   var WORDS = [
     ["cp", /heart|cardi|coronar|stemi|nstemi|angina|arrhythm|fibrillation|flutter|syncope|hypertensi|aortic|copd|asthma|pneum|pleural|pulmonary|respiratory|embol|thrombo|hypox/i],

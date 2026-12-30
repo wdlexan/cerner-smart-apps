@@ -32,34 +32,71 @@
   },
   {
     "id": "hap",
-    "name": "Hospital-Acquired Pneumonia",
-    "aliases": ["hap", "vap", "hospital acquired pneumonia", "nosocomial pneumonia", "ventilator associated pneumonia"],
-    "source": "Bugs & Drugs; AMMI Canada; IDSA/ATS HAP/VAP 2016",
-    "last_reviewed": "2026-12",
-    "severity_branches": [
+    "name": "Hospital-Acquired and Ventilator-Associated Pneumonia",
+    "aliases": [
+      "hap",
+      "vap",
+      "hospital acquired pneumonia",
+      "nosocomial pneumonia",
+      "ventilator associated pneumonia"
+    ],
+    "keywords": [
+      "MDR Pseudomonas",
+      "MRSA"
+    ],
+    "source": "Clinician-provided plan; not independently verified",
+    "last_reviewed": "not yet reviewed",
+    "keepText": true,
+    "renal_notes": "Check renal function and adjust doses before ordering",
+    "sections": [
       {
-        "label": "Non-severe, low resistance risk",
-        "first_line": "Ceftriaxone 1 g IV q24h, or amoxicillin-clavulanate 875/125 mg PO BID if able to take oral",
-        "allergy_alternatives": "Severe beta-lactam allergy: levofloxacin 750 mg PO or IV daily",
-        "duration": "7 days",
-        "first_line_options": ["Ceftriaxone 1 g IV q24h for 7 days", "Amoxicillin-clavulanate 875/125 mg PO BID for 7 days, if able to take oral"],
-        "allergy_safe_options": ["Levofloxacin 750 mg PO or IV daily for 7 days, for severe beta-lactam allergy"]
+        "id": "s1",
+        "type": "test",
+        "title": "Immediate Workup Tests",
+        "note": "",
+        "items": [
+          "CBC, lytes, Cr, CRP, procalcitonin, lactate || Why: Quantify severity, organ dysfunction, and trajectory.",
+          "Blood cultures x2 sets || Why: Identify bacteremia before empiric escalation if no delay.",
+          "Sputum or endotracheal aspirate culture and Gram stain || Why: Guide targeted de-escalation per BC Bugs and Drugs.",
+          "Respiratory viral, COVID-19, and influenza PCR || Why: Rule out viral mimics and guide isolation.",
+          "CXR or chest CT || Why: Confirm new/progressive infiltrate and exclude effusion or empyema."
+        ]
       },
       {
-        "label": "Severe, ICU or resistance risk",
-        "first_line": "Piperacillin-tazobactam 4.5 g IV q6h. Add vancomycin if MRSA risk",
-        "allergy_alternatives": "Severe beta-lactam allergy: meropenem after allergy assessment, or ciprofloxacin 400 mg IV q8h plus vancomycin with ID advice",
-        "duration": "7 days; longer for S. aureus bacteremia, empyema or abscess",
-        "first_line_options": ["Piperacillin-tazobactam 4.5 g IV q6h for 7 days", "Vancomycin 25 mg/kg IV once then dosed by levels for 7 days, add if MRSA risk"],
-        "allergy_safe_options": ["Meropenem 1 g IV q8h for 7 days, after allergy assessment", "Ciprofloxacin 400 mg IV q8h for 7 days, with vancomycin and ID advice", "Vancomycin 25 mg/kg IV once then dosed by levels for 7 days, with ciprofloxacin and ID advice"]
+        "id": "s2",
+        "type": "therapy",
+        "title": "Empiric Therapy / Management",
+        "note": "",
+        "items": [
+          "Piperacillin-tazobactam 4.5 g IV q6h || Why: Antipseudomonal beta-lactam backbone for HAP/VAP.",
+          "Cefepime 2 g IV q8h || Why: Antipseudomonal alternative if non-severe beta-lactam allergy.",
+          "Meropenem 1 g IV q8h || Why: Reserve for ESBL risk or septic shock.",
+          "Vancomycin 20-25 mg/kg IV load || Why: Add for septic shock, IV antibiotics in past 90d, or MRSA risk.",
+          "Head-of-bed elevation 30-45 degrees and oral chlorhexidine care || Why: Reduce ventilator/aspiration burden."
+        ]
+      },
+      {
+        "id": "s3",
+        "type": "therapy",
+        "title": "Monitoring & Consults",
+        "note": "",
+        "items": [
+          "q4h vitals, SpO2, ventilator mechanics, repeat CXR if non-resolving || Why: Detect ARDS, empyema, or treatment failure.",
+          "Respiratory Therapy consult || Why: Airway clearance, suctioning, and weaning protocols.",
+          "Infectious Diseases consult || Why: MDR pathogens, stewardship, or prolonged therapy."
+        ]
+      },
+      {
+        "id": "s4",
+        "type": "therapy",
+        "title": "Discharge / Follow-up & Safety Flags",
+        "note": "",
+        "items": [
+          "De-escalate per cultures and confirm 7-day typical duration || Why: Limit C. difficile and resistance.",
+          "PCP/Respirology follow-up in 2-4 weeks; HealthLink BC 811 and ED flags for fever or worsening dyspnea || Why: Monitor recovery."
+        ]
       }
-    ],
-    "renal_notes": "Reduce piperacillin-tazobactam for CrCl 40 or less, levofloxacin and ciprofloxacin and meropenem for CrCl under 50; dose vancomycin by levels",
-    "workup": ["CXR", "CBC, electrolytes, urea, creatinine", "Blood cultures x2", "Sputum or endotracheal culture before antibiotics if possible", "MRSA screen", "Review prior cultures and recent antibiotics", "Swallow assessment if aspiration possible"],
-    "monitoring": ["Vitals and O2 requirement", "Culture results at 48 to 72 h and narrow", "Stop vancomycin if MRSA not isolated", "CBC and creatinine every 48 h"],
-    "discharge_criteria": ["Afebrile for 48 h", "Hemodynamically stable", "Stable or baseline O2 requirement", "Oral step-down or home IV plan in place", "Swallow plan in place if aspiration"],
-    "workup_immediate": ["CXR", "CBC and differential", "Morning Cr, eGFR, electrolytes", "Urea", "Procalcitonin if available", "Blood cultures x2", "Sputum culture", "MRSA screen"],
-    "follow_up_tests": ["Review cultures in 48 to 72 hours", "Repeat CBC and creatinine in 48 hours", "Repeat CXR in 6 weeks to confirm resolution"]
+    ]
   },
   {
     "id": "aecopd",
@@ -126,33 +163,69 @@
   {
     "id": "cellulitis",
     "name": "Cellulitis and Non-Purulent SSTI",
-    "aliases": ["cellulitis", "non purulent ssti", "ssti", "erysipelas", "soft tissue infection"],
-    "source": "Bugs & Drugs; IDSA SSTI 2014",
-    "last_reviewed": "2026-12",
-    "severity_branches": [
+    "aliases": [
+      "cellulitis",
+      "non purulent ssti",
+      "ssti",
+      "erysipelas",
+      "soft tissue infection",
+      "skin infection"
+    ],
+    "keywords": [
+      "Group A Strep"
+    ],
+    "source": "Clinician-provided plan; not independently verified",
+    "last_reviewed": "not yet reviewed",
+    "keepText": true,
+    "renal_notes": "Check renal function and adjust doses before ordering",
+    "sections": [
       {
-        "label": "Non-severe, inpatient ward",
-        "first_line": "Cefazolin 2 g IV q8h; step down to cephalexin 500 to 1000 mg PO QID",
-        "allergy_alternatives": "Severe beta-lactam allergy: clindamycin 450 mg PO TID or 600 mg IV q8h. MRSA risk: add trimethoprim-sulfamethoxazole or use vancomycin",
-        "duration": "5 days; extend to 10 days if not improved",
-        "first_line_options": ["Cefazolin 2 g IV q8h for 5 days", "Cephalexin 500 to 1000 mg PO QID, oral step-down, total 5 days"],
-        "allergy_safe_options": ["Clindamycin 450 mg PO TID for 5 days, for severe beta-lactam allergy", "Clindamycin 600 mg IV q8h for 5 days, for severe beta-lactam allergy", "Trimethoprim-sulfamethoxazole 1 DS tablet PO BID for 5 days, add if MRSA risk"]
+        "id": "s1",
+        "type": "test",
+        "title": "Immediate Workup Tests",
+        "note": "",
+        "items": [
+          "CBC, lytes, Cr, CRP, lactate, glucose || Why: Assess systemic toxicity, diabetes, and renal dosing.",
+          "Blood cultures x2 sets if febrile, immunocompromised, or severe || Why: Detect bacteremia in high-risk SSTI.",
+          "Skin markings with pen and photograph || Why: Objectively track proximal spread vs. regression.",
+          "POCUS or CT if deep abscess or necrotizing soft-tissue infection suspected || Why: Rule out drainable collection or fascial gas."
+        ]
       },
       {
-        "label": "Severe or possible necrotizing infection",
-        "first_line": "Emergency surgical consult; piperacillin-tazobactam 4.5 g IV q6h plus vancomycin plus clindamycin 900 mg IV q8h",
-        "allergy_alternatives": "Severe beta-lactam allergy: meropenem after allergy assessment, or ciprofloxacin plus vancomycin plus clindamycin",
-        "duration": "Until debridement complete and stable for 48 to 72 h, then reassess",
-        "first_line_options": ["Emergency surgical consult", "Piperacillin-tazobactam 4.5 g IV q6h until debridement complete and stable", "Vancomycin 25 mg/kg IV once then dosed by levels", "Clindamycin 900 mg IV q8h"],
-        "allergy_safe_options": ["Meropenem 1 g IV q8h after allergy assessment, with vancomycin and clindamycin", "Ciprofloxacin 400 mg IV q8h, with vancomycin and clindamycin"]
+        "id": "s2",
+        "type": "therapy",
+        "title": "Empiric Therapy / Management",
+        "note": "",
+        "items": [
+          "Cefazolin 1-2 g IV q8h || Why: First-line MSSA and streptococcal coverage per BC Bugs and Drugs.",
+          "Ceftriaxone 1-2 g IV q24h || Why: Once-daily IV alternative for moderate cellulitis.",
+          "Cephalexin 500 mg PO q6h || Why: Oral stepdown or mild inpatient option.",
+          "Vancomycin IV load || Why: Add if purulent/MRSA risk, sepsis, or prior MRSA.",
+          "Limb elevation and analgesia || Why: Reduce edema and pain."
+        ]
+      },
+      {
+        "id": "s3",
+        "type": "therapy",
+        "title": "Monitoring & Consults",
+        "note": "",
+        "items": [
+          "q4-6h vitals, daily border checks, pain out of proportion screen || Why: Catch necrotizing fasciitis early.",
+          "General Surgery consult || Why: Emergent debridement if crepitus, bullae, anesthesia, or shock.",
+          "Infectious Diseases consult || Why: Recurrent cellulitis or failed beta-lactam therapy."
+        ]
+      },
+      {
+        "id": "s4",
+        "type": "therapy",
+        "title": "Discharge / Follow-up & Safety Flags",
+        "note": "",
+        "items": [
+          "Treat tinea pedis/lymphedema and verify 5-7d total course || Why: Prevent recurrence.",
+          "PCP follow-up in 3-7 days; HealthLink BC 811 and ED flags for rapid spread, rigors, or severe pain || Why: Early failure detection."
+        ]
       }
-    ],
-    "renal_notes": "Adjust cefazolin, cephalexin and piperacillin-tazobactam; dose vancomycin by levels; clindamycin needs no adjustment",
-    "workup": ["Outline the erythema and date it", "CBC, electrolytes, creatinine, CRP", "Blood cultures if febrile or immunocompromised", "CK and lactate if severe", "Ultrasound if abscess or DVT possible", "Check feet for tinea and portal of entry"],
-    "monitoring": ["Margin of erythema daily", "Temperature and HR", "Pain out of proportion", "Creatinine while on IV therapy"],
-    "discharge_criteria": ["Erythema stable or receding", "Afebrile for 24 h", "Oral or home IV plan", "Pain controlled and able to mobilize", "Limb elevation and skin care taught"],
-    "workup_immediate": ["Outline and date the erythema", "CBC", "Electrolytes, creatinine", "CRP", "Blood cultures x2"],
-    "follow_up_tests": ["Review erythema margin in 24 hours", "Repeat CBC and CRP in 48 hours", "Ultrasound if abscess or DVT suspected", "Family physician wound check within 1 week"]
+    ]
   },
   {
     "id": "adhf",
@@ -272,32 +345,69 @@
   },
   {
     "id": "delirium",
-    "name": "Delirium",
-    "aliases": ["delirium", "acute confusion", "acute confusional state", "hyperactive delirium", "hypoactive delirium"],
-    "source": "Canadian Coalition for Seniors' Mental Health delirium guideline; Island Health norms",
-    "last_reviewed": "2026-12",
-    "severity_branches": [
+    "name": "Acute Delirium and Encephalopathy",
+    "aliases": [
+      "delirium",
+      "acute confusion",
+      "acute confusional state",
+      "hyperactive delirium",
+      "hypoactive delirium",
+      "acute encephalopathy"
+    ],
+    "keywords": [
+      "encephalopathy",
+      "CAM",
+      "sundowning"
+    ],
+    "source": "Clinician-provided plan; not independently verified",
+    "last_reviewed": "not yet reviewed",
+    "keepText": true,
+    "renal_notes": "Check renal function and adjust doses before ordering",
+    "sections": [
       {
-        "label": "Without dangerous agitation",
-        "first_line": "Find and correct causes; reorient, glasses and hearing aids, mobilize, protect sleep, avoid restraints and catheters, involve family",
-        "allergy_alternatives": "Not applicable",
-        "duration": "Screen each shift until resolved",
-        "first_line_options": ["Find and correct causes", "Reorient, glasses and hearing aids, mobilize, protect sleep", "Avoid restraints and urinary catheters"]
+        "id": "s1",
+        "type": "test",
+        "title": "Immediate Workup Tests",
+        "note": "",
+        "items": [
+          "POC glucose, CBC, lytes, Cr, urea, Ca, LFTs, TSH, B12, VBG, urinalysis/culture, CXR || Why: Screen common reversible metabolic and infectious drivers.",
+          "Non-contrast head CT || Why: Exclude stroke, bleed, or subdural if acute/focal/fall."
+        ]
       },
       {
-        "label": "Severe distress or safety risk",
-        "first_line": "Haloperidol 0.25 to 0.5 mg PO or SC, repeat cautiously, lowest dose",
-        "allergy_alternatives": "Parkinson disease or Lewy body dementia: quetiapine 12.5 mg PO instead. Alcohol or benzodiazepine withdrawal: use the withdrawal protocol",
-        "duration": "Review daily and stop as soon as settled",
-        "first_line_options": ["Haloperidol 0.25 to 0.5 mg PO or SC once, repeat cautiously at the lowest dose", "Quetiapine 12.5 mg PO once, instead of haloperidol in Parkinson disease or Lewy body dementia"]
+        "id": "s2",
+        "type": "therapy",
+        "title": "Empiric Therapy / Management",
+        "note": "",
+        "items": [
+          "Non-pharmacologic bundle (reorientation, glasses/hearing aids, sleep hygiene, early mobilization) || Why: First-line prevention and treatment.",
+          "Deprescribe anticholinergics, benzodiazepines, Z-drugs, and excess opioids || Why: Remove iatrogenic delirium triggers.",
+          "Haloperidol 0.5-1 mg PO/SC PRN || Why: Reserve strictly for severe agitation posing safety/treatment risk.",
+          "Quetiapine 12.5-25 mg PO PRN || Why: Alternative for agitation with Parkinsonism/Lewy body caution."
+        ]
+      },
+      {
+        "id": "s3",
+        "type": "therapy",
+        "title": "Monitoring & Consults",
+        "note": "",
+        "items": [
+          "CAM/delirium screen q12h, QTc check if antipsychotics used, fall/sitter precautions || Why: Track trajectory and medication safety.",
+          "Geriatrics / Psychiatry consult || Why: Persistent delirium, capacity assessment, or dementia workup.",
+          "Physiotherapy / Occupational Therapy consult || Why: Safe mobility and functional recovery."
+        ]
+      },
+      {
+        "id": "s4",
+        "type": "therapy",
+        "title": "Discharge / Follow-up & Safety Flags",
+        "note": "",
+        "items": [
+          "Caregiver education, medication reconciliation, and home support review || Why: Reduce post-discharge decline.",
+          "PCP/Geriatrics follow-up in 1-2 weeks; HealthLink BC 811 and ED flags for worsening confusion, fever, or falls || Why: Monitor cognitive baseline."
+        ]
       }
-    ],
-    "renal_notes": "Review opioids, gabapentinoids, baclofen and antibiotics such as cefepime for renal accumulation",
-    "workup": ["CAM or 4AT", "Medication review including anticholinergics and sedatives", "Glucose, electrolytes, Ca, creatinine", "CBC and infection screen", "Urinary retention and constipation check", "Pain assessment", "TSH and B12", "CT head if focal signs, fall or anticoagulant"],
-    "monitoring": ["4AT or CAM daily", "Sleep, intake and bowel function", "QTc if on antipsychotic", "Falls risk"],
-    "discharge_criteria": ["Back to baseline or safe plan for persisting deficit", "Cause treated", "Antipsychotic stopped or taper plan", "Caregiver informed", "Safe supervision at home"],
-    "workup_immediate": ["CAM or 4AT", "Medication review", "Glucose, electrolytes, Ca, creatinine", "CBC and infection screen", "Bladder scan for retention", "TSH and B12"],
-    "follow_up_tests": ["Repeat 4AT or CAM daily", "ECG for QTc if on antipsychotic", "CT head if focal signs, fall or anticoagulant", "Cognitive reassessment in 3 months"]
+    ]
   },
   {
     "id": "ugib",
@@ -372,32 +482,68 @@
   },
   {
     "id": "hyponatremia",
-    "name": "Hyponatremia",
-    "aliases": ["hyponatremia", "hyponatraemia", "low sodium", "siadh"],
-    "source": "European Clinical Practice Guideline on hyponatremia 2014; US expert panel 2013",
-    "last_reviewed": "2026-12",
-    "severity_branches": [
+    "name": "Severe Hyponatremia",
+    "aliases": [
+      "hyponatremia",
+      "hyponatraemia",
+      "low sodium",
+      "siadh",
+      "hypovolemic hyponatremia"
+    ],
+    "keywords": [
+      "hypertonic saline",
+      "ODS"
+    ],
+    "source": "Clinician-provided plan; not independently verified",
+    "last_reviewed": "not yet reviewed",
+    "keepText": true,
+    "renal_notes": "Check renal function and adjust doses before ordering",
+    "sections": [
       {
-        "label": "Mild or moderate symptoms",
-        "first_line": "Classify by volume status: isotonic saline if hypovolemic; fluid restriction if SIADH; diuresis if overloaded; stop thiazides and offending drugs",
-        "allergy_alternatives": "Not applicable",
-        "duration": "Correct no more than 8 mmol/L in 24 h",
-        "first_line_options": ["Isotonic saline IV if hypovolemic", "Fluid restriction if SIADH", "Diuresis if volume overloaded", "Stop thiazides and offending drugs"]
+        "id": "s1",
+        "type": "test",
+        "title": "Immediate Workup Tests",
+        "note": "",
+        "items": [
+          "Serum Na, serum osmolality, glucose, urine Na, urine osmolality, TSH, morning cortisol, uric acid || Why: Classify hypotonic hyponatremia and volume status.",
+          "CBC, lytes, Cr, urea, LFTs, chest imaging if SIADH/malignancy suspected || Why: Identify pulmonary, CNS, or drug triggers."
+        ]
       },
       {
-        "label": "Severe symptoms",
-        "first_line": "3% saline 150 mL IV over 20 min, repeat until Na up 5 mmol/L or symptoms improve; ICU or high-acuity bed",
-        "allergy_alternatives": "Not applicable",
-        "duration": "Limit 8 to 10 mmol/L in 24 h, 8 if high demyelination risk; desmopressin if overcorrecting",
-        "first_line_options": ["3% saline 150 mL IV over 20 minutes, repeat until Na up 5 mmol/L or symptoms improve", "ICU or high-acuity bed"]
+        "id": "s2",
+        "type": "therapy",
+        "title": "Empiric Therapy / Management",
+        "note": "",
+        "items": [
+          "3% hypertonic saline 100 mL IV bolus (repeat up to 2x q10m PRN) || Why: Reserved strictly for severe symptoms (seizure, coma, severe AMS).",
+          "Fluid restriction (e.g., 1-1.5 L/day) || Why: First-line for euvolemic SIADH.",
+          "Isotonic crystalloids IV || Why: Restore volume in true hypovolemic hyponatremia.",
+          "Urea PO or salt tablets + loop diuretic || Why: Adjuncts for refractory SIADH per Nephrology.",
+          "Hold thiazides, SSRIs, desmopressin, and hypotonic fluids || Why: Remove offending drivers."
+        ]
+      },
+      {
+        "id": "s3",
+        "type": "therapy",
+        "title": "Monitoring & Consults",
+        "note": "",
+        "items": [
+          "Serum Na q2-4h during active correction (cap correction <=6-8 mmol/L/24h) || Why: Prevent osmotic demyelination syndrome (ODS).",
+          "Nephrology consult || Why: Chronic/severe Na <120, uncertain volume status, or overcorrection rescue.",
+          "Endocrinology consult || Why: Adrenal insufficiency or pituitary workup."
+        ]
+      },
+      {
+        "id": "s4",
+        "type": "therapy",
+        "title": "Discharge / Follow-up & Safety Flags",
+        "note": "",
+        "items": [
+          "Written fluid allowance and medication list review || Why: Prevent relapse.",
+          "PCP/Nephrology repeat Na in 3-7 days; HealthLink BC 811 and ED flags for confusion, headache, gait instability, or seizure || Why: Safe outpatient monitoring."
+        ]
       }
-    ],
-    "renal_notes": "Impaired free water excretion with low eGFR; consult nephrology and avoid tolvaptan if anuric",
-    "workup": ["Serum osmolality", "Urine osmolality and urine sodium", "Glucose", "TSH and morning cortisol", "Electrolytes and creatinine", "Medication and intake review", "Volume assessment"],
-    "monitoring": ["Sodium q2h to q4h while correcting actively, then q6h to q12h", "Urine output", "Neurologic status", "K replacement counted toward correction"],
-    "discharge_criteria": ["Na stable and improving for 24 h, ideally 130 or more", "Symptoms resolved", "Cause identified and managed", "Fluid plan taught", "Repeat sodium ordered within 1 week"],
-    "workup_immediate": ["Serum osmolality", "Urine osmolality and urine sodium", "Glucose", "TSH and morning cortisol", "Electrolytes, creatinine"],
-    "follow_up_tests": ["Repeat sodium in 4 hours while correcting", "Repeat sodium in 24 hours", "Repeat sodium within 1 week of discharge"]
+    ]
   },
   {
     "id": "cirrhosis",
@@ -1212,6 +1358,1027 @@
         "items": [
           "Transition to oral antihypertensives, verify adherence and BC PharmaCare coverage || Why: Prevent rapid rebound admissions.",
           "PCP/Internal Medicine follow-up in 1 week; HealthLink BC 811 and ED flags for chest pain, severe headache, vision changes, or dyspnea || Why: Monitor BP stability and end-organ recovery."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "cdiff",
+    "name": "Clostridioides difficile Infection",
+    "aliases": [
+      "cdi",
+      "c diff",
+      "c difficile",
+      "clostridioides difficile",
+      "clostridium difficile",
+      "pseudomembranous colitis",
+      "antibiotic associated diarrhea"
+    ],
+    "keywords": [
+      "C. diff",
+      "antibiotic-associated diarrhea"
+    ],
+    "source": "Clinician-provided plan; not independently verified",
+    "last_reviewed": "not yet reviewed",
+    "keepText": true,
+    "renal_notes": "Check renal function and adjust doses before ordering",
+    "sections": [
+      {
+        "id": "s1",
+        "type": "test",
+        "title": "Immediate Workup Tests",
+        "note": "",
+        "items": [
+          "Stool C. difficile toxin/NAAT assay (unformed stool only) || Why: Confirm active CDI rather than colonization.",
+          "CBC, lytes, Cr, albumin, lactate || Why: Classify severity and fulminant criteria (WBC >=15, Cr >133, shock/ileus).",
+          "Abdominal CT with contrast if severe pain, distension, or ileus || Why: Screen for toxic megacolon or perforation."
+        ]
+      },
+      {
+        "id": "s2",
+        "type": "therapy",
+        "title": "Empiric Therapy / Management",
+        "note": "",
+        "items": [
+          "Vancomycin 125 mg PO q6h x 10d || Why: First-line oral therapy for non-severe/severe CDI; verify PharmaCare coverage.",
+          "Fidaxomicin 200 mg PO BID x 10d || Why: Lower-recurrence option if Special Authority/formulary approved.",
+          "Metronidazole 500 mg IV q8h + Vancomycin PO/PR || Why: Add IV metronidazole for fulminant CDI with ileus.",
+          "Hold offending antibiotics and unnecessary PPIs || Why: Remove selective pressure."
+        ]
+      },
+      {
+        "id": "s3",
+        "type": "therapy",
+        "title": "Monitoring & Consults",
+        "note": "",
+        "items": [
+          "Daily stool frequency/consistency, lytes/Cr, enteric contact precautions (soap and water) || Why: Prevent dehydration and ward spread.",
+          "General Surgery consult || Why: Megacolon, perforation, or refractory fulminant colitis.",
+          "Infectious Diseases consult || Why: Recurrent CDI or fecal microbiota transplant consideration."
+        ]
+      },
+      {
+        "id": "s4",
+        "type": "therapy",
+        "title": "Discharge / Follow-up & Safety Flags",
+        "note": "",
+        "items": [
+          "Avoid antimotility agents and verify full course completion || Why: Prevent relapse and megacolon.",
+          "PCP/ID follow-up in 1-2 weeks; HealthLink BC 811 and ED flags for severe abdominal pain, fever, or syncope || Why: Catch recurrence."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "pancreatitis",
+    "name": "Acute Pancreatitis",
+    "aliases": [
+      "pancreatitis",
+      "acute pancreatitis",
+      "gallstone pancreatitis"
+    ],
+    "keywords": [
+      "lipase",
+      "Ranson",
+      "BISAP"
+    ],
+    "source": "Clinician-provided plan; not independently verified",
+    "last_reviewed": "not yet reviewed",
+    "keepText": true,
+    "renal_notes": "Check renal function and adjust doses before ordering",
+    "sections": [
+      {
+        "id": "s1",
+        "type": "test",
+        "title": "Immediate Workup Tests",
+        "note": "",
+        "items": [
+          "Lipase, CBC, lytes, Cr, urea, Ca, triglycerides, LFTs, bilirubin, lactate, ABG/VBG || Why: Confirm diagnosis, calculate BISAP, and identify gallstone/hyperTG/alcohol etiology.",
+          "RUQ ultrasound || Why: Screen for gallstones and biliary dilation.",
+          "CT abdomen/pelvis with contrast (defer 48-72h unless diagnostic doubt) || Why: Assess necrosis or peripancreatic collections."
+        ]
+      },
+      {
+        "id": "s2",
+        "type": "therapy",
+        "title": "Empiric Therapy / Management",
+        "note": "",
+        "items": [
+          "Lactated Ringer's IV goal-directed resuscitation (avoid aggressive overload) || Why: Preferred crystalloid to limit SIRS and AKI.",
+          "Early oral nutrition as tolerated (low-fat if biliary/hyperTG) || Why: Preserves gut barrier and shortens stay.",
+          "Acetaminophen 1000 mg PO/IV q6h scheduled || Why: Baseline analgesia.",
+          "Hydromorphone IV/SC PRN || Why: Breakthrough pain control.",
+          "Insulin IV infusion or plasmapheresis only if severe hyperTG (>11.3 mmol/L) with organ failure || Why: Rapidly lower triglycerides."
+        ]
+      },
+      {
+        "id": "s3",
+        "type": "therapy",
+        "title": "Monitoring & Consults",
+        "note": "",
+        "items": [
+          "q4h vitals, SpO2, daily Cr/Ca/Hct/glucose || Why: Detect ARDS, infected necrosis, or hypocalcemia.",
+          "General Surgery consult || Why: Gallstone pancreatitis index cholecystectomy or necrosectomy.",
+          "Gastroenterology consult || Why: Urgent ERCP only if concomitant cholangitis or persistent obstruction."
+        ]
+      },
+      {
+        "id": "s4",
+        "type": "therapy",
+        "title": "Discharge / Follow-up & Safety Flags",
+        "note": "",
+        "items": [
+          "Alcohol cessation and lipid/gallstone follow-up plan || Why: Prevent recurrent attacks.",
+          "PCP/GI/Surgery follow-up in 2-4 weeks; HealthLink BC 811 and ED flags for persistent vomiting, fever, or severe pain || Why: Monitor for pseudocyst/infection."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "bowel-obstruction",
+    "name": "Small and Large Bowel Obstruction",
+    "aliases": [
+      "sbo",
+      "lbo",
+      "bowel obstruction",
+      "small bowel obstruction",
+      "large bowel obstruction"
+    ],
+    "keywords": [
+      "transition point",
+      "ileus"
+    ],
+    "source": "Clinician-provided plan; not independently verified",
+    "last_reviewed": "not yet reviewed",
+    "keepText": true,
+    "renal_notes": "Check renal function and adjust doses before ordering",
+    "sections": [
+      {
+        "id": "s1",
+        "type": "test",
+        "title": "Immediate Workup Tests",
+        "note": "",
+        "items": [
+          "CBC, lytes, Cr, urea, lactate, VBG, type and screen || Why: Detect dehydration, hypokalemia, and ischemia.",
+          "CT abdomen/pelvis with IV/PO contrast || Why: Identify transition point, closed-loop obstruction, or mass."
+        ]
+      },
+      {
+        "id": "s2",
+        "type": "therapy",
+        "title": "Empiric Therapy / Management",
+        "note": "",
+        "items": [
+          "NPO and balanced crystalloids IV || Why: Bowel rest and volume repletion.",
+          "Nasogastric tube decompression (low intermittent suction) || Why: Relieve vomiting and distension in high-grade SBO.",
+          "Gastrografin challenge PO/NG per Surgery || Why: Diagnostic and therapeutic in adhesive SBO.",
+          "Antiemetics (ondansetron/dimenhydrinate IV) || Why: Symptom control."
+        ]
+      },
+      {
+        "id": "s3",
+        "type": "therapy",
+        "title": "Monitoring & Consults",
+        "note": "",
+        "items": [
+          "q2-4h abdominal exams, NGT output, serial lactate, strict I&O || Why: Early detection of strangulation or perforation.",
+          "General Surgery consult || Why: Strangulation, closed-loop, peritonitis, or non-resolution.",
+          "Gastroenterology consult || Why: Colonic decompression/stenting in selected LBO."
+        ]
+      },
+      {
+        "id": "s4",
+        "type": "therapy",
+        "title": "Discharge / Follow-up & Safety Flags",
+        "note": "",
+        "items": [
+          "Low-residue advancing diet and bowel regimen || Why: Reduce early recurrence.",
+          "Surgery/PCP follow-up in 1-2 weeks; HealthLink BC 811 and ED flags for fever, obstipation, or worsening pain || Why: Catch delayed obstruction."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "alcohol-withdrawal",
+    "name": "Alcohol Withdrawal and Delirium Tremens",
+    "aliases": [
+      "alcohol withdrawal",
+      "aws",
+      "delirium tremens"
+    ],
+    "keywords": [
+      "CIWA",
+      "AUD",
+      "Wernicke"
+    ],
+    "source": "Clinician-provided plan; not independently verified",
+    "last_reviewed": "not yet reviewed",
+    "keepText": true,
+    "renal_notes": "Check renal function and adjust doses before ordering",
+    "sections": [
+      {
+        "id": "s1",
+        "type": "test",
+        "title": "Immediate Workup Tests",
+        "note": "",
+        "items": [
+          "CBC, lytes (Na, K, Mg, PO4), Cr, LFTs, INR, bilirubin, glucose, CK, VBG || Why: Screen for hepatic failure, electrolyte depletion, and rhabdomyolysis.",
+          "Head CT if trauma, falls, or focal neuro signs || Why: Exclude subdural hematoma."
+        ]
+      },
+      {
+        "id": "s2",
+        "type": "therapy",
+        "title": "Empiric Therapy / Management",
+        "note": "",
+        "items": [
+          "Lorazepam PO/IV symptom-triggered per CIWA-Ar || Why: Preferred benzodiazepine in cirrhosis due to no active metabolites.",
+          "Diazepam PO/IV per protocol || Why: Long-acting alternative if normal hepatic function.",
+          "Thiamine 100-500 mg IV/PO daily (before dextrose) || Why: Prevent Wernicke-Korsakoff encephalopathy.",
+          "Magnesium sulfate and potassium replacement || Why: Correct deficiency and lower seizure threshold.",
+          "Phenobarbital IV/PO || Why: Refractory withdrawal adjunct per Addictions/ICU."
+        ]
+      },
+      {
+        "id": "s3",
+        "type": "therapy",
+        "title": "Monitoring & Consults",
+        "note": "",
+        "items": [
+          "CIWA-Ar q1-4h, continuous telemetry, fall/seizure precautions || Why: Prevent DT and withdrawal seizures.",
+          "Addictions Medicine consult || Why: Inpatient stabilization, relapse prevention meds, and BC linkage.",
+          "ICU / Critical Care consult || Why: Refractory agitation, airway protection, or DT."
+        ]
+      },
+      {
+        "id": "s4",
+        "type": "therapy",
+        "title": "Discharge / Follow-up & Safety Flags",
+        "note": "",
+        "items": [
+          "Offer naltrexone, acamprosate, or gabapentin; Take-Home Naloxone if polysubstance || Why: Support ongoing sobriety.",
+          "Addictions/PCP follow-up in 3-7 days; HealthLink BC 811 and ED/911 flags for tremors, hallucinations, or seizures || Why: Prevent relapse escalation."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "dka-hhs",
+    "name": "Diabetic Ketoacidosis and HHS",
+    "aliases": [
+      "dka",
+      "hhs",
+      "diabetic ketoacidosis",
+      "hyperosmolar hyperglycemic state"
+    ],
+    "keywords": [
+      "anion gap acidosis",
+      "insulin drip"
+    ],
+    "source": "Clinician-provided plan; not independently verified",
+    "last_reviewed": "not yet reviewed",
+    "keepText": true,
+    "renal_notes": "Check renal function and adjust doses before ordering",
+    "sections": [
+      {
+        "id": "s1",
+        "type": "test",
+        "title": "Immediate Workup Tests",
+        "note": "",
+        "items": [
+          "POC glucose, serum glucose, VBG/ABG, lytes (calculate anion gap), Cr, urea, beta-hydroxybutyrate, serum osmolality || Why: Confirm DKA vs. HHS and calculate corrected Na.",
+          "CBC, HbA1c, urinalysis, ECG, CXR, blood/urine cultures if febrile || Why: Identify infection, MI, or hypokalemic T-wave changes."
+        ]
+      },
+      {
+        "id": "s2",
+        "type": "therapy",
+        "title": "Empiric Therapy / Management",
+        "note": "",
+        "items": [
+          "0.9% NaCl or Lactated Ringer's IV (1-1.5 L first hour, then tailored) || Why: Restore intravascular volume and tissue perfusion.",
+          "Regular insulin IV infusion 0.14 units/kg/h (hold if K <3.3 mmol/L) || Why: Close anion gap and clear ketones.",
+          "Potassium chloride IV/PO per protocol (target K 4.0-5.0 mmol/L) || Why: Prevent fatal arrhythmias during insulin shift.",
+          "Dextrose 5-10% IV added once glucose <14 mmol/L (DKA) or <16.7 mmol/L (HHS) || Why: Maintain insulin infusion until gap closes."
+        ]
+      },
+      {
+        "id": "s3",
+        "type": "therapy",
+        "title": "Monitoring & Consults",
+        "note": "",
+        "items": [
+          "q1h POC glucose, q2-4h lytes/AG/VBG/ketones, strict I&O, neuro checks || Why: Track gap closure and detect cerebral edema.",
+          "Endocrinology / Diabetes Educator consult || Why: Precipitant review, basal-bolus transition, and PharmaCare coverage.",
+          "ICU / Critical Care consult || Why: Severe DKA, HHS with coma, or refractory hypokalemia."
+        ]
+      },
+      {
+        "id": "s4",
+        "type": "therapy",
+        "title": "Discharge / Follow-up & Safety Flags",
+        "note": "",
+        "items": [
+          "Overlap SC basal insulin 1-2h before stopping IV drip; sick-day ketone rules || Why: Prevent rebound DKA.",
+          "Diabetes clinic/PCP follow-up in 1-2 weeks; HealthLink BC 811 and ED flags for vomiting, tachypnea, or glucose >16 mmol/L || Why: Early recurrence detection."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "hip-fracture",
+    "name": "Hip Fracture and Perioperative Medical Management",
+    "aliases": [
+      "hip fracture",
+      "femoral neck fracture",
+      "intertrochanteric fracture"
+    ],
+    "keywords": [
+      "femoral neck",
+      "intertrochanteric",
+      "orthogeriatrics",
+      "delirium"
+    ],
+    "source": "Clinician-provided plan; not independently verified",
+    "last_reviewed": "not yet reviewed",
+    "keepText": true,
+    "renal_notes": "Check renal function and adjust doses before ordering",
+    "sections": [
+      {
+        "id": "s1",
+        "type": "test",
+        "title": "Immediate Workup Tests",
+        "note": "",
+        "items": [
+          "AP pelvis and affected hip X-rays (MRI/CT if occult) || Why: Confirm fracture pattern and surgical planning.",
+          "CBC, lytes, Cr, INR/PTT, type and screen, ECG, CXR, troponin if cardiac risk || Why: Pre-op optimization and bleeding risk."
+        ]
+      },
+      {
+        "id": "s2",
+        "type": "therapy",
+        "title": "Empiric Therapy / Management",
+        "note": "",
+        "items": [
+          "Acetaminophen 1000 mg PO/IV q6h scheduled || Why: Opioid-sparing baseline analgesia.",
+          "Fascia iliaca or femoral nerve block || Why: Regional analgesia reducing delirium and opioid load.",
+          "Hydromorphone SC/PO PRN || Why: Breakthrough pain control.",
+          "Enoxaparin 40 mg SC daily (or UFH if CrCl <30) || Why: VTE prophylaxis; time with anesthesia/anticoagulation hold.",
+          "Osteoporosis workup (Ca, Vit D, DEXA/bisphosphonate planning) || Why: Secondary fracture prevention."
+        ]
+      },
+      {
+        "id": "s3",
+        "type": "therapy",
+        "title": "Monitoring & Consults",
+        "note": "",
+        "items": [
+          "q4h vitals, neuro/limb perfusion checks, delirium screen, bladder scan || Why: Detect bleeding, DVT, or retention.",
+          "Orthopedics consult || Why: Expedited surgical fixation (ideally within 24-48h).",
+          "Geriatrics / Anesthesia consult || Why: Perioperative risk, frailty, and bone health.",
+          "Physiotherapy consult || Why: Early weight-bearing mobilization post-op."
+        ]
+      },
+      {
+        "id": "s4",
+        "type": "therapy",
+        "title": "Discharge / Follow-up & Safety Flags",
+        "note": "",
+        "items": [
+          "Confirm extended VTE prophylaxis duration (typically 28-35d) and bone-health plan || Why: Prevent second fracture and PE.",
+          "Ortho/PCP/Falls clinic follow-up in 2-6 weeks; HealthLink BC 811 and ED flags for calf swelling, chest pain, fever, or wound drainage || Why: Monitor healing."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "gbs",
+    "name": "Guillain-Barre Syndrome",
+    "aliases": [
+      "gbs",
+      "guillain barre",
+      "guillain barré",
+      "aidp"
+    ],
+    "keywords": [
+      "ascending paralysis",
+      "areflexia",
+      "plasmapheresis",
+      "IVIG"
+    ],
+    "source": "Clinician-provided plan; not independently verified",
+    "last_reviewed": "not yet reviewed",
+    "keepText": true,
+    "renal_notes": "Check renal function and adjust doses before ordering",
+    "sections": [
+      {
+        "id": "s1",
+        "type": "test",
+        "title": "Immediate Workup Tests",
+        "note": "",
+        "items": [
+          "Negative inspiratory force (NIF) and vital capacity (FVC) || Why: Bedside respiratory failure screen (20/30/40 rule).",
+          "Lumbar puncture (CSF protein, cell count; albuminocytologic dissociation) || Why: Support diagnosis and exclude meningitis.",
+          "Nerve conduction studies / EMG || Why: Confirm demyelinating vs. axonal subtype.",
+          "Electrolytes, CK, TSH, HIV/CMV/Campylobacter serologies || Why: Exclude mimics and identify triggers."
+        ]
+      },
+      {
+        "id": "s2",
+        "type": "therapy",
+        "title": "Empiric Therapy / Management",
+        "note": "",
+        "items": [
+          "IVIG 0.4 g/kg/day x 5d (check IgA deficiency first) || Why: First-line immunomodulatory therapy.",
+          "Therapeutic plasma exchange (PLEX) || Why: Equally effective alternative to IVIG.",
+          "Enoxaparin/UFH VTE prophylaxis + neuropathic pain meds (gabapentin/pregabalin) || Why: Prevent PE and treat dysesthesia."
+        ]
+      },
+      {
+        "id": "s3",
+        "type": "therapy",
+        "title": "Monitoring & Consults",
+        "note": "",
+        "items": [
+          "q2-4h NIF/FVC, bulbar/swallow checks, continuous telemetry (dysautonomia) || Why: Detect impending neuromuscular respiratory arrest.",
+          "Neurology consult || Why: Confirm diagnosis, IVIG/PLEX timing, and recovery tracking.",
+          "ICU / Critical Care consult || Why: FVC <15-20 mL/kg, bulbar failure, or labile BP/arrhythmias."
+        ]
+      },
+      {
+        "id": "s4",
+        "type": "therapy",
+        "title": "Discharge / Follow-up & Safety Flags",
+        "note": "",
+        "items": [
+          "Rehab placement and vaccination/infection precautions || Why: Support prolonged recovery.",
+          "Neurology/Rehab follow-up in 2-4 weeks; HealthLink BC 811 and ED/911 flags for shortness of breath, choking, or limb weakness || Why: Catch relapse."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "cirrhosis-ascites",
+    "name": "Acute Decompensated Cirrhosis and Ascites",
+    "aliases": [
+      "ascites",
+      "cirrhosis",
+      "decompensated cirrhosis"
+    ],
+    "keywords": [
+      "paracentesis",
+      "HRS",
+      "portal hypertension"
+    ],
+    "source": "Clinician-provided plan; not independently verified",
+    "last_reviewed": "not yet reviewed",
+    "keepText": true,
+    "renal_notes": "Check renal function and adjust doses before ordering",
+    "sections": [
+      {
+        "id": "s1",
+        "type": "test",
+        "title": "Immediate Workup Tests",
+        "note": "",
+        "items": [
+          "Diagnostic paracentesis (PMN, albumin, protein, culture) || Why: Rule out SBP and calculate SAAG.",
+          "CBC, lytes, Cr, urea, LFTs, INR, bilirubin, albumin, AFP || Why: Quantify MELD-Na and synthetic reserve.",
+          "Abdominal Doppler ultrasound || Why: Assess ascites, portal vein thrombosis, and HCC."
+        ]
+      },
+      {
+        "id": "s2",
+        "type": "therapy",
+        "title": "Empiric Therapy / Management",
+        "note": "",
+        "items": [
+          "Spironolactone 100 mg PO daily + Furosemide 40 mg PO daily (100:40 ratio) || Why: First-line diuretic regimen for cirrhotic ascites.",
+          "Large-volume paracentesis + Albumin 6-8 g per L removed (>5 L) || Why: Relieve tense ascites and prevent paracentesis-induced circulatory dysfunction.",
+          "Low-sodium diet (<2 g/day); avoid NSAIDs and nephrotoxins || Why: Limit sodium retention and AKI."
+        ]
+      },
+      {
+        "id": "s3",
+        "type": "therapy",
+        "title": "Monitoring & Consults",
+        "note": "",
+        "items": [
+          "Daily weights, strict I&O, q48h Cr/lytes during diuresis || Why: Detect AKI, hyponatremia, or HRS.",
+          "Gastroenterology / Hepatology consult || Why: TIPS, transplant evaluation, and refractory ascites.",
+          "Clinical Dietitian consult || Why: High-protein nutrition and sarcopenia prevention."
+        ]
+      },
+      {
+        "id": "s4",
+        "type": "therapy",
+        "title": "Discharge / Follow-up & Safety Flags",
+        "note": "",
+        "items": [
+          "Diuretic titration instructions and HCC surveillance schedule || Why: Prevent readmission.",
+          "Hepatology/PCP follow-up in 1-2 weeks; HealthLink BC 811 and ED flags for fever, abdominal pain, confusion, or hematemesis || Why: Early SBP/variceal detection."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "typhlitis",
+    "name": "Neutropenic Colitis (Typhlitis) and Ischemic/Infectious Enteritis",
+    "aliases": [
+      "typhlitis",
+      "neutropenic colitis",
+      "neutropenic enterocolitis"
+    ],
+    "keywords": [
+      "RLQ pain",
+      "neutropenia"
+    ],
+    "source": "Clinician-provided plan; not independently verified",
+    "last_reviewed": "not yet reviewed",
+    "keepText": true,
+    "renal_notes": "Check renal function and adjust doses before ordering",
+    "sections": [
+      {
+        "id": "s1",
+        "type": "test",
+        "title": "Immediate Workup Tests",
+        "note": "",
+        "items": [
+          "CBC with ANC, lytes, Cr, LFTs, lactate, blood cultures x2 sets, stool C. difficile || Why: Confirm neutropenia and exclude CDI/sepsis.",
+          "CT abdomen/pelvis with contrast || Why: Assess cecal/ascending colon wall thickening and pneumatosis."
+        ]
+      },
+      {
+        "id": "s2",
+        "type": "therapy",
+        "title": "Empiric Therapy / Management",
+        "note": "",
+        "items": [
+          "Piperacillin-tazobactam 4.5 g IV q6h || Why: Broad Gram-negative and anaerobic coverage.",
+          "Cefepime or Meropenem IV + Metronidazole IV || Why: Alternatives per allergy/ESBL risk.",
+          "NPO, IV fluids, NG decompression if ileus || Why: Bowel rest and perforation risk reduction."
+        ]
+      },
+      {
+        "id": "s3",
+        "type": "therapy",
+        "title": "Monitoring & Consults",
+        "note": "",
+        "items": [
+          "q4h vitals, serial abdominal exams, daily ANC/lactate || Why: Detect perforation or necrosis.",
+          "General Surgery consult || Why: Perforation, abscess, uncontrolled bleeding, or necrosis.",
+          "Hematology / Oncology & ID consults || Why: Chemotherapy hold and antimicrobial tailoring."
+        ]
+      },
+      {
+        "id": "s4",
+        "type": "therapy",
+        "title": "Discharge / Follow-up & Safety Flags",
+        "note": "",
+        "items": [
+          "Confirm ANC recovery and oral stepdown plan || Why: Safe transition.",
+          "Oncology/Surgery/PCP follow-up in 1 week; HealthLink BC 811 and ED flags for fever, severe pain, or bleeding || Why: Monitor recovery."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "post-renal-aki",
+    "name": "Acute Kidney Injury from Contrast or Obstruction (Post-Renal)",
+    "aliases": [
+      "obstructive uropathy",
+      "post renal aki",
+      "post obstructive aki",
+      "contrast induced aki",
+      "contrast nephropathy"
+    ],
+    "keywords": [
+      "hydronephrosis",
+      "post-renal AKI",
+      "Foley"
+    ],
+    "source": "Clinician-provided plan; not independently verified",
+    "last_reviewed": "not yet reviewed",
+    "keepText": true,
+    "renal_notes": "Check renal function and adjust doses before ordering",
+    "sections": [
+      {
+        "id": "s1",
+        "type": "test",
+        "title": "Immediate Workup Tests",
+        "note": "",
+        "items": [
+          "Renal/bladder ultrasound with post-void residual || Why: Confirm hydronephrosis or bladder distension.",
+          "Cr, urea, lytes, VBG, urinalysis, urine culture || Why: Assess hyperkalemia, acidosis, and infection."
+        ]
+      },
+      {
+        "id": "s2",
+        "type": "therapy",
+        "title": "Empiric Therapy / Management",
+        "note": "",
+        "items": [
+          "Foley catheter insertion (or coude/urology assist) || Why: Immediate lower-tract decompression.",
+          "Balanced crystalloids IV if post-obstructive diuresis occurs || Why: Replace excess water/electrolyte losses.",
+          "Ceftriaxone IV if concurrent UTI/pyelonephritis || Why: Treat infected obstruction."
+        ]
+      },
+      {
+        "id": "s3",
+        "type": "therapy",
+        "title": "Monitoring & Consults",
+        "note": "",
+        "items": [
+          "Hourly urine output, daily Cr/K/Mg, repeat ultrasound if needed || Why: Track relief and diuresis.",
+          "Urology consult || Why: Nephrostomy or ureteral stent for upper-tract obstruction.",
+          "Nephrology consult || Why: Persistent AKI or electrolyte management."
+        ]
+      },
+      {
+        "id": "s4",
+        "type": "therapy",
+        "title": "Discharge / Follow-up & Safety Flags",
+        "note": "",
+        "items": [
+          "Trial-of-void plan and catheter care education || Why: Prevent recurrent retention.",
+          "Urology/PCP repeat Cr in 3-7 days; HealthLink BC 811 and ED flags for fever, anuria, or flank pain || Why: Catch re-obstruction."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "choledocholithiasis",
+    "name": "Acute Pancreatitis / Biliary Colic & Choledocholithiasis",
+    "aliases": [
+      "choledocholithiasis",
+      "biliary colic",
+      "cbd stone"
+    ],
+    "keywords": [
+      "ERCP",
+      "MRCP"
+    ],
+    "source": "Clinician-provided plan; not independently verified",
+    "last_reviewed": "not yet reviewed",
+    "keepText": true,
+    "renal_notes": "Check renal function and adjust doses before ordering",
+    "sections": [
+      {
+        "id": "s1",
+        "type": "test",
+        "title": "Immediate Workup Tests",
+        "note": "",
+        "items": [
+          "LFTs, ALP, GGT, direct/total bilirubin, lipase, CBC, INR || Why: Detect biliary obstruction and cholangitis.",
+          "RUQ ultrasound and MRCP (or EUS) || Why: Confirm common bile duct stone."
+        ]
+      },
+      {
+        "id": "s2",
+        "type": "therapy",
+        "title": "Empiric Therapy / Management",
+        "note": "",
+        "items": [
+          "NPO and Lactated Ringer's IV maintenance || Why: Hydration and pre-procedure prep.",
+          "Acetaminophen 1000 mg PO/IV q6h scheduled || Why: Baseline analgesia.",
+          "Hydromorphone IV/SC PRN || Why: Breakthrough pain control.",
+          "Ceftriaxone + Metronidazole IV if cholangitis suspected || Why: Prevent biliary sepsis."
+        ]
+      },
+      {
+        "id": "s3",
+        "type": "therapy",
+        "title": "Monitoring & Consults",
+        "note": "",
+        "items": [
+          "q4h vitals, daily bilirubin/LFTs, fever checks || Why: Detect ascending cholangitis.",
+          "Gastroenterology consult || Why: ERCP stone extraction.",
+          "General Surgery consult || Why: Laparoscopic cholecystectomy planning."
+        ]
+      },
+      {
+        "id": "s4",
+        "type": "therapy",
+        "title": "Discharge / Follow-up & Safety Flags",
+        "note": "",
+        "items": [
+          "Confirm stone clearance and cholecystectomy date || Why: Prevent recurrence.",
+          "GI/Surgery/PCP follow-up in 2 weeks; HealthLink BC 811 and ED flags for jaundice, fever, or RUQ pain || Why: Early obstruction warning."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "cardiogenic-shock",
+    "name": "Cardiogenic Shock",
+    "aliases": [
+      "cardiogenic shock"
+    ],
+    "keywords": [
+      "low output",
+      "inotrope",
+      "mechanical support",
+      "SCAI shock"
+    ],
+    "source": "Clinician-provided plan; not independently verified",
+    "last_reviewed": "not yet reviewed",
+    "keepText": true,
+    "renal_notes": "Check renal function and adjust doses before ordering",
+    "sections": [
+      {
+        "id": "s1",
+        "type": "test",
+        "title": "Immediate Workup Tests",
+        "note": "",
+        "items": [
+          "Lactate, VBG/ABG, troponin, BNP, CBC, lytes, Cr, LFTs, INR || Why: Quantify hypoperfusion and shock organ failure.",
+          "12-lead ECG and stat transthoracic echo || Why: Identify STEMI, tamponade, mechanical complication, or severe LV dysfunction.",
+          "CXR || Why: Assess pulmonary congestion."
+        ]
+      },
+      {
+        "id": "s2",
+        "type": "therapy",
+        "title": "Empiric Therapy / Management",
+        "note": "",
+        "items": [
+          "Norepinephrine IV infusion || Why: First-line vasopressor to maintain perfusion pressure.",
+          "Dobutamine IV infusion || Why: Inotrope for low cardiac output once volume/BP stabilized.",
+          "Milrinone IV infusion || Why: Inodilator alternative if chronic beta-blocker/RV failure and adequate BP.",
+          "Cautious fluid challenge (250-500 mL) only if preload-responsive || Why: Avoid worsening pulmonary edema."
+        ]
+      },
+      {
+        "id": "s3",
+        "type": "therapy",
+        "title": "Monitoring & Consults",
+        "note": "",
+        "items": [
+          "Arterial line, continuous telemetry, hourly urine output, serial lactate q2-4h || Why: Track resuscitation and SCAI stage.",
+          "ICU / Critical Care consult || Why: Invasive hemodynamics and airway support.",
+          "Interventional Cardiology / Mechanical Circulatory Support consult || Why: Emergent PCI, Impella, IABP, or ECMO."
+        ]
+      },
+      {
+        "id": "s4",
+        "type": "therapy",
+        "title": "Discharge / Follow-up & Safety Flags",
+        "note": "",
+        "items": [
+          "GDMT re-initiation, cardiac rehab, and PharmaCare check || Why: Reduce mortality and readmission.",
+          "Cardiology/HF clinic follow-up in 1 week; HealthLink BC 811 and 911 flags for chest pain, syncope, or severe dyspnea || Why: Close post-shock monitoring."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "flash-pulmonary-edema",
+    "name": "Acute Pulmonary Edema (Flash / Hypertensive)",
+    "aliases": [
+      "flash pulmonary edema",
+      "acute pulmonary edema",
+      "hypertensive pulmonary edema"
+    ],
+    "keywords": [
+      "cardiogenic edema",
+      "BiPAP",
+      "nitroglycerin",
+      "renal artery stenosis"
+    ],
+    "source": "Clinician-provided plan; not independently verified",
+    "last_reviewed": "not yet reviewed",
+    "keepText": true,
+    "renal_notes": "Check renal function and adjust doses before ordering",
+    "sections": [
+      {
+        "id": "s1",
+        "type": "test",
+        "title": "Immediate Workup Tests",
+        "note": "",
+        "items": [
+          "ABG/VBG, troponin, BNP, CBC, lytes, Cr, ECG, CXR || Why: Confirm hypoxemia/acidosis and rule out ACS/arrhythmia.",
+          "Bedside lung/cardiac POCUS || Why: Rapid B-line assessment."
+        ]
+      },
+      {
+        "id": "s2",
+        "type": "therapy",
+        "title": "Empiric Therapy / Management",
+        "note": "",
+        "items": [
+          "BiPAP or CPAP || Why: Rapidly reduce preload/afterload and work of breathing.",
+          "Nitroglycerin SL/IV infusion || Why: Vasodilation for hypertensive flash pulmonary edema.",
+          "Furosemide 40-80 mg IV || Why: Diuretic decongestant adjunct."
+        ]
+      },
+      {
+        "id": "s3",
+        "type": "therapy",
+        "title": "Monitoring & Consults",
+        "note": "",
+        "items": [
+          "Continuous SpO2/telemetry, q15m BP during titration, strict I&O || Why: Avoid hypotension and intubation.",
+          "ICU / Critical Care consult || Why: NIV failure or severe acidosis.",
+          "Cardiology consult || Why: Ischemia, valvular disease, or renovascular workup."
+        ]
+      },
+      {
+        "id": "s4",
+        "type": "therapy",
+        "title": "Discharge / Follow-up & Safety Flags",
+        "note": "",
+        "items": [
+          "BP control, GDMT, and renal artery stenosis screen if recurrent || Why: Prevent repeat episodes.",
+          "Cardiology/PCP follow-up in 1-2 weeks; HealthLink BC 811 and ED/911 flags for severe orthopnea or chest pain || Why: Early intervention."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "drug-aki",
+    "name": "Inpatient Medication-Induced AKI / Interstitial Nephritis",
+    "aliases": [
+      "ain",
+      "interstitial nephritis",
+      "drug induced aki",
+      "ppi aki",
+      "nsaid aki"
+    ],
+    "keywords": [
+      "drug-induced AKI",
+      "eosinophiluria"
+    ],
+    "source": "Clinician-provided plan; not independently verified",
+    "last_reviewed": "not yet reviewed",
+    "keepText": true,
+    "renal_notes": "Check renal function and adjust doses before ordering",
+    "sections": [
+      {
+        "id": "s1",
+        "type": "test",
+        "title": "Immediate Workup Tests",
+        "note": "",
+        "items": [
+          "Serial Cr, urea, lytes, urinalysis, urine microscopy, urine eosinophils (low sensitivity), drug level review || Why: Identify tubular/interstitial injury and offending agents.",
+          "Renal ultrasound || Why: Exclude obstruction."
+        ]
+      },
+      {
+        "id": "s2",
+        "type": "therapy",
+        "title": "Empiric Therapy / Management",
+        "note": "",
+        "items": [
+          "Discontinue offending drugs (NSAIDs, PPIs, antibiotics, contrast) || Why: Cornerstone of AIN and nephrotoxin recovery.",
+          "Balanced crystalloids IV if volume-depleted || Why: Support renal perfusion.",
+          "Prednisone 40-60 mg PO daily (per Nephrology) || Why: Consider if biopsy-proven or strongly suspected AIN without recovery."
+        ]
+      },
+      {
+        "id": "s3",
+        "type": "therapy",
+        "title": "Monitoring & Consults",
+        "note": "",
+        "items": [
+          "Daily Cr/K/HCO3, strict I&O, avoid contrast || Why: Track renal trajectory.",
+          "Nephrology consult || Why: Stage 3 AKI, steroid decision, or biopsy."
+        ]
+      },
+      {
+        "id": "s4",
+        "type": "therapy",
+        "title": "Discharge / Follow-up & Safety Flags",
+        "note": "",
+        "items": [
+          "Permanent allergy/adverse reaction entry in Cerner and sick-day rules || Why: Prevent re-exposure.",
+          "Nephrology/PCP repeat Cr in 3-7 days; HealthLink BC 811 and ED flags for oliguria or edema || Why: Confirm recovery."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "dvt",
+    "name": "Acute Deep Vein Thrombosis / Superficial Thrombophlebitis",
+    "aliases": [
+      "dvt",
+      "deep vein thrombosis",
+      "superficial thrombophlebitis",
+      "thrombophlebitis"
+    ],
+    "keywords": [
+      "Doppler ultrasound",
+      "anticoagulation",
+      "VTE"
+    ],
+    "source": "Clinician-provided plan; not independently verified",
+    "last_reviewed": "not yet reviewed",
+    "keepText": true,
+    "renal_notes": "Check renal function and adjust doses before ordering",
+    "sections": [
+      {
+        "id": "s1",
+        "type": "test",
+        "title": "Immediate Workup Tests",
+        "note": "",
+        "items": [
+          "Compression Doppler ultrasound of affected extremity || Why: Confirm proximal/distal DVT or extension risk.",
+          "CBC, Cr, LFTs, INR/PTT, D-dimer (if low pretest probability) || Why: Baseline anticoagulation safety."
+        ]
+      },
+      {
+        "id": "s2",
+        "type": "therapy",
+        "title": "Empiric Therapy / Management",
+        "note": "",
+        "items": [
+          "Apixaban PO || Why: First-line DOAC; verify PharmaCare coverage.",
+          "Rivaroxaban PO || Why: DOAC alternative.",
+          "Tinzaparin or Enoxaparin SC || Why: LMWH option in cancer/pregnancy or bridging.",
+          "Unfractionated heparin IV/SC || Why: Severe CKD or procedural needs."
+        ]
+      },
+      {
+        "id": "s3",
+        "type": "therapy",
+        "title": "Monitoring & Consults",
+        "note": "",
+        "items": [
+          "Limb checks, bleeding screen, daily CBC/Cr if on heparin || Why: Monitor extension and hemorrhage.",
+          "Hematology / Thrombosis consult || Why: Provoked vs. unprovoked duration and thrombophilia workup."
+        ]
+      },
+      {
+        "id": "s4",
+        "type": "therapy",
+        "title": "Discharge / Follow-up & Safety Flags",
+        "note": "",
+        "items": [
+          "Anticoagulation adherence, compression counseling, cancer screen if unprovoked || Why: Prevent PE and recurrence.",
+          "Thrombosis/PCP follow-up in 2-4 weeks; HealthLink BC 811 and ED flags for SOB, chest pain, or bleeding || Why: Monitor safety."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "palliative",
+    "name": "Palliative Care / Goals-of-Care & Refractory Symptom Crisis",
+    "aliases": [
+      "palliative",
+      "comfort care",
+      "end of life care"
+    ],
+    "keywords": [
+      "goals of care",
+      "MOST",
+      "dyspnea",
+      "terminal delirium",
+      "EOL"
+    ],
+    "source": "Clinician-provided plan; not independently verified",
+    "last_reviewed": "not yet reviewed",
+    "keepText": true,
+    "renal_notes": "Check renal function and adjust doses before ordering",
+    "sections": [
+      {
+        "id": "s1",
+        "type": "test",
+        "title": "Immediate Workup Tests",
+        "note": "",
+        "items": [
+          "Targeted labs/imaging ONLY if results will change comfort-focused management || Why: Avoid burdensome low-value testing.",
+          "Review BC MOST designation, advance care directives, and SDM contact || Why: Align care with patient values."
+        ]
+      },
+      {
+        "id": "s2",
+        "type": "therapy",
+        "title": "Empiric Therapy / Management",
+        "note": "",
+        "items": [
+          "Hydromorphone SC/PO titrated for dyspnea or pain || Why: Symptom relief at end of life.",
+          "Midazolam or Lorazepam SC/IV PRN || Why: Refractory anxiety or terminal agitation.",
+          "Glycopyrrolate or Scopolamine SC PRN || Why: Manage noisy secretions if distressing to family.",
+          "Methotrimeprazine SC/PO PRN || Why: Palliative antiemetic/sedative option."
+        ]
+      },
+      {
+        "id": "s3",
+        "type": "therapy",
+        "title": "Monitoring & Consults",
+        "note": "",
+        "items": [
+          "Comfort-focused symptom scores, discontinue non-essential telemetry/vitals || Why: Prioritize dignity and comfort.",
+          "Palliative Care consult || Why: Specialist symptom management, family conferences, and hospice linkage.",
+          "Social Work / Spiritual Care consult || Why: Family support and Island Health hospice/home-palliative transition."
+        ]
+      },
+      {
+        "id": "s4",
+        "type": "therapy",
+        "title": "Discharge / Follow-up & Safety Flags",
+        "note": "",
+        "items": [
+          "Written comfort-kit dosing, BC Palliative Benefits registration, 24/7 community nursing contact || Why: Enable safe home/hospice dying.",
+          "Palliative/PCP follow-up as arranged; direct community palliative line flags for uncontrolled pain or distress || Why: Rapid symptom rescue."
         ]
       }
     ]
