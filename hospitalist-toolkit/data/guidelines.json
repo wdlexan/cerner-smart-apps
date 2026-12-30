@@ -301,33 +301,74 @@
   },
   {
     "id": "ugib",
-    "name": "Upper Gastrointestinal Bleed",
-    "aliases": ["ugib", "upper gi bleed", "gi bleed", "gib", "upper gastrointestinal bleed", "upper gastrointestinal bleeding", "melena", "hematemesis", "variceal bleed"],
-    "source": "Canadian Association of Gastroenterology consensus; ACG 2021; Baveno VII",
-    "last_reviewed": "2026-12",
-    "severity_branches": [
+    "name": "Acute Upper GI Bleed (Variceal vs Non-Variceal)",
+    "aliases": [
+      "ugib",
+      "upper gi bleed",
+      "gi bleed",
+      "gib",
+      "upper gastrointestinal bleed",
+      "upper gastrointestinal bleeding",
+      "acute upper gi bleed",
+      "melena",
+      "hematemesis",
+      "variceal bleed"
+    ],
+    "keywords": [
+      "portal hypertension"
+    ],
+    "source": "Clinician-provided plan; not independently verified",
+    "last_reviewed": "not yet reviewed",
+    "keepText": true,
+    "renal_notes": "Check renal function and adjust doses before ordering",
+    "sections": [
       {
-        "label": "Non-variceal",
-        "first_line": "Resuscitate; pantoprazole 80 mg IV then 8 mg/h; transfuse for Hb under 70, or under 80 with cardiac disease; endoscopy within 24 h",
-        "allergy_alternatives": "PPI allergy: discuss with GI",
-        "duration": "High-dose PPI 72 h after endoscopic therapy, then oral",
-        "first_line_options": ["Pantoprazole 80 mg IV bolus then 8 mg/h infusion for 72 hours", "Transfuse if Hb under 70, or under 80 with cardiac disease", "Endoscopy within 24 hours"]
+        "id": "s1",
+        "type": "test",
+        "title": "Immediate Workup Tests",
+        "note": "",
+        "items": [
+          "CBC (q4-6h), type and crossmatch, lytes, Cr, urea, LFTs, bilirubin, albumin, INR/PTT, fibrinogen, lactate || Why: Quantify blood loss, liver function, and coagulopathy.",
+          "Glasgow-Blatchford score || Why: Stratify urgent endoscopy timing."
+        ]
       },
       {
-        "label": "Suspected variceal or cirrhosis",
-        "first_line": "Octreotide 50 mcg IV then 50 mcg/h; ceftriaxone 1 g IV q24h; restrictive transfusion; urgent endoscopy within 12 h",
-        "allergy_alternatives": "Severe beta-lactam allergy: ciprofloxacin 400 mg IV q12h",
-        "duration": "Octreotide 2 to 5 days; antibiotic up to 7 days",
-        "first_line_options": ["Octreotide 50 mcg IV bolus then 50 mcg/h for 2 to 5 days", "Ceftriaxone 1 g IV q24h for up to 7 days", "Urgent endoscopy within 12 hours"],
-        "allergy_safe_options": ["Ciprofloxacin 400 mg IV q12h for up to 7 days, for severe beta-lactam allergy"]
+        "id": "s2",
+        "type": "therapy",
+        "title": "Empiric Therapy / Management",
+        "note": "",
+        "items": [
+          "Pantoprazole 80 mg IV bolus + 8 mg/h infusion || Why: High-dose acid suppression for suspected non-variceal UGIB.",
+          "Pantoprazole 40 mg IV q12h || Why: Intermittent IV PPI alternative post-endoscopy or lower-risk bleed.",
+          "Octreotide 50 mcg IV bolus + 50 mcg/h infusion || Why: Splanchnic vasoconstriction for suspected variceal bleed.",
+          "Ceftriaxone 1 g IV q24h x 5-7d || Why: Mandatory infection/SBP prophylaxis in cirrhotic GI bleed.",
+          "RBC transfusion if Hgb <70 g/L (<80 g/L if CAD/ACS) || Why: Restrictive target improves survival and limits portal pressure spike.",
+          "Reverse anticoagulation per protocol if life-threatening bleed || Why: Achieve hemostasis."
+        ]
+      },
+      {
+        "id": "s3",
+        "type": "therapy",
+        "title": "Monitoring & Consults",
+        "note": "",
+        "items": [
+          "Continuous telemetry, q15-60m vitals, strict emesis/stool tracking, Foley if shock || Why: Early detection of rebleeding.",
+          "Gastroenterology consult || Why: Urgent EGD within 24h (<12h if variceal).",
+          "Interventional Radiology consult || Why: TIPS or embolization if endoscopic hemostasis fails.",
+          "ICU / Critical Care consult || Why: Hemodynamic instability or airway protection for massive hematemesis."
+        ]
+      },
+      {
+        "id": "s4",
+        "type": "therapy",
+        "title": "Discharge / Follow-up & Safety Flags",
+        "note": "",
+        "items": [
+          "H. pylori test/treat plan, NSAID avoidance, anticoagulation restart timing || Why: Prevent rebleed and thrombotic rebound.",
+          "GI/PCP follow-up in 2-4 weeks; HealthLink BC 811 and ED flags for melena, hematemesis, or syncope || Why: Confirm mucosal healing and variceal banding follow-up."
+        ]
       }
-    ],
-    "renal_notes": "Pantoprazole and octreotide need no adjustment; avoid NSAIDs and review anticoagulant dosing",
-    "workup": ["CBC q6h initially", "INR, electrolytes, urea, creatinine", "Group and screen", "Liver panel", "Glasgow-Blatchford score", "ECG if older or cardiac history", "H. pylori testing"],
-    "monitoring": ["HR, BP and orthostatics", "Hemoglobin trend", "Stool and emesis", "Mental status if cirrhosis"],
-    "discharge_criteria": ["Hemodynamically stable for 24 h", "Hemoglobin stable on two checks", "Diet tolerated", "PPI prescribed", "Anticoagulant and antiplatelet restart plan", "GI follow-up and repeat endoscopy arranged if needed"],
-    "workup_immediate": ["CBC", "INR, electrolytes, urea, creatinine", "Group and screen", "Liver panel", "ECG"],
-    "follow_up_tests": ["Repeat CBC in 6 hours", "H. pylori testing", "Repeat endoscopy if advised by GI", "Repeat CBC 1 week after discharge"]
+    ]
   },
   {
     "id": "hyponatremia",
@@ -1106,6 +1147,73 @@
         "Written sick-day stress dosing and emergency IM hydrocortisone kit || Why: Prevent fatal future crisis.",
         "Medical alert bracelet; Endocrinology/PCP follow-up in 2-4 weeks; HealthLink BC 811 and ED flags for vomiting or hypotension || Why: Ensure emergency readiness."
       ] }
+    ]
+  },
+  {
+    "id": "htn-emergency",
+    "name": "Hypertensive Emergency",
+    "aliases": [
+      "hypertensive emergency",
+      "hypertensive crisis",
+      "malignant hypertension",
+      "HTN emergency"
+    ],
+    "keywords": [
+      "end-organ damage"
+    ],
+    "source": "Clinician-provided plan; not independently verified",
+    "last_reviewed": "not yet reviewed",
+    "keepText": true,
+    "renal_notes": "Check renal function and adjust doses before ordering",
+    "sections": [
+      {
+        "id": "s1",
+        "type": "test",
+        "title": "Immediate Workup Tests",
+        "note": "",
+        "items": [
+          "CBC, lytes, Cr, urea, urinalysis, urine ACR, troponin, BNP, LDH, haptoglobin, peripheral smear || Why: Screen for AKI, myocardial injury, heart failure, and microangiopathic hemolytic anemia.",
+          "12-lead ECG || Why: Detect LVH, ischemia, or strain pattern.",
+          "CXR || Why: Screen for pulmonary edema or widened mediastinum.",
+          "Non-contrast head CT if neuro symptoms || Why: Exclude intracranial hemorrhage or acute stroke.",
+          "CTA chest/abdomen if tearing chest/back pain || Why: Rule out aortic dissection."
+        ]
+      },
+      {
+        "id": "s2",
+        "type": "therapy",
+        "title": "Empiric Therapy / Management",
+        "note": "",
+        "items": [
+          "Labetalol IV bolus or infusion || Why: First-line agent in aortic dissection, stroke, or eclampsia; avoid in asthma/bradycardia.",
+          "Nicardipine IV infusion || Why: Titratable alternative for acute BP lowering across most emergencies.",
+          "Clevidipine IV infusion || Why: Ultra-short-acting alternative if available locally.",
+          "Nitroglycerin IV infusion || Why: Preferred option if acute pulmonary edema or active myocardial ischemia.",
+          "Hydralazine IV PRN || Why: Reserve cautiously; unpredictable BP drop."
+        ]
+      },
+      {
+        "id": "s3",
+        "type": "therapy",
+        "title": "Monitoring & Consults",
+        "note": "",
+        "items": [
+          "Continuous telemetry, arterial line or q15m BP, hourly urine output, neuro checks || Why: Avoid >20-25% MAP drop in first hour (except aortic dissection/eclampsia) to prevent watershed ischemia.",
+          "ICU / Critical Care consult || Why: Required for IV vasodilator infusions and invasive BP monitoring.",
+          "Cardiology consult || Why: Acute aortic syndrome, ACS, or refractory pulmonary edema.",
+          "Nephrology consult || Why: Severe AKI, TMA, or secondary hypertension workup."
+        ]
+      },
+      {
+        "id": "s4",
+        "type": "therapy",
+        "title": "Discharge / Follow-up & Safety Flags",
+        "note": "",
+        "items": [
+          "Transition to oral antihypertensives, verify adherence and BC PharmaCare coverage || Why: Prevent rapid rebound admissions.",
+          "PCP/Internal Medicine follow-up in 1 week; HealthLink BC 811 and ED flags for chest pain, severe headache, vision changes, or dyspnea || Why: Monitor BP stability and end-organ recovery."
+        ]
+      }
     ]
   }
 ]

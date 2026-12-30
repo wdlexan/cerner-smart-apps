@@ -399,7 +399,7 @@
       if (op.betaLactam && betaDrug(op.item)) extra += ", beta-lactam allergy recorded, confirm the reaction";
       if (typeof op.eGFR === "number" && op.eGFR < 50) extra += ", eGFR " + Math.round(op.eGFR) + ", confirm renal dose";
     }
-    var rec = writeLine(p, g, item, extra, target, today, kind === "monitor", headName(op.section || ""));
+    var rec = writeLine(p, g, item, extra, target, today, kind === "monitor" || !!g.keepText, headName(op.section || ""));
     rec.source = "dx-plan"; rec.guidelineId = g.id; rec.dxKey = key; rec.kind = kind;
     p.dxPlan = (p.dxPlan || []).filter(function (r) { return mine.indexOf(r) < 0; }).concat(rec);
     if (kind === "therapy") addMed(p, g, op, key, today);
