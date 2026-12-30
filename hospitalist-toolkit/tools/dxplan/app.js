@@ -126,11 +126,105 @@
       sec(g, "m", "Monitoring", boxes(g, "monitor", g.monitoring), false) + sec(g, "d", "Discharge readiness", ul(g, g.discharge_criteria), false) + sec(g, "r", "Renal notes", ul(g, [g.renal_notes]), false);
   }
 
+  /* ---------- reference PDFs (../../js/dx-plan-files.js): shown on the card and in the editor only, never copied or ticked anywhere ---------- */
+  var FL = window.DxPlanFiles, PHI = "Reference PDFs only \u2014 no patient details / PHI.";
+  var WHERE = { drive: "Google Drive", url: "Link", "local-idb": "This device only" };
+  var attsOf = function (g) { return (g.doc ? g.doc.attachments : g.attachments) || []; };
+  function chips(atts, gid, editing) {
+    return '<ul class="atts">' + atts.map(function (a) {
+      var at = ' data-att="' + esc(a.id) + '" data-g="' + esc(gid) + '"';
+      return '<li><span class="attName">\ud83d\udcc4 ' + esc(a.name) + '</span><span class="tag">' + WHERE[a.source] + (a.size ? " \u00b7 " + FL.size(a.size) : "") + "</span>" +
+        '<button type="button" class="mini" data-attact="open"' + at + ">Open</button>" +
+        (editing && a.source === "local-idb" ? '<button type="button" class="mini" data-attact="upload"' + at + ' title="Upload to the toolkit\u2019s Google Drive folder so it opens on other devices">\u2601 Upload to Drive</button>' : "") +
+        (editing ? '<button type="button" class="mini danger" data-attact="remove"' + at + ">Remove</button>" : "") + "</li>";
+    }).join("") + "</ul>";
+  }
+  function viewAtts(g) {
+    var a = attsOf(g);
+    return a.length ? '<div class="refs" data-export="false"><div class="sub">Reference PDFs</div>' + chips(a, g.id) + '<div class="src">' + PHI + "</div></div>" : "";
+  }
+  function attachInner() {
+    return (edit.draft.attachments.length ? chips(edit.draft.attachments, edit.id, true) : "") +
+      '<div class="attRow"><input type="text" id="attName" class="grow" autocomplete="off" aria-label="PDF title" placeholder="PDF title"><input type="url" id="attUrl" class="grow" autocomplete="off" aria-label="PDF link" placeholder="Paste URL / Google Drive link"><button type="button" data-attact="addurl">Attach link</button></div>' +
+      '<div class="attRow"><button type="button" data-attact="pick">Select local PDF file</button><input type="file" id="attFile" accept=".pdf,application/pdf" hidden></div>' +
+      '<div id="attMsg" class="meta" role="status">' + esc(edit.attMsg) + "</div>";
+  }
+  function attachBox() { return '<fieldset class="attach" data-export="false"><legend>Attach PDF</legend><div class="chk unknown">' + PHI + '</div><div id="attBox">' + attachInner() + "</div></fieldset>"; }
+  function drawAtts(msg) { if (!edit) return; edit.attMsg = msg || ""; var box = $("#attBox"); if (box) box.innerHTML = attachInner(); }
+  function attSay(msg) { edit.attMsg = msg; var el = $("#attMsg"); if (el) el.textContent = msg; }
+  /* -> false when what is typed is not a usable link (nothing typed is fine) */
+  function addUrl() {
+    var u = $("#attUrl"), n = $("#attName"); if (!u) return true;
+    var raw = u.value.trim(), name = n.value.trim();
+    if (!raw && !name) return true;
+    var url = CU.webUrl(raw);
+    if (!url) { attSay("Paste a full link starting with https://"); u.focus(); return false; }
+    if (!name) { attSay("Give the PDF a title."); n.focus(); return false; }
+    edit.draft.attachments.push({ id: FL.newId(), name: name, type: "pdf", source: CU.linkSource(url), url: url, addedAt: new Date().toISOString() });
+    edit.dirty = true; drawAtts(""); return true;
+  }
+  /* a picked file waits in memory until Save Changes, so Cancel leaves nothing behind */
+  function pickFile(input) {
+    var f = input.files[0], session = edit; if (!f) return;
+    input.value = "";
+    FL.check(f).then(function (problem) {
+      if (edit !== session) return;
+      if (problem) { attSay(problem); return; }
+      var a = { id: FL.newId(), name: f.name, type: "pdf", source: "local-idb", size: f.size, addedAt: new Date().toISOString() };
+      edit.files[a.id] = f; edit.draft.attachments.push(a); edit.dirty = true;
+      drawAtts("Added " + f.name + " (" + FL.size(f.size) + "). Press Save Changes to keep it.");
+    });
+  }
+  function openPdf(a) {
+    var lost = "\u201c" + a.name + "\u201d is not stored on this device. Attach it again, or use a Drive link so it works everywhere.";
+    if (a.url) { window.open(a.url, "_blank", "noopener,noreferrer"); return; }
+    var w = window.open("", "_blank");   // opened inside the tap, filled once the file has been read
+    if (!w) { $("#notice").textContent = "The browser blocked the new window. Allow pop-ups and tap Open again."; return; }
+    w.opener = null;
+    var waiting = edit && edit.files[a.id];
+    (waiting ? Promise.resolve(waiting) : FL.get(a.id)).then(function (blob) {
+      if (!blob) { w.close(); $("#notice").textContent = lost; return; }
+      var url = URL.createObjectURL(new Blob([blob], { type: "application/pdf" }));
+      w.location.replace(url);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 6e5);
+    }, function () { w.close(); $("#notice").textContent = lost; });
+  }
+  function uploadPdf(a) {
+    var session = edit;
+    driveRun("Uploading to Google Drive\u2026", "Google Drive upload failed", function () { uploadPdf(a); }, function () {
+      return Promise.resolve(session.files[a.id] || FL.get(a.id)).then(function (blob) {
+        if (!blob) throw new Error("That file is not stored on this device.");
+        return FL.upload(a.name, blob);
+      }).then(function (link) {
+        a.source = "drive"; a.url = link;
+        if (edit !== session) { driveSay("Uploaded " + a.name + " to Drive, but the plan was closed, so the link was not saved.", true); return; }
+        delete edit.files[a.id]; edit.dirty = true; drawAtts("");
+        driveSay("Uploaded " + a.name + " to " + GD_FOLDER_NAME + ". Press Save Changes to keep the link.");
+      });
+    });
+  }
+  function attAction(b) {
+    var act = b.getAttribute("data-attact"), id = b.getAttribute("data-att");
+    if (act === "addurl") { addUrl(); return; }
+    if (act === "pick") { $("#attFile").click(); return; }
+    var atts = edit && edit.id === b.getAttribute("data-g") ? edit.draft.attachments : attsOf(byGuide(b.getAttribute("data-g")) || {});
+    var a = atts.filter(function (x) { return x.id === id; })[0]; if (!a) return;
+    if (act === "open") openPdf(a);
+    else if (act === "upload") uploadPdf(a);
+    else if (act === "remove") { atts.splice(atts.indexOf(a), 1); delete edit.files[a.id]; edit.dirty = true; drawAtts("Removed " + a.name + ". Press Save Changes to keep this."); }
+  }
+  /* run a change to the stored plans, then delete the bytes of files that no plan lists any more */
+  function tidyFiles(change) {
+    var before = CU.localFileIds(), result = change(), after = CU.localFileIds();
+    before.forEach(function (id) { if (after.indexOf(id) < 0) FL.del(id).catch(function () {}); });
+    return result;
+  }
+
   function card(g, m, open) {
     var o = g.id in openState ? openState[g.id] : open;
     return '<details class="g' + (g.id === lit ? " on" : "") + '" data-k="' + esc(g.id) + '"' + (o ? " open" : "") + "><summary>" + esc(g.name) + ' <span class="badge">' + esc(DP.BADGE) + "</span>" + (g.edited ? '<span class="badge edited">Edited</span>' : g.ai ? '<span class="badge ai">AI draft, not verified</span>' : g.custom ? '<span class="badge custom">Pasted</span>' : "") + (g.merged ? '<span class="badge custom" title="Plans with the same title are shown as one. Saving this card keeps one copy.">Merged duplicates</span>' : "") +
       '<button type="button" class="editBtn" data-edit="' + esc(g.id) + '">Edit</button>' +
-      (m ? '<span class="why">Matched ' + esc(m.source) + " problem: " + esc(m.problem) + "</span>" : "") + '</summary><div class="body">' + banners(g) + sections(g) +
+      (m ? '<span class="why">Matched ' + esc(m.source) + " problem: " + esc(m.problem) + "</span>" : "") + '</summary><div class="body">' + banners(g) + sections(g) + viewAtts(g) +
       '<div class="actions"><button type="button" class="act" data-copy="' + esc(g.id) + '">Copy Plan to Clipboard</button>' +
       '<button type="button" data-oe="' + esc(g.id) + '">Copy De-Identified Prompt for OpenEvidence</button></div>' +
       '<div class="metaStrip">' + (g.custom ? (g.ai ? "AI draft from Google Gemini, not verified: check every item and dose. Saved in this browser" : "Pasted plan, saved in this browser") + (g.doc.updated ? " " + esc(g.doc.updated) : "") : esc(g.source) + " · " + (/^not yet/i.test(g.last_reviewed) ? "" : "reviewed ") + esc(g.last_reviewed) + (g.edited ? " · edited locally " + esc(g.doc.updated) : "")) + "</div></div></details>";
@@ -153,6 +247,7 @@
       '<label class="fld">Title<input type="text" data-f="title" value="' + esc(d.title) + '"></label>' +
       (g.custom ? '<label class="fld">Keywords / aliases, comma separated<input type="text" data-f="keywords" value="' + esc(edit.keywords) + '"></label>' : "") +
       (g.custom || d.note ? '<label class="fld">Note under the title' + ta("", 'data-f="planNote"', d.note, "Note under the title") + "</label>" : "") +
+      attachBox() +
       d.sections.map(function (s, i) {
         var at = 'data-s="' + i + '"', k = "edit:" + s.id, open = k in openState ? openState[k] : true;
         return '<details class="s" data-k="' + esc(k) + '"' + (open ? " open" : "") + "><summary>" + esc(s.title || "Section") + "</summary>" +
@@ -171,7 +266,8 @@
     var d = JSON.parse(JSON.stringify(g.doc || CU.toDoc(g)));
     whyEdit = null;
     d.sections.forEach(function (s) { ["items", "safe"].forEach(function (k) { s[k + "Why"] = s[k].map(function (x) { return CU.rationale(id, x); }); }); });
-    edit = { id: id, draft: d, keywords: (g.keywords || []).join(", "), dirty: false, drawn: false };
+    d.attachments = d.attachments || [];
+    edit = { id: id, draft: d, keywords: (g.keywords || []).join(", "), dirty: false, drawn: false, files: {}, attMsg: "" };
     render();
   }
   function stopEdit() { edit = null; render(); }
@@ -190,13 +286,15 @@
   }
   function oneLine(t) { return t.replace(/\s+/g, " ").trim(); }
   function editAction(b) {
+    if (edit.saving) return;
     var act = b.getAttribute("data-ed"), g = byGuide(edit.id), d = edit.draft;
     var i = +b.getAttribute("data-s"), key = b.getAttribute("data-l"), j = +b.getAttribute("data-i"), s = d.sections[i];
     if (act === "cancel") { if (!edit.dirty || confirm("Discard your unsaved changes?")) stopEdit(); return; }
-    if (act === "reset") { if (confirm("Reset this guideline to the built-in version? Your local edits are removed.")) { CU.resetOverride(g.id); stopEdit(); } return; }
-    if (act === "delete") { if (confirm("Delete this pasted plan" + (g.merged ? " and its duplicate copies" : "") + "? Items already ticked stay in the notebook.")) { (g.merged || []).concat(g.id).forEach(CU.removeCustom); stopEdit(); } return; }
+    if (act === "reset") { if (confirm("Reset this guideline to the built-in version? Your local edits are removed.")) { tidyFiles(function () { CU.resetOverride(g.id); }); stopEdit(); } return; }
+    if (act === "delete") { if (confirm("Delete this pasted plan" + (g.merged ? " and its duplicate copies" : "") + "? Items already ticked stay in the notebook.")) { tidyFiles(function () { (g.merged || []).concat(g.id).forEach(CU.removeCustom); }); stopEdit(); } return; }
     if (act === "save") {
       if (!d.title.trim()) { $("#notice").textContent = "A title is needed before saving."; return; }
+      if (!addUrl()) return;   // a link still waiting in its boxes is saved too
       // text still waiting in an "+ Add item" box is saved too
       [].forEach.call(document.querySelectorAll("#cards [data-new]"), function (x) {
         var n = +x.getAttribute("data-s"), k = x.getAttribute("data-new"), w = newBox("data-newwhy", k, n);
@@ -206,10 +304,25 @@
       d.sections.forEach(function (s) { ["items", "safe"].forEach(function (k) { s[k].forEach(function (x, j) { var p = CU.split(x); s[k][j] = p.text; if (!s[k + "Why"][j]) s[k + "Why"][j] = p.why; }); }); });
       d.updated = localToday();
       var original = base.filter(function (x) { return x.id === g.id; })[0];
-      var ok = g.custom ? !!CU.saveCustom(g.id, d, edit.keywords) : CU.saveOverride(original, d);
-      if (!ok || !saveWhys(g.id, d)) { redraw(); $("#notice").textContent = "Could not save: browser storage is full or blocked. Your changes are still on screen."; return; }
-      if (g.merged) CU.settle(g.id, g.merged);
-      stopEdit(); return;
+      var session = edit, finish = function () {
+        session.saving = false;
+        var ok = tidyFiles(function () {
+          var saved = g.custom ? !!CU.saveCustom(g.id, d, session.keywords) : CU.saveOverride(original, d);
+          if (!saved || !saveWhys(g.id, d)) return false;
+          if (g.merged) CU.settle(g.id, g.merged);
+          return true;
+        });
+        if (!ok) { redraw(); $("#notice").textContent = "Could not save: browser storage is full or blocked. Your changes are still on screen."; return; }
+        stopEdit();
+      };
+      var waiting = d.attachments.filter(function (a) { return session.files[a.id]; });
+      if (!waiting.length) { finish(); return; }
+      session.saving = true;
+      Promise.all(waiting.map(function (a) { return FL.put(a.id, session.files[a.id]); })).then(function () { if (edit === session) finish(); }, function () {
+        session.saving = false;
+        if (edit === session) attSay("Could not store the PDF on this device (storage full, blocked or private browsing). Remove it or attach a link instead, then Save.");
+      });
+      return;
     }
     if (act === "up") { move(s[key], j, -1); move(s[key + "Why"], j, -1); }
     else if (act === "down") { move(s[key], j, 1); move(s[key + "Why"], j, 1); }
@@ -594,6 +707,7 @@
   document.addEventListener("click", function (e) {
     var b = e.target.closest && e.target.closest("button"); if (!b) return;
     if (b.getAttribute("data-drive")) { driveAction(b); return; }
+    if (b.getAttribute("data-attact")) { attAction(b); return; }
     if (b.getAttribute("data-pill")) { pill = b.getAttribute("data-pill"); drawNav(); return; }
     if (b.getAttribute("data-pin")) {
       if (!NAV.togglePin(b.getAttribute("data-pin"))) $("#notice").textContent = "Recent / Pinned holds " + NAV.MAX + ". Unpin one first.";
@@ -620,13 +734,15 @@
     if (whyEdit && e.target.classList && e.target.classList.contains("whyText") && (e.key === "Enter" || e.key === "Escape")) {
       e.preventDefault(); if (e.key === "Escape") whyEdit = null; else if (!saveWhy()) return; render(); return;
     }
+    if (e.key === "Enter" && edit && (e.target.id === "attName" || e.target.id === "attUrl")) { e.preventDefault(); addUrl(); return; }
     if (e.key === "Enter" && (e.target.id === "driveName" || e.target.id === "driveCid")) { e.preventDefault(); driveAction($("#drive .act")); return; }
     if (e.key === "Escape") [].forEach.call(document.querySelectorAll(".overlay"), function (m) { m.hidden = true; });
     if (e.key === "Enter" && !e.shiftKey && !e.isComposing && edit && e.target.getAttribute && (e.target.getAttribute("data-new") || e.target.getAttribute("data-newwhy"))) { e.preventDefault(); var b = e.target.closest(".addRow").querySelector("[data-ed=add]"); if (b) editAction(b); }
   });
   window.addEventListener("beforeunload", function (e) { if (edit && edit.dirty) { e.preventDefault(); e.returnValue = ""; } });
   document.addEventListener("change", function (e) {
-    var c = e.target; if (!c.getAttribute || !c.getAttribute("data-item")) return;
+    var c = e.target; if (c.id === "attFile") { if (edit) pickFile(c); return; }
+    if (!c.getAttribute || !c.getAttribute("data-item")) return;
     apply(byGuide(c.getAttribute("data-g")), c.getAttribute("data-kind"), [c.getAttribute("data-item")], c.checked);
   });
   document.addEventListener("toggle", function (e) {

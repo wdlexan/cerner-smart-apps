@@ -5,9 +5,12 @@
      dxplan_rationale_v1    { guidelineId: { orderLabel: rationale } }   optional "why" per checklist item (edit screen and card).
    Items are kept as plain strings; { text, why } items are accepted anywhere a plan is read and their why is moved here.
    The why is on-screen help only: copied plan text, notebook ticks and prompts use the label alone.
-   doc = { title, note, updated, sections: [{ id, type: "therapy" | "test" | "info", title, note, notes?, items: [], safe: [] }] }
+   doc = { title, note, updated, sections: [{ id, type: "therapy" | "test" | "info", title, note, notes?, items: [], safe: [] }], attachments: [] }
    (note = short duration / subtitle; notes = optional paragraph, line breaks kept, also accepted as "paragraph").
-   ("safe" = the "options if beta-lactam allergy" list of a therapy section). Nothing here touches the network. */
+   ("safe" = the "options if beta-lactam allergy" list of a therapy section). Nothing here touches the network.
+   attachments = reference PDFs, metadata only: { id, name, type: "pdf", source: "drive" | "url" | "local-idb", url, size, addedAt }.
+   A local file's bytes live in IndexedDB (js/dx-plan-files.js), never here. Attachments stay out of copied text and the notebook.
+   A built-in override with attachOnly: true holds only attachments: the built-in's own (current) text is still what shows. */
 (function (root) {
   "use strict";
   var DP = root.DxPlan || (typeof require === "function" ? require("./dx-plan.js") : null);
@@ -31,6 +34,32 @@
     return out;
   }
 
+  /* a web link, or "" for anything else (javascript:, data:, file: ...) */
+  var webUrl = function (u) { var s = str(u).trim(); return /^https?:\/\/[^\s\/?#][^\s]*$/i.test(s) && s.length <= 2000 ? s : ""; };
+  var linkSource = function (u) { return /^https?:\/\/(?:drive|docs)\.google\.com\//i.test(u) ? "drive" : "url"; };
+  /* only the metadata fields survive, so file bytes can never ride along into storage */
+  function cleanAttachments(a) {
+    var used = {};
+    return (Array.isArray(a) ? a : []).map(function (x) {
+      if (!x || typeof x !== "object" || !okId(x.id) || used[x.id] || !line(x.name)) return null;
+      var local = x.source === "local-idb", url = local ? "" : webUrl(x.url);
+      if (!local && !url) return null;
+      used[x.id] = 1;
+      var out = { id: x.id, name: line(x.name).slice(0, 200), type: "pdf", source: local ? "local-idb" : x.source === "drive" ? "drive" : linkSource(url) };
+      if (url) out.url = url;
+      if (x.size > 0 && isFinite(x.size)) out.size = Math.round(x.size);
+      out.addedAt = line(x.addedAt);
+      return out;
+    }).filter(Boolean);
+  }
+  /* both lists, without the same file or link twice */
+  function addAttachments(into, more) {
+    var seen = {};
+    into.forEach(function (x) { seen["=" + x.id] = seen["=" + (x.url || x.id)] = 1; });
+    (more || []).forEach(function (x) { if (!seen["=" + x.id] && !seen["=" + (x.url || x.id)]) { seen["=" + x.id] = seen["=" + (x.url || x.id)] = 1; into.push(x); } });
+    return into;
+  }
+
   /* anything read from storage or an imported file is forced into the doc shape */
   function cleanDoc(d) {
     if (!d || typeof d !== "object" || !line(d.title) || !Array.isArray(d.sections)) return null;
@@ -41,19 +70,20 @@
       var para = block(s.notes) || block(s.paragraph); if (para) out.notes = para;
       var tests = lines(s.tests); if (tests.length) out.tests = tests;   // items that also go to Tests to review
       return out;
-    }) };
+    }), attachments: cleanAttachments(d.attachments) };
   }
 
   /* a built-in guideline as a doc: the same sections, ids and lines the card shows */
   function toDoc(g) {
-    if (g.sections) return cleanDoc({ title: g.name, note: "", sections: g.sections });
+    if (g.sections) return cleanDoc({ title: g.name, note: "", sections: g.sections, attachments: g.attachments });
     var sec = function (id, type, title, items, note, safe) { return { id: id, type: type, title: title, note: note || "", items: (items || []).slice(), safe: (safe || []).slice() }; };
     var s = (g.severity_branches || []).map(function (b, i) { return sec("b" + i, "therapy", "Empiric Antibiotics / Therapy: " + b.label, DP.options(b, "first_line_options"), b.duration ? "Duration: " + b.duration : "", DP.options(b, "allergy_safe_options")); });
     s.push(sec("workup_immediate", "test", "Immediate Workup Tests", DP.options(g, "workup_immediate")), sec("follow_up_tests", "test", "Follow-Up / Repeat Tests", DP.options(g, "follow_up_tests")),
       sec("m", "info", "Monitoring", g.monitoring), sec("d", "info", "Discharge readiness", g.discharge_criteria), sec("r", "info", "Renal notes", g.renal_notes ? [g.renal_notes] : []));
-    return cleanDoc({ title: g.name, note: "", sections: s });
+    return cleanDoc({ title: g.name, note: "", sections: s, attachments: g.attachments });
   }
   function sameDoc(a, b) { var strip = function (d) { var c = cleanDoc(d); if (c) c.updated = ""; return JSON.stringify(c); }; return strip(a) === strip(b); }
+  var sameText = function (a, b) { return sameDoc(Object.assign({}, a, { attachments: [] }), Object.assign({}, b, { attachments: [] })); };
 
   /* ---------- pasted plain text -> sections ---------- */
   var BULLET = /^(?:[-*\u2022\u25e6\u25aa\u2023\u00b7\u2013]|\[\s?[xX]?\])\s+(.*)$/, NUMBERED = /^\d{1,2}[.)]\s+\S/;
@@ -138,7 +168,7 @@
     return (Array.isArray(d) ? d : [d]).map(function (g) {
       if (!g || typeof g !== "object" || !line(g.name) || !(g.dxplan_sections || g.sections || g.severity_branches)) return null;
       var x = g.dxplan_sections, doc;
-      try { doc = x ? cleanDoc({ title: g.name, note: x.note, sections: x.sections }) : toDoc(g); } catch (e) { return null; }
+      try { doc = x ? cleanDoc({ title: g.name, note: x.note, sections: x.sections, attachments: g.attachments || x.attachments }) : toDoc(g); } catch (e) { return null; }
       return doc ? { id: "custom-" + slug(line(g.id) || g.name), keywords: keywords(g.aliases), doc: doc, origin: /gemini|\bAI\b/i.test(str(g.source)) ? "gemini" : "" } : null;
     }).filter(Boolean);
   }
@@ -148,7 +178,7 @@
   function write(k, v) { try { root.localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
   function cleanOverrides(o) {
     var out = {};
-    Object.keys(o && typeof o === "object" && !Array.isArray(o) ? o : {}).forEach(function (id) { var d = okId(id) && cleanDoc(o[id]); if (d) out[id] = d; });
+    Object.keys(o && typeof o === "object" && !Array.isArray(o) ? o : {}).forEach(function (id) { var d = okId(id) && cleanDoc(o[id]); if (d) { if (o[id].attachOnly === true && d.attachments.length) d.attachOnly = true; out[id] = d; } });
     return out;
   }
   function cleanCustom(a) {
@@ -187,7 +217,9 @@
     var o = overrides();
     return dedupe((base || []).map(function (entry) {
       var plain = plainGuide(entry), g = plain.g; defaults[g.id] = plain.whys;
-      var d = o[g.id]; if (!d) return g.sections ? Object.assign({}, g, { doc: toDoc(g) }) : g;
+      var d = o[g.id];
+      if (d && d.attachOnly) { g = Object.assign({}, g, { attachments: d.attachments }); d = null; }
+      if (!d) return g.sections ? Object.assign({}, g, { doc: toDoc(g) }) : g;
       var aliases = (g.aliases || []).slice(); if (aliases.indexOf(g.name) < 0) aliases.push(g.name);
       return Object.assign({}, g, { name: d.title, aliases: aliases, doc: d, edited: true });
     }).concat(custom().map(function (c) { return { id: c.id, name: c.doc.title, aliases: c.keywords.length ? c.keywords : [c.doc.title], keywords: c.keywords, doc: c.doc, custom: true, ai: c.origin === "gemini", source: c.origin === "gemini" ? AI_SOURCE : "Pasted plan" }; })));
@@ -220,6 +252,7 @@
     if (doc.note) notes["=" + DP.norm(doc.note)] = 1;
     set.slice(1).forEach(function (other, n) {
       var d = other.doc || toDoc(other);
+      addAttachments(doc.attachments, d.attachments);
       each(d, function (x) {   // a why typed on the other copy stays with the order, under the label now shown
         var label = seen["=" + DP.norm(x)] || x, mine = store[other.id], w = mine && has(mine, x) ? mine[x] : "";
         if (w) whys[label] = whys[label] || w;
@@ -257,10 +290,24 @@
   function saveOverride(g, doc) {
     var o = overrides(), d = cleanDoc(doc); if (!d) return false;
     keepWhys(g.id, doc);
-    if (sameDoc(d, toDoc(g))) delete o[g.id]; else o[g.id] = d;
+    if (!sameText(d, toDoc(g))) o[g.id] = d;
+    else if (d.attachments.length) { d.attachOnly = true; o[g.id] = d; }
+    else delete o[g.id];
     return write(OKEY, o);
   }
-  function resetOverride(id) { var o = overrides(); delete o[id]; return write(OKEY, o); }
+  /* back to the built-in text; attached PDFs are only removed with their own Remove button */
+  function resetOverride(id) {
+    var o = overrides();
+    if (o[id] && o[id].attachments.length) o[id].attachOnly = true; else delete o[id];
+    return write(OKEY, o);
+  }
+  /* ids of every PDF whose bytes should be in this browser's IndexedDB */
+  function localFileIds() {
+    var docs = custom().map(function (c) { return c.doc; }), o = overrides(), out = [];
+    Object.keys(o).forEach(function (id) { docs.push(o[id]); });
+    docs.forEach(function (d) { d.attachments.forEach(function (a) { if (a.source === "local-idb") out.push(a.id); }); });
+    return out;
+  }
   function saveCustom(id, doc, kw, origin) {
     var d = cleanDoc(doc); if (!d) return "";
     var a = custom(), at = a.map(function (c) { return c.id; }).indexOf(id);
@@ -318,7 +365,11 @@
   }
   /* merge: what the file has replaces the same id here; everything else is kept */
   function applyImport(data) {
-    var o = Object.assign(overrides(), data.overrides), by = {};
+    var o = overrides(), by = {};
+    /* a file that lists no attachments for a plan (an older backup, a bundle) does not drop the ones already here */
+    var keep = function (next, old) { if (old && !(next.attachments || []).length && old.attachments.length) next.attachments = old.attachments; return next; };
+    Object.keys(data.overrides).forEach(function (id) { o[id] = keep(data.overrides[id], o[id]); });
+    custom().forEach(function (c) { data.custom.forEach(function (n) { if (n.id === c.id) keep(n.doc, c.doc); }); });
     data.custom.forEach(function (c) { by[c.id] = c; });
     var a = custom().map(function (c) { var n = by[c.id]; delete by[c.id]; return n || c; }).concat(data.custom.filter(function (c) { return by[c.id]; }));
     var w = rationales();
@@ -358,7 +409,7 @@
   }
 
   var api = { split: split, OKEY: OKEY, CKEY: CKEY, WKEY: WKEY, rationales: rationales, rationale: rationale, setRationale: setRationale, cleanDoc: cleanDoc, toDoc: toDoc, sameDoc: sameDoc, parse: parse, keywords: keywords, overrides: overrides, custom: custom, merge: merge,
-    safeTerm: safeTerm, geminiPrompt: geminiPrompt, parseGemini: parseGemini, slug: slug, toGuideline: toGuideline, saveOverride: saveOverride, resetOverride: resetOverride, saveCustom: saveCustom, removeCustom: removeCustom, settle: settle, exportJson: exportJson, backup: backup, restore: restore, readImport: readImport, applyImport: applyImport, renalLines: renalLines, planText: planText };
+    webUrl: webUrl, linkSource: linkSource, cleanAttachments: cleanAttachments, localFileIds: localFileIds, safeTerm: safeTerm, geminiPrompt: geminiPrompt, parseGemini: parseGemini, slug: slug, toGuideline: toGuideline, saveOverride: saveOverride, resetOverride: resetOverride, saveCustom: saveCustom, removeCustom: removeCustom, settle: settle, exportJson: exportJson, backup: backup, restore: restore, readImport: readImport, applyImport: applyImport, renalLines: renalLines, planText: planText };
   root.DxPlanCustom = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

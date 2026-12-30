@@ -121,3 +121,14 @@
   .drive .grow{min-width:14em}
   .drive .files{display:flex;flex-wrap:wrap;gap:4px;width:100%}
   .drive .when{font-size:11px;color:var(--mute)}
+  /* reference PDFs */
+  .attach{border:1px solid var(--line);border-radius:8px;margin:8px 0;padding:4px 10px 6px}
+  .attach legend{font-size:12px;font-weight:700;color:var(--mute);padding:0 4px}
+  .attRow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}
+  .attRow .grow{min-width:11em}
+  input[type=url]{font:inherit;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:6px;padding:5px 8px}
+  ul.atts{list-style:none;padding-left:0}
+  ul.atts li{display:flex;flex-wrap:wrap;gap:6px;align-items:center;border:1px solid var(--line);border-radius:8px;background:#fafbfc;padding:4px 8px;margin:4px 0}
+  .attName{flex:1 1 12em;min-width:0;overflow-wrap:anywhere;font-size:13px}
+  .refs{border-top:1px solid var(--line);margin-top:8px;padding-top:4px}
+  .refs .src{margin-top:2px}
