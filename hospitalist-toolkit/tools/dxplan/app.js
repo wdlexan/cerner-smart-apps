@@ -499,6 +499,7 @@
     if (!saved) $("#notice").textContent = "Could not save to the Rounding notebook. If a saved daily note is open for editing there, save or cancel it, then tick again.";
   }
 
+  window.addEventListener("storage", function (e) { if (e.key === CU.CKEY && !edit && !whyEdit) render(); });   // plans added by Load Bundle
   function render() {
     var on = DP.active(), lvlOff = DP.level() === 1, q = $("#q").value.trim();
     list = base.length ? CU.merge(base) : CU.merge([]);
