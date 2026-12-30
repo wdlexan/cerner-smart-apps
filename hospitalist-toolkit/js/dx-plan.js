@@ -64,6 +64,7 @@
           if (UPPER_ONLY[k] && m[2] !== m[2].toUpperCase() && norm(whole) !== k) continue;
           if (k === "sbp" && /^\s*(?:[<>=\u2264\u2265]|\d|(?:of|under|over|below|above)\b)/i.test(clause.slice(e))) continue;   // systolic blood pressure
           if (k === "ascites" && /malignant\s+$/i.test(clause.slice(0, s))) continue;
+          if (k === "stroke" && /heat\s+$/i.test(clause.slice(0, s))) continue;
           if (PRE_NEG.test(clause.slice(0, s)) || POST_NEG.test(clause.slice(e))) continue;
           found.push({ id: g.id, s: s, e: e });
         }

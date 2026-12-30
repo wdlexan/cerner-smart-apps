@@ -459,7 +459,7 @@ table.plist .plprint .plx>div:last-child{font-size:11px;line-height:1.15} /* Tes
 <script src="../../js/my-pearls-ui.js?v=20261224a"></script>
 <script src="../../js/quiz-generator.js?v=20261212n"></script>
 <script src="../../js/ddi-checker.js?v=20261210g"></script>
-<script src="../../js/stay-timeline.js?v=20261230h"></script>
+<script src="../../js/stay-timeline.js?v=20261230i"></script>
 <script src="../../js/hospital-directory.js?v=20261220q"></script>
 <script src="../../js/gdrive-core.js?v=20261229d"></script>
 <script src="../../js/fp-directory.js?v=20261227zd"></script>
@@ -7850,9 +7850,9 @@ window.medsPopOpen=function(){const p=curP();if(!p){toast('Open a patient first.
 </script>
 <script src="../../js/gdmt-checker.js?v=20261225b"></script>
 <script src="../../js/dx-comparator.js?v=20261225b"></script>
-<script src="../../js/dx-plan.js?v=20261230h"></script>
-<script src="../../js/dx-plan-custom.js?v=20261230h"></script>
-<script src="../../js/bundle-loader.js?v=20261230h"></script>
+<script src="../../js/dx-plan.js?v=20261230i"></script>
+<script src="../../js/dx-plan-custom.js?v=20261230i"></script>
+<script src="../../js/bundle-loader.js?v=20261230i"></script>
 <script>/* ---- Load Bundle button (logic: ../../js/bundle-loader.js, window.TKBundle) ---- */
 function bundleBadge(t,title){const b=document.getElementById('bundleBadge');b.textContent=t;b.title=title||'';b.classList.toggle('hidden',!t);}
 function bundlePick(inp){const f=inp.files[0];inp.value='';if(!f)return;const r=new FileReader();r.onerror=()=>bundleBadge('⚠ Could not read the file');r.onload=()=>bundleApply(String(r.result));r.readAsText(f);}
@@ -7873,7 +7873,7 @@ function bundleApply(text){try{
   try{const l=localStorage.getItem('tk_bundle_last');if(l)bundleBadge('✓ '+l,'Counts from the last bundle loaded');}catch(e){}})();
 </script>
 <script src="../../js/dx-plan-popout.js?v=20261228s"></script>
-<script src="../../js/dx-plan-links.js?v=20261230h"></script>
+<script src="../../js/dx-plan-links.js?v=20261230i"></script>
 <script>
 /* ---- Discharge sub-tabs: MD Summary | Patient Summary. Outermost VIEWS.discharge wrapper (keep this block last).
    State: p.discharge.{mdText,mdBase} (hand edits to the MD note) and p.discharge.ptText (pasted plain-language summary). */

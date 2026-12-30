@@ -4,7 +4,11 @@
   "use strict";
   var DP = root.DxPlan || (typeof require === "function" ? require("./dx-plan.js") : null);
   var KEY = "dxplan_nav_v1", MAX = 6;
-  var SYSTEMS = [["cp", "Cardiopulm"], ["id", "ID"], ["gi", "GI/Hepatic"], ["renal", "Renal/Lytes"], ["neuro", "Neuro"], ["other", "Other"]];
+  var SYSTEMS = [["cp", "Cardiopulm"], ["id", "ID"], ["gi", "GI/Endo"], ["renal", "Renal/Lytes"], ["neuro", "Neuro"], ["heme", "Onc/Heme"], ["other", "Other"]];
+  /* plans that name their toolkit tab (guidelines.json "tab") are listed under that tab's menu */
+  var BY_TAB = {};
+  [["cp", "ecg acls acs as echo ild"], ["renal", "lytes hypona acidbase ktx aki"], ["neuro", "neuro stroke dementia pd ae cryo"], ["gi", "liver ibd dm edr"],
+    ["id", "abx abxmap hahabx inf covid fever fuo asplenia"], ["heme", "onc tox bsab pc rbc smear g6pd sero"]].forEach(function (m) { m[1].split(" ").forEach(function (k) { BY_TAB[k] = m[0]; }); });
   /* built-in ids; the first system is where the plan is listed under "All" */
   var BY_ID = { cap: "id cp", hap: "id cp", aecopd: "cp", cuti: "id renal", cellulitis: "id", adhf: "cp", afrvr: "cp", vte: "cp", aki: "renal", delirium: "neuro", ugib: "gi", hyponatremia: "renal",
     cirrhosis: "gi", cholecystitis: "gi id", diverticulitis: "gi id", cholangitis: "gi id", seizure: "neuro", asthma: "cp", sah: "neuro", pericarditis: "cp", "renal-colic": "renal",
@@ -20,6 +24,7 @@
     ["renal", /kidney|renal|aki\b|ckd|dialysis|natr|kal[ae]?emia|calc[ae]mia|magnes|phosph|electrolyte|acidosis|alkalosis|nephr/i],
     ["neuro", /stroke|tia\b|seizure|epilep|delirium|encephal|hemorrhage.*(?:brain|intracran|subarach)|parkinson|dementia|neuro|headache|guillain|myasthenia/i]];
   function systems(g) {
+    if (BY_TAB[g.tab]) return [BY_TAB[g.tab]];
     if (BY_ID[g.id]) return BY_ID[g.id].split(" ");
     var text = [g.name].concat(g.aliases || [], g.keywords || []).join(" ");
     var hit = WORDS.filter(function (w) { return w[1].test(text); }).map(function (w) { return w[0]; });

@@ -4,7 +4,7 @@ const DP = require("../js/dx-plan.js");
 const G = JSON.parse(fs.readFileSync(path.join(__dirname, "../data/guidelines.json"), "utf8"));
 let n = 0; const ok = (c, m) => { assert(c, m); n++; };
 
-ok(G.length === 48, "48 guidelines");
+ok(G.length === 87, "87 guidelines");
 G.forEach((g) => {
   (g.sections ? ["id", "name", "aliases", "source", "last_reviewed", "renal_notes", "sections"] : ["id", "name", "aliases", "source", "last_reviewed", "severity_branches", "renal_notes", "workup", "monitoring", "discharge_criteria"]).forEach((k) => ok(g[k] && g[k].length, g.id + " has " + k));
   (g.severity_branches || []).forEach((b) => ok(["label", "first_line", "allergy_alternatives", "duration"].every((k) => b[k]), g.id + " branch fields"));
@@ -17,7 +17,7 @@ const ids = (q) => DP.search(G, q).map((g) => g.id);
 ok(ids("CAP")[0] === "cap" && ids("copd")[0] === "aecopd" && ids("uti")[0] === "cuti" && ids("vte")[0] === "vte" && ids("AFib")[0] === "afrvr", "exact alias ranks first");
 DP.CHIPS.forEach((c) => ok(ids(c).length, "chip " + c));
 ok(ids("ceftriaxone").length === 0 && ids("community pneumonia")[0] === "cap" && ids("cirrhosis")[0] === "cirrhosis", "title / alias search only");
-ok(ids("zzzz").length === 0 && ids("").length === 48, "none / all");
+ok(ids("zzzz").length === 0 && ids("").length === 87, "none / all");
 
 const m = (t) => DP.match(G, [{ text: t, source: "notebook" }]).map((x) => x.id).join(",");
 ["no pulmonary embolus", "no pneumonia on CXR", "negative for DVT", "PE ruled out", "Ruled out PE", "without pneumonia", "resolved AKI", "AKI resolved", "no evidence of cellulitis",
@@ -54,8 +54,8 @@ DP.setOn(true); ok(DP.active(), "on");
 store.tk_assistant_level = "1"; ok(!DP.active(), "Assistant Off overrides");
 store.tk_assistant_level = "3"; delete store.tk_assist_features; DP.setOn(false); ok(!DP.active(), "Full can switch it off"); 
 delete global.localStorage;
-ok(m("Decompensated cirrhosis") === "cirrhosis,cirrhosis-ascites" && m("SBP < 90") === "" && m("SBP 82") === "" && m("Malignant ascites") === "" && m("he fell") === "" && m("48 hrs of fever") === "" && m("HE grade 2") === "cirrhosis,hepatic-encephalopathy", "cirrhosis matching");
-ok(DP.mentions(G, "octreotide").map((g) => g.id).join() === "ugib,cirrhosis" && !DP.mentions(G, "cirrhosis").some((g) => g.id === "cirrhosis"), "mentions");
+ok(m("Decompensated cirrhosis") === "cirrhosis,cirrhosis-ascites" && m("SBP < 90") === "" && m("SBP 82") === "" && m("Malignant ascites") === "peritoneal-carcinomatosis" && m("he fell") === "" && m("48 hrs of fever") === "" && m("HE grade 2") === "cirrhosis,hepatic-encephalopathy", "cirrhosis matching");
+ok(DP.mentions(G, "octreotide").map((g) => g.id).join() === "ugib,cirrhosis,peritoneal-carcinomatosis" && !DP.mentions(G, "cirrhosis").some((g) => g.id === "cirrhosis"), "mentions");
 /* checkbox sync: CAP + AKI + penicillin allergy + eGFR 38 */
 G.forEach((g) => {
   ok(!/\*|Treat:/.test(JSON.stringify(g)), g.id + " data is plain text");
@@ -179,3 +179,12 @@ console.log("test_dxplan: " + n + " checks passed");
 ok(m("C. diff colitis") === "cdiff" && m("Delirium tremens") === "alcohol-withdrawal" && m("Post-renal AKI") === "post-renal-aki" && m("DKA") === "dka-hhs", "new plan matching");
 ok(DP.parseDrug("Spironolactone 100 mg PO daily + Furosemide 40 mg PO daily") === null && DP.parseDrug("Haloperidol 0.5-1 mg PO/SC PRN").route === "PO/SC", "combination line and PO/SC route");
 console.log("test_dxplan batch 2: " + n + " checks passed");
+
+/* plans attached to a toolkit tab: the tab is a real menu key, four sections, every line has a why that never reaches the note */
+{ const shell = fs.readFileSync(path.join(__dirname, "../shell.js"), "utf8"), tabbed = G.filter((g) => g.tab);
+  ok(tabbed.length === 39, "39 tab plans");
+  tabbed.forEach((g) => ok(shell.includes('key: "' + g.tab + '"') && g.sections.length === 4 && g.sections.every((s) => s.items.every((x) => x.split(" || Why: ").length === 2)), g.id + " tab, sections and whys"));
+  const have = tabbed.map((g) => g.tab);
+  "ecg acls acs as echo ild lytes hypona acidbase ktx neuro stroke dementia pd ae cryo ibd dm edr abx abxmap hahabx inf covid fever fuo asplenia onc tox bsab pc rbc smear g6pd sero".split(" ").forEach((k) => ok(have.includes(k), "plan for tab " + k));
+  ok(m("Heat stroke") === "" && m("Ischemic stroke") === "stroke-followup", "heat stroke is not a stroke"); }
+console.log("test_dxplan tab plans: " + n + " checks passed");
