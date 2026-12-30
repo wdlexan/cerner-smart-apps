@@ -61,7 +61,7 @@
   }
   function docOf(g) {
     var secs = Array.isArray(g.sections) ? g.sections : [{ title: "Plan", type: "therapy", items: g.items }];
-    return { title: str(g.title || g.name), note: str(g.note), sections: secs };
+    return { title: str(g.title || g.name), note: str(g.note), sections: secs, attachments: g.attachments };
   }
 
   /* ---------- validation. o.template = the notebook's blank patient (template() in tools/round/index.html) ---------- */
@@ -112,6 +112,8 @@
       once("plan:" + planId(g), at);
       var d = CU.cleanDoc(docOf(g));
       if (!d || !d.sections.some(function (s) { return s.items.length; })) errors.push(at + " has no order lines");
+      var dropped = [].concat(g.attachments || []).length - (d ? d.attachments.length : 0);
+      if (d && dropped > 0) warnings.push(at + " has " + dropped + " attachment(s) that will be skipped (each needs an id, a name and an http(s) link)");
     });
     planItems(b.dxPlans).forEach(function (x) {
       var v = x.arr[x.i];

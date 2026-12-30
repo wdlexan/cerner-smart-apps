@@ -20,7 +20,7 @@
       var d = g.doc || CU.toDoc(g);
       var put = function (x) { var w = CU.rationale(g.id, x); return w ? x + " || Why: " + w : x; };
       return { id: g.id, title: g.name, badges: [DP.BADGE].concat(g.edited ? ["Edited"] : g.ai ? ["AI draft, not verified"] : g.custom ? ["Pasted"] : []),
-        source: g.source || "", lastReviewed: g.last_reviewed || "not yet reviewed", edited: !!g.edited, custom: !!g.custom, note: d.note, updated: d.updated,
+        source: g.source || "", attachments: d.attachments, lastReviewed: g.last_reviewed || "not yet reviewed", edited: !!g.edited, custom: !!g.custom, note: d.note, updated: d.updated,
         sections: d.sections.map(function (s) { return Object.assign({}, s, { items: s.items.map(put), safe: s.safe.map(put) }); }) };
     });
     return JSON.stringify(data, null, 2);
