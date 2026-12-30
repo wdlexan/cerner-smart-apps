@@ -9,8 +9,10 @@ on:
 permissions:
   contents: write
 
+# One group per branch: GitHub keeps only one pending run in a group, so a shared group would drop another branch's merge.
+# Never cancel a run in progress: it may be between pushing main and deleting the branch.
 concurrency:
-  group: auto-merge-claude
+  group: auto-merge-claude-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -29,13 +31,19 @@ jobs:
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git fetch origin main
-          git checkout -B main origin/main
-          if git merge-base --is-ancestor "$SHA" main; then
-            echo "$BRANCH is already in main."
-          else
+          # Other branches can merge at the same time, so start again from the new main if the push is rejected.
+          # A merge conflict fails the job straight away.
+          for attempt in 1 2 3 4 5; do
+            git fetch origin main
+            git checkout -B main origin/main
+            if git merge-base --is-ancestor "$SHA" main; then
+              echo "$BRANCH is already in main."
+              break
+            fi
             git merge --no-ff "$SHA" -m "Merge $BRANCH into main"
-            git push origin main
-          fi
+            if git push origin main; then break; fi
+            if [ "$attempt" = 5 ]; then echo "main kept rejecting the push; branch kept."; exit 1; fi
+            sleep $((attempt * 3))
+          done
           # Delete only if the branch still points at the commit we merged (a newer push would start its own run).
           git push origin --delete "$BRANCH" --force-with-lease="refs/heads/$BRANCH:$SHA" || echo "Branch moved or already gone; left as is."
