@@ -72,7 +72,8 @@
           "Cefepime 2 g IV q8h || Why: Antipseudomonal alternative if non-severe beta-lactam allergy.",
           "Meropenem 1 g IV q8h || Why: Reserve for ESBL risk or septic shock.",
           "Vancomycin 20-25 mg/kg IV load || Why: Add for septic shock, IV antibiotics in past 90d, or MRSA risk.",
-          "Head-of-bed elevation 30-45 degrees and oral chlorhexidine care || Why: Reduce ventilator/aspiration burden."
+          "Head-of-bed elevation 30-45 degrees || Why: Reduce ventilator/aspiration burden.",
+          "Daily oral care with toothbrushing, without chlorhexidine || Why: SHEA/IDSA/APIC 2022 advises against oral chlorhexidine for VAP prevention."
         ]
       },
       {
@@ -393,8 +394,10 @@
         "note": "",
         "items": [
           "CAM/delirium screen q12h, QTc check if antipsychotics used, fall/sitter precautions || Why: Track trajectory and medication safety.",
-          "Geriatrics / Psychiatry consult || Why: Persistent delirium, capacity assessment, or dementia workup.",
-          "Physiotherapy / Occupational Therapy consult || Why: Safe mobility and functional recovery."
+          "Geriatrics consult || Why: Persistent delirium or dementia workup.",
+          "Psychiatry consult || Why: Persistent delirium or capacity assessment.",
+          "Physiotherapy consult || Why: Safe mobility and functional recovery.",
+          "Occupational Therapy consult || Why: Function and discharge safety."
         ]
       },
       {
@@ -518,7 +521,9 @@
           "3% hypertonic saline 100 mL IV bolus (repeat up to 2x q10m PRN) || Why: Reserved strictly for severe symptoms (seizure, coma, severe AMS).",
           "Fluid restriction (e.g., 1-1.5 L/day) || Why: First-line for euvolemic SIADH.",
           "Isotonic crystalloids IV || Why: Restore volume in true hypovolemic hyponatremia.",
-          "Urea PO or salt tablets + loop diuretic || Why: Adjuncts for refractory SIADH per Nephrology.",
+          "Urea PO || Why: Adjunct for refractory SIADH per Nephrology.",
+          "Salt tablets PO || Why: Adjunct for refractory SIADH per Nephrology.",
+          "Loop diuretic, with salt tablets || Why: Adjunct for refractory SIADH per Nephrology.",
           "Hold thiazides, SSRIs, desmopressin, and hypotonic fluids || Why: Remove offending drivers."
         ]
       },
@@ -1390,7 +1395,7 @@
         "note": "",
         "items": [
           "Stool C. difficile toxin/NAAT assay (unformed stool only) || Why: Confirm active CDI rather than colonization.",
-          "CBC, lytes, Cr, albumin, lactate || Why: Classify severity and fulminant criteria (WBC >=15, Cr >133, shock/ileus).",
+          "CBC, lytes, Cr, albumin, lactate || Why: Severe if WBC >=15 or Cr >133; fulminant if hypotension, shock, ileus or megacolon.",
           "Abdominal CT with contrast if severe pain, distension, or ileus || Why: Screen for toxic megacolon or perforation."
         ]
       },
@@ -1402,7 +1407,9 @@
         "items": [
           "Vancomycin 125 mg PO q6h x 10d || Why: First-line oral therapy for non-severe/severe CDI; verify PharmaCare coverage.",
           "Fidaxomicin 200 mg PO BID x 10d || Why: Lower-recurrence option if Special Authority/formulary approved.",
-          "Metronidazole 500 mg IV q8h + Vancomycin PO/PR || Why: Add IV metronidazole for fulminant CDI with ileus.",
+          "Vancomycin 500 mg PO/NG q6h || Why: Fulminant CDI dose.",
+          "Metronidazole 500 mg IV q8h || Why: Add to vancomycin in fulminant CDI.",
+          "Vancomycin 500 mg PR q6h, in 100 mL saline || Why: Add to oral vancomycin if fulminant CDI with ileus.",
           "Hold offending antibiotics and unnecessary PPIs || Why: Remove selective pressure."
         ]
       },
@@ -1468,7 +1475,8 @@
           "Early oral nutrition as tolerated (low-fat if biliary/hyperTG) || Why: Preserves gut barrier and shortens stay.",
           "Acetaminophen 1000 mg PO/IV q6h scheduled || Why: Baseline analgesia.",
           "Hydromorphone IV/SC PRN || Why: Breakthrough pain control.",
-          "Insulin IV infusion or plasmapheresis only if severe hyperTG (>11.3 mmol/L) with organ failure || Why: Rapidly lower triglycerides."
+          "Insulin IV infusion only if severe hyperTG (>11.3 mmol/L) with organ failure || Why: Rapidly lower triglycerides.",
+          "Plasmapheresis only if severe hyperTG (>11.3 mmol/L) with organ failure || Why: Alternative for rapid triglyceride removal."
         ]
       },
       {
@@ -1529,10 +1537,12 @@
         "title": "Empiric Therapy / Management",
         "note": "",
         "items": [
-          "NPO and balanced crystalloids IV || Why: Bowel rest and volume repletion.",
+          "NPO || Why: Bowel rest.",
+          "Balanced crystalloids IV || Why: Volume repletion.",
           "Nasogastric tube decompression (low intermittent suction) || Why: Relieve vomiting and distension in high-grade SBO.",
           "Gastrografin challenge PO/NG per Surgery || Why: Diagnostic and therapeutic in adhesive SBO.",
-          "Antiemetics (ondansetron/dimenhydrinate IV) || Why: Symptom control."
+          "Ondansetron IV || Why: Antiemetic for symptom control.",
+          "Dimenhydrinate IV || Why: Antiemetic alternative."
         ]
       },
       {
@@ -1595,7 +1605,8 @@
           "Lorazepam PO/IV symptom-triggered per CIWA-Ar || Why: Preferred benzodiazepine in cirrhosis due to no active metabolites.",
           "Diazepam PO/IV per protocol || Why: Long-acting alternative if normal hepatic function.",
           "Thiamine 100-500 mg IV/PO daily (before dextrose) || Why: Prevent Wernicke-Korsakoff encephalopathy.",
-          "Magnesium sulfate and potassium replacement || Why: Correct deficiency and lower seizure threshold.",
+          "Magnesium sulfate replacement || Why: Correct deficiency and lower seizure threshold.",
+          "Potassium replacement || Why: Correct deficiency.",
           "Phenobarbital IV/PO || Why: Refractory withdrawal adjunct per Addictions/ICU."
         ]
       },
@@ -1656,7 +1667,8 @@
         "title": "Empiric Therapy / Management",
         "note": "",
         "items": [
-          "0.9% NaCl or Lactated Ringer's IV (1-1.5 L first hour, then tailored) || Why: Restore intravascular volume and tissue perfusion.",
+          "0.9% NaCl IV, 1-1.5 L first hour then tailored || Why: Restore intravascular volume and tissue perfusion.",
+          "Lactated Ringer's IV, 1-1.5 L first hour then tailored || Why: Balanced crystalloid alternative to 0.9% NaCl.",
           "Regular insulin IV infusion 0.14 units/kg/h (hold if K <3.3 mmol/L) || Why: Close anion gap and clear ketones.",
           "Potassium chloride IV/PO per protocol (target K 4.0-5.0 mmol/L) || Why: Prevent fatal arrhythmias during insulin shift.",
           "Dextrose 5-10% IV added once glucose <14 mmol/L (DKA) or <16.7 mmol/L (HHS) || Why: Maintain insulin infusion until gap closes."
@@ -1669,7 +1681,8 @@
         "note": "",
         "items": [
           "q1h POC glucose, q2-4h lytes/AG/VBG/ketones, strict I&O, neuro checks || Why: Track gap closure and detect cerebral edema.",
-          "Endocrinology / Diabetes Educator consult || Why: Precipitant review, basal-bolus transition, and PharmaCare coverage.",
+          "Endocrinology consult || Why: Precipitant review and basal-bolus transition.",
+          "Diabetes Educator consult || Why: Teaching and PharmaCare coverage.",
           "ICU / Critical Care consult || Why: Severe DKA, HHS with coma, or refractory hypokalemia."
         ]
       },
@@ -1735,7 +1748,8 @@
         "items": [
           "q4h vitals, neuro/limb perfusion checks, delirium screen, bladder scan || Why: Detect bleeding, DVT, or retention.",
           "Orthopedics consult || Why: Expedited surgical fixation (ideally within 24-48h).",
-          "Geriatrics / Anesthesia consult || Why: Perioperative risk, frailty, and bone health.",
+          "Geriatrics consult || Why: Perioperative risk, frailty, and bone health.",
+          "Anesthesia consult || Why: Perioperative risk.",
           "Physiotherapy consult || Why: Early weight-bearing mobilization post-op."
         ]
       },
@@ -1791,7 +1805,10 @@
         "items": [
           "IVIG 0.4 g/kg/day x 5d (check IgA deficiency first) || Why: First-line immunomodulatory therapy.",
           "Therapeutic plasma exchange (PLEX) || Why: Equally effective alternative to IVIG.",
-          "Enoxaparin/UFH VTE prophylaxis + neuropathic pain meds (gabapentin/pregabalin) || Why: Prevent PE and treat dysesthesia."
+          "Enoxaparin VTE prophylaxis || Why: Prevent PE.",
+          "UFH VTE prophylaxis || Why: Alternative to enoxaparin.",
+          "Gabapentin for neuropathic pain || Why: Treat dysesthesia.",
+          "Pregabalin for neuropathic pain || Why: Alternative to gabapentin."
         ]
       },
       {
@@ -1852,9 +1869,12 @@
         "title": "Empiric Therapy / Management",
         "note": "",
         "items": [
-          "Spironolactone 100 mg PO daily + Furosemide 40 mg PO daily (100:40 ratio) || Why: First-line diuretic regimen for cirrhotic ascites.",
-          "Large-volume paracentesis + Albumin 6-8 g per L removed (>5 L) || Why: Relieve tense ascites and prevent paracentesis-induced circulatory dysfunction.",
-          "Low-sodium diet (<2 g/day); avoid NSAIDs and nephrotoxins || Why: Limit sodium retention and AKI."
+          "Spironolactone 100 mg PO daily || Why: First-line for cirrhotic ascites; keep 100:40 ratio with furosemide.",
+          "Furosemide 40 mg PO daily || Why: Keep 100:40 ratio with spironolactone.",
+          "Large-volume paracentesis || Why: Relieve tense ascites.",
+          "Albumin 6-8 g IV per L removed if more than 5 L || Why: Prevent paracentesis-induced circulatory dysfunction.",
+          "Low-sodium diet (<2 g/day) || Why: Limit sodium retention.",
+          "Avoid NSAIDs and nephrotoxins || Why: Prevent AKI."
         ]
       },
       {
@@ -1864,7 +1884,8 @@
         "note": "",
         "items": [
           "Daily weights, strict I&O, q48h Cr/lytes during diuresis || Why: Detect AKI, hyponatremia, or HRS.",
-          "Gastroenterology / Hepatology consult || Why: TIPS, transplant evaluation, and refractory ascites.",
+          "Gastroenterology consult || Why: TIPS and refractory ascites.",
+          "Hepatology consult || Why: Transplant evaluation.",
           "Clinical Dietitian consult || Why: High-protein nutrition and sarcopenia prevention."
         ]
       },
@@ -1914,7 +1935,9 @@
         "note": "",
         "items": [
           "Piperacillin-tazobactam 4.5 g IV q6h || Why: Broad Gram-negative and anaerobic coverage.",
-          "Cefepime or Meropenem IV + Metronidazole IV || Why: Alternatives per allergy/ESBL risk.",
+          "Cefepime IV, with metronidazole || Why: Alternative to piperacillin-tazobactam per allergy.",
+          "Metronidazole IV, with cefepime || Why: Anaerobic coverage.",
+          "Meropenem IV, without metronidazole || Why: For ESBL risk; already covers anaerobes.",
           "NPO, IV fluids, NG decompression if ileus || Why: Bowel rest and perforation risk reduction."
         ]
       },
@@ -1926,7 +1949,9 @@
         "items": [
           "q4h vitals, serial abdominal exams, daily ANC/lactate || Why: Detect perforation or necrosis.",
           "General Surgery consult || Why: Perforation, abscess, uncontrolled bleeding, or necrosis.",
-          "Hematology / Oncology & ID consults || Why: Chemotherapy hold and antimicrobial tailoring."
+          "Hematology consult || Why: Neutropenia management.",
+          "Oncology consult || Why: Chemotherapy hold.",
+          "Infectious Diseases consult || Why: Antimicrobial tailoring."
         ]
       },
       {
@@ -2038,10 +2063,12 @@
         "title": "Empiric Therapy / Management",
         "note": "",
         "items": [
-          "NPO and Lactated Ringer's IV maintenance || Why: Hydration and pre-procedure prep.",
+          "NPO || Why: Pre-procedure prep.",
+          "Lactated Ringer's IV maintenance || Why: Hydration.",
           "Acetaminophen 1000 mg PO/IV q6h scheduled || Why: Baseline analgesia.",
           "Hydromorphone IV/SC PRN || Why: Breakthrough pain control.",
-          "Ceftriaxone + Metronidazole IV if cholangitis suspected || Why: Prevent biliary sepsis."
+          "Ceftriaxone IV if cholangitis suspected || Why: Prevent biliary sepsis.",
+          "Metronidazole IV if cholangitis suspected || Why: Anaerobic coverage with ceftriaxone."
         ]
       },
       {
@@ -2115,7 +2142,8 @@
         "items": [
           "Arterial line, continuous telemetry, hourly urine output, serial lactate q2-4h || Why: Track resuscitation and SCAI stage.",
           "ICU / Critical Care consult || Why: Invasive hemodynamics and airway support.",
-          "Interventional Cardiology / Mechanical Circulatory Support consult || Why: Emergent PCI, Impella, IABP, or ECMO."
+          "Interventional Cardiology consult || Why: Emergent PCI.",
+          "Mechanical Circulatory Support consult || Why: Impella, IABP, or ECMO."
         ]
       },
       {
@@ -2292,7 +2320,8 @@
         "items": [
           "Apixaban PO || Why: First-line DOAC; verify PharmaCare coverage.",
           "Rivaroxaban PO || Why: DOAC alternative.",
-          "Tinzaparin or Enoxaparin SC || Why: LMWH option in cancer/pregnancy or bridging.",
+          "Tinzaparin SC || Why: LMWH option in cancer/pregnancy or bridging.",
+          "Enoxaparin SC || Why: LMWH alternative.",
           "Unfractionated heparin IV/SC || Why: Severe CKD or procedural needs."
         ]
       },
@@ -2355,8 +2384,10 @@
         "note": "",
         "items": [
           "Hydromorphone SC/PO titrated for dyspnea or pain || Why: Symptom relief at end of life.",
-          "Midazolam or Lorazepam SC/IV PRN || Why: Refractory anxiety or terminal agitation.",
-          "Glycopyrrolate or Scopolamine SC PRN || Why: Manage noisy secretions if distressing to family.",
+          "Midazolam SC/IV PRN || Why: Refractory anxiety or terminal agitation.",
+          "Lorazepam SC/IV PRN || Why: Alternative for anxiety or agitation.",
+          "Glycopyrrolate SC PRN || Why: Noisy secretions if distressing to family.",
+          "Scopolamine SC PRN || Why: Alternative for noisy secretions.",
           "Methotrimeprazine SC/PO PRN || Why: Palliative antiemetic/sedative option."
         ]
       },
@@ -2368,7 +2399,8 @@
         "items": [
           "Comfort-focused symptom scores, discontinue non-essential telemetry/vitals || Why: Prioritize dignity and comfort.",
           "Palliative Care consult || Why: Specialist symptom management, family conferences, and hospice linkage.",
-          "Social Work / Spiritual Care consult || Why: Family support and Island Health hospice/home-palliative transition."
+          "Social Work consult || Why: Family support and Island Health hospice/home-palliative transition.",
+          "Spiritual Care consult || Why: Spiritual and family support."
         ]
       },
       {
