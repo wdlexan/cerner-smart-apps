@@ -110,6 +110,9 @@
       if (!isObj(g)) return errors.push(at + " should be an object");
       if (!str(g.title || g.name)) return errors.push(at + " is missing title");
       once("plan:" + planId(g), at);
+      (Array.isArray(g.sections) ? g.sections : []).forEach(function (s, j) {
+        ["notes", "paragraph"].forEach(function (k) { if (s && s[k] != null && typeof s[k] !== "string") errors.push(at + ".sections[" + j + "]." + k + " should be string, not " + kind(s[k])); });
+      });
       var d = CU.cleanDoc(docOf(g));
       if (!d || !d.sections.some(function (s) { return s.items.length; })) errors.push(at + " has no order lines");
     });

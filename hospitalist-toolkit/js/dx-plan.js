@@ -31,7 +31,7 @@
   function branchText(g) { return (g.severity_branches || []).map(function (b) { return Object.keys(b).map(function (k) { return b[k]; }).join(" "); }).join(" "); }
   function bodyText(g) {
     var d = g.doc || (g.sections ? { sections: g.sections } : null);
-    if (d) return [d.note].concat((d.sections || []).map(function (s) { return [s.title, s.note].concat(s.items, s.safe).join(" "); })).join(" ");
+    if (d) return [d.note].concat((d.sections || []).map(function (s) { return [s.title, s.note, s.notes || s.paragraph].concat(s.items, s.safe).join(" "); })).join(" ");
     return [branchText(g), (g.workup || []).join(" "), (g.monitoring || []).join(" "), (g.discharge_criteria || []).join(" ")].join(" ");
   }
   /* guidelines that only mention the words somewhere in their text */
@@ -438,6 +438,8 @@
   function keepText(s) {
     return String(s == null ? "" : s).replace(/\*+/g, "").replace(/(^|\n)\s*treat(?:ment)?\s*:\s*/gi, "$1").replace(/\s*\(([^()]*)\)/g, ", $1").replace(/[()]/g, "").replace(/^[\s,]+/, "").replace(/[ \t]{2,}/g, " ").trim();
   }
+  /* a section's paragraph as copied text: line breaks kept, any "|| Why: ..." rationale dropped */
+  function paraLines(t) { return String(t || "").split("\n").map(function (l) { return keepText(l.replace(/\s*\|\|\s*why\s*:.*$/i, "")); }).filter(Boolean); }
   function bullets(a) { return (a || []).map(function (x) { return "- " + clean(x); }); }
   function planText(g, checks) {
     if (g.sections) {   // a guideline laid out as titled sections
@@ -447,6 +449,7 @@
       if (checks && checks.renal.level === "warn") o.push("- Renal dosing: " + keepText(g.renal_notes));
       g.sections.forEach(function (s) {
         o.push("", keepText(s.title));
+        o = o.concat(paraLines(s.notes || s.paragraph));
         o = o.concat((s.items || []).map(function (x) { return "- " + keepText(x); }));
         if (s.safe) o = o.concat("Options if beta-lactam allergy", s.safe.map(function (x) { return "- " + keepText(x); }));
       });
@@ -481,7 +484,7 @@
 
   var api = { QUERY_KEY: QUERY_KEY, BADGE: BADGE, CHIPS: CHIPS, isOn: isOn, setOn: setOn, level: level, active: active, testsOn: testsOn, norm: norm, search: search, mentions: mentions, match: match,
     conditionsToProblems: conditionsToProblems, notebookProblems: notebookProblems, samePatient: samePatient, fhirAllergies: fhirAllergies, notebookAllergies: notebookAllergies,
-    allergyCheck: allergyCheck, renal: renal, ckdEpi: ckdEpi, clean: clean, keepText: keepText, planLabel: planLabel, betaDrug: betaDrug, options: options, route: route, routeLabel: routeLabel, sectionOf: sectionOf, parseDrug: parseDrug, itemState: itemState, setItem: setItem, planText: planText, oePrompt: oePrompt };
+    allergyCheck: allergyCheck, renal: renal, ckdEpi: ckdEpi, clean: clean, keepText: keepText, paraLines: paraLines, planLabel: planLabel, betaDrug: betaDrug, options: options, route: route, routeLabel: routeLabel, sectionOf: sectionOf, parseDrug: parseDrug, itemState: itemState, setItem: setItem, planText: planText, oePrompt: oePrompt };
   root.DxPlan = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);
