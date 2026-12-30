@@ -183,12 +183,72 @@
   /* built-ins with local edits applied, then the pasted plans: what the cards, search and count use */
   function merge(base) {
     var o = overrides();
-    return (base || []).map(function (entry) {
+    return dedupe((base || []).map(function (entry) {
       var plain = plainGuide(entry), g = plain.g; defaults[g.id] = plain.whys;
       var d = o[g.id]; if (!d) return g.sections ? Object.assign({}, g, { doc: toDoc(g) }) : g;
       var aliases = (g.aliases || []).slice(); if (aliases.indexOf(g.name) < 0) aliases.push(g.name);
       return Object.assign({}, g, { name: d.title, aliases: aliases, doc: d, edited: true });
-    }).concat(custom().map(function (c) { return { id: c.id, name: c.doc.title, aliases: c.keywords.length ? c.keywords : [c.doc.title], keywords: c.keywords, doc: c.doc, custom: true, ai: c.origin === "gemini", source: c.origin === "gemini" ? AI_SOURCE : "Pasted plan" }; }));
+    }).concat(custom().map(function (c) { return { id: c.id, name: c.doc.title, aliases: c.keywords.length ? c.keywords : [c.doc.title], keywords: c.keywords, doc: c.doc, custom: true, ai: c.origin === "gemini", source: c.origin === "gemini" ? AI_SOURCE : "Pasted plan" }; })));
+  }
+
+  /* ---------- one card per diagnosis: plans with the same title (any case, spacing or punctuation) are shown merged ----------
+     Read-time only: storage is not rewritten until the merged card is saved (settle). The built-in (with its local edits) leads, else the
+     most recently updated pasted plan. Orders found only in another copy go into their own "(from merged copy)" sections, never mixed in. */
+  var inherited = {}, warned = {}, MERGED = " (from merged copy)";
+  function dedupe(all) {
+    inherited = {};
+    var groups = {}, order = [];
+    all.forEach(function (g, i) { var k = "=" + DP.norm(g.name); if (!groups[k]) { groups[k] = []; order.push(k); } groups[k].push({ g: g, i: i }); });
+    return order.map(function (k) {
+      var set = groups[k];
+      if (set.length < 2) return set[0].g;
+      set.sort(function (a, b) {
+        return (a.g.custom ? 1 : 0) - (b.g.custom ? 1 : 0) || String((b.g.doc || {}).updated || "").localeCompare(String((a.g.doc || {}).updated || "")) || (a.g.custom ? b.i - a.i : a.i - b.i);
+      });
+      return combine(set.map(function (x) { return x.g; }));
+    });
+  }
+  function combine(set) {
+    var lead = set[0], doc = JSON.parse(JSON.stringify(lead.doc || toDoc(lead))), store = rationales(), seen = {}, notes = {}, whys = {};
+    var aliases = (lead.aliases || []).slice(), words = (lead.keywords || []).slice();
+    var add = function (a, x) { if (x && a.map(DP.norm).indexOf(DP.norm(x)) < 0) a.push(x); };
+    var each = function (d, fn) { d.sections.forEach(function (s) { s.items.concat(s.safe).forEach(fn); }); };
+    each(doc, function (x) { seen["=" + DP.norm(x)] = x; });
+    doc.sections.forEach(function (s) { if (s.note) notes["=" + DP.norm(s.note)] = 1; });
+    if (doc.note) notes["=" + DP.norm(doc.note)] = 1;
+    set.slice(1).forEach(function (other, n) {
+      var d = other.doc || toDoc(other);
+      each(d, function (x) {   // a why typed on the other copy stays with the order, under the label now shown
+        var label = seen["=" + DP.norm(x)] || x, mine = store[other.id], w = mine && has(mine, x) ? mine[x] : "";
+        if (w) whys[label] = whys[label] || w;
+        else if (defaults[other.id] && has(defaults[other.id], x) && !(defaults[lead.id] && has(defaults[lead.id], label))) whys[label] = whys[label] || defaults[other.id][x];
+      });
+      var fresh = function (a) { return a.filter(function (x) { var k = "=" + DP.norm(x); if (has(seen, k)) return false; seen[k] = x; return true; }); };
+      var extra = function (j, s, items, safe, note) {
+        var out = { id: "merged" + n + "-" + j, type: s.type, title: s.title + MERGED, note: note, items: items, safe: safe };
+        if (s.tests) out.tests = s.tests;
+        doc.sections.push(out);
+      };
+      if (d.note && !notes["=" + DP.norm(d.note)]) { notes["=" + DP.norm(d.note)] = 1; extra("n", { type: "info", title: "Notes" }, [], [], d.note); }
+      d.sections.forEach(function (s, j) {
+        var items = fresh(s.items), safe = fresh(s.safe), note = s.note && !notes["=" + DP.norm(s.note)] ? s.note : "";
+        if (note) notes["=" + DP.norm(note)] = 1;
+        if (items.length || safe.length || note) extra(j, s, items, safe, note);
+      });
+      (other.aliases || []).forEach(function (a) { add(lead.custom ? aliases : words, a); });   // a built-in does not start auto-matching on a copy's broader words
+      (other.keywords || []).forEach(function (a) { add(words, a); });
+    });
+    inherited[lead.id] = whys;
+    var ids = set.slice(1).map(function (g) { return g.id; }), sig = lead.id + " <- " + ids.join(", ");
+    if (!warned[sig] && root.console) { warned[sig] = 1; root.console.warn('Dx Plan: merged duplicate plans titled "' + lead.name + '": ' + sig); }
+    return Object.assign({}, lead, { doc: doc, aliases: aliases, keywords: words, merged: ids });
+  }
+  /* after a merged card has been saved: keep the inherited whys and drop the pasted copies it absorbed */
+  function settle(id, ids) {
+    var mine = inherited[id] || {}, w = rationales();
+    Object.keys(mine).forEach(function (k) { w[id] = w[id] || {}; if (!has(w[id], k)) w[id][k] = mine[k]; });
+    if (!write(WKEY, w)) return false;
+    return (ids || []).filter(function (x) { return /^custom-/.test(x); }).every(removeCustom);
   }
   /* saving a built-in that equals its repo definition removes the override */
   function saveOverride(g, doc) {
@@ -223,11 +283,11 @@
     return out;
   }
   var rationales = function () { absorb(); return cleanWhys(read(WKEY)); };
-  function rationale(id, label) { var m = rationales()[id], d = defaults[id], k = line(label); return m && has(m, k) ? m[k] : d && has(d, k) ? d[k] : ""; }
+  function rationale(id, label) { var m = rationales()[id], n = inherited[id], d = defaults[id], k = line(label); return m && has(m, k) ? m[k] : n && has(n, k) ? n[k] : d && has(d, k) ? d[k] : ""; }
   function setRationale(id, label, text) {   // empty text removes it
     var w = rationales(), k = line(label), why = line(text);
     if (!okId(id) || !k || k in {}) return false;
-    if (why || (defaults[id] && has(defaults[id], k))) (w[id] = w[id] || {})[k] = why;   // "" hides a built-in why
+    if (why || (defaults[id] && has(defaults[id], k)) || (inherited[id] && has(inherited[id], k))) (w[id] = w[id] || {})[k] = why;   // "" hides a built-in or merged why
     else if (w[id]) { delete w[id][k]; if (!Object.keys(w[id]).length) delete w[id]; }
     return write(WKEY, w);
   }
@@ -294,7 +354,7 @@
   }
 
   var api = { split: split, OKEY: OKEY, CKEY: CKEY, WKEY: WKEY, rationales: rationales, rationale: rationale, setRationale: setRationale, cleanDoc: cleanDoc, toDoc: toDoc, sameDoc: sameDoc, parse: parse, keywords: keywords, overrides: overrides, custom: custom, merge: merge,
-    safeTerm: safeTerm, geminiPrompt: geminiPrompt, parseGemini: parseGemini, slug: slug, toGuideline: toGuideline, saveOverride: saveOverride, resetOverride: resetOverride, saveCustom: saveCustom, removeCustom: removeCustom, exportJson: exportJson, backup: backup, restore: restore, readImport: readImport, applyImport: applyImport, renalLines: renalLines, planText: planText };
+    safeTerm: safeTerm, geminiPrompt: geminiPrompt, parseGemini: parseGemini, slug: slug, toGuideline: toGuideline, saveOverride: saveOverride, resetOverride: resetOverride, saveCustom: saveCustom, removeCustom: removeCustom, settle: settle, exportJson: exportJson, backup: backup, restore: restore, readImport: readImport, applyImport: applyImport, renalLines: renalLines, planText: planText };
   root.DxPlanCustom = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

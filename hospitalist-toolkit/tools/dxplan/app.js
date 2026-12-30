@@ -2,10 +2,11 @@
 (function () {
   "use strict";
   var VER = String((document.currentScript || {}).src || "").split("?")[1] || "";   // same version as this script, so a cached older data file is never paired with newer code
-  var DP = window.DxPlan, CU = window.DxPlanCustom, NB_KEY = "rounding-notebook-v1";
+  var DP = window.DxPlan, CU = window.DxPlanCustom, NAV = window.DxPlanNav, NB_KEY = "rounding-notebook-v1";
   var $ = function (s) { return document.querySelector(s); };
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); };
-  var active = "", lit = "", barHtml = "";   // ids: picked from the bottom bar; highlighted now (the pick, else the top search hit)
+  var active = "", lit = "";   // ids: picked from the selector; highlighted now (the pick, else the top search hit)
+  var pill = "all", navHtml = "", navClosed = {};   // selector: system pill, last drawn list, groups closed by hand
   var base = [], list = [], edit = null, chart = null, loadError = "", openState = {}, ctx = null;
   var whyEdit = null, whySeen = {};   // the one rationale being typed; kept here so a redraw does not lose it
 
@@ -42,10 +43,11 @@
     return { patient: p, matches: DP.match(list, problems), allergy: allergy, renal: renal, who: who, label: label, notes: notes, meta: meta };
   }
 
-  function ul(g, a) { return "<ul>" + (a || []).map(function (x) { var w = CU.rationale(g.id, x); return "<li>" + esc(x) + (w ? ' <span class="rat">\u2014 ' + esc(w) + "</span>" : "") + "</li>"; }).join("") + "</ul>"; }
+  function ul(g, a) { return '<ul class="pick">' + (a || []).filter(Boolean).map(function (x) { return '<li class="order"><span class="info">' + esc(x) + "</span>" + why(g, x) + "</li>"; }).join("") + "</ul>"; }
+  var COUNTED = /monitor|discharge|renal/i;
   function sec(g, key, title, html, open) {
     var k = g.id + ":" + key, o = k in openState ? openState[k] : open;
-    return '<details class="s" data-k="' + esc(k) + '"' + (o ? " open" : "") + "><summary>" + esc(title) + "</summary>" + html + "</details>";
+    return '<details class="s" data-k="' + esc(k) + '"' + (o ? " open" : "") + "><summary>" + esc(title) + (COUNTED.test(title) ? ' <span class="tag n">' + (html.match(/<li class="order">/g) || []).length + "</span>" : "") + "</summary>" + html + "</details>";
   }
   /* one tickable line; checked from the notebook lists, so nothing is stored here */
   function box(g, kind, item) {
@@ -124,12 +126,12 @@
 
   function card(g, m, open) {
     var o = g.id in openState ? openState[g.id] : open;
-    return '<details class="g' + (g.id === lit ? " on" : "") + '" data-k="' + esc(g.id) + '"' + (o ? " open" : "") + "><summary>" + esc(g.name) + ' <span class="badge">' + esc(DP.BADGE) + "</span>" + (g.edited ? '<span class="badge edited">Edited</span>' : g.ai ? '<span class="badge ai">AI draft, not verified</span>' : g.custom ? '<span class="badge custom">Pasted</span>' : "") +
+    return '<details class="g' + (g.id === lit ? " on" : "") + '" data-k="' + esc(g.id) + '"' + (o ? " open" : "") + "><summary>" + esc(g.name) + ' <span class="badge">' + esc(DP.BADGE) + "</span>" + (g.edited ? '<span class="badge edited">Edited</span>' : g.ai ? '<span class="badge ai">AI draft, not verified</span>' : g.custom ? '<span class="badge custom">Pasted</span>' : "") + (g.merged ? '<span class="badge custom" title="Plans with the same title are shown as one. Saving this card keeps one copy.">Merged duplicates</span>' : "") +
       '<button type="button" class="editBtn" data-edit="' + esc(g.id) + '">Edit</button>' +
       (m ? '<span class="why">Matched ' + esc(m.source) + " problem: " + esc(m.problem) + "</span>" : "") + '</summary><div class="body">' + banners(g) + sections(g) +
       '<div class="actions"><button type="button" class="act" data-copy="' + esc(g.id) + '">Copy Plan to Clipboard</button>' +
       '<button type="button" data-oe="' + esc(g.id) + '">Copy De-Identified Prompt for OpenEvidence</button></div>' +
-      '<div class="src">' + (g.custom ? (g.ai ? "AI draft from Google Gemini, not verified: check every item and dose. Saved in this browser" : "Pasted plan, saved in this browser") + (g.doc.updated ? " " + esc(g.doc.updated) : "") : esc(g.source) + " · reviewed " + esc(g.last_reviewed) + (g.edited ? " · edited locally " + esc(g.doc.updated) : "")) + "</div></div></details>";
+      '<div class="metaStrip">' + (g.custom ? (g.ai ? "AI draft from Google Gemini, not verified: check every item and dose. Saved in this browser" : "Pasted plan, saved in this browser") + (g.doc.updated ? " " + esc(g.doc.updated) : "") : esc(g.source) + " · reviewed " + esc(g.last_reviewed) + (g.edited ? " · edited locally " + esc(g.doc.updated) : "")) + "</div></div></details>";
   }
 
   /* ---------- edit mode: the draft lives in memory until Save Changes ---------- */
@@ -187,7 +189,7 @@
     var i = +b.getAttribute("data-s"), key = b.getAttribute("data-l"), j = +b.getAttribute("data-i"), s = d.sections[i];
     if (act === "cancel") { if (!edit.dirty || confirm("Discard your unsaved changes?")) stopEdit(); return; }
     if (act === "reset") { if (confirm("Reset this guideline to the built-in version? Your local edits are removed.")) { CU.resetOverride(g.id); stopEdit(); } return; }
-    if (act === "delete") { if (confirm("Delete this pasted plan? Items already ticked stay in the notebook.")) { CU.removeCustom(g.id); stopEdit(); } return; }
+    if (act === "delete") { if (confirm("Delete this pasted plan" + (g.merged ? " and its duplicate copies" : "") + "? Items already ticked stay in the notebook.")) { (g.merged || []).concat(g.id).forEach(CU.removeCustom); stopEdit(); } return; }
     if (act === "save") {
       if (!d.title.trim()) { $("#notice").textContent = "A title is needed before saving."; return; }
       // text still waiting in an "+ Add item" box is saved too
@@ -201,6 +203,7 @@
       var original = base.filter(function (x) { return x.id === g.id; })[0];
       var ok = g.custom ? !!CU.saveCustom(g.id, d, edit.keywords) : CU.saveOverride(original, d);
       if (!ok || !saveWhys(g.id, d)) { redraw(); $("#notice").textContent = "Could not save: browser storage is full or blocked. Your changes are still on screen."; return; }
+      if (g.merged) CU.settle(g.id, g.merged);
       stopEdit(); return;
     }
     if (act === "up") { move(s[key], j, -1); move(s[key + "Why"], j, -1); }
@@ -512,12 +515,12 @@
     $("#who").textContent = on ? ctx.label : "";
     $("#clear").hidden = !q || !!edit;
     $("#q").disabled = !!edit;
-    $("#chips").hidden = !on || !!edit;
+    $("#nav").hidden = !on || !!edit;
     var byId = {}; if (on) ctx.matches.forEach(function (m) { byId[m.id] = m; });
     // no search: every guideline, the ones matching this patient first and open, the rest closed
     var shown = !on ? [] : q ? DP.search(list, q) : list.filter(function (g) { return byId[g.id]; }).concat(list.filter(function (g) { return !byId[g.id]; }));
     lit = active || (q && shown.length ? shown[0].id : "");
-    drawBar();
+    drawNav();
     $("#count").textContent = "Showing " + shown.length + " of " + list.length + " guidelines";
     if (edit && !byGuide(edit.id)) edit = null;   // removed in another window
     if (edit) {   // only the card being edited; it is redrawn only by editor actions, so typing is never interrupted
@@ -539,23 +542,29 @@
     if (whyEdit) whyEdit.fresh = false;
   }
 
-  /* one button per guideline (built-in, edited, pasted, AI draft, restored from a backup): rebuilt from the same list as the cards */
-  function drawBar() {
-    var html = list.map(function (g) {
-      var on = g.id === lit;
-      return '<button type="button" data-g="' + esc(g.id) + '" data-jump="1" title="' + esc(g.name) + '"' + (on ? ' class="on" aria-current="true"' : "") + ">" + esc(g.name) + "</button>";
-    }).join("");
-    var bar = $("#chips");
-    if (html !== barHtml) { var y = bar.scrollTop, x = bar.scrollLeft; bar.innerHTML = barHtml = html; bar.scrollTop = y; bar.scrollLeft = x; }   // unchanged buttons keep keyboard focus
-    var b = bar.querySelector(".on");   // one-row bar: keep the highlighted button in sight (no page scroll)
-    if (b && bar.scrollWidth > bar.clientWidth) {
-      var br = b.getBoundingClientRect(), r = bar.getBoundingClientRect();
-      if (br.left < r.left) bar.scrollLeft -= r.left - br.left; else if (br.right > r.right) bar.scrollLeft += br.right - r.right;
-    }
+  /* the selector: filter + system pills, Recent / Pinned, then collapsible system groups with full titles */
+  function navItem(g, pinned) {
+    var on = g.id === lit;
+    return '<span class="navItem"><button type="button" class="pick1' + (on ? ' on" aria-current="true' : "") + '" data-g="' + esc(g.id) + '" data-jump="1" title="' + esc(g.name) + '">' + esc(g.name) + "</button>" +
+      '<button type="button" class="pin" data-pin="' + esc(g.id) + '" aria-pressed="' + pinned + '" title="' + (pinned ? "Unpin " : "Pin ") + esc(g.name) + '" aria-label="' + (pinned ? "Unpin " : "Pin ") + esc(g.name) + '">' + (pinned ? "\u2605" : "\u2606") + "</button></span>";
+  }
+  function drawNav() {
+    var q = $("#navQ").value.trim(), pins = NAV.pinned(), row = NAV.row(list), sets = NAV.groups(list, q, pill);
+    var pills = [["all", "All"]].concat(NAV.SYSTEMS.filter(function (s) { return s[0] !== "other"; }));
+    var html = '<div class="pills">' + pills.map(function (s) { return '<button type="button" data-pill="' + s[0] + '" aria-pressed="' + (pill === s[0]) + '">' + esc(s[1]) + "</button>"; }).join("") + "</div>" +
+      (row.length ? '<div class="navSub">Recent / Pinned</div><div class="navGrid">' + row.map(function (r) { return navItem(r.g, r.pinned); }).join("") + "</div>" : "") +
+      (sets.length ? sets.map(function (s) {
+        var open = !!q || !navClosed[s.key];
+        return '<details class="navGroup" data-nav="' + s.key + '"' + (open ? " open" : "") + "><summary>" + esc(s.label) + ' <span class="tag">' + s.items.length + '</span></summary><div class="navGrid">' +
+          s.items.map(function (g) { return navItem(g, pins.indexOf(g.id) >= 0); }).join("") + "</div></details>";
+      }).join("") : '<div class="empty">No diagnosis matches this filter.</div>');
+    var body = $("#navBody");
+    if (html !== navHtml) { var y = body.scrollTop; body.innerHTML = navHtml = html; body.scrollTop = y; }   // unchanged buttons keep keyboard focus
   }
   function jump(id) {
     if (edit || !byGuide(id)) return;
     active = id; openState[id] = true;
+    NAV.touch(id);
     if ($("#q").value.trim()) $("#q").value = "";   // the picked guideline must be on screen, whatever was searched
     render();
     var box = $("#scroll"), c = [].filter.call(document.querySelectorAll("#cards details.g"), function (d) { return d.getAttribute("data-k") === id; })[0];
@@ -571,12 +580,18 @@
     try { navigator.clipboard.writeText(text).then(function () { done(true); }, fallback); } catch (e) { fallback(); }
   }
 
+  $("#navQ").addEventListener("input", drawNav);
   $("#toggle").addEventListener("click", function () { DP.setOn(!DP.isOn()); render(); });
   $("#q").addEventListener("input", function () { openState = {}; active = ""; render(); });
   $("#clear").addEventListener("click", function () { $("#q").value = ""; openState = {}; active = ""; render(); $("#q").focus(); });
   document.addEventListener("click", function (e) {
     var b = e.target.closest && e.target.closest("button"); if (!b) return;
     if (b.getAttribute("data-drive")) { driveAction(b); return; }
+    if (b.getAttribute("data-pill")) { pill = b.getAttribute("data-pill"); drawNav(); return; }
+    if (b.getAttribute("data-pin")) {
+      if (!NAV.togglePin(b.getAttribute("data-pin"))) $("#notice").textContent = "Recent / Pinned holds " + NAV.MAX + ". Unpin one first.";
+      drawNav(); return;
+    }
     if (b.getAttribute("data-jump")) { jump(b.getAttribute("data-g")); return; }
     if (b.getAttribute("data-add")) { modal().hidden = false; $("#mTitle").focus(); return; }
     if (b.getAttribute("data-why")) { whyAction(b); return; }
@@ -590,7 +605,7 @@
     var on = DP.active();
     var all = b.getAttribute("data-all");
     if (all !== null) { var g = byGuide(b.getAttribute("data-g")); var key = b.getAttribute("data-list"); apply(g, "test", g.doc ? (g.doc.sections.filter(function (s) { return s.id === key; })[0] || { items: [] }).items : DP.options(g, key), all === "1"); return; }
-    if (id) { var gc = find(id); copy((gc.doc ? CU : DP).planText(gc, on ? { allergy: ctx.allergy, renal: ctx.renal } : null)); }
+    if (id) { var gc = find(id); NAV.touch(id); drawNav(); copy((gc.doc ? CU : DP).planText(gc, on ? { allergy: ctx.allergy, renal: ctx.renal } : null)); }
     else if (oe !== null) copy(DP.oePrompt({ term: oe ? find(oe).name : $("#q").value, meta: ctx.meta, age: on ? ctx.who.age : null, eGFR: on ? ctx.renal.value : null, betaLactam: on && ctx.allergy.hits.length > 0 }));
   });
   document.addEventListener("input", function (e) { if (e.target.classList && e.target.classList.contains("whyText")) { if (whyEdit) whyEdit.text = e.target.value; return; } if (e.target.closest && e.target.closest("#cards")) editInput(e.target); });
@@ -607,7 +622,11 @@
     var c = e.target; if (!c.getAttribute || !c.getAttribute("data-item")) return;
     apply(byGuide(c.getAttribute("data-g")), c.getAttribute("data-kind"), [c.getAttribute("data-item")], c.checked);
   });
-  document.addEventListener("toggle", function (e) { var k = e.target.getAttribute && e.target.getAttribute("data-k"); if (k) openState[k] = e.target.open; }, true);
+  document.addEventListener("toggle", function (e) {
+    var at = function (n) { return e.target.getAttribute && e.target.getAttribute(n); };
+    if (at("data-k")) openState[at("data-k")] = e.target.open;
+    else if (at("data-nav") && !$("#navQ").value.trim()) navClosed[at("data-nav")] = !e.target.open;
+  }, true);
 
   /* the notebook's inline "Dx Plan" links leave the condition to show here */
   function takeQuery() {
