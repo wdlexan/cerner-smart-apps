@@ -342,7 +342,7 @@
     } else out.push("Allergies and renal function not checked. Verify before ordering.", "");
     if (d.note) out = out.concat(d.note.split("\n").map(K), "");
     d.sections.forEach(function (s) {
-      out.push(K(s.title));
+      out.push(K(s.title.replace(MERGED, "")));
       if (s.note) out = out.concat(s.note.split("\n").map(K));
       out = out.concat(s.items.map(function (x) { return "- " + K(x); }));
       if (s.safe.length) out = out.concat("Options if beta-lactam allergy", s.safe.map(function (x) { return "- " + K(x); }));

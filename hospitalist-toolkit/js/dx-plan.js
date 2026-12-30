@@ -270,7 +270,7 @@
     var list = (g && ((g.doc && g.doc.sections) || g.sections)) || null;
     if (list) {
       var s = list.filter(function (x) { return [].concat(x.items || [], x.safe || []).indexOf(item) >= 0; })[0];
-      if (s) return headName(s.title);
+      if (s) return headName(s.title.replace(/\s*\(from merged copy\)\s*$/, ""));
     }
     if (kind === "test") return options(g, "follow_up_tests").indexOf(item) >= 0 ? "Follow-up" : "Workup";
     return kind === "monitor" ? "Monitoring" : "Therapy";

@@ -131,7 +131,7 @@
       (m ? '<span class="why">Matched ' + esc(m.source) + " problem: " + esc(m.problem) + "</span>" : "") + '</summary><div class="body">' + banners(g) + sections(g) +
       '<div class="actions"><button type="button" class="act" data-copy="' + esc(g.id) + '">Copy Plan to Clipboard</button>' +
       '<button type="button" data-oe="' + esc(g.id) + '">Copy De-Identified Prompt for OpenEvidence</button></div>' +
-      '<div class="metaStrip">' + (g.custom ? (g.ai ? "AI draft from Google Gemini, not verified: check every item and dose. Saved in this browser" : "Pasted plan, saved in this browser") + (g.doc.updated ? " " + esc(g.doc.updated) : "") : esc(g.source) + " · reviewed " + esc(g.last_reviewed) + (g.edited ? " · edited locally " + esc(g.doc.updated) : "")) + "</div></div></details>";
+      '<div class="metaStrip">' + (g.custom ? (g.ai ? "AI draft from Google Gemini, not verified: check every item and dose. Saved in this browser" : "Pasted plan, saved in this browser") + (g.doc.updated ? " " + esc(g.doc.updated) : "") : esc(g.source) + " · " + (/^not yet/i.test(g.last_reviewed) ? "" : "reviewed ") + esc(g.last_reviewed) + (g.edited ? " · edited locally " + esc(g.doc.updated) : "")) + "</div></div></details>";
   }
 
   /* ---------- edit mode: the draft lives in memory until Save Changes ---------- */

@@ -31,6 +31,7 @@ assert(s && s.id === s2 && s.merged[0] === s1 && s.aliases.includes("sepsis"), "
 assert.strictEqual(s.doc.sections.length, 1, "identical order not repeated");
 assert.strictEqual(warns.length, 2, "one warning per merged title");
 CU.merge(G); assert.strictEqual(warns.length, 2);
+assert(!/from merged copy/.test(CU.planText(c, null)) && DP.sectionOf(c, "My extra test", "test") === "1. Immediate Workup Tests", "merge label stays on the card");
 assert(!/my own reason|extra reason/.test(CU.planText(c, null)) && CU.planText(c, null).includes("My extra test"), "why left out of copied text");
 
 /* saving the merged card keeps the whys and drops the absorbed copy */
