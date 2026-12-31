@@ -8,6 +8,7 @@
   var active = "", lit = "";   // ids: picked from the selector; highlighted now (the pick, else the top search hit)
   var pill = "all", navHtml = "", navClosed = {};   // selector: system pill, last drawn list, groups closed by hand
   var base = [], list = [], edit = null, chart = null, loadError = "", openState = {}, ctx = null;
+  var MT = window.DxModTab, cardTab = {};   // cards showing their Toolkit Tab (this window only)
   var whyEdit = null, whySeen = {};   // the one rationale being typed; kept here so a redraw does not lose it
 
   var params = new URLSearchParams(location.search), pin = params.get("pid"), curAtLoad = null, lastPid = null;
@@ -225,10 +226,10 @@
     var o = g.id in openState ? openState[g.id] : open;
     return '<details class="g' + (g.id === lit ? " on" : "") + '" data-k="' + esc(g.id) + '"' + (o ? " open" : "") + "><summary>" + esc(g.name) + ' <span class="badge">' + esc(DP.BADGE) + "</span>" + (g.edited ? '<span class="badge edited">Edited</span>' : g.ai ? '<span class="badge ai">AI draft, not verified</span>' : g.custom ? '<span class="badge custom">Pasted</span>' : "") + (g.merged ? '<span class="badge custom" title="Plans with the same title are shown as one. Saving this card keeps one copy.">Merged duplicates</span>' : "") +
       '<button type="button" class="editBtn" data-edit="' + esc(g.id) + '">Edit</button>' +
-      (m ? '<span class="why">Matched ' + esc(m.source) + " problem: " + esc(m.problem) + "</span>" : "") + '</summary><div class="body">' + banners(g) + sections(g) + viewAtts(g) +
+      (m ? '<span class="why">Matched ' + esc(m.source) + " problem: " + esc(m.problem) + "</span>" : "") + '</summary><div class="body">' + banners(g) + MT.tabs(g, sections(g) + viewAtts(g) +
       '<div class="actions"><button type="button" class="act" data-copy="' + esc(g.id) + '">Copy Plan to Clipboard</button>' +
       '<button type="button" data-oe="' + esc(g.id) + '">Copy De-Identified Prompt for OpenEvidence</button></div>' +
-      '<div class="metaStrip">' + (g.custom ? (g.ai ? "AI draft from Google Gemini, not verified: check every item and dose. Saved in this browser" : "Pasted plan, saved in this browser") + (g.doc.updated ? " " + esc(g.doc.updated) : "") : esc(g.source) + " · " + (/^not yet/i.test(g.last_reviewed) ? "" : "reviewed ") + esc(g.last_reviewed) + (g.edited ? " · edited locally " + esc(g.doc.updated) : "")) + "</div></div></details>";
+      '<div class="metaStrip">' + (g.custom ? (g.ai ? "AI draft from Google Gemini, not verified: check every item and dose. Saved in this browser" : "Pasted plan, saved in this browser") + (g.doc.updated ? " " + esc(g.doc.updated) : "") : esc(g.source) + " · " + (/^not yet/i.test(g.last_reviewed) ? "" : "reviewed ") + esc(g.last_reviewed) + (g.edited ? " · edited locally " + esc(g.doc.updated) : "")) + "</div>", cardTab[g.id]) + "</div></details>";
   }
 
   /* ---------- edit mode: the draft lives in memory until Save Changes ---------- */
@@ -711,6 +712,21 @@
     try { navigator.clipboard.writeText(text).then(function () { done(true); }, fallback); } catch (e) { fallback(); }
   }
 
+  /* Guideline / Toolkit Tab inside a card. Handled here so the press goes no further (no form submit, no card toggle). */
+  $("#cards").addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("button[data-modtab], button[data-openmod]"); if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    var box = b.closest("details.g"), tab = b.getAttribute("data-modtab");
+    if (tab) {
+      cardTab[box.getAttribute("data-k")] = tab === "tool";
+      [].forEach.call(box.querySelectorAll("[data-modtab]"), function (x) { x.setAttribute("aria-selected", String(x === b)); });
+      [].forEach.call(box.querySelectorAll("[data-modpane]"), function (x) { x.hidden = x.getAttribute("data-modpane") !== tab; });
+      return;
+    }
+    var g = byGuide(b.getAttribute("data-openmod")); if (!g) return;
+    var m = MT.map(g), msg = box.querySelector(".modMsg");
+    MT.open({ slug: m.slug, domain: m.domain, tool: b.getAttribute("data-tool") }, function (t) { msg.textContent = t; });
+  });
   $("#navQ").addEventListener("input", drawNav);
   $("#toggle").addEventListener("click", function () { DP.setOn(!DP.isOn()); render(); });
   $("#q").addEventListener("input", function () { openState = {}; active = ""; render(); });
