@@ -663,6 +663,9 @@
     $("#clear").hidden = !q || !!edit;
     $("#q").disabled = !!edit;
     $("#nav").hidden = !on || !!edit;
+    if ($("#nav").hidden) showNav(false);
+    var head = document.querySelector(".meta.head");   // pop-out: the filter bar sticks under the patient strip
+    if (head) $("#nav").style.top = head.offsetHeight + "px";
     var byId = {}; if (on) ctx.matches.forEach(function (m) { byId[m.id] = m; });
     // no search: every guideline, the ones matching this patient first and open, the rest closed
     var shown = !on ? [] : q ? DP.search(list, q) : list.filter(function (g) { return byId[g.id]; }).concat(list.filter(function (g) { return !byId[g.id]; }));
@@ -708,14 +711,22 @@
     var body = $("#navBody");
     if (html !== navHtml) { var y = body.scrollTop; body.innerHTML = navHtml = html; body.scrollTop = y; }   // unchanged buttons keep keyboard focus
   }
+  /* the diagnosis drawer: closed until the filter bar is used; it never takes height from the plan */
+  function showNav(open) {
+    var body = $("#navBody"), t = $("#navToggle"), label = (open ? "Hide" : "Show") + " diagnosis list";
+    body.hidden = !open;
+    t.setAttribute("aria-expanded", String(open)); t.title = label; t.setAttribute("aria-label", label); t.textContent = open ? "\u25b4" : "\u25be";
+    if (open) body.style.maxHeight = Math.max(160, window.innerHeight - $("#nav").getBoundingClientRect().bottom - 8) + "px";
+  }
   function jump(id) {
     if (edit || !byGuide(id)) return;
     active = id; openState[id] = true;
     NAV.touch(id);
     if ($("#q").value.trim()) $("#q").value = "";   // the picked guideline must be on screen, whatever was searched
     render();
-    var box = $("#scroll"), c = [].filter.call(document.querySelectorAll("#cards details.g"), function (d) { return d.getAttribute("data-k") === id; })[0];
-    if (c) { c.open = true; box.scrollTop += c.getBoundingClientRect().top - box.getBoundingClientRect().top - 4; }
+    showNav(false); $("#navQ").value = ""; $("#navQ").blur(); drawNav();
+    var c = [].filter.call(document.querySelectorAll("#cards details.g"), function (d) { return d.getAttribute("data-k") === id; })[0], nav = $("#nav");
+    if (c) { c.open = true; c.style.scrollMarginTop = ((parseFloat(getComputedStyle(nav).top) || 0) + nav.offsetHeight + 4) + "px"; c.scrollIntoView({ block: "start" }); }
   }
 
   function copy(text) {
@@ -748,7 +759,13 @@
     e.stopPropagation();
     if (t.tagName === "BUTTON") { e.preventDefault(); toggleEvidence(t); }
   });
-  $("#navQ").addEventListener("input", drawNav);
+  $("#navQ").addEventListener("input", function () { showNav(true); drawNav(); });
+  ["focus", "click"].forEach(function (ev) { $("#navQ").addEventListener(ev, function () { showNav(true); }); });
+  $("#navToggle").addEventListener("click", function () { showNav($("#navBody").hidden); });
+  /* capture: a press inside the list redraws it, so ask before the pressed button is replaced */
+  document.addEventListener("click", function (e) { if (!$("#nav").contains(e.target)) showNav(false); }, true);
+  $("#nav").addEventListener("focusout", function (e) { if (e.relatedTarget && !$("#nav").contains(e.relatedTarget)) showNav(false); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !$("#navBody").hidden) { e.preventDefault(); showNav(false); $("#navQ").blur(); } });   // preventDefault: Esc closes the list and does not also return to the notebook (return-pill.js)
   $("#toggle").addEventListener("click", function () { DP.setOn(!DP.isOn()); render(); });
   $("#q").addEventListener("input", function () { openState = {}; active = ""; render(); });
   $("#clear").addEventListener("click", function () { $("#q").value = ""; openState = {}; active = ""; render(); $("#q").focus(); });
