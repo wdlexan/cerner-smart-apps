@@ -4,7 +4,7 @@ const DP = require("../js/dx-plan.js");
 const G = JSON.parse(fs.readFileSync(path.join(__dirname, "../data/guidelines.json"), "utf8"));
 let n = 0; const ok = (c, m) => { assert(c, m); n++; };
 
-ok(G.length === 87, "87 guidelines");
+ok(G.length === 88, "88 guidelines");
 G.forEach((g) => {
   (g.sections ? ["id", "name", "aliases", "source", "last_reviewed", "renal_notes", "sections"] : ["id", "name", "aliases", "source", "last_reviewed", "severity_branches", "renal_notes", "workup", "monitoring", "discharge_criteria"]).forEach((k) => ok(g[k] && g[k].length, g.id + " has " + k));
   (g.severity_branches || []).forEach((b) => ok(["label", "first_line", "allergy_alternatives", "duration"].every((k) => b[k]), g.id + " branch fields"));
@@ -17,7 +17,7 @@ const ids = (q) => DP.search(G, q).map((g) => g.id);
 ok(ids("CAP")[0] === "cap" && ids("copd")[0] === "aecopd" && ids("uti")[0] === "cuti" && ids("vte")[0] === "vte" && ids("AFib")[0] === "afrvr", "exact alias ranks first");
 DP.CHIPS.forEach((c) => ok(ids(c).length, "chip " + c));
 ok(ids("ceftriaxone").length === 0 && ids("community pneumonia")[0] === "cap" && ids("cirrhosis")[0] === "cirrhosis", "title / alias search only");
-ok(ids("zzzz").length === 0 && ids("").length === 87, "none / all");
+ok(ids("zzzz").length === 0 && ids("").length === 88, "none / all");
 
 const m = (t) => DP.match(G, [{ text: t, source: "notebook" }]).map((x) => x.id).join(",");
 ["no pulmonary embolus", "no pneumonia on CXR", "negative for DVT", "PE ruled out", "Ruled out PE", "without pneumonia", "resolved AKI", "AKI resolved", "no evidence of cellulitis",
@@ -59,7 +59,7 @@ ok(DP.mentions(G, "octreotide").map((g) => g.id).join() === "ugib,cirrhosis,peri
 /* checkbox sync: CAP + AKI + penicillin allergy + eGFR 38 */
 G.forEach((g) => {
   ok(!/\*|Treat:/.test(JSON.stringify(g)), g.id + " data is plain text");
-  if (g.sections) return ok(g.sections.length === (g.id === "cirrhosis" ? 6 : 4) && g.sections.every((s) => s.title && s.items.length && (s.tests || []).every((t) => s.items.includes(t))), g.id + " sections");
+  if (g.sections) return ok(g.sections.length === ({ cirrhosis: 6, "hfref-gdmt": 8 }[g.id] || 4) && g.sections.every((s) => s.title && s.items.length && (s.tests || []).every((t) => s.items.includes(t))), g.id + " sections");
   ok(g.workup_immediate.length && g.follow_up_tests.length, g.id + " test lists");
   g.severity_branches.forEach((b) => ok(b.first_line_options.length && (!("allergy_safe_options" in b) || b.allergy_safe_options.length), g.id + " option lists, none empty"));
   ok(!/\*|Treat:/.test(JSON.stringify(g)), g.id + " data is plain text");
