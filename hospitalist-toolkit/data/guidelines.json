@@ -5341,5 +5341,129 @@
         ]
       }
     ]
+  },
+  {
+    "id": "hfref-gdmt",
+    "name": "Stable Heart Failure (CHF) - GDMT Optimization",
+    "aliases": [
+      "stable heart failure",
+      "stable chf",
+      "chronic heart failure",
+      "chronic hfref",
+      "gdmt",
+      "gdmt optimization",
+      "heart failure gdmt"
+    ],
+    "keywords": [
+      "HFrEF",
+      "HFmrEF",
+      "HFpEF",
+      "ARNI",
+      "SGLT2",
+      "MRA",
+      "beta-blocker",
+      "Cardiopulm"
+    ],
+    "source": "Clinician-provided plan; not independently verified",
+    "last_reviewed": "not yet reviewed",
+    "keepText": true,
+    "renal_notes": "Check eGFR over 30 and K under 5.0 before an MRA; recheck renal panel 1 to 2 weeks after starting or uptitrating",
+    "sections": [
+      {
+        "id": "s1",
+        "type": "test",
+        "title": "Workup / Staging",
+        "note": "",
+        "items": [
+          "Verify baseline echocardiogram (LVEF, valvular disease, RV function) || Why: Distinguishes HFrEF (≤40%), HFmrEF (41–49%), and HFpEF (≥50%), which determines guideline-directed medical therapy (GDMT) eligibility.",
+          "Check baseline CBC, electrolytes, creatinine/eGFR, AST/ALT, bilirubin, BNP or NT-proBNP || Why: Establishes renal function, potassium, and volume status prior to initiating or uptitrating quadruple therapy.",
+          "Check ferritin, transferrin saturation (TSAT), HbA1c, lipid panel, and TSH || Why: Identifies reversible contributors and iron deficiency (TSAT <20% or ferritin <100 μg/L) warranting IV iron repletion.",
+          "Confirm current home weight, dry weight, blood pressure, heart rate, and NYHA class || Why: Guides titration targets and establishes a baseline for post-discharge monitoring."
+        ]
+      },
+      {
+        "id": "s2",
+        "type": "therapy",
+        "title": "HFrEF Pillar 1: ARNI / ACEi / ARB",
+        "note": "",
+        "items": [
+          "Sacubitril/valsartan 24/26 mg PO BID (or 49/51 mg PO BID if on moderate-dose ACEi/ARB) || Why: PARADIGM-HF showed 20% relative risk reduction in CV death or HF hospitalization vs enalapril. Requires 36-hour washout after last ACEi dose to prevent angioedema.",
+          "Ramipril 1.25–2.5 mg PO daily to BID (alternative if ARNI not tolerated/affordable) || Why: Reduces mortality and hospitalizations in HFrEF when ARNI is contraindicated or unavailable.",
+          "Valsartan 40 mg PO BID or Candesartan 4–8 mg PO daily (alternative if ACEi cough/intolerance) || Why: ARB provides mortality benefit when ACEi is not tolerated; avoid combining ACEi + ARB + ARNI."
+        ]
+      },
+      {
+        "id": "s3",
+        "type": "therapy",
+        "title": "HFrEF Pillar 2: Beta-Blocker",
+        "note": "",
+        "items": [
+          "Bisoprolol 1.25 mg PO daily (target 10 mg daily) || Why: CIBIS-II demonstrated ~34% relative risk reduction in all-cause mortality in stable HFrEF. Start only when euvolemic and off IV inotropes.",
+          "Carvedilol 3.125 mg PO BID (target 25 mg BID, or 50 mg BID if >85 kg) || Why: Reduces mortality and hospitalizations; often preferred if concomitant hypertension or persistent atrial fibrillation.",
+          "Metoprolol succinate 12.5–25 mg PO daily (target 200 mg daily; note tartrate is NOT equivalent for HF survival) || Why: MERIT-HF showed 34% mortality reduction with extended-release metoprolol succinate."
+        ]
+      },
+      {
+        "id": "s4",
+        "type": "therapy",
+        "title": "HFrEF Pillar 3: MRA",
+        "note": "",
+        "items": [
+          "Spironolactone 12.5–25 mg PO daily (target 25–50 mg daily) || Why: RALES showed 30% reduction in all-cause mortality (NNT ~9–10) and 35% reduction in HF hospitalization (NNT ~12). Check eGFR >30 and K+ <5.0 mmol/L prior to start.",
+          "Eplerenone 25 mg PO daily (target 50 mg daily; alternative if gynecomastia on spironolactone) || Why: EMPHASIS-HF showed mortality and hospitalization reduction in NYHA II HFrEF with fewer anti-androgenic side effects."
+        ]
+      },
+      {
+        "id": "s5",
+        "type": "therapy",
+        "title": "HFrEF Pillar 4: SGLT2 Inhibitor",
+        "note": "",
+        "items": [
+          "Empagliflozin 10 mg PO daily || Why: EMPEROR-Reduced and EMPEROR-Preserved demonstrated ~25% reduction in CV death or HF hospitalization regardless of diabetes status or LVEF.",
+          "Dapagliflozin 10 mg PO daily || Why: DAPA-HF and DELIVER demonstrated consistent reduction in CV death and worsening HF across the full LVEF spectrum."
+        ]
+      },
+      {
+        "id": "s6",
+        "type": "therapy",
+        "title": "Adjuncts / Symptom Control",
+        "note": "",
+        "items": [
+          "Furosemide (oral loop diuretic) titrated to lowest effective dose for euvolemia || Why: Relieves congestion and dyspnea; does not improve mortality, so adjust down as GDMT stabilizes volume.",
+          "IV ferric carboxymaltose or iron sucrose if iron deficient (ferritin <100 or 100–299 with TSAT <20%) || Why: Improves symptoms, exercise capacity, and reduces HF hospitalizations in symptomatic HFrEF.",
+          "Fluid restriction 1.5–2 L/day if hyponatremic or persistent congestion || Why: Helps prevent volume overload in diuretic-resistant or hyponatremic patients.",
+          "Daily sodium restriction <2 g/day (<5 g salt) || Why: Limits fluid retention and reduces diuretic requirements.",
+          "Verify BC PharmaCare Special Authority (SA) coverage for sacubitril/valsartan and SGLT2i prior to discharge || Why: Ensures out-of-pocket affordability and prevents post-discharge medication non-adherence in BC."
+        ]
+      },
+      {
+        "id": "s7",
+        "type": "therapy",
+        "title": "Monitoring & Consults",
+        "note": "",
+        "items": [
+          "Recheck renal panel (creatinine/eGFR, K+, Na+) 1–2 weeks after initiating or uptitrating ARNI/ACEi/ARB or MRA || Why: Detects acute kidney injury (>30% Cr rise) or hyperkalemia (K+ >5.0–5.5 mmol/L) early.",
+          "Monitor lying/standing BP and HR at each titration step || Why: Screens for symptomatic hypotension or bradycardia (target HR 55–70 bpm in sinus rhythm).",
+          "Daily weights (call clinician if gain >2 kg in 2 days or >2.5 kg in 1 week) || Why: Earliest sensitive marker of subclinical fluid retention.",
+          "Refer to local Heart Failure / Rapid Access Clinic (e.g., Island Health HF Clinic) || Why: Enables structured multidisciplinary GDMT uptitration to target doses over 6–12 weeks.",
+          "Consider Cardiology / EP consult if LVEF ≤35% despite 3 months of optimal GDMT || Why: Evaluates candidacy for ICD or cardiac resynchronization therapy (CRT)."
+        ],
+        "tests": [
+          "Recheck renal panel (creatinine/eGFR, K+, Na+) 1–2 weeks after initiating or uptitrating ARNI/ACEi/ARB or MRA || Why: Detects acute kidney injury (>30% Cr rise) or hyperkalemia (K+ >5.0–5.5 mmol/L) early."
+        ]
+      },
+      {
+        "id": "s8",
+        "type": "therapy",
+        "title": "Discharge & Follow-Up",
+        "note": "",
+        "items": [
+          "Provide written medication list highlighting new GDMT starts, holds, and dose changes || Why: Prevents duplication or accidental omission of home medications during transition of care.",
+          "Educate on Sick Day Rules (temporarily hold SGLT2i, ACEi/ARB/ARNI, diuretics, NSAIDs during vomiting/diarrhea/dehydration) || Why: Reduces risk of AKI, hyperkalemia, and euglycemic DKA.",
+          "Follow up with primary care provider within 7–14 days post-discharge || Why: Early outpatient review reduces 30-day hospital readmission rates.",
+          "Complete Heart Failure clinic referral and pending lab requisitions || Why: [Guideline/Consensus] No landmark trial attached to this line."
+        ]
+      }
+    ]
   }
 ]
