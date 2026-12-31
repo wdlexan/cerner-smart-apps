@@ -5626,9 +5626,11 @@ function tkSrc(x){return {adm:'Adm note',note:'Note',crit:'Critical',tsug:'Sugge
 function tkRow(p,x,i,t,we){let f='';
   if(x.status==='Pending'){if(we&&x.expected&&x.expected>we)f='<span class="flag amb" title="Expected after your week — hand over">Hand over</span>';else if(x.expected&&x.expected<t)f='<span class="flag red" title="Expected date has passed — chase">Overdue</span>';}
   if(x.status==='Resulted – needs review')f='<span class="flag red">Review</span>';else if(x.status==='Follow up after discharge')f='<span class="flag amb" title="Follow up after discharge">Post-d/c</span>';
+  const dxn=[...new Set((x.dxRefs||[]).map(r=>r.dx).filter(Boolean))].join(', '),kc=tkCat(x),kl=(x.dxRefs||x.src==='dx')?(kc==='img'?'Imaging':kc==='lab'||kc==='micro'?'Lab':''):'';
+  const dxm=(kl?`<span class="badge">${kl}</span>`:'')+(dxn?`<span class="mtag mdx" title="${esc('Ordered for '+dxn)}">For: ${esc(dxn)}</span>`:'');
   const rv=x.status==='Reviewed',dt=fmt(x.ordered),tip=[x.test,x.result?'Result / action: '+x.result:'',x.expected?'Expected '+fmt(x.expected):''].filter(Boolean).join(' — ');
   const cats=[['','Auto category']].concat(TG.CATS.map(c=>[c.id,c.label]));
-  return `<div class="tr ${rv?'done':''}" data-ti="${i}"><input type="checkbox" ${rv?'checked':''} title="${rv?'Reviewed — untick to reopen':'Tick when reviewed'}" aria-label="Reviewed: ${esc(x.test||'')}" onchange="tkTick(${i},this.checked)"><span class="tn" title="${esc(tip)}" onclick="tkOpen(${i})">${esc(x.test||'(untitled)')}</span>${f}<span class="tpill" title="Ordered ${esc(x.ordered||'')} · source: ${esc(tkSrc(x))}">${dt?esc(dt)+' · ':''}${esc(tkSrc(x))}</span><button type="button" class="tx" title="Remove" aria-label="Remove ${esc(x.test||'test')}" onclick="delItem('pending',${i})">×</button></div>
+  return `<div class="tr ${rv?'done':''}" data-ti="${i}"><input type="checkbox" ${rv?'checked':''} title="${rv?'Reviewed — untick to reopen':'Tick when reviewed'}" aria-label="Reviewed: ${esc(x.test||'')}" onchange="tkTick(${i},this.checked)"><span class="tn" title="${esc(tip)}" onclick="tkOpen(${i})">${esc(x.test||'(untitled)')}</span>${dxm}${f}<span class="tpill" title="Ordered ${esc(x.ordered||'')} · source: ${esc(tkSrc(x))}">${dt?esc(dt)+' · ':''}${esc(tkSrc(x))}</span><button type="button" class="tx" title="Remove" aria-label="Remove ${esc(x.test||'test')}" onclick="delItem('pending',${i})">×</button></div>
    <div class="tdet" id="tkd${i}" hidden>${L('pending',i,'test',x.test,'Test','text','grow')}<label class="mut">Ordered ${L('pending',i,'ordered',x.ordered,'','date')}</label><label class="mut">Expected ${L('pending',i,'expected',x.expected,'','date')}</label>${LS('pending',i,'status',['Pending','Resulted – needs review','Reviewed','Follow up after discharge'],x.status)}${LS('pending',i,'cat',cats,x.cat||'')}${L('pending',i,'result',x.result,'Result / action','text','grow')}</div>`;}
 function tkView(p){const t=todayStr(),we=S.settings.weekEnd,hide=lsGet('tk_tests_hide_rev')==='1',gs=tkGroups();
   const nRev=p.pending.filter(x=>x.status==='Reviewed').length;
@@ -7885,7 +7887,7 @@ window.medsPopOpen=function(){const p=curP();if(!p){toast('Open a patient first.
 </script>
 <script src="../../js/gdmt-checker.js?v=20261225b"></script>
 <script src="../../js/dx-comparator.js?v=20261225b"></script>
-<script src="../../js/dx-plan.js?v=20261231p"></script>
+<script src="../../js/dx-plan.js?v=20261231q"></script>
 <script src="../../js/dx-plan-custom.js?v=20261230n"></script>
 <script src="../../js/bundle-loader.js?v=20261230n"></script>
 <script>/* ---- Load Bundle button (logic: ../../js/bundle-loader.js, window.TKBundle) ---- */
