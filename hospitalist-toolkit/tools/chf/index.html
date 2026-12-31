@@ -140,6 +140,7 @@
     <details class="card" open><summary><span>Diuretics: dose, response, weight target</span><span class="muted" id="diusum"></span></summary><div class="body plan" id="diu"></div></details>
     <details class="card" open><summary><span>Switching IV to oral</span><span class="muted" id="posum"></span></summary><div class="body plan" id="po"></div></details>
     <details class="card" open><summary><span>Long-term treatment (GDMT) by ejection fraction</span></summary><div class="body scroll" id="gdmt"></div></details>
+    <details class="card" open><summary><span>GDMT order checklist and trial evidence</span></summary><div class="body" id="ocl"></div></details>
     <details class="card" open><summary><span>Cause: differential diagnosis and cardiac amyloidosis</span><span class="muted" id="amysum"></span></summary><div class="body plan" id="ddx"></div></details>
     <details class="card" open><summary><span>Investigations</span></summary><div class="body" id="tests"></div></details>
     <details class="card" open><summary><span>Ischemia: should we look for coronary disease?</span><span class="muted" id="iasum"></span></summary><div class="body plan">
@@ -175,12 +176,13 @@
   <script src="echo.js?v=20261124a"></script>
   <script src="labshot.js?v=20261124a"></script>
   <script src="app.js?v=20261124b"></script>
+  <script src="checklist.js?v=20261231g"></script>
   <script src="../../subtabs.js?v=20261121f"></script>
   <script>SubTabs.mount({ store: "chf", top: ["Chart alerts", "#tiles"], dotSel: ".alert.urgent, .tile.t3, .plan .urgent", tabs: [
       {"key": "assess", "label": "Assess", "match": ["Patient and situation", "Labs from a screenshot", "Plan now", "is it heart failure", "Weight, NT-proBNP"]},
       {"key": "echo", "label": "Echo", "match": ["Echo report"]},
       {"key": "diur", "label": "Diuretics & IV→PO", "match": ["Diuretics:", "Switching IV to oral"]},
-      {"key": "gdmt", "label": "GDMT", "match": ["Long-term treatment"]},
+      {"key": "gdmt", "label": "GDMT", "match": ["Long-term treatment", "GDMT order checklist"]},
       {"key": "cause", "label": "Cause & tests", "match": ["Cause:", "Investigations"]},
       {"key": "isch", "label": "Ischemia & cardiology", "match": ["Ischemia", "When to refer to cardiology"]},
       {"key": "dc", "label": "Discharge & handout", "match": ["Discharge and follow-up", "Patient handout"]},
