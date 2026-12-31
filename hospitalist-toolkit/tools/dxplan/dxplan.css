@@ -36,6 +36,11 @@
   @media (max-width:640px),(max-height:700px){#nav{max-height:30vh}.pills{flex-wrap:nowrap;overflow-x:auto}.pills button{flex-shrink:0}}
   @media (max-width:420px){.navGrid{grid-template-columns:minmax(0,1fr)}}
   details.g.on{border:2px solid var(--brand)}
+  .modTabs{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--line);margin:8px 0 4px}
+  .modTabs button{border-radius:6px 6px 0 0;border-bottom:0;font-size:12.5px;color:var(--brand)}
+  .modTabs button[aria-selected="true"]{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:700}
+  .modPath{font-weight:700;margin:8px 0 4px}
+  .modMsg{font-size:12.5px;color:var(--mute);margin-top:4px}
   .metaStrip{font-size:11px;color:var(--mute);margin-top:4px;line-height:1.3}
   .disc{font-size:11.5px;color:var(--mute);padding-top:4px}
   .disc>summary{cursor:pointer;list-style:none}

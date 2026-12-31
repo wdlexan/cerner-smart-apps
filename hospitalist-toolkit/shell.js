@@ -4,7 +4,7 @@
    A tab is only loaded the first time you open it, and stays loaded when you switch away. */
 
 // To add a tool: put its files in tools/<folder>/ and add a line here.
-const TOOL_V = "20261231b"; // bump this whenever a tool changes, so browsers do not show a stale cached tab
+const TOOL_V = "20261231c"; // bump this whenever a tool changes, so browsers do not show a stale cached tab
 const TOOLS = [
   { key: "today", label: "Today (what changed)", tags: "what changed daily trends vitals overnight summary", path: "tools/today/index.html" },
   { key: "plist", label: "Patient list (screenshot)", tags: "patient list screenshot excel spreadsheet rounding list census floor ward ocr", path: "tools/plist/index.html" },
@@ -110,7 +110,7 @@ if (_q.get("test") === "1") {
 } else {
   borrowSignIn().then(() => FHIR.oauth2.ready()).then(start).catch((e) => {
     $("patient").textContent = "Not connected";
-    const tab = location.hash.slice(1);
+    const tab = location.hash.slice(1) || _q.get("tool") || "";
     $("msg").innerHTML = `<b class="err">Not signed in:</b> ${esc(e.message || e)}<br><br>
       Launch the toolkit from the Cerner sandbox (it opens launch.html), or open it without logging in, using Cerner's public test patients:<br><br>
       <a href="launch-test.html${tab ? "?tab=" + encodeURIComponent(tab) : ""}" style="display:inline-block;background:#0b6bcb;color:#fff;text-decoration:none;border-radius:6px;padding:8px 14px;font-weight:600">Open in test mode (no login)</a>`;
@@ -180,10 +180,14 @@ async function start(client) {
   if (window.HTUsage) window.HTUsage.init({ module: "shell" });
 
   // Open the tab named in the address (#labs), else the last one used, else Today
-  let first = SOLO || (target && target.tab) || location.hash.slice(1);
+  // a window opened from a Dx Plan "Toolkit Tab" (?source=dxplan&tab=<menu>&tool=<key>); the address is tidied so a reload keeps the last tab
+  const q0 = new URLSearchParams(location.search), dx = q0.get("source") === "dxplan" ? { tool: q0.get("tool") || "", menu: q0.get("tab") || "" } : null;
+  if (dx) history.replaceState(null, "", location.pathname + "?complete=1");
+  let first = SOLO || (dx && dx.tool) || (target && target.tab) || location.hash.slice(1);
   if (!TOOLS.some((t) => t.key === first)) { try { first = localStorage.getItem(TAB_KEY); } catch (e) {} }
   if (!TOOLS.some((t) => t.key === first)) first = TOOLS[0].key;
   show(first);
+  if (!SOLO) serveDxPlan(dx);
   if (window.TKSuggest && !SOLO) window.TKSuggest.init(client); // "Which tool?" pop-up (suggest.js): reads the chart and lists the tabs that fit
 }
 
@@ -207,6 +211,33 @@ const short = (label) => label.replace(/\s*\(.*?\)\s*/g, " ").trim();
 function pick(key) {
   if (key === "dxplan" && !POCKET && window.DxPop) window.DxPop.open({ base: "" });
   else show(key);
+}
+// ---- Dx Plan "Toolkit Tab" (js/dx-plan-module-tab.js): switch this window to a tool, or open one clinical menu, without reloading anything.
+function showDomain(slug) {
+  const b = Array.from(document.querySelectorAll("#tabs .gbtn")).find((x) => x.firstChild.textContent.trim().toLowerCase().replace(/[^a-z]+/g, "-") === slug);
+  if (!b) return false;
+  if (b.getAttribute("aria-expanded") !== "true") b.click();
+  return true;
+}
+function serveDxPlan(dx) {
+  window.tkShowTool = (tool, menu) => {
+    if (!tool) return showDomain(menu);
+    if (!TOOLS.some((t) => t.key === tool)) return false;
+    show(tool); return true;
+  };
+  if (dx && !dx.tool) setTimeout(() => showDomain(dx.menu), 400);
+  // windows the Dx Plan opened itself (one per tool) do not answer: they are not the main toolkit window
+  if (!window.BroadcastChannel || POCKET || /^toolkitTabWin/.test(window.name)) return;
+  const ch = new BroadcastChannel("tk-toolkit-tab"), id = Math.random().toString(36).slice(2);
+  const here = () => ch.postMessage({ t: "here", id });
+  ch.onmessage = (e) => {
+    const m = e.data || {};
+    if (m.t === "ping") here();
+    else if (m.t === "show" && m.to === id) ch.postMessage({ t: "done", req: m.req, ok: window.tkShowTool(String(m.tool || ""), String(m.domain || "")) });
+  };
+  window.addEventListener("pagehide", () => ch.postMessage({ t: "bye", id }));
+  window.addEventListener("pageshow", here);
+  here();
 }
 // ---- Companion window: a tool picked from a clinical menu opens beside the notebook, in one named window that is reused.
 const POPOUT_GROUPS = ["Heart & lung", "Kidney", "Neuro", "GI & endo", "Infection", "Onc & heme", "Safety"];
