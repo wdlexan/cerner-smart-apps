@@ -1,5 +1,23 @@
 [
   {
+    "id": "pearl-2026-12-31",
+    "date": "2026-12-31",
+    "pmid": "43258102",
+    "doi": "10.1056/NEJMoa2511031",
+    "status": "draft",
+    "category": "Pulmonology",
+    "headline": "Zidesamtinib in Previously Treated ROS1 Fusion-Positive Non-Small-Cell Lung Cancer",
+    "takeaway": "Zidesamtinib had antitumor activity in TKI-pretreated ROS1 fusion-positive NSCLC, including activity against central nervous system metastases and disease with a ROS1 G2032R mutation. Adverse events were mainly low-grade.",
+    "population": "In this registrational, international, phase 1-2 study, we evaluated zidesamtinib in patients with advanced ROS1 fusion-positive solid tumors",
+    "guardrails": [
+      "Applies only to patients who match the study population above; do not extend to children, pregnancy or other excluded groups without reading the full text.",
+      "Check the full text for the exclusion criteria and contraindications before acting, and do not apply it when the patient is excluded or the intervention is contraindicated.",
+      "A single trial is not a protocol change by itself; confirm against local guidelines and consult the relevant service."
+    ],
+    "source": "N Engl J Med (2026) • PMID: 43258102",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/43258102/"
+  },
+  {
     "id": "pearl-2026-12-28",
     "date": "2026-12-28",
     "pmid": "43245226",
