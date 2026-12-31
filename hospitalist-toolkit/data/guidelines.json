@@ -11,15 +11,15 @@
         "first_line": "Ceftriaxone 1 g IV q24h. Add doxycycline 100 mg PO BID or azithromycin 500 mg PO daily if atypical organisms are suspected",
         "allergy_alternatives": "Non-severe or remote penicillin rash: ceftriaxone is usually still appropriate. Severe beta-lactam allergy: levofloxacin 750 mg PO or IV daily",
         "duration": "5 days if clinically stable by day 3; 7 days if slow to respond",
-        "first_line_options": ["Ceftriaxone 1 g IV q24h for 5 days || Why: [Guideline/Consensus] No landmark trial attached to this line.", "Doxycycline 100 mg PO BID for 5 days, add if atypical organisms suspected || Why: [Guideline/Consensus] No landmark trial attached to this line.", "Azithromycin 500 mg PO daily for 3 days, add if atypical organisms suspected || Why: [Guideline/Consensus] No landmark trial attached to this line."],
-        "allergy_safe_options": ["Levofloxacin 750 mg PO or IV daily for 5 days, for severe beta-lactam allergy || Why: [Guideline/Consensus] No landmark trial attached to this line.", "Ceftriaxone 1 g IV q24h for 5 days, only if the penicillin reaction was non-severe or remote and there is no cephalosporin allergy || Why: [Guideline/Consensus] No landmark trial attached to this line."]
+        "first_line_options": ["Ceftriaxone 1 g IV q24h for 5 days || Why: CAP-START (NEJM 2015) — non-ICU CAP: beta-lactam alone noninferior to beta-lactam + macrolide or a fluoroquinolone for 90-day mortality (9.0% vs 11.1% vs 8.8%). Not severe/ICU CAP. Duration: stopping once stable after at least 5 days was safe in Uranga (JAMA Intern Med 2016). https://pubmed.ncbi.nlm.nih.gov/27455166/ https://pubmed.ncbi.nlm.nih.gov/25830421/", "Doxycycline 100 mg PO BID for 5 days, add if atypical organisms suspected || Why: Garin et al (JAMA Intern Med 2014) — moderate CAP: beta-lactam alone did not prove noninferior (not stable at day 7: 41.2% vs 33.6%; 30-day readmission 7.9% vs 3.1%), mainly with atypical pathogens or PSI IV; mortality no different. Tested a macrolide, not doxycycline. https://pubmed.ncbi.nlm.nih.gov/25286173/", "Azithromycin 500 mg PO daily for 3 days, add if atypical organisms suspected || Why: Garin et al (JAMA Intern Med 2014) — moderate CAP: beta-lactam alone did not prove noninferior (not stable at day 7: 41.2% vs 33.6%; 30-day readmission 7.9% vs 3.1%), mainly with atypical pathogens or PSI IV; mortality no different. Tested a macrolide, not doxycycline. https://pubmed.ncbi.nlm.nih.gov/25286173/"],
+        "allergy_safe_options": ["Levofloxacin 750 mg PO or IV daily for 5 days, for severe beta-lactam allergy || Why: [Guideline/Consensus] No landmark trial attached to this line.", "Ceftriaxone 1 g IV q24h for 5 days, only if the penicillin reaction was non-severe or remote and there is no cephalosporin allergy || Why: CAP-START (NEJM 2015) — non-ICU CAP: beta-lactam alone noninferior to beta-lactam + macrolide or a fluoroquinolone for 90-day mortality (9.0% vs 11.1% vs 8.8%). Not severe/ICU CAP. Duration: stopping once stable after at least 5 days was safe in Uranga (JAMA Intern Med 2016). https://pubmed.ncbi.nlm.nih.gov/27455166/ https://pubmed.ncbi.nlm.nih.gov/25830421/"]
       },
       {
         "label": "Severe or ICU",
         "first_line": "Ceftriaxone 2 g IV q24h plus azithromycin 500 mg IV daily. Add vancomycin if MRSA risk. Consider hydrocortisone 200 mg per day for severe CAP unless influenza or a contraindication",
         "allergy_alternatives": "Severe beta-lactam allergy: levofloxacin 750 mg IV daily plus vancomycin, and discuss with ID",
         "duration": "5 to 7 days; longer for S. aureus, Legionella, empyema or abscess",
-        "first_line_options": ["Ceftriaxone 2 g IV q24h for 5 to 7 days || Why: [Guideline/Consensus] No landmark trial attached to this line.", "Azithromycin 500 mg IV daily for 5 days || Why: [Guideline/Consensus] No landmark trial attached to this line.", "Vancomycin 25 mg/kg IV once then dosed by levels for 7 days, add if MRSA risk || Why: [Guideline/Consensus] No landmark trial attached to this line.", "Hydrocortisone 50 mg IV q6h for 4 to 8 days then taper, severe CAP without influenza or contraindication || Why: [Guideline/Consensus] No landmark trial attached to this line."],
+        "first_line_options": ["Ceftriaxone 2 g IV q24h for 5 to 7 days || Why: [Guideline/Consensus] No landmark trial attached to this line.", "Azithromycin 500 mg IV daily for 5 days || Why: Garin et al (JAMA Intern Med 2014) — moderately severe CAP: delayed stability without a macrolide in PSI IV or atypical infection; mortality no different. ICU-level CAP was not studied. https://pubmed.ncbi.nlm.nih.gov/25286173/", "Vancomycin 25 mg/kg IV once then dosed by levels for 7 days, add if MRSA risk || Why: [Guideline/Consensus] No landmark trial attached to this line.", "Hydrocortisone 50 mg IV q6h for 4 to 8 days then taper, severe CAP without influenza or contraindication || Why: CAPE COD (NEJM 2023) — severe CAP in ICU: hydrocortisone lowered 28-day death 6.2% vs 11.9% (ARR 5.6%, NNT 18) and reduced intubation and vasopressor starts. More insulin needed; monitor glucose. https://pubmed.ncbi.nlm.nih.gov/36942789/"],
         "allergy_safe_options": ["Levofloxacin 750 mg IV daily for 5 to 7 days, for severe beta-lactam allergy || Why: [Guideline/Consensus] No landmark trial attached to this line.", "Vancomycin 25 mg/kg IV once then dosed by levels for 5 to 7 days, with levofloxacin, and discuss with ID || Why: [Guideline/Consensus] No landmark trial attached to this line."]
       }
     ],
@@ -70,10 +70,10 @@
         "items": [
           "Piperacillin-tazobactam 4.5 g IV q6h || Why: [Guideline/Consensus] Antipseudomonal beta-lactam backbone for HAP/VAP.",
           "Cefepime 2 g IV q8h || Why: [Guideline/Consensus] Antipseudomonal alternative if non-severe beta-lactam allergy.",
-          "Meropenem 1 g IV q8h || Why: [Guideline/Consensus] Reserve for ESBL risk or septic shock.",
+          "Meropenem 1 g IV q8h || Why: MERINO (JAMA 2018) — E. coli/Klebsiella bacteraemia with ceftriaxone resistance: 30-day death 3.7% on meropenem vs 12.3% on piperacillin-tazobactam (NNH for pip-tazo about 12). Applies to ceftriaxone-resistant bloodstream isolates only. https://pubmed.ncbi.nlm.nih.gov/30208454/",
           "Vancomycin 20-25 mg/kg IV load || Why: [Guideline/Consensus] Add for septic shock, IV antibiotics in past 90d, or MRSA risk.",
           "Head-of-bed elevation 30-45 degrees || Why: [Guideline/Consensus] Reduce ventilator/aspiration burden.",
-          "Daily oral care with toothbrushing, without chlorhexidine || Why: [Guideline/Consensus] SHEA/IDSA/APIC 2022 advises against oral chlorhexidine for VAP prevention."
+          "Daily oral care with toothbrushing, without chlorhexidine || Why: Ehrenzeller meta-analysis (JAMA Intern Med 2024) — 15 trials: toothbrushing lowered HAP (RR 0.67) and ICU mortality (RR 0.81); benefit driven by ventilated patients, unproven in non-ventilated. https://pubmed.ncbi.nlm.nih.gov/38109100/"
         ]
       },
       {
@@ -111,15 +111,15 @@
         "first_line": "Salbutamol plus ipratropium q4h and PRN; prednisone 40 mg PO daily; amoxicillin 1 g PO TID or doxycycline 100 mg PO BID if sputum more purulent with more dyspnea or volume; O2 target SpO2 88 to 92%",
         "allergy_alternatives": "Penicillin allergy: doxycycline 100 mg PO BID, or trimethoprim-sulfamethoxazole 1 DS PO BID",
         "duration": "Prednisone 5 days with no taper; antibiotic 5 days",
-        "first_line_options": ["Salbutamol 2.5 mg nebulized q4h and PRN || Why: [Guideline/Consensus] No landmark trial attached to this line.", "Ipratropium 500 mcg nebulized q4h || Why: [Guideline/Consensus] No landmark trial attached to this line.", "Prednisone 40 mg PO daily for 5 days || Why: [Guideline/Consensus] No landmark trial attached to this line.", "Amoxicillin 1 g PO TID for 5 days, if sputum purulence with more dyspnea or volume || Why: [Guideline/Consensus] No landmark trial attached to this line.", "Doxycycline 100 mg PO BID for 5 days, if sputum purulence with more dyspnea or volume || Why: [Guideline/Consensus] No landmark trial attached to this line."],
-        "allergy_safe_options": ["Doxycycline 100 mg PO BID for 5 days, for penicillin allergy || Why: [Guideline/Consensus] No landmark trial attached to this line.", "Trimethoprim-sulfamethoxazole 1 DS tablet PO BID for 5 days, for penicillin allergy || Why: [Guideline/Consensus] No landmark trial attached to this line."]
+        "first_line_options": ["Salbutamol 2.5 mg nebulized q4h and PRN || Why: [Guideline/Consensus] No landmark trial attached to this line.", "Ipratropium 500 mcg nebulized q4h || Why: [Guideline/Consensus] No landmark trial attached to this line.", "Prednisone 40 mg PO daily for 5 days || Why: REDUCE (JAMA 2013) — COPD exacerbation: prednisone 40 mg for 5 days noninferior to 14 days (180-day re-exacerbation 37% vs 38%) with about half the steroid exposure. https://pubmed.ncbi.nlm.nih.gov/23695200/", "Amoxicillin 1 g PO TID for 5 days, if sputum purulence with more dyspnea or volume || Why: Anthonisen (Ann Intern Med 1987) — COPD exacerbations: antibiotics vs placebo, success 68% vs 55% (NNT about 8), deterioration 10% vs 19%. Tested older broad-spectrum agents. https://pubmed.ncbi.nlm.nih.gov/3492164/", "Doxycycline 100 mg PO BID for 5 days, if sputum purulence with more dyspnea or volume || Why: Anthonisen (Ann Intern Med 1987) — COPD exacerbations: antibiotics vs placebo, success 68% vs 55% (NNT about 8), deterioration 10% vs 19%. Tested older broad-spectrum agents. https://pubmed.ncbi.nlm.nih.gov/3492164/"],
+        "allergy_safe_options": ["Doxycycline 100 mg PO BID for 5 days, for penicillin allergy || Why: Anthonisen (Ann Intern Med 1987) — COPD exacerbations: antibiotics vs placebo, success 68% vs 55% (NNT about 8), deterioration 10% vs 19%. Tested older broad-spectrum agents. https://pubmed.ncbi.nlm.nih.gov/3492164/", "Trimethoprim-sulfamethoxazole 1 DS tablet PO BID for 5 days, for penicillin allergy || Why: Anthonisen (Ann Intern Med 1987) — COPD exacerbations: antibiotics vs placebo, success 68% vs 55% (NNT about 8), deterioration 10% vs 19%. Tested older broad-spectrum agents. https://pubmed.ncbi.nlm.nih.gov/3492164/"]
       },
       {
         "label": "Severe, acidemic or ICU",
         "first_line": "BiPAP if pH under 7.35 with pCO2 over 45; nebulized bronchodilators; prednisone 40 mg PO or methylprednisolone IV; ceftriaxone 1 g IV q24h",
         "allergy_alternatives": "Severe beta-lactam allergy: levofloxacin 750 mg IV or PO daily",
         "duration": "Steroid 5 days; antibiotic 5 to 7 days",
-        "first_line_options": ["BiPAP if pH under 7.35 with pCO2 over 45 || Why: [Guideline/Consensus] No landmark trial attached to this line.", "Prednisone 40 mg PO daily for 5 days || Why: [Guideline/Consensus] No landmark trial attached to this line.", "Ceftriaxone 1 g IV q24h for 5 to 7 days || Why: [Guideline/Consensus] No landmark trial attached to this line."],
+        "first_line_options": ["BiPAP if pH under 7.35 with pCO2 over 45 || Why: Plant et al (Lancet 2000) and Brochard (NEJM 1995) — acidotic COPD exacerbation. Ward NIV: treatment failure 15% vs 27%, hospital death 10% vs 20% (NNT 10). ICU: intubation 26% vs 74%, death 9% vs 29%. https://pubmed.ncbi.nlm.nih.gov/7651472/ https://pubmed.ncbi.nlm.nih.gov/10859037/", "Prednisone 40 mg PO daily for 5 days || Why: REDUCE (JAMA 2013) — COPD exacerbation: prednisone 40 mg for 5 days noninferior to 14 days (180-day re-exacerbation 37% vs 38%) with about half the steroid exposure. https://pubmed.ncbi.nlm.nih.gov/23695200/", "Ceftriaxone 1 g IV q24h for 5 to 7 days || Why: [Guideline/Consensus] No landmark trial attached to this line."],
         "allergy_safe_options": ["Levofloxacin 750 mg IV or PO daily for 5 to 7 days, for severe beta-lactam allergy || Why: [Guideline/Consensus] No landmark trial attached to this line."]
       }
     ],
@@ -142,7 +142,7 @@
         "first_line": "Ceftriaxone 1 g IV q24h, then oral step-down by culture",
         "allergy_alternatives": "Severe beta-lactam allergy: ciprofloxacin 500 mg PO BID, or gentamicin 5 mg/kg IV q24h with monitoring",
         "duration": "7 days if prompt response; 10 to 14 days if slow response, prostatitis or oral beta-lactam step-down",
-        "first_line_options": ["Ceftriaxone 1 g IV q24h then oral step-down by culture, total 7 days || Why: [Guideline/Consensus] No landmark trial attached to this line."],
+        "first_line_options": ["Ceftriaxone 1 g IV q24h then oral step-down by culture, total 7 days || Why: BALANCE (NEJM 2025) — bacteraemic patients (42% urinary source): 7 days noninferior to 14 for 90-day death (14.5% vs 16.1%). Excludes S. aureus and major immunocompromise. https://pubmed.ncbi.nlm.nih.gov/39565030/"],
         "allergy_safe_options": ["Ciprofloxacin 500 mg PO BID for 7 days, for severe beta-lactam allergy || Why: [Guideline/Consensus] No landmark trial attached to this line.", "Gentamicin 5 mg/kg IV q24h with level monitoring, for severe beta-lactam allergy || Why: [Guideline/Consensus] No landmark trial attached to this line."]
       },
       {
@@ -150,7 +150,7 @@
         "first_line": "Meropenem 1 g IV q8h, or ertapenem 1 g IV q24h if ESBL and hemodynamically stable",
         "allergy_alternatives": "Anaphylaxis to carbapenem: amikacin or ciprofloxacin guided by cultures, with ID advice",
         "duration": "7 to 14 days by source control and response",
-        "first_line_options": ["Meropenem 1 g IV q8h for 7 to 14 days || Why: [Guideline/Consensus] No landmark trial attached to this line.", "Ertapenem 1 g IV q24h for 7 to 14 days, if ESBL and hemodynamically stable || Why: [Guideline/Consensus] No landmark trial attached to this line."],
+        "first_line_options": ["Meropenem 1 g IV q8h for 7 to 14 days || Why: MERINO (JAMA 2018) — E. coli/Klebsiella bacteraemia with ceftriaxone resistance: 30-day death 3.7% on meropenem vs 12.3% on piperacillin-tazobactam (NNH for pip-tazo about 12). Applies to ceftriaxone-resistant bloodstream isolates only. https://pubmed.ncbi.nlm.nih.gov/30208454/", "Ertapenem 1 g IV q24h for 7 to 14 days, if ESBL and hemodynamically stable || Why: [Guideline/Consensus] No landmark trial attached to this line."],
         "allergy_safe_options": ["Amikacin 15 mg/kg IV q24h with level monitoring, guided by cultures and ID advice || Why: [Guideline/Consensus] No landmark trial attached to this line.", "Ciprofloxacin 400 mg IV q12h for 7 to 14 days, guided by cultures and ID advice || Why: [Guideline/Consensus] No landmark trial attached to this line."]
       }
     ],
@@ -240,14 +240,14 @@
         "first_line": "Furosemide IV at 1 to 2.5 times the home oral dose, or 40 mg IV if diuretic naive, q12h; fluid limit 1.5 to 2 L; continue GDMT if stable",
         "allergy_alternatives": "Sulfonamide antibiotic allergy does not usually preclude loop diuretics; ethacrynic acid if true loop intolerance",
         "duration": "IV diuresis until euvolemic, then oral dose for 24 h before discharge",
-        "first_line_options": ["Furosemide 40 mg IV q12h, or 1 to 2.5 times the home oral dose || Why: [Guideline/Consensus] No landmark trial attached to this line.", "Fluid restriction 1.5 to 2 L daily || Why: [Guideline/Consensus] No landmark trial attached to this line."]
+        "first_line_options": ["Furosemide 40 mg IV q12h, or 1 to 2.5 times the home oral dose || Why: DOSE (NEJM 2011) — acute decompensated HF: bolus and infusion equivalent; high dose (2.5 times oral) gave more diuresis with transient creatinine rise; no significant difference in the co-primary endpoints. https://pubmed.ncbi.nlm.nih.gov/21366472/", "Fluid restriction 1.5 to 2 L daily || Why: FRESH-UP (Nat Med 2025) — stable chronic HF outpatients: advice to restrict to 1.5 L/day did not improve health status vs liberal intake (KCCQ 72.2 vs 74.0, P=0.06). Inpatient congestion was not studied. https://pubmed.ncbi.nlm.nih.gov/40159556/"]
       },
       {
         "label": "Hypoxemic or hypoperfused",
         "first_line": "BiPAP for respiratory distress; IV nitroglycerin if hypertensive; CCU or ICU and inotrope if hypoperfused; hold or reduce beta-blocker",
         "allergy_alternatives": "No nitrates after recent PDE5 inhibitor or with severe aortic stenosis",
         "duration": "Until perfusion and oxygenation recover",
-        "first_line_options": ["BiPAP for respiratory distress || Why: [Guideline/Consensus] No landmark trial attached to this line.", "Nitroglycerin IV infusion if hypertensive || Why: [Guideline/Consensus] No landmark trial attached to this line.", "CCU or ICU referral and inotrope if hypoperfused || Why: [Guideline/Consensus] No landmark trial attached to this line.", "Hold or reduce beta-blocker || Why: [Guideline/Consensus] No landmark trial attached to this line."]
+        "first_line_options": ["BiPAP for respiratory distress || Why: 3CPO (NEJM 2008) — acute cardiogenic pulmonary oedema: NIV/CPAP relieved dyspnoea and acidosis faster than oxygen but did not change 7-day mortality (9.5% vs 9.8%). https://pubmed.ncbi.nlm.nih.gov/18614781/", "Nitroglycerin IV infusion if hypertensive || Why: [Guideline/Consensus] No landmark trial attached to this line.", "CCU or ICU referral and inotrope if hypoperfused || Why: [Guideline/Consensus] No landmark trial attached to this line.", "Hold or reduce beta-blocker || Why: B-CONVINCED (Eur Heart J 2009) — ADHF with LVEF <40% on a beta-blocker: continuing was noninferior to stopping at day 3 and more patients stayed on it at 3 months (90% vs 76%). Holding is for shock or hypoperfusion, outside this evidence. https://pubmed.ncbi.nlm.nih.gov/19717851/"]
       }
     ],
     "renal_notes": "Loop diuretics often need higher doses; review MRA, ACEi, ARB, ARNI and SGLT2 inhibitor thresholds and follow K and creatinine daily",
@@ -269,14 +269,14 @@
         "first_line": "Treat the trigger; metoprolol 25 mg PO BID and titrate, or diltiazem 30 mg PO QID if LVEF over 40%; anticoagulate by CHADS-65",
         "allergy_alternatives": "Beta-blocker or calcium-channel blocker not suitable: digoxin, or amiodarone with anticoagulation reviewed",
         "duration": "Rate target under 100 at rest; review anticoagulation at discharge",
-        "first_line_options": ["Metoprolol 25 mg PO BID and titrate || Why: [Guideline/Consensus] No landmark trial attached to this line.", "Diltiazem 30 mg PO QID, only if LVEF over 40% || Why: [Guideline/Consensus] No landmark trial attached to this line.", "Anticoagulation decision by CHADS-65 || Why: [Guideline/Consensus] No landmark trial attached to this line."]
+        "first_line_options": ["Metoprolol 25 mg PO BID and titrate || Why: RACE II (NEJM 2010) — permanent AF: lenient rate control (resting HR <110) noninferior to strict (3-year outcome 12.9% vs 14.9%). Not a trial of acute RVR or of one drug over another. https://pubmed.ncbi.nlm.nih.gov/20231232/", "Diltiazem 30 mg PO QID, only if LVEF over 40% || Why: RACE II (NEJM 2010) — permanent AF: lenient rate control (resting HR <110) noninferior to strict (3-year outcome 12.9% vs 14.9%). Not a trial of acute RVR or of one drug over another. https://pubmed.ncbi.nlm.nih.gov/20231232/", "Anticoagulation decision by CHADS-65 || Why: ARISTOTLE (NEJM 2011) — non-valvular AF with risk factors: apixaban vs warfarin, stroke/embolism 1.27 vs 1.60%/yr (HR 0.79), major bleeding HR 0.69, all-cause death HR 0.89. Decide with CHADS-65 (CCS). https://pubmed.ncbi.nlm.nih.gov/21870978/"]
       },
       {
         "label": "Unstable",
         "first_line": "Urgent synchronized cardioversion with sedation; anticoagulate as soon as safe",
         "allergy_alternatives": "Amiodarone IV if cardioversion not possible or unsuccessful",
         "duration": "Anticoagulation at least 4 weeks after cardioversion",
-        "first_line_options": ["Urgent synchronized cardioversion with sedation || Why: [Guideline/Consensus] No landmark trial attached to this line.", "Anticoagulate as soon as safe || Why: [Guideline/Consensus] No landmark trial attached to this line."]
+        "first_line_options": ["Urgent synchronized cardioversion with sedation || Why: [Guideline/Consensus] No landmark trial attached to this line.", "Anticoagulate as soon as safe || Why: ARISTOTLE (NEJM 2011) — non-valvular AF with risk factors: apixaban vs warfarin, stroke/embolism 1.27 vs 1.60%/yr (HR 0.79), major bleeding HR 0.69, all-cause death HR 0.89. Decide with CHADS-65 (CCS). https://pubmed.ncbi.nlm.nih.gov/21870978/"]
       }
     ],
     "renal_notes": "Dose DOAC by CrCl, age and weight; reduce digoxin dose and follow levels",
@@ -298,7 +298,7 @@
         "first_line": "Apixaban 10 mg PO BID for 7 days then 5 mg BID, or rivaroxaban 15 mg PO BID for 21 days then 20 mg daily",
         "allergy_alternatives": "DOAC not suitable: dalteparin 200 units/kg SC daily. History of HIT: fondaparinux and hematology advice",
         "duration": "At least 3 months; consider indefinite if unprovoked or active cancer",
-        "first_line_options": ["Apixaban 10 mg PO BID for 7 days then 5 mg PO BID for at least 3 months || Why: [Guideline/Consensus] No landmark trial attached to this line.", "Rivaroxaban 15 mg PO BID for 21 days then 20 mg PO daily for at least 3 months || Why: [Guideline/Consensus] No landmark trial attached to this line."]
+        "first_line_options": ["Apixaban 10 mg PO BID for 7 days then 5 mg PO BID for at least 3 months || Why: AMPLIFY (NEJM 2013) — acute VTE: apixaban noninferior to LMWH/warfarin (recurrence 2.3% vs 2.7%) with less major bleeding, 0.6% vs 1.8% (NNT about 83). Bedside: trial excluded CrCl under 25. https://pubmed.ncbi.nlm.nih.gov/23808982/", "Rivaroxaban 15 mg PO BID for 21 days then 20 mg PO daily for at least 3 months || Why: EINSTEIN-PE (NEJM 2012) — acute PE: rivaroxaban noninferior to LMWH/warfarin (recurrence 2.1% vs 1.8%) with less major bleeding, 1.1% vs 2.2% (NNT about 91). Bedside: avoid if CrCl under 30. https://pubmed.ncbi.nlm.nih.gov/22449293/"]
       },
       {
         "label": "Massive or high-risk PE",
@@ -327,14 +327,14 @@
         "first_line": "Isotonic fluid 500 mL boluses if hypovolemic and reassess; hold NSAIDs, ACEi, ARB, diuretics, SGLT2 inhibitor and metformin; relieve obstruction",
         "allergy_alternatives": "Not applicable",
         "duration": "Until creatinine returns toward baseline; restart held medicines in stages",
-        "first_line_options": ["Isotonic fluid 500 mL IV bolus if hypovolemic, then reassess || Why: [Guideline/Consensus] No landmark trial attached to this line.", "Hold NSAIDs, ACE inhibitor, ARB, diuretics, SGLT2 inhibitor and metformin || Why: [Guideline/Consensus] No landmark trial attached to this line.", "Relieve urinary obstruction || Why: [Guideline/Consensus] No landmark trial attached to this line."]
+        "first_line_options": ["Isotonic fluid 500 mL IV bolus if hypovolemic, then reassess || Why: SMART (NEJM 2018) — critically ill adults: balanced crystalloid vs saline lowered death/new RRT/persistent renal dysfunction 14.3% vs 15.4% (NNT about 91). ICU population. https://pubmed.ncbi.nlm.nih.gov/29485925/", "Hold NSAIDs, ACE inhibitor, ARB, diuretics, SGLT2 inhibitor and metformin || Why: [Guideline/Consensus] No landmark trial attached to this line.", "Relieve urinary obstruction || Why: [Guideline/Consensus] No landmark trial attached to this line."]
       },
       {
         "label": "Stage 3 or complications",
         "first_line": "Nephrology consult; manage hyperkalemia; urgent dialysis for refractory acidosis, hyperkalemia or overload, uremic complications or dialyzable toxin",
         "allergy_alternatives": "Not applicable",
         "duration": "Daily reassessment of dialysis need",
-        "first_line_options": ["Nephrology consult || Why: [Guideline/Consensus] No landmark trial attached to this line.", "Manage hyperkalemia || Why: [Guideline/Consensus] No landmark trial attached to this line.", "Urgent dialysis for refractory acidosis, hyperkalemia, overload or uremia || Why: [Guideline/Consensus] No landmark trial attached to this line."]
+        "first_line_options": ["Nephrology consult || Why: [Guideline/Consensus] No landmark trial attached to this line.", "Manage hyperkalemia || Why: [Guideline/Consensus] No landmark trial attached to this line.", "Urgent dialysis for refractory acidosis, hyperkalemia, overload or uremia || Why: STARRT-AKI (NEJM 2020) and AKIKI (NEJM 2016) — without an urgent indication, early dialysis did not lower mortality (43.9% vs 43.7%) and left more survivors dialysis-dependent (10.4% vs 6.0%). Start for refractory K, acidosis, overload or uraemia. https://pubmed.ncbi.nlm.nih.gov/27181456/ https://pubmed.ncbi.nlm.nih.gov/32668114/"]
       }
     ],
     "renal_notes": "eGFR is unreliable while creatinine is changing; review every renally cleared drug and dose",
@@ -381,10 +381,10 @@
         "title": "Empiric Therapy / Management",
         "note": "",
         "items": [
-          "Non-pharmacologic bundle (reorientation, glasses/hearing aids, sleep hygiene, early mobilization) || Why: [Guideline/Consensus] First-line prevention and treatment.",
+          "Non-pharmacologic bundle (reorientation, glasses/hearing aids, sleep hygiene, early mobilization) || Why: Inouye multicomponent trial (NEJM 1999) — medical inpatients 70+: delirium 9.9% vs 15.0% (NNT about 20), fewer delirium days. https://pubmed.ncbi.nlm.nih.gov/10053175/",
           "Deprescribe anticholinergics, benzodiazepines, Z-drugs, and excess opioids || Why: [Guideline/Consensus] Remove iatrogenic delirium triggers.",
-          "Haloperidol 0.5-1 mg PO/SC PRN || Why: [Guideline/Consensus] Reserve strictly for severe agitation posing safety/treatment risk.",
-          "Quetiapine 12.5-25 mg PO PRN || Why: [Guideline/Consensus] Alternative for agitation with Parkinsonism/Lewy body caution."
+          "Haloperidol 0.5-1 mg PO/SC PRN || Why: MIND-USA (NEJM 2018) — ICU delirium: haloperidol or ziprasidone did not improve delirium-free days vs placebo. Reserve for distress or danger; check QTc. Quetiapine was not tested. https://pubmed.ncbi.nlm.nih.gov/30346242/",
+          "Quetiapine 12.5-25 mg PO PRN || Why: MIND-USA (NEJM 2018) — ICU delirium: haloperidol or ziprasidone did not improve delirium-free days vs placebo. Reserve for distress or danger; check QTc. Quetiapine was not tested. https://pubmed.ncbi.nlm.nih.gov/30346242/"
         ]
       },
       {
@@ -451,11 +451,11 @@
         "title": "Empiric Therapy / Management",
         "note": "",
         "items": [
-          "Pantoprazole 80 mg IV bolus + 8 mg/h infusion || Why: [Guideline/Consensus] High-dose acid suppression for suspected non-variceal UGIB.",
-          "Pantoprazole 40 mg IV q12h || Why: [Guideline/Consensus] Intermittent IV PPI alternative post-endoscopy or lower-risk bleed.",
+          "Pantoprazole 80 mg IV bolus + 8 mg/h infusion || Why: Lau et al (NEJM 2000) — after endoscopic haemostasis of bleeding ulcer: high-dose PPI infusion (omeprazole) cut rebleeding 6.7% vs 22.5% (NNT about 6); deaths 4.2% vs 10% (not significant). https://pubmed.ncbi.nlm.nih.gov/10922420/",
+          "Pantoprazole 40 mg IV q12h || Why: Sachar meta-analysis (JAMA Intern Med 2014) — high-risk bleeding ulcer after endoscopy: intermittent PPI noninferior to bolus plus infusion (7-day rebleeding RR 0.72). https://pubmed.ncbi.nlm.nih.gov/25201154/",
           "Octreotide 50 mcg IV bolus + 50 mcg/h infusion || Why: [Guideline/Consensus] Splanchnic vasoconstriction for suspected variceal bleed.",
-          "Ceftriaxone 1 g IV q24h x 5-7d || Why: [Guideline/Consensus] Mandatory infection/SBP prophylaxis in cirrhotic GI bleed.",
-          "RBC transfusion if Hgb <70 g/L (<80 g/L if CAD/ACS) || Why: [Guideline/Consensus] Restrictive target improves survival and limits portal pressure spike.",
+          "Ceftriaxone 1 g IV q24h x 5-7d || Why: Fernandez et al (Gastroenterology 2006) — advanced cirrhosis with GI bleed: IV ceftriaxone vs oral norfloxacin, infections 11% vs 33% (NNT about 5); hospital mortality no different. Cirrhotic patients only. https://pubmed.ncbi.nlm.nih.gov/17030175/",
+          "RBC transfusion if Hgb <70 g/L (<80 g/L if CAD/ACS) || Why: Villanueva (NEJM 2013) — acute upper GI bleed: transfusing at Hb <70 vs <90 g/L improved 6-week survival 95% vs 91% (NNT about 25) and reduced rebleeding (10% vs 16%). Excluded massive bleeding and ACS. https://pubmed.ncbi.nlm.nih.gov/23281973/",
           "Reverse anticoagulation per protocol if life-threatening bleed || Why: [Guideline/Consensus] Achieve hemostasis."
         ]
       },
@@ -518,7 +518,7 @@
         "title": "Empiric Therapy / Management",
         "note": "",
         "items": [
-          "3% hypertonic saline 100 mL IV bolus (repeat up to 2x q10m PRN) || Why: [Guideline/Consensus] Reserved strictly for severe symptoms (seizure, coma, severe AMS).",
+          "3% hypertonic saline 100 mL IV bolus (repeat up to 2x q10m PRN) || Why: SALSA (JAMA Intern Med 2021) — symptomatic hyponatraemia: intermittent bolus vs continuous 3% saline, overcorrection 17% vs 24% (not significant), less need to re-lower Na (41% vs 57%, NNT 6). Recheck Na often. Bedside: keep the rise to about 8 mmol/L per 24 h if high risk of demyelination. https://pubmed.ncbi.nlm.nih.gov/33104189/",
           "Fluid restriction (e.g., 1-1.5 L/day) || Why: [Guideline/Consensus] First-line for euvolemic SIADH.",
           "Isotonic crystalloids IV || Why: [Guideline/Consensus] Restore volume in true hypovolemic hyponatremia.",
           "Urea PO || Why: [Guideline/Consensus] Adjunct for refractory SIADH per Nephrology.",
@@ -599,11 +599,11 @@
           "Ascitic fluid in bedside blood culture bottles before antibiotics || Why: [Guideline/Consensus] No landmark trial attached to this line.",
           "Cefotaxime 2 g IV q8h, for SBP when ascitic PMN >= 250 || Why: [Guideline/Consensus] No landmark trial attached to this line.",
           "Ceftriaxone 2 g IV q24h, alternative to cefotaxime for SBP when ascitic PMN >= 250 || Why: [Guideline/Consensus] No landmark trial attached to this line.",
-          "SBP: IV albumin 1.5 g/kg on day 1 and 1 g/kg on day 3, particularly with renal or significant liver dysfunction || Why: [Guideline/Consensus] No landmark trial attached to this line.",
+          "SBP: IV albumin 1.5 g/kg on day 1 and 1 g/kg on day 3, particularly with renal or significant liver dysfunction || Why: Sort et al (NEJM 1999) — SBP on cefotaxime: albumin cut renal impairment 10% vs 33% and hospital death 10% vs 29% (NNT about 5). Most benefit if Cr or bilirubin raised; watch for overload. https://pubmed.ncbi.nlm.nih.gov/10432325/",
           "Sodium restriction: under 2000 mg per day || Why: [Guideline/Consensus] No landmark trial attached to this line.",
           "Spironolactone 100 mg PO daily, keep the 100:40 ratio with furosemide; adjust for K, Na and creatinine || Why: [Guideline/Consensus] No landmark trial attached to this line.",
           "Furosemide 40 mg PO daily, keep the 100:40 ratio with spironolactone; hold for AKI, hyponatremia or hypokalemia || Why: [Guideline/Consensus] No landmark trial attached to this line.",
-          "IV albumin 6-8 g per litre removed for large-volume paracentesis over 5 L || Why: [Guideline/Consensus] No landmark trial attached to this line.",
+          "IV albumin 6-8 g per litre removed for large-volume paracentesis over 5 L || Why: Bernardi meta-analysis (Hepatology 2012) — large-volume paracentesis: albumin reduced morbidity and mortality compared with other volume expanders. https://pubmed.ncbi.nlm.nih.gov/22095893/",
           "Ciprofloxacin 500 mg PO daily, secondary SBP prophylaxis after an episode; TMP-SMX DS daily is an alternative || Why: [Guideline/Consensus] No landmark trial attached to this line."
         ],
         "tests": [
@@ -623,8 +623,8 @@
         "items": [
           "Grade by West Haven and check for asterixis || Why: [Guideline/Consensus] No landmark trial attached to this line.",
           "Look for precipitants: infection or SBP, GI bleed, constipation, dehydration or AKI, hypokalemia, sedatives || Why: [Guideline/Consensus] No landmark trial attached to this line.",
-          "Lactulose 15-30 mL PO or PR, titrate to 2-3 soft BMs per day; avoid diarrhea and hypovolemia || Why: [Guideline/Consensus] No landmark trial attached to this line.",
-          "Rifaximin 550 mg PO BID, for recurrent HE; BC PharmaCare Special Authority HLTH 5483 || Why: [Guideline/Consensus] No landmark trial attached to this line.",
+          "Lactulose 15-30 mL PO or PR, titrate to 2-3 soft BMs per day; avoid diarrhea and hypovolemia || Why: Sharma et al (Gastroenterology 2009) — after an HE episode: lactulose cut recurrence 20% vs 47% (NNT about 4), open-label. Secondary prevention, not acute treatment. https://pubmed.ncbi.nlm.nih.gov/19501587/",
+          "Rifaximin 550 mg PO BID, for recurrent HE; BC PharmaCare Special Authority HLTH 5483 || Why: Bass et al (NEJM 2010) — recurrent HE, over 90% on lactulose: rifaximin cut breakthrough HE 22.1% vs 45.9% (NNT about 4) and HE admissions 13.6% vs 22.6%. https://pubmed.ncbi.nlm.nih.gov/20335583/",
           "Advise no driving until cleared; avoid sedatives || Why: [Guideline/Consensus] No landmark trial attached to this line."
         ]
       },
@@ -635,13 +635,13 @@
         "note": "",
         "items": [
           "EGD screening or surveillance for varices || Why: [Guideline/Consensus] No landmark trial attached to this line.",
-          "Carvedilol 6.25 mg PO daily, NSBB prophylaxis, titrate to 25 mg per day; caution with hypotension or AKI in refractory ascites || Why: [Guideline/Consensus] No landmark trial attached to this line.",
+          "Carvedilol 6.25 mg PO daily, NSBB prophylaxis, titrate to 25 mg per day; caution with hypotension or AKI in refractory ascites || Why: PREDESCI (Lancet 2019) — compensated cirrhosis with significant portal hypertension: beta-blocker (propranolol or carvedilol) cut decompensation or death 16% vs 27% (NNT about 9), mostly less ascites. https://pubmed.ncbi.nlm.nih.gov/30910320/",
           "Acute variceal bleed: protect the airway, 2 large-bore IVs || Why: [Guideline/Consensus] No landmark trial attached to this line.",
-          "Acute variceal bleed: restrictive transfusion, Hg target 70-80 g/L || Why: [Guideline/Consensus] No landmark trial attached to this line.",
+          "Acute variceal bleed: restrictive transfusion, Hg target 70-80 g/L || Why: Villanueva (NEJM 2013) — acute upper GI bleed: transfusing at Hb <70 vs <90 g/L improved 6-week survival 95% vs 91% (NNT about 25) and reduced rebleeding (10% vs 16%). Excluded massive bleeding and ACS. https://pubmed.ncbi.nlm.nih.gov/23281973/",
           "Octreotide 50 mcg IV bolus then 50 mcg/h for 2 to 5 days || Why: [Guideline/Consensus] No landmark trial attached to this line.",
-          "Ceftriaxone 1 g IV q24h for up to 7 days, with variceal bleed || Why: [Guideline/Consensus] No landmark trial attached to this line.",
+          "Ceftriaxone 1 g IV q24h for up to 7 days, with variceal bleed || Why: Fernandez et al (Gastroenterology 2006) — advanced cirrhosis with GI bleed: IV ceftriaxone vs oral norfloxacin, infections 11% vs 33% (NNT about 5); hospital mortality no different. Cirrhotic patients only. https://pubmed.ncbi.nlm.nih.gov/17030175/",
           "Urgent endoscopy with band ligation within 12 hours || Why: [Guideline/Consensus] No landmark trial attached to this line.",
-          "Salvage TIPS if bleeding is refractory || Why: [Guideline/Consensus] No landmark trial attached to this line."
+          "Salvage TIPS if bleeding is refractory || Why: Early TIPS trial (NEJM 2010) — high-risk variceal bleed (selected Child-Pugh B/C): early pre-emptive TIPS vs drugs plus banding, 1-year survival 86% vs 61% (NNT 4). Refer early, not only as salvage. https://pubmed.ncbi.nlm.nih.gov/20573925/"
         ],
         "safe": [
           "Ciprofloxacin 400 mg IV q12h for up to 7 days, with variceal bleed and severe beta-lactam allergy || Why: [Guideline/Consensus] No landmark trial attached to this line."
@@ -657,7 +657,7 @@
           "Daily creatinine and sodium || Why: [Guideline/Consensus] No landmark trial attached to this line.",
           "Hold diuretics, nephrotoxins, NSBB, ACE inhibitor and ARB || Why: [Guideline/Consensus] No landmark trial attached to this line.",
           "HRS-AKI: IV albumin 1 g/kg per day, maximum 100 g per day, for 48 hours if not volume overloaded || Why: [Guideline/Consensus] No landmark trial attached to this line.",
-          "Midodrine and octreotide, or ICU vasopressors, if HRS-AKI persists || Why: [Guideline/Consensus] No landmark trial attached to this line.",
+          "Midodrine and octreotide, or ICU vasopressors, if HRS-AKI persists || Why: Cavallin et al (Hepatology 2015) — HRS: terlipressin plus albumin was significantly better than midodrine/octreotide plus albumin for renal recovery. https://pubmed.ncbi.nlm.nih.gov/25644760/",
           "Early hepatology and transplant referral || Why: [Guideline/Consensus] No landmark trial attached to this line."
         ],
         "tests": [
@@ -803,11 +803,11 @@
         "EEG || Why: [Guideline/Consensus] Rule out non-convulsive status epilepticus if prolonged altered LOC."
       ] },
       { "id": "s2", "type": "therapy", "title": "Empiric Therapy / Management", "note": "", "items": [
-        "Lorazepam 2-4 mg IV push (repeat once after 5 min PRN) || Why: [Guideline/Consensus] First-line acute seizure abortive agent.",
-        "Midazolam 10 mg IM || Why: [Guideline/Consensus] First-line alternative if no immediate IV access.",
-        "Levetiracetam 60 mg/kg (max 4500 mg) IV load || Why: [Guideline/Consensus] Preferred second-line maintenance/loading agent with minimal drug interactions.",
-        "Fosphenytoin 20 mg PE/kg IV load || Why: [Guideline/Consensus] Second-line alternative; requires cardiac monitoring.",
-        "Valproic acid 40 mg/kg IV load || Why: [Guideline/Consensus] Second-line alternative; avoid in pregnancy or severe liver disease.",
+        "Lorazepam 2-4 mg IV push (repeat once after 5 min PRN) || Why: VA Cooperative Study (NEJM 1998) — overt convulsive status: lorazepam succeeded in 65% vs phenytoin 44%. https://pubmed.ncbi.nlm.nih.gov/9738086/",
+        "Midazolam 10 mg IM || Why: RAMPART (NEJM 2012) — prehospital status: IM midazolam beat IV lorazepam (seizure free on arrival 73% vs 63%, NNT 10), intubation similar. https://pubmed.ncbi.nlm.nih.gov/22335736/",
+        "Levetiracetam 60 mg/kg (max 4500 mg) IV load || Why: ESETT (NEJM 2019) — benzodiazepine-refractory status: levetiracetam, fosphenytoin and valproate equally effective (cessation at 60 min 47%, 45%, 46%). Choose by comorbidity. https://pubmed.ncbi.nlm.nih.gov/31774955/",
+        "Fosphenytoin 20 mg PE/kg IV load || Why: ESETT (NEJM 2019) — benzodiazepine-refractory status: levetiracetam, fosphenytoin and valproate equally effective (cessation at 60 min 47%, 45%, 46%). Choose by comorbidity. https://pubmed.ncbi.nlm.nih.gov/31774955/",
+        "Valproic acid 40 mg/kg IV load || Why: ESETT (NEJM 2019) — benzodiazepine-refractory status: levetiracetam, fosphenytoin and valproate equally effective (cessation at 60 min 47%, 45%, 46%). Choose by comorbidity. https://pubmed.ncbi.nlm.nih.gov/31774955/",
         "Thiamine 100-500 mg IV before/with dextrose || Why: [Guideline/Consensus] Prevent Wernicke encephalopathy if AUD or malnutrition risk."
       ] },
       { "id": "s3", "type": "therapy", "title": "Monitoring & Consults", "note": "", "items": [
@@ -841,7 +841,7 @@
         "Ipratropium bromide MDI/nebulized q20m x3 || Why: [Guideline/Consensus] Adjunct anticholinergic for moderate-to-severe exacerbations.",
         "Prednisone 40-50 mg PO daily x 5-7d || Why: [Guideline/Consensus] First-line systemic corticosteroid to reduce airway inflammation.",
         "Methylprednisolone 40-60 mg IV q12-24h || Why: [Guideline/Consensus] Steroid alternative if NPO or severe distress.",
-        "Magnesium sulfate 2 g IV over 20 min || Why: [Guideline/Consensus] Adjunct bronchodilator for severe/refractory exacerbation.",
+        "Magnesium sulfate 2 g IV over 20 min || Why: 3Mg (Lancet Respir Med 2013) — severe acute asthma: IV magnesium did not significantly reduce admission or breathlessness vs placebo (admission OR 0.73, CI crosses 1). https://pubmed.ncbi.nlm.nih.gov/24429154/",
         "Supplemental O2 targeting SpO2 93-95% || Why: [Guideline/Consensus] Correct hypoxemia."
       ] },
       { "id": "s3", "type": "therapy", "title": "Monitoring & Consults", "note": "", "items": [
@@ -872,7 +872,7 @@
         "CBC, lytes, Cr, INR/PTT, troponin, ECG || Why: [Guideline/Consensus] Baseline surgical/neurogenic stunned myocardium screen."
       ] },
       { "id": "s2", "type": "therapy", "title": "Empiric Therapy / Management", "note": "", "items": [
-        "Nimodipine 60 mg PO/NG q4h x 21d || Why: [Guideline/Consensus] Proven to reduce delayed cerebral ischemia/vasospasm; hold/adjust if hypotensive.",
+        "Nimodipine 60 mg PO/NG q4h x 21d || Why: British Aneurysm Nimodipine Trial (BMJ 1989) — aneurysmal SAH: oral nimodipine cut cerebral infarction 22% vs 33% and poor outcome 20% vs 33% (NNT about 8). Watch for hypotension. https://pubmed.ncbi.nlm.nih.gov/2496789/",
         "Labetalol or nicardipine IV titration || Why: [Guideline/Consensus] Control SBP <160 mmHg prior to aneurysm securing.",
         "Levetiracetam PO/IV short-term prophylaxis || Why: [Guideline/Consensus] Optional seizure prophylaxis per Neurosurgery.",
         "Reverse anticoagulants emergently per protocol || Why: [Guideline/Consensus] Limit rebleeding risk.",
@@ -907,7 +907,7 @@
       { "id": "s2", "type": "therapy", "title": "Empiric Therapy / Management", "note": "", "items": [
         "Ibuprofen 600 mg PO TID (taper over 1-2 weeks) || Why: [Guideline/Consensus] First-line anti-inflammatory; avoid if post-MI or renal/GI contraindication.",
         "Aspirin 650-750 mg PO TID || Why: [Guideline/Consensus] Preferred first-line NSAID alternative in post-MI pericarditis.",
-        "Colchicine 0.5-0.6 mg PO daily-BID x 3 months || Why: [Guideline/Consensus] Reduces recurrence by half; adjust for weight/eGFR.",
+        "Colchicine 0.5-0.6 mg PO daily-BID x 3 months || Why: ICAP (NEJM 2013) — acute pericarditis: colchicine with anti-inflammatory cut incessant or recurrent disease 16.7% vs 37.5% (NNT 4). COPE agreed. Reduce or avoid in renal impairment. https://pubmed.ncbi.nlm.nih.gov/16186437/ https://pubmed.ncbi.nlm.nih.gov/23992557/",
         "Pantoprazole 40 mg PO daily || Why: [Guideline/Consensus] GI protection while on high-dose NSAIDs.",
         "Prednisone low-dose PO || Why: [Guideline/Consensus] Reserved for NSAID/colchicine failure or contraindication (higher recurrence risk)."
       ] },
@@ -938,11 +938,11 @@
         "Renal/bladder ultrasound || Why: [Guideline/Consensus] Radiation-sparing alternative in pregnancy or recurrent stone formers."
       ] },
       { "id": "s2", "type": "therapy", "title": "Empiric Therapy / Management", "note": "", "items": [
-        "Ketorolac 15-30 mg IV/IM q6h PRN || Why: [Guideline/Consensus] First-line rapid analgesia if eGFR safe and no GI bleed.",
-        "Naproxen 500 mg PO BID || Why: [Guideline/Consensus] Oral NSAID maintenance option.",
-        "Acetaminophen 1000 mg PO/IV q6h scheduled || Why: [Guideline/Consensus] Opioid-sparing baseline analgesia.",
+        "Ketorolac 15-30 mg IV/IM q6h PRN || Why: Pathan et al (Lancet 2016) — ED renal colic: IM diclofenac and IV acetaminophen did at least as well as IV morphine (50% pain reduction 68%, 66%, 61%). Tested diclofenac, not ketorolac or naproxen. https://pubmed.ncbi.nlm.nih.gov/26993881/",
+        "Naproxen 500 mg PO BID || Why: Pathan et al (Lancet 2016) — ED renal colic: IM diclofenac and IV acetaminophen did at least as well as IV morphine (50% pain reduction 68%, 66%, 61%). Tested diclofenac, not ketorolac or naproxen. https://pubmed.ncbi.nlm.nih.gov/26993881/",
+        "Acetaminophen 1000 mg PO/IV q6h scheduled || Why: Pathan et al (Lancet 2016) — ED renal colic: IM diclofenac and IV acetaminophen did at least as well as IV morphine (50% pain reduction 68%, 66%, 61%). Tested diclofenac, not ketorolac or naproxen. https://pubmed.ncbi.nlm.nih.gov/26993881/",
         "Hydromorphone IV/PO PRN || Why: [Guideline/Consensus] Breakthrough severe pain control.",
-        "Tamsulosin 0.4 mg PO daily || Why: [Guideline/Consensus] Medical expulsive therapy option for distal ureteral stones 5-10 mm.",
+        "Tamsulosin 0.4 mg PO daily || Why: SUSPEND (Lancet 2015) — ureteric colic: tamsulosin did not reduce need for intervention (81% vs 80% passed without). Possible benefit only for larger distal stones. https://pubmed.ncbi.nlm.nih.gov/25998582/",
         "Ceftriaxone 1-2 g IV q24h || Why: [Guideline/Consensus] Immediate empiric coverage if any sign of concurrent UTI/fever."
       ] },
       { "id": "s3", "type": "therapy", "title": "Monitoring & Consults", "note": "", "items": [
@@ -1005,8 +1005,8 @@
       ] },
       { "id": "s2", "type": "therapy", "title": "Empiric Therapy / Management", "note": "", "items": [
         "0.9% NaCl IV 200-300 mL/h initially (target urine output 100-150 mL/h) || Why: [Guideline/Consensus] First-line rapid calciuresis; adjust cautiously in CHF/CKD.",
-        "Zoledronic acid 4 mg IV over 15-30 min || Why: [Guideline/Consensus] Preferred potent bisphosphonate; renally adjust or avoid if CrCl <30-35 mL/min.",
-        "Pamidronate 60-90 mg IV over 2-4h || Why: [Guideline/Consensus] Bisphosphonate alternative if zoledronic acid unavailable or preferred locally.",
+        "Zoledronic acid 4 mg IV over 15-30 min || Why: Major et al pooled trials (J Clin Oncol 2001) — hypercalcaemia of malignancy: zoledronic acid 4 mg vs pamidronate 90 mg, complete response day 10 88% vs 70% (NNT about 5) and longer. Check renal function first. Bedside: avoid or reduce in significant renal impairment (CrCl under 30-35). https://pubmed.ncbi.nlm.nih.gov/11208851/",
+        "Pamidronate 60-90 mg IV over 2-4h || Why: Major et al pooled trials (J Clin Oncol 2001) — hypercalcaemia of malignancy: zoledronic acid 4 mg vs pamidronate 90 mg, complete response day 10 88% vs 70% (NNT about 5) and longer. Check renal function first. Bedside: avoid or reduce in significant renal impairment (CrCl under 30-35). https://pubmed.ncbi.nlm.nih.gov/11208851/",
         "Denosumab 120 mg SC || Why: [Guideline/Consensus] Preferred option if refractory hypercalcemia or severe CKD (monitor for severe hypocalcemia).",
         "Calcitonin 4 units/kg SC/IM q12h x 48h || Why: [Guideline/Consensus] Rapid-acting bridge for severe symptomatic hypercalcemia while awaiting bisphosphonates.",
         "Prednisone 40-60 mg PO daily || Why: [Guideline/Consensus] Specific adjunct for lymphoma or granulomatous/Vitamin D-mediated hypercalcemia."
@@ -1041,9 +1041,9 @@
         "Non-contrast head CT || Why: [Guideline/Consensus] Exclude ICH or stroke if focal deficits, fall, or non-response."
       ] },
       { "id": "s2", "type": "therapy", "title": "Empiric Therapy / Management", "note": "", "items": [
-        "Lactulose 20-30 g (30-45 mL) PO/NG q1-2h until BM, then titrate || Why: [Guideline/Consensus] First-line ammonia-lowering therapy targeting 2-3 soft BMs/day.",
-        "Lactulose retention enema 300 mL in 700 mL water PR q6-8h || Why: [Guideline/Consensus] Alternative route if unsafe swallow, ileus, or severe obtundation.",
-        "Rifaximin 550 mg PO BID || Why: [Guideline/Consensus] Add-on recurrence prevention; verify BC PharmaCare Special Authority.",
+        "Lactulose 20-30 g (30-45 mL) PO/NG q1-2h until BM, then titrate || Why: Sharma et al (Gastroenterology 2009) — after an HE episode: lactulose cut recurrence 20% vs 47% (NNT about 4), open-label. Secondary prevention, not acute treatment. https://pubmed.ncbi.nlm.nih.gov/19501587/",
+        "Lactulose retention enema 300 mL in 700 mL water PR q6-8h || Why: Sharma et al (Gastroenterology 2009) — after an HE episode: lactulose cut recurrence 20% vs 47% (NNT about 4), open-label. Secondary prevention, not acute treatment. https://pubmed.ncbi.nlm.nih.gov/19501587/",
+        "Rifaximin 550 mg PO BID || Why: Bass et al (NEJM 2010) — recurrent HE, over 90% on lactulose: rifaximin cut breakthrough HE 22.1% vs 45.9% (NNT about 4) and HE admissions 13.6% vs 22.6%. https://pubmed.ncbi.nlm.nih.gov/20335583/",
         "Thiamine 100-500 mg IV daily || Why: [Guideline/Consensus] Prevent Wernicke encephalopathy if alcohol-related or malnourished.",
         "Hold sedatives, opioids, and unnecessary diuretics/nephrotoxins || Why: [Guideline/Consensus] Remove precipitating toxins and protect renal perfusion."
       ] },
@@ -1078,7 +1078,7 @@
       { "id": "s2", "type": "therapy", "title": "Empiric Therapy / Management", "note": "", "items": [
         "Ceftriaxone 2 g IV q24h x 5d || Why: [Guideline/Consensus] First-line empiric SBP coverage per BC Bugs and Drugs.",
         "Cefotaxime 2 g IV q8h x 5d || Why: [Guideline/Consensus] Third-generation cephalosporin alternative if preferred locally.",
-        "Albumin 1.5 g/kg IV day 1, then 1.0 g/kg IV day 3 || Why: [Guideline/Consensus] Reduces HRS and mortality, especially with elevated Cr/bilirubin.",
+        "Albumin 1.5 g/kg IV day 1, then 1.0 g/kg IV day 3 || Why: Sort et al (NEJM 1999) — SBP on cefotaxime: albumin cut renal impairment 10% vs 33% and hospital death 10% vs 29% (NNT about 5). Most benefit if Cr or bilirubin raised; watch for overload. https://pubmed.ncbi.nlm.nih.gov/10432325/",
         "Hold beta-blockers and nephrotoxins if hypotensive or AKI || Why: [Guideline/Consensus] Preserve renal perfusion."
       ] },
       { "id": "s3", "type": "therapy", "title": "Monitoring & Consults", "note": "", "items": [
@@ -1116,7 +1116,7 @@
         "Vancomycin 20-25 mg/kg IV load then maintenance || Why: [Guideline/Consensus] Resistant S. pneumoniae coverage; target CNS levels per Pharmacy.",
         "Ampicillin 2 g IV q4h || Why: [Guideline/Consensus] Listeria coverage if age >50, pregnant, AUD, or immunocompromised.",
         "Acyclovir 10 mg/kg IV q8h || Why: [Guideline/Consensus] Suspected encephalitis; hydrate to prevent crystal AKI.",
-        "Dexamethasone 0.15 mg/kg (typically 10 mg) IV q6h x 4d || Why: [Guideline/Consensus] Give with/before first antibiotic for suspected pneumococcal meningitis."
+        "Dexamethasone 0.15 mg/kg (typically 10 mg) IV q6h x 4d || Why: de Gans (NEJM 2002) — adult bacterial meningitis: dexamethasone before or with first antibiotic, unfavourable outcome RR 0.59, death RR 0.48; most benefit in pneumococcus (26% vs 52%, NNT 4). https://pubmed.ncbi.nlm.nih.gov/12432041/"
       ] },
       { "id": "s3", "type": "therapy", "title": "Monitoring & Consults", "note": "", "items": [
         "q2-4h neuro checks, vitals, airway status, droplet isolation x 24h || Why: [Guideline/Consensus] Detect herniation/seizures and protect staff.",
@@ -1182,9 +1182,9 @@
         "Affected joint X-ray || Why: [Guideline/Consensus] Exclude fracture, CPPD, or osteomyelitis."
       ] },
       { "id": "s2", "type": "therapy", "title": "Empiric Therapy / Management", "note": "", "items": [
-        "Colchicine 1.2 mg PO once, then 0.6 mg PO 1h later || Why: [Guideline/Consensus] Acute gout option; adjust/avoid in CKD, hepatic disease, or CYP3A4 inhibitors.",
-        "Prednisone 30-40 mg PO daily x 5d || Why: [Guideline/Consensus] First-line flare option if renal/GI/NSAID limits apply.",
-        "Naproxen 500 mg PO BID || Why: [Guideline/Consensus] NSAID option if eGFR safe and no GI bleed/CHF.",
+        "Colchicine 1.2 mg PO once, then 0.6 mg PO 1h later || Why: AGREE (Arthritis Rheum 2010) — early gout flare: low-dose colchicine (1.2 then 0.6 mg) responders 38% vs 16% placebo, as good as high dose with far less diarrhoea. https://pubmed.ncbi.nlm.nih.gov/20131255/",
+        "Prednisone 30-40 mg PO daily x 5d || Why: Janssens et al (Lancet 2008) — gout flare: prednisolone 35 mg and naproxen 500 mg BID equivalent for pain over 4 days. https://pubmed.ncbi.nlm.nih.gov/18514729/",
+        "Naproxen 500 mg PO BID || Why: Janssens et al (Lancet 2008) — gout flare: prednisolone 35 mg and naproxen 500 mg BID equivalent for pain over 4 days. https://pubmed.ncbi.nlm.nih.gov/18514729/",
         "Intra-articular corticosteroid injection || Why: [Guideline/Consensus] Single-joint flare option once infection excluded.",
         "Vancomycin IV || Why: [Guideline/Consensus] Empiric MRSA coverage if septic arthritis suspected.",
         "Ceftriaxone IV || Why: [Guideline/Consensus] Empiric Gram-negative coverage if septic arthritis suspected."
@@ -1222,7 +1222,7 @@
         "Balanced crystalloids IV || Why: [Guideline/Consensus] Volume expansion if dehydrated or orthostatic.",
         "Hold offending antihypertensives, alpha-blockers, nitrates, or QT drugs || Why: [Guideline/Consensus] Remove iatrogenic triggers.",
         "Thigh-high compression stockings and salt/fluid plan || Why: [Guideline/Consensus] Orthostatic/vasovagal support.",
-        "Midodrine 2.5-5 mg PO TID || Why: [Guideline/Consensus] Refractory neurogenic orthostasis; avoid supine dosing before bed."
+        "Midodrine 2.5-5 mg PO TID || Why: POST 4 (Ann Intern Med 2021) — recurrent vasovagal syncope in young healthy adults: recurrence 42% vs 61% (NNT 5). Not studied in older or orthostatic inpatients. https://pubmed.ncbi.nlm.nih.gov/34339231/"
       ] },
       { "id": "s3", "type": "therapy", "title": "Monitoring & Consults", "note": "", "items": [
         "Continuous telemetry 24-48h if high-risk || Why: [Guideline/Consensus] Capture intermittent arrhythmias.",
@@ -1256,7 +1256,7 @@
         "Metronidazole 500 mg IV/PO q8h || Why: [Guideline/Consensus] Anaerobic coverage for empyema/aspiration.",
         "Piperacillin-tazobactam 4.5 g IV q6h || Why: [Guideline/Consensus] Alternative broader monotherapy for nosocomial/polymicrobial disease.",
         "Chest tube insertion (pigtail or surgical drain) || Why: [Guideline/Consensus] Mandatory for pus, positive Gram stain, pH <7.2, or large loculated effusion.",
-        "Intrapleural tPA + DNase || Why: [Guideline/Consensus] Fibrinolytics for loculated empyema failing simple drainage."
+        "Intrapleural tPA + DNase || Why: MIST2 (NEJM 2011) — pleural infection: tPA plus DNase improved drainage, cut surgical referral 4% vs 16% (NNT 8) and stay by 6.7 days. DNase or tPA alone did not work. https://pubmed.ncbi.nlm.nih.gov/21830966/"
       ] },
       { "id": "s3", "type": "therapy", "title": "Monitoring & Consults", "note": "", "items": [
         "Daily drain output, patency, vitals, repeat CXR || Why: [Guideline/Consensus] Verify re-expansion and resolution.",
@@ -1405,8 +1405,8 @@
         "title": "Empiric Therapy / Management",
         "note": "",
         "items": [
-          "Vancomycin 125 mg PO q6h x 10d || Why: [Guideline/Consensus] First-line oral therapy for non-severe/severe CDI; verify PharmaCare coverage.",
-          "Fidaxomicin 200 mg PO BID x 10d || Why: [Guideline/Consensus] Lower-recurrence option if Special Authority/formulary approved.",
+          "Vancomycin 125 mg PO q6h x 10d || Why: Louie et al (NEJM 2011) — C. difficile comparator arm: vancomycin 125 mg q6h for 10 days, cure 86-90%, recurrence about 25% (fidaxomicin 15%). https://pubmed.ncbi.nlm.nih.gov/21288078/",
+          "Fidaxomicin 200 mg PO BID x 10d || Why: Louie et al (NEJM 2011) — C. difficile: fidaxomicin cure noninferior to vancomycin, recurrence 15.4% vs 25.3% (NNT 10). https://pubmed.ncbi.nlm.nih.gov/21288078/",
           "Vancomycin 500 mg PO/NG q6h || Why: [Guideline/Consensus] Fulminant CDI dose.",
           "Metronidazole 500 mg IV q8h || Why: [Guideline/Consensus] Add to vancomycin in fulminant CDI.",
           "Vancomycin 500 mg PR q6h, in 100 mL saline || Why: [Guideline/Consensus] Add to oral vancomycin if fulminant CDI with ileus.",
@@ -1471,8 +1471,8 @@
         "title": "Empiric Therapy / Management",
         "note": "",
         "items": [
-          "Lactated Ringer's IV goal-directed resuscitation (avoid aggressive overload) || Why: [Guideline/Consensus] Preferred crystalloid to limit SIRS and AKI.",
-          "Early oral nutrition as tolerated (low-fat if biliary/hyperTG) || Why: [Guideline/Consensus] Preserves gut barrier and shortens stay.",
+          "Lactated Ringer's IV goal-directed resuscitation (avoid aggressive overload) || Why: WATERFALL (NEJM 2022) — acute pancreatitis: aggressive fluids caused more overload than moderate (20.5% vs 6.3%, NNH 7) without less severe disease. https://pubmed.ncbi.nlm.nih.gov/36103415/",
+          "Early oral nutrition as tolerated (low-fat if biliary/hyperTG) || Why: PYTHON (NEJM 2014) — predicted severe pancreatitis: early tube feeding was no better than oral diet at 72 h (infection or death 30% vs 27%); most on-demand patients ate. https://pubmed.ncbi.nlm.nih.gov/25409371/",
           "Acetaminophen 1000 mg PO/IV q6h scheduled || Why: [Guideline/Consensus] Baseline analgesia.",
           "Hydromorphone IV/SC PRN || Why: [Guideline/Consensus] Breakthrough pain control.",
           "Insulin IV infusion only if severe hyperTG (>11.3 mmol/L) with organ failure || Why: [Guideline/Consensus] Rapidly lower triglycerides.",
@@ -1602,8 +1602,8 @@
         "title": "Empiric Therapy / Management",
         "note": "",
         "items": [
-          "Lorazepam PO/IV symptom-triggered per CIWA-Ar || Why: [Guideline/Consensus] Preferred benzodiazepine in cirrhosis due to no active metabolites.",
-          "Diazepam PO/IV per protocol || Why: [Guideline/Consensus] Long-acting alternative if normal hepatic function.",
+          "Lorazepam PO/IV symptom-triggered per CIWA-Ar || Why: Saitz et al (JAMA 1994) — withdrawal: symptom-triggered dosing shortened treatment (9 h vs 68 h) and used less benzodiazepine with no more seizures or DTs. Excluded prior seizures. https://pubmed.ncbi.nlm.nih.gov/8046805/",
+          "Diazepam PO/IV per protocol || Why: Saitz et al (JAMA 1994) — withdrawal: symptom-triggered dosing shortened treatment (9 h vs 68 h) and used less benzodiazepine with no more seizures or DTs. Excluded prior seizures. https://pubmed.ncbi.nlm.nih.gov/8046805/",
           "Thiamine 100-500 mg IV/PO daily (before dextrose) || Why: [Guideline/Consensus] Prevent Wernicke-Korsakoff encephalopathy.",
           "Magnesium sulfate replacement || Why: [Guideline/Consensus] Correct deficiency and lower seizure threshold.",
           "Potassium replacement || Why: [Guideline/Consensus] Correct deficiency.",
@@ -1734,9 +1734,9 @@
         "note": "",
         "items": [
           "Acetaminophen 1000 mg PO/IV q6h scheduled || Why: [Guideline/Consensus] Opioid-sparing baseline analgesia.",
-          "Fascia iliaca or femoral nerve block || Why: [Guideline/Consensus] Regional analgesia reducing delirium and opioid load.",
+          "Fascia iliaca or femoral nerve block || Why: Cochrane review (2020) — hip fracture nerve block: less pain on movement, delirium RR 0.67 (NNT 12), chest infection RR 0.41 (NNT 7); mortality effect uncertain. https://pubmed.ncbi.nlm.nih.gov/33238043/",
           "Hydromorphone SC/PO PRN || Why: [Guideline/Consensus] Breakthrough pain control.",
-          "Enoxaparin 40 mg SC daily (or UFH if CrCl <30) || Why: [Guideline/Consensus] VTE prophylaxis; time with anesthesia/anticoagulation hold.",
+          "Enoxaparin 40 mg SC daily (or UFH if CrCl <30) || Why: MEDENOX (NEJM 1999) — acutely ill medical inpatients: enoxaparin 40 mg lowered VTE 5.5% vs 14.9% (NNT 11), no mortality difference. Disease-specific populations here were not the study group. Bedside: CrCl under 30, use UFH or reduce dose. https://pubmed.ncbi.nlm.nih.gov/10477777/",
           "Osteoporosis workup (Ca, Vit D, DEXA/bisphosphonate planning) || Why: [Guideline/Consensus] Secondary fracture prevention."
         ]
       },
@@ -1803,8 +1803,8 @@
         "title": "Empiric Therapy / Management",
         "note": "",
         "items": [
-          "IVIG 0.4 g/kg/day x 5d (check IgA deficiency first) || Why: [Guideline/Consensus] First-line immunomodulatory therapy.",
-          "Therapeutic plasma exchange (PLEX) || Why: [Guideline/Consensus] Equally effective alternative to IVIG.",
+          "IVIG 0.4 g/kg/day x 5d (check IgA deficiency first) || Why: PSGBS trial (Lancet 1997) — Guillain-Barre: plasma exchange and IVIG equally effective; giving both added no significant benefit. https://pubmed.ncbi.nlm.nih.gov/9014908/",
+          "Therapeutic plasma exchange (PLEX) || Why: PSGBS trial (Lancet 1997) — Guillain-Barre: plasma exchange and IVIG equally effective; giving both added no significant benefit. https://pubmed.ncbi.nlm.nih.gov/9014908/",
           "Enoxaparin VTE prophylaxis || Why: [Guideline/Consensus] Prevent PE.",
           "UFH VTE prophylaxis || Why: [Guideline/Consensus] Alternative to enoxaparin.",
           "Gabapentin for neuropathic pain || Why: [Guideline/Consensus] Treat dysesthesia.",
@@ -1872,7 +1872,7 @@
           "Spironolactone 100 mg PO daily || Why: [Guideline/Consensus] First-line for cirrhotic ascites; keep 100:40 ratio with furosemide.",
           "Furosemide 40 mg PO daily || Why: [Guideline/Consensus] Keep 100:40 ratio with spironolactone.",
           "Large-volume paracentesis || Why: [Guideline/Consensus] Relieve tense ascites.",
-          "Albumin 6-8 g IV per L removed if more than 5 L || Why: [Guideline/Consensus] Prevent paracentesis-induced circulatory dysfunction.",
+          "Albumin 6-8 g IV per L removed if more than 5 L || Why: Bernardi meta-analysis (Hepatology 2012) — large-volume paracentesis: albumin reduced morbidity and mortality compared with other volume expanders. https://pubmed.ncbi.nlm.nih.gov/22095893/",
           "Low-sodium diet (<2 g/day) || Why: [Guideline/Consensus] Limit sodium retention.",
           "Avoid NSAIDs and nephrotoxins || Why: [Guideline/Consensus] Prevent AKI."
         ]
@@ -2128,9 +2128,9 @@
         "title": "Empiric Therapy / Management",
         "note": "",
         "items": [
-          "Norepinephrine IV infusion || Why: [Guideline/Consensus] First-line vasopressor to maintain perfusion pressure.",
-          "Dobutamine IV infusion || Why: [Guideline/Consensus] Inotrope for low cardiac output once volume/BP stabilized.",
-          "Milrinone IV infusion || Why: [Guideline/Consensus] Inodilator alternative if chronic beta-blocker/RV failure and adequate BP.",
+          "Norepinephrine IV infusion || Why: SOAP II (NEJM 2010) — shock: norepinephrine vs dopamine, arrhythmias 12% vs 24%; in the cardiogenic subgroup dopamine had higher 28-day mortality. https://pubmed.ncbi.nlm.nih.gov/20200382/",
+          "Dobutamine IV infusion || Why: DOREMI (NEJM 2021) — cardiogenic shock: milrinone and dobutamine no different (composite 49% vs 54%, RR 0.90, P=0.47). https://pubmed.ncbi.nlm.nih.gov/34347952/",
+          "Milrinone IV infusion || Why: DOREMI (NEJM 2021) — cardiogenic shock: milrinone and dobutamine no different (composite 49% vs 54%, RR 0.90, P=0.47). https://pubmed.ncbi.nlm.nih.gov/34347952/",
           "Cautious fluid challenge (250-500 mL) only if preload-responsive || Why: [Guideline/Consensus] Avoid worsening pulmonary edema."
         ]
       },
@@ -2193,9 +2193,9 @@
         "title": "Empiric Therapy / Management",
         "note": "",
         "items": [
-          "BiPAP or CPAP || Why: [Guideline/Consensus] Rapidly reduce preload/afterload and work of breathing.",
+          "BiPAP or CPAP || Why: 3CPO (NEJM 2008) — acute cardiogenic pulmonary oedema: faster relief of dyspnoea and acidosis, no 7-day mortality difference (9.5% vs 9.8%). https://pubmed.ncbi.nlm.nih.gov/18614781/",
           "Nitroglycerin SL/IV infusion || Why: [Guideline/Consensus] Vasodilation for hypertensive flash pulmonary edema.",
-          "Furosemide 40-80 mg IV || Why: [Guideline/Consensus] Diuretic decongestant adjunct."
+          "Furosemide 40-80 mg IV || Why: DOSE (NEJM 2011) — acute decompensated HF: high-dose IV loop diuretic gave more diuresis, with transient renal worsening; bolus equal to infusion. Did not test the flash-oedema setting specifically. https://pubmed.ncbi.nlm.nih.gov/21366472/"
         ]
       },
       {
@@ -2318,8 +2318,8 @@
         "title": "Empiric Therapy / Management",
         "note": "",
         "items": [
-          "Apixaban PO || Why: [Guideline/Consensus] First-line DOAC; verify PharmaCare coverage.",
-          "Rivaroxaban PO || Why: [Guideline/Consensus] DOAC alternative.",
+          "Apixaban PO || Why: AMPLIFY (NEJM 2013) — acute VTE: apixaban noninferior to LMWH/warfarin (recurrence 2.3% vs 2.7%) with less major bleeding, 0.6% vs 1.8% (NNT about 83). Bedside: trial excluded CrCl under 25. https://pubmed.ncbi.nlm.nih.gov/23808982/",
+          "Rivaroxaban PO || Why: EINSTEIN-DVT (NEJM 2010) — acute DVT: rivaroxaban noninferior to enoxaparin/warfarin (recurrence 2.1% vs 3.0%); bleeding 8.1% in both arms. Bedside: avoid if CrCl under 30. https://pubmed.ncbi.nlm.nih.gov/21128814/",
           "Tinzaparin SC || Why: [Guideline/Consensus] LMWH option in cancer/pregnancy or bridging.",
           "Enoxaparin SC || Why: [Guideline/Consensus] LMWH alternative.",
           "Unfractionated heparin IV/SC || Why: [Guideline/Consensus] Severe CKD or procedural needs."
@@ -2619,9 +2619,9 @@
         "note": "",
         "items": [
           "High-quality CPR with 2 min cycles and defibrillation for VF or pulseless VT || Why: [Guideline/Consensus] Survival depends on both.",
-          "Epinephrine 1 mg IV q3-5 min, during arrest || Why: [Guideline/Consensus] Standard ACLS vasopressor.",
-          "Amiodarone 300 mg IV bolus, for refractory VF or pulseless VT, then 150 mg if needed || Why: [Guideline/Consensus] Antiarrhythmic.",
-          "Lidocaine 1-1.5 mg/kg IV, alternative to amiodarone || Why: [Guideline/Consensus] Antiarrhythmic.",
+          "Epinephrine 1 mg IV q3-5 min, during arrest || Why: PARAMEDIC2 (NEJM 2018) — out-of-hospital arrest: epinephrine raised 30-day survival 3.2% vs 2.4% (NNT about 125) without more good neurologic outcomes. https://pubmed.ncbi.nlm.nih.gov/30021076/",
+          "Amiodarone 300 mg IV bolus, for refractory VF or pulseless VT, then 150 mg if needed || Why: ALPS (NEJM 2016) — shock-refractory out-of-hospital VF/pVT: neither amiodarone nor lidocaine significantly improved survival over placebo (24.4% and 23.7% vs 21.0%); benefit seen in witnessed arrest. https://pubmed.ncbi.nlm.nih.gov/27043165/",
+          "Lidocaine 1-1.5 mg/kg IV, alternative to amiodarone || Why: ALPS (NEJM 2016) — shock-refractory out-of-hospital VF/pVT: neither amiodarone nor lidocaine significantly improved survival over placebo (24.4% and 23.7% vs 21.0%); benefit seen in witnessed arrest. https://pubmed.ncbi.nlm.nih.gov/27043165/",
           "Atropine 1 mg IV q3-5 min, for unstable bradycardia, max 3 mg || Why: [Guideline/Consensus] First-line for bradycardia.",
           "Adenosine 6 mg IV rapid push, for regular narrow complex tachycardia, then 12 mg || Why: [Guideline/Consensus] Terminates AVNRT.",
           "Synchronized cardioversion for unstable tachycardia with a pulse || Why: [Guideline/Consensus] Restore perfusion.",
@@ -2699,12 +2699,12 @@
         "note": "",
         "items": [
           "Acetylsalicylic acid 160 mg PO chewed once, then 81 mg daily || Why: [Guideline/Consensus] Antiplatelet therapy.",
-          "Ticagrelor 180 mg PO once, then 90 mg BID || Why: [Guideline/Consensus] Preferred P2Y12 inhibitor, time with cardiology.",
-          "Clopidogrel 300 mg PO once, then 75 mg daily, alternative if on anticoagulant or high bleeding risk || Why: [Guideline/Consensus] Alternative P2Y12 inhibitor.",
-          "Fondaparinux 2.5 mg SC daily || Why: [Guideline/Consensus] Anticoagulation with lower bleeding risk.",
+          "Ticagrelor 180 mg PO once, then 90 mg BID || Why: PLATO (NEJM 2009) — ACS: ticagrelor vs clopidogrel, CV death/MI/stroke 9.8% vs 11.7% (NNT about 53), all-cause death 4.5% vs 5.9%; more non-CABG major bleeding (4.5% vs 3.8%). Bedside: not with prior intracranial haemorrhage. https://pubmed.ncbi.nlm.nih.gov/19717846/",
+          "Clopidogrel 300 mg PO once, then 75 mg daily, alternative if on anticoagulant or high bleeding risk || Why: CURE (NEJM 2001) — NSTE-ACS on aspirin: adding clopidogrel, CV death/MI/stroke 9.3% vs 11.4% (NNT about 48); major bleeding 3.7% vs 2.7% (NNH 100). https://pubmed.ncbi.nlm.nih.gov/11519503/",
+          "Fondaparinux 2.5 mg SC daily || Why: OASIS-5 (NEJM 2006) — NSTE-ACS: fondaparinux noninferior to enoxaparin for ischaemic events with half the major bleeding (2.2% vs 4.1%, NNT about 53) and fewer deaths at 30 days. Needs extra UFH at PCI (catheter thrombosis). Bedside: avoid if CrCl under 30. https://pubmed.ncbi.nlm.nih.gov/16537663/",
           "Unfractionated heparin IV per ACS nomogram, alternative || Why: [Guideline/Consensus] For renal failure or early angiography.",
-          "Atorvastatin 80 mg PO daily || Why: [Guideline/Consensus] High-intensity statin.",
-          "Metoprolol 25 mg PO BID, if no heart failure, shock or block || Why: [Guideline/Consensus] Reduce ischemia.",
+          "Atorvastatin 80 mg PO daily || Why: PROVE-IT (NEJM 2004) — recent ACS: atorvastatin 80 mg vs pravastatin 40 mg, 2-year events 22.4% vs 26.3% (NNT about 26). https://pubmed.ncbi.nlm.nih.gov/15007110/",
+          "Metoprolol 25 mg PO BID, if no heart failure, shock or block || Why: REDUCE-AMI (NEJM 2024) — after MI with LVEF 50% or more: beta-blocker did not reduce death or MI (7.9% vs 8.3%). Indication is weaker if EF is preserved and there is no other reason. https://pubmed.ncbi.nlm.nih.gov/38587241/",
           "Nitroglycerin 0.4 mg SL q5 min PRN, avoid with PDE5 inhibitor or severe AS || Why: [Guideline/Consensus] Angina relief."
         ]
       },
@@ -2849,7 +2849,7 @@
         "title": "Empiric Therapy / Management",
         "note": "",
         "items": [
-          "GDMT review for new LVEF 40% or lower || Why: [Guideline/Consensus] Improve outcomes.",
+          "GDMT review for new LVEF 40% or lower || Why: STRONG-HF (Lancet 2022) — after acute HF admission, rapid GDMT up-titration lowered 180-day death or HF readmission 15.2% vs 23.3% (ARR 8.1%, NNT 12); more non-serious adverse events. Not limited to LVEF 40% or lower. https://pubmed.ncbi.nlm.nih.gov/36356631/",
           "Ischemic evaluation for new wall motion abnormality || Why: [Guideline/Consensus] Find treatable cause.",
           "Urgent pericardiocentesis assessment for effusion with tamponade signs || Why: [Guideline/Consensus] Time-critical."
         ]
@@ -3005,8 +3005,8 @@
           "Calcium gluconate 1 g IV, for hyperkalemia with ECG change || Why: [Guideline/Consensus] Cardiac membrane stabilization.",
           "Insulin regular 10 units IV with dextrose 25 g, for hyperkalemia || Why: [Guideline/Consensus] Shift K, monitor glucose.",
           "Salbutamol 10-20 mg nebulized, adjunct for hyperkalemia || Why: [Guideline/Consensus] Shift K.",
-          "Sodium zirconium cyclosilicate 10 g PO TID, confirm formulary || Why: [Guideline/Consensus] Remove K.",
-          "Patiromer 8.4 g PO daily, alternative || Why: [Guideline/Consensus] Slower K binder.",
+          "Sodium zirconium cyclosilicate 10 g PO TID, confirm formulary || Why: HARMONIZE (JAMA 2014) — outpatients with hyperkalaemia: 84% normokalaemic by 24 h; maintained vs placebo. Watch oedema at higher dose. Not a trial of emergency treatment. https://pubmed.ncbi.nlm.nih.gov/25402495/",
+          "Patiromer 8.4 g PO daily, alternative || Why: OPAL-HK (NEJM 2015) — CKD on RAAS blockade: K fell about 1.0 mmol/L in 4 weeks; recurrence 15% vs 60% on withdrawal. Constipation 11%. Slow onset, not for emergencies. https://pubmed.ncbi.nlm.nih.gov/25415805/",
           "Potassium chloride 40 mmol PO, for hypokalemia || Why: [Guideline/Consensus] Preferred repletion route.",
           "Potassium chloride 10 mmol IV per hour, if severe or unable to take PO || Why: [Guideline/Consensus] Monitored repletion.",
           "Magnesium sulfate 2 g IV, for hypomagnesemia || Why: [Guideline/Consensus] Needed to correct K and Ca.",
@@ -3077,7 +3077,7 @@
         "title": "Empiric Therapy / Management",
         "note": "",
         "items": [
-          "Isotonic fluid 500 mL IV bolus if hypovolemic, then reassess || Why: [Guideline/Consensus] Restore perfusion first.",
+          "Isotonic fluid 500 mL IV bolus if hypovolemic, then reassess || Why: SMART (NEJM 2018) — critically ill adults: balanced crystalloid vs saline lowered death/new RRT/persistent renal dysfunction 14.3% vs 15.4% (NNT about 91). ICU population. https://pubmed.ncbi.nlm.nih.gov/29485925/",
           "D5W IV at a calculated free water rate || Why: [Guideline/Consensus] Replace deficit, lower Na no faster than 10-12 mmol/L per 24 h if chronic.",
           "Free water via PO or NG tube || Why: [Guideline/Consensus] Preferred when gut usable.",
           "Desmopressin 1 mcg SC, for central DI with Endocrinology advice || Why: [Guideline/Consensus] Replace ADH.",
@@ -3155,10 +3155,10 @@
         "note": "",
         "items": [
           "Treat the underlying cause first || Why: [Guideline/Consensus] Definitive correction.",
-          "Sodium bicarbonate IV, for severe acidemia with AKI or bicarbonate-losing states || Why: [Guideline/Consensus] Selected benefit only.",
+          "Sodium bicarbonate IV, for severe acidemia with AKI or bicarbonate-losing states || Why: BICAR-ICU (Lancet 2018) — ICU patients with pH 7.20 or less: no overall difference in death or organ failure; in the AKI stage 2-3 subgroup day-28 survival 54% vs 37%. https://pubmed.ncbi.nlm.nih.gov/29910040/",
           "Sodium chloride 0.9% IV, for saline-responsive alkalosis with potassium repletion || Why: [Guideline/Consensus] Correct chloride deficit.",
-          "BiPAP if pH under 7.35 with pCO2 over 45 || Why: [Guideline/Consensus] Ventilatory failure.",
-          "Fomepizole 15 mg/kg IV, for suspected toxic alcohol with Poison Control advice || Why: [Guideline/Consensus] Block toxic metabolite."
+          "BiPAP if pH under 7.35 with pCO2 over 45 || Why: Plant et al (Lancet 2000) and Brochard (NEJM 1995) — acidotic COPD exacerbation. Ward NIV: treatment failure 15% vs 27%, hospital death 10% vs 20% (NNT 10). ICU: intubation 26% vs 74%, death 9% vs 29%. https://pubmed.ncbi.nlm.nih.gov/7651472/ https://pubmed.ncbi.nlm.nih.gov/10859037/",
+          "Fomepizole 15 mg/kg IV, for suspected toxic alcohol with Poison Control advice || Why: Brent et al (NEJM 2001) — methanol poisoning, small uncontrolled series: formic acid cleared and acidosis resolved; no surviving patient had lasting visual deficit. https://pubmed.ncbi.nlm.nih.gov/11172179/"
         ]
       },
       {
@@ -3382,7 +3382,7 @@
         "note": "",
         "items": [
           "Thiamine 200 mg IV TID, before glucose if at risk || Why: [Guideline/Consensus] Wernicke encephalopathy.",
-          "Dexamethasone 10 mg IV once, for suspected cord compression || Why: [Guideline/Consensus] Reduce edema while arranging surgery or radiation.",
+          "Dexamethasone 10 mg IV once, for suspected cord compression || Why: Sorensen et al (Eur J Cancer 1994) — metastatic cord compression with radiotherapy: dexamethasone, walking 81% vs 63% (NNT about 6). Trial used 96 mg IV bolus, far above the usual current dose; small study. https://pubmed.ncbi.nlm.nih.gov/8142159/",
           "Stop sedating and deliriogenic drugs || Why: [Guideline/Consensus] Reveal true exam."
         ]
       },
@@ -3531,11 +3531,11 @@
         "note": "",
         "items": [
           "Acetylsalicylic acid 81 mg PO daily, after hemorrhage excluded || Why: [Guideline/Consensus] Antiplatelet.",
-          "Clopidogrel 300 mg PO once, then 75 mg daily for 21 days with ASA, for minor stroke or high-risk TIA || Why: [Guideline/Consensus] Short dual therapy.",
-          "Apixaban 5 mg PO BID, instead of antiplatelet if AF, dose-reduce by criteria || Why: [Guideline/Consensus] Anticoagulation timed to infarct size.",
-          "Atorvastatin 80 mg PO daily || Why: [Guideline/Consensus] LDL target under 1.8.",
-          "Perindopril 4 mg PO daily, after acute phase || Why: [Guideline/Consensus] BP target under 130/80.",
-          "Intermittent pneumatic compression || Why: [Guideline/Consensus] VTE prevention."
+          "Clopidogrel 300 mg PO once, then 75 mg daily for 21 days with ASA, for minor stroke or high-risk TIA || Why: CHANCE (NEJM 2013) and POINT (NEJM 2018) — minor stroke or high-risk TIA: aspirin plus clopidogrel, stroke 8.2% vs 11.7% (CHANCE, NNT 29); POINT showed fewer ischaemic events but more major bleeding (0.9% vs 0.4%). Stop dual therapy at about 21 days. https://pubmed.ncbi.nlm.nih.gov/29766750/ https://pubmed.ncbi.nlm.nih.gov/23803136/",
+          "Apixaban 5 mg PO BID, instead of antiplatelet if AF, dose-reduce by criteria || Why: ARISTOTLE (NEJM 2011) — AF with stroke risk factors: apixaban beat warfarin for stroke/embolism (HR 0.79), major bleeding (HR 0.69) and death (HR 0.89). Dose-reduce if 2 of: age 80+, weight 60 kg or less, Cr 133 umol/L or more. https://pubmed.ncbi.nlm.nih.gov/21870978/",
+          "Atorvastatin 80 mg PO daily || Why: SPARCL (NEJM 2006) — recent stroke/TIA without coronary disease: atorvastatin 80 mg, stroke 11.2% vs 13.1% over 5 years (NNT about 45), with more haemorrhagic strokes; no mortality change. https://pubmed.ncbi.nlm.nih.gov/16899775/",
+          "Perindopril 4 mg PO daily, after acute phase || Why: PROGRESS (Lancet 2001) — prior stroke/TIA: perindopril-based therapy cut recurrent stroke 10% vs 14% (NNT 25), largely with indapamide added; perindopril alone had no clear effect. https://pubmed.ncbi.nlm.nih.gov/11589932/",
+          "Intermittent pneumatic compression || Why: CLOTS 3 (Lancet 2013) — immobile stroke patients: IPC lowered proximal DVT 8.5% vs 12.1% (NNT 28); check skin (breaks 3% vs 1%). https://pubmed.ncbi.nlm.nih.gov/23727163/"
         ]
       },
       {
@@ -3608,8 +3608,8 @@
         "title": "Empiric Therapy / Management",
         "note": "",
         "items": [
-          "Donepezil 5 mg PO daily, for Alzheimer type after ECG check, confirm PharmaCare coverage || Why: [Guideline/Consensus] Symptomatic benefit.",
-          "Memantine 5 mg PO daily, moderate to severe disease || Why: [Guideline/Consensus] Alternative or add-on.",
+          "Donepezil 5 mg PO daily, for Alzheimer type after ECG check, confirm PharmaCare coverage || Why: DOMINO-AD (NEJM 2012) — moderate-severe Alzheimer disease: continuing donepezil preserved cognition and function vs stopping (SMMSE +1.9). Surrogate scales; does not test starting in hospital. https://pubmed.ncbi.nlm.nih.gov/22397651/",
+          "Memantine 5 mg PO daily, moderate to severe disease || Why: Reisberg et al (NEJM 2003) — moderate-severe Alzheimer disease: memantine slowed clinical deterioration over 28 weeks; modest effect. https://pubmed.ncbi.nlm.nih.gov/12672860/",
           "Deprescribe anticholinergics and sedatives || Why: [Guideline/Consensus] Improve cognition.",
           "Non-drug approaches first for behaviour symptoms || Why: [Guideline/Consensus] Antipsychotics raise mortality."
         ]
@@ -3899,7 +3899,7 @@
         "title": "Empiric Therapy / Management",
         "note": "",
         "items": [
-          "N-acetylcysteine IV protocol || Why: [Guideline/Consensus] First-line for acetaminophen and considered in early non-acetaminophen failure.",
+          "N-acetylcysteine IV protocol || Why: Lee et al (Gastroenterology 2009) — non-acetaminophen acute liver failure: transplant-free survival 40% vs 27% (NNT about 8); benefit only in coma grade I-II (52% vs 30%). https://pubmed.ncbi.nlm.nih.gov/19524577/",
           "Dextrose IV infusion || Why: [Guideline/Consensus] Prevent hypoglycemia.",
           "Balanced crystalloid IV, cautious volume || Why: [Guideline/Consensus] Avoid overload.",
           "Avoid routine FFP unless active bleeding or procedure || Why: [Guideline/Consensus] Preserve INR trend."
@@ -3978,9 +3978,9 @@
         "items": [
           "Methylprednisolone 20 mg IV q8h || Why: [Guideline/Consensus] Acute severe colitis first-line.",
           "Hydrocortisone 100 mg IV q8h, alternative steroid || Why: [Guideline/Consensus] Equivalent option.",
-          "Enoxaparin 40 mg SC daily, even with rectal bleeding unless hemodynamically significant || Why: [Guideline/Consensus] High VTE risk.",
-          "Infliximab 5 mg/kg IV, day 3 rescue with GI, confirm PharmaCare Special Authority biosimilar || Why: [Guideline/Consensus] Steroid failure.",
-          "Cyclosporine 2 mg/kg/day IV, alternative rescue || Why: [Guideline/Consensus] GI directed.",
+          "Enoxaparin 40 mg SC daily, even with rectal bleeding unless hemodynamically significant || Why: MEDENOX (NEJM 1999) — acutely ill medical inpatients: enoxaparin 40 mg lowered VTE 5.5% vs 14.9% (NNT 11), no mortality difference. Disease-specific populations here were not the study group. Bedside: CrCl under 30, use UFH or reduce dose. https://pubmed.ncbi.nlm.nih.gov/10477777/",
+          "Infliximab 5 mg/kg IV, day 3 rescue with GI, confirm PharmaCare Special Authority biosimilar || Why: CONSTRUCT (Lancet Gastroenterol Hepatol 2016) — steroid-resistant acute severe UC: infliximab and ciclosporin no different (colectomy 41% vs 48%, P=0.22). https://pubmed.ncbi.nlm.nih.gov/27595142/",
+          "Cyclosporine 2 mg/kg/day IV, alternative rescue || Why: CONSTRUCT (Lancet Gastroenterol Hepatol 2016) — steroid-resistant acute severe UC: infliximab and ciclosporin no different (colectomy 41% vs 48%, P=0.22). https://pubmed.ncbi.nlm.nih.gov/27595142/",
           "Ciprofloxacin 400 mg IV q12h, only for sepsis or abscess || Why: [Guideline/Consensus] Targeted use.",
           "Metronidazole 500 mg IV q8h, anaerobic cover for abscess or perianal disease || Why: [Guideline/Consensus] Targeted use.",
           "Avoid opioids, NSAIDs, antimotility and anticholinergic drugs || Why: [Guideline/Consensus] Megacolon risk."
@@ -4055,9 +4055,9 @@
         "title": "Empiric Therapy / Management",
         "note": "",
         "items": [
-          "Insulin glargine 0.2 units/kg SC daily, reduce if frail or renal impairment || Why: [Guideline/Consensus] Basal coverage, never omit in type 1.",
-          "Insulin lispro SC with meals per order set || Why: [Guideline/Consensus] Nutritional dose.",
-          "Correction scale insulin in addition to basal, not alone || Why: [Guideline/Consensus] Sliding scale alone performs poorly.",
+          "Insulin glargine 0.2 units/kg SC daily, reduce if frail or renal impairment || Why: RABBIT 2 (Diabetes Care 2007) — non-ICU type 2 diabetes: basal-bolus vs sliding scale alone, glucose target reached 66% vs 38% without more hypoglycaemia. Surrogate outcome, no mortality data. https://pubmed.ncbi.nlm.nih.gov/17513708/",
+          "Insulin lispro SC with meals per order set || Why: RABBIT 2 (Diabetes Care 2007) — non-ICU type 2 diabetes: basal-bolus vs sliding scale alone, glucose target reached 66% vs 38% without more hypoglycaemia. Surrogate outcome, no mortality data. https://pubmed.ncbi.nlm.nih.gov/17513708/",
+          "Correction scale insulin in addition to basal, not alone || Why: RABBIT 2 (Diabetes Care 2007) — non-ICU type 2 diabetes: basal-bolus vs sliding scale alone, glucose target reached 66% vs 38% without more hypoglycaemia. Surrogate outcome, no mortality data. https://pubmed.ncbi.nlm.nih.gov/17513708/",
           "Dextrose 50% 25 g IV, for hypoglycemia when NPO || Why: [Guideline/Consensus] Rescue.",
           "Glucagon 1 mg IM, for hypoglycemia without IV || Why: [Guideline/Consensus] Rescue.",
           "Hold metformin if AKI, contrast or instability || Why: [Guideline/Consensus] Lactic acidosis.",
@@ -4205,7 +4205,7 @@
           "Narrow to susceptibility results per Bugs and Drugs || Why: [Guideline/Consensus] Less resistance and C. difficile.",
           "Switch IV to PO when stable and absorbing || Why: [Guideline/Consensus] Remove lines sooner.",
           "Stop antibiotics if infection is excluded || Why: [Guideline/Consensus] Avoid harm.",
-          "Direct oral amoxicillin challenge, if low-risk allergy history per protocol || Why: [Guideline/Consensus] De-label."
+          "Direct oral amoxicillin challenge, if low-risk allergy history per protocol || Why: PALACE (JAMA Intern Med 2023) — low-risk penicillin history (PEN-FAST under 3): direct oral challenge noninferior to skin testing first (reaction 0.5% in each arm). https://pubmed.ncbi.nlm.nih.gov/37459086/"
         ]
       },
       {
@@ -4275,7 +4275,7 @@
           "Piperacillin-tazobactam 3.375 g IV q6h, broad empiric cover for unclear or abdominal source || Why: [Guideline/Consensus] Gram negative and anaerobes.",
           "Ceftriaxone 2 g IV q24h, community source without Pseudomonas risk || Why: [Guideline/Consensus] Narrower option.",
           "Vancomycin 25 mg/kg IV load, if MRSA risk, then by levels || Why: [Guideline/Consensus] MRSA cover.",
-          "Meropenem 1 g IV q8h, if ESBL colonization and unstable || Why: [Guideline/Consensus] Reserve agent.",
+          "Meropenem 1 g IV q8h, if ESBL colonization and unstable || Why: MERINO (JAMA 2018) — E. coli/Klebsiella bacteraemia with ceftriaxone resistance: 30-day death 3.7% on meropenem vs 12.3% on piperacillin-tazobactam (NNH for pip-tazo about 12). Applies to ceftriaxone-resistant bloodstream isolates only. https://pubmed.ncbi.nlm.nih.gov/30208454/",
           "Source control such as drainage or line removal || Why: [Guideline/Consensus] Antibiotics alone may fail."
         ]
       },
@@ -4487,14 +4487,14 @@
         "title": "Empiric Therapy / Management",
         "note": "",
         "items": [
-          "Dexamethasone 6 mg PO daily up to 10 days, only if needing oxygen || Why: [Guideline/Consensus] Mortality benefit.",
-          "Dexamethasone 6 mg IV daily up to 10 days, only if unable to take PO || Why: [Guideline/Consensus] IV alternative.",
-          "Remdesivir 200 mg IV once, then 100 mg daily, per BC COVID Therapeutics criteria || Why: [Guideline/Consensus] Antiviral.",
-          "Baricitinib 4 mg PO daily, for rising oxygen need on steroid || Why: [Guideline/Consensus] Immunomodulator, renal dose.",
-          "Tocilizumab 8 mg/kg IV once, alternative immunomodulator || Why: [Guideline/Consensus] Max 800 mg.",
-          "Nirmatrelvir-ritonavir, high-risk without oxygen need, check interactions || Why: [Guideline/Consensus] Outpatient-type antiviral.",
-          "Enoxaparin 40 mg SC daily, prophylaxis || Why: [Guideline/Consensus] VTE prevention.",
-          "Therapeutic LMWH, selected moderate illness with low bleeding risk per BC algorithm || Why: [Guideline/Consensus] Not for critical illness."
+          "Dexamethasone 6 mg PO daily up to 10 days, only if needing oxygen || Why: RECOVERY dexamethasone (NEJM 2021) — on oxygen: 28-day death 23.3% vs 26.2% (NNT about 34); ventilated 29.3% vs 41.4%; not on oxygen no benefit and possible harm (17.8% vs 14.0%). https://pubmed.ncbi.nlm.nih.gov/32678530/",
+          "Dexamethasone 6 mg IV daily up to 10 days, only if unable to take PO || Why: RECOVERY dexamethasone (NEJM 2021) — on oxygen: 28-day death 23.3% vs 26.2% (NNT about 34); ventilated 29.3% vs 41.4%; not on oxygen no benefit and possible harm (17.8% vs 14.0%). https://pubmed.ncbi.nlm.nih.gov/32678530/",
+          "Remdesivir 200 mg IV once, then 100 mg daily, per BC COVID Therapeutics criteria || Why: ACTT-1 (NEJM 2020) — hospitalised with lower tract disease: faster recovery (10 vs 15 days); 29-day death 11.4% vs 15.2% (HR 0.73, not significant). https://pubmed.ncbi.nlm.nih.gov/32445440/",
+          "Baricitinib 4 mg PO daily, for rising oxygen need on steroid || Why: COV-BARRIER (Lancet Respir Med 2021) — hospitalised, mostly on steroid: primary progression outcome not significant; 28-day death 8% vs 13% (NNT 20). https://pubmed.ncbi.nlm.nih.gov/34480861/",
+          "Tocilizumab 8 mg/kg IV once, alternative immunomodulator || Why: RECOVERY tocilizumab (Lancet 2021) — hypoxia with CRP 75 mg/L or more: 28-day death 31% vs 35% (NNT about 25). https://pubmed.ncbi.nlm.nih.gov/33933206/",
+          "Nirmatrelvir-ritonavir, high-risk without oxygen need, check interactions || Why: EPIC-HR (NEJM 2022) — unvaccinated high-risk outpatients treated early: admission or death 0.8% vs 7.0%. Check interactions; renal dose. https://pubmed.ncbi.nlm.nih.gov/35172054/",
+          "Enoxaparin 40 mg SC daily, prophylaxis || Why: MEDENOX (NEJM 1999) — acutely ill medical inpatients: enoxaparin 40 mg lowered VTE 5.5% vs 14.9% (NNT 11), no mortality difference. Disease-specific populations here were not the study group. Bedside: CrCl under 30, use UFH or reduce dose. https://pubmed.ncbi.nlm.nih.gov/10477777/",
+          "Therapeutic LMWH, selected moderate illness with low bleeding risk per BC algorithm || Why: ATTACC/REMAP-CAP/ACTIV-4a (NEJM 2021) — non-ICU moderate COVID: therapeutic heparin improved survival without organ support (about 4% absolute); major bleeding 1.9% vs 0.9%. https://pubmed.ncbi.nlm.nih.gov/34351721/"
         ]
       },
       {
@@ -4791,10 +4791,10 @@
         "title": "Empiric Therapy / Management",
         "note": "",
         "items": [
-          "Dexamethasone 16 mg PO daily, for cord compression or brain edema || Why: [Guideline/Consensus] Preserve function.",
-          "Dexamethasone 16 mg IV daily, if unable to take PO || Why: [Guideline/Consensus] IV alternative.",
+          "Dexamethasone 16 mg PO daily, for cord compression or brain edema || Why: Sorensen et al (Eur J Cancer 1994) — metastatic cord compression: dexamethasone with radiotherapy, walking 81% vs 63%. Trial dose was 96 mg, so 16 mg daily rests on consensus. https://pubmed.ncbi.nlm.nih.gov/8142159/",
+          "Dexamethasone 16 mg IV daily, if unable to take PO || Why: Sorensen et al (Eur J Cancer 1994) — metastatic cord compression: dexamethasone with radiotherapy, walking 81% vs 63%. Trial dose was 96 mg, so 16 mg daily rests on consensus. https://pubmed.ncbi.nlm.nih.gov/8142159/",
           "Allopurinol 300 mg PO daily, if tumour lysis risk, renal dose || Why: [Guideline/Consensus] Prevent lysis injury.",
-          "Enoxaparin 40 mg SC daily, unless bleeding risk || Why: [Guideline/Consensus] Cancer VTE risk.",
+          "Enoxaparin 40 mg SC daily, unless bleeding risk || Why: MEDENOX (NEJM 1999) — acutely ill medical inpatients: enoxaparin 40 mg lowered VTE 5.5% vs 14.9% (NNT 11), no mortality difference. Disease-specific populations here were not the study group. Bedside: CrCl under 30, use UFH or reduce dose. https://pubmed.ncbi.nlm.nih.gov/10477777/",
           "Hydromorphone 1 mg PO q4h PRN || Why: [Guideline/Consensus] Pain.",
           "Sennosides 17.2 mg PO daily || Why: [Guideline/Consensus] Opioid constipation."
         ]
@@ -5016,7 +5016,7 @@
           "NPO and NG decompression for high-grade obstruction || Why: [Guideline/Consensus] Relief.",
           "Dexamethasone 8 mg SC daily, trial 5 days || Why: [Guideline/Consensus] May resolve obstruction.",
           "Dexamethasone 8 mg IV daily, trial 5 days, alternative route || Why: [Guideline/Consensus] May resolve obstruction.",
-          "Octreotide 100 mcg SC TID || Why: [Guideline/Consensus] Reduce secretions.",
+          "Octreotide 100 mcg SC TID || Why: Currow et al (J Pain Symptom Manage 2015) — malignant bowel obstruction: octreotide did not increase vomiting-free days at 72 h; fewer vomiting episodes on secondary analysis but more colic treatment. https://pubmed.ncbi.nlm.nih.gov/25462210/",
           "Hyoscine butylbromide 20 mg SC q6h PRN || Why: [Guideline/Consensus] Colic.",
           "Haloperidol 0.5-1 mg SC PRN || Why: [Guideline/Consensus] Nausea.",
           "Hydromorphone 0.5 mg SC q3h PRN || Why: [Guideline/Consensus] Pain."
@@ -5090,7 +5090,7 @@
         "title": "Empiric Therapy / Management",
         "note": "",
         "items": [
-          "Transfuse if Hb under 70, or under 80 with cardiac disease || Why: [Guideline/Consensus] Restrictive strategy.",
+          "Transfuse if Hb under 70, or under 80 with cardiac disease || Why: TRICC (NEJM 1999) and MINT (NEJM 2023) — ICU: restrictive 70 g/L threshold as safe as liberal (30-day death 18.7% vs 23.3%, P=0.11). In MI with anaemia, MINT non-significantly favoured a liberal threshold of 100 g/L (death/MI 14.5% liberal vs 16.9% restrictive). https://pubmed.ncbi.nlm.nih.gov/37952133/ https://pubmed.ncbi.nlm.nih.gov/9971864/",
           "One red cell unit then reassess Hb and symptoms || Why: [Guideline/Consensus] Choosing Wisely.",
           "Furosemide 20 mg IV with unit, if overload risk || Why: [Guideline/Consensus] Prevent TACO.",
           "Iron derisomaltose 1000 mg IV once, for iron deficiency, confirm coverage || Why: [Guideline/Consensus] Replace iron.",
@@ -5166,9 +5166,9 @@
         "title": "Empiric Therapy / Management",
         "note": "",
         "items": [
-          "Urgent therapeutic plasma exchange, for suspected TTP || Why: [Guideline/Consensus] Do not wait for ADAMTS13.",
+          "Urgent therapeutic plasma exchange, for suspected TTP || Why: Canadian Apheresis Study (NEJM 1991) — TTP: plasma exchange vs infusion, 6-month deaths 11 vs 19 of 51 each (NNT about 6). https://pubmed.ncbi.nlm.nih.gov/2062330/",
           "Methylprednisolone 1 mg/kg IV daily, for suspected TTP or autoimmune hemolysis || Why: [Guideline/Consensus] Immunosuppression.",
-          "Caplacizumab, TTP with Hematology, confirm BC access || Why: [Guideline/Consensus] Faster platelet recovery.",
+          "Caplacizumab, TTP with Hematology, confirm BC access || Why: HERCULES (NEJM 2019) — acquired TTP with plasma exchange and immunosuppression: composite TTP death/recurrence/major thrombosis 12% vs 49% (NNT 3); mucocutaneous bleeding 65% vs 48%. https://pubmed.ncbi.nlm.nih.gov/30625070/",
           "Folic acid 1 mg PO daily, in hemolysis || Why: [Guideline/Consensus] Marrow support.",
           "Avoid platelet transfusion in TTP unless life-threatening bleeding || Why: [Guideline/Consensus] Thrombosis risk."
         ]
