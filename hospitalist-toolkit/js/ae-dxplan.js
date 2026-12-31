@@ -4,7 +4,7 @@
 (function (root) {
   "use strict";
   var KEY = "toolkit_ae_to_dxplan", TYPE = "ae-to-dxplan", GUIDE = "autoimmune-encephalitis", WIN = "aeToolWin";
-  var TERM = "Autoimmune Encephalitis", FEATURES = "width=1240,height=880,noopener=false";
+  var TERM = "Autoimmune Encephalitis", FEATURES = "width=1240,height=880";
   var MATCH = /(?:auto-?immune|limbic)(?:\s+limbic)?\s+encephal|anti[\s-]?nmda|nmda(?:r|[\s-]receptor)?\s+encephal/i;
   var CRITERIA = { possible: "Possible autoimmune encephalitis", limbic: "Definite autoimmune limbic encephalitis", nmdar: "Probable anti-NMDAR encephalitis" };
   var ORDER = ["possible", "limbic", "nmdar"];   // the order criteria() returns them in the tool

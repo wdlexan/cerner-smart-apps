@@ -26,6 +26,7 @@
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (typeof document === "undefined" || root.__htReturn) return;
   var inFrame = false; try { inFrame = root !== root.parent; } catch (e) { inFrame = true; }
+  if (/[?&]source=dxplan(?:&|$)/.test(location.search)) return;   // opened from Dx Plan: no pill or Esc shortcut that closes the window
   if (pageIsNotebook(location.pathname) || /\/hospitalist-toolkit\/(?:index|launch[^\/]*|setup)\.html$/.test(location.pathname)) return;   // the notebook itself and the shell pages
   root.__htReturn = true;
   var cur = function () { return mode({ inFrame: inFrame, opener: root.opener, referrer: document.referrer, origin: location.origin, historyLength: history.length }); };

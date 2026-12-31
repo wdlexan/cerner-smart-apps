@@ -16,7 +16,8 @@
   }
 
   /* ---------- open ---------- */
-  function open() {
+  function open(e) {
+    if (e) { e.preventDefault(); e.stopPropagation(); }   // nothing else on the page reacts to this button
     var id = pid(), url = AE.url("../ae/index.html");
     // same patient and still open: just focus, so ticks made in the tool are kept. Another patient: reload it blank.
     if (win && !win.closed && openedFor === id) { try { win.focus(); return; } catch (e) {} }
