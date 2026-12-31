@@ -1,4 +1,4 @@
-/* Incidental Findings follow-up modal, shared by the Incidental Findings tab and the Rounding notebook (window.IncidentalUI; needs js/incidental-findings.js; saved pictures: js/finding-images.js).
+/* Incidental Findings follow-up modal, shared by the Incidental Findings tab and the Rounding notebook (window.IncidentalUI; needs js/incidental-findings.js; saved pictures: js/image-attachments.js).
    IncidentalUI.open({ finding, sel, onApply(finding, sel) -> true when saved })   finding omitted = start on the category list. */
 (function () {
   "use strict";
@@ -17,7 +17,7 @@
     "#incBox .inccats{display:flex;flex-wrap:wrap;gap:6px}#incBox .incfoot{display:flex;gap:8px;margin-top:8px;align-items:center;flex-wrap:wrap}";
   var st = null;
   function styles() { if (!document.getElementById("incCss")) { var s = document.createElement("style"); s.id = "incCss"; s.textContent = CSS; document.head.appendChild(s); } }
-  var FIA = function () { return window.FindingImageAttachments; };
+  var FIA = function () { return window.ImageAttachments; };
   function close() { var o = document.getElementById("incOv"); if (o) o.remove(); st = null; document.removeEventListener("keydown", onKey); window.removeEventListener("paste", onPaste, true); if (FIA()) FIA().closeLightbox(); }
   /* window capture: a picture pasted into the open modal must not also reach the notebook tab underneath */
   function onPaste(e) {
@@ -46,7 +46,7 @@
         '<div data-fia></div><div class="incwarn" id="incWarn" role="status"></div><div class="incfoot"><button type="button" class="incb incpri" data-a="apply">Apply to Problem</button><button type="button" class="incb" data-a="close">Cancel</button><span style="font-size:12px;opacity:.7">Decision support only. Verify against the current guideline.</span></div>';
     }
     box.innerHTML = h;
-    var host = box.querySelector("[data-fia]"); if (host && FIA()) FIA().mount(host, f.type);
+    var host = box.querySelector("[data-fia]"); if (host && FIA()) FIA().mount(host, "finding:" + f.type, { open: true });
   }
   function ticked() { return [].map.call(document.querySelectorAll("#incBox input[type=checkbox]:checked"), function (x) { return x.value; }); }
   function onClick(e) {

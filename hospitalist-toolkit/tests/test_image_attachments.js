@@ -1,8 +1,8 @@
-// node tests/test_finding_images.js  (no IndexedDB in Node, so this exercises the localStorage fallback)
+// node tests/test_image_attachments.js  (no IndexedDB in Node, so this exercises the localStorage fallback)
 const assert = require("assert");
 const mem = {};
 globalThis.localStorage = { getItem: (k) => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); } };
-const FIA = require("../js/finding-images.js");
+const FIA = require("../js/image-attachments.js");
 
 assert.deepStrictEqual(FIA.fit(2000, 1000), { w: 1000, h: 500 });
 assert.deepStrictEqual(FIA.fit(400, 300), { w: 400, h: 300 });   // never enlarged
@@ -29,5 +29,12 @@ assert.deepStrictEqual(FIA.pastedImages({}), []);
 
   await FIA.store.remove("a");
   assert.deepStrictEqual((await FIA.store.list("renal")).map((x) => x.id), ["b"]);
-  console.log("finding images: all tests passed");
+  // each owner keeps its own gallery; pictures saved before owner keys still show under finding:<category>
+  await FIA.store.put(rec("d", "finding:renal", 5));
+  await FIA.store.put(rec("e", "dx:chf", 6));
+  await FIA.store.put(rec("f", "dx:cap", 7));
+  assert.deepStrictEqual((await FIA.store.list("finding:renal")).map((x) => x.id), ["b", "d"]);
+  assert.deepStrictEqual((await FIA.store.list("dx:chf")).map((x) => x.id), ["e"]);
+  assert.deepStrictEqual((await FIA.store.list("dx:cap")).map((x) => x.id), ["f"]);
+  console.log("image attachments: all tests passed");
 })().catch((e) => { console.error(e); process.exit(1); });
