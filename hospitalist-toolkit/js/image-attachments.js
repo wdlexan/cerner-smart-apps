@@ -1,8 +1,10 @@
-/* Reference pictures for the Incidental Findings modal (window.FindingImageAttachments; used by js/incidental-ui.js).
-   One gallery per finding category (the card key: pancreas, renal, lung, ...), shared by every patient, so de-identified images only.
-   Stored as compressed data URLs in IndexedDB "tk-incidental-images"; when IndexedDB is unavailable, in a size-capped localStorage key
-   so pictures cannot use up the space the Rounding notebook needs.
-   mount(el, categoryKey) draws the section; el.fia.add(files) adds picked or pasted files. */
+/* Shared image attachments (window.ImageAttachments): one gallery per owner key, used by the Incidental Findings modal
+   ("finding:<category>", js/incidental-ui.js) and every Dx Plan card ("dx:<planId>", tools/dxplan/app.js).
+   Galleries are shared by every patient, so de-identified images only.
+   Stored as compressed data URLs in IndexedDB "tk-incidental-images" (store "images", keyPath "id", index "cat" = owner key);
+   when IndexedDB is unavailable, in a size-capped localStorage key so pictures cannot use up the space the Rounding notebook needs.
+   Pictures saved before owner keys had cat = the finding category alone; they are still listed under "finding:<category>".
+   mount(el, ownerKey, { open }) draws the section; el.fia.add(files) adds picked or pasted files. */
 (function (root) {
   "use strict";
 
@@ -38,12 +40,15 @@
     if (growing && s.length > LS_MAX) { var full = new Error("full"); full.name = "QuotaExceededError"; throw full; }
     root.localStorage.setItem(LS_KEY, s);
   }
+  function owners(owner) { var old = /^finding:(.+)$/.exec(owner); return old ? [owner, old[1]] : [owner]; }
   function byAge(a, b) { return a.at - b.at || (a.id < b.id ? -1 : 1); }
   var store = {
-    list: function (cat) {
+    list: function (owner) {
+      var keys = owners(owner);
       return openDb().then(function (db) {
-        if (!db) return lsRead().filter(function (x) { return x.cat === cat; }).sort(byAge);
-        return tx(db, "readonly", function (s) { return s.index("cat").getAll(cat); }).then(function (r) { return r.sort(byAge); });
+        if (!db) return lsRead().filter(function (x) { return keys.indexOf(x.cat) >= 0; }).sort(byAge);
+        return Promise.all(keys.map(function (k) { return tx(db, "readonly", function (s) { return s.index("cat").getAll(k); }); }))
+          .then(function (r) { return [].concat.apply([], r).sort(byAge); });
       });
     },
     put: function (rec) {
@@ -84,14 +89,16 @@
   }
 
   /* ---------- UI ---------- */
-  var CSS = "#incBox .fia-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}" +
-    "#incBox .fia-note{font-size:12px;opacity:.65}" +
-    "#incBox .fia-grid{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:8px}#incBox .fia-grid:empty{display:none}" +
-    "#incBox .fia-item{width:120px;position:relative}" +
-    "#incBox .fia-thumb{display:block;width:120px;height:90px;padding:0;border:1px solid var(--line,#dde3ea);border-radius:6px;background:#fff;cursor:zoom-in;overflow:hidden}" +
-    "#incBox .fia-thumb img{width:100%;height:100%;object-fit:contain;display:block}" +
-    "#incBox .fia-del{position:absolute;top:-7px;right:-7px;width:22px;height:22px;padding:0;line-height:20px;border:1px solid var(--line,#dde3ea);border-radius:50%;background:var(--card,#fff);color:inherit;cursor:pointer}" +
-    "#incBox .fia-cap{width:100%;box-sizing:border-box;margin-top:4px;padding:2px 5px;font:inherit;font-size:12px;border:1px solid var(--line,#dde3ea);border-radius:5px;background:transparent;color:inherit}" +
+  var CSS = ".fia{margin:6px 0}details.fia{border:1px solid var(--line,#dde3ea);border-radius:8px;padding:0 10px}.fia>summary{cursor:pointer;font-weight:600;padding:6px 0}" +
+    ".fia .fia-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}.fia .fia-note{font-size:12px;opacity:.65}" +
+    ".fia .fia-add{border:1px solid var(--line,#dde3ea);background:var(--card,#fff);color:inherit;border-radius:6px;padding:5px 11px;cursor:pointer;font-size:13px}" +
+    ".fia .fia-warn{color:#b45309;font-size:12.5px;margin:0 0 6px}.fia .fia-warn:empty{display:none}" +
+    ".fia .fia-grid{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:8px}.fia .fia-grid:empty{display:none}" +
+    ".fia .fia-item{width:120px;position:relative}" +
+    ".fia .fia-thumb{display:block;width:120px;height:90px;padding:0;border:1px solid var(--line,#dde3ea);border-radius:6px;background:#fff;cursor:zoom-in;overflow:hidden}" +
+    ".fia .fia-thumb img{width:100%;height:100%;object-fit:contain;display:block}" +
+    ".fia .fia-del{position:absolute;top:-7px;right:-7px;width:22px;height:22px;padding:0;line-height:20px;border:1px solid var(--line,#dde3ea);border-radius:50%;background:var(--card,#fff);color:inherit;cursor:pointer}" +
+    ".fia .fia-cap{width:100%;box-sizing:border-box;margin-top:4px;padding:2px 5px;font:inherit;font-size:12px;border:1px solid var(--line,#dde3ea);border-radius:5px;background:transparent;color:inherit}" +
     "#fiaLight{position:fixed;inset:0;z-index:2100;background:rgba(0,0,0,.85);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:20px;cursor:zoom-out;color:#fff;font-size:14px}" +
     "#fiaLight img{max-width:100%;max-height:calc(100% - 30px);background:#fff;cursor:default}";
   var seq = 0;
@@ -111,11 +118,18 @@
     document.body.appendChild(o); root.addEventListener("keydown", lightKey, true); o.focus();
   }
 
-  function mount(host, cat) {
+  var queue = Promise.resolve();   // shared, so a redraw in the middle of an add cannot start a second writer
+  var openBy = {};                 // section open / closed per owner, kept across redraws
+  function refreshAll(owner) {
+    return Promise.all([].map.call(document.querySelectorAll("[data-fia-owner]"), function (h) { return h.getAttribute("data-fia-owner") === owner && h.fia ? h.fia.refresh() : null; }));
+  }
+
+  function mount(host, owner, opts) {
     styles();
-    var box = el("details"), sum = el("summary", "", "Attached Images"), row = el("div", "fia-row"), btn = el("button", "incb", "+ Add Image"),
-      pick = el("input"), note = el("span", "fia-note", "De-identified images only (no patient identifiers)."), grid = el("div", "fia-grid"), warn = el("div", "incwarn");
-    box.open = true; btn.type = "button"; pick.type = "file"; pick.accept = "image/*"; pick.multiple = true; pick.hidden = true; warn.setAttribute("role", "status");
+    var box = el("details"), sum = el("summary", "", "Attached Images"), row = el("div", "fia-row"), btn = el("button", "fia-add", "+ Add Image"),
+      pick = el("input"), note = el("span", "fia-note", "De-identified images only (no patient identifiers)."), grid = el("div", "fia-grid"), warn = el("div", "fia-warn");
+    box.className = "fia"; box.open = owner in openBy ? openBy[owner] : !!(opts && opts.open); box.ontoggle = function () { openBy[owner] = box.open; };
+    host.setAttribute("data-fia-owner", owner); btn.type = "button"; pick.type = "file"; pick.accept = "image/*"; pick.multiple = true; pick.hidden = true; warn.setAttribute("role", "status");
     row.appendChild(btn); row.appendChild(pick); row.appendChild(note); row.appendChild(el("span", "fia-note", "Ctrl+V pastes a picture."));
     box.appendChild(sum); box.appendChild(row); box.appendChild(grid); box.appendChild(warn); host.textContent = ""; host.appendChild(box);
     btn.onclick = function () { pick.click(); };
@@ -130,18 +144,17 @@
       cap.oninput = function () { rec.caption = cap.value; img.alt = cap.value || "Attached image"; store.put(rec).catch(function (e) { warn.textContent = why(e); }); };
       del.onclick = function () {
         if (!root.confirm("Delete this attached image?")) return;
-        store.remove(rec.id).then(refresh, function () { warn.textContent = "Could not delete the image."; });
+        store.remove(rec.id).then(function () { return refreshAll(owner); }, function () { warn.textContent = "Could not delete the image."; });
       };
       item.appendChild(open); item.appendChild(del); item.appendChild(cap);
       return item;
     }
     function refresh() {
-      return store.list(cat).then(function (list) {
+      return store.list(owner).then(function (list) {
         sum.textContent = "Attached Images (" + list.length + ")";
         grid.textContent = ""; list.forEach(function (rec) { grid.appendChild(thumb(rec)); });
       }, function () { warn.textContent = "Could not read the saved images."; });
     }
-    var queue = Promise.resolve();
     /* one file at a time, so two large pictures cannot both slip under the fallback size cap */
     function add(files) {
       box.open = true; warn.textContent = "";
@@ -151,15 +164,15 @@
           if (!/^image\//.test(file.type)) { problems.push("Unsupported file type. Choose an image."); return; }
           return compress(file).then(function (data) {
             var at = Date.now();
-            return store.put({ id: cat + "-" + at.toString(36) + "-" + (seq++) + "-" + Math.random().toString(36).slice(2, 7), cat: cat, data: data, caption: "", at: at })
+            return store.put({ id: owner + "-" + at.toString(36) + "-" + (seq++) + "-" + Math.random().toString(36).slice(2, 7), cat: owner, data: data, caption: "", at: at })
               .catch(function (e) { problems.push(why(e)); });
           }, function () { problems.push("This image format cannot be read. Try PNG or JPEG."); });
         });
       });
-      queue = queue.then(refresh).then(function () { if (problems.length) warn.textContent = problems[0]; });
+      queue = queue.then(function () { return refreshAll(owner); }).then(function () { if (problems.length) warn.textContent = problems[0]; });
       return queue;
     }
-    host.fia = { add: add };
+    host.fia = { add: add, refresh: refresh };
     refresh();
   }
 
@@ -170,6 +183,6 @@
   }
 
   var api = { mount: mount, pastedImages: pastedImages, closeLightbox: closeLightbox, store: store, fit: fit, why: why };
-  root.FindingImageAttachments = api;
+  root.ImageAttachments = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);
