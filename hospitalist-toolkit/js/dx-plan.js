@@ -286,19 +286,19 @@
     return problemsOf(p).some(function (x) { return segments(x.plan, hs).some(function (s) { return s.trim() === r.line; }); });
   }
   function ownEntry(e, g, key, field) { return !!e && e.source === "dx-plan" && e.guidelineId === g.id && e.dxKey === key && norm(e[field]) === e.dxText; }
-  function ownTest(p, g, key) { return ((p && p.pending) || []).filter(function (e) { return ownEntry(e, g, key, "test"); })[0]; }
   function ownTask(p, g, key) { return ((p && p.tasks) || []).filter(function (e) { return ownEntry(e, g, key, "text"); })[0]; }   // ticks saved before plan routing
   var fresh = function (e) { return (!e.status || e.status === "Pending") && !e.result; };
 
   /* "own": ticked here and removable; "listed": already in the notebook some other way (locked); "": not there */
   function itemState(p, g, kind, item) {
     var key = norm(item), rec = records(p, g, key).filter(function (r) { return present(p, r); })[0];
-    var t = kind === "test" ? ownTest(p, g, key) : null, task = kind === "test" ? null : ownTask(p, g, key);
+    var t = kind === "test" ? linkedTest(p, g, key) : null, task = kind === "test" ? null : ownTask(p, g, key);
     if (t) return fresh(t) ? "own" : "listed";
     if (task) return task.done ? "listed" : "own";
     if (rec) return "own";
     var tasks = (p && p.tasks) || [];
-    if (kind === "test") return ((p && p.pending) || []).some(function (e) { return norm(e.test) === key; }) || tasks.some(function (e) { return norm(e.text) === key; }) ? "listed" : "";
+    // a test another diagnosis ticked and nobody has reviewed yet stays tickable, so this diagnosis can be linked to the same item
+    if (kind === "test") return ((p && p.pending) || []).some(function (e) { return testKey(e.test) === testKey(item) && !(e.source === "dx-plan" && fresh(e)); }) || tasks.some(function (e) { return norm(e.text) === key; }) ? "listed" : "";
     var full = norm(planLabel(g) + " plan " + item);
     var said = function (s) { var n = norm(bare(s)); return n === key || n.indexOf(key + " ") === 0 || n === full || n === norm(planLabel(g) + " " + item) || n.indexOf(norm(planLabel(g) + " " + item) + " ") === 0; };
     var saved = ((p && p.notes) || []).some(function (x) { return String((x && x.text) || "").split("\n").some(said); });
@@ -377,6 +377,26 @@
     if (p.admission && p.admission.meds) p.admission.meds = p.admission.meds.filter(function (x) { return !(x.source === "dx-plan" && x.guidelineId === g.id && x.dxKey === key && !x.edited && (!x.dc || x.dc === "Continue")); });
   }
 
+  /* ---------- one review item per test, linked to every diagnosis that ticked it (e.dxRefs: [{g, key, dx}]) ---------- */
+  var SYN = { "chest x ray": "cxr", "chest xray": "cxr", ekg: "ecg" };
+  function testKey(t) { var n = norm(t); return SYN[n] || n; }
+  function dxTitle(p, g) { var x = findProblem(p, g); return (x && String(x.text).split("\n")[0].replace(/^\s*#+\s*/, "").replace(/:.*$/, "").trim()) || g.name || g.id; }
+  function refsOf(e) { return e.dxRefs || (e.source === "dx-plan" && e.guidelineId ? [{ g: e.guidelineId, key: e.dxKey, dx: "" }] : []); }
+  var sameRef = function (g, key) { return function (r) { return r.g === g.id && r.key === key; }; };
+  function linkedTest(p, g, key) { return ((p && p.pending) || []).filter(function (e) { return e && refsOf(e).some(sameRef(g, key)); })[0]; }
+  function unlinkTest(p, g, key) {
+    var e = linkedTest(p, g, key); if (!e || !fresh(e)) return;
+    var is = sameRef(g, key); e.dxRefs = refsOf(e).filter(function (r) { return !is(r); });
+    if (e.dxRefs.length) { if (e.guidelineId === g.id && e.dxKey === key) { e.guidelineId = e.dxRefs[0].g; e.dxKey = e.dxRefs[0].key; } return; }
+    if (e.source === "dx-plan" && norm(e.test) === e.dxText) p.pending.splice(p.pending.indexOf(e), 1);   // a renamed item is kept
+  }
+  function addTest(p, g, key, item, target, today) {
+    p.pending = p.pending || [];
+    var ref = { g: g.id, key: key, dx: dxTitle(p, g) }, e = p.pending.filter(function (x) { return x && x.status !== "Reviewed" && testKey(x.test) === testKey(item); })[0];
+    if (e) { e.dxRefs = refsOf(e); if (!e.dxRefs.some(sameRef(g, key))) e.dxRefs.push(ref); return; }
+    p.pending.push({ test: item, ordered: today, expected: "", status: "Pending", result: "", src: "dx", source: "dx-plan", guidelineId: g.id, target: target, dxKey: key, dxText: norm(item), dxRefs: [ref] });
+  }
+
   function consults() { return root.CT || (typeof require === "function" ? require("./consult-threads.js") : null); }   // consult / referral ticks also go to the Consults tab
   /* op: { g, kind: "test" | "therapy" | "monitor", item, section (heading for the problem plan), on, betaLactam, eGFR (only when under 50) } -> "added" | "removed" | "blocked" | "" */
   function setItem(p, op, today) {
@@ -387,7 +407,7 @@
       if (state !== "own") return "";
       if (editing && mine.some(function (r) { return r.target === "daily-note"; })) return "blocked";
       mine.filter(function (r) { return present(p, r); }).forEach(function (r) { eraseLine(p, r); });
-      p.pending = (p.pending || []).filter(function (e) { return !(ownEntry(e, g, key, "test") && fresh(e)); });
+      unlinkTest(p, g, key);
       p.tasks = (p.tasks || []).filter(function (e) { return !(ownEntry(e, g, key, "text") && !e.done); });
       p.dxPlan = (p.dxPlan || []).filter(function (r) { return mine.indexOf(r) < 0; });
       dropMed(p, g, key);
@@ -407,10 +427,7 @@
     p.dxPlan = (p.dxPlan || []).filter(function (r) { return mine.indexOf(r) < 0; }).concat(rec);
     if (kind === "therapy") addMed(p, g, op, key, today);
     if (kind !== "test" && consults()) consults().fromDx(p, { item: item, why: briefWhy(op.why), section: op.section, g: g.id, key: key, dx: g.name }, today);
-    if (kind === "test") {
-      p.pending = p.pending || [];
-      p.pending.push({ test: item, ordered: today, expected: "", status: "Pending", result: "", src: "dx", source: "dx-plan", guidelineId: g.id, target: target, dxKey: key, dxText: norm(item) });
-    }
+    if (kind === "test") addTest(p, g, key, item, target, today);
     return "added";
   }
 
