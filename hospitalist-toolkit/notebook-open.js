@@ -283,6 +283,22 @@
       return data;
     } catch (e) { return none; }
   };
+  /* Radiology DiagnosticReport impressions for the Incidental Findings tab -> [{title, date, text}]; [] unless the chart is this notebook patient's (same guard as TKFhirData). */
+  window.TKFhirImaging = async function (nb) {
+    try {
+      const client = window.CONSULT_CTX && window.CONSULT_CTX.client; if (!client || !client.patient || !nb) return [];
+      const pid = String(client.patient.id || "");
+      if (/^pdfpt-nb-/.test(pid)) { if (pid !== "pdfpt-nb-" + nb.id) return []; }
+      else if (nbFhirId(nb) !== pid) {
+        const dig = (x) => String(x || "").replace(/\D/g, ""), mine = [nb.mrn, nb.phn].map(dig).filter(Boolean); if (!mine.length) return [];
+        const pat = await client.patient.read(); if (!(pat.identifier || []).some((i) => mine.indexOf(dig(i.value)) >= 0)) return [];
+      }
+      const dr = await client.request("DiagnosticReport?patient=" + pid + "&category=http://loinc.org|LP29684-5,http://terminology.hl7.org/CodeSystem/v2-0074|RAD&_count=50", { flat: true });
+      return (Array.isArray(dr) ? dr : []).filter((r) => r && r.resourceType === "DiagnosticReport" && r.status !== "entered-in-error").map((r) => ({
+        title: (r.code && r.code.text) || "", date: r.effectiveDateTime || r.issued || "",
+        text: r.conclusion || String((r.text && r.text.div) || "").replace(/<[^>]+>/g, " ") })).filter((r) => r.text.trim());
+    } catch (e) { return []; }
+  };
   /* Prior-lab lookback (js/lab-lookback.js). ONE batched request for every planned test:
        Observation?patient=<id>&category=laboratory&code=<loinc1>,<loinc2>,...&date=ge<today - window>&_sort=-date&_count=50   (at most 2 pages)
      If the server rejects the long code list, or the page filled up and some tests came back empty (a truncated, possibly incomplete answer), only those tests' codes are

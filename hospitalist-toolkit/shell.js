@@ -4,7 +4,7 @@
    A tab is only loaded the first time you open it, and stays loaded when you switch away. */
 
 // To add a tool: put its files in tools/<folder>/ and add a line here.
-const TOOL_V = "20261231n"; // bump this whenever a tool changes, so browsers do not show a stale cached tab
+const TOOL_V = "20261231o"; // bump this whenever a tool changes, so browsers do not show a stale cached tab
 const TOOLS = [
   { key: "today", label: "Today (what changed)", tags: "what changed daily trends vitals overnight summary", path: "tools/today/index.html" },
   { key: "plist", label: "Patient list (screenshot)", tags: "patient list screenshot excel spreadsheet rounding list census floor ward ocr", path: "tools/plist/index.html" },
@@ -41,6 +41,7 @@ const TOOLS = [
   { key: "hah",   label: "Hospital at Home", tags: "hospital at home hah virtual ward escalation risk repatriation predictor asthma transfer matrix death in the home edith expected death",     path: "tools/hah/index.html" },
   { key: "quiz",  label: "Clinical Quiz", tags: "quiz clinical quiz precepting bedside precepting questions question vignette vignettes spaced repetition self-study cognitive bias pearls flashcards", path: "tools/quiz/index.html" },
   { key: "mypearls", label: "My Pearls", tags: "my pearls personal pearls notes reminders clinical pearls own notes tool condition site vgh rjh hah export import markdown onedrive", path: "tools/mypearls/index.html" },
+  { key: "incidental", label: "Incidental Findings", tags: "incidental finding incidentaloma radiology impression follow-up ipmn pancreatic cyst bosniak renal cyst lung pulmonary nodule fleischner liver lesion adrenal thyroid ti-rads aaa aneurysm ovarian cyst gallbladder polyp", path: "tools/incidental/index.html" },
   { key: "calc",  label: "Calculators", tags: "calculators scores egfr curb chads wells",          path: "tools/calc/index.html" },
   { key: "ai",    label: "AI summary", tags: "ai summary draft llm",           path: "tools/ai/index.html" },
   { key: "pc",    label: "Peritoneal carcinomatosis", tags: "peritoneal carcinomatosis peritoneum metastases omental cake pci sugarbaker hipec crs cytoreduction malignant bowel obstruction mbo sbo octreotide buscopan venting peg malignant ascites paracentesis pleurx indwelling catheter colorectal gastric ovarian pseudomyxoma cea ca-125 chemo oncology prognosis", path: "tools/pc/index.html" },
@@ -197,7 +198,7 @@ window.TK_TOOLS = TOOLS; // read by js/my-pearls-ui.js (tool picker + jump) from
 const PINNED = ["today", "plist", "round"];
 const NO_MENU = ["dxplan"]; // no menu-bar entry: opened from the "Dx Plan" button on Today's note (search and #dxplan still reach the tab)
 const GROUPS = [
-  { name: "Chart", keys: ["labs", "crit", "notes", "exam", "watch", "ai", "calc", "quiz", "mypearls"] },
+  { name: "Chart", keys: ["labs", "crit", "notes", "exam", "watch", "ai", "incidental", "calc", "quiz", "mypearls"] },
   { name: "Heart & lung", keys: ["ecg", "acls", "acs", "chf", "as", "echo", "af", "ild", "pleural", "copd"] },
   { name: "Kidney", keys: ["aki", "lytes", "hypona", "acidbase", "ktx"] },
   { name: "Neuro", keys: ["neuro", "stroke", "seizure", "dementia", "pd", "ae", "cryo"] },

@@ -86,7 +86,7 @@
     o = o || {}; const items = [], add = (text, src) => { const t = tidy(text); if (t.length < 6) return; const key = norm(t); if (!key) return;
       if (items.some((x) => x.key === key || (key.length >= 14 && x.key.indexOf(key) >= 0) || (x.key.length >= 14 && key.indexOf(x.key) >= 0))) return; items.push({ text: clip(t, 140) + " (" + src + ")", src, key }); };
     const a = p.admission || {};
-    (a.problems || []).filter((x) => x && x.text && x.status !== "Resolved").forEach((x) => { const src = "Problem: " + clip(x.text, 28); fragments((x.plan || "") + "\n" + (x.course || "")).filter(isFU).forEach((f) => add(f, src)); });
+    (a.problems || []).filter((x) => x && x.text && !x.inc && x.status !== "Resolved").forEach((x) => { const src = "Problem: " + clip(x.text, 28); fragments((x.plan || "") + "\n" + (x.course || "")).filter(isFU).forEach((f) => add(f, src)); });
     (p.notes || []).slice().sort((x, y) => ((x.date || "") < (y.date || "") ? -1 : 1)).forEach((n) => fragments(n && n.text).filter(isFU).forEach((f) => add(f, "note " + dLabel(n.date))));
     fragments((p.noteDraft && p.noteDraft.text) || "").filter(isFU).forEach((f) => add(f, "today's note"));
     (p.tasks || []).forEach((t) => { if (!t || !(t.text || "").trim()) return; if (t.fu) add(t.text.trim(), "To-do"); else if (!t.done) fragments(t.text).filter(isFU).forEach((f) => add(f, "To-do")); });

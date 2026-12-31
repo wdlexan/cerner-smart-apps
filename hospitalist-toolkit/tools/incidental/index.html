@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Incidental Findings</title>
+<style>
+  :root { --bg:#f5f7fa; --card:#fff; --ink:#1b2430; --line:#dde3ea; --accent:#0b6bcb; --mute:#5b6675; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.45 system-ui, sans-serif; }
+  main { max-width:860px; margin:0 auto; padding:12px; display:grid; gap:10px; }
+  h1 { font-size:18px; margin:0; }
+  details.card, .card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:8px 12px; }
+  summary { cursor:pointer; font-weight:600; }
+  textarea { width:100%; box-sizing:border-box; border:1px solid var(--line); border-radius:6px; padding:8px; font:inherit; margin-top:6px; }
+  button { border:1px solid var(--line); background:var(--card); color:var(--ink); border-radius:6px; padding:6px 12px; cursor:pointer; font-size:13px; }
+  button.pri { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
+  .row { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; align-items:center; }
+  .mute { color:var(--mute); font-size:12.5px; }
+  .find { border-left:4px solid #d97706; }
+  .find.done { border-left-color:#16a34a; }
+  .sn { border-left:3px solid var(--line); padding-left:8px; margin:4px 0; color:var(--mute); }
+  #toast { position:fixed; left:50%; bottom:64px; transform:translateX(-50%); background:#1b2430; color:#fff; border-radius:8px; padding:8px 14px; z-index:100; border:0; }
+  #toast[hidden] { display:none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Incidental Findings</h1>
+  <div id="who" class="mute" role="status"></div>
+  <details class="card" open>
+    <summary>Scan a radiology report</summary>
+    <textarea id="text" rows="7" aria-label="Radiology report or impression" placeholder="Paste the radiology impression or full report…"></textarea>
+    <div class="row">
+      <button type="button" class="pri" id="scan">Scan Report</button>
+      <button type="button" id="nb" title="Scan the imaging reports saved on this patient in the Rounding notebook">Scan notebook imaging</button>
+      <button type="button" id="fhir" title="Read this patient's radiology reports from the connected chart">Load chart reports</button>
+      <button type="button" id="clear">Clear</button>
+    </div>
+    <div class="mute">Keyword matching can miss findings or flag the wrong one. Read the report; nothing is saved until you press Apply.</div>
+  </details>
+  <div id="results" aria-live="polite"></div>
+  <details class="card" id="docBox" open hidden><summary>Documented on this patient</summary><div id="docs"></div></details>
+  <details class="card" open>
+    <summary>Categories</summary>
+    <div class="row" id="cats"></div>
+  </details>
+</main>
+<button type="button" id="toast" hidden></button>
+<script src="../../js/incidental-findings.js?v=20261231o"></script>
+<script src="../../js/incidental-ui.js?v=20261231o"></script>
+<script>
+(function () {
+  "use strict";
+  var IF = window.Incidental, KEY = "rounding-notebook-v1", $ = function (s) { return document.getElementById(s); };
+  var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); };
+  var found = [], pid = "", scanned = false, tt = 0;
+  function today() { var d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); }
+  function store() { try { return JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { return null; } }
+  function patient(S) { S = S || store(); return (S && (S.patients || []).filter(function (x) { return x.id === S.cur; })[0]) || null; }
+  function toast(msg, go) { var t = $("toast"); t.textContent = msg; t.hidden = false; t.onclick = function () { t.hidden = true; if (go) go(); }; clearTimeout(tt); tt = setTimeout(function () { t.hidden = true; }, 6000); }
+  /* change the notebook patient: through the notebook frame when it is loaded (it holds the live copy), else straight in storage */
+  function write(id, op) {
+    try {
+      var fr = window.parent !== window && window.parent.document.querySelector('#frames iframe[data-k="round"]');
+      if (fr && fr.contentWindow.incidentalWrite) return fr.contentWindow.incidentalWrite(id, op);
+    } catch (e) {}
+    var S = store(), p = S && (S.patients || []).filter(function (x) { return x.id === id; })[0]; if (!p) return false;
+    if (op.dismiss) IF.dismiss(p, op.dismiss); else if (op.restore) IF.restore(p); else if (!IF.apply(p, op, today())) return false;
+    S.savedAt = Date.now();
+    try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { return false; }
+    return true;
+  }
+  function openModal(f) {
+    var id = pid;
+    IncidentalUI.open({ finding: f,
+      selFor: function (x) { var p = patient(), pr = p && p.id === id && IF.findProblem(p, x); return pr && pr.inc ? pr.inc.sel.slice() : []; },
+      onApply: function (x, sel) {
+        var p = patient();
+        if (!p || p.id !== id) { toast("No matching patient open in the Rounding notebook."); return false; }
+        if (!write(id, { finding: x, sel: sel })) return false;
+        toast("Saved to the problem list: " + x.title); render(); return true;
+      } });
+  }
+  function render() {
+    var p = patient();
+    pid = p ? p.id : "";
+    $("who").textContent = p ? "Patient: " + (p.name || "Unnamed") + (p.mrn ? " · MRN " + p.mrn : "") : "No patient open in the Rounding notebook. You can scan, but open a patient before saving.";
+    var dis = 0;
+    var html = found.map(function (f, i) {
+      if (p && IF.isDismissed(p, f)) { dis++; return ""; }
+      var pr = p && IF.findProblem(p, f);
+      return '<div class="card find' + (pr ? " done" : "") + '"><b>' + esc(f.title) + "</b>" + (f.size ? ' <span class="mute">' + esc(f.size) + "</span>" : "") + '<div class="sn">' + esc(f.snippet) + '</div><div class="row">' +
+        '<button type="button" class="pri" data-open="' + i + '">' + (pr ? "Edit Follow-Up" : "Create Problem &amp; Open Follow-Up") + "</button>" + (pr ? '<span class="mute">On the problem list</span>' : '<button type="button" data-dis="' + i + '">Dismiss / Not Relevant</button>') + "</div></div>";
+    }).join("");
+    if (scanned && !found.length) html = '<div class="card">No matching findings. This does not mean the report is clear.</div>';
+    if (dis) html += '<div class="mute">' + dis + ' dismissed. <button type="button" id="undis">Show again</button></div>';
+    $("results").innerHTML = '<div style="display:grid;gap:8px">' + html + "</div>";
+    var docs = ((p && p.admission && p.admission.problems) || []).filter(IF.isIncidental);
+    $("docBox").hidden = !docs.length;
+    $("docs").innerHTML = docs.map(function (x, i) { return '<div class="row"><button type="button" data-doc="' + i + '">' + esc(x.text) + '</button><span class="mute">' + esc(x.status) + "</span></div>"; }).join("");
+  }
+  function scan(text, from) {
+    if (!String(text || "").trim()) { toast("Nothing to scan" + (from ? ": no " + from : "") + "."); return; }
+    found = IF.parseIncidentalFindings(text); scanned = true; render();
+    var n = found.length;
+    toast(n ? n + " possible incidental finding" + (n > 1 ? "s" : "") + " flagged. Tap to open the first." : "No matching findings.", n ? function () { openModal(found[0]); } : null);
+  }
+  $("scan").onclick = function () { scan($("text").value); };
+  $("clear").onclick = function () { $("text").value = ""; found = []; scanned = false; render(); };
+  $("nb").onclick = function () { var p = patient(); scan(((p && p.imaging) || []).map(function (r) { return r.impression || r.text || ""; }).join("\n\n"), "imaging reports saved in the notebook"); };
+  $("fhir").onclick = function () {
+    var p = patient(), get = window.parent !== window && window.parent.TKFhirImaging;
+    if (!p || !get) { toast("Chart reports need a patient and a connected chart."); return; }
+    var id = p.id;
+    get({ id: p.id, mrn: p.mrn, phn: p.phn }).then(function (list) {
+      if ((patient() || {}).id !== id) return;
+      if (!list || !list.length) { toast("No radiology reports available for this patient from the chart."); return; }
+      var text = list.map(function (r) { return r.text; }).join("\n\n"); $("text").value = text; scan(text);
+    }, function () { toast("Could not read chart reports."); });
+  };
+  $("cats").innerHTML = IF.ORDER.map(function (t) { return '<button type="button" data-cat="' + t + '">' + esc(IF.CARDS[t].name) + "</button>"; }).join("");
+  document.querySelector("main").addEventListener("click", function (e) {
+    var b = e.target.closest("button"); if (!b) return;
+    var p = patient();
+    if (b.hasAttribute("data-open")) openModal(found[+b.getAttribute("data-open")]);
+    else if (b.hasAttribute("data-dis")) { if (!p) { toast("Open a patient to dismiss a finding."); return; } write(p.id, { dismiss: found[+b.getAttribute("data-dis")] }); render(); }
+    else if (b.id === "undis" && p) { write(p.id, { restore: true }); render(); }
+    else if (b.hasAttribute("data-doc")) { var x = ((p && p.admission.problems) || []).filter(IF.isIncidental)[+b.getAttribute("data-doc")]; if (x) openModal(Object.assign({}, x.inc)); }
+    else if (b.hasAttribute("data-cat")) { var t = b.getAttribute("data-cat"); openModal({ type: t, side: "", title: IF.titleOf(t, "", ""), snippet: "", size: "", key: t }); }
+  });
+  /* another patient opened in the notebook: drop this patient's report so it cannot be filed on the next one */
+  window.addEventListener("storage", function (e) {
+    if (e.key !== KEY) return;
+    var p = patient();
+    if ((p ? p.id : "") !== pid) { IncidentalUI.close(); $("text").value = ""; found = []; scanned = false; }
+    render();
+  });
+  render();
+})();
+</script>
+</body>
+</html>
