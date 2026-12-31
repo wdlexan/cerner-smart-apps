@@ -1,4 +1,4 @@
-/* Incidental Findings follow-up modal, shared by the Incidental Findings tab and the Rounding notebook (window.IncidentalUI; needs js/incidental-findings.js).
+/* Incidental Findings follow-up modal, shared by the Incidental Findings tab and the Rounding notebook (window.IncidentalUI; needs js/incidental-findings.js; saved pictures: js/finding-images.js).
    IncidentalUI.open({ finding, sel, onApply(finding, sel) -> true when saved })   finding omitted = start on the category list. */
 (function () {
   "use strict";
@@ -17,7 +17,14 @@
     "#incBox .inccats{display:flex;flex-wrap:wrap;gap:6px}#incBox .incfoot{display:flex;gap:8px;margin-top:8px;align-items:center;flex-wrap:wrap}";
   var st = null;
   function styles() { if (!document.getElementById("incCss")) { var s = document.createElement("style"); s.id = "incCss"; s.textContent = CSS; document.head.appendChild(s); } }
-  function close() { var o = document.getElementById("incOv"); if (o) o.remove(); st = null; document.removeEventListener("keydown", onKey); }
+  var FIA = function () { return window.FindingImageAttachments; };
+  function close() { var o = document.getElementById("incOv"); if (o) o.remove(); st = null; document.removeEventListener("keydown", onKey); window.removeEventListener("paste", onPaste, true); if (FIA()) FIA().closeLightbox(); }
+  /* window capture: a picture pasted into the open modal must not also reach the notebook tab underneath */
+  function onPaste(e) {
+    var files = FIA() ? FIA().pastedImages(e) : []; if (!files.length) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    var host = document.querySelector("#incBox [data-fia]"); if (host) host.fia.add(files);
+  }
   function onKey(e) { if (e.key === "Escape") close(); }
   function manual(type) { var title = IF.titleOf(type, "", ""); return { type: type, side: "", title: title, snippet: "", size: "", key: type }; }
   function draw() {
@@ -36,9 +43,10 @@
               (p.why ? '<button type="button" class="inci" data-why="' + id + '" aria-expanded="false" aria-label="Why: ' + esc(p.text) + '">i</button><div class="incwhy" id="' + id + '" hidden>' + esc(p.why) + "</div>" : "") + "</li>";
           }).join("") + "</ul></details>";
         }).join("") +
-        '<div class="incwarn" id="incWarn" role="status"></div><div class="incfoot"><button type="button" class="incb incpri" data-a="apply">Apply to Problem</button><button type="button" class="incb" data-a="close">Cancel</button><span style="font-size:12px;opacity:.7">Decision support only. Verify against the current guideline.</span></div>';
+        '<div data-fia></div><div class="incwarn" id="incWarn" role="status"></div><div class="incfoot"><button type="button" class="incb incpri" data-a="apply">Apply to Problem</button><button type="button" class="incb" data-a="close">Cancel</button><span style="font-size:12px;opacity:.7">Decision support only. Verify against the current guideline.</span></div>';
     }
     box.innerHTML = h;
+    var host = box.querySelector("[data-fia]"); if (host && FIA()) FIA().mount(host, f.type);
   }
   function ticked() { return [].map.call(document.querySelectorAll("#incBox input[type=checkbox]:checked"), function (x) { return x.value; }); }
   function onClick(e) {
@@ -68,7 +76,7 @@
     st.sel = st.finding ? selFor(st.finding) : []; st.sel0 = st.sel.slice();
     var ov = document.createElement("div"); ov.id = "incOv"; ov.className = "no-print";
     ov.innerHTML = '<div id="incBox" role="dialog" aria-modal="true" aria-label="Incidental finding follow-up"></div>';
-    ov.addEventListener("click", onClick); document.body.appendChild(ov); document.addEventListener("keydown", onKey); draw();
+    ov.addEventListener("click", onClick); document.body.appendChild(ov); document.addEventListener("keydown", onKey); window.addEventListener("paste", onPaste, true); draw();
   }
   window.IncidentalUI = { open: open, close: close };
 })();
