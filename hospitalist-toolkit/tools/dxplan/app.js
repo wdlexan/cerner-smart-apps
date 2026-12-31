@@ -105,19 +105,20 @@
   function note(t) { return t ? '<div class="src note">' + esc(t) + "</div>" : ""; }
   /* a section's paragraph, line breaks kept; "|| Why:" rationale is not shown as part of it */
   function para(t) { t = String(t || "").replace(/[ \t]*\|\|[ \t]*why[ \t]*:.*$/gim, "").trim(); return t ? '<div class="para">' + esc(t) + "</div>" : ""; }
+  function aePara(g, s) { return window.AELink ? window.AELink.paraHtml(g, s) : ""; }   // pop-out only: what the Autoimmune tool sent
   /* a section of an edited or pasted plan, drawn like the built-in ones */
   function docSec(g, s) {
     var mon = s.type !== "test" && /monitor/i.test(s.title);   // monitoring lines are ticked into the notebook, never as drugs
-    if (s.type === "info") return sec(g, s.id, s.title, note(s.note) + para(s.notes) + (mon ? boxes(g, "monitor", s.items) : ul(g, s.items)), false);
+    if (s.type === "info") return sec(g, s.id, s.title, note(s.note) + para(s.notes) + aePara(g, s) + (mon ? boxes(g, "monitor", s.items) : ul(g, s.items)), false);
     if (s.type === "test") {
-      if (!g.custom && !DP.testsOn()) return "";
+      if (!g.custom && !DP.testsOn() && !aePara(g, s)) return "";   // workup sent by the Autoimmune tool is always shown
       var all = ctx.patient && s.items.length ? '<div class="all"><button type="button" data-all="1" data-g="' + esc(g.id) + '" data-list="' + esc(s.id) + '">Check all</button> <button type="button" data-all="0" data-g="' + esc(g.id) + '" data-list="' + esc(s.id) + '">Clear all</button></div>' : "";
-      return sec(g, s.id, s.title, note(s.note) + para(s.notes) + all + boxes(g, "test", s.items), true);
+      return sec(g, s.id, s.title, note(s.note) + para(s.notes) + aePara(g, s) + all + boxes(g, "test", s.items), true);
     }
     var warn = ctx.allergy.level === "warn", std = g.sections ? "Standard" : "First line", bottom = /^duration\b/i.test(s.note);   // a duration line stays under the drugs, any other note sits under the heading
     var first = (s.safe.length ? '<div class="sub">' + (warn ? (g.sections ? "Standard" : "Standard first line") + ", check allergy" : std) + "</div>" : "") + boxes(g, mon ? "monitor" : "therapy", s.items, s.tests);
     var alt = !s.safe.length ? "" : '<div class="' + (warn ? "safe" : "") + '"><div class="sub">' + (warn ? '<span class="tag beta">Beta-lactam allergy: choose from these first</span>' : "Options if beta-lactam allergy") + "</div>" + boxes(g, mon ? "monitor" : "therapy", s.safe) + "</div>";
-    return sec(g, s.id, s.title, (bottom ? "" : note(s.note)) + para(s.notes) + (warn ? alt + first : first + alt) + (bottom ? note(s.note) : ""), true);
+    return sec(g, s.id, s.title, (bottom ? "" : note(s.note)) + para(s.notes) + aePara(g, s) + (warn ? alt + first : first + alt) + (bottom ? note(s.note) : ""), true);
   }
   function sections(g) {
     if (g.doc) return note(g.doc.note) + g.doc.sections.map(function (s) { return docSec(g, s); }).join("");
@@ -619,7 +620,17 @@
   }
 
   window.addEventListener("storage", function (e) { if (e.key === CU.CKEY && !edit && !whyEdit) render(); });   // plans added by Load Bundle
+  var aeHost = {
+    list: function () { return list; }, patient: function () { return ctx && ctx.patient; }, query: function () { return $("#q").value; },
+    current: function () { var g = byGuide((edit && edit.id) || lit); return g ? g.name : ""; },
+    shows: function (id) { return lit === id || (edit && edit.id === id) || openState[id] === true || ctx.matches.some(function (m) { return m.id === id; }); },
+    busy: function () { return !!(edit || whyEdit); }, openCard: function (id) { openState[id] = true; }, apply: apply, render: function () { render(); }
+  };
   function render() {
+    draw();
+    if (window.AELink) window.AELink.render(aeHost);
+  }
+  function draw() {
     var on = DP.active(), lvlOff = DP.level() === 1, q = $("#q").value.trim();
     list = base.length ? CU.merge(base) : CU.merge([]);
     ctx = context();
@@ -726,7 +737,8 @@
     var on = DP.active();
     var all = b.getAttribute("data-all");
     if (all !== null) { var g = byGuide(b.getAttribute("data-g")); var key = b.getAttribute("data-list"); apply(g, "test", g.doc ? (g.doc.sections.filter(function (s) { return s.id === key; })[0] || { items: [] }).items : DP.options(g, key), all === "1"); return; }
-    if (id) { var gc = find(id); NAV.touch(id); drawNav(); copy((gc.doc ? CU : DP).planText(gc, on ? { allergy: ctx.allergy, renal: ctx.renal } : null)); }
+    if (id) { var gc = find(id); NAV.touch(id); drawNav(); var ae = window.AELink ? [].concat.apply([], ((gc.doc && gc.doc.sections) || []).map(function (s) { return window.AELink.lines(gc, s.id); })) : [];
+      copy((gc.doc ? CU : DP).planText(gc, on ? { allergy: ctx.allergy, renal: ctx.renal } : null) + (ae.length ? "\n\nFrom Autoimmune Tool\n" + ae.join("\n") : "")); }
     else if (oe !== null) copy(DP.oePrompt({ term: oe ? find(oe).name : $("#q").value, meta: ctx.meta, age: on ? ctx.who.age : null, eGFR: on ? ctx.renal.value : null, betaLactam: on && ctx.allergy.hits.length > 0 }));
   });
   document.addEventListener("input", function (e) { if (e.target.classList && e.target.classList.contains("whyText")) { if (whyEdit) whyEdit.text = e.target.value; return; } if (e.target.closest && e.target.closest("#cards")) editInput(e.target); });
