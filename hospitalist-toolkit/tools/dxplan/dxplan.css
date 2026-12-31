@@ -65,7 +65,16 @@
   ul.pick label{display:flex;gap:7px;align-items:flex-start;cursor:pointer}
   ul.pick input{margin:3px 0 0}
   /* optional "why" beside an order: reference only, wraps under long orders */
-  ul.pick li.order{display:flex;flex-wrap:wrap;gap:2px 8px;align-items:baseline}
+  ul.pick li.order{display:grid;grid-template-columns:minmax(0,max-content) max-content;column-gap:8px;row-gap:2px;align-items:baseline;justify-content:start}
+  ul.pick li.order>.rat{grid-column:1/-1}
+  ul.pick li.order>.rat.none{grid-column:auto}
+  /* [i]: evidence, collapsed by default */
+  .evBtn{width:17px;height:17px;padding:0;border-radius:50%;border:1px solid var(--line);background:#fff;color:var(--brand);font:italic 700 11px/15px Georgia,serif;opacity:.8}
+  .evBtn:hover,.evBtn:focus-visible{opacity:1;border-color:var(--brand)}
+  .evBtn[aria-expanded="true"]{background:var(--brand);border-color:var(--brand);color:#fff;opacity:1}
+  .evBox{margin:1px 0 4px 20px;padding:5px 9px;border-left:3px solid var(--line);background:#f6f8fa;border-radius:0 6px 6px 0;line-height:1.45}
+  .evBox[hidden]{display:none}
+  .evBox a{color:var(--brand)}
   li.order>label{min-width:0;max-width:100%;overflow-wrap:anywhere}
   .rat{flex:1 1 10em;min-width:0;font-size:12px;color:var(--mute);overflow-wrap:anywhere}
   .whyBtn{border:0;background:none;padding:0 3px;font-size:11.5px;color:var(--brand);opacity:.75}

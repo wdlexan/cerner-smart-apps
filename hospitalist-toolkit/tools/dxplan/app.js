@@ -9,7 +9,7 @@
   var pill = "all", navHtml = "", navClosed = {};   // selector: system pill, last drawn list, groups closed by hand
   var base = [], list = [], edit = null, chart = null, loadError = "", openState = {}, ctx = null;
   var MT = window.DxModTab, cardTab = {};   // cards showing their Toolkit Tab (this window only)
-  var whyEdit = null, whySeen = {};   // the one rationale being typed; kept here so a redraw does not lose it
+  var whyEdit = null, whySeen = {}, evOpen = {};   // the one rationale being typed; kept here so a redraw does not lose it
 
   var params = new URLSearchParams(location.search), pin = params.get("pid"), curAtLoad = null, lastPid = null;
   function store() { try { return JSON.parse(localStorage.getItem(NB_KEY) || "null"); } catch (e) { return null; } }
@@ -57,7 +57,15 @@
     return '<li class="order"><label><input type="checkbox" data-g="' + esc(g.id) + '" data-kind="' + kind + '" data-item="' + esc(item) + '"' + (st ? " checked" : "") + (!p || st === "listed" ? " disabled" : "") + "> <span>" + esc(item) + beta +
       (st === "listed" ? ' <span class="tag">already in notebook</span>' : "") + "</span></label>" + why(g, item) + "</li>";
   }
-  /* beside the checkbox and outside its label. Copied text, ticks and prompts use the order label (data-item) alone. */
+  /* escaped text with its http(s) addresses as links; trailing punctuation stays outside the link */
+  function linked(t) {
+    return String(t).split(/(https?:\/\/[^\s<>"']+)/).map(function (part, i) {
+      if (!(i % 2)) return esc(part);
+      var url = part.replace(/[.,;:!?)\]]+$/, "");
+      return '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + esc(url) + "</a>" + esc(part.slice(url.length));
+    }).join("");
+  }
+  /* beside the checkbox and outside its label, collapsed behind [i]. Copied text, ticks and prompts use the order label (data-item) alone. */
   function why(g, item) {
     var key = g.id + "\n" + item, n = whySeen[key] = (whySeen[key] || 0) + 1, text = CU.rationale(g.id, item);   // n: the same order can be on a card twice
     var at = ' data-g="' + esc(g.id) + '" data-order="' + esc(item) + '" data-n="' + n + '"';
@@ -65,8 +73,15 @@
       return '<span class="rat editingWhy" data-export="false"><input type="text" class="whyText" value="' + esc(whyEdit.text) + '" aria-label="Why: ' + esc(item) + '" placeholder="Why (no patient details)">' +
         '<button type="button" class="mini" data-why="save">Save</button><button type="button" class="mini" data-why="cancel">Cancel</button></span>';
     }
-    return text ? '<span class="rat" data-export="false">\u2014 ' + esc(text) + ' <button type="button" class="whyBtn" data-why="open"' + at + ' title="Edit why" aria-label="Edit why">\u270e</button></span>'
-      : '<span class="rat" data-export="false"><button type="button" class="whyBtn" data-why="open"' + at + ">+ Why</button></span>";
+    if (!text) return '<span class="rat none" data-export="false"><button type="button" class="whyBtn" data-why="open"' + at + ">+ Why</button></span>";
+    var open = !!evOpen[key + "\n" + n];
+    return '<button type="button" class="evBtn" data-export="false" data-ev="' + esc(key + "\n" + n) + '" aria-expanded="' + open + '" title="Evidence" aria-label="Evidence: ' + esc(item) + '">i</button>' +
+      '<div class="rat evBox" data-export="false"' + (open ? "" : " hidden") + ">" + linked(text) + ' <button type="button" class="whyBtn" data-why="open"' + at + ' title="Edit why" aria-label="Edit why">\u270e</button></div>';
+  }
+  function toggleEvidence(b) {
+    var k = b.getAttribute("data-ev"), open = b.getAttribute("aria-expanded") !== "true";
+    evOpen[k] = open; b.setAttribute("aria-expanded", String(open));
+    if (b.nextElementSibling) b.nextElementSibling.hidden = !open;
   }
   function saveWhy() {
     if (!whyEdit) return true;
@@ -105,7 +120,7 @@
   }
   function note(t) { return t ? '<div class="src note">' + esc(t) + "</div>" : ""; }
   /* a section's paragraph, line breaks kept; "|| Why:" rationale is not shown as part of it */
-  function para(t) { t = String(t || "").replace(/[ \t]*\|\|[ \t]*why[ \t]*:.*$/gim, "").trim(); return t ? '<div class="para">' + esc(t) + "</div>" : ""; }
+  function para(t) { t = DP.noWhy(t).trim(); return t ? '<div class="para">' + esc(t) + "</div>" : ""; }
   function aePara(g, s) { return window.AELink ? window.AELink.paraHtml(g, s) : ""; }   // pop-out only: what the Autoimmune tool sent
   /* a section of an edited or pasted plan, drawn like the built-in ones */
   function docSec(g, s) {
@@ -726,6 +741,12 @@
     var g = byGuide(b.getAttribute("data-openmod")); if (!g) return;
     var m = MT.map(g), msg = box.querySelector(".modMsg");
     MT.open({ slug: m.slug, domain: m.domain, tool: b.getAttribute("data-tool") }, function (t) { msg.textContent = t; });
+  });
+  /* [i] and its links: the press stops here, so it never reaches the checkbox or the card */
+  $("#cards").addEventListener("click", function (e) {
+    var t = e.target.closest && e.target.closest("button[data-ev], .evBox a"); if (!t) return;
+    e.stopPropagation();
+    if (t.tagName === "BUTTON") { e.preventDefault(); toggleEvidence(t); }
   });
   $("#navQ").addEventListener("input", drawNav);
   $("#toggle").addEventListener("click", function () { DP.setOn(!DP.isOn()); render(); });

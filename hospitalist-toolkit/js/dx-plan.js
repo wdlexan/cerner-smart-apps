@@ -406,7 +406,7 @@
     rec.source = "dx-plan"; rec.guidelineId = g.id; rec.dxKey = key; rec.kind = kind;
     p.dxPlan = (p.dxPlan || []).filter(function (r) { return mine.indexOf(r) < 0; }).concat(rec);
     if (kind === "therapy") addMed(p, g, op, key, today);
-    if (kind !== "test" && consults()) consults().fromDx(p, { item: item, why: op.why, section: op.section, g: g.id, key: key, dx: g.name }, today);
+    if (kind !== "test" && consults()) consults().fromDx(p, { item: item, why: briefWhy(op.why), section: op.section, g: g.id, key: key, dx: g.name }, today);
     if (kind === "test") {
       p.pending = p.pending || [];
       p.pending.push({ test: item, ordered: today, expected: "", status: "Pending", result: "", src: "dx", source: "dx-plan", guidelineId: g.id, target: target, dxKey: key, dxText: norm(item) });
@@ -431,15 +431,20 @@
   }
 
   /* ---------- plain text ---------- */
+  /* everything from "|| Why:" to the end of its line is on-screen help only */
+  var WHY_TAIL = /[ \t]*\|\|[ \t]*why[ \t]*:.*$/gim;
+  function noWhy(s) { return String(s == null ? "" : s).replace(WHY_TAIL, ""); }
+  /* the short form kept on a consult entry: no evidence detail, link or consensus tag */
+  function briefWhy(s) { return String(s || "").split(" \u2014 ")[0].replace(/https?:\/\/\S+/g, "").replace(/^\s*\[Guideline\/Consensus\]\s*/i, "").trim(); }
   function clean(s) {
-    return String(s == null ? "" : s).replace(/\*+/g, "").replace(/(^|\n)\s*treat(?:ment)?\s*:\s*/gi, "$1").replace(/\s*\(([^()]*)\)/g, function (m, i) { return /\d/.test(i) ? ", " + i : ""; }).replace(/[()]/g, "").replace(/[ \t]{2,}/g, " ").trim();
+    return noWhy(s).replace(/\*+/g, "").replace(/(^|\n)\s*treat(?:ment)?\s*:\s*/gi, "$1").replace(/\s*\(([^()]*)\)/g, function (m, i) { return /\d/.test(i) ? ", " + i : ""; }).replace(/[()]/g, "").replace(/[ \t]{2,}/g, " ").trim();
   }
   /* for edited or pasted plans: the words in brackets are the user's own, so they are kept, without the brackets */
   function keepText(s) {
-    return String(s == null ? "" : s).replace(/\*+/g, "").replace(/(^|\n)\s*treat(?:ment)?\s*:\s*/gi, "$1").replace(/\s*\(([^()]*)\)/g, ", $1").replace(/[()]/g, "").replace(/^[\s,]+/, "").replace(/[ \t]{2,}/g, " ").trim();
+    return noWhy(s).replace(/\*+/g, "").replace(/(^|\n)\s*treat(?:ment)?\s*:\s*/gi, "$1").replace(/\s*\(([^()]*)\)/g, ", $1").replace(/[()]/g, "").replace(/^[\s,]+/, "").replace(/[ \t]{2,}/g, " ").trim();
   }
   /* a section's paragraph as copied text: line breaks kept, any "|| Why: ..." rationale dropped */
-  function paraLines(t) { return String(t || "").split("\n").map(function (l) { return keepText(l.replace(/\s*\|\|\s*why\s*:.*$/i, "")); }).filter(Boolean); }
+  function paraLines(t) { return String(t || "").split("\n").map(keepText).filter(Boolean); }
   function bullets(a) { return (a || []).map(function (x) { return "- " + clean(x); }); }
   function planText(g, checks) {
     if (g.sections) {   // a guideline laid out as titled sections
@@ -484,7 +489,7 @@
 
   var api = { QUERY_KEY: QUERY_KEY, BADGE: BADGE, CHIPS: CHIPS, isOn: isOn, setOn: setOn, level: level, active: active, testsOn: testsOn, norm: norm, search: search, mentions: mentions, match: match,
     conditionsToProblems: conditionsToProblems, notebookProblems: notebookProblems, samePatient: samePatient, fhirAllergies: fhirAllergies, notebookAllergies: notebookAllergies,
-    allergyCheck: allergyCheck, renal: renal, ckdEpi: ckdEpi, clean: clean, keepText: keepText, paraLines: paraLines, planLabel: planLabel, betaDrug: betaDrug, options: options, route: route, routeLabel: routeLabel, sectionOf: sectionOf, parseDrug: parseDrug, itemState: itemState, setItem: setItem, planText: planText, oePrompt: oePrompt };
+    allergyCheck: allergyCheck, renal: renal, ckdEpi: ckdEpi, clean: clean, keepText: keepText, noWhy: noWhy, briefWhy: briefWhy, paraLines: paraLines, planLabel: planLabel, betaDrug: betaDrug, options: options, route: route, routeLabel: routeLabel, sectionOf: sectionOf, parseDrug: parseDrug, itemState: itemState, setItem: setItem, planText: planText, oePrompt: oePrompt };
   root.DxPlan = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

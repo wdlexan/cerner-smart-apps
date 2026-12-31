@@ -209,7 +209,7 @@
     var c = JSON.parse(JSON.stringify(g));
     LISTS.forEach(function (k) { strip(c, k); });
     (c.severity_branches || []).forEach(function (b) { BRANCH.forEach(function (k) { strip(b, k); }); });
-    (c.sections || []).forEach(function (s) { strip(s, "items"); strip(s, "safe"); });
+    (c.sections || []).forEach(function (s) { strip(s, "items"); strip(s, "safe"); if (s.tests) s.tests = s.tests.map(itemText); });
     return { g: Object.keys(found).length ? c : g, whys: found };
   }
   /* built-ins with local edits applied, then the pasted plans: what the cards, search and count use */

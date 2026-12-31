@@ -64,7 +64,10 @@ G.forEach((g) => {
   g.severity_branches.forEach((b) => ok(b.first_line_options.length && (!("allergy_safe_options" in b) || b.allergy_safe_options.length), g.id + " option lists, none empty"));
   ok(!/\*|Treat:/.test(JSON.stringify(g)), g.id + " data is plain text");
 });
-const cap = G.find((g) => g.id === "cap"), aki = G.find((g) => g.id === "aki"), CXR = "Repeat CXR in 6 weeks to confirm resolution", TODAY = "2026-12-26";
+/* order labels as the app sees them: the "|| Why:" rationale is split off when the data is loaded */
+const label = (x) => x.split(" || Why: ")[0];
+const asLoaded = (g) => { const c = JSON.parse(JSON.stringify(g)); ["workup_immediate", "follow_up_tests", "monitoring"].forEach((k) => { if (c[k]) c[k] = c[k].map(label); }); (c.severity_branches || []).forEach((b) => ["first_line_options", "allergy_safe_options"].forEach((k) => { if (b[k]) b[k] = b[k].map(label); })); return c; };
+const cap = asLoaded(G.find((g) => g.id === "cap")), aki = asLoaded(G.find((g) => g.id === "aki")), CXR = "Repeat CXR in 6 weeks to confirm resolution", TODAY = "2026-12-26";
 const levo = cap.severity_branches[0].allergy_safe_options[0], cef = cap.severity_branches[0].first_line_options[0];
 const mk = (admitDate, notes, problems) => ({ admitDate, notes: notes || [], pending: [], tasks: [], admission: { problems: problems || [{ text: "Community-acquired pneumonia", status: "Active", plan: "Admit to medicine" }] }, noteDraft: { date: "", text: "", course: "" } });
 const tick = (p, kind, item, on, g) => DP.setItem(p, { g: ((x) => ({ id: x.id, aliases: x.aliases }))(g || cap), kind, item, on, betaLactam: true, eGFR: 38 }, TODAY);
@@ -188,3 +191,11 @@ console.log("test_dxplan batch 2: " + n + " checks passed");
   "ecg acls acs as echo ild lytes hypona acidbase ktx neuro stroke dementia pd ae cryo ibd dm edr abx abxmap hahabx inf covid fever fuo asplenia onc tox bsab pc rbc smear g6pd sero".split(" ").forEach((k) => ok(have.includes(k), "plan for tab " + k));
   ok(m("Heat stroke") === "" && m("Ischemic stroke") === "stroke-followup", "heat stroke is not a stroke"); }
 console.log("test_dxplan tab plans: " + n + " checks passed");
+
+/* "|| Why:" evidence: on screen only, never in a note, a to-do or copied text; every checkable order line carries one */
+{ const why = " || Why: ZZTRIAL (J 2000) \u2014 benefit, NNT 9. https://pubmed.ncbi.nlm.nih.gov/1/";
+  ok(DP.clean("Drug A 5 mg" + why) === "Drug A 5 mg" && DP.keepText("Drug A, oral" + why) === "Drug A, oral" && DP.noWhy("x" + why + "\ny") === "x\ny", "why stripped from copied text");
+  ok(DP.briefWhy("ZZTRIAL (J 2000) \u2014 benefit") === "ZZTRIAL (J 2000)" && DP.briefWhy("[Guideline/Consensus] Airway threat.") === "Airway threat.", "short why on a consult");
+  G.forEach((g) => [].concat(...(g.sections || []).map((s) => [].concat(s.items, s.safe || [])), ...(g.severity_branches || []).map((b) => [].concat(b.first_line_options, b.allergy_safe_options || [])), g.sections ? [] : [].concat(g.workup_immediate || [], g.follow_up_tests || [], g.monitoring || []))
+    .forEach((x) => ok(x.split(" || Why: ").length === 2 && x.split(" || Why: ")[1].trim(), g.id + " line has one why: " + x))); }
+console.log("test_dxplan why: passed");
