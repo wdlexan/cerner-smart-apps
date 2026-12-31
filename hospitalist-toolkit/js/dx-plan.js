@@ -436,6 +436,11 @@
   function noWhy(s) { return String(s == null ? "" : s).replace(WHY_TAIL, ""); }
   /* the short form kept on a consult entry: no evidence detail, link or consensus tag */
   function briefWhy(s) { return String(s || "").split(" \u2014 ")[0].replace(/https?:\/\/\S+/g, "").replace(/^\s*\[Guideline\/Consensus\]\s*/i, "").trim(); }
+  /* does a why cite evidence (the [i] badge), or is it only guideline / consensus (the G/C badge)? A link means a study was added, even after the tag. */
+  function hasTrial(why) {
+    var t = String(why || "").trim();
+    return !!t && (/https?:\/\//i.test(t) || (!/^\[Guideline\/Consensus\]/i.test(t) && !/No landmark trial attached/i.test(t)));
+  }
   function clean(s) {
     return noWhy(s).replace(/\*+/g, "").replace(/(^|\n)\s*treat(?:ment)?\s*:\s*/gi, "$1").replace(/\s*\(([^()]*)\)/g, function (m, i) { return /\d/.test(i) ? ", " + i : ""; }).replace(/[()]/g, "").replace(/[ \t]{2,}/g, " ").trim();
   }
@@ -489,7 +494,7 @@
 
   var api = { QUERY_KEY: QUERY_KEY, BADGE: BADGE, CHIPS: CHIPS, isOn: isOn, setOn: setOn, level: level, active: active, testsOn: testsOn, norm: norm, search: search, mentions: mentions, match: match,
     conditionsToProblems: conditionsToProblems, notebookProblems: notebookProblems, samePatient: samePatient, fhirAllergies: fhirAllergies, notebookAllergies: notebookAllergies,
-    allergyCheck: allergyCheck, renal: renal, ckdEpi: ckdEpi, clean: clean, keepText: keepText, noWhy: noWhy, briefWhy: briefWhy, paraLines: paraLines, planLabel: planLabel, betaDrug: betaDrug, options: options, route: route, routeLabel: routeLabel, sectionOf: sectionOf, parseDrug: parseDrug, itemState: itemState, setItem: setItem, planText: planText, oePrompt: oePrompt };
+    allergyCheck: allergyCheck, renal: renal, ckdEpi: ckdEpi, clean: clean, keepText: keepText, noWhy: noWhy, briefWhy: briefWhy, hasTrial: hasTrial, paraLines: paraLines, planLabel: planLabel, betaDrug: betaDrug, options: options, route: route, routeLabel: routeLabel, sectionOf: sectionOf, parseDrug: parseDrug, itemState: itemState, setItem: setItem, planText: planText, oePrompt: oePrompt };
   root.DxPlan = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

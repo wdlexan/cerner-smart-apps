@@ -70,14 +70,17 @@
   /* optional "why" beside an order: reference only, wraps under long orders */
   ul.pick li.order{display:flex;flex-wrap:wrap;gap:2px 8px;align-items:baseline}
   /* the label always leaves room for [i] on its own line; the evidence box takes a full line under both */
-  li.order>label,li.order>.info{min-width:0;max-width:calc(100% - 28px);overflow-wrap:anywhere}
+  li.order>label,li.order>.info{min-width:0;max-width:calc(100% - 40px);overflow-wrap:anywhere}
   ul.pick li.order>.evBtn{flex:0 0 17px}
   ul.pick li.order>.rat{flex:0 0 100%}
-  ul.pick li.order>.rat.none{flex:0 0 auto}
   /* [i]: evidence, collapsed by default */
   .evBtn{width:17px;height:17px;padding:0;border-radius:50%;border:1px solid var(--line);background:#fff;color:var(--brand);font:italic 700 11px/15px Georgia,serif;opacity:.8}
   .evBtn:hover,.evBtn:focus-visible{opacity:1;border-color:var(--brand)}
   .evBtn[aria-expanded="true"]{background:var(--brand);border-color:var(--brand);color:#fff;opacity:1}
+  /* G/C: a quiet pill where no landmark trial is attached */
+  ul.pick li.order>.evBtn.gc{flex:0 0 auto}
+  .evBtn.gc{width:auto;border-radius:8px;padding:0 5px;color:var(--mute);background:transparent;font:600 9.5px/15px system-ui,sans-serif;opacity:.7}
+  .evBtn.gc[aria-expanded="true"]{background:var(--mute);border-color:var(--mute);color:#fff}
   .evBox{box-sizing:border-box;margin:1px 0 4px;margin-left:0;padding:5px 9px;border-left:3px solid var(--line);background:#f6f8fa;border-radius:0 6px 6px 0;line-height:1.45}
   .evBox[hidden]{display:none}
   .evBox a{color:var(--brand)}

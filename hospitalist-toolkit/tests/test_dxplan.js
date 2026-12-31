@@ -198,4 +198,6 @@ console.log("test_dxplan tab plans: " + n + " checks passed");
   ok(DP.briefWhy("ZZTRIAL (J 2000) \u2014 benefit") === "ZZTRIAL (J 2000)" && DP.briefWhy("[Guideline/Consensus] Airway threat.") === "Airway threat.", "short why on a consult");
   G.forEach((g) => [].concat(...(g.sections || []).map((s) => [].concat(s.items, s.safe || [])), ...(g.severity_branches || []).map((b) => [].concat(b.first_line_options, b.allergy_safe_options || [])), g.sections ? [] : [].concat(g.workup_immediate || [], g.follow_up_tests || [], g.monitoring || []))
     .forEach((x) => ok(x.split(" || Why: ").length === 2 && x.split(" || Why: ")[1].trim(), g.id + " line has one why: " + x))); }
+ok(DP.hasTrial("ZZTRIAL (J 2000) \u2014 benefit") && DP.hasTrial("[Guideline/Consensus] then added https://pubmed.ncbi.nlm.nih.gov/1/"), "[i] for a trial");
+ok(!["", "[Guideline/Consensus]", "[Guideline/Consensus] Airway threat.", "[Guideline/Consensus] No landmark trial attached to this line."].some(DP.hasTrial), "G/C otherwise");
 console.log("test_dxplan why: passed");

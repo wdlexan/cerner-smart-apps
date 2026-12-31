@@ -65,7 +65,7 @@
       return '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + esc(url) + "</a>" + esc(part.slice(url.length));
     }).join("");
   }
-  /* beside the checkbox and outside its label, collapsed behind [i]. Copied text, ticks and prompts use the order label (data-item) alone. */
+  /* beside the checkbox and outside its label, collapsed behind [i] or G/C. Copied text, ticks and prompts use the order label (data-item) alone. */
   function why(g, item) {
     var key = g.id + "\n" + item, n = whySeen[key] = (whySeen[key] || 0) + 1, text = CU.rationale(g.id, item);   // n: the same order can be on a card twice
     var at = ' data-g="' + esc(g.id) + '" data-order="' + esc(item) + '" data-n="' + n + '"';
@@ -73,10 +73,9 @@
       return '<span class="rat editingWhy" data-export="false"><input type="text" class="whyText" value="' + esc(whyEdit.text) + '" aria-label="Why: ' + esc(item) + '" placeholder="Why (no patient details)">' +
         '<button type="button" class="mini" data-why="save">Save</button><button type="button" class="mini" data-why="cancel">Cancel</button></span>';
     }
-    if (!text) return '<span class="rat none" data-export="false"><button type="button" class="whyBtn" data-why="open"' + at + ">+ Why</button></span>";
-    var open = !!evOpen[key + "\n" + n];
-    return '<button type="button" class="evBtn" data-export="false" data-ev="' + esc(key + "\n" + n) + '" aria-expanded="' + open + '" title="Evidence" aria-label="Evidence: ' + esc(item) + '">i</button>' +
-      '<div class="rat evBox" data-export="false"' + (open ? "" : " hidden") + ">" + linked(text) + ' <button type="button" class="whyBtn" data-why="open"' + at + ' title="Edit why" aria-label="Edit why">\u270e</button></div>';
+    var open = !!evOpen[key + "\n" + n], trial = DP.hasTrial(text), tip = trial ? "Evidence" : "Guideline / Consensus \u2014 no landmark trial attached";
+    return '<button type="button" class="evBtn' + (trial ? "" : " gc") + '" data-export="false" data-ev="' + esc(key + "\n" + n) + '" aria-expanded="' + open + '" title="' + tip + '" aria-label="' + tip + ": " + esc(item) + '">' + (trial ? "i" : "G/C") + "</button>" +
+      '<div class="rat evBox" data-export="false"' + (open ? "" : " hidden") + ">" + (text ? linked(text) : "No rationale added yet.") + ' <button type="button" class="whyBtn" data-why="open"' + at + ' title="Edit why" aria-label="Edit why">\u270e</button></div>';
   }
   function toggleEvidence(b) {
     var k = b.getAttribute("data-ev"), open = b.getAttribute("aria-expanded") !== "true";
