@@ -496,7 +496,7 @@ table.plist .plprint .plx>div:last-child{font-size:11px;line-height:1.15} /* Tes
   <label class="f" style="flex-direction:row;gap:6px;align-items:center"><input type="checkbox" id="setCihi" onchange="if(window.CIHI){CIHI.setEnabled(this.checked);toast(this.checked?'CIHI pearls shown.':'CIHI pearls hidden.');}"> Show CIHI Hospital Harm pearls (tidbits, badges, template hints)</label>
   <label class="f">Your first name (consult messages)<input id="setFirst" placeholder="e.g. Wayne"></label>
   <label class="f">Name on summaries<input id="setFull" placeholder="e.g. Dr. W. Dong"></label>
-  <details id="saProfile" style="flex-basis:100%" ontoggle="if(this.open&&window.SAForm)SAForm.mountProfile(document.getElementById('saProfileBody'))"><summary><b>Prescriber Profile</b> <span class="mut">(Special Authority forms · this browser only, not in backups)</span></summary><div id="saProfileBody"></div></details>
+  <details id="saProfile" style="flex-basis:100%" ontoggle="if(this.open&&window.SAForm)SAForm.mountProfile(document.getElementById('saProfileBody'))"><summary><b>Prescriber Profile</b> <span class="mut">(Special Authority forms · <span class="saf-where">saved in this browser</span> · not in backups)</span></summary><div id="saProfileBody"></div></details>
   <button onclick="exportData()">Export backup (.json)</button>
   <label class="f">Import backup<input type="file" id="importFile" accept=".json" onchange="importData(this)"></label>
   <button id="clearBtn" onclick="clearAll()">Clear all patients</button>
@@ -635,7 +635,7 @@ function gdSchedule(){if(!gdTok||Date.now()>=gdExp-60000)return;clearTimeout(gdT
 async function gdPick(){if(gdBusy)return;gdBusy=true;
   try{await gdToken(true);const q=`'${GD_FOLDER}' in parents and trashed=false and (mimeType='application/json' or name contains '.json')`;
     const j=await gdApi('https://www.googleapis.com/drive/v3/files?spaces=drive&supportsAllDrives=true&includeItemsFromAllDrives=true&orderBy=modifiedTime%20desc&fields=files(id,name,modifiedTime)&pageSize=50&q='+encodeURIComponent(q));
-    gdFiles=(j.files||[]).filter(f=>f.name!=='med_notes.json');   /* drug notes, not a notebook */
+    gdFiles=(j.files||[]).filter(f=>f.name!=='med_notes.json'&&f.name!=='prescriber_profile.json');   /* drug notes and the prescriber profile, not notebooks */
     let linked='';try{linked=localStorage.getItem(GD_FID)||'';}catch(e){}
     cloudUI(gdFiles.length?`<b>${esc(GD_FOLDER_NAME)}</b> — choose a notebook file to load (it replaces what is in this browser; a copy is kept):<div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:4px">${gdFiles.map((f,i)=>`<button onclick="gdLoadFile(${i})">${f.id===linked?'🔗 ':''}${esc(f.name)} <span class="mut">${esc(new Date(f.modifiedTime).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))}</span></button>`).join('')}</div> <button class="x" onclick="cloudUI()" title="Close">✕</button>`
       :`No .json files in <b>${esc(GD_FOLDER_NAME)}</b> yet — click the cloud button to save the notebook there. <button class="x" onclick="cloudUI()" title="Close">✕</button>`);}
@@ -7765,7 +7765,7 @@ window.hdSeed=()=>{const r=H.mergeSeed(S.hospitalDirectory);S.hospitalDirectory=
 </script>
 <script>try{render();}catch(e){console.warn("render",e);}</script>
 <script src="../../js/bc-sa.js?v=20261227l"></script>
-<script src="../../js/sa-form.js?v=20261227l"></script>
+<script src="../../js/sa-form.js?v=20261231n"></script>
 <script src="../../js/med-notes.js?v=20261227zc"></script>
 <script>if(window.MedNotes){const redraw=()=>{const a=document.activeElement;if((S.tab==='meds'||S.tab==='discharge')&&!S.view&&(!a||!/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)))renderMain();};MedNotes.onReady(redraw);MedNotes.onChange(redraw);}</script>
 <script>if(window.BCSA&&BCSA.onReady)BCSA.onReady(()=>{const a=document.activeElement;if((S.tab==='meds'||S.tab==='discharge')&&!S.view&&(!a||!/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)))renderMain();});</script>
@@ -7876,7 +7876,7 @@ function bundleApply(text){try{
   try{const l=localStorage.getItem('tk_bundle_last');if(l)bundleBadge('✓ '+l,'Counts from the last bundle loaded');}catch(e){}})();
 </script>
 <script src="../../js/dx-plan-popout.js?v=20261228s"></script>
-<script src="../../js/dx-plan-links.js?v=20261231l"></script>
+<script src="../../js/dx-plan-links.js?v=20261231n"></script>
 <script>
 /* ---- Discharge sub-tabs: MD Summary | Patient Summary. Outermost VIEWS.discharge wrapper (keep this block last).
    State: p.discharge.{mdText,mdBase} (hand edits to the MD note) and p.discharge.ptText (pasted plain-language summary). */

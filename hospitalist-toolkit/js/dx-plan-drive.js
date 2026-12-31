@@ -5,7 +5,7 @@
   "use strict";
   var FILES = "https://www.googleapis.com/drive/v3/files", UP = "https://www.googleapis.com/upload/drive/v3/files", DEF = "dx-plans.json";
   /* files other parts of the toolkit keep in the same folder */
-  var OTHER = ["rounding-notebook.json", "med_notes.json", "fp_directory.json"];
+  var OTHER = ["rounding-notebook.json", "med_notes.json", "fp_directory.json", "prescriber_profile.json"];
   var CU = root.DxPlanCustom || (typeof require === "function" ? require("./dx-plan-custom.js") : null);
   var DP = root.DxPlan || (typeof require === "function" ? require("./dx-plan.js") : null);
 

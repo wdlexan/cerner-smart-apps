@@ -10,9 +10,28 @@ eq(SA.filename("O'Té st", 'budesonide/formoterol', '2026/12/24'), 'SA_O-Te-st_b
 const mem = { v: null, getItem() { return this.v; }, setItem(k, v) { this.v = v; } };
 SA.saveProfile({ licenseNumber: '00000', mailConfirmation: true, other: 1 }, mem);
 eq(SA.profile(mem).college, 'CPSBC'); eq(SA.profile(mem).licenseNumber, '00000'); eq(SA.profile(mem).mailConfirmation, true);
+/* prescriber profile <-> Drive, against a pretend Drive */
+const box = () => { const m = {}; return { getItem: (k) => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = String(v); } }; };
+let file = null; const calls = []; global.GD_FOLDER = 'FOLDER';
+global.gdApi = async (url, opt) => { calls.push((opt && opt.method) || 'GET');
+  if (opt && opt.method === 'POST') { file = JSON.parse(opt.body.split('\r\n\r\n')[2].split('\r\n--')[0]); return { id: 'f1' }; }
+  if (opt && opt.method === 'PATCH') { file = JSON.parse(opt.body); return { id: 'f1' }; }
+  return url.includes('alt=media') ? file : { files: file ? [{ id: 'f1', name: SA.DRIVE_NAME }] : [] }; };
+const driveChecks = (async () => {
+  const here = box(), there = box();
+  await assert.rejects(SA.driveSave(here), /empty/); await assert.rejects(SA.driveLoad(here), /no prescriber_profile/);
+  SA.saveProfile({ prescriberNameAddress: 'Dr. Example', college: 'CRNBC', licenseNumber: '00000', phone: '1', fax: '2', mailConfirmation: true }, here);
+  eq(SA.driveSynced(here), false); await SA.driveSave(here); await SA.driveSave(here); eq(calls.filter((c) => c !== 'GET'), ['POST', 'PATCH']); eq(SA.driveSynced(here), true);
+  eq(await SA.driveLoad(there), SA.profile(here)); eq(SA.profile(there), SA.profile(here)); eq(SA.driveSynced(there), true);
+  SA.saveProfile(Object.assign(SA.profile(there), { fax: '3' }), there); eq(SA.driveSynced(there), false);
+  eq(await SA.driveLoad(there, () => false), null); eq(SA.profile(there).fax, '3');
+  file = { app: 'something-else' }; await assert.rejects(SA.driveSave(here), /left alone/); eq(file, { app: 'something-else' });
+})();
+driveChecks.catch((e) => { console.error(e); process.exit(1); });
 let PDFLib; for (const p of ['pdf-lib', '/opt/npm-tools/node_modules/pdf-lib', process.env.PDFLIB_PATH]) { try { PDFLib = require(p); break; } catch (e) {} }
-if (!PDFLib) { console.log('sa-form: ' + n + ' checks passed (PDF fill skipped: pdf-lib not installed)'); process.exit(0); }
 (async () => {
+  await driveChecks;
+  if (!PDFLib) { console.log('sa-form: ' + n + ' checks passed (PDF fill skipped: pdf-lib not installed)'); return; }
   const blank = fs.readFileSync(path.join(__dirname, '../assets/forms/hlth-5328-sa.pdf'));
   const d = { family: 'TEST', given: 'Pat', dob: '1950-01-02', phn: '9000 000 000', date: '2026/12/24', med: 'rabeprazole', dose: '20 mg daily', renewal: true,
     diagnosis: 'GERD ≥ 1 year', tried: '', contra: '', hasDiagnosis: true, profile: { prescriberNameAddress: 'Dr. Example\n1 Test St', college: 'CRNBC', licenseNumber: '00000' } };
