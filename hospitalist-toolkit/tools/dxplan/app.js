@@ -240,7 +240,7 @@
     var o = g.id in openState ? openState[g.id] : open;
     return '<details class="g' + (g.id === lit ? " on" : "") + '" data-k="' + esc(g.id) + '"' + (o ? " open" : "") + "><summary>" + esc(g.name) + ' <span class="badge">' + esc(DP.BADGE) + "</span>" + (g.edited ? '<span class="badge edited">Edited</span>' : g.ai ? '<span class="badge ai">AI draft, not verified</span>' : g.custom ? '<span class="badge custom">Pasted</span>' : "") + (g.merged ? '<span class="badge custom" title="Plans with the same title are shown as one. Saving this card keeps one copy.">Merged duplicates</span>' : "") +
       '<button type="button" class="editBtn" data-edit="' + esc(g.id) + '">Edit</button>' +
-      (m ? '<span class="why">Matched ' + esc(m.source) + " problem: " + esc(m.problem) + "</span>" : "") + '</summary><div class="body">' + banners(g) + MT.tabs(g, sections(g) + viewAtts(g) + '<div data-imgs="' + esc(g.id) + '" data-export="false"></div>' +
+      (m ? '<span class="why">Matched ' + esc(m.source) + " problem: " + esc(m.problem) + "</span>" : "") + '</summary><div class="body">' + banners(g) + MT.tabs(g, sections(g) + viewAtts(g) + '<div data-links="' + esc(g.id) + '" data-export="false"></div><div data-imgs="' + esc(g.id) + '" data-export="false"></div>' +
       '<div class="actions"><button type="button" class="act" data-copy="' + esc(g.id) + '">Copy Plan to Clipboard</button>' +
       '<button type="button" data-oe="' + esc(g.id) + '">Copy De-Identified Prompt for OpenEvidence</button></div>' +
       '<div class="metaStrip">' + (g.custom ? (g.ai ? "AI draft from Google Gemini, not verified: check every item and dose. Saved in this browser" : "Pasted plan, saved in this browser") + (g.doc.updated ? " " + esc(g.doc.updated) : "") : esc(g.source) + " · " + (/^not yet/i.test(g.last_reviewed) ? "" : "reviewed ") + esc(g.last_reviewed) + (g.edited ? " · edited locally " + esc(g.doc.updated) : "")) + "</div>", cardTab[g.id]) + "</div></details>";
@@ -649,6 +649,8 @@
   /* ---------- attached images (../../js/image-attachments.js): one gallery per plan, drawn when its card is open ---------- */
   var IA = window.ImageAttachments, imgCard = "";   // the plan last clicked or focused gets a pasted picture
   function mountImages(cardEl) {
+    var links = cardEl.querySelector("[data-links]");   // reference links (../../js/dx-ref-links.js), just above the images
+    if (window.DxRefLinks && links && !links.firstChild) window.DxRefLinks.mount(links, links.getAttribute("data-links"));
     var host = cardEl.querySelector("[data-imgs]");
     if (IA && host && !host.fia) IA.mount(host, "dx:" + host.getAttribute("data-imgs"));
   }
