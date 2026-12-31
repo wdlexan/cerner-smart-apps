@@ -1,7 +1,9 @@
 /* BC PharmaCare Special Authority requests: HLTH 5328 Rev. 2019/09/30 (general) and HLTH 5484 2025/03/05 (sacubitril-valsartan)
    (window.SAForm + module.exports). Other drug-specific forms get prescriber and patient details only and stay editable.
-   Fills the official form's own AcroForm fields in the browser with pdf-lib and flattens it. Nothing is uploaded:
-   the only requests are for the blank form (same site) and the pdf-lib library. Signature is always left blank. */
+   Fills the official form's own AcroForm fields in the browser with pdf-lib and flattens it. No patient data is uploaded:
+   the requests are for the blank form (same site) and the pdf-lib library. Signature is always left blank.
+   The prescriber profile (only) can be saved to / loaded from prescriber_profile.json in the toolkit's Google Drive folder,
+   when the user presses the button (sign-in, token and folder are the globals of js/gdrive-core.js). */
 (function(root){
 'use strict';
 var KEY='tk_prescriber_profile_v1',FAX='1-800-609-4884';
@@ -10,6 +12,33 @@ function profile(store){var d={};try{d=JSON.parse((store||root.localStorage).get
   return {prescriberNameAddress:String(d.prescriberNameAddress||''),college:d.college==='CRNBC'?'CRNBC':'CPSBC',licenseNumber:String(d.licenseNumber||''),
     phone:String(d.phone||''),fax:String(d.fax||''),mailConfirmation:!!d.mailConfirmation};}
 function saveProfile(p,store){var o={};FIELDS.forEach(function(k){o[k]=p[k];});(store||root.localStorage).setItem(KEY,JSON.stringify(o));}
+/* ---- Prescriber profile <-> Google Drive ---- */
+var DRIVE_NAME='prescriber_profile.json',DRIVE_APP='tk-prescriber-profile',SYNC_KEY='tk_prescriber_drive_synced_v1';
+var FILES='https://www.googleapis.com/drive/v3/files',UP='https://www.googleapis.com/upload/drive/v3/files';
+/* true while the profile here is the one last saved to / loaded from Drive */
+function driveSynced(store){try{return (store||root.localStorage).getItem(SYNC_KEY)===JSON.stringify(profile(store));}catch(e){return false;}}
+function markSynced(store){try{(store||root.localStorage).setItem(SYNC_KEY,JSON.stringify(profile(store)));}catch(e){}}
+function driveFind(){if(typeof GD_FOLDER!=='string'||!GD_FOLDER)return Promise.reject(new Error('the Drive folder is not set; reload the page'));
+  var q="name='"+DRIVE_NAME+"' and '"+GD_FOLDER+"' in parents and trashed=false";
+  return root.gdApi(FILES+'?spaces=drive&supportsAllDrives=true&includeItemsFromAllDrives=true&orderBy=modifiedTime%20desc&fields=files(id,name)&pageSize=1&q='+encodeURIComponent(q)).then(function(j){return (j.files||[])[0]||null;});}
+function driveRead(id){return root.gdApi(FILES+'/'+encodeURIComponent(id)+'?alt=media&supportsAllDrives=true').then(function(j){
+  if(!j||j.app!==DRIVE_APP||!j.profile)throw new Error(DRIVE_NAME+' in the Drive folder is not a prescriber profile, so it was left alone');return j.profile;});}
+/* create the file, or update it; a file of that name that is not a profile is never overwritten. Get the token first (gdToken(true) from the tap). */
+function driveSave(store){var p=profile(store);
+  if(!p.prescriberNameAddress.trim()&&!p.licenseNumber.trim())return Promise.reject(new Error('the profile is empty, so nothing was saved'));
+  var body=JSON.stringify({app:DRIVE_APP,version:1,savedAt:new Date().toISOString(),profile:p},null,2),json={'Content-Type':'application/json'};
+  return driveFind().then(function(hit){
+    if(hit)return driveRead(hit.id).then(function(){return root.gdApi(UP+'/'+hit.id+'?uploadType=media&supportsAllDrives=true&fields=id,name',{method:'PATCH',headers:json,body:body});});
+    var bd='tksa'+Date.now(),meta={name:DRIVE_NAME,parents:[GD_FOLDER],mimeType:'application/json'};
+    return root.gdApi(UP+'?uploadType=multipart&supportsAllDrives=true&fields=id,name',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+bd},
+      body:'--'+bd+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify(meta)+'\r\n--'+bd+'\r\nContent-Type: application/json\r\n\r\n'+body+'\r\n--'+bd+'--'});
+  }).then(function(){markSynced(store);});}
+/* -> the profile now stored here, or null when the person kept the one they had. ok(mine, theirs) asks before replacing different details. */
+function driveLoad(store,ok){return driveFind().then(function(hit){
+  if(!hit)throw new Error('there is no '+DRIVE_NAME+' in the Drive folder yet; use Save to Drive first');
+  return driveRead(hit.id).then(function(raw){var theirs=profile({getItem:function(){return JSON.stringify(raw);}}),mine=profile(store);
+    if(ok&&(mine.prescriberNameAddress||mine.licenseNumber)&&JSON.stringify(mine)!==JSON.stringify(theirs)&&!ok(mine,theirs))return null;
+    saveProfile(theirs,store);markSynced(store);return theirs;});});}
 function pad(n){return (n<10?'0':'')+n;}
 function today(d){d=d||new Date();return d.getFullYear()+'/'+pad(d.getMonth()+1)+'/'+pad(d.getDate());}
 /* "1950-03-07" -> "1950/03/07"; anything else is left as typed */
@@ -136,7 +165,7 @@ async function fill(PDFLib,blank,d){
     pg.drawText(ansi('Patient: '+d.family+', '+d.given+'   PHN: '+d.phn+'   Medication: '+d.med).replace(/\n/g,' '),{x:36,y:y,size:9,font:font});y-=24;
     while(rest.length&&y>40){pg.drawText(rest.shift(),{x:36,y:y,size:10,font:font});y-=12;}}
   return clean(PDFLib,doc);}
-var api={FAX:FAX,KEY:KEY,profile:profile,saveProfile:saveProfile,today:today,ymd:ymd,splitName:splitName,splitMed:splitMed,regimenFor:regimenFor,filename:filename,details:details,fill:fill,BUNDLED:BUNDLED,roleOf:roleOf,fillDemographics:fillDemographics,formsFor:formsFor,clinical5484:clinical5484,fill5484:fill5484};
+var api={FAX:FAX,KEY:KEY,profile:profile,saveProfile:saveProfile,today:today,ymd:ymd,splitName:splitName,splitMed:splitMed,regimenFor:regimenFor,filename:filename,details:details,fill:fill,BUNDLED:BUNDLED,roleOf:roleOf,fillDemographics:fillDemographics,formsFor:formsFor,clinical5484:clinical5484,fill5484:fill5484,DRIVE_NAME:DRIVE_NAME,driveSave:driveSave,driveLoad:driveLoad,driveSynced:driveSynced};
 root.SAForm=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 if(typeof document==='undefined')return;
@@ -151,6 +180,7 @@ css.textContent='.saf-card [hidden]{display:none!important}.saf-ov{position:fixe
  +'.saf-card label{display:flex;flex-direction:column;gap:2px;font-size:12px;font-weight:600}.saf-card label.saf-line{flex-direction:row;align-items:center;gap:6px}'
  +'.saf-card input:not([type=checkbox]):not([type=radio]),.saf-card textarea,.saf-card select{width:100%;box-sizing:border-box;font:inherit;font-weight:400}.saf-card textarea{min-height:64px}'
  +'.saf-fax{background:#fef3c7;color:#92400e;border-radius:8px;padding:8px 10px;font-weight:700;font-size:15px;margin-top:10px}.saf-msg{margin-top:8px;color:#b91c1c;font-weight:600}.saf-act{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}';
+css.textContent+='.saf-drv{display:inline-flex;gap:4px;margin:0 8px;vertical-align:middle;flex-wrap:wrap}.saf-drv button{font-size:12px;padding:2px 8px}.saf-drv-msg{margin-left:8px;font-size:12px;font-weight:600;color:#166534}.saf-drv-msg.bad{color:#b91c1c}.saf-cid{display:flex;flex-wrap:wrap;gap:6px;align-items:flex-end;margin:6px 0}.saf-cid label{flex:1 1 240px}';
 document.head.appendChild(css);
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function inp(k,label,val,extra){return '<label>'+label+'<input data-k="'+k+'" value="'+esc(val)+'" '+(extra||'')+'></label>';}
@@ -172,6 +202,40 @@ async function chartPatient(p){try{var w=root.parent;if(!w||w===root||typeof w.T
 var lib=null;
 function loadLib(){if(root.PDFLib)return Promise.resolve(root.PDFLib);return lib||(lib=new Promise(function(ok,no){var s=document.createElement('script');s.src=LIB;
   s.onload=function(){ok(root.PDFLib);};s.onerror=function(){lib=null;s.remove();no(new Error('could not load the PDF library; check the connection'));};document.head.appendChild(s);}));}
+var BTNS='<span class="saf-drv"><button type="button" data-drv="save">Save to Drive</button><button type="button" data-drv="load">Load from Drive</button></span>';
+var driveBusy=false;
+function where(el){var w=el.querySelector('.saf-where');if(w)w.textContent=driveSynced()?'saved in browser \u00b7 Drive synced':'saved in this browser';}
+function fillFields(el,p){el.querySelectorAll('[data-k]').forEach(function(x){if(!(x.dataset.k in p)||!x.closest('.saf-pr,#saProfileBody'))return;if(x.type==='checkbox')x.checked=!!p[x.dataset.k];else x.value=p[x.dataset.k];});}
+/* el = the <details> holding the profile fields; its <summary> carries the buttons */
+function wireDrive(el){
+  var sum=el.querySelector('summary');
+  sum.querySelector('b').insertAdjacentHTML('afterend',BTNS); /* before the label, whose length changes: the buttons never move under a press */
+  sum.insertAdjacentHTML('beforeend','<span class="saf-drv-msg" role="status"></span>');
+  var msg=sum.querySelector('.saf-drv-msg'),say=function(t,bad){msg.textContent=t;msg.classList.toggle('bad',!!bad);};
+  var cid=function(){var d=el.querySelector('.saf-cid');if(d)d.remove();};
+  function askCid(what){cid();el.open=true;
+    sum.insertAdjacentHTML('afterend','<div class="saf-cid"><label>Google OAuth Client ID (type: Web application), kept only in this browser<input type="text" placeholder="123456-abc.apps.googleusercontent.com"></label><button type="button">Save and continue</button></div>');
+    var d=el.querySelector('.saf-cid');d.querySelector('button').onclick=function(){var v=d.querySelector('input').value.trim();if(!v)return;gdCidStore(v);cid();run(what);};
+    d.querySelector('input').focus();}
+  function run(what){
+    if(driveBusy)return;
+    if(typeof gdToken!=='function'){say('Google Drive is not available on this page',true);return;}
+    var token=gdToken(true); /* straight from the tap: nothing is awaited before it */
+    driveBusy=true;say(what==='save'?'Saving\u2026':'Loading\u2026');
+    token.then(function(){
+      if(what==='save')return driveSave().then(function(){say('Saved to Drive \u2713');});
+      return driveLoad(null,function(){return root.confirm('Replace the prescriber details in this browser with the ones saved in Google Drive?');}).then(function(p){
+        if(!p){say('Kept the details already here');return;}fillFields(el,p);say('Loaded from Drive \u2713');});
+    }).catch(function(e){
+      if(e&&e.needCid){say('');askCid(what);return;}
+      var why=typeof gdExplain==='function'?gdExplain(e):String(e&&e.message||e);say('Drive: '+why,true);
+    }).then(function(){driveBusy=false;where(el);});}
+  el.addEventListener('click',function(ev){var b=ev.target.closest('[data-drv]');if(!b)return;ev.preventDefault();run(b.dataset.drv);}); /* preventDefault: a press in the header does not fold it */
+  var edited=function(){setTimeout(function(){where(el);},0);}; /* after the handler that saves the field */
+  el.addEventListener('input',function(){say('');edited();});el.addEventListener('change',edited);
+  el.addEventListener('toggle',function(){if(el.open&&typeof gdLoad==='function')gdLoad().catch(function(){});}); /* Google's script ready before the first press */
+  where(el);if(el.open&&typeof gdLoad==='function')gdLoad().catch(function(){});}
+var settings=document.getElementById('saProfile');if(settings)wireDrive(settings);
 var box=null;
 function close(){if(box)box.remove();box=null;}
 /* download or print; q = query inside the open popup */
@@ -185,11 +249,12 @@ async function deliver(el,q,say,print,fillFn,url0,code,name){
     setTimeout(function(){URL.revokeObjectURL(url);},60000);
   }catch(e){if(win)win.close();if(box===el){q('.saf-pick').hidden=false;say('Could not create the PDF: '+e.message);}}}
 function patientHtml(p,n){return '<h4>Patient</h4><div class="saf-grid">'+inp('family','Family name',n.family)+inp('given','Given name(s)',n.given)+inp('dob','Date of birth (YYYY/MM/DD)',ymd(p.dob))+inp('phn','BC PHN',p.phn||'','inputmode="numeric"')+inp('date','Date of application',today())+'</div>';}
-function footHtml(code){return '<details class="saf-pr"><summary><b>Prescriber profile</b> <span class="mut">(saved in this browser)</span></summary>'+profileHtml(profile())+'</details>'
+function footHtml(code){return '<details class="saf-pr"><summary><b>Prescriber profile</b> <span class="mut">(<span class="saf-where">saved in this browser</span>)</span></summary>'+profileHtml(profile())+'</details>'
   +'<div class="saf-fax">Sign the printed form, then fax to '+FAX+'</div>'
   +'<div class="saf-act"><button type="button" class="pri saf-dl">⬇ Download PDF</button><button type="button" class="saf-pt">🖨 Print</button><label class="saf-line saf-pick" hidden>Blank '+code+' PDF <input type="file" accept=".pdf,application/pdf"></label></div><div class="saf-msg" role="status"></div>';}
 /* wiring shared by both popups: saved profile, Cerner patient, buttons */
 function wire(p,el,typed,make){var q=function(s){return el.querySelector(s);},pr=q('.saf-pr');
+  wireDrive(pr);
   if(!profile().prescriberNameAddress||!profile().licenseNumber)pr.open=true;
   pr.addEventListener('input',function(){saveProfile(read(pr));});pr.addEventListener('change',function(){saveProfile(read(pr));});
   el.addEventListener('input',function(ev){if(ev.target.dataset.k)typed[ev.target.dataset.k]=1;});
