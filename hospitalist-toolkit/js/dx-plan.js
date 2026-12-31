@@ -358,14 +358,14 @@
     return m && !/^per\b/i.test(m[4]) && !/\s\+\s/.test(m[4]) ? { name: m[1].trim(), dose: m[2], route: m[3] || "", freq: m[4].trim() } : null;
   }
   var isHome = function (x) { return /home|documented|prescri|outpatient/i.test((x && x.group) || ""); };
-  function sameMed(a, b) {
+  function sameMed(a, b, anyDose) {
     var sq = function (d) { return String(d || "").toLowerCase().replace(/\s+/g, ""); };
-    return (" " + norm(a.name) + " ").indexOf(" " + norm(b.name) + " ") >= 0 && sq(a.dose) === sq(b.dose);
+    return (" " + norm(a.name) + " ").indexOf(" " + norm(b.name) + " ") >= 0 && (anyDose || sq(a.dose) === sq(b.dose));
   }
   function addMed(p, g, op, key, today) {
     var d = parseDrug(op.item); if (!d) return;
     p.admission = p.admission || {}; var meds = p.admission.meds = p.admission.meds || [];
-    if (meds.some(function (x) { return !isHome(x) && sameMed(x, d); })) return;
+    if (meds.some(function (x) { return !isHome(x) && sameMed(x, d, !!root.MedSync); })) return;   // with med-sync loaded, a new dose updates that entry instead
     var inpt = meds.filter(function (x) { return x.group && !isHome(x); })[0];
     var warn = [];   // said on the med line itself, so it is not lost outside the plan
     if (op.betaLactam && betaDrug(op.item)) warn.push("confirm allergy");
