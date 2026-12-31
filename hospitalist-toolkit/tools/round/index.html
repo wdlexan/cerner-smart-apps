@@ -480,6 +480,7 @@ table.plist .plprint .plx>div:last-child{font-size:11px;line-height:1.15} /* Tes
   <button id="wfuBtn" type="button" data-wfu style="flex-shrink:0;white-space:nowrap;padding:2px 10px;font-size:12px" title="Report a workflow change or regression as a structured GitHub issue (de-identified only)">Workflow Update</button>
   <button id="hdBtn" type="button" onclick="hdOpen()" title="Hospital Directory: search ward, diagnostic, pharmacy and consult phone numbers (synced with the notebook)">📞 Directory</button>
   <button id="cloudBtn" onclick="cloudClick()" title="Save the notebook to your Google Drive folder (rounding-notebook.json); the local save continues as a fallback">☁ Save to Google Drive</button>
+  <span id="fbWrap" style="position:relative;display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap"><button id="fbBtn" type="button" title="Back up the whole toolkit (patients, Dx Plans, links, pearls, settings, attached images and PDFs) to one new file in your Google Drive folder">💾 Save All to Google Drive</button><span id="fbStatus" role="status" style="font-size:12px"></span><form id="fbForm" hidden style="position:absolute;z-index:40;top:100%;left:0;margin-top:4px;background:#fff;color:#222;border:1px solid #bbb;border-radius:8px;padding:10px;width:320px;box-shadow:0 3px 12px rgba(0,0,0,.28);font-size:13px"><label for="fbName">File name</label><input type="text" id="fbName" autocomplete="off" style="width:100%;box-sizing:border-box;margin:4px 0 8px"><button type="submit" style="color:#222;border-color:#bbb">Upload to Drive</button> <button type="button" id="fbLocal" style="color:#222;border-color:#bbb">Download only</button> <button type="button" id="fbCancel" style="color:#222;border-color:#bbb">Cancel</button></form></span>
   <button id="mpBtn" type="button" onclick="mpOpen()" style="margin-left:-2px" title="My Pearls: your own personal clinical pearls and reminders, searchable by tool or health issue (stored only in this browser, synced in the OneDrive notebook file)">📌 My Pearls<span id="mpCount" class="mpc" hidden></span></button>
   <button id="gdPickBtn" type="button" onclick="gdPick()" title="Load a rounding notebook JSON from your Google Drive folder “hospitalist toolkit rounding” (e.g. round dec 19.json); later saves update that file">📂 Load from Drive</button>
   <button id="gdResetBtn" type="button" onclick="gdReset()" title="Forget the Google sign-in on this device (the Client ID is kept). Use if Drive sign-in fails, e.g. on iPhone Safari">⟲ Reset Drive auth</button>
@@ -649,7 +650,9 @@ async function gdLoadFile(i){const f=gdFiles[i];if(!f||gdBusy)return;
   if(!confirm('Load “'+f.name+'” from Google Drive? It replaces the notebook in this browser (a copy of the current one is kept as a backup).'))return;gdBusy=true;
   try{await gdToken(true);const r=await fetch('https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(f.id)+'?alt=media&supportsAllDrives=true',{headers:{Authorization:'Bearer '+gdTok}});
     if(!r.ok){const er=new Error('Drive '+r.status);er.status=r.status;if(r.status===401){gdTok=null;gdExp=0;}throw er;}
-    const d=unwrap(await r.text());try{localStorage.setItem(KEY+'-before-open',JSON.stringify(S));}catch(e){}
+    const txt=await r.text();
+    if(window.TKBackup&&TKBackup.isBackup(txt)){if(await fbRestore(txt))return;cloudUI();return;}   /* a snapshot is never linked, so later saves cannot overwrite it */
+    const d=unwrap(txt);try{localStorage.setItem(KEY+'-before-open',JSON.stringify(S));}catch(e){}
     pearlMerge(d);adopt(d,'Loaded '+f.name+' from Drive ('+d.patients.length+' patients).');
     try{localStorage.setItem(GD_FID,f.id);localStorage.setItem(GD_FNAME,f.name);}catch(e){}
     gdMsg='Linked to Drive: '+GD_FOLDER_NAME+' / '+f.name;cloudUI(esc(gdMsg)+' — later saves update this file. <button class="x" onclick="cloudUI()" title="Close">✕</button>');}
@@ -4869,7 +4872,7 @@ async function eowCopy(){const t=(document.getElementById('eowText')||{}).value|
 /* ============ settings, backup, demo ============ */
 function toggleData(){const ci=document.getElementById('setCihi');if(ci&&window.CIHI)ci.checked=CIHI.enabled();document.getElementById('datapanel').classList.toggle('hidden');const d=document.getElementById('usageIns');if(d&&d.open&&window.usageInsightsRender)usageInsightsRender();}
 function exportData(){const ex=window.SOAP?JSON.parse(JSON.stringify(S),function(k,v){return (k==='text'&&typeof v==='string'&&/^\s*#.*\n\s*[SOAP]\s*:/m.test(v))?SOAP.prune(v):v;}):Object.assign({},S);if(window.TKClinicalPearls){ex.pearls=TKClinicalPearls.getCustom();ex.pearlState=TKClinicalPearls.getSyncState();}if(window.DxPlanCustom){const dx=DxPlanCustom.backup();if(dx)ex.dxplan=dx;}const blob=new Blob([JSON.stringify(ex,null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='rounding-backup-'+todayStr()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);}
-function importData(inp){const f=inp.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!Array.isArray(d.patients))throw 0;delete d._preceptorFieldNotes;if((d.pearlState||Array.isArray(d.pearls))&&window.TKClinicalPearls){TKClinicalPearls.importJSON(d.pearlState||d.pearls);}delete d.pearls;delete d.pearlState;if(window.DxPlanCustom)DxPlanCustom.restore(d.dxplan);delete d.dxplan;S=d;load2();save();render();toast('Backup loaded.');}catch(e){toast('That file is not a Rounding Notebook backup.');}inp.value='';};r.readAsText(f);}
+function importData(inp){const f=inp.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{if(window.TKBackup&&TKBackup.isBackup(r.result)){fbRestore(r.result);inp.value='';return;}try{const d=JSON.parse(r.result);if(!Array.isArray(d.patients))throw 0;delete d._preceptorFieldNotes;if((d.pearlState||Array.isArray(d.pearls))&&window.TKClinicalPearls){TKClinicalPearls.importJSON(d.pearlState||d.pearls);}delete d.pearls;delete d.pearlState;if(window.DxPlanCustom)DxPlanCustom.restore(d.dxplan);delete d.dxplan;S=d;load2();save();render();toast('Backup loaded.');}catch(e){toast('That file is not a Rounding Notebook backup.');}inp.value='';};r.readAsText(f);}
 function load2(){S.settings=Object.assign(blank().settings,S.settings||{});S.patients=S.patients.map(ensure);syncSettings();}
 let clearArm=false;
 function clearAll(){const b=document.getElementById('clearBtn');if(!clearArm){clearArm=true;b.textContent='Click again to erase everything';setTimeout(()=>{clearArm=false;b.textContent='Clear all patients';},4000);return;}
@@ -7894,7 +7897,7 @@ window.medsPopOpen=function(){const p=curP();if(!p){toast('Open a patient first.
 <script>/* ---- Load Bundle button (logic: ../../js/bundle-loader.js, window.TKBundle) ---- */
 function bundleBadge(t,title){const b=document.getElementById('bundleBadge');b.textContent=t;b.title=title||'';b.classList.toggle('hidden',!t);}
 function bundlePick(inp){const f=inp.files[0];inp.value='';if(!f)return;const r=new FileReader();r.onerror=()=>bundleBadge('⚠ Could not read the file');r.onload=()=>bundleApply(String(r.result));r.readAsText(f);}
-function bundleApply(text){try{
+function bundleApply(text){if(window.TKBackup&&TKBackup.isBackup(text)){fbRestore(text);return;}try{
   const b=TKBundle.parse(text),chk=TKBundle.check(b,{template:template(),existing:S.patients});
   if(chk.errors.length)throw new Error('Nothing was loaded: '+chk.errors.slice(0,3).join('; ')+(chk.errors.length>3?' (+'+(chk.errors.length-3)+' more)':''));
   const have=(Array.isArray(b.patients)?b.patients:[]).filter(x=>S.patients.some(p=>TKBundle.matches(p,x.id,x.mrn))).length;
@@ -7910,6 +7913,8 @@ function bundleApply(text){try{
   const place=()=>{if(mq.matches)menu.prepend(w);else home.after(w);};if(mq){if(mq.addEventListener)mq.addEventListener('change',place);place();}
   try{const l=localStorage.getItem('tk_bundle_last');if(l)bundleBadge('✓ '+l,'Counts from the last bundle loaded');}catch(e){}})();
 </script>
+<script src="../../js/full-backup.js?v=20261231u"></script>
+<script src="../../js/full-backup-ui.js?v=20261231u"></script>
 <script src="../../js/dx-plan-popout.js?v=20261228s"></script>
 <script src="../../js/dx-plan-links.js?v=20261231n"></script>
 <script>
