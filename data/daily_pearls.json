@@ -1,5 +1,23 @@
 [
   {
+    "id": "pearl-2027-01-01",
+    "date": "2027-01-01",
+    "pmid": "43263305",
+    "doi": "10.1016/j.chest.2026.10.049",
+    "status": "draft",
+    "category": "Pulmonology",
+    "headline": "Dupilumab Efficacy and Safety in COPD With Cardiovascular and Metabolic Comorbidities",
+    "takeaway": "In this post hoc analysis, dupilumab reduced moderate or severe exacerbations and improved lung function in patients with COPD and type 2 inflammation, regardless of comorbid CVD or MetD status.",
+    "population": "In BOREAS and NOTUS, dupilumab effectively reduced exacerbations and improved lung function in patients with COPD and type 2 inflammation",
+    "guardrails": [
+      "Applies only to patients who match the study population above; do not extend to children, pregnancy or other excluded groups without reading the full text.",
+      "Check the full text for the exclusion criteria and contraindications before acting, and do not apply it when the patient is excluded or the intervention is contraindicated.",
+      "A single trial is not a protocol change by itself; confirm against local guidelines and consult the relevant service."
+    ],
+    "source": "Chest (2026) • PMID: 43263305",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/43263305/"
+  },
+  {
     "id": "pearl-2026-12-31",
     "date": "2026-12-31",
     "pmid": "43258102",
